@@ -132,6 +132,7 @@ export const COMMANDS: readonly string[] = [
   'coai.installServer',
   'coai.copyConfigBlock',
   'coai.copyClaudeSnippet',
+  'coai.updateClaudeSnippet',
   'coai.restoreCatalogBackup',
   'coai.exportConfig',
   'coai.importConfig',

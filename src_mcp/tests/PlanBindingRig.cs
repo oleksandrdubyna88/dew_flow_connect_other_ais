@@ -12,7 +12,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// One world for the plan binding scenarios (epoch 3 E2 s5): a real git repository on the branch <c>feature</c> holding a small work plan (one task) and a committed plan file, the review service over the code-round fixture
+/// One world for the plan binding scenarios (epoch 3 E2 s5): a real git repository on the branch <c>feature</c> holding a small work plan (one story, the last level) and a committed plan file, the review service over the code-round fixture
 /// (FakeCli reviewers answering a clean review — no model is called), a data directory shared by the review sessions and the coder jobs, and a way to start a coder job through the real <c>start_role</c> service whose runner is
 /// never launched. The coder's own work is not run: the scenario makes the branch <c>coder/&lt;jobId&gt;</c> itself, one commit above the job's base.
 /// </summary>
@@ -22,7 +22,7 @@ internal sealed class PlanBindingRig : IAsyncDisposable
 {
     internal const string Story = "plan/epoch-1/e1-core/stories/s1-first";
 
-    internal const string TaskFile = $"{Story}/tasks/t1-a/task.yaml";
+    internal const string StoryFile = $"{Story}/story.yaml";
 
     internal const string PlanFile = "plan/PLAN.md";
 
@@ -49,10 +49,9 @@ internal sealed class PlanBindingRig : IAsyncDisposable
         await rig._h.InitializeAsync();
         rig.Service = rig._h.Service(threshold: threshold);
         BaScenario.Lay(rig.Repo);
-        BaScenario.Write(rig.Repo, $"{Story}/story.yaml", WorkPlanYaml.Story(new BaStory("s1-first", "A story", [], [])));
-        BaScenario.Write(rig.Repo, TaskFile, WorkPlanYaml.Task(new BaTask("t1-a", "Write the thing", "code", 4, [], false, ["src/thing.cs"], [new BaDod("d1", "the thing works")], null)));
+        BaScenario.Write(rig.Repo, StoryFile, WorkPlanYaml.Story(new BaStory("s1-first", "Write the thing", [], "code", 4, false, ["src/thing.cs"], [new BaDod("d1", "the thing works")])));
         BaScenario.Write(rig.Repo, PlanFile, PlanText);
-        await rig.CommitAsync("the plan and its task");
+        await rig.CommitAsync("the plan and its story");
 
         return rig;
     }
@@ -91,7 +90,7 @@ internal sealed class PlanBindingRig : IAsyncDisposable
     }
 
     /// <summary>Starts a coder job through the real service (its runner is never launched); answers the job's id, or the refusal's text as <c>error:…</c>.</summary>
-    internal async Task<string> StartJobAsync(string? baseSha = null, string taskFile = TaskFile)
+    internal async Task<string> StartJobAsync(string? baseSha = null, string taskFile = StoryFile)
     {
         var service = new RoleJobService(Data, name => name switch { "COAI_ROLE_LAUNCHER" => "setsid", "COAI_ROLE_CLAUDE_PERSON_SIGN_IN" => "1", _ => null }, Serilog.Core.Logger.None, _ => true)
         {

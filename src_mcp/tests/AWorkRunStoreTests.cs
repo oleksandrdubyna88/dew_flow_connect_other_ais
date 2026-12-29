@@ -16,9 +16,9 @@ public sealed class AWorkRunStoreTests
 {
     private const string Head = "1111111111111111111111111111111111111111";
 
-    private static readonly string Node1 = WorkRunPlan.Node("t1-a");
+    private static readonly string Node1 = WorkRunPlan.Node("s1-a");
 
-    private static readonly string Node2 = WorkRunPlan.Node("t2-b");
+    private static readonly string Node2 = WorkRunPlan.Node("s2-b");
 
     private static WorkRunRecord Run(string head = Head, string end = "") =>
         new("r20261201100000-0a0b0c0d", "/repo", "0123456789abcdef", "plan", "plan/epoch-1/e1-core/epic.yaml", "epoch-1/e1-core", "refs/heads/work/demo/epoch-1", Head, 2, 480, "/data", "2026-12-01T10:00:00.0000000+00:00", head, end, string.Empty, []);
@@ -131,7 +131,7 @@ public sealed class AWorkRunStoreTests
     {
         using var world = new World();
 
-        world.Store.SaveTask(world.Fence, Rec("../../etc/passwd")).Should().Contain("not a task node");
+        world.Store.SaveTask(world.Fence, Rec("../../etc/passwd")).Should().Contain("not a story node");
         Directory.Exists(Path.Combine(world.Folder.Path, "work")).Should().BeFalse();
         FluentActions.Invoking(() => world.Store.TaskFile("a/b")).Should().Throw<ArgumentException>();
     }

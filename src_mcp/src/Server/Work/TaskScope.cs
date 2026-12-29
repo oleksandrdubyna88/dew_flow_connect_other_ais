@@ -5,17 +5,19 @@ using CoaiMcp.Runners.Collecting;
 
 namespace CoaiMcp.Server.Work;
 
-/// <summary>The scope text of a task, or the one sentence that says why there is none.</summary>
+/// <summary>The scope text of a story, or the one sentence that says why there is none.</summary>
 internal sealed record TaskScopeText(string Text, string Refusal);
 
 /// <summary>
-/// The scope text a code round of a task is judged against (epoch 3 E5 s4 t1; spec F, P4): made by ONE function from the task file at the base commit — its title, its <c>dod</c> items, its files — and the titles of its story and its epic. The tool's own rule holds
-/// for it: the gate refuses a round with no scope, and a reviewer given the diff alone cannot say whether it is the change that was asked for.
+/// The scope text a code round of a story is judged against (epoch 3 E5 s4 t1; spec F, P4; a story is the unit of work since issue #1161): made by ONE function from the story as the plan holds it at the
+/// base commit — its title, its <c>dod</c> items, its files — and the title of its epic. The tool's own rule holds for it: the gate refuses a round with no scope, and a reviewer given the diff alone
+/// cannot say whether it is the change that was asked for.
 /// </summary>
 /// <remarks>
-/// <para><b>Every value goes through the redaction pass</b> (<see cref="Redaction.SafeText"/>) and is cut to a bound, so a secret-shaped value in a <c>dod</c> item, a file name or a title is not in the text, and a task file of any size gives a text of a bound size. The text is a scope even
-/// for a task with two words and no <c>dod</c>: its frame says what the change is judged against.</para>
-/// <para>Pure (<see cref="Make"/>: three texts in, one text out); <see cref="ReadAtAsync"/> only reads the three files from git at the base commit, by the hardened reads — never the checkout, and never a later commit.</para>
+/// <para><b>Every value goes through the redaction pass</b> (<see cref="Redaction.SafeText"/>) and is cut to a bound, so a secret-shaped value in a <c>dod</c> item, a file name or a title is not in the
+/// text, and a story of any size gives a text of a bound size. The text is a scope even for a story with two words and no <c>dod</c>: its frame says what the change is judged against.</para>
+/// <para><see cref="Make"/> is pure (a story and its epic in, one text out). <see cref="ReadAtAsync"/> reads the plan from git at the base commit, by the hardened reads of <see cref="GitWorkFolder"/> — never
+/// the checkout, and never a later commit — through the loader of <c>validate_work</c>, so a story folded from old task folders has the same <c>dod</c> and files here as everywhere else.</para>
 /// </remarks>
 internal static class TaskScope
 {
@@ -25,73 +27,66 @@ internal static class TaskScope
     private const int MostItems = 50;
     private const int MostFiles = 100;
 
-    public static string Make(string taskYaml, string storyYaml, string epicYaml)
+    public static string Make(WorkStory story, WorkEpic? epic)
     {
-        var task = MapOf(taskYaml);
-        var title = Safe(Scalar(task, "title"), TitleLimit, "(untitled)");
+        var title = Safe(story.Title, TitleLimit, "(untitled)");
         var text = new StringBuilder();
         text.Append("# Scope: ").Append(title).Append("\n\n");
-        text.Append("This change is one task of a work plan, made by a coder. It is judged against the task's own file as it was at the base commit: what the task must achieve, and the files it is meant to change.\n\n");
-        text.Append("Task: ").Append(Described(task, title, "task")).Append('\n');
-        text.Append("Story: ").Append(Described(MapOf(storyYaml), null, "story")).Append('\n');
-        text.Append("Epic: ").Append(Described(MapOf(epicYaml), null, "epic")).Append("\n\n");
+        text.Append("This change is one story of a work plan, made by a coder. It is judged against the story as the plan held it at the base commit: what the story must achieve, and the files it is meant to change.\n\n");
+        text.Append("Story: ").Append(Described(title, story.Folder)).Append('\n');
+        text.Append("Epic: ").Append(epic is null ? "(the epic file was not read)" : Described(Safe(epic.Title, TitleLimit, "(untitled)"), epic.Folder)).Append("\n\n");
         text.Append("## What must be true when it is done\n\n");
-        Lines(text, Dod(task), MostItems, "the task file lists no definition of done");
-        text.Append("\n\n## The files the task is meant to change\n\n");
-        Lines(text, Files(task), MostFiles, "the task file lists no files");
+        Lines(text, [.. story.Dod.Select(item => $"{Safe(item.Id, 20, "d?")}: {Safe(item.Item, ItemLimit, "(no text)")}")], MostItems, "the story lists no definition of done");
+        text.Append("\n\n## The files the story is meant to change\n\n");
+        Lines(text, [.. story.Files.Select(file => Safe(file, FileLimit, "(no name)"))], MostFiles, "the story lists no files");
 
         return text.ToString();
     }
 
-    /// <summary>The scope text of the task <paramref name="taskFile"/> as the commit <paramref name="baseCommit"/> holds it, or the sentence that says why there is none.</summary>
-    public static async Task<TaskScopeText> ReadAtAsync(GitHistory git, string repoPath, string baseCommit, string taskFile, CancellationToken ct = default)
+    /// <summary>The scope text of the story <paramref name="storyFile"/> as the commit <paramref name="baseCommit"/> holds it, or the sentence that says why there is none.</summary>
+    public static async Task<TaskScopeText> ReadAtAsync(GitHistory git, string repoPath, string baseCommit, string storyFile, CancellationToken ct = default)
     {
         if (!GitHistory.IsCommitish(baseCommit))
         {
             return new TaskScopeText(string.Empty, "the base is not a full 40-character commit id");
         }
 
-        if (Places(taskFile) is not var (storyFile, epicFile))
+        if (Place(storyFile) is not var (featureFolder, below))
         {
-            return new TaskScopeText(string.Empty, $"'{Redaction.SafeText(taskFile, 120)}' is not the task.yaml of a task of a plan (…/stories/sN-x/tasks/tN-x/task.yaml)");
+            return new TaskScopeText(string.Empty, $"'{Redaction.SafeText(storyFile, 120)}' is not the story.yaml of a story of a plan (…/epoch-N/eN-x/stories/sN-x/story.yaml)");
         }
 
-        var task = await git.FileAtAsync(repoPath, baseCommit, taskFile, ct);
-        if (task is not { Ran: true, Ok: true })
+        if (await GitWorkFolder.OpenAsync(git, repoPath, baseCommit, featureFolder, ct) is not FolderOpen.Opened open)
         {
-            return new TaskScopeText(string.Empty, $"the task file {taskFile} cannot be read at the base commit {baseCommit[..12]}: it is not in that commit");
+            return new TaskScopeText(string.Empty, $"the plan {featureFolder} cannot be read at the base commit {baseCommit[..12]}");
         }
 
-        var story = await git.FileAtAsync(repoPath, baseCommit, storyFile, ct);
-        var epic = await git.FileAtAsync(repoPath, baseCommit, epicFile, ct);
+        var feature = new WorkPlanLoader(open.Folder, new StrictYamlReader(), []).Load();
+        var epic = feature?.AllEpics.FirstOrDefault(candidate => candidate.Stories.Any(story => story.Path == below));
+        var found = epic?.Stories.First(story => story.Path == below);
 
-        return new TaskScopeText(Make(task.Out, story is { Ran: true, Ok: true } ? story.Out : string.Empty, epic is { Ran: true, Ok: true } ? epic.Out : string.Empty), string.Empty);
+        return found is { Loaded: true }
+            ? new TaskScopeText(Make(found, epic), string.Empty)
+            : new TaskScopeText(string.Empty, $"the story file {storyFile} cannot be read as a story at the base commit {baseCommit[..12]}");
     }
 
-    /// <summary>The story file and the epic file of a task file, by the layout of a plan; null for a path that is not a task file of a plan.</summary>
-    private static (string Story, string Epic)? Places(string taskFile)
+    /// <summary>The feature folder of a story file and the file's path below it, by the layout of a plan; null for a path that is not a story file of a plan.</summary>
+    private static (string FeatureFolder, string Below)? Place(string storyFile)
     {
-        if (!GitHistory.IsRepoRelative(taskFile) || taskFile.Contains('\\', StringComparison.Ordinal))
+        if (!GitHistory.IsRepoRelative(storyFile) || storyFile.Contains('\\', StringComparison.Ordinal))
         {
             return null;
         }
 
-        var parts = taskFile.Split('/');
-        if (parts.Length < 5 || parts[^1] != "task.yaml" || parts[^2].Length == 0 || parts[^3] != "tasks" || parts[^5] != "stories"
-            || !WorkTables.IsId(WorkTables.TaskIdPattern, parts[^2]) || !WorkTables.IsId(WorkTables.StoryIdPattern, parts[^4]))
+        var parts = storyFile.Split('/');
+        if (parts.Length < 6 || parts[^1] != "story.yaml" || parts[^3] != "stories" || !WorkTables.IsId(WorkTables.StoryIdPattern, parts[^2])
+            || !WorkNames.IsEpic(parts[^4]) || !WorkNames.IsEpoch(parts[^5]))
         {
             return null;
         }
 
-        var epicFolder = string.Join('/', parts[..^5]);
-
-        return (string.Join('/', parts[..^3]) + "/story.yaml", (epicFolder.Length == 0 ? string.Empty : epicFolder + "/") + "epic.yaml");
+        return (string.Join('/', parts[..^5]), string.Join('/', parts[^5..]));
     }
-
-    private static YamlMap? MapOf(string text) =>
-        text.Length > 0 && new StrictYamlReader().Read(text) is YamlRead.Parsed { Root: YamlMap map } ? map : null;
-
-    private static string Scalar(YamlMap? map, string key) => (map?.Find(key)?.Value as YamlScalar)?.Text ?? string.Empty;
 
     private static string Safe(string text, int limit, string whenEmpty)
     {
@@ -100,29 +95,13 @@ internal static class TaskScope
         return line.Length == 0 ? whenEmpty : Redaction.SafeText(line, limit);
     }
 
-    /// <summary>One line about a node: its title and its id, or that its file was not read.</summary>
-    private static string Described(YamlMap? map, string? title, string what)
+    /// <summary>One line about a node: its title and its folder (its id).</summary>
+    private static string Described(string title, string folder)
     {
-        if (map is null)
-        {
-            return $"(the {what} file was not read)";
-        }
+        var id = Safe(folder, 100, string.Empty);
 
-        var shown = title ?? Safe(Scalar(map, "title"), TitleLimit, "(untitled)");
-        var id = Safe(Scalar(map, "id"), 100, string.Empty);
-
-        return id.Length == 0 ? shown : $"{shown} ({id})";
+        return id.Length == 0 ? title : $"{title} ({id})";
     }
-
-    private static IReadOnlyList<string> Dod(YamlMap? task) =>
-        task?.Find("dod")?.Value is YamlList list
-            ? [.. list.Items.OfType<YamlMap>().Select(item => $"{Safe(Scalar(item, "id"), 20, "d?")}: {Safe(Scalar(item, "item"), ItemLimit, "(no text)")}")]
-            : [];
-
-    private static IReadOnlyList<string> Files(YamlMap? task) =>
-        task?.Find("files")?.Value is YamlList list
-            ? [.. list.Items.OfType<YamlScalar>().Select(item => Safe(item.Text, FileLimit, "(no name)"))]
-            : [];
 
     private static void Lines(StringBuilder text, IReadOnlyList<string> lines, int most, string none)
     {

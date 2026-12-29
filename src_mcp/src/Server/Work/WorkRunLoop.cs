@@ -216,7 +216,7 @@ internal sealed class WorkRunLoop
 
     // ---------- one task ----------
 
-    private async Task PipelineAsync(WorkTask task, string jobId, CancellationToken ct)
+    private async Task PipelineAsync(WorkStory task, string jobId, CancellationToken ct)
     {
         try
         {
@@ -232,7 +232,7 @@ internal sealed class WorkRunLoop
         }
     }
 
-    private async Task TaskAsync(WorkTask task, string jobId, CancellationToken ct)
+    private async Task TaskAsync(WorkStory task, string jobId, CancellationToken ct)
     {
         var taskFile = $"{_p.Run.FeatureFolder}/{task.Path}";
         var head = await _p.Candidates.ValueOfAsync(_p.Run.RepoPath, _p.Run.Branch, ct);

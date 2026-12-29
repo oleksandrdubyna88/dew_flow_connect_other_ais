@@ -17,10 +17,10 @@ public sealed class APlanFolderBindingTests
 {
     private const string Feature = "plan";
 
-    /// <summary>The story of the second epic: it depends on a story and a task of the first, which are outside its scope.</summary>
+    /// <summary>The story of the second epic: it depends on a story of the first, which is outside its scope.</summary>
     private const string Scope = "plan/epoch-1/e2-more/stories/s1-more";
 
-    private const string ScopeTask = Scope + "/tasks/t1-m/task.yaml";
+    private const string ScopeStory = Scope + "/story.yaml";
 
     private static string Error(JsonElement answer) => answer.TryGetProperty("error", out var error) ? error.GetString()! : string.Empty;
 
@@ -31,10 +31,8 @@ public sealed class APlanFolderBindingTests
     {
         var rig = await PlanBindingRig.CreateAsync();
         BaScenario.Write(rig.Repo, "plan/feature.yaml", "id: demo\ntitle: \"Demo\"\nplan: PLAN.md\nepochs:\n  - epoch-1\n");
-        BaScenario.Write(rig.Repo, $"{Scope}/story.yaml", WorkPlanYaml.Story(new BaStory("s1-more", "More, part one", ["s1-first"], [])));
-        BaScenario.Write(rig.Repo, ScopeTask, WorkPlanYaml.Task(new BaTask("t1-m", "Write more", "code", 3, ["t1-a"], false, ["src/more.cs"], [new BaDod("d1", "more works")], null)));
-        BaScenario.Write(rig.Repo, "plan/epoch-1/e2-more/stories/s2-other/story.yaml", WorkPlanYaml.Story(new BaStory("s2-other", "Another part", [], [])));
-        BaScenario.Write(rig.Repo, "plan/epoch-1/e2-more/stories/s2-other/tasks/t1-o/task.yaml", WorkPlanYaml.Task(new BaTask("t1-o", "Write another", "code", 3, [], false, ["src/other.cs"], [new BaDod("d1", "other works")], null)));
+        BaScenario.Write(rig.Repo, ScopeStory, WorkPlanYaml.Story(new BaStory("s1-more", "More, part one", ["s1-first"], "code", 3, false, ["src/more.cs"], [new BaDod("d1", "more works")])));
+        BaScenario.Write(rig.Repo, "plan/epoch-1/e2-more/stories/s2-other/story.yaml", WorkPlanYaml.Story(new BaStory("s2-other", "Another part", [], "code", 3, false, ["src/other.cs"], [new BaDod("d1", "other works")])));
         await rig.CommitAsync("the plan folder, widened");
 
         return rig;
@@ -79,7 +77,7 @@ public sealed class APlanFolderBindingTests
         await using var rig = await RigAsync();
         var session = await ApproveAsync(rig, Scope);
         var head = await rig.HeadAsync();
-        var jobId = await JobAsync(rig, ScopeTask);
+        var jobId = await JobAsync(rig, ScopeStory);
 
         var round = await rig.ReviewCodeAsync(jobId);
 
@@ -91,7 +89,7 @@ public sealed class APlanFolderBindingTests
         link.PlanPath.Should().Be(Scope);
         link.PlanHash.Should().MatchRegex("^[0-9a-f]{64}$", "the approval id, SHA-256 in hex");
         var saved = new SessionStore(rig.Data).Load(rig.Repo, $"coder/{jobId}")!;
-        saved.PlanText.Should().Contain("**Not sent**").And.Contain($"## {ScopeTask}").And.Contain("## plan/PLAN.md");
+        saved.PlanText.Should().Contain("**Not sent**").And.Contain($"## {ScopeStory}").And.Contain("## plan/PLAN.md");
         saved.State.Inherited!.PlanHash.Should().Be(link.PlanHash);
         var approved = new SessionStore(rig.Data).Load(rig.Repo, "feature")!.Rounds.Last(round => round.PlanSource is not null).PlanSource!;
         approved.Origin.Should().Be("folder");
@@ -104,12 +102,12 @@ public sealed class APlanFolderBindingTests
     {
         await using var rig = await RigAsync();
         await ApproveAsync(rig, Scope);
-        var inside = await rig.ReviewCodeAsync(await JobAsync(rig, ScopeTask));
+        var inside = await rig.ReviewCodeAsync(await JobAsync(rig, ScopeStory));
         Error(inside).Should().BeEmpty("the accepted case first, on this very fixture");
 
-        var outside = await rig.ReviewCodeAsync(await JobAsync(rig, PlanBindingRig.TaskFile));
+        var outside = await rig.ReviewCodeAsync(await JobAsync(rig, PlanBindingRig.StoryFile));
 
-        Error(outside).Should().ContainAll("outside the approved scope", Scope, PlanBindingRig.TaskFile);
+        Error(outside).Should().ContainAll("outside the approved scope", Scope, PlanBindingRig.StoryFile);
     }
 
     // ---------- d3: a change of what the reviewers read refuses a coder start, and names the first difference ----------
@@ -124,7 +122,7 @@ public sealed class APlanFolderBindingTests
         await using var rig = await RigAsync();
         await ApproveAsync(rig, Scope);
 
-        var round = await AfterAsync(rig, ScopeTask, "plan/PLAN.md", text => text + "\nA new requirement nobody reviewed.\n");
+        var round = await AfterAsync(rig, ScopeStory, "plan/PLAN.md", text => text + "\nA new requirement nobody reviewed.\n");
 
         Error(round).Should().ContainAll("plan/PLAN.md", "approved");
     }

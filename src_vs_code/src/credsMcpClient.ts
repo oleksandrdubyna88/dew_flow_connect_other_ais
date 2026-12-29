@@ -3,7 +3,7 @@ import {
   CONSENT_DEADLINE_MS, failed, outcomeOfReply, PLAIN_DEADLINE_MS, spoken, WAITING_SHOWN_AFTER_MS,
   type CredsOutcome, type Reply, type WaitingCall,
 } from './credsMcpWire';
-import { NAMED_START_FIELDS, SESSION_ARGS } from './credsSessionContract';
+import { NAMED_START_FIELDS, SESSION_ARGS, serverVersionOf } from './credsSessionContract';
 import { CREDS_TOOLS, SPIKE_FACTS, type CredsSpikeFacts } from './credsSpikeFacts';
 import type { TreeOps, Termination, Unsubscribe } from './processLauncher';
 
@@ -187,9 +187,19 @@ export class CredsMcpClient {
    * never sent a field it refuses. It starts the child as any call would; no child, a failed list or a list without them is the empty set.
    */
   public async startFields(): Promise<ReadonlySet<string>> {
+    return (await this.startFacts()).fields;
+  }
+
+  /**
+   * The start fields and the version (`serverInfo.version` of its `initialize` answer, when it may be shown: `serverVersionOf`) of ONE child, read together BEFORE a session call, so that what is said
+   * of a call names the child that was asked. No child or a failed open is no field and no version. `listTimedOut` says that the child gave no list in time: its fields are then not known, not absent.
+   */
+  public async startFacts(): Promise<{ readonly fields: ReadonlySet<string>; readonly version: string | undefined; readonly listTimedOut: boolean }> {
     const opened = this.disposed ? undefined : await this.open().catch(() => undefined);
 
-    return opened instanceof CredsSession ? (opened.toolArguments.get(START_KEY) ?? new Set()) : new Set();
+    return opened instanceof CredsSession
+      ? { fields: opened.toolArguments.get(START_KEY) ?? new Set(), version: opened.serverVersion, listTimedOut: opened.listTimedOut }
+      : { fields: new Set(), version: undefined, listTimedOut: false };
   }
 
   /** Calls one tool. It never throws: every end is an outcome. */
@@ -391,12 +401,14 @@ export class CredsMcpClient {
       return failed('absent', this.cure);
     }
     this.live = session;
-    const outcome = initializeFailure(session, await session.initialize(PLAIN_DEADLINE_MS).reply, this.cure);
+    const reply = await session.initialize(PLAIN_DEADLINE_MS).reply;
+    const outcome = initializeFailure(session, reply, this.cure);
     if (outcome !== undefined) {
       this.forget(session);
 
       return outcome;
     }
+    session.serverVersion = reply.kind === 'result' ? serverVersionOf(reply.result) : undefined;
 
     return this.withTools(session);
   }

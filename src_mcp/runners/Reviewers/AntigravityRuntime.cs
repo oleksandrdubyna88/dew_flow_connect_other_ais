@@ -41,6 +41,9 @@ public sealed class AntigravityRuntime(string id = "antigravity") : IReviewerRun
     /// </summary>
     public const string DefaultModel = "gemini-3.8-flash-low";
 
+    /// <summary>The CLI reads files inside its roots, so the round points it at its shared conventions and adds their folder as a root.</summary>
+    public bool ReadsAPointedFile => true;
+
     public ReviewerInvocation Build(
         string role,
         string prompt,
@@ -65,6 +68,8 @@ public sealed class AntigravityRuntime(string id = "antigravity") : IReviewerRun
                 "--json-schema", schemaFilePath,
                 .. Model(settings),
                 .. Workspace(worktreePath),
+                // The round's frozen shared conventions: one more root the hook lets the reader open.
+                .. settings.ReadRoots.SelectMany(root => new[] { "--add-dir", root }),
             ],
             AntigravityReadOnly.Home())
         {

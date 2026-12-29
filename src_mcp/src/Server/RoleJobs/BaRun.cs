@@ -7,11 +7,11 @@ namespace CoaiMcp.Server.RoleJobs;
 
 /// <summary>
 /// The BA role's work (epoch 3 E1 s4, spec C): it reads the epic, asks the routed models for a plan — ONE JSON object, no path — checks the plan over an overlay (disk plus the files the plan would make) with the rules of
-/// <c>validate_work</c> and the device's limits, sends the errors back to the SAME session of the SAME model for at most two repair turns, and only then writes the story and task files, atomically, with a manifest.
+/// <c>validate_work</c> and the device's limits, sends the errors back to the SAME session of the SAME model for at most two repair turns, and only then writes the story files (a story is the last level, issue #1161), atomically, with a manifest.
 /// </summary>
 /// <remarks>
 /// <para><b>Read-only until the end.</b> The model has Read, Glob and Grep (the consultant tool set); the tree is compared around every attempt (<see cref="RoleFailover"/>); coai writes nothing until a plan is valid, and then only
-/// <c>&lt;epic&gt;/stories/**/story.yaml</c> and <c>task.yaml</c> and <c>ba-manifest.json</c> — never a path the model gave (it gave ids).</para>
+/// <c>&lt;epic&gt;/stories/*/story.yaml</c> and <c>ba-manifest.json</c> — never a path the model gave (it gave ids).</para>
 /// <para><b>Ends:</b> <c>succeeded</c> with the manifest in <c>result.json</c>; <c>failed: output-invalid</c> when the plan is still wrong after the second repair turn (zero files written, every turn's answer kept under
 /// <c>attempts/&lt;n&gt;/</c>); <c>failed: refusal</c> when every model declared a refusal; <c>failed: ba-epic</c> when the epic is not fit to plan (it has a story, it is not an epic file); the failover's own ends.</para>
 /// </remarks>
@@ -72,7 +72,6 @@ internal sealed class BaWork : IRoleWork
             json.WriteString("status", "ok");
             json.WriteString("epic", site.EpicId);
             json.WriteNumber("stories", accepted.Plan.Stories.Count);
-            json.WriteNumber("tasks", accepted.Plan.Stories.Sum(story => story.Tasks.Count));
             json.WriteNumber("repairTurns", repairTurns);
             json.WriteString("manifest", $"{site.EpicRel}/stories/{BaPublisher.ManifestName}");
             json.WriteStartArray("files");

@@ -1,9 +1,9 @@
 namespace CoaiMcp.Core.Work;
 
 /// <summary>
-/// Two tasks of one story may run at the same time only when nothing makes one wait for the other and they touch different files. For every pair of <c>parallel: true</c>
-/// siblings: no dependency path between them (<c>parallel-dependent</c>) and no overlapping <c>files</c> (<c>parallel-overlap</c>: equal, or one a path prefix of the other,
-/// case-insensitive). A parallel task must name its files and may not use a glob (<c>parallel-files</c>), because an overlap cannot be decided for a pattern.
+/// Two stories of one epic may run at the same time only when nothing makes one wait for the other and they touch different files. For every pair of <c>parallel: true</c>
+/// sibling stories: no dependency path between them (<c>parallel-dependent</c>) and no overlapping <c>files</c> (<c>parallel-overlap</c>: equal, or one a path prefix of the other,
+/// case-insensitive). A parallel story must name its files and may not use a glob (<c>parallel-files</c>), because an overlap cannot be decided for a pattern.
 /// </summary>
 internal static class WorkParallelRules
 {
@@ -11,10 +11,10 @@ internal static class WorkParallelRules
 
     internal static void Check(WorkFeature feature, IReadOnlyDictionary<string, IReadOnlyList<string>> edges, List<WorkError> errors)
     {
-        foreach (var story in feature.AllStories)
+        foreach (var epic in feature.AllEpics)
         {
-            var parallel = story.Tasks.Where(task => task.Loaded && task.Parallel).ToList();
-            var decidable = parallel.Where(task => FilesAreDecidable(task, errors)).ToList();
+            var parallel = epic.Stories.Where(story => story.Loaded && story.Parallel).ToList();
+            var decidable = parallel.Where(story => FilesAreDecidable(story, errors)).ToList();
             for (var i = 0; i < decidable.Count; i++)
             {
                 for (var j = i + 1; j < decidable.Count; j++)
@@ -25,36 +25,36 @@ internal static class WorkParallelRules
         }
     }
 
-    private static bool FilesAreDecidable(WorkTask task, List<WorkError> errors)
+    private static bool FilesAreDecidable(WorkStory story, List<WorkError> errors)
     {
-        if (Undecidable(task) is not { Length: > 0 } reason)
+        if (Undecidable(story) is not { Length: > 0 } reason)
         {
             return true;
         }
 
-        errors.Add(new WorkError(WorkErrorCodes.ParallelFiles, task.Path, task.Node, reason));
+        errors.Add(new WorkError(WorkErrorCodes.ParallelFiles, story.Path, story.Node, reason));
 
         return false;
     }
 
-    /// <summary>Why no overlap can be ruled out for this task, or empty when its files are named: the one reading of "decidable", for the validator and for <see cref="WorkGraph"/>.</summary>
-    internal static string Undecidable(WorkTask task)
+    /// <summary>Why no overlap can be ruled out for this story, or empty when its files are named: the one reading of "decidable", for the validator and for <see cref="WorkGraph"/>.</summary>
+    internal static string Undecidable(WorkStory story)
     {
-        if (task.Files.Count == 0)
+        if (story.Files.Count == 0)
         {
-            return "a parallel task must list its files; without them no overlap can be ruled out";
+            return "a parallel story must list its files; without them no overlap can be ruled out";
         }
 
-        return task.Files.FirstOrDefault(file => file.IndexOfAny(GlobCharacters) >= 0) is { } glob
-            ? $"the files entry '{glob}' is a glob; a parallel task must name files or folders"
+        return story.Files.FirstOrDefault(file => file.IndexOfAny(GlobCharacters) >= 0) is { } glob
+            ? $"the files entry '{glob}' is a glob; a parallel story must name files or folders"
             : string.Empty;
     }
 
-    private static void Pair(WorkTask a, WorkTask b, IReadOnlyDictionary<string, IReadOnlyList<string>> edges, List<WorkError> errors)
+    private static void Pair(WorkStory a, WorkStory b, IReadOnlyDictionary<string, IReadOnlyList<string>> edges, List<WorkError> errors)
     {
         if (Reaches(a.Node, b.Node, edges) || Reaches(b.Node, a.Node, edges))
         {
-            errors.Add(new WorkError(WorkErrorCodes.ParallelDependent, b.Path, b.Node, $"'{a.Folder}' and '{b.Folder}' are both parallel but one waits for the other, directly or through other tasks"));
+            errors.Add(new WorkError(WorkErrorCodes.ParallelDependent, b.Path, b.Node, $"'{a.Folder}' and '{b.Folder}' are both parallel but one waits for the other, directly or through other stories"));
         }
 
         if (Overlap(a.Files, b.Files) is { } shared)

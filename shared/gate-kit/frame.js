@@ -9,9 +9,11 @@
   var tip = document.getElementById('coai-tip');
   var MAX = 8000;
 
+  // The target is '*' because the page around a sandboxed srcdoc frame is reached by its window object, and the frame cannot
+  // know its origin (a saved copy is a file: page). The messages carry only a size and a screen name.
   function post(message) {
     if (window.parent !== window) {
-      window.parent.postMessage(message, '*');
+      window.parent.postMessage(message, '*'); // NOSONAR: the frame cannot know its parent's origin (see above)
     }
   }
 
@@ -20,7 +22,9 @@
     post({
       coai: 'size',
       w: Math.min(MAX, Math.ceil(Math.max(root.scrollWidth, body.scrollWidth))),
-      h: Math.min(MAX, Math.ceil(Math.max(root.scrollHeight, body.scrollHeight)))
+      // The height of the content alone: the root is never shorter than the frame, so measuring it would never let a pane
+      // shrink after a tall screen or an opened toggle.
+      h: Math.min(MAX, Math.ceil(body.scrollHeight))
     });
   }
 

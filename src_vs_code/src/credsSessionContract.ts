@@ -62,9 +62,53 @@ export const NAMED_START_FIELDS = ['name', 'sessionId', 'resumeIfSaved'] as cons
 /** The versions of creds that know the named start and `creds_end_session` (tags `extension-v1.29.0` and `mcp-v0.14.0`, 2026-12-29). */
 export const CREDS_NAMED_SINCE = { extension: '1.29.0', mcp: '0.14.0' } as const;
 
-/** The one sentence said when creds is older than the named start: the session opened as before, and the cure. */
-export const UPDATE_CREDS_NAMED_SENTENCE =
-  `Update creds to the CredsForDevs extension ${CREDS_NAMED_SINCE.extension} (creds-mcp ${CREDS_NAMED_SINCE.mcp}) or newer so that a session keeps its own Claude conversation and name across /exit.`;
+/** A version that the creds MCP names in its `initialize` answer and that may be shown: digits, dots and a short tail of a plain alphabet. Anything else is not shown. */
+const SERVER_VERSION = /^\d{1,6}\.\d{1,6}\.\d{1,6}[0-9A-Za-z.+-]{0,24}$/u;
+
+/** The `serverInfo.version` of an `initialize` result when it is a version that may be shown, else `undefined`. */
+export function serverVersionOf(result: unknown): string | undefined {
+  const version = memberOf(memberOf(result, 'serverInfo'), 'version');
+
+  return typeof version === 'string' && SERVER_VERSION.test(version) ? version : undefined;
+}
+
+/** The member `key` of an object, or `undefined` for anything that is not an object. */
+const memberOf = (value: unknown, key: string): unknown => (typeof value === 'object' && value !== null ? (value as Readonly<Record<string, unknown>>)[key] : undefined);
+
+/** Whether `version` is at least the named start's creds-mcp (plain `x.y.z` compare; a tail after the third number is ignored). */
+const reachesNamed = (version: string): boolean => {
+  const [have, need] = [version, CREDS_NAMED_SINCE.mcp].map((one) => one.split(/[^0-9]/u).slice(0, 3).map(Number));
+
+  return (have[0] - need[0] || have[1] - need[1] || have[2] - need[2]) >= 0;
+};
+
+/** What is said of the program by its version: which one runs, and what to do with it. "The named start" is the way coai gives a new session its own Claude session id and name. */
+const programPart = (version: string | undefined): string => {
+  if (version === undefined) {
+    return `The creds-mcp program that coai runs did not say its version and does not have the named start. Install creds-mcp ${CREDS_NAMED_SINCE.mcp} or newer`;
+  }
+  if (reachesNamed(version)) {
+    return `The creds-mcp program that coai runs says it is ${version}, but it does not have the named start. Check that the creds-mcp you updated is the one coai starts`;
+  }
+
+  return `The creds-mcp program that coai runs is ${version}, which is too old for the named start. Install creds-mcp ${CREDS_NAMED_SINCE.mcp} or newer`;
+};
+
+/** Why a session that opened with no Claude session id cannot be continued, and what to do NOW. It is said alone when the creds MCP gave no tool list in time (whether it has the named start is not known). */
+export const NO_CLAUDE_ID_SENTENCE =
+  'This session has no Claude session id, so coai cannot continue its conversation after /exit or a lost connection. ' +
+  'Type one message in Claude now, before you leave Claude or reload this window: Claude Code saves a conversation only after its first message.';
+
+/**
+ * What is said when the creds MCP does not have the named start (`name`, `sessionId`, `resumeIfSaved`), in plain words and in the order the person acts: why the session has no Claude session id and what to do
+ * NOW (one message, before leaving Claude or reloading), then which program to update (the CredsForDevs extension's own version does not matter: creds-mcp is a program of its own) and the reload (coai keeps its
+ * creds child for the life of the window).
+ */
+export const updateCredsNamedSentence = (version: string | undefined, noClaudeId: boolean): string =>
+  (noClaudeId ? `${NO_CLAUDE_ID_SENTENCE} ` : 'A new session does not get its own Claude session id and name from coai. ') +
+  `That needs the "named start" of creds-mcp ${CREDS_NAMED_SINCE.mcp}. ${programPart(version)} ` +
+  '(on Windows the creds-mcp.exe of CredsForDevs; in a WSL window also ~/.local/bin/creds-mcp). Updating the CredsForDevs extension alone does not update this program. ' +
+  'Then reload this window.';
 
 /** The arguments of one session call: texts, and the flat `start` object (assignable to the client's `CredsArgs`). */
 export type SessionCallArgs = Readonly<Record<string, string | Readonly<Record<string, string | boolean>>>>;
@@ -258,11 +302,22 @@ export const isOldWindowRefusal = (error: string): boolean => OLD_WINDOW_STARTS.
 const TITLE_PREFIX = 'Creds SSH: ';
 
 /**
+ * The part of a terminal's title that coai puts before the target and the session of a LOCAL session (issue #1167): `coai local: <target> [<session>]`. The `terminal` of a local session is the WHOLE
+ * title, prefix included, so a local title is matched by equality only: it is never a creds title (`Creds SSH: `) and a creds `terminal` never matches it.
+ */
+export const LOCAL_TITLE_PREFIX = 'coai local: ';
+
+/**
  * Whether the editor's terminal named `name` is the one that the answer called `terminal`: creds titles it `Creds SSH: <folder> / <entry> [<session>]`, or
  * `Creds SSH: <entry> [<session>]` with no folder, and the answer holds the last part. The part is matched whole (after the prefix or after a ` / `), so an entry whose name only
  * ends like the answer is not taken.
  */
 export function terminalMatches(name: string, terminal: string): boolean {
+  return terminal.startsWith(LOCAL_TITLE_PREFIX) ? name === terminal : credsTitleMatches(name, terminal);
+}
+
+/** The match of a creds title: see {@link terminalMatches}. */
+function credsTitleMatches(name: string, terminal: string): boolean {
   if (terminal === '' || !name.startsWith(TITLE_PREFIX)) {
     return false;
   }
@@ -291,7 +346,7 @@ export interface TitleHost {
 }
 
 /** The part of a title between the prefix and the entry: the folder that creds shows, `''` when there is none. The title is known to be one of `terminal`. */
-const folderPartOf = (name: string, terminal: string): string => (name === `${TITLE_PREFIX}${terminal}` ? '' : name.slice(TITLE_PREFIX.length, name.length - ` / ${terminal}`.length));
+const folderPartOf = (name: string, terminal: string): string => (name === `${TITLE_PREFIX}${terminal}` || terminal.startsWith(LOCAL_TITLE_PREFIX) ? '' : name.slice(TITLE_PREFIX.length, name.length - ` / ${terminal}`.length));
 
 /** One that may own a title: a candidate, or (`candidate` is `undefined`) a host entry that creds lists and no candidate stands for. */
 interface Claim<T> {

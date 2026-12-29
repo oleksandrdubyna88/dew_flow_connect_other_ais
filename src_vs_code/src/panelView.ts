@@ -36,6 +36,7 @@ import { consultantBody } from './consultantView';
 import type { ClientRegistration } from './setupTab';
 import type { MoveRecord } from './dataMove';
 import type { RolesEmbedState } from './rolesEmbed';
+import type { RoleModelsRead } from './roleModels';
 import type { ConsultantHealthState } from './consultantHealthState';
 import { CONSULTANT_HEALTH_CSS, COPY_COMMANDS } from './consultantHealthView';
 import { consultantRuntimeSkewNote, consultantSkewNote, vaultKeyNote } from './consultSettings';
@@ -319,6 +320,8 @@ export interface PanelState {
   readonly lastDataMove?: MoveRecord | undefined;
   /** The review roles as the Settings page's Roles & prompts draws them (`rolesEmbed.ts`, E4.3) — read only while it can be shown. */
   readonly roles?: RolesEmbedState | undefined;
+  /** coai's own role table (`coai-mcp --roles --format json`) as Setup › Role models draws it (`roleModels.ts`) — `undefined` until the first read lands. */
+  readonly roleModels?: RoleModelsRead | undefined;
   /** When each control the Settings page marks "new" was first seen in this profile (`newTags.ts`). */
   readonly firstSeen?: Readonly<Record<string, number>>;
   /** The time the state was gathered — what a "new" mark is measured against. Absent: the moment the page is drawn. */
@@ -358,10 +361,10 @@ export interface PanelState {
   readonly bugzLoading?: boolean;
 
   /**
-   * What the CLAUDE.md snippet pasted into this workspace is, next to what this build hands out.
+   * What the coai snippet pasted into this workspace is, next to what this build hands out.
    *
-   * <p>Only `older`, `unversioned` and `ahead` produce a line. A workspace that never adopted the
-   * gate is not a problem to report, and one that is current has nothing to say.</p>
+   * <p>`older` and `ahead` produce a line; `current` only when its notes say something (another conventions source, a
+   * CLAUDE.md that does not import AGENTS.md). A workspace that never adopted the gate is not a problem to report.</p>
    */
   readonly snippetStatus: SnippetStatus;
   /**
@@ -1556,7 +1559,8 @@ function onExhaustedNotes(state: PanelState): string {
 }
 
 /**
- * The gate tab: what happens when the rounds run out. The Settings page draws it at Reviews › The gate.
+ * The gate tab: what happens when the rounds run out, and where the shared conventions come from. The Settings page draws
+ * it at Reviews › The gate.
  */
 export function gateBody(state: PanelState): string {
   const s = state.settings;
@@ -1569,6 +1573,11 @@ export function gateBody(state: PanelState): string {
 ${onExhaustedOptions(s.onExhausted)}
   </select>
 ${onExhaustedNotes(state)}
+</div>
+<div class="field">
+  ${labelled('conventionsSource', 'Conventions git URL', 'conventionsSource')}
+  <input type="text" id="conventionsSource" data-setting="conventionsSource" value="${escapeHtml(s.conventionsSource)}"
+         placeholder="a git URL, an absolute local folder, or off" spellcheck="false">
 </div>
 `;
 }
@@ -1745,7 +1754,11 @@ export function serverBody(state: PanelState): string {
     : '';
 
   const snippet = snippetNote(state.snippetStatus);
-  const stale = snippet.length === 0 ? '' : `<div class="stale">${escapeHtml(snippet)}</div>`;
+  // The in-place update only where it can do something: a block with both markers that is behind or names another source.
+  const updatable = state.snippetStatus.kind !== 'absent' && (state.snippetStatus.notes?.updatable.length ?? 0) > 0
+    ? '\n<button class="link" data-command="updateSnippet">Update the snippet</button>'
+    : '';
+  const stale = snippet.length === 0 ? '' : `<div class="stale">${escapeHtml(snippet)}${updatable}</div>`;
 
   // This section is about coai-mcp and nothing else. It carried the Team server's address and
   // version too for a day (0.31.1–0.31.3), on the reasoning that "what am I talking to" is one
@@ -3085,6 +3098,8 @@ export const PANEL_COMMANDS = [
   'runVendor',
   'installServer',
   'checkForUpdate',
+  // "Update the snippet" beside the line that says the workspace's coai snippet is behind (or names another source).
+  'updateSnippet',
   'usageWindow',
   'installVendorCli',
   'updateVendorCli',
@@ -3198,6 +3213,7 @@ export const VSCODE_COMMAND_FOR = {
   chooseBackupFolder: 'coai.changeBackupDirectory',
   restoreBackup: 'coai.restoreBackup',
   showNotifications: 'coai.showNotifications',
+  updateSnippet: 'coai.updateClaudeSnippet',
 } as const satisfies Partial<Record<PanelCommand, string>>;
 
 export function isPanelCommand(value: string | undefined): value is PanelCommand {

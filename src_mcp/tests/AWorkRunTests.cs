@@ -20,7 +20,7 @@ public sealed class AWorkRunTests
     private static string N(string id) => WorkRunPlan.Node(id);
 
     private static WorkRunPlan Four() =>
-        WorkRunPlan.OneStory(("t1-a", "[]", true, 5), ("t2-b", "[]", true, 4), ("t3-c", "[t1-a]", false, 3), ("t4-d", "[]", false, 2));
+        WorkRunPlan.OneEpic(("s1-a", "[]", true, 5), ("s2-b", "[]", true, 4), ("s3-c", "[s1-a]", false, 3), ("s4-d", "[]", false, 2));
 
     private static JsonElement ResultOf(RoleWorkOutcome outcome)
     {
@@ -42,7 +42,7 @@ public sealed class AWorkRunTests
     [Fact]
     public async Task D2_TheIdOfTheChildJob_IsInTheTasksFile_BeforeTheJobIsStarted()
     {
-        var plan = WorkRunPlan.OneStory(("t1-a", "[]", false, 3));
+        var plan = WorkRunPlan.OneEpic(("s1-a", "[]", false, 3));
         await using var rig = await WorkRunRig.CreateAsync(plan);
         WorkTaskRecord? seen = null;
         rig.Coders.OnStart = (node, jobId) =>
@@ -55,14 +55,14 @@ public sealed class AWorkRunTests
         await rig.RunAsync(TestContext.Current.CancellationToken);
 
         seen.Should().NotBeNull();
-        seen!.ChildJobId.Should().Be(rig.Coders.JobOf(N("t1-a")), "written before the start");
+        seen!.ChildJobId.Should().Be(rig.Coders.JobOf(N("s1-a")), "written before the start");
         seen.State.Should().Be(S.Running);
     }
 
     [Fact]
     public async Task D2_AGreenJobGoesToTheGateThenTheLane_TheFirstMergeAfterAStartCostsNoCheckAndNoSecondRound_AndTheRecordIsTheJobs()
     {
-        var plan = WorkRunPlan.OneStory(("t1-a", "[]", false, 3));
+        var plan = WorkRunPlan.OneEpic(("s1-a", "[]", false, 3));
         await using var rig = await WorkRunRig.CreateAsync(plan);
 
         await rig.RunAsync(TestContext.Current.CancellationToken);
@@ -78,14 +78,14 @@ public sealed class AWorkRunTests
     [Fact]
     public async Task D2_AJobThatEndedGreenWithAnExcusedTest_WritesNoRecord_SoTheLaneChecksTheCandidate()
     {
-        var plan = WorkRunPlan.OneStory(("t1-a", "[]", false, 3));
+        var plan = WorkRunPlan.OneEpic(("s1-a", "[]", false, 3));
         await using var rig = await WorkRunRig.CreateAsync(plan);
         rig.Coders.CleanGreen = false;
 
         await rig.RunAsync(TestContext.Current.CancellationToken);
 
         rig.Integration.Checker.Runs.Should().Be(1, "no green record of the job: the candidate is checked");
-        (await rig.MergedAsync()).Should().Equal(N("t1-a"));
+        (await rig.MergedAsync()).Should().Equal(N("s1-a"));
     }
 
     // ---------- d2: another end, no slot, no room ----------
@@ -93,16 +93,16 @@ public sealed class AWorkRunTests
     [Fact]
     public async Task D2_AJobThatEndsAnotherWay_EndsItsTask_WithTheJobsStopWord_AndNoCoderIsHeldBack()
     {
-        var plan = WorkRunPlan.OneStory(("t1-a", "[]", true, 3), ("t2-b", "[]", true, 3));
+        var plan = WorkRunPlan.OneEpic(("s1-a", "[]", true, 3), ("s2-b", "[]", true, 3));
         await using var rig = await WorkRunRig.CreateAsync(plan);
-        rig.Coders.End = (node, _) => node == N("t1-a") ? new CoderJobView(false, RoleJobStates.Failed, "checks-red", "the checks stayed red", string.Empty, string.Empty, string.Empty, false) : null;
+        rig.Coders.End = (node, _) => node == N("s1-a") ? new CoderJobView(false, RoleJobStates.Failed, "checks-red", "the checks stayed red", string.Empty, string.Empty, string.Empty, false) : null;
 
         var result = ResultOf(await rig.RunAsync(TestContext.Current.CancellationToken));
 
-        StateIn(result, "t1-a").Should().Be(S.Failed);
-        TaskIn(result, "t1-a").GetProperty("stop").GetString().Should().Be("checks-red");
-        TaskIn(result, "t1-a").GetProperty("reason").GetString().Should().Contain("checks-red");
-        StateIn(result, "t2-b").Should().Be(S.Merged);
+        StateIn(result, "s1-a").Should().Be(S.Failed);
+        TaskIn(result, "s1-a").GetProperty("stop").GetString().Should().Be("checks-red");
+        TaskIn(result, "s1-a").GetProperty("reason").GetString().Should().Contain("checks-red");
+        StateIn(result, "s2-b").Should().Be(S.Merged);
         result.GetProperty("outcome").GetString().Should().Be("partial");
     }
 
@@ -120,16 +120,16 @@ public sealed class AWorkRunTests
     [Fact]
     public async Task D3_AFindingThatWasAccepted_AndTheGateDidNotAdvance_EndsTheTask_FindingsAccepted()
     {
-        var plan = WorkRunPlan.OneStory(("t1-a", "[]", false, 3), ("t2-b", "[t1-a]", false, 3));
+        var plan = WorkRunPlan.OneEpic(("s1-a", "[]", false, 3), ("s2-b", "[s1-a]", false, 3));
         await using var rig = await WorkRunRig.CreateAsync(plan);
         rig.Rounds.Script = async (request, _) => await FindingsAsync(rig, request);
         rig.Resolving.Script = (task, _, _) => Task.FromResult<SelfStep>(new SelfStep.Closed(Record(task, ResolvedBy.Main) with { Decisions = [new ResolvedDecision("f1", "accept", string.Empty)] }, new TaskGateNext.FindingsAccepted([new TaskGateFinding("f1", "major", "a finding")])));
 
         var result = ResultOf(await rig.RunAsync(TestContext.Current.CancellationToken));
 
-        StateIn(result, "t1-a").Should().Be(S.FindingsAccepted);
-        TaskIn(result, "t1-a").GetProperty("reason").GetString().Should().Contain("f1").And.Contain("accepted");
-        StateIn(result, "t2-b").Should().Be(S.Blocked);
+        StateIn(result, "s1-a").Should().Be(S.FindingsAccepted);
+        TaskIn(result, "s1-a").GetProperty("reason").GetString().Should().Contain("f1").And.Contain("accepted");
+        StateIn(result, "s2-b").Should().Be(S.Blocked);
         (await rig.MergedAsync()).Should().BeEmpty();
     }
 
@@ -141,7 +141,7 @@ public sealed class AWorkRunTests
     [MemberData(nameof(CouldNotTell))]
     public async Task S44_AClosedStepWhoseNextIsNotApplied_OrAGonePendingFileWithNoRecord_IsNeverReadAsGoOnToTheLane_TheTaskEndsGateRefused_WithItsSentence(string how)
     {
-        var plan = WorkRunPlan.OneStory(("t1-a", "[]", false, 3), ("t2-b", "[t1-a]", false, 3));
+        var plan = WorkRunPlan.OneEpic(("s1-a", "[]", false, 3), ("s2-b", "[s1-a]", false, 3));
         await using var rig = await WorkRunRig.CreateAsync(plan);
         rig.Rounds.Script = async (request, _) => await FindingsAsync(rig, request);
         rig.Resolving.Script = (task, _, _) => Task.FromResult<SelfStep>(how == "not-applied"
@@ -150,12 +150,12 @@ public sealed class AWorkRunTests
 
         var result = ResultOf(await rig.RunAsync(TestContext.Current.CancellationToken));
 
-        StateIn(result, "t1-a").Should().Be(S.GateRefused, "the run could not tell: it does not advance the task");
-        TaskIn(result, "t1-a").GetProperty("stop").GetString().Should().Be("gate-unknown");
-        TaskIn(result, "t1-a").GetProperty("reason").GetString().Should().Contain("could not tell").And.Contain("new gate round");
+        StateIn(result, "s1-a").Should().Be(S.GateRefused, "the run could not tell: it does not advance the task");
+        TaskIn(result, "s1-a").GetProperty("stop").GetString().Should().Be("gate-unknown");
+        TaskIn(result, "s1-a").GetProperty("reason").GetString().Should().Contain("could not tell").And.Contain("new gate round");
         (await rig.MergedAsync()).Should().BeEmpty("nothing was merged");
         (await rig.BranchAsync()).Should().Be(rig.Integration.B0, "the branch did not move");
-        StateIn(result, "t2-b").Should().Be(S.Blocked);
+        StateIn(result, "s2-b").Should().Be(S.Blocked);
     }
 
     // ---------- d4: R6 and R9 ----------
@@ -163,7 +163,7 @@ public sealed class AWorkRunTests
     [Fact]
     public async Task D4_R6_ACancelOfTheRun_CancelsItsLiveCoderJobsAndItsLiveResolverJobsFirst_FreesItsClaim_AndEndsWithNothingBegun()
     {
-        var plan = WorkRunPlan.OneStory(("t1-a", "[]", true, 3), ("t2-b", "[]", true, 3), ("t3-c", "[]", true, 3));
+        var plan = WorkRunPlan.OneEpic(("s1-a", "[]", true, 3), ("s2-b", "[]", true, 3), ("s3-c", "[]", true, 3));
         await using var rig = await WorkRunRig.CreateAsync(plan);
         rig.Coders.Hangs = _ => true;
         using var stop = new CancellationTokenSource();
@@ -172,7 +172,7 @@ public sealed class AWorkRunTests
             if (rig.Coders.Starts.Count == 2)
             {
                 // two coders are live, and a resolver job of a third task is live too
-                rig.Pending.Write(new PendingResolution(N("t3-c"), "coder/r20261201100000-aabbccdd", new string('a', 40), "s1", 1, "revise", [new PendingFinding("f1", "major", "x", new string('a', 64))], "2026-12-01T10:00:00.0000000+00:00", new ResolverState([new ResolverAttempt("r20261201100001-11223344", "2026-12-01T10:00:00.0000000+00:00", string.Empty, string.Empty)], string.Empty, string.Empty)));
+                rig.Pending.Write(new PendingResolution(N("s3-c"), "coder/r20261201100000-aabbccdd", new string('a', 40), "s1", 1, "revise", [new PendingFinding("f1", "major", "x", new string('a', 64))], "2026-12-01T10:00:00.0000000+00:00", new ResolverState([new ResolverAttempt("r20261201100001-11223344", "2026-12-01T10:00:00.0000000+00:00", string.Empty, string.Empty)], string.Empty, string.Empty)));
                 stop.CancelAfter(TimeSpan.FromMilliseconds(100));
             }
 
@@ -196,7 +196,7 @@ public sealed class AWorkRunTests
     [Fact]
     public async Task D5_TheRoundOnTheCandidate_ThatIsNotResolved_EndsTheTaskWithItsStopWord()
     {
-        var plan = WorkRunPlan.OneStory(("t1-a", "[]", true, 3), ("t2-b", "[]", true, 3));
+        var plan = WorkRunPlan.OneEpic(("s1-a", "[]", true, 3), ("s2-b", "[]", true, 3));
         await using var rig = await WorkRunRig.CreateAsync(plan);
         rig.Rounds.Script = (request, _) => request.Again ? Task.FromResult<TaskGateAnswer?>(new TaskGateAnswer(true, "the gate refuses a round on a commit it has seen", string.Empty, 0, string.Empty, string.Empty, string.Empty, [], false, false)) : Task.FromResult<TaskGateAnswer?>(null);
 
@@ -213,7 +213,7 @@ public sealed class AWorkRunTests
     public async Task D3_ACandidateThatIsRed_EndsItsTask_CandidateRed_AndTheBranchStays()
     {
         // each job is green alone with its own record; the candidate of whichever merges second is checked, and the checks are red
-        var plan = WorkRunPlan.OneStory(("t1-a", "[]", true, 5), ("t2-b", "[]", true, 4));
+        var plan = WorkRunPlan.OneEpic(("s1-a", "[]", true, 5), ("s2-b", "[]", true, 4));
         await using var rig = await WorkRunRig.CreateAsync(plan);
         rig.Integration.Checker.ForcedState = "candidate-red";
 

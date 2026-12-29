@@ -23,28 +23,32 @@ internal sealed class InMemoryWorkFolder(IReadOnlyDictionary<string, string> fil
         : new WorkFile.Text(text);
 }
 
-/// <summary>The valid base plan of the vectors (one epoch, one MVP epic, one story, one task), and the helpers that change it.</summary>
+/// <summary>The valid base plan of the vectors (one epoch, one MVP epic, one story — the last level, issue #1161), and the helpers that change it.</summary>
 internal static class WorkPlan
 {
-    internal static readonly WorkLimits Defaults = new(MaxEpicsPerEpoch: 5, MvpMin: 1, MvpMax: 2, MaxStoriesPerEpic: 8, MaxTasksPerStory: 6);
+    internal static readonly WorkLimits Defaults = new(MaxEpicsPerEpoch: 5, MvpMin: 1, MvpMax: 2, MaxStoriesPerEpic: 8);
 
     internal const string Epic = "epoch-1/e1-core";
     internal const string Story = Epic + "/stories/s1-first";
-    internal const string TaskFile = Story + "/tasks/t1-one/task.yaml";
+    internal const string StoryFile = Story + "/story.yaml";
 
     internal static Dictionary<string, string> Base() => new()
     {
         ["feature.yaml"] = "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n" + Declared.YamlLines,
         ["epoch-1/epoch.yaml"] = "id: epoch-1\ntitle: Foundation\ndependsOn: []\nepics:\n  - e1-core\n",
         [Epic + "/epic.yaml"] = "id: e1-core\ntitle: Core\nmvp: true\ndependsOn: []\n",
-        [Story + "/story.yaml"] = "id: s1-first\ntitle: First\ndependsOn: []\n",
-        [TaskFile] = Task("t1-one"),
+        [StoryFile] = StoryText("s1-first"),
     };
 
-    internal static string Task(string id, string kind = "code", int complexity = 3, string dependsOn = "[]", bool parallel = false, string files = "\n  - src/x.txt", string extra = "") =>
-        $"id: {id}\ntitle: Task {id}\nkind: {kind}\ncomplexity: {complexity}\ndependsOn: {dependsOn}\nparallel: {(parallel ? "true" : "false")}\nfiles:{files}\ndod:\n  - id: d1\n    item: it works\n{extra}";
+    /// <summary>The text of a story file with its work keys.</summary>
+    internal static string StoryText(string id, string kind = "code", int complexity = 3, string dependsOn = "[]", bool parallel = false, string files = "\n  - src/x.txt", string extra = "") =>
+        $"id: {id}\ntitle: Story {id}\nkind: {kind}\ncomplexity: {complexity}\ndependsOn: {dependsOn}\nparallel: {(parallel ? "true" : "false")}\nfiles:{files}\ndod:\n  - id: d1\n    item: it works\n{extra}";
 
-    internal static string TaskPath(string story, string id) => $"{story}/tasks/{id}/task.yaml";
+    /// <summary>The text of an OLD task file (before a story was the last level): what a plan written before 2026-12-29 still holds.</summary>
+    internal static string LegacyTask(string id, string kind = "code", int complexity = 3, string files = "\n  - src/x.txt", string extra = "") =>
+        $"id: {id}\ntitle: Task {id}\nkind: {kind}\ncomplexity: {complexity}\ndependsOn: []\nparallel: false\nfiles:{files}\ndod:\n  - id: d1\n    item: it works\n{extra}";
+
+    internal static string LegacyTaskPath(string story, string id) => $"{story}/tasks/{id}/task.yaml";
 
     internal static WorkReport Validate(IReadOnlyDictionary<string, string> files, WorkLimits? limits = null) =>
         new WorkPlanValidator(new StrictYamlReader()).Validate(new InMemoryWorkFolder(files), limits ?? Defaults);
@@ -87,7 +91,6 @@ internal static class WorkPlan
             Read("maxEpicsPerEpoch", Defaults.MaxEpicsPerEpoch),
             mvp.ValueKind == JsonValueKind.Object ? mvp.GetProperty("min").GetInt32() : Defaults.MvpMin,
             mvp.ValueKind == JsonValueKind.Object ? mvp.GetProperty("max").GetInt32() : Defaults.MvpMax,
-            Read("maxStoriesPerEpic", Defaults.MaxStoriesPerEpic),
-            Read("maxTasksPerStory", Defaults.MaxTasksPerStory));
+            Read("maxStoriesPerEpic", Defaults.MaxStoriesPerEpic));
     }
 }

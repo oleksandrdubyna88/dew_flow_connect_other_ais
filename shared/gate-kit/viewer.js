@@ -72,9 +72,11 @@
     setScale(scale);
   }
 
+  // The target is '*' because a frame sandboxed without allow-same-origin has an opaque origin that no name can match; the
+  // message is posted to that pane's own window object, so nobody else receives it.
   function post(pane, message) {
     if (pane.frame.contentWindow) {
-      pane.frame.contentWindow.postMessage(message, '*');
+      pane.frame.contentWindow.postMessage(message, '*'); // NOSONAR: an opaque-origin frame has no origin to name (see above)
     }
   }
 
@@ -124,15 +126,23 @@
       post(pane, { coai: 'marks', on: state.marks });
       post(pane, { coai: 'hello' });
     });
+    // A browser fires the scroll a pane got from another one later, after this handler ended; when that pane is shorter its
+    // position is clamped, and passing it back would pull the taller pane up. So each pane remembers where it was put and
+    // ignores the one scroll that lands there.
     pane.viewport.addEventListener('scroll', function () {
-      if (state.syncing) {
+      var echo = pane.echo;
+      pane.echo = null;
+      if (state.syncing || (echo && echo.left === pane.viewport.scrollLeft && echo.top === pane.viewport.scrollTop)) {
         return;
       }
       state.syncing = true;
       visiblePanes().forEach(function (other) {
+        var before = { left: other.viewport.scrollLeft, top: other.viewport.scrollTop };
         if (other !== pane) {
           other.viewport.scrollLeft = pane.viewport.scrollLeft;
           other.viewport.scrollTop = pane.viewport.scrollTop;
+          var after = { left: other.viewport.scrollLeft, top: other.viewport.scrollTop };
+          other.echo = after.left !== before.left || after.top !== before.top ? after : null;
         }
       });
       state.syncing = false;
@@ -155,21 +165,28 @@
     var shield = $('.coai-shield', pane.element);
     if (shield) {
       shield.addEventListener('pointerdown', function (event) {
+        var pointer = event.pointerId;
         var startX = event.clientX;
         var startY = event.clientY;
         var left = pane.viewport.scrollLeft;
         var top = pane.viewport.scrollTop;
         shield.setPointerCapture(event.pointerId);
         function move(next) {
+          if (next.pointerId !== pointer) {
+            return;
+          }
           pane.viewport.scrollLeft = left - (next.clientX - startX);
           pane.viewport.scrollTop = top - (next.clientY - startY);
         }
+        // A drag ends on the button going up, and also when the browser cancels it or the capture is lost (a context menu,
+        // Alt+Tab, a touch gesture) — or the pane would follow the pointer with no button held.
+        var ends = ['pointerup', 'pointercancel', 'lostpointercapture'];
         function up() {
           shield.removeEventListener('pointermove', move);
-          shield.removeEventListener('pointerup', up);
+          ends.forEach(function (type) { shield.removeEventListener(type, up); });
         }
         shield.addEventListener('pointermove', move);
-        shield.addEventListener('pointerup', up);
+        ends.forEach(function (type) { shield.addEventListener(type, up); });
       });
     }
   });
@@ -241,6 +258,13 @@
     });
   });
 
+  // A fitted page stays fitted when the panel or window changes size, full screen included.
+  window.addEventListener('resize', function () {
+    if (state.autoFit) {
+      fit();
+    }
+  });
+
   document.addEventListener('keydown', function (event) {
     var target = event.target;
     if (target instanceof Element && target.closest('input,textarea,select')) {
@@ -263,9 +287,9 @@
     full.hidden = false;
     full.addEventListener('click', function () {
       if (document.fullscreenElement) {
-        document.exitFullscreen();
+        void document.exitFullscreen();
       } else {
-        document.documentElement.requestFullscreen();
+        void document.documentElement.requestFullscreen();
       }
     });
   }

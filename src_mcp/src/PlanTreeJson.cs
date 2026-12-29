@@ -40,9 +40,9 @@ internal static class PlanTreeJson
         json.WriteEndArray();
     }
 
-    /// <summary>A note that names a task starts with its folder path and a colon (<c>WorkTaskRules.Notes</c>).</summary>
+    /// <summary>A note that names a story starts with its folder path and a colon (<c>WorkStoryRules.Notes</c>).</summary>
     private static bool NamesTheItem(string note, PlanTreeNode node) =>
-        node.Level == "task" && node.ErrorNode.Length > 0 && note.StartsWith(node.ErrorNode + ": ", StringComparison.Ordinal);
+        node.Level == "story" && node.ErrorNode.Length > 0 && note.StartsWith(node.ErrorNode + ": ", StringComparison.Ordinal);
 
     private static void WriteItem(
         Utf8JsonWriter json, PlanTreeNode node, IEnumerable<WorkError> errors, IEnumerable<string> notes, PlanTreeStatus statuses, PlanEventIndex events)
@@ -54,9 +54,9 @@ internal static class PlanTreeJson
         json.WriteString("folder", node.Folder);
         json.WriteString("title", node.Title);
         json.WriteBoolean("loaded", node.Loaded);
-        if (node.Task is { } task)
+        if (node.Story is { } story)
         {
-            WriteTask(json, task, statuses.Tasks[node.Path]);
+            WriteStory(json, story, statuses.Stories[node.Path]);
         }
         else
         {
@@ -86,28 +86,28 @@ internal static class PlanTreeJson
         json.WriteEndObject();
     }
 
-    private static void WriteTask(Utf8JsonWriter json, WorkTask task, WorkTaskStatus status)
+    private static void WriteStory(Utf8JsonWriter json, WorkStory story, WorkTaskStatus status)
     {
-        json.WriteString("kind", task.Kind);
-        json.WriteNumber("complexity", task.Complexity);
-        if (task.Security == SecurityFlag.Absent)
+        json.WriteString("kind", story.Kind);
+        json.WriteNumber("complexity", story.Complexity);
+        if (story.Security == SecurityFlag.Absent)
         {
             json.WriteNull("security");
         }
         else
         {
-            json.WriteBoolean("security", task.Security == SecurityFlag.True);
+            json.WriteBoolean("security", story.Security == SecurityFlag.True);
         }
 
         json.WriteStartArray("dependsOn");
-        foreach (var id in task.DependsOn)
+        foreach (var id in story.DependsOn)
         {
             json.WriteStringValue(id);
         }
 
         json.WriteEndArray();
         json.WriteStartArray("dod");
-        foreach (var item in task.Dod)
+        foreach (var item in story.Dod)
         {
             json.WriteStartObject();
             json.WriteString("id", item.Id);
@@ -116,10 +116,10 @@ internal static class PlanTreeJson
         }
 
         json.WriteEndArray();
-        json.WriteString("declaredStatus", task.Status);
+        json.WriteString("declaredStatus", story.Status);
         json.WriteString("status", WorkStatusRule.Name(status.Status));
         json.WriteString("statusReason", status.Reason);
-        json.WriteBoolean("statusMismatch", task.Status.Length > 0 && task.Status != WorkStatusRule.Name(status.Status));
+        json.WriteBoolean("statusMismatch", story.Status.Length > 0 && story.Status != WorkStatusRule.Name(status.Status));
         json.WriteBoolean("notGated", status.NotGated);
         json.WriteBoolean("notReviewed", status.NotReviewed);
         json.WriteString("gateOutcome", status.GateOutcome);

@@ -2,15 +2,16 @@ using System.Text.Json;
 
 namespace CoaiMcp.Core.Work;
 
-/// <summary>One <c>dod</c> item of a task the BA wrote.</summary>
+/// <summary>One <c>dod</c> item of a story the BA wrote.</summary>
 public sealed record BaDod(string Id, string Item);
 
-/// <summary>One task of the BA's output — every key of a <c>task.yaml</c> but <c>status</c>, which a new task has no use for. <see cref="Security"/> is null when the BA did not say.</summary>
-public sealed record BaTask(
-    string Id, string Title, string Kind, int Complexity, IReadOnlyList<string> DependsOn, bool Parallel, IReadOnlyList<string> Files, IReadOnlyList<BaDod> Dod, bool? Security = null);
-
-/// <summary>One story of the BA's output and its tasks. <see cref="Cornerstone"/> is null when the BA did not say.</summary>
-public sealed record BaStory(string Id, string Title, IReadOnlyList<string> DependsOn, IReadOnlyList<BaTask> Tasks, bool? Cornerstone = null);
+/// <summary>
+/// One story of the BA's output — every key of a <c>story.yaml</c> but <c>status</c>, which a new story has no use for. A story is the last level of the plan (issue #1161): the BA does not split it.
+/// <see cref="Cornerstone"/> and <see cref="Security"/> are null when the BA did not say.
+/// </summary>
+public sealed record BaStory(
+    string Id, string Title, IReadOnlyList<string> DependsOn, string Kind, int Complexity, bool Parallel, IReadOnlyList<string> Files, IReadOnlyList<BaDod> Dod, bool? Cornerstone = null,
+    bool? Security = null);
 
 /// <summary>The BA's plan of an epic: the epic's id (an echo coai checks against the folder) and its stories.</summary>
 public sealed record BaPlan(string Epic, IReadOnlyList<BaStory> Stories, IReadOnlyList<string> Notes);
@@ -30,7 +31,7 @@ public abstract record BaRead
     /// <summary>The model declared it would not do the work (arm <c>refused</c>).</summary>
     public sealed record Refused(string Reason) : BaRead;
 
-    /// <summary>The answer is not that shape; each entry says where and what (<c>stories[1].tasks[0].complexity: …</c>).</summary>
+    /// <summary>The answer is not that shape; each entry says where and what (<c>stories[1].complexity: …</c>).</summary>
     public sealed record Wrong(IReadOnlyList<string> Problems) : BaRead;
 }
 
@@ -39,15 +40,14 @@ public abstract record BaRead
 /// ALL are listed. Neither half of the product has a JSON Schema engine, so this is the engine for the one shape, and <c>ABaOutputSchemaAgreesWithTheWorkPlanTests</c> holds it to the file.
 /// </summary>
 /// <remarks>
-/// <para><b>Ids cannot escape a folder</b> (spec E.1). A story id must match <c>^s\d+-[a-z0-9-]+$</c> and a task id <c>^t\d+-[a-z0-9-]+$</c> in full — printable ASCII, no <c>/</c>, no <c>..</c> — so a path derived from an id
+/// <para><b>Ids cannot escape a folder</b> (spec E.1). A story id must match <c>^s\d+-[a-z0-9-]+$</c> in full — printable ASCII, no <c>/</c>, no <c>..</c> — so a path derived from an id
 /// stays inside the epic folder; the publisher checks the resolved path as well, and this check is what lets it hold.</para>
 /// <para>Pure: JSON in, a value out. It never reads a file and never throws for an answer that is wrong.</para>
 /// </remarks>
 public static class BaOutputReader
 {
     private static readonly string[] RootKeys = ["status", "reason", "epic", "stories", "notes"];
-    private static readonly string[] StoryKeys = ["id", "title", "dependsOn", "cornerstone", "tasks"];
-    private static readonly string[] TaskKeys = ["id", "title", "kind", "complexity", "dependsOn", "parallel", "files", "dod", "security"];
+    private static readonly string[] StoryKeys = ["id", "title", "dependsOn", "cornerstone", "kind", "complexity", "parallel", "files", "dod", "security"];
     private static readonly string[] DodKeys = ["id", "item"];
 
     public static BaRead Read(JsonElement root)
@@ -109,7 +109,7 @@ public static class BaOutputReader
         {
             problems.Add($"{at}: must be an object");
 
-            return new BaStory(string.Empty, string.Empty, [], []);
+            return new BaStory(string.Empty, string.Empty, [], string.Empty, 0, false, [], []);
         }
 
         UnknownKeys(story, StoryKeys, at, problems);
@@ -117,58 +117,28 @@ public static class BaOutputReader
         var title = Text(story, "title", at, problems);
         var depends = Strings(story, "dependsOn", at, problems, required: true);
         var cornerstone = Flag(story, "cornerstone", at, problems);
-        var tasks = new List<BaTask>();
-        if (!story.TryGetProperty("tasks", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() == 0)
-        {
-            problems.Add($"{at}.tasks: required, a list with at least one task");
-        }
-        else
-        {
-            var index = 0;
-            foreach (var task in list.EnumerateArray())
-            {
-                tasks.Add(Task(task, $"{at}.tasks[{index++}]", problems));
-            }
-        }
-
-        return new BaStory(id, title, depends, tasks, cornerstone);
-    }
-
-    private static BaTask Task(JsonElement task, string at, List<string> problems)
-    {
-        if (task.ValueKind != JsonValueKind.Object)
-        {
-            problems.Add($"{at}: must be an object");
-
-            return new BaTask(string.Empty, string.Empty, string.Empty, 0, [], false, [], []);
-        }
-
-        UnknownKeys(task, TaskKeys, at, problems);
-        var id = Id(task, WorkTables.TaskIdPattern, at, problems);
-        var title = Text(task, "title", at, problems);
-        var kind = Text(task, "kind", at, problems);
+        var kind = Text(story, "kind", at, problems);
         if (kind.Length > 0 && !WorkTables.Kinds.Contains(kind))
         {
             problems.Add($"{at}.kind: '{kind}' is not one of {string.Join(", ", WorkTables.Kinds)}");
         }
 
-        var complexity = Complexity(task, at, problems);
-        var depends = Strings(task, "dependsOn", at, problems, required: true);
-        var parallel = Flag(task, "parallel", at, problems);
+        var complexity = Complexity(story, at, problems);
+        var parallel = Flag(story, "parallel", at, problems);
         if (parallel is null)
         {
             problems.Add($"{at}.parallel: required, true or false");
         }
 
-        var files = Strings(task, "files", at, problems, required: true);
+        var files = Strings(story, "files", at, problems, required: true);
 
-        return new BaTask(id, title, kind, complexity, depends, parallel ?? false, files, Dod(task, at, problems), Flag(task, "security", at, problems));
+        return new BaStory(id, title, depends, kind, complexity, parallel ?? false, files, Dod(story, at, problems), cornerstone, Flag(story, "security", at, problems));
     }
 
-    private static List<BaDod> Dod(JsonElement task, string at, List<string> problems)
+    private static List<BaDod> Dod(JsonElement story, string at, List<string> problems)
     {
         var items = new List<BaDod>();
-        if (!task.TryGetProperty("dod", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() == 0)
+        if (!story.TryGetProperty("dod", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() == 0)
         {
             problems.Add($"{at}.dod: required, a list with at least one item");
 
@@ -193,9 +163,9 @@ public static class BaOutputReader
         return items;
     }
 
-    private static int Complexity(JsonElement task, string at, List<string> problems)
+    private static int Complexity(JsonElement story, string at, List<string> problems)
     {
-        if (!task.TryGetProperty("complexity", out var value) || value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var number))
+        if (!story.TryGetProperty("complexity", out var value) || value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var number))
         {
             problems.Add($"{at}.complexity: required, a whole number from {WorkTables.ComplexityMin} to {WorkTables.ComplexityMax} (not a string, not a fraction)");
 

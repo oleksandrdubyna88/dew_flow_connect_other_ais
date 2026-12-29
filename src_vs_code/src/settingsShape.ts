@@ -11,6 +11,7 @@
  */
 
 import { BACKUP_SCHEDULE_DEFAULT, backupFolderHere } from './backupSettings';
+import { DEFAULT_CONVENTIONS_SOURCE } from './conventionsDefault';
 import { rowsOnTheWire } from './catalogRules';
 import { catalogRowOnTheWire, consultantsEnv } from './consultantsWire';
 import { DEFAULT_VENDORS, Vendor } from './vendors';
@@ -141,6 +142,14 @@ export interface CoaiSettings {
    */
   readonly kimiAllowNetworkSignIn: boolean;
 
+  /**
+   * Where coai takes the shared conventions from — `COAI_CONVENTIONS_SOURCE` on the wire: a git URL (the latest `main`,
+   * never a pin), an absolute local folder read as it is, or `off`. The server keeps a local copy in its data folder and
+   * names it to agents (the `conventions` tool) and reviewers; the snippet's copy command fills the URL in. Written only
+   * when it differs from the default public repository; an empty box is the default.
+   */
+  readonly conventionsSource: string;
+
   readonly onExhausted: OnExhausted;
   readonly maxConcurrency: number;
   readonly maxPerProvider: number;
@@ -229,6 +238,7 @@ export const DEFAULTS: CoaiSettings = {
   backupSchedule: BACKUP_SCHEDULE_DEFAULT,
   backupDirectory: '',
   kimiAllowNetworkSignIn: false,
+  conventionsSource: DEFAULT_CONVENTIONS_SOURCE,
   onExhausted: 'auto',
   maxConcurrency: 3,
   maxPerProvider: 2,
@@ -271,6 +281,8 @@ export const OVERLAID_SETTINGS: readonly string[] = [
   'vibeHomesDirectory',
   // Whether THIS side's home may hold a Kimi sign-in on network storage — the home is this side's (a WSL home is not a Windows one).
   'kimiAllowNetworkSignIn',
+  // Where THIS side takes the shared conventions from: a local folder is a path on this side, like the Vibe homes folder.
+  'conventionsSource',
   // The backup schedule is the work's (a side may back up on its own rhythm), and the folder is a path on THIS side — the same drive is 'V:\\' here and '/mnt/v' there.
   'backupSchedule', 'backupDirectory',
   // Which chat presets this side's catalog moved (E4.6a) — beside its `vendors`, which hold the rows they became.
@@ -370,6 +382,7 @@ export function settingsFrom(read: ConfigReader): CoaiSettings {
     backupSchedule: asString(read('backupSchedule')) || BACKUP_SCHEDULE_DEFAULT,
     backupDirectory: backupFolderHere(asString(read('backupDirectory')), process.platform === 'win32'),
     kimiAllowNetworkSignIn: read('kimiAllowNetworkSignIn') === true,
+    conventionsSource: asString(read('conventionsSource')) || DEFAULT_CONVENTIONS_SOURCE,
 
     codeWorkspace: read('codeWorkspace') === 'worktree' ? 'worktree' : 'none',
     roles: rolesFrom(read('roles')),
@@ -504,6 +517,11 @@ export function envBlock(
   // (`PanelSettings.KimiAllowNetworkSignIn`); a variable in the client's config wins over this file.
   if (settings.kimiAllowNetworkSignIn) {
     env['COAI_KIMI_ALLOW_NETWORK_SIGNIN'] = 'true';
+  }
+  // Only when it differs from the default public repository: `off`, a local folder or another URL. The server reads the
+  // environment over this file, and an empty environment value falls through to the file.
+  if (settings.conventionsSource !== DEFAULT_CONVENTIONS_SOURCE) {
+    env['COAI_CONVENTIONS_SOURCE'] = settings.conventionsSource;
   }
   return env;
 }

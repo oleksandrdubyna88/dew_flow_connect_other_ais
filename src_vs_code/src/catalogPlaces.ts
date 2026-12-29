@@ -47,6 +47,7 @@ export const CATALOG_TABS: readonly CatalogTab[] = [
       { id: 'team', label: 'Team servers' },
       { id: 'mcp', label: 'MCP server' },
       { id: 'side', label: 'This side' },
+      { id: 'roles', label: 'Role models' },
     ],
   },
   { id: 'promptsCommands', label: 'Prompts & Commands', subs: [], module: 'prompts' },

@@ -1,16 +1,15 @@
 {
- "$comment": "Test vectors of the work-plan validator (epoch 3 E1 s2). Each vector is {name, covers, files, limits?, expect}: `files` maps a path inside a feature folder to its text; `limits` holds the device limits (maxEpicsPerEpoch, mvpEpics {min,max}, maxStoriesPerEpic, maxTasksPerStory) and falls back to the shipped defaults (5, 1-2, 8, 6); `expect` is the sorted list of the DISTINCT error codes the validator answers - [] for a valid plan. A file value may also be {prefix, line, times}: prefix followed by `line` repeated `times` times (a file over the 64 KiB cap without 64 KiB of JSON). Server only in E1 (the extension has no YAML reader). Every error code has one failing and one passing vector (AWorkPlanVectorsTests).",
+ "$comment": "Test vectors of the work-plan validator (epoch 3 E1 s2). Each vector is {name, covers, files, limits?, expect}: `files` maps a path inside a feature folder to its text; `limits` holds the device limits (maxEpicsPerEpoch, mvpEpics {min,max}, maxStoriesPerEpic) and falls back to the shipped defaults (5, 1-2, 8); `expect` is the sorted list of the DISTINCT error codes the validator answers - [] for a valid plan. A file value may also be {prefix, line, times}: prefix followed by `line` repeated `times` times (a file over the 64 KiB cap without 64 KiB of JSON). Server only in E1 (the extension has no YAML reader). Every error code has one failing and one passing vector (AWorkPlanVectorsTests). Since issue #1161 a story is the last level of a plan and carries the work keys; the vectors named \"old task\" or \"old story\" keep a story written before, with task folders, which is folded into its story.",
  "vectors": [
   {
-   "name": "yaml-too-large: a task file of 65 KiB + 1",
+   "name": "yaml-too-large: a story file of 65 KiB + 1",
    "covers": "yaml-too-large",
    "files": {
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": {
-     "prefix": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s1-first/story.yaml": {
+     "prefix": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
      "line": "# padding to go over the cap padding padding padding\n",
      "times": 1300
     }
@@ -20,15 +19,14 @@
    ]
   },
   {
-   "name": "pass for yaml-too-large: a task file under the cap",
+   "name": "pass for yaml-too-large: a story file under the cap",
    "covers": "yaml-too-large",
    "files": {
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": {
-     "prefix": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s1-first/story.yaml": {
+     "prefix": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
      "line": "# padding to go over the cap padding padding padding\n",
      "times": 1000
     }
@@ -42,8 +40,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "yaml-syntax"
@@ -56,8 +53,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\na stray line\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\na stray line\n"
    },
    "expect": [
     "yaml-syntax"
@@ -70,8 +66,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n\t- src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n\t- src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "yaml-syntax"
@@ -84,8 +79,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: 'It''s task one' # a comment\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: 'It''s task one' # a comment\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": []
   },
@@ -96,8 +90,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: &a \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: &a \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "yaml-forbidden"
@@ -110,8 +103,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: *a\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: *a\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "yaml-forbidden"
@@ -124,8 +116,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: !!int 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: !!int 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "yaml-forbidden"
@@ -138,8 +129,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: |\n  Task one\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: |\n  Task one\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "yaml-forbidden"
@@ -152,8 +142,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles: [src/t1-one.txt]\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles: [src/t1-one.txt]\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "yaml-forbidden"
@@ -166,8 +155,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - {id: d1, item: \"it works\"}\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - {id: d1, item: \"it works\"}\n"
    },
    "expect": [
     "yaml-forbidden"
@@ -180,8 +168,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n---\nid: t2-two\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n---\nid: t2-two\n"
    },
    "expect": [
     "yaml-forbidden"
@@ -194,8 +181,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "%YAML 1.2\nid: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "%YAML 1.2\nid: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "yaml-forbidden"
@@ -208,8 +194,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "---\n# the one document\nid: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "---\n# the one document\nid: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": []
   },
@@ -220,8 +205,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\ncomplexity: 4\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\ncomplexity: 4\n"
    },
    "expect": [
     "yaml-duplicate-key"
@@ -234,8 +218,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"a\"\n  - id: d2\n    item: \"b\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"a\"\n  - id: d2\n    item: \"b\"\n"
    },
    "expect": []
   },
@@ -245,8 +228,7 @@
    "files": {
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "missing-file"
@@ -258,15 +240,14 @@
    "files": {
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "missing-file"
    ]
   },
   {
-   "name": "missing-file: a task folder without task.yaml",
+   "name": "missing-file: an old task folder without task.yaml",
    "covers": "missing-file",
    "files": {
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
@@ -286,8 +267,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
     "architecture/notes.md": "text",
     "spikes/x.yaml": "not: a plan"
    },
@@ -300,8 +280,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: \"5\"\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: \"5\"\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "wrong-type"
@@ -314,8 +293,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: yes\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: yes\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "wrong-type"
@@ -328,8 +306,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn:\n  a: b\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn:\n  a: b\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "wrong-type"
@@ -342,8 +319,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "- a\n- b\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "wrong-type"
@@ -356,20 +332,18 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 5\ndependsOn: []\nparallel: true\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 5\ndependsOn: []\nparallel: true\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": []
   },
   {
-   "name": "missing-key: a task without kind",
+   "name": "missing-key: a story without kind",
    "covers": "missing-key",
    "files": {
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "missing-key"
@@ -382,8 +356,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n"
    },
    "expect": [
     "missing-key"
@@ -396,8 +369,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": []
   },
@@ -408,8 +380,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\nsecuirty: true\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\nsecuirty: true\n"
    },
    "expect": [
     "unknown-key"
@@ -422,8 +393,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\nowner: me\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\nowner: me\n"
    },
    "expect": [
     "unknown-key"
@@ -436,13 +406,12 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nplan: PLAN.md\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\nsecurity: false\nstatus: open\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\nsecurity: false\nstatus: open\n"
    },
    "expect": []
   },
   {
-   "name": "bad-id: an uppercase task id (the folder matches)",
+   "name": "bad-id: an uppercase old task id (the folder matches)",
    "covers": "bad-id",
    "files": {
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
@@ -462,15 +431,14 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-../../../outside\ntitle: \"Story s1-../../../outside\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-../../../outside\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "bad-id"
    ]
   },
   {
-   "name": "bad-id: a task id with a slash (also not its folder name; one error is enough)",
+   "name": "bad-id: an old task id with a slash (also not its folder name; one error is enough)",
    "covers": "bad-id",
    "files": {
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
@@ -490,8 +458,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d-one\n    item: \"a\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d-one\n    item: \"a\"\n"
    },
    "expect": [
     "bad-id"
@@ -504,8 +471,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": []
   },
@@ -516,8 +482,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 11\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 11\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "bad-value"
@@ -530,8 +495,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: -1\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: -1\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "bad-value"
@@ -544,8 +508,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: magic\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: magic\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "bad-value"
@@ -558,8 +521,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\nstatus: finished\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\nstatus: finished\n"
    },
    "expect": [
     "bad-value"
@@ -572,8 +534,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - ../outside.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - ../outside.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "bad-value"
@@ -586,13 +547,12 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: security\ncomplexity: 10\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: security\ncomplexity: 10\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": []
   },
   {
-   "name": "folder-id-mismatch: a task folder that is not its id",
+   "name": "folder-id-mismatch: an old task folder that is not its id",
    "covers": "folder-id-mismatch",
    "files": {
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
@@ -612,8 +572,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-other\ntitle: \"Epic e1-other\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "folder-id-mismatch"
@@ -626,8 +585,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-2\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "folder-id-mismatch"
@@ -640,8 +598,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s2-second\ntitle: \"Story s2-second\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s2-second\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "folder-id-mismatch"
@@ -654,8 +611,7 @@
     "feature.yaml": "id: anything-goes\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": []
   },
@@ -666,8 +622,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics: []\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "list-folder-mismatch"
@@ -680,8 +635,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n  - e2-ghost\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "list-folder-mismatch"
@@ -694,8 +648,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-2\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "list-folder-mismatch"
@@ -708,8 +661,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e2-extra\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
     "epoch-1/e2-extra/epic.yaml": "id: e2-extra\ntitle: \"Epic e2-extra\"\ndependsOn: []\n"
    },
    "expect": []
@@ -721,8 +673,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n  - e2-extra\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
     "epoch-1/e2-extra/epic.yaml": "id: e2-extra\ntitle: \"Epic e2-extra\"\ndependsOn: []\n"
    },
    "limits": {
@@ -739,8 +690,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n  - e2-extra\n  - e3-more\n  - e4-last\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
     "epoch-1/e2-extra/epic.yaml": "id: e2-extra\ntitle: \"Epic e2-extra\"\ndependsOn: []\n",
     "epoch-1/e3-more/epic.yaml": "id: e3-more\ntitle: \"Epic e3-more\"\ndependsOn: []\n",
     "epoch-1/e4-last/epic.yaml": "id: e4-last\ntitle: \"Epic e4-last\"\ndependsOn: []\n"
@@ -759,8 +709,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n  - e2-extra\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
     "epoch-1/e2-extra/epic.yaml": "id: e2-extra\ntitle: \"Epic e2-extra\"\ndependsOn: []\n"
    },
    "limits": {
@@ -775,10 +724,8 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
-    "epoch-1/e1-core/stories/s2-second/story.yaml": "id: s2-second\ntitle: \"Story s2-second\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s2-second/tasks/t1-two/task.yaml": "id: t1-two\ntitle: \"Task t1-two\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-two.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s2-second/story.yaml": "id: s2-second\ntitle: \"Story s2-second\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-two.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "limits": {
     "maxStoriesPerEpic": 1
@@ -794,47 +741,11 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
-    "epoch-1/e1-core/stories/s2-second/story.yaml": "id: s2-second\ntitle: \"Story s2-second\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s2-second/tasks/t1-two/task.yaml": "id: t1-two\ntitle: \"Task t1-two\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-two.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s2-second/story.yaml": "id: s2-second\ntitle: \"Story s2-second\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-two.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "limits": {
     "maxStoriesPerEpic": 2
-   },
-   "expect": []
-  },
-  {
-   "name": "too-many-tasks: cap 1, two tasks",
-   "covers": "too-many-tasks",
-   "files": {
-    "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
-    "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
-    "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t2-two/task.yaml": "id: t2-two\ntitle: \"Task t2-two\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t2-two.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
-   },
-   "limits": {
-    "maxTasksPerStory": 1
-   },
-   "expect": [
-    "too-many-tasks"
-   ]
-  },
-  {
-   "name": "pass for too-many-tasks: cap 2, two tasks",
-   "covers": "too-many-tasks",
-   "files": {
-    "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
-    "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
-    "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t2-two/task.yaml": "id: t2-two\ntitle: \"Task t2-two\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t2-two.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
-   },
-   "limits": {
-    "maxTasksPerStory": 2
    },
    "expect": []
   },
@@ -845,8 +756,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "mvp-count"
@@ -859,8 +769,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n  - e2-extra\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
     "epoch-1/e2-extra/epic.yaml": "id: e2-extra\ntitle: \"Epic e2-extra\"\nmvp: true\ndependsOn: []\n"
    },
    "limits": {
@@ -880,8 +789,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n  - e2-extra\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
     "epoch-1/e2-extra/epic.yaml": "id: e2-extra\ntitle: \"Epic e2-extra\"\nmvp: true\ndependsOn: []\n"
    },
    "expect": []
@@ -893,8 +801,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n  - e2-extra\n  - e3-more\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
     "epoch-1/e2-extra/epic.yaml": "id: e2-extra\ntitle: \"Epic e2-extra\"\ndependsOn: []\n",
     "epoch-1/e3-more/epic.yaml": "id: e3-more\ntitle: \"Epic e3-more\"\nmvp: true\ndependsOn: []\n"
    },
@@ -909,15 +816,14 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n  - e2-extra\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
     "epoch-1/e2-extra/epic.yaml": "id: e2-extra\ntitle: \"Epic e2-extra\"\nmvp: true\ndependsOn: []\n"
    },
    "expect": []
   },
   {
-   "name": "story-without-tasks: a story with no task",
-   "covers": "story-without-tasks",
+   "name": "missing-key: a story with none of the work keys and no old task folder",
+   "covers": "missing-key",
    "files": {
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
@@ -925,12 +831,12 @@
     "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n"
    },
    "expect": [
-    "story-without-tasks"
+    "missing-key"
    ]
   },
   {
-   "name": "pass for story-without-tasks: an epic with no story is allowed",
-   "covers": "story-without-tasks",
+   "name": "pass for missing-key: an epic with no story is allowed",
+   "covers": "missing-key",
    "files": {
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
@@ -939,30 +845,27 @@
    "expect": []
   },
   {
-   "name": "unknown-dependency: a task that names nothing",
+   "name": "unknown-dependency: a story that names nothing",
    "covers": "unknown-dependency",
    "files": {
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - t9-nope\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - s9-nope\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "unknown-dependency"
    ]
   },
   {
-   "name": "unknown-dependency: a task of another story is not a sibling",
+   "name": "unknown-dependency: an old task id is not a story",
    "covers": "unknown-dependency",
    "files": {
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
-    "epoch-1/e1-core/stories/s2-second/story.yaml": "id: s2-second\ntitle: \"Story s2-second\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s2-second/tasks/t1-two/task.yaml": "id: t1-two\ntitle: \"Task t1-two\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - t1-one\nparallel: false\nfiles:\n  - src/t1-two.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s2-second/story.yaml": "id: s2-second\ntitle: \"Story s2-second\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - t1-one\nparallel: false\nfiles:\n  - src/t1-two.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "unknown-dependency"
@@ -975,26 +878,23 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n  - e2-extra\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
     "epoch-1/e2-extra/epic.yaml": "id: e2-extra\ntitle: \"Epic e2-extra\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e2-extra/stories/s1-other/story.yaml": "id: s1-other\ntitle: \"Story s1-other\"\ndependsOn:\n  - s1-first\n",
-    "epoch-1/e2-extra/stories/s1-other/tasks/t1-x/task.yaml": "id: t1-x\ntitle: \"Task t1-x\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-x.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e2-extra/stories/s1-other/story.yaml": "id: s1-other\ntitle: \"Story s1-other\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - s1-first\nparallel: false\nfiles:\n  - src/t1-x.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "unknown-dependency"
    ]
   },
   {
-   "name": "pass for unknown-dependency: a sibling task",
+   "name": "pass for unknown-dependency: a sibling story",
    "covers": "unknown-dependency",
    "files": {
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t2-two/task.yaml": "id: t2-two\ntitle: \"Task t2-two\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - t1-one\nparallel: false\nfiles:\n  - src/t2-two.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-one/story.yaml": "id: s1-one\ntitle: \"Story s1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s2-two/story.yaml": "id: s2-two\ntitle: \"Story s2-two\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - s1-one\nparallel: false\nfiles:\n  - src/t2-two.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": []
   },
@@ -1005,11 +905,9 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n  - e2-extra\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
     "epoch-1/e2-extra/epic.yaml": "id: e2-extra\ntitle: \"Epic e2-extra\"\nmvp: true\ndependsOn:\n  - e1-core\n",
-    "epoch-1/e2-extra/stories/s1-other/story.yaml": "id: s1-other\ntitle: \"Story s1-other\"\ndependsOn:\n  - s1-first\n",
-    "epoch-1/e2-extra/stories/s1-other/tasks/t1-x/task.yaml": "id: t1-x\ntitle: \"Task t1-x\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-x.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e2-extra/stories/s1-other/story.yaml": "id: s1-other\ntitle: \"Story s1-other\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - s1-first\nparallel: false\nfiles:\n  - src/t1-x.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": []
   },
@@ -1020,16 +918,12 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n  - e2-b\n  - e3-c\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
-    "epoch-1/e1-core/stories/s2-shared/story.yaml": "id: s2-shared\ntitle: \"Story s2-shared\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s2-shared/tasks/t1-a/task.yaml": "id: t1-a\ntitle: \"Task t1-a\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-a.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s2-shared/story.yaml": "id: s2-shared\ntitle: \"Story s2-shared\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-a.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
     "epoch-1/e2-b/epic.yaml": "id: e2-b\ntitle: \"Epic e2-b\"\ndependsOn: []\n",
-    "epoch-1/e2-b/stories/s2-shared/story.yaml": "id: s2-shared\ntitle: \"Story s2-shared\"\ndependsOn: []\n",
-    "epoch-1/e2-b/stories/s2-shared/tasks/t1-b/task.yaml": "id: t1-b\ntitle: \"Task t1-b\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-b.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e2-b/stories/s2-shared/story.yaml": "id: s2-shared\ntitle: \"Story s2-shared\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-b.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
     "epoch-1/e3-c/epic.yaml": "id: e3-c\ntitle: \"Epic e3-c\"\ndependsOn:\n  - e1-core\n  - e2-b\n",
-    "epoch-1/e3-c/stories/s1-use/story.yaml": "id: s1-use\ntitle: \"Story s1-use\"\ndependsOn:\n  - s2-shared\n",
-    "epoch-1/e3-c/stories/s1-use/tasks/t1-u/task.yaml": "id: t1-u\ntitle: \"Task t1-u\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-u.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e3-c/stories/s1-use/story.yaml": "id: s1-use\ntitle: \"Story s1-use\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - s2-shared\nparallel: false\nfiles:\n  - src/t1-u.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "ambiguous-dependency"
@@ -1042,43 +936,37 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n  - e2-b\n  - e3-c\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
-    "epoch-1/e1-core/stories/s2-shared/story.yaml": "id: s2-shared\ntitle: \"Story s2-shared\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s2-shared/tasks/t1-a/task.yaml": "id: t1-a\ntitle: \"Task t1-a\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-a.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s2-shared/story.yaml": "id: s2-shared\ntitle: \"Story s2-shared\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-a.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
     "epoch-1/e2-b/epic.yaml": "id: e2-b\ntitle: \"Epic e2-b\"\ndependsOn: []\n",
-    "epoch-1/e2-b/stories/s2-shared/story.yaml": "id: s2-shared\ntitle: \"Story s2-shared\"\ndependsOn: []\n",
-    "epoch-1/e2-b/stories/s2-shared/tasks/t1-b/task.yaml": "id: t1-b\ntitle: \"Task t1-b\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-b.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e2-b/stories/s2-shared/story.yaml": "id: s2-shared\ntitle: \"Story s2-shared\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-b.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
     "epoch-1/e3-c/epic.yaml": "id: e3-c\ntitle: \"Epic e3-c\"\ndependsOn:\n  - e1-core\n  - e2-b\n",
-    "epoch-1/e3-c/stories/s1-use/story.yaml": "id: s1-use\ntitle: \"Story s1-use\"\ndependsOn:\n  - e2-b/s2-shared\n",
-    "epoch-1/e3-c/stories/s1-use/tasks/t1-u/task.yaml": "id: t1-u\ntitle: \"Task t1-u\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-u.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e3-c/stories/s1-use/story.yaml": "id: s1-use\ntitle: \"Story s1-use\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - e2-b/s2-shared\nparallel: false\nfiles:\n  - src/t1-u.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": []
   },
   {
-   "name": "dependency-cycle: two tasks that depend on each other",
+   "name": "dependency-cycle: two stories that depend on each other",
    "covers": "dependency-cycle",
    "files": {
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - t2-two\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t2-two/task.yaml": "id: t2-two\ntitle: \"Task t2-two\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - t1-one\nparallel: false\nfiles:\n  - src/t2-two.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-one/story.yaml": "id: s1-one\ntitle: \"Story s1-one\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - s2-two\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s2-two/story.yaml": "id: s2-two\ntitle: \"Story s2-two\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - s1-one\nparallel: false\nfiles:\n  - src/t2-two.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "dependency-cycle"
    ]
   },
   {
-   "name": "dependency-cycle: a task that depends on itself",
+   "name": "dependency-cycle: a story that depends on itself",
    "covers": "dependency-cycle",
    "files": {
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - t1-one\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - s1-first\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "dependency-cycle"
@@ -1091,9 +979,8 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t2-two/task.yaml": "id: t2-two\ntitle: \"Task t2-two\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - t1-one\nparallel: false\nfiles:\n  - src/t2-two.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-one/story.yaml": "id: s1-one\ntitle: \"Story s1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s2-two/story.yaml": "id: s2-two\ntitle: \"Story s2-two\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - s1-one\nparallel: false\nfiles:\n  - src/t2-two.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": []
   },
@@ -1104,9 +991,8 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t2-two/task.yaml": "id: t2-two\ntitle: \"Task t2-two\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - t1-one\nparallel: true\nfiles:\n  - src/t2-two.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-one/story.yaml": "id: s1-one\ntitle: \"Story s1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s2-two/story.yaml": "id: s2-two\ntitle: \"Story s2-two\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - s1-one\nparallel: true\nfiles:\n  - src/t2-two.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "parallel-dependent"
@@ -1119,10 +1005,9 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/a.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t2-two/task.yaml": "id: t2-two\ntitle: \"Task t2-two\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - t3-mid\nparallel: true\nfiles:\n  - src/b.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t3-mid/task.yaml": "id: t3-mid\ntitle: \"Task t3-mid\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - t1-one\nparallel: false\nfiles:\n  - src/t3-mid.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-one/story.yaml": "id: s1-one\ntitle: \"Story s1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/a.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s2-two/story.yaml": "id: s2-two\ntitle: \"Story s2-two\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - s3-mid\nparallel: true\nfiles:\n  - src/b.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s3-mid/story.yaml": "id: s3-mid\ntitle: \"Story s3-mid\"\nkind: code\ncomplexity: 3\ndependsOn:\n  - s1-one\nparallel: false\nfiles:\n  - src/t3-mid.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "parallel-dependent"
@@ -1135,22 +1020,20 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/a.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t2-two/task.yaml": "id: t2-two\ntitle: \"Task t2-two\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/b.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-one/story.yaml": "id: s1-one\ntitle: \"Story s1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/a.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s2-two/story.yaml": "id: s2-two\ntitle: \"Story s2-two\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/b.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": []
   },
   {
-   "name": "parallel-files: a parallel task with no files",
+   "name": "parallel-files: a parallel story with no files",
    "covers": "parallel-files",
    "files": {
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles: []\ndod:\n  - id: d1\n    item: \"it works\"\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t2-two/task.yaml": "id: t2-two\ntitle: \"Task t2-two\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/b.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-one/story.yaml": "id: s1-one\ntitle: \"Story s1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles: []\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s2-two/story.yaml": "id: s2-two\ntitle: \"Story s2-two\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/b.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "parallel-files"
@@ -1163,24 +1046,22 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/*.cs\ndod:\n  - id: d1\n    item: \"it works\"\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t2-two/task.yaml": "id: t2-two\ntitle: \"Task t2-two\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - tests/b.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-one/story.yaml": "id: s1-one\ntitle: \"Story s1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/*.cs\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s2-two/story.yaml": "id: s2-two\ntitle: \"Story s2-two\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - tests/b.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "parallel-files"
    ]
   },
   {
-   "name": "pass for parallel-files: a task that is not parallel needs no files",
+   "name": "pass for parallel-files: a story that is not parallel needs no files",
    "covers": "parallel-files",
    "files": {
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles: []\ndod:\n  - id: d1\n    item: \"it works\"\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t2-two/task.yaml": "id: t2-two\ntitle: \"Task t2-two\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/b.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-one/story.yaml": "id: s1-one\ntitle: \"Story s1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles: []\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s2-two/story.yaml": "id: s2-two\ntitle: \"Story s2-two\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/b.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": []
   },
@@ -1191,9 +1072,8 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/Roles\ndod:\n  - id: d1\n    item: \"it works\"\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t2-two/task.yaml": "id: t2-two\ntitle: \"Task t2-two\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/Roles/A.cs\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-one/story.yaml": "id: s1-one\ntitle: \"Story s1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/Roles\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s2-two/story.yaml": "id: s2-two\ntitle: \"Story s2-two\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/Roles/A.cs\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "parallel-overlap"
@@ -1206,9 +1086,8 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/A.cs\ndod:\n  - id: d1\n    item: \"it works\"\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t2-two/task.yaml": "id: t2-two\ntitle: \"Task t2-two\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - SRC/a.cs\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-one/story.yaml": "id: s1-one\ntitle: \"Story s1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/A.cs\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s2-two/story.yaml": "id: s2-two\ntitle: \"Story s2-two\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - SRC/a.cs\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": [
     "parallel-overlap"
@@ -1221,9 +1100,8 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/Roles\ndod:\n  - id: d1\n    item: \"it works\"\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t2-two/task.yaml": "id: t2-two\ntitle: \"Task t2-two\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/RolesTwo/A.cs\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-one/story.yaml": "id: s1-one\ntitle: \"Story s1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/Roles\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s2-two/story.yaml": "id: s2-two\ntitle: \"Story s2-two\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: true\nfiles:\n  - src/RolesTwo/A.cs\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": []
   },
@@ -1234,8 +1112,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod: []\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod: []\n"
    },
    "expect": [
     "empty-dod"
@@ -1248,8 +1125,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
    },
    "expect": []
   },
@@ -1260,8 +1136,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"a\"\n  - id: d1\n    item: \"b\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"a\"\n  - id: d1\n    item: \"b\"\n"
    },
    "expect": [
     "duplicate-dod-id"
@@ -1274,8 +1149,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"a\"\n  - id: d2\n    item: \"b\"\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"a\"\n  - id: d2\n    item: \"b\"\n"
    },
    "expect": []
   },
@@ -1286,8 +1160,7 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: security\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\nsecurity: false\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: security\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\nsecurity: false\n"
    },
    "expect": [
     "security-contradiction"
@@ -1300,10 +1173,50 @@
     "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
     "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
     "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
-    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: security\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\nsecurity: true\n"
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\nkind: security\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/t1-one.txt\ndod:\n  - id: d1\n    item: \"it works\"\nsecurity: true\n"
    },
    "expect": []
+  },
+  {
+   "name": "pass for an old story: task folders and none of the work keys are folded into the story, dependsOn between the tasks is not read",
+   "covers": "missing-key",
+   "files": {
+    "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
+    "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
+    "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
+    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/a.txt\ndod:\n  - id: d1\n    item: \"it works\"\n",
+    "epoch-1/e1-core/stories/s1-first/tasks/t2-two/task.yaml": "id: t2-two\ntitle: \"Task t2-two\"\nkind: code\ncomplexity: 3\ndependsOn: \n  - t1-one\nparallel: false\nfiles:\n  - src/b.txt\ndod:\n  - id: d1\n    item: \"it works\"\nsecurity: true\n"
+   },
+   "expect": []
+  },
+  {
+   "name": "missing-key: a story with some work keys of its own beside old task folders needs every work key (the task folders are not read)",
+   "covers": "missing-key",
+   "files": {
+    "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
+    "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
+    "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\nkind: code\n",
+    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/a.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+   },
+   "expect": [
+    "missing-key"
+   ]
+  },
+  {
+   "name": "yaml-syntax: an old task file is read with the strict reader as before",
+   "covers": "yaml-syntax",
+   "files": {
+    "feature.yaml": "id: demo\ntitle: \"Demo plan\"\nepochs:\n  - epoch-1\n",
+    "epoch-1/epoch.yaml": "id: epoch-1\ntitle: \"Foundation\"\ndependsOn: []\nepics:\n  - e1-core\n",
+    "epoch-1/e1-core/epic.yaml": "id: e1-core\ntitle: \"Epic e1-core\"\nmvp: true\ndependsOn: []\n",
+    "epoch-1/e1-core/stories/s1-first/story.yaml": "id: s1-first\ntitle: \"Story s1-first\"\ndependsOn: []\n",
+    "epoch-1/e1-core/stories/s1-first/tasks/t1-one/task.yaml": "id: t1-one\ntitle: \"Task t1-one\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/a.txt\ndod:\n  - id: d1\n    item: \"it works\"\n"
+   },
+   "expect": [
+    "yaml-syntax"
+   ]
   }
  ]
 }

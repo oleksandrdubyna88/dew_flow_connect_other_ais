@@ -30,7 +30,7 @@ public sealed class ASubmoduleMountInTheUnitsTests
     private static BoundaryJob Job(params ReadOnlyMount[] mounts) =>
         new("j1", new CoderTree(W, M, "gitdir: /w/main/.git/worktrees/j1\n"), J, NetworkChoice.None("t"), NetworkChoice.None("t"), 2000) { Mounts = mounts };
 
-    private static readonly ReadOnlyMount OneMount = new("/w/job.mounts/m0", W + "/.agents/conventions");
+    private static readonly ReadOnlyMount OneMount = new("/w/job.mounts/m0", W + "/libs/shared");
 
     private static readonly string[] E2Isolation =
     [

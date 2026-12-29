@@ -27,7 +27,7 @@ public sealed class CollectRunTests : IAsyncLifetime
 {
     private readonly ProcessLauncher _launcher = new();
 
-    /// <summary>A clock a test controls, per `.agents/conventions/common/utc-timestamps.md`.</summary>
+    /// <summary>A clock a test controls, so no test reads the wall clock.</summary>
     private static readonly TimeProvider Clock =
         new FixedClock(new DateTimeOffset(2026, 9, 15, 12, 0, 0, TimeSpan.Zero));
     private readonly string _data = Path.Combine(TempDir.Root, "coai-run-" + Guid.NewGuid().ToString("N")[..8]);

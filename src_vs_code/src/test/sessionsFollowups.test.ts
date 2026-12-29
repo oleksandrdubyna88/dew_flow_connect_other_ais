@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { CredsMcpClient, type CredsArgs } from '../credsMcpClient';
 import type { CredsOutcome } from '../credsMcpWire';
-import { NAMED_START_FIELDS } from '../credsSessionContract';
+import { NAMED_START_FIELDS, serverVersionOf, updateCredsNamedSentence } from '../credsSessionContract';
 import { SPIKE_FACTS } from '../credsSpikeFacts';
 import { createCallArgs, createSession, recordOfInput, resumeSession, type CommandResult, type CredsPort, type SessionTarget } from '../sessionCommands';
 import { endSession, endThenRemove, readEndAnswer } from '../sessionEnd';
@@ -211,4 +211,20 @@ test('the client: a start with the new fields is refused BEFORE it is sent when 
   } finally {
     await newer.stop();
   }
+});
+
+test('the note of a creds-mcp without the named start: it names the version the child gave, never a text that is not a version, and says what to install and to reload', () => {
+  const old = serverVersionOf({ serverInfo: { name: 'creds-mcp', version: '0.13.0' } });
+  assert.equal(old, '0.13.0');
+  const sentence = updateCredsNamedSentence(old, true);
+  assert.match(sentence, /no Claude session id/u);
+  assert.match(sentence, /runs is 0\.13\.0, which is too old for the named start\. Install creds-mcp 0\.14\.0 or newer/u);
+  const now = sentence.indexOf('Type one message');
+  assert.ok(now >= 0 && now < sentence.indexOf('Install'), 'what to do now is said, and before the update and the reload');
+  assert.match(sentence, /Then reload this window\.$/u);
+  for (const bad of ['0.13.0\nrm -rf ~', '<b>9.9.9</b>', '0', 13, undefined]) {
+    assert.equal(serverVersionOf({ serverInfo: { version: bad } }), undefined, String(bad));
+  }
+  assert.doesNotMatch(updateCredsNamedSentence(undefined, false), /no Claude session id|Type one message|runs is/u, 'no version and an id: neither is claimed');
+  assert.match(updateCredsNamedSentence('0.14.0', true), /says it is 0\.14\.0, but it does not have the named start\. Check that the creds-mcp you updated/u, 'a new enough version is not told to install itself');
 });

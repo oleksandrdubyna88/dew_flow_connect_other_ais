@@ -68,6 +68,25 @@ concurrency:
 
 jobs:
   # ---------------------------------------------------------------------------
+  # EVERY SUITE, AT THE TAG, BEFORE ANYTHING IS PUBLISHED (owner 2026-12-29, #1177).
+  #
+  # Pull requests run no test suites any more; the full suites run before a store release. This job runs ci.yml whole
+  # (FULL: every suite, macOS, Windows, the cold starts, the cross-half checks) on the exact commit the tag names, in the
+  # tag's context, in PARALLEL with the build legs, so a release takes no longer. What makes something VISIBLE waits for it:
+  # `mcp-release-complete`, `server-release-complete`, `bugs-release-complete` (they publish the drafts), `extension`
+  # (it publishes the release and the Marketplace package) and `server-manifest` (the ghcr :version and :latest tags).
+  # None of them has a status function in its `if:`, so GitHub's implicit success() skips each one when `suites` failed
+  # or was cancelled, and the drafts stay invisible. A flaky suite: "Re-run failed jobs" re-runs `suites` and whatever
+  # was skipped behind it; the drafts and the uploaded assets are kept. A real failure: the tag is burned, cut a new version.
+  # A dispatch runs it too: the manual build is how this path is tried on a branch without a tag.
+  suites:
+    name: suites
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      packages: read
+
+  # ---------------------------------------------------------------------------
   # ONE job creates the draft, before any matrix leg runs.
   #
   # It was six legs racing a `gh release create --draft`, five expected to lose. **They do not
@@ -652,7 +671,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/mcp-v')
     # `mcp-sign-attach` too: the two Windows zips are attached by IT, after signing, so a release that
     # waited only for the build would be counted and published before they were there.
-    needs: [mcp-binaries, mcp-sign-attach]
+    needs: [mcp-binaries, mcp-sign-attach, suites]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -672,6 +691,8 @@ jobs:
   extension:
     name: extension
     if: startsWith(github.ref, 'refs/tags/extension-v') || inputs.target == 'extension'
+    # It publishes the release and the Marketplace package itself, so it waits for every suite (see `suites`).
+    needs: [suites]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -1017,7 +1038,7 @@ jobs:
   server-release-complete:
     name: the server release carries every platform
     if: startsWith(github.ref, 'refs/tags/server-v')
-    needs: [server-binaries]
+    needs: [server-binaries, suites]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -1123,7 +1144,7 @@ jobs:
 
   server-manifest:
     name: publish coai-server manifest
-    needs: [server-image-amd64, server-image-arm64]
+    needs: [server-image-amd64, server-image-arm64, suites]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -1398,7 +1419,7 @@ jobs:
   bugs-release-complete:
     name: the bugs release carries every platform
     if: startsWith(github.ref, 'refs/tags/bugs-v')
-    needs: [bugs-binaries]
+    needs: [bugs-binaries, suites]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

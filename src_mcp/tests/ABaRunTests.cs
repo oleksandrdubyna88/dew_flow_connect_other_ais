@@ -53,13 +53,14 @@ public sealed class ABaRunTests
         job.RepairTurns.Should().Be(0);
         rig.Models().Should().Equal("fable");
         File.ReadAllText(Path.Combine(Stories(rig), "s1-first", "story.yaml")).Should().Be(
-            "# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)\nid: s1-first\ntitle: \"First part\"\ndependsOn: []\n");
-        File.ReadAllText(Path.Combine(Stories(rig), "s1-first", "tasks", "t2-b", "task.yaml")).Should().Contain("dependsOn:\n  - t1-a\n").And.Contain("files:\n  - src/t2-b.cs\n").And.Contain("complexity: 3\n");
+            "# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)\nid: s1-first\ntitle: \"First part\"\nkind: code\ncomplexity: 3\ndependsOn: []\nparallel: false\nfiles:\n  - src/s1-first.cs\ndod:\n  - id: d1\n    item: \"s1-first is proved by a test\"\n");
+        File.ReadAllText(Path.Combine(Stories(rig), "s2-second", "story.yaml")).Should().Contain("dependsOn:\n  - s1-first\n").And.Contain("files:\n  - src/s2-second.cs\n");
+        Directory.Exists(Path.Combine(Stories(rig), "s1-first", "tasks")).Should().BeFalse("a story is the last level: the BA writes no task folder");
         Directory.GetDirectories(Path.Combine(rig.Repo, BaScenario.EpicFolder), ".coai-ba-staging-*").Should().BeEmpty("the staging folder is gone");
 
         var validated = CoaiMcp.ValidateWorkMode.Evaluate(_ => null, Path.Combine(rig.Repo, BaScenario.Plan), BaScenario.Plan);
         validated.Code.Should().Be(0, validated.Json);
-        JsonDocument.Parse(validated.Json).RootElement.GetProperty("counts").GetProperty("tasks").GetInt32().Should().Be(3);
+        JsonDocument.Parse(validated.Json).RootElement.GetProperty("counts").GetProperty("stories").GetInt32().Should().Be(2);
     }
 
     [Fact]

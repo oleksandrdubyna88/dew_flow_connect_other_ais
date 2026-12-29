@@ -69,7 +69,7 @@ public sealed class AProtectedWriteIsFencedTests
         var fence = WorkFence.For(lease);
         using var folder = TempDir.For("coai-fence-");
         var store = new WorkRunStore(folder.Path);
-        var node = WorkRunPlan.Node("t1-a");
+        var node = WorkRunPlan.Node("s1-a");
         store.WriteStart(
             new WorkRunRecord(job.JobId, "/repo", "0123456789abcdef", "plan", "plan/epoch-1/epoch.yaml", "epoch-1", Branch, b0, 2, 480, world.DataDir, "2026-12-01T10:00:00.0000000+00:00", b0, string.Empty, string.Empty, []),
             [WorkTaskRecord.Of(new WorkTaskState(node, WorkTaskStates.Waiting, string.Empty, string.Empty, string.Empty, 0, string.Empty))]);

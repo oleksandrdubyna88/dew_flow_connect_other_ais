@@ -46,7 +46,7 @@ public abstract record PackOutcome
 /// </summary>
 /// <remarks>
 /// <para><b>Order</b> (<see cref="WorkPackOrder"/>): <c>feature.yaml</c>; the feature's <c>plan</c> file; the context of the scope — each epoch's file, then the epic files and the epic's <c>spec</c> file; then the stories, each after the
-/// stories it depends on, and in a story each task after the tasks it depends on. Ties go by the number in the id (<c>s2</c> before <c>s10</c>). One line (node and title) for each node outside the scope a scope node depends on.</para>
+/// stories it depends on, and after a story the old task files it was folded from, in folder order. Ties go by the number in the id (<c>s2</c> before <c>s10</c>). One line (node and title) for each node outside the scope a scope node depends on.</para>
 /// <para><b>Limits.</b> A file of the pack is at most <see cref="FileBytes"/> bytes, the folder at most <see cref="Entries"/> entries and the pack <see cref="PackBytes"/> bytes. Over any limit is a refusal that says the size; nothing is cut.</para>
 /// <para><b>The approval</b> is what the reviewers read: the id covers every packed file by its blob id and every outside dependency by its node and title. A file the pack does not hold (a <c>RESULTS_*.md</c>, a node nobody in the scope depends
 /// on) is not in it.</para>
@@ -55,9 +55,9 @@ public static class WorkPack
 {
     /// <summary>
     /// The FORMAT of a pack: its text and its approval lines. The approval id covers it (the first approval line is <c>V</c> and this number), so an approval made under another format never reproduces, and no coder job is bound to it (the re-review of 2026-11-26, F1). It is raised in the SAME change as any
-    /// change of what the text or the lines hold; <c>AWorkPackIsTopologicalTests</c> pins golden vectors to it and fails when the pack changes while this number does not. 1 was the format before the line; 2 added the line <c>V</c> and the line of the outside dependencies in the text of every scope.
+    /// change of what the text or the lines hold; <c>AWorkPackIsTopologicalTests</c> pins golden vectors to it and fails when the pack changes while this number does not. 1 was the format before the line; 2 added the line <c>V</c> and the line of the outside dependencies in the text of every scope; 3 made the story the last level (issue #1161): no task scope, and a story folded from old task folders lists their files after its own, in folder order.
     /// </summary>
-    public const int FormatVersion = 2;
+    public const int FormatVersion = 3;
 
     /// <summary>The largest pack, in UTF-8 bytes — the ceiling a committed plan has.</summary>
     public const int PackBytes = 256 * 1024;
@@ -84,7 +84,7 @@ public static class WorkPack
         var edges = WorkDependencyRules.Check(feature, errors);
         var scope = errors.Count > 0 ? null : WorkPackScope.Of(feature, featureFolder, scopeFolder);
 
-        return scope is null ? Refuse(errors.Count > 0 ? NotAPlan(folder, errors, featureFolder) : $"'{scopeFolder}' names no node of the plan in '{featureFolder}' — name an epoch, an epic, a story or a task folder, as it is written from the repository's top level")
+        return scope is null ? Refuse(errors.Count > 0 ? NotAPlan(folder, errors, featureFolder) : $"'{scopeFolder}' names no node of the plan in '{featureFolder}' — name an epoch, an epic or a story folder (a story is the last level), as it is written from the repository's top level")
             : Packed(folder, feature, edges, scope, featureFolder);
     }
 

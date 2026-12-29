@@ -694,10 +694,10 @@ public sealed partial class PanelService
                 // scratch folder on purpose, and collecting from it would gather nothing while
                 // looking like it worked. `Collect` reads the WORKING TREE, which is the honest
                 // input at plan time: the plan under review describes work about to happen in it.
-                // The repository's OWN written rules, in the order the code stage reads them: coai names no
-                // rule of its own (v2 E3.S5), so a repository that mounts the shared conventions has them
-                // read as its own instructions, and one that does not is told nothing is missing.
+                // The repository's OWN written rules, in the order the code stage reads them; the shared
+                // conventions come from coai's own copy (ConventionsCopy), handed per reviewer by the roster.
                 var rules = RuleFiles.Collect(repoPath, RuleOrder.ForBranch(branch));
+                var shared = await SharedConventionsAsync(roundToken);
 
                 _log.Information(
                     "context for review: plan {PlanBytes} bytes (id {TextId}); rules {RulesBytes} bytes, "
@@ -722,17 +722,18 @@ public sealed partial class PanelService
                 // Asked before the roster is built, every round: an Off codex row on 0.110–0.130 must be sent no tier.
                 var tiers = await _roster.CodexTiersAsync(_launcher, workingDir, roundToken);
 
-                return WithNothingSkippedByRule(
+                return RoundConventions.Stamped(WithNothingSkippedByRule(
                     _roster.BuildWork(
                         roles, workingDir,
-                        RulesText.Section(rules)
+                        RulesText.Section(rules, shared.Usable)
                             + PlanSection.Compose(plan.Text, plan.SourceLine, plan.TextId),
                         round,
                         stage: Stage.PlanReview, readsCheckout: false,
                         seed: StableSeed(session.State.SessionId, round),
                         codexTiers: tiers,
                         // The round's own scratch (D17's homes); a plan round mounts no checkout, so no snapshot.
-                        scratch: await _roster.ScratchAsync(_launcher, Stage.PlanReview, workingDir, readsCheckout: false, roundToken))).WithUnreviewed(plan.Unreviewed);
+                        scratch: await _roster.ScratchAsync(_launcher, Stage.PlanReview, workingDir, readsCheckout: false, roundToken),
+                        shared: shared)).WithUnreviewed(plan.Unreviewed), shared, session.Rounds);
             })
         {
             // The ONE commit the plan was read at: the engine resolves this, so the plan and the record agree.
@@ -846,9 +847,12 @@ public sealed partial class PanelService
                 // keeps every rule reachable across a team's work while this branch's own answer
                 // never changes between the rounds of one fix — which is the whole point.
                 var rules = RuleFiles.Collect(workingDir, RuleOrder.ForBranch(branch));
+                var shared = await SharedConventionsAsync(roundToken);
+                // A repository with no rule files of its own is still held to the shared conventions it is handed.
+                var hasRules = RosterBuilder.HasWrittenRules(rules, shared);
                 var context =
                     $"## The plan this change implements\n\n{bundle.PlanText}\n\n" +
-                    RulesText.Section(rules) +
+                    RulesText.Section(rules, shared.Usable) +
                     // The resolved base is named to the REVIEWER as well as to the log. Two reviewers
                     // asked for it on the plan round, and the reason is theirs: a reviewer that
                     // checks the branch against the tip of `main` sees a diff that does not match,
@@ -892,10 +896,10 @@ public sealed partial class PanelService
                 var round = session.State.RoundsRunThisStage + 1;
                 var scheduled = _settings.Rounds.RolesForRound(Stage.CodeReview, round);
 
-                var roles = RosterBuilder.RolesWithRulesInMind(scheduled, rules.HasRules);
+                var roles = RosterBuilder.RolesWithRulesInMind(scheduled, hasRules);
                 // Each with the reason its own rule gives it — see `RolesNotAsked`, which is where a
                 // second rule would put a second reason rather than inheriting this one.
-                var notAsked = RosterBuilder.RolesNotAsked(scheduled, rules.HasRules);
+                var notAsked = RosterBuilder.RolesNotAsked(scheduled, hasRules);
                 if (notAsked.Count > 0)
                 {
                     _log.Warning(
@@ -912,8 +916,10 @@ public sealed partial class PanelService
                         codexTiers: tiers,
                         // The round's own scratch: D17's homes, and D6's sanitised snapshot of the pinned tree for a runtime
                         // that must not start in the checkout — made here, once, because BuildWork cannot await.
-                        scratch: await _roster.ScratchAsync(_launcher, Stage.CodeReview, workingDir, readsCheckout: true, roundToken)),
+                        scratch: await _roster.ScratchAsync(_launcher, Stage.CodeReview, workingDir, readsCheckout: true, roundToken),
+                        shared: shared),
                     notAsked);
+                built = RoundConventions.Stamped(built, shared, session.Rounds);
 
                 // The RESOLVED base, not `baseRef`: when the two differ the reviewers are told so a
                 // few lines above, and it is the resolved one the diff was actually taken against.
@@ -1027,10 +1033,11 @@ public sealed partial class PanelService
                 var collected = await _context.CollectAsync(repoPath, baseRef, sha, ct: roundToken);
                 var shaped = DiffShaper.Shape(collected.Files);
                 var rules = RuleFiles.Collect(workingDir, RuleOrder.ForBranch(branch));
+                var shared = await SharedConventionsAsync(roundToken);
                 var afterCode = AfterTheCodeRound(LastCodeRound(session), sha);
                 var context =
                     $"## The plan this change implements\n\n{scope}\n\n"
-                    + RulesText.Section(rules)
+                    + RulesText.Section(rules, shared.Usable)
                     + inputs.Section()
                     + (afterCode.Length > 0 ? $"## Not code-reviewed\n\n{afterCode.TrimStart(';', ' ')}\n\n" : string.Empty)
                     + $"## The change ({branch} over {baseRef}, at {sha}; compared against {collected.ComparedAgainst})\n\n"
@@ -1045,7 +1052,9 @@ public sealed partial class PanelService
                         stage: Stage.TestsReview, readsCheckout: true,
                         seed: StableSeed(session.State.SessionId, round),
                         codexTiers: tiers,
-                        scratch: await _roster.ScratchAsync(_launcher, Stage.TestsReview, workingDir, readsCheckout: true, roundToken)));
+                        scratch: await _roster.ScratchAsync(_launcher, Stage.TestsReview, workingDir, readsCheckout: true, roundToken),
+                        shared: shared));
+                built = RoundConventions.Stamped(built, shared, session.Rounds);
 
                 return built with
                 {
@@ -1354,6 +1363,7 @@ public sealed partial class PanelService
                     // purpose, so its working directory is empty and collecting there would gather
                     // nothing while looking like it worked.
                     var rules = RuleFiles.Collect(repoPath, RuleOrder.ForBranch(branch));
+                    var shared = await SharedConventionsAsync(roundToken);
 
                     // The same sentence the other stages write, carrying this one's own numbers.
                     _log.Information(
@@ -1373,14 +1383,15 @@ public sealed partial class PanelService
                     // As every review stage does before it builds.
                     var tiers = await _roster.CodexTiersAsync(_launcher, workingDir, roundToken);
 
-                    return WithNothingSkippedByRule(
+                    return RoundConventions.Stamped(WithNothingSkippedByRule(
                         _roster.BuildWork(
-                            roles, workingDir, DocumentContext(purposeText, document, rules), round,
+                            roles, workingDir, DocumentContext(purposeText, document, rules, shared.Usable), round,
                             stage: Stage.DocumentReview, readsCheckout: false,
                             seed: StableSeed(running.State.SessionId, round),
                             codexTiers: tiers,
                             // The round's own scratch (D17's homes); a document round mounts no checkout.
-                            scratch: await _roster.ScratchAsync(_launcher, Stage.DocumentReview, workingDir, readsCheckout: false, roundToken)));
+                            scratch: await _roster.ScratchAsync(_launcher, Stage.DocumentReview, workingDir, readsCheckout: false, roundToken),
+                            shared: shared)), shared, running.Rounds);
                 })
             {
                 Document = session.State.Document,
@@ -1408,10 +1419,14 @@ public sealed partial class PanelService
     /// thing is judged against comes before the thing under review, so one reader learns one shape
     /// whichever stage they are looking at.
     /// </remarks>
-    private static string DocumentContext(string purposeText, DocumentOutcome.Ready document, RuleBundle rules) =>
+    private static string DocumentContext(string purposeText, DocumentOutcome.Ready document, RuleBundle rules, bool shared) =>
         $"## What this document is for\n\n{purposeText}\n\n"
-        + RulesText.Section(rules)
+        + RulesText.Section(rules, shared)
         + $"## The document under review — {document.Name}\n\n{document.Text}";
+
+    /// <summary>The shared conventions a round of any stage reads — from this data directory, with this panel's environment.</summary>
+    private Task<SharedConventions> SharedConventionsAsync(CancellationToken ct) =>
+        RoundConventions.ReadAsync(_settings.DataDir, _environment, _launcher, _log, ct);
 
     /// <summary>
     /// A seed that is the same on every replay of one round, and different for the next.
@@ -1461,7 +1476,7 @@ public sealed partial class PanelService
     /// round rather than an opt-in. Empty directories are cheap; an unbounded count of them is not.
     /// </remarks>
     private static readonly string[] ScratchPrefixes =
-        ["coai-answers-*", "coai-repair-*", "coai-noworkspace-*", "coai-question-*"];
+        ["coai-answers-*", "coai-repair-*", "coai-noworkspace-*", "coai-question-*", "coai-conventions-*"];
 
     /// <summary>Deletes a directory that git has been in — <see cref="Runners.Files.GitScratch"/> says why that needs care.</summary>
     private static void DeleteEvenIfReadOnly(string dir) => Runners.Files.GitScratch.DeleteEvenIfReadOnly(dir);

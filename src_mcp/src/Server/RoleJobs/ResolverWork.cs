@@ -21,15 +21,15 @@ internal static class ResolverBrief
     {
         var parts = brief.Split(' ');
 
-        return parts.Length == 2 && RoleJobIds.IsValid(parts[0]) && PendingResolutions.IsTask(parts[1]) ? (parts[0], parts[1]) : null;
+        return parts.Length == 2 && RoleJobIds.IsValid(parts[0]) && PendingResolutions.IsStoryNode(parts[1]) ? (parts[0], parts[1]) : null;
     }
 
     /// <summary>The descriptor's check, made at the start before the router and before any folder: empty when the request names a pending file, else the sentence that refuses it.</summary>
     public static string Refusal(RoleJobRequest request) =>
         request.TaskFile.Length > 0
-            ? "the resolver takes no taskFile: its brief names the pending resolution, as '<the run's job id> <the task>'"
+            ? "the resolver takes no taskFile: its brief names the pending resolution, as '<the run's job id> <the story>'"
             : Parse(request.Brief) is null
-                ? "the resolver's brief must be exactly '<the run's job id> <the task>': the id of the run (r, fourteen digits, a dash, eight hex digits), one space, and the task node (epoch-N/eN-x/sN-x/tN-x); it names the pending resolution of that task and nothing else"
+                ? "the resolver's brief must be exactly '<the run's job id> <the story>': the id of the run (r, fourteen digits, a dash, eight hex digits), one space, and the story node (epoch-N/eN-x/sN-x); it names the pending resolution of that story and nothing else"
                 : string.Empty;
 }
 

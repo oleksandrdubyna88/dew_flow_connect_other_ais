@@ -206,7 +206,6 @@ internal static class RolesAnswer
             json.WriteEndObject();
             json.WriteNumber("maxEpicsPerEpoch", result.WorkMethod.MaxEpicsPerEpoch);
             json.WriteNumber("maxStoriesPerEpic", result.WorkMethod.MaxStoriesPerEpic);
-            json.WriteNumber("maxTasksPerStory", result.WorkMethod.MaxTasksPerStory);
             json.WriteNumber("minConsultsPerEpoch", result.WorkMethod.MinConsultsPerEpoch);
             json.WriteNumber("minConsultsPerEpic", result.WorkMethod.MinConsultsPerEpic);
             json.WriteEndObject();
@@ -232,49 +231,5 @@ internal static class RolesAnswer
         }
 
         return Encoding.UTF8.GetString(buffer.ToArray());
-    }
-
-    /// <summary>Claude Code's SessionStart hook output: the role table and the work method as <c>additionalContext</c>, which Claude reads at the start of the session.</summary>
-    internal static string HookJson(RolesResult result)
-    {
-        using var buffer = new MemoryStream();
-        using (var json = new Utf8JsonWriter(buffer, RolesJson.Options))
-        {
-            json.WriteStartObject();
-            json.WriteStartObject("hookSpecificOutput");
-            json.WriteString("hookEventName", "SessionStart");
-            json.WriteString("additionalContext", HookText(result));
-            json.WriteEndObject();
-            json.WriteEndObject();
-        }
-
-        return Encoding.UTF8.GetString(buffer.ToArray());
-    }
-
-    /// <summary>The hook's text: a short role table, the bands, and the work-method sentence.</summary>
-    internal static string HookText(RolesResult result)
-    {
-        var text = new StringBuilder();
-        text.Append("coai roles (settings ").Append(result.SettingsRevision).Append("). Hand work to these models, in this order of failover:\n");
-        foreach (var (role, models) in result.Roles)
-        {
-            text.Append("- ").Append(role).Append(": ").Append(models.Count == 0 ? "no model set" : string.Join(", then ", models.Select(model => model.Vendor == result.MainAi.Vendor ? model.Model : $"{model.Model} ({model.Vendor})"))).Append('\n');
-        }
-
-        if (result.ComplexityBands.Count > 0)
-        {
-            text.Append("Complexity bands: ").Append(string.Join("; ", result.ComplexityBands.Select(band => $"{band.Min}-{band.Max} {band.Model}"))).Append(".\n");
-        }
-
-        if (result.HaikuKinds.Count > 0)
-        {
-            text.Append("A small model may take: ").Append(string.Join(", ", result.HaikuKinds)).Append(".\n");
-        }
-
-        var method = result.WorkMethod;
-        text.Append($"Work method: build the MVP in {method.MvpMin}-{method.MvpMax} epics first, then polish; at most {method.MaxEpicsPerEpoch} epics per epoch (more is a new epoch), at most {method.MaxStoriesPerEpic} stories per epic and {method.MaxTasksPerStory} tasks per story; at least {method.MinConsultsPerEpoch} consult per epoch and {method.MinConsultsPerEpic} per epic.\n");
-        text.Append("Call the coai MCP tool `roles` for the full table.");
-
-        return text.ToString();
     }
 }

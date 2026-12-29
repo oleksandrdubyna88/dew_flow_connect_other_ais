@@ -5,15 +5,13 @@ using FluentAssertions;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// A small work plan for the tests of a run (epoch 3 E5 s5): epics, stories and tasks written as the files of the work method, checked by the real validator, and read by the real loader. <see cref="Files"/> are the files with
+/// A small work plan for the tests of a run (epoch 3 E5 s5): epics and stories (the last level, issue #1161) written as the files of the work method, checked by the real validator, and read by the real loader. <see cref="Files"/> are the files with
 /// the path they have below the feature folder, so a test that needs a repository commits them under a folder of its own.
 /// </summary>
 internal sealed class WorkRunPlan
 {
     internal const string Epoch = "epoch-1";
     internal const string Epic = "e1-core";
-    internal const string Story = "s1-first";
-
     private readonly Dictionary<string, string> _files = new();
     private readonly List<string> _epics = [];
 
@@ -25,31 +23,24 @@ internal sealed class WorkRunPlan
         return this;
     }
 
-    internal WorkRunPlan WithStory(string epic, string name, string dependsOn = "[]")
+    internal WorkRunPlan WithStory(string epic, string id, string dependsOn = "[]", bool parallel = false, int complexity = 3, string? files = null)
     {
-        _files[$"{Epoch}/{epic}/stories/{name}/story.yaml"] = $"id: {name}\ntitle: {name}\ndependsOn: {Block(dependsOn)}\n";
+        var named = files ?? $"\n  - src/{epic}/{id}.cs";
+        _files[$"{Epoch}/{epic}/stories/{id}/story.yaml"] = WorkPlan.StoryText(id, complexity: complexity, dependsOn: Block(dependsOn), parallel: parallel, files: named);
 
         return this;
     }
 
-    internal WorkRunPlan WithTask(string epic, string story, string id, string dependsOn = "[]", bool parallel = false, int complexity = 3, string? files = null)
+    /// <summary>The node of a story of the default epic.</summary>
+    internal static string Node(string id, string epic = Epic) => $"{Epoch}/{epic}/{id}";
+
+    /// <summary>One epic and the stories given as (id, dependsOn, parallel, complexity); the files of a story are its own, so no two stories share one.</summary>
+    internal static WorkRunPlan OneEpic(params (string Id, string DependsOn, bool Parallel, int Complexity)[] stories)
     {
-        var named = files ?? $"\n  - src/{epic}/{story}/{id}.cs";
-        _files[$"{Epoch}/{epic}/stories/{story}/tasks/{id}/task.yaml"] = WorkPlan.Task(id, complexity: complexity, dependsOn: Block(dependsOn), parallel: parallel, files: named);
-
-        return this;
-    }
-
-    /// <summary>The node of a task of the default epic and story.</summary>
-    internal static string Node(string id, string story = Story, string epic = Epic) => $"{Epoch}/{epic}/{story}/{id}";
-
-    /// <summary>One epic and one story, and the tasks given as (id, dependsOn, parallel, complexity); the files of a task are its own, so no two tasks share one.</summary>
-    internal static WorkRunPlan OneStory(params (string Id, string DependsOn, bool Parallel, int Complexity)[] tasks)
-    {
-        var plan = new WorkRunPlan().WithEpic(Epic, mvp: true).WithStory(Epic, Story);
-        foreach (var (id, dependsOn, parallel, complexity) in tasks)
+        var plan = new WorkRunPlan().WithEpic(Epic, mvp: true);
+        foreach (var (id, dependsOn, parallel, complexity) in stories)
         {
-            plan.WithTask(Epic, Story, id, dependsOn, parallel, complexity);
+            plan.WithStory(Epic, id, dependsOn, parallel, complexity);
         }
 
         return plan;

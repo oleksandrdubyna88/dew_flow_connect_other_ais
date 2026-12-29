@@ -61,7 +61,7 @@ public sealed class ARedBaseStopsTheRunTests
 
     // ---------- the run: zero coders, the digest in result.json, the notice (wired by the loop of t3) ----------
 
-    private static WorkRunPlan Two() => WorkRunPlan.OneStory(("t1-a", "[]", true, 3), ("t2-b", "[]", true, 3));
+    private static WorkRunPlan Two() => WorkRunPlan.OneEpic(("s1-a", "[]", true, 3), ("s2-b", "[]", true, 3));
 
     [Fact]
     public async Task D3_ARedBase_EndsTheRunFailed_WithTheStopBaseRed_ZeroCoderJobs_TheDigestInResultJson_AndOneNotice()

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://coai.dev/schemas/work-plan.schema.json",
-  "$comment": "The work-plan contract of coai v2 (epoch 3 E1, story s2): the YAML files of a feature folder, one def per file name (feature.yaml -> feature, epoch.yaml -> epoch, epic.yaml -> epic, story.yaml -> story, task.yaml -> task). `coai-mcp --validate-work` and the `validate_work` tool check the files against the same tables (src_mcp/core/Work/WorkTables.cs); neither half has a JSON Schema engine, so a test (AWorkPlanSchemaAgreesWithTheValidatorTests) holds this file and the tables equal. Rules a schema cannot say - folder name = id, limits from the device, dependsOn resolution, parallel overlap - are in shared/work-method.md and the validator. An unknown key below the feature level is an error: a typo such as `secuirty` must not pass.",
+  "$comment": "The work-plan contract of coai v2 (epoch 3 E1, story s2): the YAML files of a feature folder, one def per file name (feature.yaml -> feature, epoch.yaml -> epoch, epic.yaml -> epic, story.yaml -> story; task.yaml -> task is the OLD last level, read only to fold it into its story: since issue #1161 a story is the last level and the unit of work, and nothing writes a task.yaml). `coai-mcp --validate-work` and the `validate_work` tool check the files against the same tables (src_mcp/core/Work/WorkTables.cs); neither half has a JSON Schema engine, so a test (AWorkPlanSchemaAgreesWithTheValidatorTests) holds this file and the tables equal. Rules a schema cannot say - folder name = id, limits from the device, dependsOn resolution, parallel overlap, a story with old task folders and none of the work keys needing only id, title and dependsOn (it is folded from its tasks) - are in shared/work-method.md and the validator. An unknown key below the feature level is an error: a typo such as `secuirty` must not pass.",
   "title": "coai work plan",
   "oneOf": [
     { "$ref": "#/$defs/feature" },
@@ -55,13 +55,34 @@
     },
     "story": {
       "type": "object",
-      "required": ["id", "title", "dependsOn"],
+      "required": ["id", "title", "dependsOn", "kind", "complexity", "parallel", "files", "dod"],
       "additionalProperties": false,
       "properties": {
         "id": { "type": "string", "pattern": "^s\\d+-[a-z0-9-]+$" },
         "title": { "type": "string", "minLength": 1 },
         "dependsOn": { "$ref": "#/$defs/idList" },
-        "cornerstone": { "type": "boolean" }
+        "cornerstone": { "type": "boolean" },
+        "kind": {
+          "enum": ["code", "test", "docs", "measure", "config", "rename", "translate", "summarize", "changelog", "simple-docs", "security"]
+        },
+        "complexity": { "type": "integer", "minimum": 0, "maximum": 10 },
+        "parallel": { "type": "boolean" },
+        "files": { "$ref": "#/$defs/idList" },
+        "dod": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id", "item"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "pattern": "^d\\d+$" },
+              "item": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "security": { "type": "boolean" },
+        "status": { "enum": ["open", "in-progress", "done"] }
       }
     },
     "task": {

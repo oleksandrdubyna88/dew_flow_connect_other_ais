@@ -237,8 +237,9 @@ Nothing in it can execute when a spreadsheet opens it, either.
 2. **Paste that configuration** into your MCP client (`~/.claude.json`, a project's `.mcp.json`, or
    `.vscode/mcp.json`) and restart it. This is a **one-time paste**: everything you change in
    **Settings** afterwards is saved for the server itself.
-3. **Teach your AI when to call it.** `⋯` → *Copy the CLAUDE.md snippet*, and paste it into the
-   `CLAUDE.md` of the repository you want reviewed. The server can refuse an out-of-order call, but
+3. **Teach your AI when to call it.** `⋯` → *Copy the coai snippet*, and paste it into the
+   `AGENTS.md` of the repository you want reviewed (Claude Code reads it through a line `@AGENTS.md` in
+   `CLAUDE.md`). The server can refuse an out-of-order call, but
    it cannot make a model call it — that snippet is what does.
 
 Then work as usual. Your AI opens a session, submits its plan, and the gate does the rest.

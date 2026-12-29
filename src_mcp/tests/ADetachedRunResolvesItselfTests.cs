@@ -22,7 +22,7 @@ namespace CoaiMcp.Tests;
 [Collection("fakecli-env")]
 public sealed partial class ADetachedRunResolvesItselfTests : IAsyncLifetime
 {
-    private const string Task = "epoch-3/e5-work-scheduler/s4-gate-and-resolver/t1-task-gate";
+    private const string Task = "epoch-3/e5-work-scheduler/s4-gate-and-resolver";
     private const string JobId = "r20261201090000-1a2b3c4d";
     private const string Branch = "coder/" + JobId;
     private const string Scope = "# Scope: Make the gate start a round\n\nThe coder must start the round, and the findings of the reviewers are resolved by the run itself when no main AI is there. When it is done: a pending resolution is on the disk before anything waits, the resolver decides each finding, and the task is good enough after three failed attempts or ten minutes. Constraint: the main AI can still resolve first.";
