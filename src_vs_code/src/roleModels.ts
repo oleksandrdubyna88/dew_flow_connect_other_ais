@@ -29,11 +29,12 @@ export interface RoleModelsRow {
 
 /** What the host read: the table, or why there is none. */
 export type RoleModelsRead =
-  | { readonly kind: 'table'; readonly rows: readonly RoleModelsRow[]; readonly bands: readonly string[] }
+  | { readonly kind: 'table'; readonly rows: readonly RoleModelsRow[]; readonly bands: readonly string[]; readonly unrecognised: readonly string[] }
   | { readonly kind: 'none'; readonly why: string };
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+const isNumber = (value: unknown): value is number => typeof value === 'number';
 
 function modelOf(entry: unknown): string {
   return isObject(entry) && text(entry['model']).length > 0 ? `${text(entry['vendor'])}/${text(entry['model'])}` : '';
@@ -46,8 +47,20 @@ function rowsOf(roles: Record<string, unknown>): readonly RoleModelsRow[] {
   }));
 }
 
+/** A band whose bounds are numbers, as `min–max: vendor/model`; any other shape is left out. */
+function bandOf(band: Record<string, unknown>): string {
+  const [min, max] = [band['min'], band['max']];
+
+  return isNumber(min) && isNumber(max) ? `${min}–${max}: ${modelOf(band)}` : '';
+}
+
 function bandsOf(bands: unknown): readonly string[] {
-  return (Array.isArray(bands) ? bands : []).filter(isObject).map((band) => `${String(band['min'])}–${String(band['max'])}: ${modelOf(band)}`);
+  return (Array.isArray(bands) ? bands : []).filter(isObject).map(bandOf).filter((one) => one.length > 0);
+}
+
+/** The server's sentences for settings it could not read (their defaults stand). */
+function unrecognisedOf(problems: unknown): readonly string[] {
+  return (Array.isArray(problems) ? problems : []).filter(isObject).map((problem) => text(problem['sentence'])).filter((one) => one.length > 0);
 }
 
 /**
@@ -56,14 +69,16 @@ function bandsOf(bands: unknown): readonly string[] {
 export function readRoleModels(code: number, output: string): RoleModelsRead {
   const answer = code === 0 ? answerOf(output) : undefined;
 
-  return answer === undefined ? { kind: 'none', why: whyNone(code) } : { kind: 'table', rows: rowsOf(answer.roles), bands: bandsOf(answer.bands) };
+  return answer === undefined
+    ? { kind: 'none', why: whyNone(code) }
+    : { kind: 'table', rows: rowsOf(answer.roles), bands: bandsOf(answer['complexityBands']), unrecognised: unrecognisedOf(answer['unrecognised']) };
 }
 
-/** The roles and bands of the server's object, or `undefined` when the text is not that object. */
-function answerOf(output: string): { readonly roles: Record<string, unknown>; readonly bands: unknown } | undefined {
+/** The server's object with its `roles`, or `undefined` when the text is not that object. */
+function answerOf(output: string): (Record<string, unknown> & { readonly roles: Record<string, unknown> }) | undefined {
   const parsed = parsedJson(output);
 
-  return isObject(parsed) && isObject(parsed['roles']) ? { roles: parsed['roles'], bands: parsed['complexityBands'] } : undefined;
+  return isObject(parsed) && isObject(parsed['roles']) ? { ...parsed, roles: parsed['roles'] } : undefined;
 }
 
 function parsedJson(output: string): unknown {
@@ -78,6 +93,11 @@ function parsedJson(output: string): unknown {
 const whyNone = (code: number): string =>
   (code === 64 ? 'The installed server is too old to show this table: update the server.' : `The server did not answer the table (exit ${code}).`);
 
+/** The settings the server could not read, each in its own sentence: the table below shows the default for them. */
+function unrecognisedHtml(sentences: readonly string[]): string {
+  return sentences.length === 0 ? '' : `<p class="hint" data-role-settings-unread>Not used (the default stands): ${sentences.map(escapeHtml).join(' ')}</p>`;
+}
+
 function tableHtml(read: RoleModelsRead | undefined): string {
   if (read === undefined) {
     return '<p class="hint">Reading the table…</p>';
@@ -88,7 +108,7 @@ function tableHtml(read: RoleModelsRead | undefined): string {
   const rows = read.rows.map((row) => `<tr><th scope="row">${escapeHtml(row.role)}</th><td>${row.models.length === 0 ? '<span class="hint">no model set</span>' : row.models.map((one) => `<code>${escapeHtml(one)}</code>`).join(' → ')}</td></tr>`).join('');
   const bands = read.bands.length === 0 ? '' : `<p class="hint">Coder by task complexity: ${read.bands.map(escapeHtml).join('; ')}.</p>`;
 
-  return `<table class="map" data-role-models><thead><tr><th scope="col">Role</th><th scope="col">Models, in the order coai tries them</th></tr></thead><tbody>${rows}</tbody></table>${bands}`;
+  return `${unrecognisedHtml(read.unrecognised)}<table class="map" data-role-models><thead><tr><th scope="col">Role</th><th scope="col">Models, in the order coai tries them</th></tr></thead><tbody>${rows}</tbody></table>${bands}`;
 }
 
 /** One built-in role of a vendor: its name, what it is, when to use it, and what is special about it. */

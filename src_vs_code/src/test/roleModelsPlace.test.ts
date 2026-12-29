@@ -51,6 +51,7 @@ const ANSWER = JSON.stringify({
     ba: { models: [] },
   },
   complexityBands: [{ min: 0, max: 2, model: 'haiku', vendor: 'claude' }],
+  unrecognised: [{ key: 'COAI_ROLES_MODELS', sentence: 'COAI_ROLES_MODELS is not a JSON object.' }],
 });
 
 test('the role table keeps the order coai tries the models in, and the three vendors are closed sections', () => {
@@ -59,6 +60,7 @@ test('the role table keeps the order coai tries the models in, and the three ven
   assert.match(html, /<th scope="row">coder<\/th><td><code>claude\/sonnet<\/code> → <code>claude\/opus<\/code> → <code>codex\/sol<\/code><\/td>/);
   assert.match(html, /<th scope="row">ba<\/th><td><span class="hint">no model set<\/span><\/td>/);
   assert.match(html, /0–2: claude\/haiku/);
+  assert.match(html, /Not used \(the default stands\): COAI_ROLES_MODELS is not a JSON object\./, 'a setting the server could not read is named, not hidden');
   const vendors = [...html.matchAll(/<details class="more" data-vendor-roles="(\w+)"( open)?>/g)];
   assert.deepEqual(vendors.map((one) => one[1]), ['claude', 'codex', 'agy']);
   assert.ok(vendors.every((one) => one[2] === undefined), 'each vendor section starts closed');

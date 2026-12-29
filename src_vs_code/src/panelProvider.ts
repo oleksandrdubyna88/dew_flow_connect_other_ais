@@ -3687,7 +3687,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     return {
       roles: await rolesEmbedState(version),
       mcpClients: await this.clients.read(clientFilesFor(os.homedir(), folder), folder),
-      roleModels: this.roleModels,
+      roleModels: this.roleModelsShown(),
     };
   }
 
@@ -3703,37 +3703,45 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   /** How long the one-shot `--roles` may take: it reads one settings file. */
   private static readonly ROLE_MODELS_CAP_MS = 20_000;
 
-  /**
-   * Reads the role table again when the last read is from another binary or older than a minute — NEVER awaited by a render: the read lands, then the page is drawn again.
-   * One read at a time.
-   */
+  /** The last read, but only when it came from the binary in use now: another binary's table is never shown as this one's ("Reading…" until this one answers). */
+  private roleModelsShown(): RoleModelsRead | undefined {
+    return this.roleModelsFrom === this.serverExecutable() ? this.roleModels : undefined;
+  }
+
   /** A read is under way, or the last one is from this binary and younger than a minute. */
   private roleModelsSettled(executable: string): boolean {
     return this.roleModelsReading || (executable === this.roleModelsFrom && Date.now() - this.roleModelsAt < PanelProvider.ROLE_MODELS_TTL_MS);
   }
 
+  /**
+   * Reads the role table again when the last read is from another binary or older than a minute — NEVER awaited by a render: the read lands, then the page is drawn again
+   * (and that render starts the read of the binary in use, when it changed meanwhile). One read at a time.
+   */
   private refreshRoleModels(): void {
     const executable = this.serverExecutable();
     if (this.roleModelsSettled(executable)) {
       return;
     }
     if (executable.length === 0) {
-      this.roleModels = { kind: 'none', why: 'No coai server is installed on this side yet.' };
-      this.roleModelsFrom = executable;
-      this.roleModelsAt = Date.now();
+      this.landRoleModels(executable, { kind: 'none', why: 'No coai server is installed on this side yet.' });
 
       return;
     }
     this.roleModelsReading = true;
     void serverRun(executable)(ROLES_ARGS, PanelProvider.ROLE_MODELS_CAP_MS)
-      .then((run) => readRoleModels(run.code, run.output), () => readRoleModels(-1, ''))
-      .then((read) => {
-        this.roleModels = read;
-        this.roleModelsFrom = executable;
-        this.roleModelsAt = Date.now();
+      .then((run) => readRoleModels(run.code, run.output))
+      .catch(() => readRoleModels(-1, ''))
+      .then((read) => this.landRoleModels(executable, read))
+      .finally(() => {
         this.roleModelsReading = false;
         void this.render();
       });
+  }
+
+  private landRoleModels(executable: string, read: RoleModelsRead): void {
+    this.roleModels = read;
+    this.roleModelsFrom = executable;
+    this.roleModelsAt = Date.now();
   }
 
   /** A change to the roles' shape redraws the Settings page's Roles & prompts (E4.3). */
