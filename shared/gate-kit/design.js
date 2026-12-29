@@ -16,13 +16,13 @@
   }
 
   // A drawing opens whole in width: at 100% its right side could lie outside the pane, in Compare most of all. Compare always
-  // opens so; leaving it goes back to the zoom from before, unless the person set another one there.
+  // opens so; leaving it goes back to the zoom from before.
   var before = { scale: 1, autoFit: fitWidth };
   function zoomFor(compare) {
     if (compare && second.element.hidden) {
       before = { scale: state.scale, autoFit: state.autoFit };
       state.autoFit = fitWidth;
-    } else if (!compare && state.autoFit === fitWidth) {
+    } else if (!compare && !second.element.hidden) {
       state.autoFit = before.autoFit;
       setScale(before.scale);
     }

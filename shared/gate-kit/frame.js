@@ -18,6 +18,7 @@
   var sent = '';
   var unasked = 0;
   var due = false;
+  var hovers = false; // the drawing has a :hover rule of its own, so the pointer can change its size
   var crop = { x: 0, y: 0, w: 0, h: 0 }; // the part of the frame the pane shows
   var bars = document.createElement('div');
   bars.setAttribute('id', 'coai-bars');
@@ -62,6 +63,7 @@
   function pinRules(rules) {
     Array.prototype.slice.call(rules).forEach(function (rule) {
       if (rule.style) {
+        hovers = hovers || (/:hover/.test(rule.selectorText) && !/data-explain/.test(rule.selectorText)); // the kit's own only thickens a line
         pin(rule.style);
       }
       if (rule.cssRules) {
@@ -145,10 +147,12 @@
       }
     }
     each(body, '*', function (element) {
-      if (element.closest(UNDRAWN) || element.getClientRects().length === 0) {
+      if (element.closest(UNDRAWN)) {
         return;
       }
-      if (!element.ownerSVGElement) {
+      if (element.getClientRects().length === 0) { // not shown, or display: contents, which has text but no box of its own
+        addText(element, add);
+      } else if (!element.ownerSVGElement) {
         known = addElement(element, add) && known;
       } else if (element.matches(SHAPES)) {
         add(element.getBoundingClientRect());
@@ -263,8 +267,15 @@
     new window.ResizeObserver(size).observe(body);
   }
   // What the observer cannot see: a part that opens outside the flow (a menu on click or hover), a picture that arrives.
-  ['click', 'input', 'change', 'toggle', 'load', 'transitionend', 'animationend', 'mouseover', 'mouseout', 'focusin'].forEach(function (type) {
+  ['click', 'input', 'change', 'toggle', 'load', 'transitionend', 'animationend', 'focusin', 'focusout'].forEach(function (type) {
     document.addEventListener(type, sizeSoon, true);
+  });
+  ['mouseover', 'mouseout'].forEach(function (type) {
+    document.addEventListener(type, function () {
+      if (hovers) {
+        sizeSoon();
+      }
+    }, true);
   });
 
   // The window object is the check, not the origin: this frame cannot know the origin of the page around it (a saved file, or

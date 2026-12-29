@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-R/5Rqh638v67zBcoTjsqtcH4kHZ1+o/5U79bJm5NRKg=' 'sha256-VISmlHSH15EBT6gLwp4bxcxDjooWCC21gG7bnXQJzCM='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-75c3XrI2LAQDGDoMDvzIiKdZOAuJlSt0T8eOc++uJKA=' 'sha256-0kb2g0rh7flzTytZe9aV6NwGE9F67O99RNC1WCSODhA='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Design gate · Gate files in the sidebar</title>
 <style>/* coai gate kit: the page around the frames. Layout A (body.coai-design) and layout B (body.coai-arch). */
@@ -129,7 +129,7 @@ body.coai-arch .coai-explain p{margin:0 0 4px}
 <footer class="coai-choice">The choice is made in the coai panel in VS Code (one button per variant, or "Neither" with a note).</footer>
 <div id="coai-docs" hidden>
 <div data-view="today" data-name="Today" data-screens="[&quot;Main&quot;]" data-srcdoc="&lt;!DOCTYPE html&gt;
-&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-R/5Rqh638v67zBcoTjsqtcH4kHZ1+o/5U79bJm5NRKg=' 'sha256-VISmlHSH15EBT6gLwp4bxcxDjooWCC21gG7bnXQJzCM='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
+&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-75c3XrI2LAQDGDoMDvzIiKdZOAuJlSt0T8eOc++uJKA=' 'sha256-0kb2g0rh7flzTytZe9aV6NwGE9F67O99RNC1WCSODhA='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
 :root{--coai-add:#2ea043;--coai-addbg:rgba(46,160,67,.16);--coai-del:#f85149;--coai-delbg:rgba(248,81,73,.14);--coai-chg:#d29922;--coai-chgbg:rgba(210,153,34,.16)}
 html,body{margin:0}
 /* The frame is as large as its content and never scrolls: the pane around it does. The agent's CSS cannot change that. */
@@ -192,6 +192,7 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   var sent = '';
   var unasked = 0;
   var due = false;
+  var hovers = false; // the drawing has a :hover rule of its own, so the pointer can change its size
   var crop = { x: 0, y: 0, w: 0, h: 0 }; // the part of the frame the pane shows
   var bars = document.createElement('div');
   bars.setAttribute('id', 'coai-bars');
@@ -236,6 +237,7 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   function pinRules(rules) {
     Array.prototype.slice.call(rules).forEach(function (rule) {
       if (rule.style) {
+        hovers = hovers || (/:hover/.test(rule.selectorText) &amp;&amp; !/data-explain/.test(rule.selectorText)); // the kit's own only thickens a line
         pin(rule.style);
       }
       if (rule.cssRules) {
@@ -319,10 +321,12 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
       }
     }
     each(body, '*', function (element) {
-      if (element.closest(UNDRAWN) || element.getClientRects().length === 0) {
+      if (element.closest(UNDRAWN)) {
         return;
       }
-      if (!element.ownerSVGElement) {
+      if (element.getClientRects().length === 0) { // not shown, or display: contents, which has text but no box of its own
+        addText(element, add);
+      } else if (!element.ownerSVGElement) {
         known = addElement(element, add) &amp;&amp; known;
       } else if (element.matches(SHAPES)) {
         add(element.getBoundingClientRect());
@@ -437,8 +441,15 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
     new window.ResizeObserver(size).observe(body);
   }
   // What the observer cannot see: a part that opens outside the flow (a menu on click or hover), a picture that arrives.
-  ['click', 'input', 'change', 'toggle', 'load', 'transitionend', 'animationend', 'mouseover', 'mouseout', 'focusin'].forEach(function (type) {
+  ['click', 'input', 'change', 'toggle', 'load', 'transitionend', 'animationend', 'focusin', 'focusout'].forEach(function (type) {
     document.addEventListener(type, sizeSoon, true);
+  });
+  ['mouseover', 'mouseout'].forEach(function (type) {
+    document.addEventListener(type, function () {
+      if (hovers) {
+        sizeSoon();
+      }
+    }, true);
   });
 
   // The window object is the check, not the origin: this frame cannot know the origin of the page around it (a saved file, or
@@ -548,7 +559,7 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
 &lt;/body&gt;&lt;/html&gt;
 "></div>
 <div data-view="v1" data-name="Variant 1 · Variant v1" data-screens="[&quot;Main&quot;,&quot;Details&quot;]" data-srcdoc="&lt;!DOCTYPE html&gt;
-&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-R/5Rqh638v67zBcoTjsqtcH4kHZ1+o/5U79bJm5NRKg=' 'sha256-VISmlHSH15EBT6gLwp4bxcxDjooWCC21gG7bnXQJzCM='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
+&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-75c3XrI2LAQDGDoMDvzIiKdZOAuJlSt0T8eOc++uJKA=' 'sha256-0kb2g0rh7flzTytZe9aV6NwGE9F67O99RNC1WCSODhA='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
 :root{--coai-add:#2ea043;--coai-addbg:rgba(46,160,67,.16);--coai-del:#f85149;--coai-delbg:rgba(248,81,73,.14);--coai-chg:#d29922;--coai-chgbg:rgba(210,153,34,.16)}
 html,body{margin:0}
 /* The frame is as large as its content and never scrolls: the pane around it does. The agent's CSS cannot change that. */
@@ -612,6 +623,7 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   var sent = '';
   var unasked = 0;
   var due = false;
+  var hovers = false; // the drawing has a :hover rule of its own, so the pointer can change its size
   var crop = { x: 0, y: 0, w: 0, h: 0 }; // the part of the frame the pane shows
   var bars = document.createElement('div');
   bars.setAttribute('id', 'coai-bars');
@@ -656,6 +668,7 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   function pinRules(rules) {
     Array.prototype.slice.call(rules).forEach(function (rule) {
       if (rule.style) {
+        hovers = hovers || (/:hover/.test(rule.selectorText) &amp;&amp; !/data-explain/.test(rule.selectorText)); // the kit's own only thickens a line
         pin(rule.style);
       }
       if (rule.cssRules) {
@@ -739,10 +752,12 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
       }
     }
     each(body, '*', function (element) {
-      if (element.closest(UNDRAWN) || element.getClientRects().length === 0) {
+      if (element.closest(UNDRAWN)) {
         return;
       }
-      if (!element.ownerSVGElement) {
+      if (element.getClientRects().length === 0) { // not shown, or display: contents, which has text but no box of its own
+        addText(element, add);
+      } else if (!element.ownerSVGElement) {
         known = addElement(element, add) &amp;&amp; known;
       } else if (element.matches(SHAPES)) {
         add(element.getBoundingClientRect());
@@ -857,8 +872,15 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
     new window.ResizeObserver(size).observe(body);
   }
   // What the observer cannot see: a part that opens outside the flow (a menu on click or hover), a picture that arrives.
-  ['click', 'input', 'change', 'toggle', 'load', 'transitionend', 'animationend', 'mouseover', 'mouseout', 'focusin'].forEach(function (type) {
+  ['click', 'input', 'change', 'toggle', 'load', 'transitionend', 'animationend', 'focusin', 'focusout'].forEach(function (type) {
     document.addEventListener(type, sizeSoon, true);
+  });
+  ['mouseover', 'mouseout'].forEach(function (type) {
+    document.addEventListener(type, function () {
+      if (hovers) {
+        sizeSoon();
+      }
+    }, true);
   });
 
   // The window object is the check, not the origin: this frame cannot know the origin of the page around it (a saved file, or
@@ -968,7 +990,7 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
 &lt;/body&gt;&lt;/html&gt;
 "></div>
 <div data-view="v2" data-name="Variant 2 · Variant v2" data-screens="[&quot;Main&quot;,&quot;Details&quot;]" data-srcdoc="&lt;!DOCTYPE html&gt;
-&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-R/5Rqh638v67zBcoTjsqtcH4kHZ1+o/5U79bJm5NRKg=' 'sha256-VISmlHSH15EBT6gLwp4bxcxDjooWCC21gG7bnXQJzCM='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
+&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-75c3XrI2LAQDGDoMDvzIiKdZOAuJlSt0T8eOc++uJKA=' 'sha256-0kb2g0rh7flzTytZe9aV6NwGE9F67O99RNC1WCSODhA='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
 :root{--coai-add:#2ea043;--coai-addbg:rgba(46,160,67,.16);--coai-del:#f85149;--coai-delbg:rgba(248,81,73,.14);--coai-chg:#d29922;--coai-chgbg:rgba(210,153,34,.16)}
 html,body{margin:0}
 /* The frame is as large as its content and never scrolls: the pane around it does. The agent's CSS cannot change that. */
@@ -1032,6 +1054,7 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   var sent = '';
   var unasked = 0;
   var due = false;
+  var hovers = false; // the drawing has a :hover rule of its own, so the pointer can change its size
   var crop = { x: 0, y: 0, w: 0, h: 0 }; // the part of the frame the pane shows
   var bars = document.createElement('div');
   bars.setAttribute('id', 'coai-bars');
@@ -1076,6 +1099,7 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   function pinRules(rules) {
     Array.prototype.slice.call(rules).forEach(function (rule) {
       if (rule.style) {
+        hovers = hovers || (/:hover/.test(rule.selectorText) &amp;&amp; !/data-explain/.test(rule.selectorText)); // the kit's own only thickens a line
         pin(rule.style);
       }
       if (rule.cssRules) {
@@ -1159,10 +1183,12 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
       }
     }
     each(body, '*', function (element) {
-      if (element.closest(UNDRAWN) || element.getClientRects().length === 0) {
+      if (element.closest(UNDRAWN)) {
         return;
       }
-      if (!element.ownerSVGElement) {
+      if (element.getClientRects().length === 0) { // not shown, or display: contents, which has text but no box of its own
+        addText(element, add);
+      } else if (!element.ownerSVGElement) {
         known = addElement(element, add) &amp;&amp; known;
       } else if (element.matches(SHAPES)) {
         add(element.getBoundingClientRect());
@@ -1277,8 +1303,15 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
     new window.ResizeObserver(size).observe(body);
   }
   // What the observer cannot see: a part that opens outside the flow (a menu on click or hover), a picture that arrives.
-  ['click', 'input', 'change', 'toggle', 'load', 'transitionend', 'animationend', 'mouseover', 'mouseout', 'focusin'].forEach(function (type) {
+  ['click', 'input', 'change', 'toggle', 'load', 'transitionend', 'animationend', 'focusin', 'focusout'].forEach(function (type) {
     document.addEventListener(type, sizeSoon, true);
+  });
+  ['mouseover', 'mouseout'].forEach(function (type) {
+    document.addEventListener(type, function () {
+      if (hovers) {
+        sizeSoon();
+      }
+    }, true);
   });
 
   // The window object is the check, not the origin: this frame cannot know the origin of the page around it (a saved file, or
@@ -1774,13 +1807,13 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   }
 
   // A drawing opens whole in width: at 100% its right side could lie outside the pane, in Compare most of all. Compare always
-  // opens so; leaving it goes back to the zoom from before, unless the person set another one there.
+  // opens so; leaving it goes back to the zoom from before.
   var before = { scale: 1, autoFit: fitWidth };
   function zoomFor(compare) {
     if (compare && second.element.hidden) {
       before = { scale: state.scale, autoFit: state.autoFit };
       state.autoFit = fitWidth;
-    } else if (!compare && state.autoFit === fitWidth) {
+    } else if (!compare && !second.element.hidden) {
       state.autoFit = before.autoFit;
       setScale(before.scale);
     }
