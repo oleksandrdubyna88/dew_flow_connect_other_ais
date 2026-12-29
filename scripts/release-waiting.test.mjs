@@ -1,4 +1,4 @@
-// node scripts/run-lib-tests.mjs scripts/release-waiting.test.mjs — what the daily full run decides from (#1185).
+// node scripts/run-lib-tests.mjs scripts/release-waiting.test.mjs — what the daily full run decides from (#1185, #1191).
 //
 // When the count changes (the tag's shape, the manifest key, the git range or the path filter), it could answer
 // "nothing waits" every day: daily-full.yml would end green without running one suite, and main would go unchecked
@@ -13,7 +13,8 @@ import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const SCRIPT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '.github', 'scripts', 'release-waiting.mjs');
+const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), '..', '.github', 'scripts');
+const SCRIPT = join(SCRIPTS, 'release-waiting.mjs');
 const GIT = ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false'];
 
 /** Two lines, `alpha` in a/ and `beta` in b/, both tagged at the first commit; `after` runs in the repository next. */
@@ -94,3 +95,22 @@ for (const { name, file, text } of UNREADABLE) {
     assert.deepEqual([result.status, result.output], [2, '']);
   });
 }
+
+// When the proof of "every suite already passed on this commit" is read too widely, a night that skipped its suites could
+// count as a pass: each skip would then prove the next, and main would go unchecked behind green runs. The check runs are
+// the ones GitHub listed for c4c1d85f3 (a daily run with skipped suites) with a fast run's verdict beside them.
+test('skipped suites and a fast run are no proof that every suite passed; the verdict of a full run is', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'full-run-passed-'));
+  const check = (name, conclusion) => ({ app: { slug: 'github-actions' }, name, status: 'completed', conclusion, started_at: '2026-12-29T19:40:15Z' });
+  const passed = (checkRuns) => {
+    const [answer, output] = [join(dir, 'check-runs.json'), join(dir, 'output')];
+    writeFileSync(answer, JSON.stringify([{ total_count: checkRuns.length, check_runs: checkRuns.map((run, id) => ({ ...run, id })) }]));
+    writeFileSync(output, '');
+    execFileSync(process.execPath, [join(SCRIPTS, 'full-run-passed.mjs'), answer], { env: { ...process.env, GITHUB_OUTPUT: output }, stdio: 'pipe' });
+    return readFileSync(output, 'utf8');
+  };
+  const skippedNight = [check('waiting for a release', 'success'), check('suites', 'skipped'), check('build · test · family checks', 'success')];
+
+  assert.equal(passed(skippedNight), 'passed=false\n');
+  assert.equal(passed([...skippedNight, check('suites / build · test · family checks', 'success')]), 'passed=true\n');
+});
