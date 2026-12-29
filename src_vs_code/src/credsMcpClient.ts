@@ -192,12 +192,14 @@ export class CredsMcpClient {
 
   /**
    * The start fields and the version (`serverInfo.version` of its `initialize` answer, when it may be shown: `serverVersionOf`) of ONE child, read together BEFORE a session call, so that what is said
-   * of a call names the child that was asked. No child or a failed open is no field and no version.
+   * of a call names the child that was asked. No child or a failed open is no field and no version. `listTimedOut` says that the child gave no list in time: its fields are then not known, not absent.
    */
-  public async startFacts(): Promise<{ readonly fields: ReadonlySet<string>; readonly version: string | undefined }> {
+  public async startFacts(): Promise<{ readonly fields: ReadonlySet<string>; readonly version: string | undefined; readonly listTimedOut: boolean }> {
     const opened = this.disposed ? undefined : await this.open().catch(() => undefined);
 
-    return opened instanceof CredsSession ? { fields: opened.toolArguments.get(START_KEY) ?? new Set(), version: opened.serverVersion } : { fields: new Set(), version: undefined };
+    return opened instanceof CredsSession
+      ? { fields: opened.toolArguments.get(START_KEY) ?? new Set(), version: opened.serverVersion, listTimedOut: opened.listTimedOut }
+      : { fields: new Set(), version: undefined, listTimedOut: false };
   }
 
   /** Calls one tool. It never throws: every end is an outcome. */

@@ -11,7 +11,7 @@ import * as vscode from 'vscode';
 import { CredsMcpClient } from '../../../src/credsMcpClient';
 import { realClock } from '../../../src/credsMcpSession';
 import { factsWithRoad, findCredsRoad, hostRoadPorts, type RoadAnswer } from '../../../src/credsRoad';
-import { NAMED_START_FIELDS, updateCredsNamedSentence } from '../../../src/credsSessionContract';
+import { NAMED_START_FIELDS, NO_CLAUDE_ID_SENTENCE, updateCredsNamedSentence } from '../../../src/credsSessionContract';
 import { SPIKE_FACTS } from '../../../src/credsSpikeFacts';
 import { notify, notifyAndAsk, notifyThen } from '../../../src/notify';
 import { hostPicks, hostsForNew, nameBoxProblem, resumeBoxProblem } from '../../../src/sessionAsk';
@@ -305,23 +305,38 @@ const withMadeId = (open: Window, typed: CreateInput, named: NamedStart): Create
 /** The Claude session id that coai's record of the same host entry and session already keeps, if any. */
 const keptId = (open: Window, input: CreateInput): string | undefined => open.records.list().find((one) => one.hostEntryId === input.hostEntryId && one.sessionName === input.sessionName)?.claudeSessionId;
 
-/** What the creds MCP child says of the named start: whether it knows it, and the version it named (shown when it does not). */
+/** What the creds MCP child says of the named start: whether it knows it, the version it named (shown when it does not), and whether its tool list was read at all (a list that timed out says nothing). */
 interface NamedStart {
   readonly known: boolean;
   readonly version: string | undefined;
+  readonly unread: boolean;
 }
 
 /** Whether this creds knows the named start (`name`, `sessionId`, `resumeIfSaved` of creds-mcp 0.14.0), read from its `tools/list` before any session call, with the version of the same child. */
 async function namedOf(open: Window): Promise<NamedStart> {
   const facts = await open.client.startFacts();
 
-  return { known: NAMED_START_FIELDS.every((field) => facts.fields.has(field)), version: facts.version };
+  return { known: NAMED_START_FIELDS.every((field) => facts.fields.has(field)), version: facts.version, unread: facts.listTimedOut };
 }
 
-/** An opened create or resume on a creds MCP without the named start says which creds-mcp runs (the version it named), what to update, and what to do meanwhile. */
+/**
+ * An opened create or resume on a creds MCP without the named start says which creds-mcp runs (the version it named), what to update, and what to do meanwhile. When the child gave no tool list in time, it is
+ * not known to lack the named start: only the missing id (if any) is said, never an update.
+ */
 function withNamedNote(result: CommandResult, named: NamedStart): CommandResult {
-  return result.opened !== true || named.known ? result : { ...result, sentence: `${result.sentence} ${updateCredsNamedSentence(named.version, result.noClaudeId === true)}` };
+  const note = result.opened !== true || named.known ? undefined : namedNote(named, result.noClaudeId === true);
+
+  return note === undefined ? result : { ...result, sentence: `${result.sentence} ${note}` };
 }
+
+/** The note of an opened session on a creds MCP that did not show the named start: the full note, or with an unread list only the missing id (else nothing). */
+const namedNote = (named: NamedStart, noClaudeId: boolean): string | undefined => {
+  if (named.unread) {
+    return noClaudeId ? NO_CLAUDE_ID_SENTENCE : undefined;
+  }
+
+  return updateCredsNamedSentence(named.version, noClaudeId);
+};
 
 /** Runs a person's call of a session in the lane: after the calls before it, and never beside another of the same session (that press is answered at once and sends nothing). */
 function inLane<T extends CommandResult>(open: Window, session: { readonly hostEntryId: string; readonly name: string; readonly id: string }, call: () => Promise<T>): Promise<T | CommandResult> {
