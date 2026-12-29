@@ -51,7 +51,7 @@ const bounded = (ms, what) => new Promise((_, no) => {
  * environment. Measured here: a terminal inside VS Code exports it along with ten `VSCODE_*`
  * siblings, so this suite cannot be developed from the editor it tests without stripping them.</p>
  */
-export const POISONED = ['ELECTRON_RUN_AS_NODE', 'VSCODE_PID', 'VSCODE_CWD', 'VSCODE_IPC_HOOK', 'VSCODE_NLS_CONFIG',
+const POISONED = ['ELECTRON_RUN_AS_NODE', 'VSCODE_PID', 'VSCODE_CWD', 'VSCODE_IPC_HOOK', 'VSCODE_NLS_CONFIG',
   'VSCODE_CODE_CACHE_PATH', 'VSCODE_ESM_ENTRYPOINT', 'VSCODE_L10N_BUNDLE_LOCATION',
   'VSCODE_HANDLES_UNCAUGHT_ERRORS', 'VSCODE_CRASH_REPORTER_PROCESS_TYPE'];
 
@@ -174,7 +174,7 @@ export async function main({
     // The editor `scripts/host-preflight.mjs` downloaded and checked (the CI job exports it): launched as it is, never downloaded a second time.
     const vscodeExecutablePath = env.COAI_HOST_VSCODE || undefined;
     if (vscodeExecutablePath !== undefined && !exists(vscodeExecutablePath)) {
-      failures.push(`COAI_HOST_VSCODE names ${vscodeExecutablePath}, which does not exist; run scripts/host-preflight.mjs again`);
+      failures.push(`COAI_HOST_VSCODE names ${vscodeExecutablePath}, which does not exist: in CI run the preflight step again; locally unset COAI_HOST_VSCODE so the editor is downloaded`);
       return;
     }
     const workspace = owned('host-ws');

@@ -2,7 +2,7 @@ import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import * as path from 'node:path';
 import { test } from 'node:test';
-import { DOWNLOAD_ATTEMPTS, displaySocket, parseArgs, preflight } from '../../scripts/host-preflight.mjs';
+import { DOWNLOAD_ATTEMPTS, displaySocket, parseArgs, preflight, runCommand } from '../../scripts/host-preflight.mjs';
 import { main } from '../../scripts/run-host.mjs';
 import { owned } from '../../scripts/owned.mjs';
 
@@ -152,17 +152,18 @@ test('a package the editor refuses, or does not list, is named; the install fold
   assert.deepEqual(refused.seen.removed, ['/tmp/coai-pf-1']);
   const unlisted = world({ replies: { '--list-extensions': { code: 0, stdout: 'remsoftdev.connect-other-ais@2.6.0\n', stderr: '' } } });
   assert.equal(await preflight(unlisted.seams), 1);
-  assert.match(said(unlisted.seen), /remsoftdev\.connect-other-ais@2\.7\.0 is not listed by the editor \(exit 0; listed: remsoftdev\.connect-other-ais@2\.6\.0\)/);
+  assert.match(said(unlisted.seen), /remsoftdev\.connect-other-ais@2\.7\.0 is not listed by the editor \(listed: remsoftdev\.connect-other-ais@2\.6\.0\)/);
   assert.deepEqual(unlisted.seen.removed, ['/tmp/coai-pf-1']);
   assert.deepEqual([...refused.seen.appended, ...unlisted.seen.appended], []);
 });
 
 test('every editor command runs without the variables that make it plain Node, and Actions get an annotation', async () => {
-  const { seams, seen } = world({ env: { DISPLAY: ':99', ELECTRON_RUN_AS_NODE: '1', VSCODE_PID: '7', KEEP: 'yes', GITHUB_ACTIONS: 'true' }, replies: { '--version': { code: 1, stdout: '', stderr: 'bad option' } } });
+  const { seams, seen } = world({ env: { DISPLAY: ':99', ELECTRON_RUN_AS_NODE: '1', VSCODE_PID: '7', VSCODE_IPC_HOOK_CLI: '/run/vscode.sock', KEEP: 'yes', GITHUB_ACTIONS: 'true' }, replies: { '--version': { code: 1, stdout: '', stderr: 'bad option' } } });
   assert.equal(await preflight(seams), 1);
   for (const one of seen.runs) {
     assert.equal(one.env.ELECTRON_RUN_AS_NODE, undefined);
     assert.equal(one.env.VSCODE_PID, undefined);
+    assert.equal(one.env.VSCODE_IPC_HOOK_CLI, undefined);
     assert.equal(one.env.KEEP, 'yes');
   }
   assert.ok(seen.errors.some((line) => line.startsWith('::error title=real-editor setup::the downloaded VS Code is not valid')));
@@ -183,5 +184,32 @@ test('run-host: an editor named by COAI_HOST_VSCODE that is not there fails befo
   });
   assert.equal(code, 1);
   assert.equal(launches, 0);
-  assert.match(errors.join('\n'), /COAI_HOST_VSCODE names \/gone\/code, which does not exist; run scripts\/host-preflight\.mjs again/);
+  assert.match(errors.join('\n'), /COAI_HOST_VSCODE names \/gone\/code, which does not exist: in CI run the preflight step again; locally unset COAI_HOST_VSCODE/);
+});
+
+test('a listing that fails says why, and an export file that cannot be written is named', async () => {
+  const listing = world({ replies: { '--list-extensions': { code: 1, stdout: '', stderr: 'EACCES: permission denied, open extensions.json' } } });
+  assert.equal(await preflight(listing.seams), 1);
+  assert.match(said(listing.seen), /the editor's --list-extensions exited 1: EACCES: permission denied, open extensions\.json/);
+  const unwritable = world({ appendEnv: () => { throw new Error('ENOENT: no such file or directory'); } });
+  assert.equal(await preflight(unwritable.seams), 1);
+  assert.match(said(unwritable.seen), /the editor's path could not be handed on: \/gh\/env cannot be written \(ENOENT/);
+  const empty = world({ argv: ['--vsix', 'p', '--export-env', ''] });
+  assert.equal(await preflight(empty.seams), 64);
+  assert.match(said(empty.seen), /--export-env needs a value/);
+});
+
+// A REAL process, because the bound is about processes: a grandchild that keeps the pipes open, and a command that never ends.
+test('an editor command is answered when it exits even if a grandchild holds its output, and stopped at its deadline', { skip: process.platform === 'win32' }, async () => {
+  const quick = await runCommand('/bin/sh', ['-c', 'echo done; (sleep 20) & exit 0'], { env: process.env, ms: 30_000, afterExitMs: 200 });
+  assert.equal(quick.code, 0);
+  assert.match(quick.stdout, /done/);
+  const started = Date.now();
+  const hung = await runCommand('/bin/sh', ['-c', 'sleep 20'], { env: process.env, ms: 200 });
+  assert.equal(hung.code, -1);
+  assert.match(hung.stderr, /stopped after 0 s without finishing/);
+  assert.ok(Date.now() - started < 5_000, 'the deadline answered late');
+  const missing = await runCommand('/nonexistent/code', ['--version'], { env: process.env });
+  assert.equal(missing.code, -1);
+  assert.match(missing.stderr, /it did not start: spawn \/nonexistent\/code ENOENT/);
 });

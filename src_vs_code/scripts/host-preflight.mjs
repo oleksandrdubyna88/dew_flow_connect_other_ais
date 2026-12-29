@@ -1,9 +1,8 @@
-import { execFile } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { accessSync, appendFileSync, constants, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { POISONED } from './run-host.mjs';
 import { isMain } from './run-tests.mjs';
 
 /**
@@ -59,7 +58,7 @@ export function parseArgs(argv) {
       return { error: `unknown argument ${argv[i]}` };
     }
     const value = argv[i + 1];
-    if (value === undefined || value.startsWith('--')) {
+    if (value === undefined || value.trim() === '' || value.startsWith('--')) {
       return { error: `${argv[i]} needs a value` };
     }
     out[key] = value;
@@ -90,17 +89,51 @@ const tail = (text, count = 5) => text.split(/\r?\n/).map((line) => line.trim())
 
 const reasonOf = (reason) => (reason instanceof Error ? reason.message : String(reason));
 
-/** The editor's command, run once and bounded; answers `{ code, stdout, stderr }` and never throws for a non-zero exit. */
-const runCommand = (file, args, { env }) => new Promise((resolve) => {
-  execFile(file, args, { env, timeout: CHILD_MS, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8' }, (failure, stdout, stderr) => {
-    if (failure === null) {
-      resolve({ code: 0, stdout, stderr });
-      return;
+/** The most output kept per stream: the END of it, which is where a failure says why. */
+const KEEP_BYTES = 1024 * 1024;
+
+/** How long a command's output may stay open after the command itself exited (a grandchild holding the pipes) before it is answered anyway. */
+const AFTER_EXIT_MS = 5_000;
+
+/**
+ * The editor's command, run once and bounded; answers `{ code, stdout, stderr }` (code -1 when it never ran or was stopped) and
+ * never throws. Linux's `bin/code` is a shell script that starts Electron as its child, so the command gets a process GROUP of its
+ * own and the deadline stops the whole group (SIGTERM, then SIGKILL); the answer comes at the deadline even if a grandchild still
+ * holds the pipes open.
+ */
+export const runCommand = (file, args, { env, ms = CHILD_MS, afterExitMs = AFTER_EXIT_MS }) => new Promise((resolve) => {
+  const out = { stdout: '', stderr: '' };
+  let answered = false;
+  const answer = (code, why = '') => {
+    if (answered) return;
+    answered = true;
+    clearTimeout(deadline);
+    resolve({ code, stdout: out.stdout, stderr: why === '' ? out.stderr : `${out.stderr}\n${why}` });
+  };
+  const child = spawn(file, args, { env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  const stopGroup = (signal) => {
+    try {
+      process.kill(-child.pid, signal);
+    } catch {
+      // the group is already gone
     }
-    // A number is the exit code; a string (ENOENT, EACCES) or a signal means it never ran or was killed.
-    const code = typeof failure.code === 'number' ? failure.code : -1;
-    const why = failure.killed ? `killed after ${Math.round(CHILD_MS / 1000)} s` : reasonOf(failure);
-    resolve({ code, stdout: stdout ?? '', stderr: `${stderr ?? ''}\n${code === -1 ? why : ''}` });
+  };
+  const deadline = setTimeout(() => {
+    stopGroup('SIGTERM');
+    setTimeout(() => { stopGroup('SIGKILL'); }, 5_000).unref();
+    answer(-1, `stopped after ${Math.round(ms / 1000)} s without finishing`);
+  }, ms);
+  for (const name of ['stdout', 'stderr']) {
+    child[name].setEncoding('utf8');
+    child[name].on('data', (chunk) => { out[name] = `${out[name]}${chunk}`.slice(-KEEP_BYTES); });
+  }
+  child.on('error', (reason) => { answer(-1, `it did not start: ${reasonOf(reason)}`); });
+  child.on('exit', (code, signal) => {
+    const result = code ?? -1;
+    const why = code === null ? `ended by ${signal}` : '';
+    child.on('close', () => { answer(result, why); });
+    // Whatever of its group still runs once it exited and its grace is over is debris: stopped, so nothing outlives the preflight.
+    setTimeout(() => { stopGroup('SIGKILL'); answer(result, why); }, afterExitMs).unref();
   });
 });
 
@@ -133,10 +166,10 @@ export async function preflight({
   makeTemp = () => mkdtempSync(join(tmpdir(), 'coai-pf-')),
   removeTemp = (folder) => { rmSync(folder, { recursive: true, force: true }); },
   appendEnv = (file, line) => { appendFileSync(file, line); },
-  manifest = () => JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')),
+  root = ROOT,
+  manifest = () => JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')),
   env = process.env,
   platform = process.platform,
-  root = ROOT,
   waits = DOWNLOAD_WAITS_MS,
   wallMs = DOWNLOAD_WALL_MS,
   log = console.log,
@@ -205,6 +238,7 @@ export async function preflight({
   let executablePath;
   let last = '';
   for (let attempt = 1; attempt <= DOWNLOAD_ATTEMPTS && executablePath === undefined; attempt += 1) {
+    say(`downloading VS Code ${args.vscodeVersion} (attempt ${attempt}/${DOWNLOAD_ATTEMPTS}, at most ${Math.round(wallMs / 60_000)} min) …`);
     const outcome = await oneDownload(testElectron.downloadAndUnzipVSCode, options, wallMs);
     if (outcome.timedOut) {
       return broken(`VS Code download failed: attempt ${attempt}/${DOWNLOAD_ATTEMPTS} did not finish within ${Math.round(wallMs / 60_000)} min, and is not tried again (it may still be writing the cache folder)`);
@@ -225,10 +259,8 @@ export async function preflight({
   }
 
   // 5. The editor that came down runs. Every editor command gets an environment without the variables that make it plain Node.
-  const childEnv = { ...env };
-  for (const name of POISONED) {
-    delete childEnv[name];
-  }
+  // Every VSCODE_* name too, not only run-host's list: VSCODE_IPC_HOOK_CLI from an editor's own terminal would send `--install-extension` to THAT editor.
+  const childEnv = Object.fromEntries(Object.entries(env).filter(([key]) => key !== 'ELECTRON_RUN_AS_NODE' && !key.startsWith('VSCODE_')));
   try {
     executable(executablePath);
   } catch (reason) {
@@ -249,14 +281,18 @@ export async function preflight({
   const folder = makeTemp();
   try {
     const profile = ['--extensions-dir', join(folder, 'e'), '--user-data-dir', join(folder, 'u')];
+    say(`installing ${args.vsix} into VS Code ${version} …`);
     const install = await run(cli, [...profile, '--install-extension', args.vsix, '--force'], { env: childEnv });
     if (install.code !== 0) {
       return broken(`the extension did not install: the editor's --install-extension exited ${install.code}: ${tail(`${install.stdout}\n${install.stderr}`)}`);
     }
     const listed = await run(cli, [...profile, '--list-extensions', '--show-versions'], { env: childEnv });
+    if (listed.code !== 0) {
+      return broken(`the extension did not install: the editor's --list-extensions exited ${listed.code}: ${tail(`${listed.stdout}\n${listed.stderr}`)}`);
+    }
     const lines = listed.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== '');
-    if (listed.code !== 0 || !lines.some((line) => line.toLowerCase() === expected.toLowerCase())) {
-      return broken(`the extension did not install: ${expected} is not listed by the editor (exit ${listed.code}; listed: ${lines.join(', ') || 'nothing'})`);
+    if (!lines.some((line) => line.toLowerCase() === expected.toLowerCase())) {
+      return broken(`the extension did not install: ${expected} is not listed by the editor (listed: ${lines.join(', ') || 'nothing'})`);
     }
   } finally {
     removeTemp(folder);
@@ -264,7 +300,11 @@ export async function preflight({
   say(`extension: ${expected} installs into VS Code ${version} and is listed`);
 
   if (args.exportEnv !== undefined) {
-    appendEnv(args.exportEnv, `COAI_HOST_VSCODE=${executablePath}\n`);
+    try {
+      appendEnv(args.exportEnv, `COAI_HOST_VSCODE=${executablePath}\n`);
+    } catch (reason) {
+      return broken(`the editor's path could not be handed on: ${args.exportEnv} cannot be written (${reasonOf(reason)})`);
+    }
     say(`the scenarios will launch ${executablePath} (COAI_HOST_VSCODE)`);
   }
   say('the setup is sound');

@@ -481,7 +481,9 @@ jobs:
     needs: [mode]
     if: needs.mode.outputs.full == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
+    # 50, not 30: three download attempts of at most 10 min with their waits, the editor commands, the build and the scenarios fit; a
+    # cancelled job would lose the named setup error the preflight exists to give.
     permissions:
       contents: read
       packages: read
