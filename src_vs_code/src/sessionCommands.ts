@@ -38,6 +38,8 @@ export interface CreateInput {
   readonly resumeId?: string | undefined;
   /** The id that coai made for the new Claude session (a UUID): set ONLY when this creds knows the named start. It is made before the call, so the arguments of the call (a late answer's identity) are fixed. */
   readonly madeId?: string | undefined;
+  /** True when this creds-mcp declares `greet` (0.15.0) and coai made the id: a NEW conversation gets creds' fixed first message, so Claude Code saves it before anybody types. */
+  readonly greet?: true | undefined;
   /** The folder of the host entry ('' for none), as the list of creds shows it: not stored and not sent, it only tells the terminal of this session from another host entry's of the same name. */
   readonly hostFolder?: string | undefined;
 }
@@ -84,6 +86,8 @@ export interface CommandResult {
   readonly noCreds?: boolean | undefined;
   /** True when a create or a resume opened a terminal with no Claude session id (none typed, kept, read or made): coai cannot continue that conversation later. */
   readonly noClaudeId?: boolean | undefined;
+  /** True when a create asked creds for its first message and the window was too old to send it (creds-mcp 0.15.0 asked again without it). */
+  readonly greetSkipped?: boolean | undefined;
 }
 
 /** What the commands need of the creds client. */
@@ -113,13 +117,16 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 
 export const rowIdOf = (row: unknown): string | undefined => (isObject(row) && typeof row.id === 'string' ? row.id : undefined);
 
+/** `{greet: true}` for a create that asks creds for the first message, else nothing. */
+const greetOf = (input: CreateInput): { readonly greet?: true } => (input.greet === true ? { greet: true } : {});
+
 /**
  * The start of a new session. With the named start (a made id is there): the typed id, else the made one, as `sessionId` with `resumeIfSaved` (resume it when it was saved, else start it with that id), and the
- * session's name. Without it: Claude Code, resuming the typed id when there is one (the start of E2).
+ * session's name, and `greet` when this creds-mcp declares it (creds sends its fixed first message only when the conversation is new). Without it: Claude Code, resuming the typed id when there is one (the start of E2).
  */
 const newStart = (input: CreateInput): SessionStart => (input.madeId === undefined
   ? { program: 'claude', ...optional('resume', input.resumeId?.toLowerCase()) }
-  : { program: 'claude', sessionId: (input.resumeId ?? input.madeId).toLowerCase(), resumeIfSaved: true, name: input.sessionName });
+  : { program: 'claude', sessionId: (input.resumeId ?? input.madeId).toLowerCase(), resumeIfSaved: true, name: input.sessionName, ...greetOf(input) });
 
 /** The arguments that the create of `input` sends to `creds_open_terminal`, or `undefined` when the input is refused before any call: what a late answer of that call carries back, so that the answer is known for the call it answers (`sessionsLate.ts`). */
 export function createCallArgs(input: CreateInput): SessionCallArgs | undefined {
@@ -166,8 +173,17 @@ function createdResult(attached: CommandResult, input: CreateInput): CommandResu
   const record = recordOfInput(input);
   const opened = { ...attached, ...noIdFlag(input.resumeId ?? input.madeId) };
 
-  return record === undefined ? { ...opened, sentence: NOT_SAVED_SENTENCE } : { ...opened, sentence: CREATED_SENTENCE(input.sessionName), pending: { record, reused: attached.reused === true, started: true, ...optionalFolder(input.hostFolder) } };
+  const saved = record === undefined ? { ...opened, sentence: NOT_SAVED_SENTENCE } : { ...opened, sentence: CREATED_SENTENCE(input.sessionName), pending: { record, reused: attached.reused === true, started: true, ...optionalFolder(input.hostFolder) } };
+
+  return withGreetNote(saved, attached.greetSkipped === true);
 }
+
+/** What a create says when creds could not send Claude its first message: the conversation is saved only after the person types one. */
+export const GREET_SKIPPED_SENTENCE =
+  'Your CredsForDevs extension is older than the first message that makes Claude Code save a new conversation without typing, so creds sent none. If Claude shows a new, empty conversation, type one message in it before you leave Claude, so that Resume finds it; a resumed conversation needs nothing. Updating the CredsForDevs extension fixes this.';
+
+/** A create's result with the note of a first message that was not sent added, saved or not. */
+const withGreetNote = (result: CommandResult, greetSkipped: boolean): CommandResult => (greetSkipped ? { ...result, sentence: `${result.sentence} ${GREET_SKIPPED_SENTENCE}` } : result);
 
 export const SESSION_UNTOUCHED = 'The tmux session on the host is not touched.';
 
@@ -319,12 +335,14 @@ const argsOf = (target: SessionTarget, mode: SessionMode, start: SessionStart | 
   : { kind: 'refused', sentence: 'The host entry of this session is not one that creds can name safely, so it is not opened.' });
 
 /** `{name: true}` when `on`, else nothing: the result carries a flag only when it is set. */
-const flag = (name: 'reused' | 'started' | 'update', on: boolean): Partial<Record<'reused' | 'started' | 'update', true>> => (on ? { [name]: true } : {});
+type Flag = 'reused' | 'started' | 'update' | 'greetSkipped';
+
+const flag = (name: Flag, on: boolean): Partial<Record<Flag, true>> => (on ? { [name]: true } : {});
 
 /** What a read answer comes to: an opened terminal, or the sentence of why not (the "update creds" flag for an older creds). */
 function answered(answer: OpenAnswer, saved: SavedStart | undefined, started: boolean): CommandResult {
   return answer.kind === 'opened'
-    ? { sentence: openedSentence(answer.reused, saved), changed: false, opened: true, terminal: answer.terminal, ...flag('reused', answer.reused), ...flag('started', started) }
+    ? { sentence: openedSentence(answer.reused, saved), changed: false, opened: true, terminal: answer.terminal, ...flag('reused', answer.reused), ...flag('started', started), ...flag('greetSkipped', answer.greetSkipped === true) }
     : { sentence: answer.sentence, changed: false, ...flag('update', answer.kind === 'old-creds') };
 }
 
