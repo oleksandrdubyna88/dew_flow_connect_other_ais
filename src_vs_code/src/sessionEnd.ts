@@ -1,7 +1,7 @@
 import type { CredsOutcome } from './credsMcpWire';
 import { sessionArgs } from './credsSessionContract';
 import { problemResult, type CommandResult, type CredsPort } from './sessionCommands';
-import { isEntryId } from './sessionRecords';
+import { isHostId } from './sessionRecords';
 
 /**
  * The ONE adapter of `creds_end_session` (creds-mcp 0.14.0, extension 1.29.0; issue #1141, items 4 and 5): only this file knows the tool's name, its arguments and its answer. The window runs
@@ -87,7 +87,7 @@ function notAnswered(outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): E
 
 /** The sentence that refuses the host entry or the name before any call, or `undefined` when they may be sent. */
 function endRefusal(target: EndTarget): string | undefined {
-  if (!isEntryId(target.hostEntryId)) {
+  if (!isHostId(target.hostEntryId)) {
     return 'The host entry of this session is not one that creds can name safely, so nothing was ended.';
   }
   const built = sessionArgs(target.hostEntryId, target.session, 'create-or-attach');

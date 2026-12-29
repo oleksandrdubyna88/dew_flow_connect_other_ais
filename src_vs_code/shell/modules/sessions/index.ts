@@ -5,8 +5,8 @@
 // window's one creds MCP client and one controller on first use; opening the view is one `creds_folders` call and one `creds_list` call and no ssh connection.
 // The client's child (the creds MCP and its tree) ends in `deactivate`. This bundle holds no once-per-host state (`forbidInputs` of its bundle).
 import { mark } from '../../measure';
-import { randomUUID } from 'node:crypto';
-import { homedir } from 'node:os';
+import { createHash, randomUUID } from 'node:crypto';
+import { homedir, hostname, userInfo } from 'node:os';
 import * as vscode from 'vscode';
 import { CredsMcpClient } from '../../../src/credsMcpClient';
 import { realClock } from '../../../src/credsMcpSession';
@@ -14,7 +14,7 @@ import { factsWithRoad, findCredsRoad, hostRoadPorts, type RoadAnswer } from '..
 import { NAMED_START_FIELDS, UPDATE_CREDS_NAMED_SENTENCE } from '../../../src/credsSessionContract';
 import { SPIKE_FACTS } from '../../../src/credsSpikeFacts';
 import { notify, notifyAndAsk, notifyThen } from '../../../src/notify';
-import { hostPicks, hostsForNew, nameBoxProblem, resumeBoxProblem } from '../../../src/sessionAsk';
+import { hostPicks, hostsForNew, nameBoxProblem, resumeBoxProblem, type HostsAnswer } from '../../../src/sessionAsk';
 import { attachSession, createSession, noTargetSentence, reconnectAttach, removeAfterEnd, removeSession, resumeSession, rowIdOf, type CommandResult, type CreateInput, type PendingSaves, type SessionTarget } from '../../../src/sessionCommands';
 import { endSession, endThenRemove, isGone, type EndResult } from '../../../src/sessionEnd';
 import { batchSummary, LANE_BUSY_SENTENCE, laneKeyOf, resumeAllPlan, runBatch, SessionsLane, type BatchItem, type BatchOutcome } from '../../../src/sessionsLane';
@@ -23,6 +23,9 @@ import { keepRecordsInSync, SavedRecords, type SavedRecord } from '../../../src/
 import { SessionsController, type HostChoice } from '../../../src/sessionsController';
 import { createBusySentence, LateOpens } from '../../../src/sessionsLate';
 import { SessionsReconnector, type SayWhy } from '../../../src/sessionsReconnector';
+import { LOCAL_DISTRO_CLASS, isLocalId } from '../../../src/sessionLocalId';
+import { LocalPort, localChoices, openableHere, realLocalExec, runningSessions, type LocalChoice, type LocalHere, type LocalLaunch, type LocalWindow, type RunningSessions } from '../../../src/sessionsLocal';
+import { system32 } from '../../../src/processLauncher';
 import type { SessionLeaf } from '../../../src/sessionsTree';
 import { waitingCallOf, type ViewItem } from '../../../src/sessionsView';
 import type { SessionsModule } from '../../lazy';
@@ -43,6 +46,9 @@ interface Window {
   readonly late: LateOpens;
   /** The one lane of the person's session calls: one at a time, one per session (issue #1141). */
   readonly lane: SessionsLane;
+  /** The local road (issue #1167): the sessions of a WSL distro or of this machine, with no creds. */
+  readonly local: LocalPort;
+  readonly here: LocalHere;
   readonly subscriptions: readonly vscode.Disposable[];
 }
 
@@ -147,6 +153,14 @@ function lateOpensOf(client: CredsMcpClient, controller: SessionsController, rec
 /** Whether an earlier open of this host entry and session was given up and may still be answered. */
 const lingers = (client: CredsMcpClient, hostEntryId: string, session: string): boolean => client.lingering('creds_open_terminal', { entry: hostEntryId, session });
 
+/** What the window listens to: the client's waiting list and late answers, and the terminals that open and close. */
+const subscriptionsOf = (client: CredsMcpClient, controller: SessionsController, late: LateOpens): readonly vscode.Disposable[] => [
+  { dispose: client.onWaiting(() => { fire(); }) },
+  { dispose: client.onLate((answer) => { late.answer(answer); }) },
+  vscode.window.onDidOpenTerminal(() => { controller.terminalsChanged(); }),
+  vscode.window.onDidCloseTerminal(() => { controller.terminalsChanged(); }),
+];
+
 function windowOf(context: vscode.ExtensionContext): Window {
   retireWhenRoadAppeared(context);
   if (window === undefined) {
@@ -155,7 +169,9 @@ function windowOf(context: vscode.ExtensionContext): Window {
     // The key of the records follows the person to their other machines (Settings Sync); nothing but this key is registered.
     keepRecordsInSync(context.globalState);
     const records = new SavedRecords(context.globalState);
-    const controller = new SessionsController(client, { terminalNames: () => vscode.window.terminals.map((terminal) => terminal.name) }, () => { fire(); }, () => { window?.reconnector.sessionsChanged(); }, records);
+    const here = localHereOf();
+    const local = new LocalPort({ here, terminals: editorTerminals, exec: realLocalExec });
+    const controller = new SessionsController(client, { terminalNames: () => vscode.window.terminals.map((terminal) => terminal.name) }, () => { fire(); }, () => { window?.reconnector.sessionsChanged(); }, records, (id) => openableHere(id, here));
     // The reconnect of a dropped session: attach only, through the attach of the node (SPEC section F). The signal is the close of the session terminal with ssh's exit code (255 = lost
     // connection; `sessionReconnect.ts`); the attach asks for `attach-only`, so a reconnect never makes a session that the host no longer has.
     const reconnector = new SessionsReconnector({
@@ -165,7 +181,7 @@ function windowOf(context: vscode.ExtensionContext): Window {
       hostOf: (key) => controller.hostOfRow(key),
       rowKeyOf: (hostEntryId, session) => controller.rowKeyOf(hostEntryId, session),
       hosts: () => controller.hostChoices(),
-      attach: (key) => reconnectAttach(client, controller.targetOf(key)),
+      attach: (key) => { const target = controller.targetOf(key); return reconnectAttach(target !== undefined && isLocalId(target.hostEntryId) ? local : client, target); },
       say: (message, why, key) => { sayReconnect(message, why, key); },
     });
     const provisional = new ProvisionalRecords({
@@ -185,18 +201,59 @@ function windowOf(context: vscode.ExtensionContext): Window {
       records,
       reconnector,
       provisional,
-      late, lane: new SessionsLane(realClock),
-      subscriptions: [
-        { dispose: client.onWaiting(() => { fire(); }) },
-        { dispose: client.onLate((answer) => { late.answer(answer); }) },
-        vscode.window.onDidOpenTerminal(() => { controller.terminalsChanged(); }),
-        vscode.window.onDidCloseTerminal(() => { controller.terminalsChanged(); }),
-      ],
+      late, lane: new SessionsLane(realClock), local, here,
+      subscriptions: subscriptionsOf(client, controller, late),
     };
   }
 
   return window;
 }
+
+/** 8 hex digits of a hash: what a local id keeps of the machine id and the host name (`sessionLocalId.ts`). */
+const digest = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 8);
+
+/** The kind of this window: Windows, a WSL distro (its own `WSL_DISTRO_NAME`), or another Linux or macOS. */
+function localWindowOf(): LocalWindow {
+  if (process.platform === 'win32') {
+    return { kind: 'windows', system32: system32() };
+  }
+  const distro = process.env['WSL_DISTRO_NAME'] ?? '';
+
+  return LOCAL_DISTRO_CLASS.test(distro) ? { kind: 'wsl', distro } : { kind: 'unix' };
+}
+
+/** The OS user of this window, when it is not a Windows window (a WSL distro's user is not known from Windows). */
+function ownUser(): string | undefined {
+  try {
+    return process.platform === 'win32' ? undefined : userInfo().username;
+  } catch {
+    return undefined;
+  }
+}
+
+/** What this window is for the local road: the editor's machine id (the same in a Windows window and in a WSL window of that PC) and the host name, both hashed; the shown host name; the window; home; user. */
+function localHereOf(): LocalHere {
+  const full = hostname();
+  const shown = (full.split('.')[0] ?? '').replace(/[^\w-]/gu, '').slice(0, 63);
+
+  return { machine: digest(vscode.env.machineId), host: digest(full), hostLabel: shown === '' ? 'this PC' : shown, window: localWindowOf(), home: homedir(), user: ownUser() };
+}
+
+/** The editor's terminals for the local road: the one of a title is shown, or a new one starts and is shown. */
+const editorTerminals = {
+  show: (name: string): boolean => {
+    const found = vscode.window.terminals.find((terminal) => terminal.name === name);
+    found?.show();
+
+    return found !== undefined;
+  },
+  open: (launch: LocalLaunch): void => {
+    vscode.window.createTerminal({ name: launch.name, shellPath: launch.shellPath, shellArgs: [...launch.shellArgs], ...(launch.cwd === undefined ? {} : { cwd: launch.cwd }), ...(launch.env === undefined ? {} : { env: { ...launch.env } }) }).show();
+  },
+};
+
+/** The port of a session's calls: the local road for a local id, creds for any other (a local id never reaches creds). */
+const portOf = (open: Window, hostEntryId: string): CredsMcpClient | LocalPort => (isLocalId(hostEntryId) ? open.local : open.client);
 
 const COLLAPSIBLE = {
   none: vscode.TreeItemCollapsibleState.None,
@@ -267,31 +324,103 @@ async function askNameAndResume(host: HostChoice): Promise<CreateInput | undefin
 const showLoading = (work: Promise<unknown>): Promise<unknown> =>
   Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: 'Saved sessions: reading the host entries from creds…' }, () => work));
 
-/** The three questions of a new session: the host entry, the name, an optional Claude session id. */
+/** A row of the first question: a local target (issue #1167) or a creds host entry. */
+type TargetPick = vscode.QuickPickItem & ({ readonly local: LocalChoice } | { readonly host: HostChoice });
+
+/** The rows of the first question: the local targets first, then the creds host entries. */
+function targetPicks(locals: readonly LocalChoice[], hosts: readonly HostChoice[]): readonly TargetPick[] {
+  return [
+    ...locals.map((one): TargetPick => ({ label: `$(terminal-linux) ${one.label}`, description: one.own ? 'this machine · local, no creds' : 'local, no creds', local: one })),
+    ...hostPicks(hosts).map((one): TargetPick => ({ label: one.label, description: one.description, host: one })),
+  ];
+}
+
+/** The questions of a new session: where (a local target or a creds host entry), then the name and an optional Claude session id; a local target may adopt a running tmux session instead. */
 async function createCommand(open: Window): Promise<void> {
-  const answer = await hostsForNew(open.controller, showLoading);
-  if (answer.kind === 'none') {
-    void notify({ as: 'warning', class: 'refusal', source: 'sessions', code: 'sessions-no-host-entry', title: 'Saved sessions, not done:', shown: answer.sentence });
+  const [locals, answer] = await Promise.all([localChoices(open.here, realLocalExec), hostsForNew(open.controller, showLoading)]);
+  const picks = targetPicks(locals.choices, answer.kind === 'hosts' ? answer.hosts : []);
+  const note = noteOf(locals.note, answer);
+  if (picks.length === 0) {
+    void notify({ as: 'warning', class: 'refusal', source: 'sessions', code: 'sessions-no-host-entry', title: 'Saved sessions, not done:', shown: note });
 
     return;
   }
-  const host = await vscode.window.showQuickPick(hostPicks(answer.hosts), { placeHolder: 'The host entry of the new session' });
-  const input = host === undefined ? undefined : await askNameAndResume(host);
+  await pickedTarget(open, await vscode.window.showQuickPick(picks, { placeHolder: note === '' ? 'Where the new session runs: a local target, or a host entry of creds' : `Where the new session runs. ${note}` }));
+}
+
+/** What is said above the targets: why the WSL distros or the creds host entries are not there. */
+const noteOf = (localNote: string, answer: HostsAnswer): string => [localNote, answer.kind === 'none' ? answer.sentence : ''].filter((part) => part !== '').join(' ');
+
+/** The picked target: a local one goes to its own question (new or adopt), a creds host entry to the name and the id. */
+async function pickedTarget(open: Window, picked: TargetPick | undefined): Promise<void> {
+  if (picked === undefined) {
+    return;
+  }
+  await ('local' in picked ? localCommand(open, picked.local) : createIfAsked(open, await askNameAndResume(picked.host)));
+}
+
+/** Makes the session the person described; nothing when they cancelled a question. */
+async function createIfAsked(open: Window, input: CreateInput | undefined): Promise<void> {
   if (input !== undefined) {
     await createWith(open, input);
   }
 }
+
+/** A row of the second question of a local target: a new tmux session, or a running one to adopt. */
+type LocalPick = vscode.QuickPickItem & { readonly adopt?: string };
+
+/** A local target: a new tmux session, or one that runs there already (adopt). */
+async function localCommand(open: Window, choice: LocalChoice): Promise<void> {
+  const running = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: `Saved sessions: listing the tmux sessions of ${choice.label}…` }, () => runningSessions(choice.id, open.here, realLocalExec));
+  const placeHolder = `${choice.label}: a new tmux session, or adopt a running one${running.kind === 'failed' ? `. ${running.sentence}` : ''}`;
+  const picked = await vscode.window.showQuickPick(localPicks(open, choice.id, running), { placeHolder });
+  const host: HostChoice = { id: choice.id, name: choice.label, user: choice.user, folder: '' };
+  if (picked === undefined) {
+    return;
+  }
+  await (picked.adopt === undefined ? createIfAsked(open, await askNameAndResume(host)) : adopt(open, host, picked.adopt));
+}
+
+/** The rows of the second question: a new session first, then the running ones (a saved one says that adopting it again sets its id). */
+function localPicks(open: Window, id: string, running: RunningSessions): readonly LocalPick[] {
+  const saved = new Set(open.records.list().filter((one) => one.hostEntryId === id).map((one) => one.sessionName));
+  const names = running.kind === 'names' ? running.names : [];
+
+  return [
+    { label: '$(add) New tmux session…' },
+    ...names.map((name): LocalPick => ({ label: name, description: saved.has(name) ? 'running · saved already (adopting sets its Claude id)' : 'running · adopt it', adopt: name })),
+  ];
+}
+
+/** Adopt: the running tmux session is saved in coai with the Claude session id that the person pastes (or none); nothing is started, and Attach or Resume on its row opens it. */
+async function adopt(open: Window, host: HostChoice, name: string): Promise<void> {
+  const id = await vscode.window.showInputBox({ prompt: `The id of the Claude session that runs in “${name}”, so that Resume continues it (leave empty when it is not known)`, validateInput: resumeBoxProblem });
+  if (id === undefined) {
+    return;
+  }
+  const added = await open.records.add({ hostEntryId: host.id, sessionName: name, hostName: host.name, user: host.user, ...(id === '' ? {} : { claudeSessionId: id }) });
+  report(added ? adoptedResult(host, name, id) : { sentence: `“${name}” could not be saved in coai.`, changed: false }, open);
+}
+
+/** What an adopt that was saved says: nothing started, and the id that Resume continues when one was given. */
+const adoptedResult = (host: HostChoice, name: string, id: string): CommandResult => ({
+  sentence: `“${name}” on ${host.name} is saved in coai. Nothing was started: Attach or Resume on its row opens it.${id === '' ? '' : ` Resume continues the Claude session ${id.toLowerCase()}.`}`,
+  changed: true,
+});
 
 /**
  * A new session: the create is expected until it ends in time (a late answer is then reconciled, `sessionsLate.ts`); a terminal that opened starts a PROVISIONAL record, which is written when the terminal
  * has proved itself (`sessionRecordConfirm.ts`). The notice is the sentence of the command.
  */
 async function createWith(open: Window, typed: CreateInput): Promise<void> {
-  const named = await namedOf(open);
+  const local = isLocalId(typed.hostEntryId);
+  // The local road always knows the named start; it never asks creds anything.
+  const named = local || await namedOf(open);
   // The id is made BEFORE the call (only when creds knows the named start): the arguments of the call are the identity of a late answer. A session that coai already keeps an id for
   // (made again from the view) keeps that id, so its conversation is not replaced.
   const input = withMadeId(open, typed, named);
-  const run = (): Promise<CommandResult> => open.late.expecting(input, () => createSession(open.client, input)).then((done) => done ?? { sentence: createBusySentence(input.sessionName), changed: false });
+  // A local open answers at once (no dialog, no late answer); a creds open is expected until it ends in time.
+  const run = (): Promise<CommandResult> => (local ? createSession(open.local, input) : open.late.expecting(input, () => createSession(open.client, input)).then((done) => done ?? { sentence: createBusySentence(input.sessionName), changed: false }));
   const result = await inLane(open, { hostEntryId: input.hostEntryId, name: input.sessionName, id: '' }, run);
   if (result.pending !== undefined && result.terminal !== undefined) {
     open.provisional.start(result.pending, result.terminal);
@@ -352,17 +481,22 @@ const namedTarget = (open: Window, session: SessionLeaf, named: boolean): Sessio
   return target === undefined ? undefined : { ...target, named };
 };
 
+/** Whether the start of this session is the named one: always on the local road, else when creds knows it. */
+const namedFor = (session: SessionLeaf, credsNamed: boolean): boolean => isLocalId(session.hostEntryId) || credsNamed;
+
 /** Runs the node's command for the session: a PERSON's attach makes the tmux session when the host has none (the reconnect never does). */
-function runNode(open: Window, id: string, session: SessionLeaf, named: boolean): Promise<CommandResult> {
+function runNode(open: Window, id: string, session: SessionLeaf, credsNamed: boolean): Promise<CommandResult> {
+  const named = namedFor(session, credsNamed);
+  const port = portOf(open, session.hostEntryId);
   const target = namedTarget(open, session, named);
   if (session.hostMissing) {
     return Promise.resolve({ sentence: noTargetSentence(session), changed: false });
   }
   if (id !== 'coai.attachSession') {
-    return resumeSession(open.client, { target, readId: readNoId, newId: randomUUID }).then((result) => withNamedNote(result, named));
+    return resumeSession(port, { target, readId: readNoId, newId: randomUUID }).then((result) => withNamedNote(result, named));
   }
 
-  return target === undefined ? Promise.resolve({ sentence: noTargetSentence(session), changed: false }) : attachSession(open.client, target, 'create-or-attach');
+  return target === undefined ? Promise.resolve({ sentence: noTargetSentence(session), changed: false }) : attachSession(port, target, 'create-or-attach');
 }
 
 async function nodeCommand(open: Window, id: string, row: unknown): Promise<void> {
@@ -378,7 +512,7 @@ async function nodeCommand(open: Window, id: string, row: unknown): Promise<void
 /** Runs the node's command and ends it. The row key of the session may change during the wait (a consent dialog): the row is asked again when the command has ended. */
 async function runAndFinish(open: Window, id: string, session: SessionLeaf): Promise<void> {
   const follow = open.controller.followRow(session.id);
-  const named = await namedOf(open);
+  const named = isLocalId(session.hostEntryId) || await namedOf(open);
   const result = await inLane(open, session, () => runNode(open, id, session, named));
   finishNode(open, session, result, window === open ? follow() : undefined);
 }
@@ -501,7 +635,7 @@ async function endMarked(open: Window, session: SessionLeaf, target: SessionTarg
   const done = open.reconnector.ending(session.id);
   let gone = false;
   try {
-    const result = await endSession(open.client, { hostEntryId: target.hostEntryId, session: target.session });
+    const result = await endSession(portOf(open, target.hostEntryId), { hostEntryId: target.hostEntryId, session: target.session });
     gone = isGone(result.outcome);
 
     return result;
@@ -577,7 +711,8 @@ const NOTHING_RUN: BatchOutcome = { opened: [], failed: [], notTried: [], stoppe
 
 function resumeAll(open: Window, sessions: readonly SessionLeaf[], label: string): Promise<BatchOutcome> {
   return Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Resume all on “${label}”`, cancellable: true }, async (progress, token) => {
-    const named = await namedOf(open);
+    // creds is asked only when a creds session is among them: the local road never needs it.
+    const named = sessions.every((one) => isLocalId(one.hostEntryId)) || await namedOf(open);
     const items = sessions.map((session): BatchItem => ({ key: laneKeyOf(session), name: session.name, run: () => resumeOne(open, session, named) }));
     const say = (place: number, name: string): void => { progress.report({ message: `${place} of ${items.length}: “${name}”. With “ask every time” in creds, its consent dialogs follow one after another.` }); };
 

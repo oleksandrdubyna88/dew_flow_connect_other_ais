@@ -2,7 +2,7 @@ import type { CredsMcpClient } from './credsMcpClient';
 import type { CredsOutcome } from './credsMcpWire';
 import type { SessionTarget } from './sessionCommands';
 import type { SavedRecord } from './sessionRecords';
-import { buildRecordsTree, buildSessionsTree, uniqueByName, UNREADABLE_SENTENCE, type SessionLeaf, type TreeResult } from './sessionsTree';
+import { buildRecordsTree, buildSessionsTree, uniqueByName, UNREADABLE_SENTENCE, type LocalHere, type SessionLeaf, type TreeResult } from './sessionsTree';
 import { viewItems, type Load, type ViewItem } from './sessionsView';
 
 /**
@@ -110,6 +110,8 @@ export class SessionsController {
     private readonly onTree: () => void = () => undefined,
     /** The records of coai's own storage; none when the module has no storage. A failed or partial read of creds never changes them. */
     private readonly records: RecordsSource = { list: () => [] },
+    /** Whether a local target (a WSL distro, this machine) can be opened from this window: a local record that cannot has no target. */
+    private readonly localHere: LocalHere = () => false,
   ) {}
 
   /** The rows of the view. The first call reads; the next calls answer what was read, until {@link refresh}. */
@@ -241,16 +243,16 @@ export class SessionsController {
   /** The trees again, from the last read and the records of now: what `render` and `renderFailed` build, without the rows. Nothing was read yet, nothing is built. */
   private rebuild(): void {
     if (this.failure !== undefined) {
-      this.recordsTree = buildRecordsTree(this.records.list(), this.host.terminalNames(), undefined, this.lastGood?.entries);
+      this.recordsTree = buildRecordsTree(this.records.list(), this.host.terminalNames(), undefined, this.lastGood?.entries, this.localHere);
     }
     if (this.lastGood !== undefined) {
-      this.tree = buildSessionsTree({ entries: this.lastGood.entries, folders: this.lastGood.folders, openTerminals: this.host.terminalNames(), records: this.records.list() });
+      this.tree = buildSessionsTree({ entries: this.lastGood.entries, folders: this.lastGood.folders, openTerminals: this.host.terminalNames(), records: this.records.list(), localHere: this.localHere });
     }
     this.onTree();
   }
 
   private render(kept: Kept): readonly ViewItem[] {
-    const tree = buildSessionsTree({ entries: kept.entries, folders: kept.folders, openTerminals: this.host.terminalNames(), records: this.records.list() });
+    const tree = buildSessionsTree({ entries: kept.entries, folders: kept.folders, openTerminals: this.host.terminalNames(), records: this.records.list(), localHere: this.localHere });
     this.tree = tree;
     this.lastGood = kept;
     this.recordsTree = undefined;
@@ -262,9 +264,9 @@ export class SessionsController {
 
   /** The list could not be read: the problem, and the records of coai's own storage under it. The creds half of the last good read is kept for the reconnect (built again against the records of now), not shown. */
   private renderFailed(load: Load): readonly ViewItem[] {
-    const records = buildRecordsTree(this.records.list(), this.host.terminalNames(), undefined, this.lastGood?.entries);
+    const records = buildRecordsTree(this.records.list(), this.host.terminalNames(), undefined, this.lastGood?.entries, this.localHere);
     this.recordsTree = records;
-    this.tree = this.lastGood === undefined ? this.tree : buildSessionsTree({ entries: this.lastGood.entries, folders: this.lastGood.folders, openTerminals: this.host.terminalNames(), records: this.records.list() });
+    this.tree = this.lastGood === undefined ? this.tree : buildSessionsTree({ entries: this.lastGood.entries, folders: this.lastGood.folders, openTerminals: this.host.terminalNames(), records: this.records.list(), localHere: this.localHere });
     this.onTree();
 
     return viewItems(this.client.waiting(), load.kind === 'failed' ? { ...load, records } : load);
