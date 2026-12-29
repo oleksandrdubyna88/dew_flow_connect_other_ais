@@ -38,6 +38,9 @@ export const RESULT_STAGE = 'result';
 /** The feature stage: a whole plan's worth of code, outlined, once every epic landed (S2.1 of the feature-review plan). */
 export const FEATURE_STAGE = 'feature';
 
+/** The tests stage: a branch's tests, its definition of done and acceptance checks, after its code stage (issue #1136). */
+export const TESTS_STAGE = 'tests';
+
 /**
  * At most five ACTIVE roles per stage.
  *
@@ -353,6 +356,7 @@ function bucketsOfStage(stage: string): readonly [RoleBucket, RoleBucket] {
   const byStage = new Map<string, readonly [RoleBucket, RoleBucket]>([
     [PLAN_STAGE, [PLAN_CODE, PLAN_DOCUMENT]],
     [FEATURE_STAGE, [FEATURE_CODE, FEATURE_DOCUMENT]],
+    [TESTS_STAGE, [TESTS_CODE, TESTS_DOCUMENT]],
   ]);
   return byStage.get(stage) ?? [RESULT_CODE, RESULT_DOCUMENT];
 }
@@ -372,8 +376,12 @@ export const FEATURE_CODE = 'feature:code';
 /** And its document twin, which — like `plan:document` — nothing runs: stored, composed, counted. */
 export const FEATURE_DOCUMENT = 'feature:document';
 
+/** The bucket the tests stage runs (issue #1136), and its document twin, which nothing runs. */
+export const TESTS_CODE = 'tests:code';
+export const TESTS_DOCUMENT = 'tests:document';
+
 /**
- * The six buckets, as a TYPE.
+ * The eight buckets, as a TYPE.
  *
  * <p>Not decoration. A bucket and a stage are both strings, so every call that used to pass
  * `RESULT_STAGE` to `activeCount` would have gone on compiling and started answering ZERO — a
@@ -383,7 +391,8 @@ export const FEATURE_DOCUMENT = 'feature:document';
  */
 export type RoleBucket =
   typeof PLAN_CODE | typeof PLAN_DOCUMENT | typeof RESULT_CODE | typeof RESULT_DOCUMENT
-  | typeof FEATURE_CODE | typeof FEATURE_DOCUMENT;
+  | typeof FEATURE_CODE | typeof FEATURE_DOCUMENT
+  | typeof TESTS_CODE | typeof TESTS_DOCUMENT;
 
 /** The bucket a row would be in AT another stage — what a move is checked against. */
 export function bucketAt(row: RoleRow, stage: string): RoleBucket {

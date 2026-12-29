@@ -36,12 +36,16 @@ open → review_plan → resolve → (revise, repeat) → proceed
 not discouraged — the honest limit of a design with no hooks: the server cannot make a model call
 it, but it can make a skipped stage impossible to fake.
 
-Eleven tools, unprefixed (the client's `coai` id is the namespace): `providers`, `open`,
-`review_plan`, `review_code`, `review_document`, `review_feature`, `resolve`, `status`, `ask_human` —
+Unprefixed tools (the client's `coai` id is the namespace), among them `providers`, `open`,
+`review_plan`, `review_code`, `review_tests`, `review_document`, `review_feature`, `resolve`, `status`, `ask_human` —
 and `consult` with `close_consult`, the pair that gates nothing: a stuck assistant asking another
 vendor's model about the LIVE working tree, uncommitted edits included, getting an answer rather than
 a verdict, and recording afterwards whether it helped. `review_feature` is the fourth gate, called
 once at the end of a plan of three or more epics over the whole feature; it needs no `open`.
+`review_tests` is the tests gate (issue #1136): after the code stage, in the same session, it checks that the
+Critical tests are really critical and enough, that the definition of done and the acceptance checks guarantee the
+requirement, and — by counting, before any reviewer — that Additional tests never outnumber Critical ones (at most half
+of them from six Critical on).
 
 ## Who decides at the end of a round (v2)
 

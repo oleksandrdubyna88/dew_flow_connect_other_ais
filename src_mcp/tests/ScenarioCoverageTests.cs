@@ -38,6 +38,8 @@ public sealed class ScenarioCoverageTests
         ["review_feature"] = "AFeatureIsReviewedEndToEndTests — a real repository, the fake CLI as the feature "
             + "reviewer: the pack reaches its stdin, resolve(feature) closes it, again over a new head, the D17 and "
             + "no-reviewer skips, all-failed calling a person, a credential file withheld",
+        ["review_tests"] = "TheTestsGateTests — after a real code round, a count-rule breach is refused with no reviewer launched, a "
+            + "compliant round sends the inventory, definition of done and acceptance checks to the fake CLI, and resolve closes it",
         ["resolve"] = "EndToEndTests + RoundAuditTests (a decision is recorded for every finding)",
         ["status"] = "McpContractTests + CallerSessionsTests",
         ["cons"] = "ConsultScenarioTests — two turns over the fake CLI as codex: a thread opened, "

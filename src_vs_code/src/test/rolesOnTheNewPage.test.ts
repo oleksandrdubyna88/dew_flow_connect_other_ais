@@ -320,7 +320,7 @@ for (const { bucket, last, alone, another } of OWN_LAST_ON) {
 
     assert.deepEqual(movesOf(alone, last), { stages: [stage], removeDisabled: true, removed: false },
       `${last}, the last ${bucket} role ON, could be moved to another stage or removed on the page`);
-    assert.deepEqual(movesOf(another, last), { stages: ['plan', 'result', 'feature'], removeDisabled: false, removed: true },
+    assert.deepEqual(movesOf(another, last), { stages: ['plan', 'result', 'feature', 'tests'], removeDisabled: false, removed: true },
       `${last} could not be moved or removed with another ${bucket} role ON`);
   });
 }

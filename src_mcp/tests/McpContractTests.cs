@@ -43,7 +43,7 @@ public sealed class McpContractTests : IDisposable
         StdioServer.RoundTrip(server, request, timeoutSeconds);
 
     [Fact]
-    public async Task Initialize_ThenToolsList_NamesTheTwentyTools_AndStdoutStaysPure()
+    public async Task Initialize_ThenToolsList_NamesTheTwentyOneTools_AndStdoutStaysPure()
     {
         using var server = Start();
         try
@@ -63,9 +63,9 @@ public sealed class McpContractTests : IDisposable
                 .ToList();
 
             names.Should().BeEquivalentTo(
-                ["providers", "open", "review_plan", "review_code", "review_document", "review_feature", "resolve",
+                ["providers", "open", "review_plan", "review_code", "review_tests", "review_document", "review_feature", "resolve",
                  "status", "ask_human", "cons", "cons_close", "consask", "roles", "validate_work", "start_role", "role_status", "role_cancel", "start_work", "work_status", "work_cancel"],
-                "the twenty tools, unprefixed — the client's `coai` namespace is the only one — with the renamed three under their v2 names and the v1 names not listed");
+                "the twenty-one tools, unprefixed — the client's `coai` namespace is the only one — with the renamed three under their v2 names and the v1 names not listed");
         }
         finally
         {

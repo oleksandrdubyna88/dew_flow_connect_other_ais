@@ -408,7 +408,7 @@ public sealed class ThePromptsJsonModeTests : IDisposable
         var universal = RoleCatalog.Builtin.Roles.Select(role => role.General.Id).ToList();
         var lenses = RoleCatalog.Builtin.Roles.SelectMany(role => role.Prompts).Where(choice => !choice.Universal).Select(choice => choice.Id).ToList();
 
-        universal.Should().HaveCount(8);
+        universal.Should().HaveCount(9);
         lenses.Should().HaveCount(22);
         universal.Should().OnlyContain(id => Row(id).GetProperty("editable").GetBoolean());
         foreach (var id in lenses.Append("ba"))
@@ -447,11 +447,11 @@ public sealed class ThePromptsJsonModeTests : IDisposable
     // ---------- d3: the facets ----------
 
     [Fact]
-    public void TheFacetsAreTheSevenOfTheSpec_InTheOrderThePageShowsThem()
+    public void TheFacetsAreTheSevenOfTheSpecAndTheTestsGates_InTheOrderThePageShowsThem()
     {
-        PromptFacets.Current.Facets.Select(facet => facet.Id).Should().Equal("gates", "review", "documents", "cons", "consask", "roles", "coder");
+        PromptFacets.Current.Facets.Select(facet => facet.Id).Should().Equal("gates", "tests", "review", "documents", "cons", "consask", "roles", "coder");
         JsonDocument.Parse(Run("--prompts-json").Out).RootElement.GetProperty("facets").EnumerateArray().Select(facet => facet.GetProperty("id").GetString())
-            .Should().Equal("gates", "review", "documents", "cons", "consask", "roles", "coder");
+            .Should().Equal("gates", "tests", "review", "documents", "cons", "consask", "roles", "coder");
     }
 
     [Fact]

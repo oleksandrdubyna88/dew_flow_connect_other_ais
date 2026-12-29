@@ -48,6 +48,7 @@ public sealed class RolePromptsTests : IDisposable
         ["DocumentSummary"] = "Put the account in `notes`",
         // The feature stage's one role (S2.1 of the feature-review plan): the whole, not a slice.
         ["FeatureReview"] = "independent reviewer of a FEATURE",
+        ["TestsReview"] = "independent reviewer of the TESTS",
     };
 
     public static TheoryData<string> ShippedRoles()

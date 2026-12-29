@@ -44,6 +44,13 @@ export interface PromptChoice {
 }
 
 /**
+ * The seed stages that are their own word on the panel and their own tone: every stage but `result`, which splits by
+ * kind. `roleTone.ts` spells the same three (the sidebar's firewall keeps it from importing this file): a stage added
+ * here is added there too.
+ */
+export const OWN_WORD_STAGES: readonly string[] = ['plan', 'feature', 'tests'];
+
+/**
  * The roles the panel draws, in the seed's order.
  *
  * <p>`stage` is mapped from the seed's word to the panel's: a role the seed calls `result` is a
@@ -63,15 +70,13 @@ export const ROLES: readonly { readonly id: string; readonly label: string; read
     stage: panelWordFor(r.stage, r.programmingTask),
   }));
 
-/** The panel's word for a seed stage and kind: `plan` and `feature` are their own; `result` splits by kind. */
+/** The panel's word for a seed stage and kind: each of `OWN_WORD_STAGES` is its own; `result` splits by kind. */
 function panelWordFor(stage: string, programmingTask: boolean): string {
-  switch (stage) {
-    case 'plan':
-    case 'feature':
-      return stage;
-    default:
-      return programmingTask ? 'code' : 'document';
+  if (OWN_WORD_STAGES.includes(stage)) {
+    return stage;
   }
+
+  return programmingTask ? 'code' : 'document';
 }
 
 /**

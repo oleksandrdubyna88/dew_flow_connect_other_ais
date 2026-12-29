@@ -585,7 +585,8 @@
             "UxDxPerformance": 1,
             "DocumentReview": 1,
             "DocumentSummary": 1,
-            "FeatureReview": 2
+            "FeatureReview": 2,
+            "TestsReview": 1
           },
           "markdownDescription": "How many rounds each reviewer ROLE gets. Architecture may be worth two passes with different lenses while performance is worth one; a shared budget forces the cheapest role to pay for the most expensive. Edit it in **ConnectOtherAIs: Settings** → *Reviews › Stages*."
         },
@@ -598,9 +599,10 @@
             "UxDxPerformance": true,
             "DocumentReview": true,
             "DocumentSummary": true,
-            "FeatureReview": true
+            "FeatureReview": true,
+            "TestsReview": true
           },
-          "markdownDescription": "Which CODE-, DOCUMENT- and FEATURE-review roles take part. Unticking one means that role does not take part in the round at all — no reviewer is launched for it and its findings count towards nothing. Its rounds, threshold and prompts are kept and come back unchanged when it is ticked again. Plan review is not affected. The feature role's tick is the feature gate's switch: unticked, a feature review is recorded as skipped and does not block."
+          "markdownDescription": "Which CODE-, DOCUMENT-, FEATURE- and TESTS-review roles take part. Unticking one means that role does not take part in the round at all — no reviewer is launched for it and its findings count towards nothing. Its rounds, threshold and prompts are kept and come back unchanged when it is ticked again. Plan review is not affected. The feature role's tick is the feature gate's switch: unticked, a feature review is recorded as skipped and does not block."
         },
         "coai.thresholds": {
           "type": "object",
@@ -612,7 +614,8 @@
             "UxDxPerformance": 5,
             "DocumentReview": 5,
             "DocumentSummary": 5,
-            "FeatureReview": 5
+            "FeatureReview": 5,
+            "TestsReview": 5
           },
           "markdownDescription": "How many blocking/major findings each ROLE may still have and pass. A finding is counted against the threshold of the role that raised it."
         },

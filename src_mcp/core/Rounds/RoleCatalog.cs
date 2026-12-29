@@ -15,6 +15,9 @@ public static class RoleStages
     /// <summary>The feature gate — a whole plan's worth of code, outlined, once every epic landed.</summary>
     public const string Feature = "feature";
 
+    /// <summary>The tests gate — a branch's tests, its definition of done and its acceptance checks, after its code stage (issue #1136).</summary>
+    public const string Tests = "tests";
+
     /// <summary>
     /// Every stage a role can belong to — the ONE list the seed loader and a person's composition read.
     /// </summary>
@@ -23,7 +26,7 @@ public static class RoleStages
     /// (S2.1 of the feature-review plan); a stage added to one and not the other would have been a
     /// shipped role the seed accepts and a person's row composition refuses, in the same build.
     /// </remarks>
-    public static readonly ImmutableArray<string> All = [Plan, Result, Feature];
+    public static readonly ImmutableArray<string> All = [Plan, Result, Feature, Tests];
 
     /// <summary>The list as a refusal spells it: <c>'plan', 'result' or 'feature'</c>.</summary>
     public static string Spelled => $"{string.Join(", ", All[..^1].Select(s => $"'{s}'"))} or '{All[^1]}'";
@@ -55,6 +58,9 @@ public static class RoleBuckets
 
     /// <summary>The feature stage's roster: a programming task, because what it reads is code — outlined.</summary>
     public static readonly RoleBucket FeatureCode = new(RoleStages.Feature, ProgrammingTask: true);
+
+    /// <summary>The tests stage's roster: a programming task, because what it reads is the change and its tests.</summary>
+    public static readonly RoleBucket TestsCode = new(RoleStages.Tests, ProgrammingTask: true);
 }
 
 /// <summary>
@@ -169,6 +175,9 @@ public sealed record RoleCatalog
 
     /// <summary>The one shipped role of the feature stage (D8) — editable in settings like every role.</summary>
     public const string FeatureRole = "FeatureReview";
+
+    /// <summary>The one shipped role of the tests stage (issue #1136).</summary>
+    public const string TestsRole = "TestsReview";
 
     /// <summary>The one prompt that judges nothing but the project's own written rules.</summary>
     public const string ConventionsId = "conventions";

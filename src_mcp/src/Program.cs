@@ -2660,7 +2660,8 @@ internal static class Program
         every enabled provider; `resolve` records an accept/reject for EVERY finding (a rejection needs a reason).
         Repeat until the verdict advances the stage (`proceed`, `good_enough` or `not_reviewed`), `resolve`,
         implement, then `review_code`, `resolve`, fix — the same loop. `review_code` REFUSES until the plan
-        stage advanced.
+        stage advanced. Once the tests are written, `review_tests` (after the code stage) checks they are the
+        fewest that guarantee quality.
         `providers` says what is configured; `status` re-orients a resumed conversation;
         `consask` puts a question to other models before you ask the person in your own conversation
         (`ask_human` is removed in v2 and only says so).

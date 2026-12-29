@@ -15,6 +15,7 @@ import {
   RESULT_CODE,
   RESULT_DOCUMENT,
   RESULT_STAGE,
+  TESTS_CODE,
   activeCount,
   bucketOf,
   builtInFor,
@@ -369,7 +370,8 @@ test('the count is per BUCKET, so five code roles do not block a document one', 
 test('a shipped document role is in the document bucket and no other', () => {
   assert.ok(activeCount([], RESULT_DOCUMENT) >= 1, 'the product ships document roles since plan 4');
   assert.strictEqual(
-    activeCount([], RESULT_CODE) + activeCount([], RESULT_DOCUMENT) + activeCount([], PLAN_CODE) + activeCount([], FEATURE_CODE),
+    activeCount([], RESULT_CODE) + activeCount([], RESULT_DOCUMENT) + activeCount([], PLAN_CODE) + activeCount([], FEATURE_CODE)
+      + activeCount([], TESTS_CODE),
     BUILTIN_ROLES.length,
     'every shipped role is in exactly one bucket',
   );
