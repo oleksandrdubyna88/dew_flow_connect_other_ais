@@ -18,7 +18,6 @@ import {
  * records what it was asked and when. The write target (the user layer) belongs to the host and is held by `skipShellWiring.test.ts`.</p>
  */
 
-const [ASK, GOTO] = SKIP_SHELL_IDS;
 const BOTH = [...SKIP_SHELL_IDS];
 const NOW = new Date('2026-11-16T08:00:00.000Z');
 
@@ -100,7 +99,7 @@ function fake(options: {
 test('S3-T5 the write uses the list as it is at the press', async () => {
   const grew = fake({ layers: (call) => ({ globalValue: call === 0 ? ['a'] : ['a', 'c'] }), answer: ADD });
   assert.equal(await checkSkipShell(grew.seams), 'added', 'the write did not end as added');
-  assert.deepEqual(grew.writes, [['a', 'c', ASK, GOTO]], 'an entry the person added while the notice was open was lost');
+  assert.deepEqual(grew.writes, [['a', 'c', ...BOTH]], 'an entry the person added while the notice was open was lost');
 
   const done = fake({ layers: (call) => ({ globalValue: call === 0 ? ['a'] : ['a', ...BOTH] }), answer: ADD });
   assert.equal(await checkSkipShell(done.seams), 'added');

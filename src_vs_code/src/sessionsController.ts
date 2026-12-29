@@ -1,5 +1,6 @@
 import type { CredsMcpClient } from './credsMcpClient';
 import type { CredsOutcome } from './credsMcpWire';
+import type { TitleIdentity } from './credsSessionContract';
 import type { SessionTarget } from './sessionCommands';
 import type { SavedRecord } from './sessionRecords';
 import { buildRecordsTree, buildSessionsTree, uniqueByName, UNREADABLE_SENTENCE, type LocalHere, type SessionLeaf, type TreeResult } from './sessionsTree';
@@ -46,6 +47,18 @@ export interface HostChoice {
   readonly folder: string;
 }
 
+/** Where ssh goes for a host entry. */
+export interface HostAddress {
+  readonly destination: string;
+  /** `22` when the entry has none. */
+  readonly port: string;
+}
+
+/** A saved session with what a terminal's title is matched by. */
+export interface TitledSession extends TitleIdentity {
+  readonly session: string;
+}
+
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Whether the body of `creds_list` has a shape that is read: an array, or an object with an array `entries` (an empty one is a list that holds nothing). */
@@ -65,6 +78,9 @@ const hostOf = (one: unknown): HostChoice | undefined => (isObject(one) && one.k
 
 /** The user of a host entry as a field that is there only when it is a nonempty text. */
 const userOf = (one: Record<string, unknown>): { readonly user?: string } => (typeof one.user === 'string' && one.user !== '' ? { user: one.user } : {});
+
+const addressOf = (entry: Record<string, unknown>): HostAddress | undefined =>
+  (typeof entry.host === 'string' && entry.host !== '' ? { destination: [...Object.values(userOf(entry)), entry.host].join('@'), port: String(entry.port ?? 22) } : undefined);
 
 const named = (one: Record<string, unknown>): HostChoice | undefined => (typeof one.id === 'string' && typeof one.name === 'string' ? { id: one.id, name: one.name, folder: typeof one.folder === 'string' ? one.folder : '', ...userOf(one) } : undefined);
 
@@ -234,6 +250,20 @@ export class SessionsController {
   /** The id of the host entry named `name`, when exactly one `ssh` entry has that name. */
   public hostEntryId(name: string): string | undefined {
     return uniqueByName(this.hostChoices(), name)?.id;
+  }
+
+  /** The host entry `id` as ssh is given it: `user@host` (or the host alone) and its port; `undefined` when creds does not list it as an ssh entry with a host. */
+  public hostAddress(id: string): HostAddress | undefined {
+    const entry = listOf(this.entries).find((one): one is Record<string, unknown> => isObject(one) && one.kind === 'ssh' && one.id === id);
+
+    return entry === undefined ? undefined : addressOf(entry);
+  }
+
+  /** Every saved session as the title of a terminal can tell it, one for each host entry and name. */
+  public titledSessions(): readonly TitledSession[] {
+    const all = this.sessions().map((one): TitledSession => ({ terminal: one.terminal, folder: one.hostFolder, hostEntryId: this.targetFor(one)?.hostEntryId, session: one.name }));
+
+    return [...new Map(all.map((one) => [`${one.hostEntryId ?? ''}/${one.terminal}`, one])).values()];
   }
 
   private sessions(): readonly SessionLeaf[] {

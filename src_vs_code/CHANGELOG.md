@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+**Paste image into Claude session: a picture button in the terminal's title bar (#1187).** Claude Code on a server, or in
+tmux inside WSL, cannot see the clipboard of your computer. The new button (after **AI accounts and usage**, in a window
+on Windows; also in the command palette, and Ctrl+Shift+Alt+V in a terminal) takes the image from the clipboard, stores it
+as a private file on the machine where the saved session of the active terminal runs, and pastes its path into Claude
+Code, which shows it as `[Image #1]`. Enter is not pressed. The image goes only to the session that the terminal surely
+shows: when the title or the program of the terminal does not fit the saved session, nothing is sent. Sessions in a WSL
+distro of this computer work now. **Sessions on a server need a newer CredsForDevs that can take an image; until then the
+button says so and sends nothing.**
+
 ## Extension 3.0.0 — 2026-12-29
 
 3.0.0 is a major version because a work plan changed shape (see Server 3.0.0): a story is now the last level. Install

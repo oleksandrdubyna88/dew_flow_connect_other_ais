@@ -5,6 +5,8 @@ import { LOCAL_TITLE_PREFIX, SESSION_MODES, type SessionMode } from './credsSess
 import { LOCAL_DISTRO_CLASS, localIdOf, parseLocalId, type LocalTarget } from './sessionLocalId';
 import { isClaudeSessionId, isSessionNameOfRecord } from './sessionRecords';
 import type { CredsPort } from './sessionCommands';
+import { formatOf, type ClipboardImage } from './clipboardImage';
+import { imageName, storedPath, storeScript } from './imageStore';
 import { wslDecoded, wslNames } from './remotePlaces';
 import { launch, type ProcessHandle } from './processLauncher';
 
@@ -62,10 +64,13 @@ export interface LocalRun {
   readonly ended?: string | undefined;
 }
 
-export type LocalExec = (file: string, args: readonly string[]) => Promise<LocalRun>;
+/** Runs a program; `input` is its whole stdin (nothing when it is left out). */
+export type LocalExec = (file: string, args: readonly string[], input?: string) => Promise<LocalRun>;
 
 /** The ceilings of a short command (a list, an end): 15 s and 64 KiB. */
 const RUN_MS = 15_000;
+/** The time of a run that is sent an input: an image. */
+const INPUT_MS = 30_000;
 const RUN_BYTES = 64 * 1024;
 
 /**
@@ -80,23 +85,26 @@ const WITHOUT_ENV_WSL: readonly string[] = ['TMUX', 'WSLENV', 'HOME'];
 const notEnded = (ended: string): LocalRun => ({ code: -1, stdout: '', stderr: '', ended });
 
 /**
- * The real runner, over the one launcher (`processLauncher.ts`; `capture` of `versionProbe.ts` would pull the CLI probes into this bundle): no shell, nothing on stdin, stdout kept to 64 KiB, and at
- * 15 s the WHOLE tree is ended and the answer waits until it is gone. Never rejects.
+ * The real runner, over the one launcher (`processLauncher.ts`; `capture` of `versionProbe.ts` would pull the CLI probes into this bundle): no shell, only the given input on stdin, stdout kept to 64 KiB, and at
+ * 15 s (30 s with an input) the WHOLE tree is ended and the answer waits until it is gone. Never rejects.
  */
-export const realLocalExec: LocalExec = (file, args) => new Promise((resolve) => {
+export const realLocalExec: LocalExec = (file, args, input) => runShort(file, args, { input: input ?? '', ms: input === undefined ? RUN_MS : INPUT_MS, chars: RUN_BYTES });
+
+/** One short run with its own ceilings: what {@link realLocalExec} does, also for the clipboard (whose answer is larger). */
+export const runShort = (file: string, args: readonly string[], limits: { readonly input: string; readonly ms: number; readonly chars: number }): Promise<LocalRun> => new Promise((resolve) => {
   let child: ProcessHandle;
   try {
-    child = launch(file, args, { killTree: true, withoutEnv: file === 'tmux' ? WITHOUT_ENV : WITHOUT_ENV_WSL });
+    child = launch(file, args, { killTree: true, withoutEnv: file.endsWith('.exe') ? WITHOUT_ENV_WSL : WITHOUT_ENV });
   } catch {
     resolve(notEnded('not-started'));
 
     return;
   }
   let stdout = '';
-  const timer = setTimeout(() => { void child.terminate().then(() => { resolve(notEnded('timeout')); }); }, RUN_MS);
+  const timer = setTimeout(() => { void child.terminate().then(() => { resolve(notEnded('timeout')); }); }, limits.ms);
   const settle = (run: LocalRun): void => { clearTimeout(timer); resolve(run); };
-  child.writeAndEnd('');
-  child.onStdout((chunk) => { stdout = (stdout + chunk).slice(0, RUN_BYTES); });
+  child.writeAndEnd(limits.input);
+  child.onStdout((chunk) => { stdout = (stdout + chunk).slice(0, limits.chars); });
   child.onError(() => { settle(notEnded('not-started')); });
   child.onExit((code) => { settle({ code, stdout, stderr: child.stderrTail() }); });
 });
@@ -196,12 +204,16 @@ const programWords = (start: LocalStart | undefined): readonly string[] => (star
 
 /** The program and the words that run `tmux <words>` on the target, from this window: `wsl.exe -d <distro> --cd ~ --exec tmux …` from Windows, `tmux …` on the machine itself. `socket` is a test's private tmux server. */
 export function onTarget(target: LocalTarget, here: LocalHere, words: readonly string[], socket?: string): { readonly file: string; readonly args: readonly string[] } {
-  const tmux = [...(socket === undefined ? [] : ['-S', socket]), ...words];
+  return programOn(target, here, 'tmux', [...(socket === undefined ? [] : ['-S', socket]), ...words]);
+}
+
+/** The program and the words that run `program <words>` on the target, from this window. */
+function programOn(target: LocalTarget, here: LocalHere, program: 'tmux' | '/bin/sh', words: readonly string[]): { readonly file: string; readonly args: readonly string[] } {
   if (target.kind === 'wsl' && here.window.kind === 'windows') {
-    return { file: win32.join(here.window.system32, 'wsl.exe'), args: ['-d', target.distro, '--cd', '~', EXEC, 'tmux', ...tmux] };
+    return { file: win32.join(here.window.system32, 'wsl.exe'), args: ['-d', target.distro, '--cd', '~', EXEC, program, ...words] };
   }
 
-  return { file: 'tmux', args: tmux };
+  return { file: program, args: words };
 }
 
 /** The terminal of an open: its title, and `wsl.exe` or `tmux` with the words; on the machine itself it starts in the home folder and without `TMUX` (a tmux inside the editor's own would be refused). */
@@ -320,6 +332,59 @@ function endAnswer(session: string, target: LocalTarget, got: LocalRun): Record<
   return got.code === 0 ? { session, outcome: 'ended', exitCode: 0 } : { session, outcome: saysAbsent(got.stderr) ? 'not_there' : 'failed', exitCode: got.code, reason: reasonOf(got.stderr) };
 }
 
+// ───────────────── an image for a session ─────────────────
+
+const NOT_STORED = 'The image could not be stored in the home folder of this session.';
+
+/** Whether `run` was started with the words that open `session` on the target of the local id `id` from this window: the program, the distro, and tmux with exactly this session. */
+export function startedLocal(run: { readonly shellPath?: unknown; readonly shellArgs?: unknown }, id: string, session: string, here: LocalHere): boolean {
+  const target = openableHere(id, here) ? parseLocalId(id) : undefined;
+
+  return target !== undefined && Array.isArray(run.shellArgs) && OPEN_MODES.some((mode) => {
+    const wanted = onTarget(target, here, tmuxOpenWords({ session, mode, start: undefined }));
+
+    return run.shellPath === wanted.file && sameWords(run.shellArgs as readonly unknown[], wanted.args, mode === 'attach-only');
+  });
+}
+
+const OPEN_MODES: readonly SessionMode[] = ['attach-only', 'create-or-attach'];
+
+/** The words of a new session may be followed by its start; the words of an attach are all of it. */
+const sameWords = (words: readonly unknown[], wanted: readonly string[], whole: boolean): boolean => wanted.every((word, at) => words[at] === word) && (!whole || words.length === wanted.length);
+
+/** Stores the image of a call in the home of the target's user, with the one fixed script, as creds' `creds_put_image` is asked to (issue #1187). */
+async function putCall(args: CredsArgs, deps: LocalDeps): Promise<CredsOutcome> {
+  const target = targetOf(args, deps.here);
+  const session = sessionOf(args);
+  if (target === undefined || session === undefined) {
+    return refused(NOT_HERE, NOT_HERE_HINT);
+  }
+  const stored = await storeOn(target, deps, imageOfCall(args));
+
+  return stored === undefined ? refused(NOT_STORED) : { kind: 'ok', body: { stored: true, session, ...stored } };
+}
+
+/** The image of a call: its bytes are an image of the format that the call names. */
+function imageOfCall(args: CredsArgs): ClipboardImage | undefined {
+  const bytes = Buffer.from(String(args.data), 'base64');
+  const format = formatOf(bytes);
+
+  return format !== undefined && format === args.format ? { format, bytes } : undefined;
+}
+
+/** Runs the script on the target: the path and the size of the stored file; `undefined` when nothing was stored, or there is no image. */
+async function storeOn(target: LocalTarget, deps: LocalDeps, image: ClipboardImage | undefined): Promise<{ readonly path: string; readonly bytes: number } | undefined> {
+  if (image === undefined) {
+    return undefined;
+  }
+  const name = imageName();
+  const run = programOn(target, deps.here, '/bin/sh', []);
+
+  const path = storedPath((await deps.exec(run.file, run.args, storeScript(image, name))).stdout, name, image.format);
+
+  return path === undefined ? undefined : { path, bytes: image.bytes.length };
+}
+
 // ───────────────── the port ─────────────────
 
 /** What the port needs: this window, the editor's terminals, the runner, and (tests only) a private tmux server. */
@@ -363,7 +428,7 @@ async function endCall(args: CredsArgs, deps: LocalDeps): Promise<CredsOutcome> 
   return { kind: 'ok', body: await endLocal(target, deps.here, session, deps.exec, deps.socket) };
 }
 
-/** The local port: the two session tools of creds, answered here; any other tool is refused (the module never sends one). */
+/** The local port: the session tools of creds and the image, answered here; any other tool is refused (the module never sends one). */
 export class LocalPort implements CredsPort {
   public constructor(private readonly deps: LocalDeps) {}
 
@@ -373,6 +438,9 @@ export class LocalPort implements CredsPort {
     }
     if (tool === 'creds_end_session') {
       return { result: endCall(args, this.deps) };
+    }
+    if (tool === 'creds_put_image') {
+      return { result: putCall(args, this.deps) };
     }
 
     return { result: Promise.resolve(refused(`A local session has no tool ${tool}.`)) };

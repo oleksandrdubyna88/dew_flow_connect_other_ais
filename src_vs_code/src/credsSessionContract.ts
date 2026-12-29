@@ -317,7 +317,7 @@ const OLD_WINDOW_STARTS = ['A terminal opened, but it is a plain shell', 'A term
 export const isOldWindowRefusal = (error: string): boolean => OLD_WINDOW_STARTS.some((start) => error.startsWith(start));
 
 /** The part of a terminal's title that creds puts before the folder and the entry. */
-const TITLE_PREFIX = 'Creds SSH: ';
+export const TITLE_PREFIX = 'Creds SSH: ';
 
 /**
  * The part of a terminal's title that coai puts before the target and the session of a LOCAL session (issue #1167): `coai local: <target> [<session>]`. The `terminal` of a local session is the WHOLE

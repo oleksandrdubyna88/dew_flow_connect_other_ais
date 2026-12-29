@@ -4,7 +4,7 @@ import {
   type CredsOutcome, type Reply, type WaitingCall,
 } from './credsMcpWire';
 import { GREET_FIELD, NAMED_START_FIELDS, SESSION_ARGS, serverVersionOf } from './credsSessionContract';
-import { CREDS_TOOLS, SPIKE_FACTS, type CredsSpikeFacts } from './credsSpikeFacts';
+import { CREDS_TOOLS, PUT_IMAGE_TOOL, SPIKE_FACTS, type CredsSpikeFacts } from './credsSpikeFacts';
 import type { TreeOps, Termination, Unsubscribe } from './processLauncher';
 
 /**
@@ -200,6 +200,13 @@ export class CredsMcpClient {
     return opened instanceof CredsSession
       ? { fields: opened.toolArguments.get(START_KEY) ?? new Set(), version: opened.serverVersion, listTimedOut: opened.listTimedOut }
       : { fields: new Set(), version: undefined, listTimedOut: false };
+  }
+
+  /** Whether this creds MCP says that it can store an image: `no` when its tool list lacks the tool, `unknown` when there is no child or no list. Asked BEFORE the clipboard is read. */
+  public async takesImages(): Promise<'yes' | 'no' | 'unknown'> {
+    const opened = this.disposed ? undefined : await this.open().catch(() => undefined);
+
+    return opened instanceof CredsSession ? takesImage(opened.tools) : 'unknown';
   }
 
   /** Calls one tool. It never throws: every end is an outcome. */
@@ -518,9 +525,21 @@ function initializeFailure(session: CredsSession, answered: Reply, cure: string)
   return INITIALIZE_FAILURES[answered.kind](session, cure);
 }
 
+/** What a tool list says about images: a list that was not read says nothing. */
+function takesImage(tools: ReadonlySet<string> | undefined): 'yes' | 'no' | 'unknown' {
+  if (tools === undefined) {
+    return 'unknown';
+  }
+
+  return tools.has(PUT_IMAGE_TOOL) ? 'yes' : 'no';
+}
+
+/** Whether the list of the child lacks the tool. A list that was not read lacks nothing, but an image is sent only to a creds that names its tool. */
+const lacksTool = (session: CredsSession, tool: string): boolean => (session.tools === undefined ? tool === PUT_IMAGE_TOOL : !session.tools.has(tool));
+
 /** Why `tool` cannot be asked with `args` of this creds MCP: it lacks the tool, or one of its arguments. `undefined` when it can. */
 function toolProblem(session: CredsSession, tool: string, args: CredsArgs): CredsOutcome | undefined {
-  if (session.tools?.has(tool) === false) {
+  if (lacksTool(session, tool)) {
     return failed('too-old', tool);
   }
 

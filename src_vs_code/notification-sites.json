@@ -4,12 +4,12 @@
     "The plan, the README row and the Definition of Done quote THIS file, so that a call",
     "site added tomorrow turns a test red instead of making three documents quietly wrong."
   ],
-  "sites": 199,
+  "sites": 200,
   "direct": 0,
   "modal": 28,
-  "events": 171,
+  "events": 172,
   "inTheFunnel": 3,
-  "routed": 199,
+  "routed": 200,
   "byApi": {
     "showInformationMessage": 0,
     "showWarningMessage": 0,
@@ -168,6 +168,7 @@
     "sessions-command-refused",
     "sessions-creds-update",
     "sessions-end-confirm",
+    "sessions-image-not-pasted",
     "sessions-no-host-entry",
     "sessions-no-session-row",
     "sessions-opened-late",

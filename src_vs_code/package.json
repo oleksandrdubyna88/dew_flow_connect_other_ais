@@ -311,6 +311,12 @@
         "icon": "$(account)"
       },
       {
+        "command": "coai.pasteImage",
+        "title": "Paste image into Claude session",
+        "category": "ConnectOtherAIs",
+        "icon": "$(file-media)"
+      },
+      {
         "command": "coai.chatNow",
         "title": "CoAI: default",
         "category": "ConnectOtherAIs"
@@ -1213,6 +1219,11 @@
           "group": "navigation@91"
         },
         {
+          "command": "coai.pasteImage",
+          "when": "view == terminal && isWindows",
+          "group": "navigation@92"
+        },
+        {
           "command": "coai.takeFromTerminal",
           "when": "view == terminal && coai.terminalReadsSession",
           "group": "coai@1"
@@ -1475,6 +1486,11 @@
         "when": "terminalFocus"
       },
       {
+        "command": "coai.pasteImage",
+        "key": "ctrl+shift+alt+v",
+        "when": "terminalFocus && isWindows"
+      },
+      {
         "command": "coai.switchConversations",
         "key": "ctrl+shift+alt+g",
         "mac": "cmd+shift+alt+g"
@@ -1489,7 +1505,8 @@
     "configurationDefaults": {
       "terminal.integrated.commandsToSkipShell": [
         "coai.askFromTerminal",
-        "coai.goToFromTerminal"
+        "coai.goToFromTerminal",
+        "coai.pasteImage"
       ]
     }
   },

@@ -96,6 +96,7 @@ export const SESSIONS_COMMANDS: readonly string[] = [
   'coai.excludeSession',
   'coai.includeSession',
   'coai.resumeAllSessions',
+  'coai.pasteImage',
 ];
 
 /** The module that runs a command: chat for the chat commands, install for the install command, sessions for the sessions commands, legacy for everything else. */
@@ -145,6 +146,7 @@ export const COMMANDS: readonly string[] = [
   'coai.addFromTerminal',
   'coai.terminalHosts',
   'coai.terminalAccounts',
+  'coai.pasteImage',
   'coai.chatNow',
   'coai.chatChoose',
   'coai.goToConversation',
