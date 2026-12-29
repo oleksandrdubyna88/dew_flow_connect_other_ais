@@ -2,7 +2,7 @@
   "name": "connect-other-ais",
   "displayName": "ConnectOtherAIs",
   "description": "Your AI writes the code; other vendors' models review it — the plan before it is built, the diff after. A gate that holds until they agree, or until you decide.",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "publisher": "remsoftdev",
   "license": "MIT",
   "repository": {
@@ -1107,7 +1107,7 @@
         },
         "coai.consultCallsPerSession": {
           "type": "integer",
-          "default": 10,
+          "default": 100,
           "minimum": 1,
           "description": "How many consultations one AI session may open. The cap is what keeps a loop from spending an afternoon's tokens on the same question."
         },

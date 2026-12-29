@@ -546,7 +546,7 @@ public sealed record PanelSettings
     public int ConsultTurns { get; init; } = 5;
 
     /// <summary>Consult calls one caller session may make in a day, across all its consultations.</summary>
-    public int ConsultCallsPerSession { get; init; } = 10;
+    public int ConsultCallsPerSession { get; init; } = 100;
 
     /// <summary>How long an open consultation may sit unasked before it is closed and its handle dropped.</summary>
     public TimeSpan ConsultIdle { get; init; } = TimeSpan.FromMinutes(15);
@@ -913,7 +913,7 @@ public sealed record PanelSettings
                 : Runners.Worktrees.WorktreeManager.MachineLocalRoot,
             Consultants = consultants.Consultants,
             ConsultTurns = IntVar(env, "COAI_CONS_TURNS", 5),
-            ConsultCallsPerSession = IntVar(env, "COAI_CONS_CALLS_PER_SESSION", 10),
+            ConsultCallsPerSession = IntVar(env, "COAI_CONS_CALLS_PER_SESSION", 100),
             ConsultIdle = TimeSpan.FromMinutes(IntVar(env, "COAI_CONS_IDLE_MINUTES", 15)),
             ConsultantHomesRoot = HomesRootOf(env),
             Pace = ServerPace.From(env),
