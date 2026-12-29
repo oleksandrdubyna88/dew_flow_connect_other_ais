@@ -93,7 +93,7 @@ public sealed class SharedConventionsTests : IDisposable
         var claude = work.Single(w => w.Invocation.Provider == "claude").Invocation;
         var pointed = PointedPath(claude.Request.StdIn);
         File.ReadAllText(pointed).Should().Contain(Marker, "the pointer names a file that holds the round's rules");
-        pointed.Should().NotStartWith(_data, "the reviewer reads the round's frozen snapshot, not the copy a refresh may replace");
+        pointed.Should().StartWith(scratch.Directory, "the reviewer reads the round's frozen snapshot, not the copy a refresh may replace");
         var roots = claude.Request.Arguments.Select((a, i) => (a, i)).Where(x => x.a == "--add-dir").Select(x => claude.Request.Arguments[x.i + 1]);
         roots.Should().Contain(Path.GetDirectoryName(pointed), "a plan reviewer standing in an empty folder may read only its roots");
         claude.Request.StdIn.Should().NotContain(Marker, "a reviewer that reads files is sent the pointer, not the 20 KB");
@@ -102,6 +102,9 @@ public sealed class SharedConventionsTests : IDisposable
         api.Should().Contain($"## Shared conventions from https://example.invalid/rules-a (revision {shared.Revision})")
             .And.Contain(Marker).And.Contain("a shared rule that does not fit is not a finding");
         api.Should().NotContain(Path.GetDirectoryName(pointed)!, "a row that cannot read this machine's files is not sent a path");
+
+        scratch.Dispose();
+        Directory.Exists(Path.GetDirectoryName(pointed)).Should().BeFalse("the read-only frozen copy goes with the round's scratch");
     }
 
     // ---------- 4: a secret-bearing source is refused before git runs ----------

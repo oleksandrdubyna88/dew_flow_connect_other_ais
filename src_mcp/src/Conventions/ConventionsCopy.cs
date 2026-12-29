@@ -175,6 +175,12 @@ internal sealed class ConventionsCopy(
             var (files, commit, error) = of is ConventionsSource.Url url
                 ? await CloneAsync(url.Value, ct)
                 : await FolderFilesAsync(((ConventionsSource.Folder)of).Path, ct);
+            if (error.Length == 0 && files.Count == 0)
+            {
+                // A mistyped folder or a repository with no rule files is not a copy: the previous one stays.
+                error = "the source holds no rule files (*.md outside tools/, .github/ and dot-folders)";
+            }
+
             if (error.Length > 0)
             {
                 WriteState(folder, before with { Source = of.Shown, LastAttemptUtc = attempt, LastError = error });
@@ -492,7 +498,14 @@ internal sealed class ConventionsCopy(
             return;
         }
 
-        var current = source().Key;
+        // Only a working source may prune: `off` or a refused value deletes nothing (plan §2.2).
+        var of = source();
+        if (of is not (ConventionsSource.Url or ConventionsSource.Folder))
+        {
+            return;
+        }
+
+        var current = of.Key;
         foreach (var folder in Directory.EnumerateDirectories(root))
         {
             if (Path.GetFileName(folder) == current || !Stale(folder))
@@ -535,7 +548,8 @@ internal sealed class ConventionsCopy(
     {
         try
         {
-            Directory.Delete(folder, recursive: true);
+            // Git marks its object files read-only on Windows; a plain recursive delete would leave every clone behind.
+            CoaiMcp.Runners.Files.GitScratch.DeleteEvenIfReadOnly(folder);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

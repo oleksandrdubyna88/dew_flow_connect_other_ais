@@ -35,7 +35,11 @@ internal sealed record SharedConventions(
             case ConventionsView.Ready ready:
                 try
                 {
-                    return new(ready.Source, ready.Revision, ready.Commit, File.ReadAllText(ready.Path), string.Empty);
+                    // The revision comes from the text read here, not from state.json: another server may publish between
+                    // the two reads, and the round must record the revision of what its reviewers get.
+                    var text = File.ReadAllText(ready.Path);
+                    var revision = RevisionInHeader(text);
+                    return new(ready.Source, revision.Length > 0 ? revision : ready.Revision, ready.Commit, text, string.Empty);
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
@@ -47,6 +51,15 @@ internal sealed record SharedConventions(
             default:
                 return Off;
         }
+    }
+
+    /// <summary>The revision the bundle's own header names; empty when the header has none.</summary>
+    private static string RevisionInHeader(string text)
+    {
+        var end = text.IndexOf('\n');
+        var firstLine = end >= 0 ? text[..end] : text;
+        var match = System.Text.RegularExpressions.Regex.Match(firstLine, "; revision ([0-9a-f]{12})\\. ");
+        return match.Success ? match.Groups[1].Value : string.Empty;
     }
 
     /// <summary>
@@ -61,8 +74,14 @@ internal sealed record SharedConventions(
             return this;
         }
 
-        var folder = Directory.CreateTempSubdirectory("coai-conventions-round-").FullName;
-        scratch.Owns(folder);
+        // Inside the round's own scratch, so the scratch's recursive, read-only-aware delete takes it with the round.
+        if (scratch.Directory.Length == 0)
+        {
+            return this;
+        }
+
+        var folder = Path.Combine(scratch.Directory, "shared-conventions");
+        Directory.CreateDirectory(folder);
         var file = Path.Combine(folder, ConventionsBundle.FileName);
         File.WriteAllText(file, Text);
         if (!OperatingSystem.IsWindows())
