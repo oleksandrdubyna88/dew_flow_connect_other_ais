@@ -164,18 +164,26 @@ async function launchBounded(launch, failures, label, options) {
 
 /**
  * Runs both launches and answers the exit code: 0 when every scenario passed, 1 otherwise, 78 when the run folder could not be made. `launch` (test-electron's `runTests`),
- * `bundle`, `env` (the process's own by default: the editor inherits it), `root` (the temp root), `onExit`, `log`, `error`, `importOwned` and `socketLimit` are the seams of its test.
+ * `bundle`, `env` (the process's own by default: the editor inherits it), `root` (the temp root), `onExit`, `log`, `error`, `importOwned`, `socketLimit` and `exists` are the seams of its test. `COAI_HOST_VSCODE` in `env` names an editor already downloaded (by `host-preflight.mjs`) to launch instead of downloading one.
  */
 export async function main({
   launch = runInTheEditor, bundle = bundleTheExtension, env = process.env, root, onExit, log = console.log, error = console.error, importOwned, socketLimit = PLATFORM_SOCKET_LIMIT,
+  exists = existsSync,
 } = {}) {
   return inRunFolder({ env, root, onExit, log, error, importOwned, socketLimit, title: 'extension-host scenarios' }, async ({ owned, profileFolder, failures }) => {
+    // The editor `scripts/host-preflight.mjs` downloaded and checked (the CI job exports it): launched as it is, never downloaded a second time.
+    const vscodeExecutablePath = env.COAI_HOST_VSCODE || undefined;
+    if (vscodeExecutablePath !== undefined && !exists(vscodeExecutablePath)) {
+      failures.push(`COAI_HOST_VSCODE names ${vscodeExecutablePath}, which does not exist: in CI run the preflight step again; locally unset COAI_HOST_VSCODE so the editor is downloaded`);
+      return;
+    }
     const workspace = owned('host-ws');
     const dataHome = owned('host-data');
     const profile = profileFolder();
     bundle();
 
     const run1 = (label, extensionTestsEnv) => launchBounded(launch, failures, label, {
+      ...(vscodeExecutablePath === undefined ? {} : { vscodeExecutablePath }),
       extensionDevelopmentPath: ROOT,
       extensionTestsPath: join(ROOT, 'out', 'test', 'host', 'scenarios.js'),
       // `--disable-extensions` so a developer's own installed extensions cannot change the answer,
