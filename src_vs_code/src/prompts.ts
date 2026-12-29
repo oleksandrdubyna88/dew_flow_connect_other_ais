@@ -63,16 +63,14 @@ export const ROLES: readonly { readonly id: string; readonly label: string; read
     stage: panelWordFor(r.stage, r.programmingTask),
   }));
 
-/** The panel's word for a seed stage and kind: `plan` and `feature` are their own; `result` splits by kind. */
+/** The panel's word for a seed stage and kind: `plan`, `feature` and `tests` are their own; `result` splits by kind. */
 function panelWordFor(stage: string, programmingTask: boolean): string {
-  switch (stage) {
-    case 'plan':
-    case 'feature':
-    case 'tests':
-      return stage;
-    default:
-      return programmingTask ? 'code' : 'document';
+  // A list rather than a switch: each stage with a word of its own was one more branch over the complexity ceiling.
+  if (['plan', 'feature', 'tests'].includes(stage)) {
+    return stage;
   }
+
+  return programmingTask ? 'code' : 'document';
 }
 
 /**
