@@ -15,9 +15,9 @@
     });
   }
 
-  // Compare opens with both drawings whole in width: at 100% the right side of each would be cut off. Leaving it goes back to
-  // the zoom from before, unless the person set another one there.
-  var before = { scale: 1, autoFit: null };
+  // A drawing opens whole in width: at 100% its right side could lie outside the pane, in Compare most of all. Compare always
+  // opens so; leaving it goes back to the zoom from before, unless the person set another one there.
+  var before = { scale: 1, autoFit: fitWidth };
   function zoomFor(compare) {
     if (compare && second.element.hidden) {
       before = { scale: state.scale, autoFit: state.autoFit };
@@ -74,5 +74,5 @@
     button.addEventListener('click', function () { choose(button.getAttribute('data-tab')); });
   });
 
+  state.autoFit = fitWidth;
   choose(docs.v1 ? 'v1' : ids[0]);
-  setScale(1);

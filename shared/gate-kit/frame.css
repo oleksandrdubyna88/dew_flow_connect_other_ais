@@ -1,15 +1,24 @@
 /* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
 :root{--coai-add:#2ea043;--coai-addbg:rgba(46,160,67,.16);--coai-del:#f85149;--coai-delbg:rgba(248,81,73,.14);--coai-chg:#d29922;--coai-chgbg:rgba(210,153,34,.16)}
 html,body{margin:0}
+/* The frame is as large as its content and never scrolls: the pane around it does. The agent's CSS cannot change that. */
+html:root{overflow:hidden!important;height:auto!important;min-height:0!important;max-width:none!important}
+/* Room at the left for the bar of a mark on an element that starts at the drawing's edge; the pane shows it only when used. */
+html:root{box-sizing:content-box!important;margin:0 0 0 12px!important;padding:0!important}
+body.coai-frame{overflow:visible!important;height:auto!important;min-height:0!important;max-height:none!important}
 body.coai-frame{font-family:-apple-system,"Segoe UI",Ubuntu,sans-serif;font-size:13px;background:#1e1e1e;color:#ccc;padding:12px}
 body.coai-arch{background:#181818}
-/* Change marks: a tint and an inset bar, so nothing moves; removed is also struck through. The tint lies OVER the element's own
-   colour (an image, not background-color): a green button with white text must stay readable. */
-body.coai-marks [data-change="added"]{background-image:linear-gradient(var(--coai-addbg),var(--coai-addbg));box-shadow:inset 3px 0 0 var(--coai-add)}
-body.coai-marks [data-change="changed"]{background-image:linear-gradient(var(--coai-chgbg),var(--coai-chgbg));box-shadow:inset 3px 0 0 var(--coai-chg)}
-body.coai-marks [data-change="removed"]{background-image:linear-gradient(var(--coai-delbg),var(--coai-delbg));box-shadow:inset 3px 0 0 var(--coai-del);text-decoration:line-through;opacity:.85}
+/* Change marks: a tint and a bar beside the element (frame.js draws it), so nothing moves; removed is also struck through. The
+   tint is an inner shadow, over the element's own colour, picture or gradient: a green button with white text must stay readable. */
+body.coai-marks [data-change="added"]{box-shadow:inset 0 0 0 9999px var(--coai-addbg)}
+body.coai-marks [data-change="changed"]{box-shadow:inset 0 0 0 9999px var(--coai-chgbg)}
+body.coai-marks [data-change="removed"]{box-shadow:inset 0 0 0 9999px var(--coai-delbg);text-decoration:line-through;opacity:.85}
+#coai-bars{all:initial;position:fixed;left:0;top:0;z-index:2147483646;pointer-events:none}
+#coai-bars>i{all:initial;position:absolute;pointer-events:none;border-left:3px solid var(--coai-add)}
+#coai-bars>i.changed{border-left:3px dashed var(--coai-chg)}
+#coai-bars>i.removed{border-left:3px dotted var(--coai-del)}
 /* In a diagram the mark is the shape's stroke: solid for added, dashed for changed, dotted for removed. */
-body.coai-marks svg [data-change]{background:none;box-shadow:none;text-decoration:none;opacity:1}
+body.coai-marks svg [data-change]{box-shadow:none;text-decoration:none;opacity:1}
 body.coai-marks svg [data-change="added"]>:is(rect,circle,ellipse,polygon,path,line,polyline){stroke:var(--coai-add);stroke-width:2.5}
 body.coai-marks svg [data-change="changed"]>:is(rect,circle,ellipse,polygon,path,line,polyline){stroke:var(--coai-chg);stroke-width:2.5;stroke-dasharray:7 4}
 body.coai-marks svg [data-change="removed"]>:is(rect,circle,ellipse,polygon,path,line,polyline){stroke:var(--coai-del);stroke-width:2.5;stroke-dasharray:2 4}

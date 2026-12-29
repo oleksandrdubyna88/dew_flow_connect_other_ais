@@ -23,6 +23,9 @@
   var state = { marks: true, scale: 1, mode: 'use', syncing: false, autoFit: null }; // autoFit: fit, fitWidth, or null
   var MIN = 0.25;
   var MAX = 3;
+  var READABLE = 0.6; // a fitted drawing is never smaller: what does not fit then is scrolled
+  var LARGEST_FIT = 1.5;
+  var LONGEST = 40000;
   var panes = $$('.coai-pane').map(function (element) {
     return {
       element: element,
@@ -32,6 +35,9 @@
       caption: $('.coai-cap', element),
       screens: $('.coai-screens', element),
       view: '',
+      crop: null, // the part of the frame that is shown: what is drawn, without the empty margin around it
+      baseWidth: Number(element.getAttribute('data-width')) || 960,
+      baseHeight: Number(element.getAttribute('data-height')) || 600,
       width: Number(element.getAttribute('data-width')) || 960,
       height: Number(element.getAttribute('data-height')) || 600
     };
@@ -41,16 +47,61 @@
     return panes.filter(function (pane) { return !pane.element.hidden; });
   }
 
+  function cropOf(pane) {
+    return pane.crop || { x: 0, y: 0, w: pane.width, h: pane.height };
+  }
+
+  // The crop a frame told, inside that frame whatever it says.
+  function heedCrop(pane, told) {
+    var ok = told && typeof told === 'object' && [told.x, told.y, told.w, told.h].every(function (value) { return Number.isFinite(value); });
+    if (!ok) {
+      pane.crop = null;
+      return;
+    }
+    var x = Math.max(0, Math.min(pane.width - 1, told.x));
+    var y = Math.max(0, Math.min(pane.height - 1, told.y));
+    pane.crop = { x: x, y: y, w: Math.max(1, Math.min(pane.width - x, told.w)), h: Math.max(1, Math.min(pane.height - y, told.h)) };
+  }
+
   function layoutPane(pane) {
+    var crop = cropOf(pane);
     pane.frame.style.width = pane.width + 'px';
     pane.frame.style.height = pane.height + 'px';
-    pane.frame.style.transform = 'scale(' + state.scale + ')';
-    pane.zoom.style.width = Math.ceil(pane.width * state.scale) + 'px';
-    pane.zoom.style.height = Math.ceil(pane.height * state.scale) + 'px';
+    pane.frame.style.transform = 'scale(' + state.scale + ') translate(' + -crop.x + 'px,' + -crop.y + 'px)';
+    pane.zoom.style.width = Math.floor(crop.w * state.scale) + 'px';
+    pane.zoom.style.height = Math.floor(crop.h * state.scale) + 'px';
+  }
+
+  // In a narrow window two panes side by side have no room for a readable drawing: they stand one above the other, and then
+  // the place around them scrolls. Counted from the stage, whose width does not depend on the answer.
+  var stage = $('.coai-stage');
+  function stacked() {
+    return document.body.classList.contains('coai-stacked');
+  }
+
+  function arrange() {
+    var shown = visiblePanes();
+    var room = (stage.clientWidth - 24 - 16) / 2 - 22; // the stage's padding, the gap, one pane's border and scrollbar
+    var need = Math.max.apply(null, shown.map(function (pane) { return cropOf(pane).w; })) * READABLE;
+    document.body.classList.toggle('coai-stacked', shown.length > 1 && room > 0 && room < need);
+  }
+
+  // What moves a pane up and down: its own viewport, or the place around the stacked panes.
+  function upright(pane) {
+    return stacked() ? pane.element.parentElement : pane.viewport;
   }
 
   function setScale(scale) {
-    state.scale = Math.max(MIN, Math.min(MAX, Math.round(scale * 100) / 100));
+    applyScale(Math.max(MIN, Math.min(MAX, Math.round(scale * 100) / 100)));
+  }
+
+  // Rounded down: up would overflow.
+  function fitScale(scale) {
+    applyScale(Math.max(READABLE, Math.floor(scale * 100) / 100));
+  }
+
+  function applyScale(scale) {
+    state.scale = scale;
     panes.forEach(layoutPane);
     var value = $('#coai-zoom-value');
     if (value) {
@@ -58,29 +109,34 @@
     }
   }
 
+  // Every shown drawing whole; when that would be too small to read, or the panes are stacked, whole in width.
   function fit() {
     var shown = visiblePanes();
     if (shown.length === 0) {
       return;
     }
-    var scale = MAX;
+    var scale = LARGEST_FIT;
     shown.forEach(function (pane) {
-      var width = (pane.viewport.clientWidth - 4) / pane.width;
-      var height = (pane.viewport.clientHeight - 4) / pane.height;
-      scale = Math.min(scale, width, height);
+      var crop = cropOf(pane);
+      scale = Math.min(scale, (pane.viewport.clientWidth - 4) / crop.w, (pane.viewport.clientHeight - 4) / crop.h);
     });
-    setScale(scale);
+    if (stacked() || scale < READABLE) {
+      fitWidth();
+    } else {
+      fitScale(scale);
+    }
   }
 
-  // Two drawings side by side: both whole in width, never enlarged.
+  // Every shown drawing whole in width, never enlarged.
   function fitWidth() {
-    setScale(visiblePanes().reduce(function (scale, pane) {
+    fitScale(visiblePanes().reduce(function (scale, pane) {
       var room = pane.viewport.clientWidth - 4;
-      return room > 0 ? Math.min(scale, room / pane.width) : scale;
+      return room > 0 ? Math.min(scale, room / cropOf(pane).w) : scale;
     }, 1));
   }
 
   function refit() {
+    arrange();
     if (state.autoFit) {
       state.autoFit();
     }
@@ -128,8 +184,9 @@
     pane.view = view;
     pane.element.setAttribute('data-view', view);
     pane.frame.setAttribute('title', doc.name);
-    pane.width = Number(pane.element.getAttribute('data-width')) || 960;
-    pane.height = Number(pane.element.getAttribute('data-height')) || 600;
+    pane.width = pane.baseWidth;
+    pane.height = pane.baseHeight;
+    pane.crop = null;
     layoutPane(pane);
     pane.frame.srcdoc = doc.srcdoc;
     renderScreens(pane, doc.screens[0]);
@@ -138,7 +195,7 @@
   panes.forEach(function (pane) {
     pane.frame.addEventListener('load', function () {
       post(pane, { coai: 'marks', on: state.marks });
-      post(pane, { coai: 'hello', w: pane.width });
+      post(pane, { coai: 'hello', w: pane.baseWidth, h: pane.baseHeight });
     });
     // A browser fires the scroll a pane got from another one later, after this handler ended; when that pane is shorter its
     // position is clamped, and passing it back would pull the taller pane up. So each pane remembers where it was put and
@@ -167,14 +224,14 @@
       }
       state.autoFit = null;
       event.preventDefault();
-      var box = pane.viewport.getBoundingClientRect();
-      var x = event.clientX - box.left;
-      var y = event.clientY - box.top;
+      var tall = upright(pane);
+      var x = event.clientX - pane.viewport.getBoundingClientRect().left;
+      var y = event.clientY - tall.getBoundingClientRect().top;
       var before = state.scale;
       setScale(before * (event.deltaY < 0 ? 1.1 : 1 / 1.1));
       var ratio = state.scale / before;
       pane.viewport.scrollLeft = (pane.viewport.scrollLeft + x) * ratio - x;
-      pane.viewport.scrollTop = (pane.viewport.scrollTop + y) * ratio - y;
+      tall.scrollTop = (tall.scrollTop + y) * ratio - y;
     }, { passive: false });
     var shield = $('.coai-shield', pane.element);
     if (shield) {
@@ -183,14 +240,15 @@
         var startX = event.clientX;
         var startY = event.clientY;
         var left = pane.viewport.scrollLeft;
-        var top = pane.viewport.scrollTop;
+        var tall = upright(pane);
+        var top = tall.scrollTop;
         shield.setPointerCapture(event.pointerId);
         function move(next) {
           if (next.pointerId !== pointer) {
             return;
           }
           pane.viewport.scrollLeft = left - (next.clientX - startX);
-          pane.viewport.scrollTop = top - (next.clientY - startY);
+          tall.scrollTop = top - (next.clientY - startY);
         }
         // A drag ends on the button going up, and also when the browser cancels it or the capture is lost (a context menu,
         // Alt+Tab, a touch gesture) — or the pane would follow the pointer with no button held.
@@ -218,6 +276,7 @@
     if (window.parent !== window && event.source === window.parent) {
       if (message.coai === 'embedded') {
         document.body.classList.add('coai-embedded');
+        refit(); // the page's own rail is gone: the panes got wider
       }
       return;
     }
@@ -226,10 +285,9 @@
       return;
     }
     if (message.coai === 'size' && typeof message.w === 'number' && typeof message.h === 'number') {
-      var baseWidth = Number(pane.element.getAttribute('data-width')) || 960;
-      var baseHeight = Number(pane.element.getAttribute('data-height')) || 600;
-      pane.width = Math.max(baseWidth, Math.min(8000, Math.ceil(message.w)));
-      pane.height = Math.max(Math.min(baseHeight, 200), Math.min(8000, Math.ceil(message.h)));
+      pane.width = Math.max(pane.baseWidth, Math.min(LONGEST, Math.ceil(message.w)));
+      pane.height = Math.max(1, Math.min(LONGEST, Math.ceil(message.h)));
+      heedCrop(pane, message.crop);
       layoutPane(pane);
       refit();
     } else if (message.coai === 'screen' && typeof message.name === 'string') {

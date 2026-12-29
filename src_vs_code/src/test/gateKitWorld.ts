@@ -52,13 +52,41 @@ export class FakeWindow {
   innerWidth = 1200;
   innerHeight = 800;
   private readonly listeners = new Map<string, Listener[]>();
+  /** What `ResizeObserver` was given: called when the observed content changes its size. */
+  private readonly observers: (() => void)[] = [];
+  private readonly timers: (() => void)[] = [];
+  readonly ResizeObserver: unknown;
 
   constructor(parent?: unknown) {
     this.parent = parent ?? this;
+    const observers = this.observers;
+    this.ResizeObserver = class {
+      constructor(private readonly callback: () => void) {}
+      observe(): void { observers.push(this.callback); }
+    };
   }
 
   addEventListener(type: string, listener: Listener): void {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+  }
+
+  /** An element that paints nothing of its own, with no ::before or ::after. */
+  getComputedStyle(): Record<string, string> {
+    return { position: 'static', display: 'block', visibility: 'visible', content: 'none', transform: 'none', backgroundImage: 'none', backgroundColor: 'transparent', boxShadow: 'none' };
+  }
+
+  setTimeout(work: () => void): void { this.timers.push(work); }
+
+  /** Runs what waits for a later turn, and says whether anything did. */
+  runTimers(): boolean {
+    const due = this.timers.splice(0);
+    for (const work of due) { work(); }
+    return due.length > 0;
+  }
+
+  /** The content changed its size with no event a script of the page took part in, as an opened fold does. */
+  contentResized(): void {
+    for (const callback of this.observers) { callback(); }
   }
 
   fire(type: string, fields: Record<string, unknown> = {}): void {
@@ -186,6 +214,9 @@ export class GateWorld {
         this.queue.shift()!();
         moved = true;
       }
+      for (const win of [this.win, ...this.frames.map((frame) => frame.win)]) {
+        moved = (win?.runTimers() ?? false) || moved;
+      }
       if (!moved) {
         return;
       }
@@ -198,6 +229,8 @@ export class GateWorld {
     assert.deepEqual(scripts, [kitFile('frame.js')], 'a frame runs frame.js as it is on disk, and nothing else');
     frame.loaded = srcdoc;
     frame.doc = new DomDocument(srcdoc);
+    Object.assign(frame.doc, { styleSheets: [] });
+    Object.assign(frame.doc.documentElement!.style, { setProperty() { /* the layout width: nothing is laid out here */ } });
     frame.win = new FakeWindow(this.parentOf(frame));
     run('frame.js', contextOf({ document: frame.doc, window: frame.win }));
     frame.win.fire('load');

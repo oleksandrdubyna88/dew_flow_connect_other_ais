@@ -2,6 +2,7 @@
 :root{--bg:#1e1e1e;--panel:#252526;--line:#3c3c3c;--fg:#cccccc;--dim:#9d9d9d;--accent:#0e639c;--accent2:#1177bb;--add:#2ea043;--del:#f85149;--chg:#d29922;font-family:-apple-system,"Segoe UI",Ubuntu,sans-serif;font-size:13px}
 *{box-sizing:border-box}
 html,body{height:100%}
+html{scrollbar-color:#6b6b6b #252526}
 body{margin:0;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;overflow:hidden}
 header.coai-top{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);flex:none}
 header.coai-top h1{font-size:15px;margin:0;font-weight:600}
@@ -30,14 +31,25 @@ select{font:inherit;color:var(--fg);background:#3c3c3c;border:1px solid var(--li
 .coai-panes,.coai-cols{display:flex;gap:16px;flex:1;min-width:0;min-height:0}
 .coai-pane{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
 .coai-pane[hidden]{display:none}
-.coai-pane-head{display:flex;gap:8px;align-items:center;margin-bottom:6px;min-height:24px}
+.coai-pane-head{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-bottom:6px;min-height:24px}
 .coai-cap{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
+/* In Compare the picker already names the drawing; in a narrow pane the screen buttons must still have a place. */
+.coai-pick{max-width:100%}
+body.coai-comparing .coai-cap{display:none}
 .coai-screens{display:flex;gap:4px;flex-wrap:wrap}
 .coai-screens button{padding:1px 8px;font-size:11px}
 .coai-screens button.on{background:var(--accent);color:#fff}
-.coai-viewport{flex:1;overflow:auto;min-height:0;border:1px solid var(--line);border-radius:4px;background:#1e1e1e}
-.coai-zoom{position:relative}
+/* The one scroll place of a drawing. The gutter is kept free, so a fitted width does not change when the scrollbar comes. */
+.coai-viewport{flex:1;overflow:auto;scrollbar-gutter:stable;min-height:0;border:1px solid var(--line);border-radius:4px;background:#1e1e1e}
+/* Clipped: a scaled frame ends inside a pixel, and that pixel would show as a light line. */
+.coai-zoom{position:relative;overflow:hidden;margin:0 auto}
 .coai-zoom iframe{border:0;display:block;transform-origin:0 0;background:#1e1e1e}
+/* The pane has the background of the drawings in it, so a drawing narrower than its pane stands on one colour. */
+body.coai-arch .coai-viewport,body.coai-arch .coai-zoom iframe{background:#181818}
+/* A narrow window: the panes one above the other, each as high as its drawing, one scrollbar at the right of them all. */
+body.coai-stacked :is(.coai-panes,.coai-cols){flex-direction:column;overflow:hidden auto;scrollbar-gutter:stable}
+body.coai-stacked .coai-pane{flex:none}
+body.coai-stacked .coai-viewport{flex:none;overflow:auto hidden;scrollbar-gutter:auto}
 .coai-shield{position:absolute;inset:0;display:none;cursor:grab}
 body.coai-moving .coai-shield{display:block}
 .coai-card{border:1px solid var(--line);border-radius:5px;padding:10px;margin-bottom:10px;background:#2a2a2b}
@@ -79,7 +91,7 @@ body.coai-arch .coai-status{padding:8px 10px;border-radius:4px;background:#3a2f1
 body.coai-arch.coai-embedded .coai-body{grid-template-columns:1fr}
 body.coai-arch.coai-embedded aside.coai-rail{display:none}
 body.coai-arch .coai-main{display:flex;flex-direction:column;min-height:0;min-width:0}
-body.coai-arch .coai-explain{flex:none;border-top:1px solid var(--line);background:var(--panel);display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));max-height:220px;overflow:auto}
+body.coai-arch .coai-explain{flex:none;border-top:1px solid var(--line);background:var(--panel);display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));max-height:min(220px,30vh);overflow:auto}
 body.coai-arch .coai-explain>div{padding:10px 14px;border-right:1px solid var(--line);line-height:1.5}
 body.coai-arch .coai-explain h3{font-size:11px;text-transform:uppercase;color:var(--dim);margin:0 0 4px;letter-spacing:.05em}
 body.coai-arch .coai-explain p{margin:0 0 4px}
