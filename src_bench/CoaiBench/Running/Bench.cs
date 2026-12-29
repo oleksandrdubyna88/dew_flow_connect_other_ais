@@ -181,6 +181,13 @@ public sealed class Bench(
         }
 
         Sessions.Reset(dataDir, options.Repo, BranchFor(cell));
+        SeedPrompts(dataDir);
+        if (cell.Case.Gate.Length > 0
+            && await GateOpening.OpenAsync(options, cell.Case, dataDir, env, BranchFor(cell), ct) is { Length: > 0 } notOpened)
+        {
+            return new RunRecord(cell.Case, cell.Arm, cell.Repeat, lane) { HarnessError = notOpened };
+        }
+
         await using var client = new GateClient(options.Executable, dataDir, env);
         var run = await new RoundRunner(client, options.Repo, options.Timeout)
             .RunAsync(cell.Case, cell.Arm, cell.Repeat, lane, options.Stages, BranchFor(cell));
@@ -194,6 +201,16 @@ public sealed class Bench(
             OnDisk = onDisk,
             Settings = SettingsCheck.Of(env, onDisk.Config, run.Stages),
         };
+    }
+
+    /// <summary>The campaign's prompt overrides, where the server reads them.</summary>
+    private void SeedPrompts(string dataDir)
+    {
+        foreach (var (id, file) in options.Prompts)
+        {
+            Directory.CreateDirectory(Path.Combine(dataDir, "prompts"));
+            File.Copy(file, Path.Combine(dataDir, "prompts", id + ".md"), overwrite: true);
+        }
     }
 
     /// <summary>

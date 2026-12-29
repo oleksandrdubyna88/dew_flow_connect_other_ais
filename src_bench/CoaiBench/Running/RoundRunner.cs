@@ -44,6 +44,12 @@ public sealed class RoundRunner(GateClient client, string repo, TimeSpan timeout
             await client.HandshakeAsync(deadline.Token);
             await client.CallAsync("open", Args(("repoPath", repo), ("branch", branch)), deadline.Token);
 
+            if (work.Gate.Length > 0)
+            {
+                stageResults.Add(await VariantsAsync(work, branch, deadline.Token));
+                return Finished(record, stageResults);
+            }
+
             var planText = await File.ReadAllTextAsync(Path.Combine(repo, work.PlanFile), deadline.Token);
             var planPassed = stages == Stages.Diffs;
             if (stages is Stages.Plans or Stages.Both)
@@ -78,13 +84,22 @@ public sealed class RoundRunner(GateClient client, string repo, TimeSpan timeout
             record = record with { HarnessError = $"{e.GetType().Name}: {e.Message}" };
         }
 
-        return record with
-        {
-            Stages = stageResults,
-            FinishedUtc = DateTime.UtcNow,
-            ServerSaid = client.ServerSaid,
-        };
+        return Finished(record, stageResults);
     }
+
+    private RunRecord Finished(RunRecord record, IReadOnlyList<StageResult> stageResults) => record with
+    {
+        Stages = stageResults,
+        FinishedUtc = DateTime.UtcNow,
+        ServerSaid = client.ServerSaid,
+    };
+
+    /// <summary>The one review round of a variants case; <see cref="GateOpening"/> brought the session to its gate.</summary>
+    private async Task<StageResult> VariantsAsync(Case work, string branch, CancellationToken ct) =>
+        await StageAsync("variants", "review_variants",
+            Args(("repoPath", repo), ("branch", branch), ("gate", work.Gate),
+                ("variantsText", await File.ReadAllTextAsync(Path.Combine(repo, work.VariantsFile), ct))),
+            branch, ct);
 
     /// <summary>One gate stage, and the resolve that the next one is refused without.</summary>
     private async Task<StageResult> StageAsync(
