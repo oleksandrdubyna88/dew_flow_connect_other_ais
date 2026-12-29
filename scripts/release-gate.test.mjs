@@ -1,6 +1,6 @@
 // node scripts/run-lib-tests.mjs scripts/release-gate.test.mjs — nothing a release makes visible is published before every suite passed at the tag (#1177).
 //
-// The gate in release.yml runs only while a release is cut, so this is where it is checked before one is: the five jobs that make
+// The gate in release.yml runs only while a release is cut, so this is where it is checked before one is: the six jobs that make
 // something visible need `suites`, none of them carries a status function that would run it after `suites` failed or was cancelled,
 // `suites` is ci.yml itself with nothing that could skip it, and ci.yml runs FULL when it is called. A line read, not a YAML parse:
 // the workflow files are written in one shape (two spaces per level), and the cases below prove the reader sees a gate removed.
@@ -15,7 +15,7 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (name) => readFileSync(join(REPO, '.github', 'workflows', name), 'utf8');
 
 /** The jobs that publish: a release made visible, the Marketplace package, the ghcr :version and :latest tags. */
-const PUBLISHERS = ['mcp-release-complete', 'server-release-complete', 'bugs-release-complete', 'extension', 'server-manifest'];
+const PUBLISHERS = ['mcp-release-complete', 'server-release-complete', 'bugs-release-complete', 'extension-marketplace', 'extension-release', 'server-manifest'];
 const GATE = 'suites';
 
 /** Each job under `jobs:` with its own lines (job keys at two spaces). */

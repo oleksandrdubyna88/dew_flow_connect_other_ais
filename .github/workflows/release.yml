@@ -2,9 +2,8 @@ name: release
 
 # Two products, two tag shapes, so releasing one never ships the other:
 #   mcp-v0.2.3       → four Native AOT `coai-mcp` binaries attached to the release
-#   extension-v0.8.0 → the .vsix, attached to the release AND published to the Marketplace
-#                      when the VSCE_PAT secret exists (without it, the publish step skips
-#                      OUT LOUD and the .vsix still lands on the release for a manual upload).
+#   extension-v0.8.0 → the .vsix, published to the Marketplace and THEN attached to the release
+#                      (deploy/MARKETPLACE.md: the credential, the dry run, a red step).
 #   server-v0.5.1    → six Native AOT `coai-server` binaries AND a multi-arch image on ghcr.io.
 #                      Both, because the two deployment shapes consume different things: a
 #                      container host pulls the image, and `coai.remsoft.dev` runs the binary
@@ -73,8 +72,8 @@ jobs:
   # Pull requests run no test suites any more; the full suites run before a store release. This job runs ci.yml whole
   # (FULL: every suite, macOS, Windows, the cold starts, the cross-half checks) on the exact commit the tag names, in the
   # tag's context, in PARALLEL with the build legs, so a release takes no longer. What makes something VISIBLE waits for it:
-  # `mcp-release-complete`, `server-release-complete`, `bugs-release-complete` (they publish the drafts), `extension`
-  # (it publishes the release and the Marketplace package) and `server-manifest` (the ghcr :version and :latest tags).
+  # `mcp-release-complete`, `server-release-complete`, `bugs-release-complete` (they publish the drafts), `extension-marketplace`
+  # (the Marketplace package), `extension-release` (the extension's GitHub release) and `server-manifest` (the ghcr :version and :latest tags).
   # None of them has a status function in its `if:`, so GitHub's implicit success() skips each one when `suites` failed
   # or was cancelled, and the drafts stay invisible. A flaky suite: "Re-run failed jobs" re-runs `suites` and whatever
   # was skipped behind it; the drafts and the uploaded assets are kept. A real failure: the tag is burned, cut a new version.
@@ -688,16 +687,22 @@ jobs:
         run: .github/scripts/verify-and-publish-release.sh mcp "$GITHUB_REF_NAME"
 
 
+  # ---------------------------------------------------------------------------
+  # THE EXTENSION, IN THREE JOBS (#1188, deploy/MARKETPLACE.md): `extension` builds the one .vsix, `extension-marketplace` publishes that
+  # file, `extension-release` puts it on the GitHub release. The Marketplace comes FIRST: a failed publish leaves the release a draft, and
+  # "Re-run failed jobs" goes on from there with the same file.
   extension:
     name: extension
     if: startsWith(github.ref, 'refs/tags/extension-v') || inputs.target == 'extension'
-    # It publishes the release and the Marketplace package itself, so it waits for every suite (see `suites`).
     needs: [suites]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write
+      contents: read
       packages: read
+    outputs:
+      # Does this run release? The one place that decides it. A dispatch never does, not even one on a tag.
+      releases: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/extension-v') }}
     defaults:
       run:
         working-directory: src_vs_code
@@ -717,7 +722,7 @@ jobs:
           cache: npm
           cache-dependency-path: src_vs_code/package-lock.json
 
-      # The install that reads the kit package from GitHub Packages carries this job's token, and this job may write the release: so no
+      # The install that reads the kit package from GitHub Packages carries this job's token: so no
       # dependency's lifecycle script runs while the token is in the environment (--ignore-scripts, SonarCloud githubactions:S6505, as the
       # sonarcloud job does). The scripts the package needs (esbuild's and vsce-sign's install steps) run in the next step, from the
       # lockfile's packages already on disk, with no token: `npm rebuild` fetches nothing.
@@ -752,14 +757,168 @@ jobs:
         # the only thing that decides which vsce runs.
         run: ./node_modules/.bin/vsce package --no-dependencies
 
-      # Drafted and published in one step, because this line is ONE job producing ONE asset — there
+      # Packaged ONCE: the two jobs below take this file and never build another.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: extension-vsix
+          path: src_vs_code/*.vsix
+          if-no-files-found: error
+
+  # The only job that publishes to the Marketplace, and the only one of the extension with `id-token`. The Trusted Publishing policy names
+  # this workflow file and this environment, so neither may be renamed. The environment admits `main` and the tags `extension-v*` only.
+  # On a pushed tag it publishes; on a dispatch on `main` it is a dry run: it checks the credential and publishes nothing.
+  extension-marketplace:
+    name: extension · the Marketplace
+    needs: [extension, suites]
+    if: needs.extension.outputs.releases == 'true' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: marketplace
+    permissions:
+      contents: read
+      # vsce exchanges this job's OIDC token for a Marketplace credential that lives minutes.
+      id-token: write
+    env:
+      RELEASES: ${{ needs.extension.outputs.releases }}
+      OIDC_HINT: >-
+        If the token exchange failed, compare the Trusted Publishing policy of the publisher with: repository owner ${{ github.repository_owner }},
+        repository ${{ github.event.repository.name }}, workflow release.yml, environment marketplace (deploy/MARKETPLACE.md)
+    defaults:
+      run:
+        shell: bash
+        working-directory: src_vs_code
+    steps:
+      # The switch, a variable of the environment. Unset means the stored token, until a release has gone out through `oidc` (#1188).
+      # `manual`: a person uploaded this run's .vsix by hand; nothing below uploads, and the last step still compares it.
+      - name: Choose the publish path
+        id: mode
+        working-directory: .
+        env:
+          MARKETPLACE_AUTH: ${{ vars.MARKETPLACE_AUTH }}
+        run: |
+          case "$MARKETPLACE_AUTH" in
+            ""|pat) chosen=pat ;;
+            oidc|manual) chosen=$MARKETPLACE_AUTH ;;
+            *)
+              echo "::error::MARKETPLACE_AUTH is not one of: pat, oidc, manual (unset means pat)."
+              exit 1
+              ;;
+          esac
+          if [[ "$chosen" == manual && "$RELEASES" != true ]]; then
+            echo "::error::MARKETPLACE_AUTH is manual, so a dry run has no credential to check: set it to pat or oidc first."
+            exit 1
+          fi
+          echo "path=$chosen" >> "$GITHUB_OUTPUT"
+          if [[ "$RELEASES" == true ]]; then kind="a release"; else kind="a dry run, nothing is published"; fi
+          echo "::notice::the publish path is $chosen; this run is $kind"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: extension-vsix
+          path: src_vs_code/vsix
+
+      # The vsce of the lock file, with no token at all. Our UI kit is the one package that needs one (GitHub Packages) and vsce does not use
+      # it, so it leaves this runner's copy of the lock file first; `npm ci` then installs the rest at the locked versions and hashes.
+      # Skipped on `manual`, so an install that broke cannot stop the way out.
+      - name: Install vsce from the lock file
+        if: steps.mode.outputs.path != 'manual'
+        run: |
+          npm uninstall --package-lock-only --ignore-scripts --no-audit --no-fund @oleksandrdubyna88/vscode-webview-kit
+          npm ci --ignore-scripts --no-audit --no-fund
+
+      # vsce has no dry run for `--oidc`, so this asks its own module for the credential that `publish --oidc` asks for first, and drops it.
+      # The module is not a public API: when a vsce update moves it, this check is red and a release is not touched.
+      - name: Dry run · the Marketplace accepts this job's OIDC token
+        if: steps.mode.outputs.path == 'oidc' && env.RELEASES != 'true'
+        run: |
+          status=0
+          node -e "
+            const { getOIDCCredential } = require('@vscode/vsce/out/oidc');
+            getOIDCCredential(require('./package.json').publisher).then(
+              () => console.log('The token exchange passed. Nothing was published.'),
+              (error) => { console.error(error.message); process.exitCode = 3; },
+            );
+          " || status=$?
+          case "$status" in
+            0) ;;
+            3) echo "::error::$OIDC_HINT"; exit 1 ;;
+            *) echo "::error::This check could not run: vsce did not load, or out/oidc has no getOIDCCredential now. The policy was not tested."; exit 1 ;;
+          esac
+
+      - name: Publish with trusted publishing
+        if: steps.mode.outputs.path == 'oidc' && env.RELEASES == 'true'
+        run: |
+          ./node_modules/.bin/vsce publish --oidc --skip-duplicate --packagePath vsix/*.vsix \
+            || { echo "::error::$OIDC_HINT"; exit 1; }
+
+      # The stored token is in the env of these two steps only. vsce reads VSCE_PAT itself, so it is on no command line.
+      - name: Dry run · the stored token authenticates
+        if: steps.mode.outputs.path == 'pat' && env.RELEASES != 'true'
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          [[ -n "$VSCE_PAT" ]] || { echo "::error::the secret VSCE_PAT is not set (deploy/MARKETPLACE.md)"; exit 1; }
+          ./node_modules/.bin/vsce verify-pat
+
+      - name: Publish with the stored token
+        if: steps.mode.outputs.path == 'pat' && env.RELEASES == 'true'
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          [[ -n "$VSCE_PAT" ]] || { echo "::error::the secret VSCE_PAT is not set (deploy/MARKETPLACE.md)"; exit 1; }
+          ./node_modules/.bin/vsce publish --skip-duplicate --packagePath vsix/*.vsix
+
+      # On every path: `--skip-duplicate` takes "this version exists" as success, and a hand upload is one nobody measured, so neither says
+      # WHICH package the store serves. The address names the exact version. A 404 (not served yet) is asked again for ten minutes.
+      - name: The Marketplace serves this run's package
+        if: env.RELEASES == 'true'
+        env:
+          MODE: ${{ steps.mode.outputs.path }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#extension-v}"
+          URL="https://remsoftdev.gallery.vsassets.io/_apis/public/gallery/publisher/remsoftdev/extension/connect-other-ais/$VERSION/assetbyname/Microsoft.VisualStudio.Services.VSIXPackage"
+          until STATUS=$(curl -fsSL --max-time 60 -w '%{http_code}' -o gallery.vsix "$URL"); do
+            if (( SECONDS >= 600 )); then
+              echo "::error::the Marketplace did not serve $VERSION within ten minutes (the last answer: HTTP $STATUS; the publish path: $MODE). On the path manual a person uploads it first (deploy/MARKETPLACE.md)"
+              exit 1
+            fi
+            echo "HTTP $STATUS after $SECONDS s, asking again"
+            sleep 15
+          done
+          cmp gallery.vsix vsix/*.vsix \
+            || { echo "::error::the Marketplace serves another package for $VERSION than this run built (deploy/MARKETPLACE.md)"; exit 1; }
+          echo "the Marketplace serves $VERSION, byte for byte this run's package"
+
+  # Only after the Marketplace has the version. No checkout: a job that may write the release runs no code of the repository.
+  extension-release:
+    name: extension · the GitHub release
+    needs: [extension, extension-marketplace, suites]
+    if: needs.extension.outputs.releases == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: extension-vsix
+
+      # Drafted and published in one step, because this line is ONE asset — there
       # are no siblings to wait for and nothing a separate job could see that this one cannot. The
       # draft still earns its place: the window between create and upload is small, and "small" is
       # what the mcp line's window was called before it cost a release.
       - name: Attach to the release, then publish it
-        if: startsWith(github.ref, 'refs/tags/extension-v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
@@ -788,21 +947,6 @@ jobs:
             || { echo "no .vsix on the release — refusing to publish an empty one"; exit 1; }
 
           gh release edit "$GITHUB_REF_NAME" --draft=false
-
-      # Publishing needs a Marketplace PAT (https://dev.azure.com → Personal Access Tokens,
-      # scope "Marketplace: Manage") stored as the VSCE_PAT repository secret. Absent, this step
-      # says so and the .vsix on the release is uploaded by hand — never a silent success.
-      - name: Publish to the Marketplace
-        if: startsWith(github.ref, 'refs/tags/extension-v')
-        shell: bash
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: |
-          if [[ -z "$VSCE_PAT" ]]; then
-            echo "::warning::VSCE_PAT is not set — the .vsix is on the GitHub release; upload it to the Marketplace by hand or add the secret."
-            exit 0
-          fi
-          ./node_modules/.bin/vsce publish --no-dependencies --packagePath ./*.vsix -p "$VSCE_PAT"
 
   # ---------------------------------------------------------------------------
   # The Team server, as six Native AOT binaries.

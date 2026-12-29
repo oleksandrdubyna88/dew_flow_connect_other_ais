@@ -469,6 +469,8 @@ whatever `/etc/coai-server.env` used to hand it, is a fact about the installed b
 suite asserts only what is sent. One short review per configured vendor is the only instrument that
 can see it — so it runs when a person decides to spend it, never on every pass of this list.
 
+**How the extension reaches the Marketplace, and what to do when that step is red:** [`deploy/MARKETPLACE.md`](deploy/MARKETPLACE.md).
+
 **The marketplace takes minutes, and item 2 is not a failure before it does.** Measured on 0.26.2: `vsce` reported *"Published remsoftdev.connect-other-ais v0.26.2"* while the gallery query kept answering `0.26.1` for a further four and a half minutes, then flipped. Read the publish step's own log before treating a red item 2 as a bad release — the two answers disagree by design for a while.
 
 | # | What a person loses if this is broken | Check | Auto |
