@@ -7,7 +7,8 @@ c73ba73e (delivery channel), c661dac4 (what to delete), 8094dc02 (snippet inline
 bundle once per content revision), 4313915d (no destination setting), 331ae10f (api reviewers have no memory
 between rounds).
 
-v1 passed the plan gate in two rounds. v2 applies the owner's later decisions (2026-12-29, section "Owner answers"):
+v1 passed the plan gate in two rounds. v2 passed it in two rounds too (session 92654a3a: round 1 `revise`, 11
+findings accepted; round 2 `proceed`, 7 findings accepted and applied after the verdict). v2 applies the owner's later decisions (2026-12-29, section "Owner answers"):
 no per-session injection — the per-repository snippet carries one pointer line; reviewers get the conventions once
 per content revision, not as a 20 KB block in every round; everything stale leaves the snippet; the snippet reaches
 Codex and agy too and updates in place.
@@ -76,20 +77,23 @@ file for reviewers that can read files, the text for those that cannot.**
    with no query string and no fragment; anything else is refused before any git process starts or anything is
    written, and the refusal message does not echo the value. (v2 round 1: a plain SSH user name is not a secret.)
    No destination setting: the copy always lives in coai's data directory (section 3).
-2. **Copy, one file per content revision.** coai keeps `<data dir>/conventions/CONVENTIONS.md`: every tracked `*.md`
-   of the source except its root `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and anything under `tools/` or `.github/`,
-   verbatim, each under a heading with its path, after a header line: source, commit, **revision** (the first 12 hex
-   of the SHA-256 of the rule content). The fetch time is NOT in the file; it lives in the side file
-   `conventions/state.json` (source, commit, revision, fetched-at, last attempt). Today the bundle is RULES.md +
-   testing/ ≈ 20 KB. The folder holds only these two files, so it can be granted to a reviewer without exposing the
-   rest of the data directory.
+2. **Copy, one file per source and content revision.** coai keeps `<data dir>/conventions/<source key>/CONVENTIONS.md`,
+   where `<source key>` is the first 16 hex of the SHA-256 of the normalised source value (v2 round 2: each source has
+   its own folder, so no source's copy is ever deleted or overwritten for another — see "Bound to its source"). The
+   file holds every tracked `*.md` of the source except its root `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and anything
+   under `tools/` or `.github/`, verbatim, each under a heading with its path, after a header line: source and
+   **revision** (the first 12 hex of the SHA-256 of the rule content). Neither the commit nor the fetch time is in the
+   file (v2 round 2: a new commit that changes only excluded files would otherwise leave a stale commit in it); they
+   live in the side file `state.json` beside it (source, revision, the commit that first produced this revision, the
+   latest commit seen, fetched-at, last attempt), and rounds and the tool report the commit from there. Today the
+   bundle is RULES.md + testing/ ≈ 20 KB. The source folder holds only these two files and the lock.
    **Rebuilt only when the content changes:** a refresh that produces the same revision touches only `state.json`;
    `CONVENTIONS.md` (bytes and mtime) changes only when the rule content does.
    Refresh: by the MCP server at start (in the background, never blocking) and before a review round when the last
    attempt is older than 1 h. Under a non-blocking file lock: record the attempt time, `git clone --depth 1` into a
    scratch folder (30 s limit), build the bundle into a temp file beside the real one, replace it atomically (only
    when the revision differs), delete the scratch.
-   **Shared data directory (v2 round 1).** The `conventions/` folder and its files take their permissions from the
+   **Shared data directory (v2 round 1).** The `conventions/` folders and their files take their permissions from the
    data directory, explicitly, whatever the process umask: when the data directory is group-writable (the shared
    set-up on AI1/AI2), the folder is created setgid `2775` with the data directory's group and the files (bundle,
    state, lock, temp) `0664`, so every user of the group can refresh, replace and delete; otherwise `0755` / `0644`.
@@ -98,18 +102,21 @@ file for reviewers that can read files, the text for those that cannot.**
    both a second user's read and a second user's refresh.
    A failure keeps the old file and says its age. Windows and WSL keep separate copies (separate data dirs), each
    giving a path its own agents can read. Always the latest main; the commit id is shown, never checked.
-   **Bound to its source (round 1):** the header and `state.json` record the source the copy came from. A copy is
-   served only when that source equals the current setting; when the setting changes, the 1 h throttle is bypassed
-   and a refresh runs at once; until it succeeds, agents and reviewers get "the selected source has no usable copy
-   yet" — never the old source's rules under the new name. `off` deletes the copy.
-   (Round 2) A setting change deletes the old `CONVENTIONS.md` at once, under the refresh lock, so a reader that
-   only checks for the file never reads the old source. A refresh re-reads the setting under the lock just before
-   it publishes and discards its result if the setting changed meanwhile (including `off`), so an in-flight clone
-   can never bring back an obsolete copy.
+   **Bound to its source (round 1; v2 round 2 makes it structural).** Every reader — the tool, the flag, a round —
+   computes the folder from the CURRENT setting at the moment it reads, so it can only ever reach the current
+   source's copy; another source's folder is never served, whatever lock a refresh holds. `off` serves nothing and
+   deletes nothing (on a shared data directory one user's `off` or private source must not remove anyone else's
+   copy). When the setting changes, the 1 h throttle is bypassed and a refresh of the new source runs at once; until
+   it succeeds, agents and reviewers get "the selected source has no usable copy yet". A refresh publishes into the
+   folder of the source it started with, so an in-flight clone of an old source never lands in the new source's
+   folder. Folders of sources not read for 30 days are deleted by the start-up refresh (each under its own lock).
+   (This replaces v1 round 2's "delete the old copy at once under the lock", which a refresh already holding the
+   lock could delay — v2 round 2.)
    **Local folder source (round 1):** no git needed. The bundle is built straight from the folder's `*.md` files
    (same exclusions, plus every dot-directory such as `.git` and every `node_modules/` — v2 round 1; when the folder
-   is a git working tree, its tracked `*.md` files are listed with `git ls-files` instead, as in URL mode), re-checked on each read (file list and mtimes, no 1 h throttle) and republished only when the
-   revision changes; the header says `local folder` instead of a commit.
+   is a git working tree, its tracked `*.md` files are listed with `git ls-files` instead, as in URL mode), re-checked
+   on each read (file list and mtimes, no 1 h throttle) and republished only when the revision changes; `state.json`
+   says `local folder` instead of a commit.
    **First review on a fresh install (round 1):** a review round that finds no usable copy runs one refresh in the
    round (same 30 s limit). If that fails, the round's rules section says "shared conventions not available:
    <reason>", the Conventions role still runs on the repository's own rules when it has any, and the verdict
@@ -242,7 +249,7 @@ PR B — deliver the conventions and the new snippet:
 - Reviewers: `src_mcp/runners/Context/RuleFiles.cs` / `RuleBundle` (shared part, `HasRules`),
   `src_mcp/src/Server/Rounds/RulesText.cs` (pointer or inline form, labels), prompt composition in
   `RosterBuilder.cs` (form chosen per runtime; inline in the base prompt and in `repairBase`; counted by the
-  cap), `ClaudeRuntime.cs` / `AntigravityRuntime.cs` (one more `--add-dir` for the `conventions/` folder), the
+  cap), `ClaudeRuntime.cs` / `AntigravityRuntime.cs` (one more `--add-dir` for the round's snapshot folder), the
   round record and reply (revision, "changed since round N"), `src_mcp/src/prompts/conventions.md`,
   `shared/builtin-roles.json` (+ regenerated `builtinRoles.generated.ts`).
 - Snippet (section 5): `shared/gate-rules/` reduced to one file, `src_vs_code/scripts/prepare-gate.mjs` to one
@@ -322,22 +329,29 @@ update possible.
 
 - **Home: the repository's `AGENTS.md`.** Codex reads it natively; `CLAUDE.md` imports it with the line
   `@AGENTS.md`. The copy command says so: "paste into AGENTS.md; CLAUDE.md needs `@AGENTS.md`". The status check
-  already reads `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and the other locations (first one with the marker wins, so an
-  old paste in `CLAUDE.md` still reads as older). When the block is in `AGENTS.md` and `CLAUDE.md` neither imports
+  already reads `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and the other locations. **v2 round 2:** it no longer stops
+  at the first file with the marker: it judges EVERY location that holds a block and reports the worst status
+  (`older` over `ahead` over `current`), naming each file that is behind — so a second copy (for example a
+  `GEMINI.md` for agy) can never sit stale behind a current `AGENTS.md`. When the block is in `AGENTS.md` and `CLAUDE.md` neither imports
   it nor holds a block, the status adds one sentence: "Claude Code reads CLAUDE.md — add `@AGENTS.md` to it."
 - **agy:** M6 (section 6) measures, during implementation, whether agy reads a repository's `AGENTS.md`; if it
   reads only `GEMINI.md`, the copy command also says "agy reads GEMINI.md: put the same block there", and the
-  update action, which already finds blocks in `GEMINI.md`, keeps that copy current too.
-- **One update action.** When the status is `older` and the found block has both markers (`<!-- coai-snippet vN -->`
-  … `<!-- /coai-snippet -->`, so v21 and later), the panel offers "Update the snippet": it replaces exactly that
-  span in that file with the current text through a VS Code `WorkspaceEdit` (undoable, left unsaved for the person
-  to look at and save). Nothing outside the span is touched. A paste without the closing marker (every paste
+  update action keeps that copy current too (it updates every block, below). If agy reads neither file (v2 round 2),
+  no agy path is invented: the copy text and the release note say "agy: no repository instruction file reaches it
+  (measured <date>); agy is not covered", the `shared/install-clients.json` agy notes record the measurement, and
+  an issue is opened in coai for the owner to decide; the release is not held for it.
+- **One update action.** When any block is `older` and has both markers (`<!-- coai-snippet vN -->`
+  … `<!-- /coai-snippet -->`, so v21 and later), the panel offers "Update the snippet": it replaces exactly the
+  marked span of EVERY outdated two-marker block, in every file that holds one, in one VS Code `WorkspaceEdit`
+  (undoable, left unsaved for the person to look at and save; v2 round 2). Nothing outside the span is touched. A paste without the closing marker (every paste
   before v21) is not edited: the sentence says "replace the whole old coai block with the copied one" and the
   command copies it, as today. Because Codex, Claude (through the import) and any other reader share the one file,
   one update reaches all of them (agy per M6).
-  **Source changed (v2 round 1).** A `current` block whose filled-in source differs from what the copy command would
-  fill in now (the setting changed, or the person declined to commit a URL) gets one sentence — "the snippet names
-  another conventions source" — and the same update action. The version stays; only the fill-in differs.
+  **Source changed (v2 round 1).** A `current` block that names a URL other than the one the copy command would
+  fill in now (the setting changed) gets one sentence — "the snippet names another conventions source" — and the
+  same update action. The version stays; only the fill-in differs. (v2 round 2) A block with NO URL matches any
+  non-default source, so declining to commit a private URL never raises this sentence; and the update action asks
+  the same consent question as the copy command before it writes any non-default URL into a file.
 
 ### Version machinery
 
@@ -363,7 +377,8 @@ not retired still reads as `ahead`. The hash guard stays (one hash, over the tem
 3. **Snippet status and update.** `snippetStatus` on today's exact six-half paste gives `older`; on the v21 text
    `current`; on v21 plus an unknown future marker `ahead`. The update of a two-marker block carrying a lower
    number, in a file with text before and after it, replaces only the marked span (the surrounding bytes are
-   identical). Wrong here tells every adopter to keep stale text, or edits text that is not coai's.
+   identical); with a current block in `AGENTS.md` and an older one in `GEMINI.md` the status is `older`, names
+   `GEMINI.md`, and the update changes that block too (v2 round 2). Wrong here tells every adopter to keep stale text, or edits text that is not coai's.
 4. **A secret-bearing source is refused before git runs** (round 2, security): an https URL with any userinfo, an ssh URL with a
    password part (`user:pass@`) or a query string is refused (a bare SSH user name such as `git@` is accepted); no git process starts, and the value appears in no argv, file or log line.
 
@@ -385,15 +400,16 @@ Manual checks (not kept as tests):
   file-capable CLI vendor enabled here: a plan gate round 1, then round 2; the fresh round-2 plan reviewer (empty
   scratch directory) must quote the marker using only the pointer line; `CONVENTIONS.md`'s mtime is the same after
   both rounds.
-- M5 (shared server, AI1/AI2: one `/home/coai` data dir for several Linux users): after a refresh, each user runs
+- M5 (shared server, AI1/AI2: one `/home/coai` data dir for several Linux users): after a refresh, each user with the same source
+  setting runs
   `p=$(coai-mcp --conventions-path) && test -r "$p" && stat -Lc '%d:%i' "$p"`; all print the same device:inode and
   the file is readable by all — again after a refresh that changed the revision (atomic replace under the
   updater's umask). Then a SECOND user (same group) runs a refresh that changes the revision: it succeeds, and the
   first user can still read and refresh. A user outside the group gets the read-only answer with the copy's age.
 - M6 (agy, one turn, during implementation; v2 round 1): a scratch repository whose `AGENTS.md` holds a unique
   marker and no `GEMINI.md`; one signed-in agy turn asked to quote the repository's instructions. Quoted → `AGENTS.md`
-  reaches agy. Not quoted → repeat with the marker in `GEMINI.md`; the result sets the copy text (section 5) and the
-  `shared/install-clients.json` agy notes.
+  reaches agy. Not quoted → repeat with the marker in `GEMINI.md`. Neither → agy is recorded as not covered
+  (section 5). The result sets the copy text and the `shared/install-clients.json` agy notes.
 
 ## 7. Estimate (v2)
 
@@ -408,14 +424,15 @@ Manual checks (not kept as tests):
 | Help text in 5 languages, release notes | 1.5 |
 | Round 1 additions: source safety, source binding, local-folder mode, first-review refresh | 3 |
 | v2 round 1 additions: shared-dir permissions and read-only fallback, per-round snapshot, cap fitting, SSH user names, folder exclusions | 2.5 |
+| v2 round 2 additions: source-keyed cache folders and their pruning, all-blocks status and update, no-URL match, consent in update | 1.5 |
 | Settings field "Conventions git URL" (settings tab, package.json, env mapping row) | 1.5 |
 | 4 Critical tests | 2.5 |
 | M1, M3, M4, M5, M6 manual checks | 2.5 |
 | coai gates (plan, code, tests), CI, fixes | 3.5 |
-| **Total** | **≈ 34.5 h** |
+| **Total** | **≈ 36 h** |
 
 v1 was ≈ 29 h: −2.5 h (no roles/hook/Codex sentence, no global agy measurement), +4.5 h (tool and flag,
-per-runtime reviewer delivery, in-place snippet update, M4/M5), +3.5 h (v2 plan-gate round 1).
+per-runtime reviewer delivery, in-place snippet update, M4/M5), +3.5 h (v2 plan-gate round 1), +1.5 h (v2 plan-gate round 2).
 
 ## Owner answers (2026-12-29)
 - Default source: the owner's public dew_flow_conventions for every install, plus a settings field "conventions git
