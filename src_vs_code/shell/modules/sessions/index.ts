@@ -66,7 +66,6 @@ function confirmedRecord(info: Confirmed): Promise<void> {
     return Promise.resolve();
   }
   open.controller.recordsChanged();
-
   const rowKey = (record: SavedRecord): string => open.controller.rowKeyOf(record.hostEntryId, record.sessionName) ?? `record:${record.hostEntryId}/${record.sessionName}`;
 
   return armAfterRefresh(info, open.controller.items(), rowKey, (key, session, terminal, started) => { open.reconnector.attached(key, session, terminal, started); }, () => window === open);
@@ -430,10 +429,8 @@ async function createWith(open: Window, typed: CreateInput): Promise<void> {
 
 /** The create's input with the id it starts Claude with, when creds knows the named start: the id coai already keeps for this session, or a new one. */
 const withMadeId = (open: Window, typed: CreateInput, named: NamedStart): CreateInput => (named.known ? { ...typed, madeId: keptId(open, typed) ?? randomUUID(), ...greetFor(named) } : typed);
-
 /** `{greet: true}` when the creds MCP declares `greet` (creds-mcp 0.15.0): creds gives a NEW conversation its fixed first message, so Claude Code saves it before anybody types. */
 const greetFor = (named: NamedStart): { readonly greet?: true } => (named.greet ? { greet: true } : {});
-
 /** The Claude session id that coai's record of the same host entry and session already keeps, if any. */
 const keptId = (open: Window, input: CreateInput): string | undefined => open.records.list().find((one) => one.hostEntryId === input.hostEntryId && one.sessionName === input.sessionName)?.claudeSessionId;
 
