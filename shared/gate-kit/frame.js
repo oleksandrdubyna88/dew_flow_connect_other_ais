@@ -31,7 +31,7 @@
   });
 
   function each(root, selector, work) {
-    Array.prototype.slice.call(root.querySelectorAll(selector)).forEach(work);
+    Array.prototype.slice.call(root.querySelectorAll(selector)).forEach(function (element) { work(element); });
   }
 
   // The target is '*' because the page around a sandboxed srcdoc frame is reached by its window object, and the frame cannot
