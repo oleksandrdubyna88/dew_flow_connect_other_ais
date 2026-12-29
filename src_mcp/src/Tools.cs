@@ -4,7 +4,7 @@ using ModelContextProtocol.Server;
 namespace CoaiMcp;
 
 /// <summary>
-/// The twenty tools, wired to <see cref="PanelService"/>. No prefix of their own: the client
+/// The tools, wired to <see cref="PanelService"/>. No prefix of their own: the client
 /// namespaces by its config key, so these surface as <c>mcp__coai__review_plan</c> and so on.
 /// Every answer is a JSON string — trivial schemas, which is what an AOT binary with
 /// reflection-based JSON turned off wants, and what agents read anyway.
@@ -173,6 +173,49 @@ internal static class Tools
                     call with `again: true`: it reopens the code stage for the new commits, and is
                     refused (saying why) when nothing reviewable was committed since the last code
                     round, while that round's findings await `resolve`, or while a person is asked.
+                    """ + WorkItemHelp,
+                ReadOnly = true,
+                Idempotent = false,
+                Destructive = false,
+                OpenWorld = true,
+            });
+
+        yield return McpServerTool.Create(
+            // `planText` and `workItem` carry C# defaults — the `resolve` lesson: without one the SDK publishes an argument as required.
+            async (string repoPath, string branch, string baseRef, string tests, string definitionOfDone, string acceptance,
+                   string? planText = null, string? workItem = null) =>
+                await (await host.CurrentAsync()).ReviewTestsAsync(
+                    repoPath, branch, baseRef, tests, definitionOfDone, acceptance, planText ?? string.Empty, workItem ?? string.Empty),
+            new McpServerToolCreateOptions
+            {
+                Name = "review_tests",
+                Title = "The tests gate: are the Critical tests critical and enough, and do the done-conditions and acceptance checks hold",
+                Description = """
+                    The tests gate — run it AFTER writing the tests, before the pull request. REFUSES until the code stage
+                    advanced (a code round resolved in this branch's session); it is the same session, after review_code.
+                    The goal is the FEWEST tests that still guarantee quality.
+
+                    `tests` — the test inventory of THIS change, a JSON array (it may be []) of
+                    {"name", "suite": "critical" | "additional", "file"?}: the tests the change adds or changes, and any existing
+                    test you claim as its coverage. Critical = a realistic failure with a serious or likely consequence that should
+                    block a pull request; Additional = on demand. You tell the suite per test; nothing is guessed.
+                    `definitionOfDone` — the conditions that must be true when the work is done (at least 200 characters).
+                    `acceptance` — a JSON array (it may be []) of {"check", "by": "claude" | "person", "why"?}. Claude does every
+                    check it can; a person gets only what an AI cannot do (open the program and look at it, a real device, a real
+                    sign-in), and a person's check says so in `why`.
+                    `planText` — the scope; the plan stage's text is reused when you send none. `baseRef` — as for review_code.
+
+                    The COUNT RULE is checked by the server, not by a model: Additional never outnumber Critical, and with 6 or
+                    more Critical, Additional are at most half of them. A breach — like any malformed input — is REFUSED before any
+                    reviewer runs and spends no round: fix the inventory and the test files, then call again.
+
+                    One reviewer per vendor that reviews code reads the scope, the rules, your inventory, definition of done and
+                    acceptance checks (as your claims, to be reconciled with the tests), and the change, and answers findings: an
+                    inventory that does not match the tests, a Critical test that is not really critical, a missing Critical test,
+                    redundant tests, a test at too high a level, a definition of done that is not enough or not covered, a person's
+                    check Claude could do, a missing acceptance check. Commits after the last code round are named as not
+                    code-reviewed. Same reply shape and the same `resolve` duty as the other gates; a `revise` means fix the
+                    accepted ones and call again. After the tests stage, review_code with again: true reopens the code stage.
                     """ + WorkItemHelp,
                 ReadOnly = true,
                 Idempotent = false,

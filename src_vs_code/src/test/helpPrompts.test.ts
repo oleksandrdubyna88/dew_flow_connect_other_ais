@@ -69,6 +69,8 @@ test('each role leads with its universal prompt', () => {
     'document-summary': 1,
     // The feature stage's one role asks one question (S2.1 of the feature-review plan).
     'feature-review': 1,
+    // The tests stage's one role asks one question too (issue #1136).
+    'tests-review': 1,
   }, 'a role leads with its universal prompt, and its lenses follow');
 });
 

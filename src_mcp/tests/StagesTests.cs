@@ -151,7 +151,9 @@ public sealed class StagesTests
         Stages.Of(Stage.PlanReview).CompletedSentence.Should().Be(
             "The plan stage is complete. Implement the plan on the branch, then call review_code.");
         Stages.Of(Stage.CodeReview).CompletedSentence.Should().Be(
-            "The code stage is complete. This session is done.");
+            "The code stage is complete. Once the tests are written, call review_tests; otherwise this session is done.");
+        Stages.Of(Stage.TestsReview).CompletedSentence.Should().Be(
+            "The tests stage is complete. This session is done.");
     }
 
     /// <summary>The document stage's sentence names the document stage — §9.2's fix, pinned.</summary>

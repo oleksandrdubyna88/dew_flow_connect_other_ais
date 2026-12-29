@@ -1,4 +1,4 @@
-import { FEATURE_CODE, FEATURE_DOCUMENT, PLAN_CODE, PLAN_DOCUMENT, RESULT_CODE, RESULT_DOCUMENT, bucketOf, composed, type RoleRow } from './roles';
+import { FEATURE_CODE, FEATURE_DOCUMENT, PLAN_CODE, PLAN_DOCUMENT, RESULT_CODE, RESULT_DOCUMENT, TESTS_CODE, TESTS_DOCUMENT, bucketOf, composed, type RoleRow } from './roles';
 import type { Tombstone } from './roleDeletion';
 import { roleBlock, roleBlockOptions, stageIsFull, strandedHtml, tooOldFor, unknownServerNote, type RoleBlockOptions } from './rolesBlocks';
 
@@ -35,7 +35,7 @@ function blocksOf(all: readonly RoleRow[], buckets: readonly string[], texts: Re
   return all.filter((role) => buckets.includes(bucketOf(role))).map((role) => roleBlock(role, texts, options));
 }
 
-/** The four stages, in the tab's order, with the tab's own notes. */
+/** The five stages, in the tab's order, with the tab's own notes. */
 function stages(all: readonly RoleRow[], texts: Readonly<Record<string, string>>, options: RoleBlockOptions): readonly string[] {
   const full = stageIsFull(all) ? '<p class="hint">Five roles are already active in the code stage, so a new one cannot be switched on until one of them is switched off.</p>' : '';
 
@@ -46,6 +46,8 @@ function stages(all: readonly RoleRow[], texts: Readonly<Record<string, string>>
     stageGroup('Document stage', 'Roles that read a document rather than a diff — what <code>review_document</code> runs.', blocksOf(all, [RESULT_DOCUMENT], texts, options)),
     stageGroup('Feature stage', 'Roles that read a whole feature once every epic has landed — what <code>review_feature</code> runs.',
       blocksOf(all, [FEATURE_CODE, FEATURE_DOCUMENT], texts, options)),
+    stageGroup('Tests stage', 'Roles that read the tests a change adds, after its code stage — what <code>review_tests</code> runs.',
+      blocksOf(all, [TESTS_CODE, TESTS_DOCUMENT], texts, options)),
   ];
 }
 

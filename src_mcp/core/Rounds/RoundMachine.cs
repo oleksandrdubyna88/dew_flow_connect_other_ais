@@ -172,7 +172,44 @@ public static class RoundMachine
             "no plan round has reached 'proceed' in this session — the plan gate comes first (review_plan)"),
         { AwaitingResolve: true } => new Transition.Refused(Unresolved),
         { Stage: Stage.Done } => new Transition.Refused(CodeDone),
+        { Stage: Stage.TestsReview } => new Transition.Refused(TestsStageOpen),
         _ => new Transition.Moved(s),
+    };
+
+    /// <summary>A code round asked while the branch's tests stage is open — both doors named.</summary>
+    internal const string TestsStageOpen =
+        "this branch's tests stage is open — run review_tests again to finish it, or commit the code change and call " +
+        "review_code with again: true, which reopens the code stage; the finished rounds stay on the record";
+
+    /// <summary>The tests gate asked before the code stage advanced (issue #1136).</summary>
+    internal const string CodeStageFirst =
+        "the code stage has not advanced in this session — the tests gate reads the code it tests, so call review_code " +
+        "first, resolve its round, then call review_tests";
+
+    /// <summary>
+    /// The tests gate (issue #1136): after the code stage, in the branch's own session.
+    /// </summary>
+    /// <remarks>
+    /// <para>From <see cref="Stage.Done"/> it begins a FRESH tests stage — a round count of zero — so a branch can be
+    /// asked about its tests again after any finished stage; while the tests stage is open (a <c>revise</c>) it is the
+    /// next round of it. <see cref="Stage.Done"/> in a branch session can only be reached through a resolved code
+    /// round, which itself refuses without a proceeded plan, so the plan check here only names the earlier gate.</para>
+    /// </remarks>
+    public static Transition BeginTestsRound(SessionState s) => s switch
+    {
+        { IsDocumentSession: true } => new Transition.Refused(ThisIsADocumentSession),
+        { IsFeatureSession: true } => new Transition.Refused(ThisIsAFeatureSession),
+        { PlanProceeded: false } => new Transition.Refused(
+            "no plan round has reached 'proceed' in this session — the plan gate comes first (review_plan), then review_code"),
+        { AwaitingResolve: true } => new Transition.Refused(Unresolved),
+        { Stage: Stage.Done } => new Transition.Moved(s with
+        {
+            Stage = Stage.TestsReview,
+            RoundsRunThisStage = 0,
+            AdvanceOnResolve = false,
+        }),
+        { Stage: Stage.TestsReview } => new Transition.Moved(s),
+        _ => new Transition.Refused(CodeStageFirst),
     };
 
     /// <summary>
@@ -204,7 +241,8 @@ public static class RoundMachine
     /// </remarks>
     public static Transition BeginCodeRoundAgain(SessionState s) => s switch
     {
-        { Stage: Stage.Done, IsDocumentSession: false, AwaitingResolve: false, PlanProceeded: true } =>
+        // An open tests stage is reopened for code too: the code it read is what changed.
+        { Stage: Stage.Done or Stage.TestsReview, IsDocumentSession: false, AwaitingResolve: false, PlanProceeded: true } =>
             new Transition.Moved(s with
             {
                 Stage = Stage.CodeReview,

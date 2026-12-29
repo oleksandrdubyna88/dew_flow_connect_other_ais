@@ -5,6 +5,7 @@
   ],
   "facets": [
     { "id": "gates", "title": "Gates" },
+    { "id": "tests", "title": "Tests" },
     { "id": "review", "title": "Review lenses" },
     { "id": "documents", "title": "Documents" },
     { "id": "cons", "title": "Cons" },
@@ -19,6 +20,7 @@
     "security-reliability": "gates",
     "uxdx-performance": "gates",
     "feature-review": "gates",
+    "tests-review": "tests",
     "plan-assumptions": "review",
     "plan-human-path": "review",
     "plan-data-loss": "review",
@@ -66,6 +68,7 @@
     "tool:review_code": "gates",
     "tool:review_document": "documents",
     "tool:review_feature": "gates",
+    "tool:review_tests": "tests",
     "tool:resolve": "gates",
     "tool:status": "gates",
     "tool:ask_human": "consask",

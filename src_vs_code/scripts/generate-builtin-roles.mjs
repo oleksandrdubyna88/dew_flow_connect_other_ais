@@ -44,7 +44,7 @@ const out = flag('out', defaultOut);
  * `feature` arrived with S2.1 of the feature-review plan, and `prompts.ts` maps it before this list
  * admits it.
  */
-const STAGES = ['plan', 'result', 'feature'];
+const STAGES = ['plan', 'result', 'feature', 'tests'];
 
 // A missing seed is the one failure a fresh or half-deleted checkout actually produces, and
 // readFileSync's ENOENT stack trace says the path without saying what it was for.

@@ -935,8 +935,12 @@ public sealed class PanelService
 
     private static readonly CodeRound NoCodeRound = new(0, string.Empty);
 
+    /// <summary>
+    /// The code round `again` is measured from: the last one, once the code stage finished — at `Done`, or with the tests
+    /// stage open after it (issue #1136), which `again` reopens from as well.
+    /// </summary>
     private static CodeRound SinceWhenFinished(PersistedSession session) =>
-        session.State.Stage == Stage.Done ? LastCodeRound(session) : NoCodeRound;
+        session.State.Stage is Stage.Done or Stage.TestsReview ? LastCodeRound(session) : NoCodeRound;
 
     private static CodeRound LastCodeRound(PersistedSession session) =>
         session.Rounds.LastOrDefault(r => r.Stage == nameof(Stage.CodeReview)) is { } last
@@ -964,6 +968,90 @@ public sealed class PanelService
         var change = await _context.ReviewableAsync(repoPath, since.Sha, sha, ct: ct);
         return change.IsEmpty ? NothingToReview.NothingSince(since.Number, change.ChangedButExcluded) : string.Empty;
     }
+
+    /// <summary>
+    /// The tests gate (issue #1136): after the code stage, over the same change, with the caller's test inventory, definition
+    /// of done and acceptance checks — the inputs, the count rule included, refused before the claim and any reviewer.
+    /// </summary>
+    public async Task<string> ReviewTestsAsync(
+        string repoPath, string branch, string baseRef, string tests, string definitionOfDone, string acceptance,
+        string planText, string workItem, CancellationToken ct = default)
+    {
+        var (item, itemRefusal) = WorkItems.Check(workItem);
+        if (itemRefusal.Length > 0)
+        {
+            return Error(itemRefusal);
+        }
+
+        if (_settings.Rounds.EnabledRolesOf(Stage.TestsReview).Count == 0)
+        {
+            _log.Warning("review_tests refused: the tests role is switched off");
+            return Error(NoRolesRefusal(Stage.TestsReview));
+        }
+
+        var (parsed, refusal) = Core.TestsGate.TestsInputs.Parse(tests, definitionOfDone, acceptance);
+        if (parsed is not { } inputs)
+        {
+            _log.Warning("review_tests refused before any reviewer: {Refusal}", refusal);
+            return Error(refusal);
+        }
+
+        var scope = Scope(repoPath, branch, planText);
+
+        return await _engine.RunStageAsync(repoPath, branch, scope, new StageRun(
+            RoundMachine.BeginTestsRound, NeedsWorktree: true, Stage: Stage.TestsReview, ReadsCheckout: true,
+            async (session, workingDir, sha, roundToken) =>
+            {
+                var collected = await _context.CollectAsync(repoPath, baseRef, sha, ct: roundToken);
+                var shaped = DiffShaper.Shape(collected.Files);
+                var rules = RuleFiles.Collect(workingDir, RuleOrder.ForBranch(branch));
+                var afterCode = AfterTheCodeRound(LastCodeRound(session), sha);
+                var context =
+                    $"## The plan this change implements\n\n{scope}\n\n"
+                    + RulesText.Section(rules)
+                    + inputs.Section()
+                    + (afterCode.Length > 0 ? $"## Not code-reviewed\n\n{afterCode.TrimStart(';', ' ')}\n\n" : string.Empty)
+                    + $"## The change ({branch} over {baseRef}, at {sha}; compared against {collected.ComparedAgainst})\n\n"
+                    + shaped.Text;
+                _log.Information(
+                    "context for tests review: {Critical} critical, {Additional} additional, {Checks} acceptance check(s); diff {DiffBytes} bytes",
+                    inputs.Critical, inputs.Additional, inputs.Acceptance.Count, System.Text.Encoding.UTF8.GetByteCount(shaped.Text));
+                var round = session.State.RoundsRunThisStage + 1;
+                var tiers = await _roster.CodexTiersAsync(_launcher, workingDir, roundToken);
+                var built = WithNothingSkippedByRule(
+                    _roster.BuildWork(_settings.Rounds.RolesForRound(Stage.TestsReview, round), workingDir, context, round,
+                        stage: Stage.TestsReview, readsCheckout: true,
+                        seed: StableSeed(session.State.SessionId, round),
+                        codexTiers: tiers,
+                        scratch: await _roster.ScratchAsync(_launcher, Stage.TestsReview, workingDir, readsCheckout: true, roundToken)));
+
+                return built with
+                {
+                    BaseRef = collected.ComparedAgainst,
+                    Unreviewed = NothingToReview.UnreviewedTail(await _context.UncommittedAsync(repoPath, sha, roundToken)) + afterCode,
+                };
+            })
+        {
+            WorkItem = item,
+            // Every enabled tests role runs one after another per vendor, so the round's deadline is sized for all of them, as
+            // the feature stage sizes its own.
+            RolesPerVendor = Math.Max(1, _settings.Rounds.EnabledRolesOf(Stage.TestsReview).Count),
+            RefuseBeforeBuilding = async (_, sha) => await NothingOver(repoPath, branch, baseRef, sha, ct),
+        },
+            ct);
+    }
+
+    /// <summary>
+    /// The commits a tests round reads that no code round read — said on the reviewer line and to the reviewers, never
+    /// refused: a production change made while fixing tests is named rather than passed in silence (issue #1136).
+    /// </summary>
+    private static string AfterTheCodeRound(CodeRound code, string sha) =>
+        code.Sha.Length == 0 || code.Sha.Equals(sha, StringComparison.OrdinalIgnoreCase)
+            ? string.Empty
+            : $"; commits {Short(code.Sha)}..{Short(sha)} came after the last code round and were NOT code-reviewed — "
+              + "if they change production code, call review_code with again: true";
+
+    private static string Short(string sha) => sha.Length > 12 ? sha[..12] : sha;
 
     /// <summary>Why the branch has nothing to review over its base, or an empty sentence (S1).</summary>
     private async Task<string> NothingOver(string repoPath, string branch, string baseRef, string sha, CancellationToken ct)
