@@ -104,6 +104,8 @@ const codeOf = (terminal: TerminalLike): number => terminal.exitStatus?.code ?? 
 export class SessionsReconnector {
   private readonly machines = new Map<string, Tracked>();
   private readonly subscription: Subscription;
+  /** The sessions (row keys) whose tmux session the person is ending: a close of their terminal meanwhile is the person's, so it starts no try and says nothing. */
+  private readonly endingKeys = new Set<string>();
 
   public constructor(private readonly deps: ReconnectDeps) {
     this.subscription = deps.window.onDidCloseTerminal((terminal) => { this.closed(terminal); });
@@ -126,6 +128,16 @@ export class SessionsReconnector {
     tracked.started = started;
     tracked.handAttaches += 1;
     tracked.machine.openedByPerson();
+  }
+
+  /**
+   * The person is ending the tmux session of the row `key` (End, or Remove): until the returned function is called, a close of its terminal is read as the person's (no reconnect, no "ended" message). A
+   * session that is still there afterwards (the end was declined or failed) is tracked as before.
+   */
+  public ending(key: string): () => void {
+    this.endingKeys.add(key);
+
+    return () => { this.endingKeys.delete(key); };
   }
 
   /** The tree was read again: a session that is no longer saved stops its tries; one that is saved under another row key (a creds entry came or went, the record stayed) is followed to that row. */
@@ -237,7 +249,7 @@ export class SessionsReconnector {
   private kindOf(key: string, tracked: Tracked, terminal: TerminalLike): CloseKind {
     const status = terminal.exitStatus;
 
-    return classifyClose({ code: status?.code, byPerson: status?.reason === EXIT_REASON_USER, removed: !this.isSaved(key, tracked) });
+    return classifyClose({ code: status?.code, byPerson: status?.reason === EXIT_REASON_USER || this.endingKeys.has(key), removed: !this.isSaved(key, tracked) });
   }
 
   /** A close of a terminal, as the window's own event gives it; also what the confirmation of a record hands over when the close came before the session was armed. */

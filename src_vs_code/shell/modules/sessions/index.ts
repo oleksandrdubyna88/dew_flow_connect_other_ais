@@ -5,15 +5,19 @@
 // window's one creds MCP client and one controller on first use; opening the view is one `creds_folders` call and one `creds_list` call and no ssh connection.
 // The client's child (the creds MCP and its tree) ends in `deactivate`. This bundle holds no once-per-host state (`forbidInputs` of its bundle).
 import { mark } from '../../measure';
+import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import * as vscode from 'vscode';
 import { CredsMcpClient } from '../../../src/credsMcpClient';
 import { realClock } from '../../../src/credsMcpSession';
 import { factsWithRoad, findCredsRoad, hostRoadPorts, type RoadAnswer } from '../../../src/credsRoad';
+import { NAMED_START_FIELDS, UPDATE_CREDS_NAMED_SENTENCE } from '../../../src/credsSessionContract';
 import { SPIKE_FACTS } from '../../../src/credsSpikeFacts';
 import { notify, notifyAndAsk, notifyThen } from '../../../src/notify';
 import { hostPicks, hostsForNew, nameBoxProblem, resumeBoxProblem } from '../../../src/sessionAsk';
-import { attachSession, createSession, noTargetSentence, reconnectAttach, removeSession, resumeSession, rowIdOf, type CommandResult, type CreateInput, type PendingSaves } from '../../../src/sessionCommands';
+import { attachSession, createSession, noTargetSentence, reconnectAttach, removeAfterEnd, removeSession, resumeSession, rowIdOf, type CommandResult, type CreateInput, type PendingSaves, type SessionTarget } from '../../../src/sessionCommands';
+import { endSession, endThenRemove, isGone, type EndResult } from '../../../src/sessionEnd';
+import { batchSummary, LANE_BUSY_SENTENCE, laneKeyOf, resumeAllPlan, runBatch, SessionsLane, type BatchItem, type BatchOutcome } from '../../../src/sessionsLane';
 import { armAfterRefresh, ProvisionalRecords, type Confirmed } from '../../../src/sessionRecordConfirm';
 import { keepRecordsInSync, SavedRecords, type SavedRecord } from '../../../src/sessionRecords';
 import { SessionsController, type HostChoice } from '../../../src/sessionsController';
@@ -37,6 +41,8 @@ interface Window {
   readonly provisional: ProvisionalRecords;
   /** What is done with an "opened" that creds answers after coai stopped waiting (re-review finding 5). */
   readonly late: LateOpens;
+  /** The one lane of the person's session calls: one at a time, one per session (issue #1141). */
+  readonly lane: SessionsLane;
   readonly subscriptions: readonly vscode.Disposable[];
 }
 
@@ -179,7 +185,7 @@ function windowOf(context: vscode.ExtensionContext): Window {
       records,
       reconnector,
       provisional,
-      late,
+      late, lane: new SessionsLane(realClock),
       subscriptions: [
         { dispose: client.onWaiting(() => { fire(); }) },
         { dispose: client.onLate((answer) => { late.answer(answer); }) },
@@ -208,7 +214,7 @@ function treeItem(row: ViewItem): vscode.TreeItem {
   item.tooltip = row.tooltip;
   item.contextValue = row.contextValue;
   if (row.icon !== '') {
-    item.iconPath = new vscode.ThemeIcon(row.icon);
+    item.iconPath = new vscode.ThemeIcon(row.icon, row.iconColor === undefined ? undefined : new vscode.ThemeColor(row.iconColor));
   }
 
   return item;
@@ -280,12 +286,31 @@ async function createCommand(open: Window): Promise<void> {
  * A new session: the create is expected until it ends in time (a late answer is then reconciled, `sessionsLate.ts`); a terminal that opened starts a PROVISIONAL record, which is written when the terminal
  * has proved itself (`sessionRecordConfirm.ts`). The notice is the sentence of the command.
  */
-async function createWith(open: Window, input: CreateInput): Promise<void> {
-  const result = await open.late.expecting(input, () => createSession(open.client, input)) ?? { sentence: createBusySentence(input.sessionName), changed: false };
+async function createWith(open: Window, typed: CreateInput): Promise<void> {
+  const named = await namedOf(open);
+  // The id is made BEFORE the call (only when creds knows the named start): the arguments of the call are the identity of a late answer.
+  const input = named ? { ...typed, madeId: randomUUID() } : typed;
+  const run = (): Promise<CommandResult> => open.late.expecting(input, () => createSession(open.client, input)).then((done) => done ?? { sentence: createBusySentence(input.sessionName), changed: false });
+  const result = await inLane(open, { hostEntryId: input.hostEntryId, name: input.sessionName, id: '' }, run);
   if (result.pending !== undefined && result.terminal !== undefined) {
     open.provisional.start(result.pending, result.terminal);
   }
-  report(result, open);
+  report(withNamedNote(result, named), open);
+}
+
+/** Whether this creds knows the named start (`name`, `sessionId`, `resumeIfSaved` of creds-mcp 0.14.0), read from its `tools/list` before any session call. */
+async function namedOf(open: Window): Promise<boolean> {
+  const fields = await open.client.startFields();
+
+  return NAMED_START_FIELDS.every((field) => fields.has(field));
+}
+
+/** An opened create or resume on a creds older than the named start says, in one sentence, what updating creds would add. */
+const withNamedNote = (result: CommandResult, named: boolean): CommandResult => (result.opened === true && !named ? { ...result, sentence: `${result.sentence} ${UPDATE_CREDS_NAMED_SENTENCE}` } : result);
+
+/** Runs a person's call of a session in the lane: after the calls before it, and never beside another of the same session (that press is answered at once and sends nothing). */
+function inLane<T extends CommandResult>(open: Window, session: { readonly hostEntryId: string; readonly name: string; readonly id: string }, call: () => Promise<T>): Promise<T | CommandResult> {
+  return open.lane.run(laneKeyOf(session), call) ?? Promise.resolve({ sentence: LANE_BUSY_SENTENCE(session.name), changed: false });
 }
 
 /** The session of the row that a node's button was pressed on. */
@@ -301,14 +326,21 @@ const sessionOf = (open: Window, row: unknown): ReturnType<SessionsController['s
  */
 const readNoId = (): Promise<string | undefined> => Promise.resolve(undefined);
 
-/** Runs the node's command for the session: a PERSON's attach makes the tmux session when the host has none (the reconnect never does). */
-function runNode(open: Window, id: string, session: SessionLeaf): Promise<CommandResult> {
+/** The target of a session row with what the start needs to know: whether this creds knows the named start. */
+const namedTarget = (open: Window, session: SessionLeaf, named: boolean): SessionTarget | undefined => {
   const target = open.controller.targetOf(session.id);
+
+  return target === undefined ? undefined : { ...target, named };
+};
+
+/** Runs the node's command for the session: a PERSON's attach makes the tmux session when the host has none (the reconnect never does). */
+function runNode(open: Window, id: string, session: SessionLeaf, named: boolean): Promise<CommandResult> {
+  const target = namedTarget(open, session, named);
   if (session.hostMissing) {
     return Promise.resolve({ sentence: noTargetSentence(session), changed: false });
   }
   if (id !== 'coai.attachSession') {
-    return resumeSession(open.client, { target, readId: readNoId });
+    return resumeSession(open.client, { target, readId: readNoId, newId: randomUUID }).then((result) => withNamedNote(result, named));
   }
 
   return target === undefined ? Promise.resolve({ sentence: noTargetSentence(session), changed: false }) : attachSession(open.client, target, 'create-or-attach');
@@ -327,7 +359,8 @@ async function nodeCommand(open: Window, id: string, row: unknown): Promise<void
 /** Runs the node's command and ends it. The row key of the session may change during the wait (a consent dialog): the row is asked again when the command has ended. */
 async function runAndFinish(open: Window, id: string, session: SessionLeaf): Promise<void> {
   const follow = open.controller.followRow(session.id);
-  const result = await runNode(open, id, session);
+  const named = await namedOf(open);
+  const result = await inLane(open, session, () => runNode(open, id, session, named));
   finishNode(open, session, result, window === open ? follow() : undefined);
 }
 
@@ -336,11 +369,16 @@ const openedTerminal = (result: CommandResult): string | undefined => (result.op
 
 /** A node's command ended: a terminal that opened is tracked by the reconnect under the row `key` that shows the session now (none when it was removed, or the window ended: nothing is tracked; none while the terminal is a new session's that is still being confirmed: the confirmation arms it), and the person is told. */
 function finishNode(open: Window, session: SessionLeaf, result: CommandResult, key: string | undefined): void {
+  afterNode(open, session, result, key);
+  report(result, open);
+}
+
+/** What follows a node's command without a notice (also each session of "resume all"): the opened terminal is tracked by the reconnect, and a learned id is kept. */
+function afterNode(open: Window, session: SessionLeaf, result: CommandResult, key: string | undefined): void {
   const terminal = openedTerminal(result);
   if (terminal !== undefined && key !== undefined && !open.provisional.proving(session.hostEntryId, session.name, terminal)) {
     open.reconnector.attached(key, session.name, terminal, result.started === true);
   }
-  report(result, open);
   void keepLearned(open, session, result);
 }
 
@@ -367,7 +405,17 @@ const pendingSavesOf = (open: Window): PendingSaves => ({
   },
 });
 
-/** Remove: a coai record is removed after the person confirms; a creds entry is never deleted from here, and the sentence says so. */
+/** The label of the button that removes the record without ending the tmux session. */
+const REMOVE_ONLY_BUTTON = 'Remove from coai only';
+
+/** The label of the button of the end of a tmux session. */
+const END_BUTTON = 'End the tmux session';
+
+/**
+ * Remove (issue #1141, item 5). A row saved only in creds: unchanged, coai never deletes a creds entry. A row whose host entry is not here: its tmux session cannot be reached, so the one question offers
+ * "Remove from coai only". Any other row: ONE question, then the tmux session is ended through creds, and the record is removed only when the session ended or was not there; otherwise the row stays and
+ * the notice offers "Remove from coai only" (owner decision 2026-12-29: nothing is left running unnoticed).
+ */
 async function removeCommand(open: Window, row: unknown): Promise<void> {
   const session = sessionOf(open, row);
   if (session === undefined) {
@@ -375,10 +423,138 @@ async function removeCommand(open: Window, row: unknown): Promise<void> {
 
     return;
   }
-  const sure = session.source === 'creds' ? REMOVE_BUTTON : await notifyAndAsk({ as: 'warning', class: 'confirmation', source: 'sessions', code: 'sessions-remove-confirm', modal: true, title: `Remove “${session.name}” from coai's list?`, detail: 'The tmux session on the host and the creds entries are not touched.', actions: [REMOVE_BUTTON] });
-  if (sure === REMOVE_BUTTON) {
+  if (session.source === 'creds') {
     report(await removeSession(open.records, session, pendingSavesOf(open)), open);
+
+    return;
   }
+  const target = open.controller.targetOf(session.id);
+  await (target === undefined ? removeOnlyAsked(open, session) : removeAndEnd(open, session, target));
+}
+
+/** Removes the record and leaves the tmux session as it is. */
+async function removeOnly(open: Window, session: SessionLeaf): Promise<void> {
+  report(await removeSession(open.records, session, pendingSavesOf(open)), open);
+}
+
+/** A row whose host entry is not on this machine: the record can go, the tmux session cannot be reached from here. */
+async function removeOnlyAsked(open: Window, session: SessionLeaf): Promise<void> {
+  const sure = await notifyAndAsk({ as: 'warning', class: 'confirmation', source: 'sessions', code: 'sessions-remove-confirm', modal: true, title: `Remove “${session.name}” from coai's list?`, detail: 'Its host entry is not on this machine, so its tmux session cannot be reached from here and is not ended. The creds entries are not touched.', actions: [REMOVE_ONLY_BUTTON] });
+  if (sure === REMOVE_ONLY_BUTTON) {
+    await removeOnly(open, session);
+  }
+}
+
+async function removeAndEnd(open: Window, session: SessionLeaf, target: SessionTarget): Promise<void> {
+  const sure = await notifyAndAsk({ as: 'warning', class: 'confirmation', source: 'sessions', code: 'sessions-remove-confirm', modal: true, title: `Remove “${session.name}” and end its tmux session?`, detail: `The tmux session on ${session.vm} is ended first: every program in it stops (Claude Code included) and unsaved work is lost. Then coai's record is removed. The creds entries are not touched.`, actions: [REMOVE_BUTTON] });
+  if (sure !== REMOVE_BUTTON) {
+    return;
+  }
+  const result = await endThenRemove(() => endQuietly(open, session, target), () => removeAfterEnd(open.records, session, pendingSavesOf(open)));
+  if (result.kept === true) {
+    void notifyThen({ as: 'warning', class: 'failure', source: 'sessions', code: 'sessions-remove-kept', title: 'The session was not removed:', shown: result.sentence, action: REMOVE_ONLY_BUTTON }, (button) => {
+      if (button === REMOVE_ONLY_BUTTON && window === open) {
+        void removeOnly(open, session);
+      }
+    });
+
+    return;
+  }
+  report(result, open);
+}
+
+/** Ends the tmux session in the lane; while the call runs, a close of its terminal is the person's (no reconnect, no "ended" notice). */
+async function endQuietly(open: Window, session: SessionLeaf, target: SessionTarget): Promise<EndResult> {
+  const done = open.reconnector.ending(session.id);
+  try {
+    return await inLane(open, session, () => endSession(open.client, { hostEntryId: target.hostEntryId, session: target.session }));
+  } finally {
+    done();
+  }
+}
+
+/** End the tmux session (issue #1141, item 4): one question, then the end through creds; the row stays. */
+async function endCommand(open: Window, row: unknown): Promise<void> {
+  const found = sessionAndTarget(open, row);
+  if (found === undefined) {
+    return;
+  }
+  const { session, target } = found;
+  const sure = await notifyAndAsk({ as: 'warning', class: 'confirmation', source: 'sessions', code: 'sessions-end-confirm', modal: true, title: `End the tmux session “${session.name}” on ${session.vm}?`, detail: 'Every program in it stops (Claude Code included) and unsaved work is lost. The saved row stays: Attach or Resume makes a new session later.', actions: [END_BUTTON] });
+  if (sure === END_BUTTON) {
+    const result = await endQuietly(open, session, target);
+    report(isGone(result.outcome) ? { ...result, changed: true } : result, open);
+  }
+}
+
+/** The session of the row and its target, or `undefined` after the notice that says why there is none. */
+function sessionAndTarget(open: Window, row: unknown): { readonly session: SessionLeaf; readonly target: SessionTarget } | undefined {
+  const session = sessionOf(open, row);
+  if (session === undefined) {
+    saySessionRowNeeded();
+
+    return undefined;
+  }
+  const target = open.controller.targetOf(session.id);
+  if (target === undefined) {
+    report({ sentence: noTargetSentence(session), changed: false }, open);
+  }
+
+  return target === undefined ? undefined : { session, target };
+}
+
+/** The minus and the plus (issue #1141, item 2): the session is taken out of "resume all" or put back; the record keeps the mark. */
+async function markCommand(open: Window, row: unknown, excluded: boolean): Promise<void> {
+  const session = sessionOf(open, row);
+  if (session === undefined) {
+    saySessionRowNeeded();
+
+    return;
+  }
+  const marked = session.hostEntryId !== '' && await open.records.mark({ hostEntryId: session.hostEntryId, sessionName: session.name, hostName: session.vm }, excluded);
+  report(marked ? { sentence: markedSentence(session.name, excluded), changed: true } : { sentence: `The mark of “${session.name}” could not be changed: coai keeps it with the session's host entry, and this row has none it can name. Refresh the view.`, changed: false }, open);
+}
+
+const markedSentence = (name: string, excluded: boolean): string => (excluded ? `“${name}” is excluded from resume all; Resume on its row still works.` : `“${name}” is in resume all again.`);
+
+/** Resume all (issue #1141, item 1) on a VM row or a user row: the sessions under it, one after another through the lane, with a progress that can be cancelled and one summary. */
+async function resumeAllCommand(open: Window, row: unknown): Promise<void> {
+  const id = rowIdOf(row);
+  if (id === undefined) {
+    saySessionRowNeeded();
+
+    return;
+  }
+  const plan = resumeAllPlan(open.controller.sessionsUnder(id), (session) => open.controller.targetOf(session.id) !== undefined);
+  const label = open.controller.labelOf(id);
+  const outcome = plan.resume.length === 0 ? NOTHING_RUN : await resumeAll(open, plan.resume, label);
+  sayBatch(batchSummary(label, plan, outcome), outcome.failed.length === 0);
+}
+
+/** The one summary of "resume all": an outcome when every session it tried opened, else a warning. */
+function sayBatch(summary: string, allOpened: boolean): void {
+  void notify({ as: allOpened ? 'information' : 'warning', class: allOpened ? 'outcome' : 'failure', source: 'sessions', code: 'sessions-command-done', title: 'Saved sessions:', shown: summary });
+}
+
+const NOTHING_RUN: BatchOutcome = { opened: [], failed: [], notTried: [], stoppedBy: '' };
+
+function resumeAll(open: Window, sessions: readonly SessionLeaf[], label: string): Promise<BatchOutcome> {
+  return Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Resume all on “${label}”`, cancellable: true }, async (progress, token) => {
+    const named = await namedOf(open);
+    const items = sessions.map((session): BatchItem => ({ key: laneKeyOf(session), name: session.name, run: () => resumeOne(open, session, named) }));
+    const say = (place: number, name: string): void => { progress.report({ message: `${place} of ${items.length}: “${name}”. With “ask every time” in creds, its consent dialogs follow one after another.` }); };
+
+    return runBatch(open.lane, items, say, () => token.isCancellationRequested);
+  }));
+}
+
+/** One session of "resume all": the node's Resume, its terminal tracked and its id kept, without a notice of its own. */
+async function resumeOne(open: Window, session: SessionLeaf, named: boolean): Promise<CommandResult> {
+  const follow = open.controller.followRow(session.id);
+  const result = await runNode(open, 'coai.resumeSession', session, named);
+  afterNode(open, session, result, window === open ? follow() : undefined);
+
+  return result;
 }
 
 /** What each command of the module does, by its id. A Map: an id like `constructor` is no command. */
@@ -389,6 +565,10 @@ const RUN = new Map<string, (open: Window, id: string, args: readonly unknown[])
   ['coai.attachSession', (open, id, args) => nodeCommand(open, id, args[0])],
   ['coai.resumeSession', (open, id, args) => nodeCommand(open, id, args[0])],
   ['coai.removeSession', (open, _id, args) => removeCommand(open, args[0])],
+  ['coai.endSession', (open, _id, args) => endCommand(open, args[0])],
+  ['coai.excludeSession', (open, _id, args) => markCommand(open, args[0], true)],
+  ['coai.includeSession', (open, _id, args) => markCommand(open, args[0], false)],
+  ['coai.resumeAllSessions', (open, _id, args) => resumeAllCommand(open, args[0])],
 ]);
 
 export const command: SessionsModule['command'] = (context, id, args) => {

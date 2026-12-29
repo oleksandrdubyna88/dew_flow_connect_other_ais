@@ -22,6 +22,8 @@ export interface SavedRecord {
   readonly user?: string | undefined;
   /** The id of the Claude session that runs in it (a UUID, lower case), when it is known: a typed id of a new session, or one that a later resume read. */
   readonly claudeSessionId?: string | undefined;
+  /** Set (only ever to `true`) when the person took the session out of "resume all"; absent means it is in. Anything but `true` reads as absent. */
+  readonly excluded?: true | undefined;
 }
 
 /** What the store needs of `ExtensionContext.globalState`. */
@@ -66,13 +68,16 @@ const userPart = (user: string): { readonly user?: string } => (user === '' ? {}
 /** The id of a value that has one: a UUID in lower case, else none (a value that is not a UUID is no id, whatever it is). */
 const idPart = (value: unknown): { readonly claudeSessionId?: string } => (isClaudeSessionId(value) ? { claudeSessionId: value.toLowerCase() } : {});
 
+/** The mark of a value: only `true` is a mark (an old record has none, and is in "resume all"). */
+const markPart = (value: unknown): { readonly excluded?: true } => (value === true ? { excluded: true } : {});
+
 /** The record of an object, or `undefined` when a class fails (the classes are checked here too, not only by the command). */
 function recordFrom(value: Record<string, unknown>): SavedRecord | undefined {
   const hostEntryId = textAt(value, 'hostEntryId');
   const sessionName = textAt(value, 'sessionName');
   const hostName = shown(value.hostName);
 
-  return isEntryId(hostEntryId) && isSessionNameOfRecord(sessionName) && hostName !== '' ? { hostEntryId, sessionName, hostName, ...userPart(shown(value.user)), ...idPart(value.claudeSessionId) } : undefined;
+  return isEntryId(hostEntryId) && isSessionNameOfRecord(sessionName) && hostName !== '' ? { hostEntryId, sessionName, hostName, ...userPart(shown(value.user)), ...idPart(value.claudeSessionId), ...markPart(value.excluded) } : undefined;
 }
 
 /** The record of a raw value, or `undefined` when it is not one. */
@@ -87,15 +92,37 @@ const sameKey = (value: unknown, hostEntryId: string, sessionName: string): bool
   return one?.hostEntryId === hostEntryId && one.sessionName === sessionName;
 };
 
-/** The raw list with `record` in it: it takes the place of the record with the same (host entry id, session name), else it is the last. The given list is not changed. */
+/**
+ * The raw list with `record` in it: it is written OVER the stored element of the same (host entry id, session name), so what that element holds and `record` does not say stays (its Claude session id, its mark, and
+ * any field a newer coai wrote); else it is the last. The given list is not changed.
+ */
 export function withRecord(raw: readonly unknown[], record: SavedRecord): readonly unknown[] {
   const at = raw.findIndex((one) => sameKey(one, record.hostEntryId, record.sessionName));
 
-  return at < 0 ? [...raw, record] : raw.map((one, index) => (index === at ? record : one));
+  return at < 0 ? [...raw, record] : raw.map((one, index) => (index === at ? { ...(one as object), ...record } : one));
 }
 
 /** The raw list without the record of (host entry id, session name). The given list is not changed. */
 export const withoutRecord = (raw: readonly unknown[], hostEntryId: string, sessionName: string): readonly unknown[] => raw.filter((one) => !sameKey(one, hostEntryId, sessionName));
+
+/** The stored element with the mark set, or without the field: put back is no `excluded: false` (an old coai would ignore it anyway). */
+function markedOver(one: unknown, excluded: boolean): unknown {
+  const { excluded: _old, ...rest } = one as Record<string, unknown>;
+
+  return excluded ? { ...rest, excluded: true } : rest;
+}
+
+const isMarked = (one: unknown): boolean => recordOf(one)?.excluded === true;
+
+/** The raw list with the mark of `record` set or dropped, or `undefined` when nothing changes (put back with no record, or the mark is already so). */
+function markedList(raw: readonly unknown[], record: SavedRecord, excluded: boolean): readonly unknown[] | undefined {
+  const at = raw.findIndex((one) => sameKey(one, record.hostEntryId, record.sessionName));
+  if (at < 0) {
+    return excluded ? [...raw, { ...record, excluded: true }] : undefined;
+  }
+
+  return isMarked(raw[at]) === excluded ? undefined : raw.map((one, index) => (index === at ? markedOver(one, excluded) : one));
+}
 
 /** Registers the key for Settings Sync, when the host has the function (the editor's `globalState` has it). */
 export function keepRecordsInSync(state: RecordMemento): void {
@@ -124,16 +151,25 @@ export class SavedRecords {
     if (clean === undefined || (record.claudeSessionId !== undefined && clean.claudeSessionId === undefined)) {
       return false;
     }
-    await this.store.update(SAVED_RECORDS_KEY, withRecord(this.raw(), this.keepingId(clean)));
+    // A save with no Claude session id or no mark keeps what the stored record holds: a blank id is not a wish to forget it (`withRecord` writes over the stored element).
+    await this.store.update(SAVED_RECORDS_KEY, withRecord(this.raw(), clean));
 
     return true;
   }
 
-  /** A save with no Claude session id keeps the id that the record of the same (host entry id, session name) holds: a blank id is not a wish to forget it. */
-  private keepingId(record: SavedRecord): SavedRecord {
-    const held = this.list().find((one) => one.hostEntryId === record.hostEntryId && one.sessionName === record.sessionName)?.claudeSessionId;
+  /**
+   * Takes the session out of "resume all" (`excluded` true) or puts it back. A session that has no record gets one when it is taken out (a row saved only in creds: the record holds the mark); putting back a
+   * session with no record writes nothing. `false` (and nothing written) when the row fails the classes of a record or nothing changes. Unknown fields of the stored element stay.
+   */
+  public async mark(record: SavedRecord, excluded: boolean): Promise<boolean> {
+    const clean = recordOf({ ...record, excluded: undefined });
+    const next = clean === undefined ? undefined : markedList(this.raw(), clean, excluded);
+    if (next === undefined) {
+      return false;
+    }
+    await this.store.update(SAVED_RECORDS_KEY, next);
 
-    return record.claudeSessionId === undefined && held !== undefined ? { ...record, claudeSessionId: held } : record;
+    return true;
   }
 
   /** A later resume or attach learned the Claude session id of a session: it is written into the record of the same session. `false` (and nothing written) when the id is not a UUID, the record is not there, or it holds this id already. What a newer coai wrote beside it stays. */

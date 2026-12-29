@@ -23,6 +23,8 @@ export interface ViewItem {
   readonly tooltip: string;
   /** A codicon name, or an empty string. */
   readonly icon: string;
+  /** A theme colour id for the icon (`disabledForeground` greys an excluded session out), or an empty string. */
+  readonly iconColor?: string | undefined;
   readonly collapsible: 'none' | 'expanded' | 'collapsed';
   /** What a menu or a command tests: `coai.session`, `coai.text`, `coai.waiting` and so on. */
   readonly contextValue: string;
@@ -62,10 +64,21 @@ const SAVED_WORDS: Readonly<Record<SessionLeaf['source'], (node: SessionLeaf) =>
 /** What the row says beside its name: the state, or that its host entry is not on this machine (a synced record: Remove works, the open does not). */
 export const HOST_MISSING_WORDS = 'host not found on this machine';
 
-const sessionItem = (node: SessionLeaf): ViewItem => {
-  const words = node.hostMissing ? HOST_MISSING_WORDS : STATE_WORDS[node.state];
+/** What an excluded row says beside its state. */
+export const EXCLUDED_WORDS = 'excluded from resume all';
 
-  return leaf(node.id, node.name, words, `tmux session “${node.name}” on ${node.vm}, ${SAVED_WORDS[node.source](node)}. ${words}.`, node.state === 'open-here' ? 'terminal' : 'circle-outline', 'coai.session');
+/** The row of a session: its state, and when the person took it out of "resume all", the words, a grey icon and its own context value (the menu offers the opposite). */
+const rowWords = (node: SessionLeaf): string => {
+  const state = node.hostMissing ? HOST_MISSING_WORDS : STATE_WORDS[node.state];
+
+  return node.excluded === true ? `${EXCLUDED_WORDS} · ${state}` : state;
+};
+
+const sessionItem = (node: SessionLeaf): ViewItem => {
+  const words = rowWords(node);
+  const row = leaf(node.id, node.name, words, `tmux session “${node.name}” on ${node.vm}, ${SAVED_WORDS[node.source](node)}. ${words}.`, node.state === 'open-here' ? 'terminal' : 'circle-outline', 'coai.session');
+
+  return node.excluded === true ? { ...row, icon: 'circle-slash', iconColor: 'disabledForeground', contextValue: 'coai.session.excluded' } : row;
 };
 
 const userItem = (node: UserNode): ViewItem => ({

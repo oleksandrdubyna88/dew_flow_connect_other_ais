@@ -56,6 +56,8 @@ export interface SessionLeaf {
   readonly hostMissing: boolean;
   /** The Claude session id that the coai record of this session holds (a UUID), apart from the id of the saved command of a creds entry. */
   readonly claudeSessionId?: string | undefined;
+  /** True when the coai record of this session takes it out of "resume all" (the person's minus); it can still be resumed by hand. */
+  readonly excluded?: true | undefined;
   /** The folder that creds lists for the host entry (`''` for none or not viewable); `undefined` when the host entry is not known. See `TitleIdentity`. */
   readonly hostFolder?: string | undefined;
   readonly source: SessionSource;
@@ -345,7 +347,9 @@ function placeRecords(placed: Placed, records: readonly SavedRecord[], hosts: re
 }
 
 /** The Claude session id of a record, as the field of its row: none when the record holds none. */
-const idOf = (record: SavedRecord): { readonly claudeSessionId?: string } => (record.claudeSessionId === undefined ? {} : { claudeSessionId: record.claudeSessionId });
+const idOf = (record: SavedRecord): { readonly claudeSessionId?: string; readonly excluded?: true } => ({
+  ...(record.claudeSessionId === undefined ? {} : { claudeSessionId: record.claudeSessionId }), ...(record.excluded === true ? { excluded: true } : {}),
+});
 
 /** Marks EVERY row of creds that is the session of `record` as saved in both (two entries may save the same host entry and session); `false` when creds has no such row. */
 function markedBoth(placed: Placed, record: SavedRecord): boolean {

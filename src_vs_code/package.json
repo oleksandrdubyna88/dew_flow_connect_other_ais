@@ -372,8 +372,32 @@
       },
       {
         "command": "coai.removeSession",
-        "title": "Remove the session from coai",
+        "title": "Remove the session (ends its tmux session)",
         "category": "ConnectOtherAIs"
+      },
+      {
+        "command": "coai.endSession",
+        "title": "End the tmux session",
+        "category": "ConnectOtherAIs",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "coai.excludeSession",
+        "title": "Exclude from resume all",
+        "category": "ConnectOtherAIs",
+        "icon": "$(remove)"
+      },
+      {
+        "command": "coai.includeSession",
+        "title": "Include in resume all",
+        "category": "ConnectOtherAIs",
+        "icon": "$(add)"
+      },
+      {
+        "command": "coai.resumeAllSessions",
+        "title": "Resume the sessions under this row",
+        "category": "ConnectOtherAIs",
+        "icon": "$(run-all)"
       },
       {
         "command": "coai.openPage",
@@ -1289,6 +1313,22 @@
         {
           "command": "coai.removeSession",
           "when": "false"
+        },
+        {
+          "command": "coai.endSession",
+          "when": "false"
+        },
+        {
+          "command": "coai.excludeSession",
+          "when": "false"
+        },
+        {
+          "command": "coai.includeSession",
+          "when": "false"
+        },
+        {
+          "command": "coai.resumeAllSessions",
+          "when": "false"
         }
       ],
       "webview/context": [
@@ -1351,18 +1391,38 @@
         },
         {
           "command": "coai.attachSession",
-          "when": "view == coai.sessions && viewItem == coai.session",
+          "when": "view == coai.sessions && viewItem =~ /^coai\\.session/",
           "group": "inline@1"
         },
         {
           "command": "coai.resumeSession",
-          "when": "view == coai.sessions && viewItem == coai.session",
+          "when": "view == coai.sessions && viewItem =~ /^coai\\.session/",
           "group": "inline@2"
         },
         {
-          "command": "coai.removeSession",
+          "command": "coai.excludeSession",
           "when": "view == coai.sessions && viewItem == coai.session",
+          "group": "inline@3"
+        },
+        {
+          "command": "coai.includeSession",
+          "when": "view == coai.sessions && viewItem == coai.session.excluded",
+          "group": "inline@3"
+        },
+        {
+          "command": "coai.endSession",
+          "when": "view == coai.sessions && viewItem =~ /^coai\\.session/",
+          "group": "9_modification@0"
+        },
+        {
+          "command": "coai.removeSession",
+          "when": "view == coai.sessions && viewItem =~ /^coai\\.session/",
           "group": "9_modification@1"
+        },
+        {
+          "command": "coai.resumeAllSessions",
+          "when": "view == coai.sessions && viewItem =~ /^coai\\.(vm|user)$/",
+          "group": "inline@1"
         }
       ]
     },

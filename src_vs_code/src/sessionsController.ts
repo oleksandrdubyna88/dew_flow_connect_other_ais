@@ -77,8 +77,16 @@ export interface RecordsSource {
 const leavesOf = (tree: TreeResult | undefined): readonly SessionLeaf[] =>
   (tree?.kind === 'tree' ? tree.vms.flatMap((vm) => vm.users.flatMap((user) => user.sessions.flatMap((one) => (one.kind === 'session' ? [one] : [])))) : []);
 
-/** The Claude session id of the coai record of a session, as the field of its target: the resume takes it before the id of the saved command. */
-const recordIdOf = (session: SessionLeaf): { readonly recordId?: string } => (session.claudeSessionId === undefined ? {} : { recordId: session.claudeSessionId });
+/** The Claude session id of the coai record of a session, as the field of its target: the resume takes it before the id of the saved command; and whether a coai record keeps what a resume learns. */
+const recordIdOf = (session: SessionLeaf): { readonly recordId?: string; readonly recordKept: boolean } => ({ ...(session.claudeSessionId === undefined ? {} : { recordId: session.claudeSessionId }), recordKept: session.source !== 'creds' });
+
+/** The session leaves under a VM or user row of a tree (`vm:<key>` or `user:<vm key>/<user key>`); none for any other id. */
+function leavesUnder(tree: TreeResult | undefined, rowId: string): readonly SessionLeaf[] {
+  const vms = tree?.kind === 'tree' ? tree.vms : [];
+  const users = vms.flatMap((vm) => (vm.id === rowId ? vm.users : vm.users.filter((user) => user.id === rowId)));
+
+  return users.flatMap((user) => user.sessions.flatMap((one) => (one.kind === 'session' ? [one] : [])));
+}
 
 /** The sentence of a read that failed, or `undefined` for one that worked. */
 const failureOf = (read: Read): string | undefined => (read.kind === 'failed' && read.load.kind === 'failed' ? joined(read.load) : undefined);
@@ -141,6 +149,18 @@ export class SessionsController {
   /** The open terminals changed: the states are read again from the editor, creds is not asked. */
   public terminalsChanged(): void {
     this.changed();
+  }
+
+  /** The sessions under a VM row or a user row of the view, as the last trees have them: what "resume all" of that row works on. */
+  public sessionsUnder(rowId: string): readonly SessionLeaf[] {
+    return [...leavesUnder(this.tree, rowId), ...leavesUnder(this.recordsTree, rowId)];
+  }
+
+  /** The label of a VM row or a user row (`''` when there is none): what the summary of "resume all" names. */
+  public labelOf(rowId: string): string {
+    const vms = [this.tree, this.recordsTree].flatMap((tree) => (tree?.kind === 'tree' ? tree.vms : []));
+
+    return [...vms, ...vms.flatMap((vm) => vm.users)].find((row) => row.id === rowId)?.label ?? '';
   }
 
   /** The session of a row of the view (`session:<entry id>` or `record:<host entry id>/<session>`), as the last tree has it. */
