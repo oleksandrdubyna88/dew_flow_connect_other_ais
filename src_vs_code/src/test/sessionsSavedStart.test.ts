@@ -202,13 +202,13 @@ test('READER-5: a written ";" with no command before it (`claude;;`, a leading "
   assert.deepEqual(readSavedStart('tmux new -s work claude;'), { kind: 'claude' }, 'the control: one ";" at the end');
 });
 
-test('READER-6: after exec or command an assignment-shaped word is the command itself (Bash runs a program named LANG=C and ends with 127), so no tmux is found; after env, and at the start, an assignment is still a prefix', () => {
-  for (const command of ['exec LANG=C tmux new -s work claude', 'command LANG=C tmux new -s work claude', 'exec command LANG=C tmux new -s work claude']) {
+test('READER-6: after exec or command an assignment-shaped word is the command itself (Bash runs a program named LANG=C and ends with 127), so no tmux is found, and after env exec and command are programs env looks for, not builtins; after env, and at the start, an assignment is still a prefix', () => {
+  for (const command of ['exec LANG=C tmux new -s work claude', 'command LANG=C tmux new -s work claude', 'exec command LANG=C tmux new -s work claude', 'env exec tmux new -s work claude', 'env command tmux new -s work claude', 'env LANG=C exec tmux new -s work claude']) {
     assert.deepEqual(readTmux(command), { kind: 'none' }, command);
     assert.deepEqual(readSavedStart(command), { kind: 'none' }, command);
   }
   const work = { kind: 'named', name: 'work' };
-  for (const command of ['LANG=C tmux new -s work claude', 'env LANG=C tmux new -s work claude', 'exec env LANG=C tmux new -s work claude', 'LANG=C exec tmux new -s work claude', 'command tmux new -s work claude']) {
+  for (const command of ['LANG=C tmux new -s work claude', 'env LANG=C tmux new -s work claude', 'exec env LANG=C tmux new -s work claude', 'LANG=C exec tmux new -s work claude', 'command tmux new -s work claude', 'env env tmux new -s work claude']) {
     assert.deepEqual(readTmux(command), work, command);
   }
 });

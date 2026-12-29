@@ -230,18 +230,24 @@ const isTmux = (word: string): boolean => /(?:^|[\\/])tmux(?:\.exe)?$/u.test(wor
 /**
  * Where a word stands before its command: not at the start of a command ('no'); at the start, where an assignment is a prefix ('any': the beginning,
  * after a separator, after `env` or an assignment); or after `exec` or `command`, where an assignment-shaped word is the command itself
- * (`exec LANG=C tmux` runs a program named `LANG=C`, and Bash ends with 127).
+ * (`exec LANG=C tmux` runs a program named `LANG=C`, and Bash ends with 127); or after `env` ('afterEnv'), where an assignment is a prefix but
+ * `exec` and `command` are programs that `env` looks for, not the shell's builtins (`env exec tmux` fails before tmux).
  */
-type Start = 'no' | 'any' | 'noAssignments';
+type Start = 'no' | 'any' | 'noAssignments' | 'afterEnv';
 
-const isWrapperWord = (token: Token): boolean => !token.quoted && ['exec', 'command', 'env'].includes(token.text);
+const SHELL_WRAPPERS: readonly string[] = ['exec', 'command', 'env'];
+
+/** `exec`, `command` or `env`, unquoted; after `env` only `env` again, because `env` runs programs, not builtins. */
+const isWrapperWord = (token: Token, start: Start): boolean => !token.quoted && (start === 'afterEnv' ? token.text === 'env' : SHELL_WRAPPERS.includes(token.text));
+
+const takesAssignments = (start: Start): boolean => start === 'any' || start === 'afterEnv';
 
 /** A word before the command that does not change which command it is: a variable assignment (`FOO=1`) where one is a prefix, `exec`, `command` or `env` (then its assignments, then the command). */
-const isWrapper = (token: Token, start: Start): boolean => isWrapperWord(token) || (start === 'any' && token.assignment);
+const isWrapper = (token: Token, start: Start): boolean => isWrapperWord(token, start) || (takesAssignments(start) && token.assignment);
 
 /** Where the word after a wrapper stands. */
 const startAfter = (wrapper: Token, start: Start): Start =>
-  !isWrapperWord(wrapper) ? start : wrapper.text === 'env' ? 'any' : 'noAssignments';
+  !isWrapperWord(wrapper, start) ? start : wrapper.text === 'env' ? 'afterEnv' : 'noAssignments';
 
 /** What a word is, by where it stands: a separator of commands, a wrapper before a command, the command itself, or an argument of it. */
 type WordRole = 'separator' | 'wrapper' | 'command' | 'argument';
