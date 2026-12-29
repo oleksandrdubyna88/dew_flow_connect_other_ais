@@ -104,6 +104,8 @@ export class CredsSession {
   public toolArguments: ReadonlyMap<string, ReadonlySet<string>> = new Map();
   /** Whether the last `tools/list` of this child got NO answer in time (a timeout, not an answer that lacks the arguments): the list may still be read by asking again. */
   public listTimedOut = false;
+  /** The version that the child named in its `initialize` answer, when it may be shown (`serverVersionOf`); `undefined` when it named none. */
+  public serverVersion: string | undefined;
 
   public constructor(road: CredsRoad, private readonly clock: Clock, options: SessionOptions) {
     // Its own process group, ended as a group (SIGTERM, then SIGKILL; `taskkill /t` on Windows); only the names of the allow-list of the environment; a private

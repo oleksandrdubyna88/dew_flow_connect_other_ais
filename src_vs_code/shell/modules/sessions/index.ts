@@ -11,7 +11,7 @@ import * as vscode from 'vscode';
 import { CredsMcpClient } from '../../../src/credsMcpClient';
 import { realClock } from '../../../src/credsMcpSession';
 import { factsWithRoad, findCredsRoad, hostRoadPorts, type RoadAnswer } from '../../../src/credsRoad';
-import { NAMED_START_FIELDS, UPDATE_CREDS_NAMED_SENTENCE } from '../../../src/credsSessionContract';
+import { NAMED_START_FIELDS, NO_CLAUDE_ID_SENTENCE, updateCredsNamedSentence } from '../../../src/credsSessionContract';
 import { SPIKE_FACTS } from '../../../src/credsSpikeFacts';
 import { notify, notifyAndAsk, notifyThen } from '../../../src/notify';
 import { hostPicks, hostsForNew, nameBoxProblem, resumeBoxProblem } from '../../../src/sessionAsk';
@@ -300,20 +300,43 @@ async function createWith(open: Window, typed: CreateInput): Promise<void> {
 }
 
 /** The create's input with the id it starts Claude with, when creds knows the named start: the id coai already keeps for this session, or a new one. */
-const withMadeId = (open: Window, typed: CreateInput, named: boolean): CreateInput => (named ? { ...typed, madeId: keptId(open, typed) ?? randomUUID() } : typed);
+const withMadeId = (open: Window, typed: CreateInput, named: NamedStart): CreateInput => (named.known ? { ...typed, madeId: keptId(open, typed) ?? randomUUID() } : typed);
 
 /** The Claude session id that coai's record of the same host entry and session already keeps, if any. */
 const keptId = (open: Window, input: CreateInput): string | undefined => open.records.list().find((one) => one.hostEntryId === input.hostEntryId && one.sessionName === input.sessionName)?.claudeSessionId;
 
-/** Whether this creds knows the named start (`name`, `sessionId`, `resumeIfSaved` of creds-mcp 0.14.0), read from its `tools/list` before any session call. */
-async function namedOf(open: Window): Promise<boolean> {
-  const fields = await open.client.startFields();
-
-  return NAMED_START_FIELDS.every((field) => fields.has(field));
+/** What the creds MCP child says of the named start: whether it knows it, the version it named (shown when it does not), and whether its tool list was read at all (a list that timed out says nothing). */
+interface NamedStart {
+  readonly known: boolean;
+  readonly version: string | undefined;
+  readonly unread: boolean;
 }
 
-/** An opened create or resume on a creds older than the named start says, in one sentence, what updating creds would add. */
-const withNamedNote = (result: CommandResult, named: boolean): CommandResult => (result.opened === true && !named ? { ...result, sentence: `${result.sentence} ${UPDATE_CREDS_NAMED_SENTENCE}` } : result);
+/** Whether this creds knows the named start (`name`, `sessionId`, `resumeIfSaved` of creds-mcp 0.14.0), read from its `tools/list` before any session call, with the version of the same child. */
+async function namedOf(open: Window): Promise<NamedStart> {
+  const facts = await open.client.startFacts();
+
+  return { known: NAMED_START_FIELDS.every((field) => facts.fields.has(field)), version: facts.version, unread: facts.listTimedOut };
+}
+
+/**
+ * An opened create or resume on a creds MCP without the named start says which creds-mcp runs (the version it named), what to update, and what to do meanwhile. When the child gave no tool list in time, it is
+ * not known to lack the named start: only the missing id (if any) is said, never an update.
+ */
+function withNamedNote(result: CommandResult, named: NamedStart): CommandResult {
+  const note = result.opened !== true || named.known ? undefined : namedNote(named, result.noClaudeId === true);
+
+  return note === undefined ? result : { ...result, sentence: `${result.sentence} ${note}` };
+}
+
+/** The note of an opened session on a creds MCP that did not show the named start: the full note, or with an unread list only the missing id (else nothing). */
+const namedNote = (named: NamedStart, noClaudeId: boolean): string | undefined => {
+  if (named.unread) {
+    return noClaudeId ? NO_CLAUDE_ID_SENTENCE : undefined;
+  }
+
+  return updateCredsNamedSentence(named.version, noClaudeId);
+};
 
 /** Runs a person's call of a session in the lane: after the calls before it, and never beside another of the same session (that press is answered at once and sends nothing). */
 function inLane<T extends CommandResult>(open: Window, session: { readonly hostEntryId: string; readonly name: string; readonly id: string }, call: () => Promise<T>): Promise<T | CommandResult> {
@@ -346,14 +369,14 @@ const sessionOf = (open: Window, row: unknown): ReturnType<SessionsController['s
 const readNoId = (): Promise<string | undefined> => Promise.resolve(undefined);
 
 /** The target of a session row with what the start needs to know: whether this creds knows the named start. */
-const namedTarget = (open: Window, session: SessionLeaf, named: boolean): SessionTarget | undefined => {
+const namedTarget = (open: Window, session: SessionLeaf, named: NamedStart): SessionTarget | undefined => {
   const target = open.controller.targetOf(session.id);
 
-  return target === undefined ? undefined : { ...target, named };
+  return target === undefined ? undefined : { ...target, named: named.known };
 };
 
 /** Runs the node's command for the session: a PERSON's attach makes the tmux session when the host has none (the reconnect never does). */
-function runNode(open: Window, id: string, session: SessionLeaf, named: boolean): Promise<CommandResult> {
+function runNode(open: Window, id: string, session: SessionLeaf, named: NamedStart): Promise<CommandResult> {
   const target = namedTarget(open, session, named);
   if (session.hostMissing) {
     return Promise.resolve({ sentence: noTargetSentence(session), changed: false });
@@ -586,7 +609,7 @@ function resumeAll(open: Window, sessions: readonly SessionLeaf[], label: string
 }
 
 /** One session of "resume all": the node's Resume, its terminal tracked and its id kept, without a notice of its own. */
-async function resumeOne(open: Window, session: SessionLeaf, named: boolean): Promise<CommandResult> {
+async function resumeOne(open: Window, session: SessionLeaf, named: NamedStart): Promise<CommandResult> {
   const follow = open.controller.followRow(session.id);
   const result = await runNode(open, 'coai.resumeSession', session, named);
   afterNode(open, session, result, window === open ? follow() : undefined);
