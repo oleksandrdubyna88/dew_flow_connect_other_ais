@@ -66,7 +66,6 @@ function confirmedRecord(info: Confirmed): Promise<void> {
     return Promise.resolve();
   }
   open.controller.recordsChanged();
-
   const rowKey = (record: SavedRecord): string => open.controller.rowKeyOf(record.hostEntryId, record.sessionName) ?? `record:${record.hostEntryId}/${record.sessionName}`;
 
   return armAfterRefresh(info, open.controller.items(), rowKey, (key, session, terminal, started) => { open.reconnector.attached(key, session, terminal, started); }, () => window === open);
@@ -286,10 +285,7 @@ function endOf(result: CommandResult): 'update' | 'done' | 'refused' {
   return result.changed || result.opened === true ? 'done' : 'refused';
 }
 
-/**
- * Tells the person what a command came to, and reads the tree again when creds changed something. A refusal changes nothing and is shown in creds' own words; a creds that is older than
- * the session road is a notice of its own ("update creds"), and a terminal that opened is an outcome, not a refusal.
- */
+/** Tells the person what a command came to, and reads the tree again when creds changed something. A refusal changes nothing and is shown in creds' own words; a creds that is older than the session road is a notice of its own ("update creds"), and a terminal that opened is an outcome, not a refusal. */
 function report(result: CommandResult, open: Window): void {
   const end = endOf(result);
   if (end === 'update') {
@@ -430,10 +426,8 @@ async function createWith(open: Window, typed: CreateInput): Promise<void> {
 
 /** The create's input with the id it starts Claude with, when creds knows the named start: the id coai already keeps for this session, or a new one. */
 const withMadeId = (open: Window, typed: CreateInput, named: NamedStart): CreateInput => (named.known ? { ...typed, madeId: keptId(open, typed) ?? randomUUID(), ...greetFor(named) } : typed);
-
 /** `{greet: true}` when the creds MCP declares `greet` (creds-mcp 0.15.0): creds gives a NEW conversation its fixed first message, so Claude Code saves it before anybody types. */
 const greetFor = (named: NamedStart): { readonly greet?: true } => (named.greet ? { greet: true } : {});
-
 /** The Claude session id that coai's record of the same host entry and session already keeps, if any. */
 const keptId = (open: Window, input: CreateInput): string | undefined => open.records.list().find((one) => one.hostEntryId === input.hostEntryId && one.sessionName === input.sessionName)?.claudeSessionId;
 
@@ -447,7 +441,7 @@ interface NamedStart {
 }
 
 /** The local road (a WSL distro or this machine) always knows the named start: coai starts Claude itself and never asks creds. */
-const LOCAL_NAMED: NamedStart = { known: true, version: undefined, unread: false };
+const LOCAL_NAMED: NamedStart = { known: true, greet: false, version: undefined, unread: false };
 
 /** Whether this creds knows the named start (`name`, `sessionId`, `resumeIfSaved` of creds-mcp 0.14.0), read from its `tools/list` before any session call, with the version of the same child. */
 async function namedOf(open: Window): Promise<NamedStart> {
