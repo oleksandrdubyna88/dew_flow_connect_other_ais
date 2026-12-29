@@ -29,7 +29,7 @@ The variable `MARKETPLACE_AUTH` of the GitHub environment `marketplace` chooses 
 |---|---|
 | not set, or `pat` | With the stored token, the secret `VSCE_PAT`. |
 | `oidc` | With trusted publishing: no stored token. |
-| `manual` | Not by the job. You have uploaded this run's package by hand; the job only compares it. |
+| `manual` | Not by the job. You have uploaded this run's package by hand; the job only compares it. A dry run is red: it has nothing to check. |
 | anything else | The job is red. |
 
 ## Trusted publishing
@@ -78,6 +78,10 @@ stop on 2027-01-27.
 
 ## When the job is red
 
+**In a dry run:** repair the credential, the policy or the install, and do the dry run again. Never upload the package of a dry run.
+
+**In a release** (a pushed tag):
+
 A red publish step does not prove that nothing was published: the upload can arrive before the client gives up. Always repair with
 ***Re-run failed jobs***. It keeps this run's package, and a version that is already published is passed over.
 
@@ -97,9 +101,9 @@ A red publish step does not prove that nothing was published: the upload can arr
 Take the package that users already get, check that its version and content are right, and put it on the release by hand:
 
 ```bash
-V=<version>
-curl -fL -o "connect-other-ais-$V.vsix" "https://remsoftdev.gallery.vsassets.io/_apis/public/gallery/publisher/remsoftdev/extension/connect-other-ais/$V/assetbyname/Microsoft.VisualStudio.Services.VSIXPackage"
-gh release upload "extension-v$V" "connect-other-ais-$V.vsix" --clobber
+V=3.1.0   # the version, without "extension-v"
+curl -fL -o "connect-other-ais-$V.vsix" "https://remsoftdev.gallery.vsassets.io/_apis/public/gallery/publisher/remsoftdev/extension/connect-other-ais/$V/assetbyname/Microsoft.VisualStudio.Services.VSIXPackage" &&
+gh release upload "extension-v$V" "connect-other-ais-$V.vsix" --clobber &&
 gh release edit "extension-v$V" --draft=false
 ```
 

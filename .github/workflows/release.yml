@@ -804,6 +804,10 @@ jobs:
               exit 1
               ;;
           esac
+          if [[ "$chosen" == manual && "$RELEASES" != true ]]; then
+            echo "::error::MARKETPLACE_AUTH is manual, so a dry run has no credential to check: set it to pat or oidc first."
+            exit 1
+          fi
           echo "path=$chosen" >> "$GITHUB_OUTPUT"
           if [[ "$RELEASES" == true ]]; then kind="a release"; else kind="a dry run, nothing is published"; fi
           echo "::notice::the publish path is $chosen; this run is $kind"
@@ -873,14 +877,22 @@ jobs:
           ./node_modules/.bin/vsce publish --skip-duplicate --packagePath vsix/*.vsix
 
       # On every path: `--skip-duplicate` takes "this version exists" as success, and a hand upload is one nobody measured, so neither says
-      # WHICH package the store serves. The address names the exact version. A 404 (not served yet) is asked again, for ten minutes at most.
+      # WHICH package the store serves. The address names the exact version. A 404 (not served yet) is asked again for ten minutes.
       - name: The Marketplace serves this run's package
         if: env.RELEASES == 'true'
+        env:
+          MODE: ${{ steps.mode.outputs.path }}
         run: |
           VERSION="${GITHUB_REF_NAME#extension-v}"
           URL="https://remsoftdev.gallery.vsassets.io/_apis/public/gallery/publisher/remsoftdev/extension/connect-other-ais/$VERSION/assetbyname/Microsoft.VisualStudio.Services.VSIXPackage"
-          timeout 600 curl -fL --no-progress-meter --retry 100 --retry-all-errors --retry-delay 15 --max-time 60 -o gallery.vsix "$URL" \
-            || { echo "::error::the Marketplace did not serve $VERSION within ten minutes: Re-run failed jobs asks again (deploy/MARKETPLACE.md)"; exit 1; }
+          until STATUS=$(curl -fsSL --max-time 60 -w '%{http_code}' -o gallery.vsix "$URL"); do
+            if (( SECONDS >= 600 )); then
+              echo "::error::the Marketplace did not serve $VERSION within ten minutes (the last answer: HTTP $STATUS; the publish path: $MODE). On the path manual a person uploads it first (deploy/MARKETPLACE.md)"
+              exit 1
+            fi
+            echo "HTTP $STATUS after $SECONDS s, asking again"
+            sleep 15
+          done
           cmp gallery.vsix vsix/*.vsix \
             || { echo "::error::the Marketplace serves another package for $VERSION than this run built (deploy/MARKETPLACE.md)"; exit 1; }
           echo "the Marketplace serves $VERSION, byte for byte this run's package"
