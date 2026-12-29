@@ -3,7 +3,7 @@ import {
   CONSENT_DEADLINE_MS, failed, outcomeOfReply, PLAIN_DEADLINE_MS, spoken, WAITING_SHOWN_AFTER_MS,
   type CredsOutcome, type Reply, type WaitingCall,
 } from './credsMcpWire';
-import { NAMED_START_FIELDS, SESSION_ARGS, serverVersionOf } from './credsSessionContract';
+import { GREET_FIELD, NAMED_START_FIELDS, SESSION_ARGS, serverVersionOf } from './credsSessionContract';
 import { CREDS_TOOLS, SPIKE_FACTS, type CredsSpikeFacts } from './credsSpikeFacts';
 import type { TreeOps, Termination, Unsubscribe } from './processLauncher';
 
@@ -548,10 +548,10 @@ function takesArguments(session: CredsSession, tool: string, args: CredsArgs): b
   return known !== undefined && carried.every((name) => known.has(name)) && startFieldsKnown(session, args);
 }
 
-/** Whether every NEW field of the `start` that a call carries (`name`, `sessionId`, `resumeIfSaved`) is declared by the list: an older creds-mcp refuses them, and its window would too. FAIL CLOSED like the arguments. */
+/** Whether every NEW field of the `start` that a call carries (`name`, `sessionId`, `resumeIfSaved`, `greet`) is declared by the list: an older creds-mcp refuses them, and its window would too. FAIL CLOSED like the arguments. */
 function startFieldsKnown(session: CredsSession, args: CredsArgs): boolean {
   const start = asRecord(args.start);
-  const carried = start === undefined ? [] : NAMED_START_FIELDS.filter((name) => name in start);
+  const carried = start === undefined ? [] : [...NAMED_START_FIELDS, GREET_FIELD].filter((name) => name in start);
   const known = session.toolArguments.get(START_KEY);
 
   return carried.every((name) => known?.has(name) === true);

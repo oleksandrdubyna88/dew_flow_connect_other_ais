@@ -54,10 +54,15 @@ export interface SessionStart {
   readonly name?: string | undefined;
   readonly sessionId?: string | undefined;
   readonly resumeIfSaved?: true | undefined;
+  /** With `sessionId` (creds-mcp 0.15.0): a NEW conversation gets creds' fixed first message, so Claude Code saves it before anybody types. creds never gives it to a resumed one. */
+  readonly greet?: true | undefined;
 }
 
 /** The fields of `start` that creds 1.29.0 / creds-mcp 0.14.0 added: a call sends them only when the creds MCP's `tools/list` declares all three. */
 export const NAMED_START_FIELDS = ['name', 'sessionId', 'resumeIfSaved'] as const;
+
+/** The field of `start` that creds-mcp 0.15.0 added: a create sends it only when the creds MCP's `tools/list` declares it (an older creds-mcp refuses it). */
+export const GREET_FIELD = 'greet';
 
 /** The versions of creds that know the named start and `creds_end_session` (tags `extension-v1.29.0` and `mcp-v0.14.0`, 2026-12-29). */
 export const CREDS_NAMED_SINCE = { extension: '1.29.0', mcp: '0.14.0' } as const;
@@ -144,14 +149,17 @@ export const optional = (key: string, value: string | undefined): Readonly<Recor
 /** `{resumeIfSaved: true}` when it is set, else nothing (creds echoes it only when it is true). */
 const ifSaved = (start: SessionStart): { readonly resumeIfSaved?: true } => (start.resumeIfSaved === true ? { resumeIfSaved: true } : {});
 
+/** `{greet: true}` when it is set, else nothing (creds echoes it only when it is true). */
+const ifGreet = (start: SessionStart): { readonly greet?: true } => (start.greet === true ? { greet: true } : {});
+
 /** The `start` as it goes on the wire and as the window must echo it: the program, the ids in lower case, the other fields as given, each only when it was given. */
 const wireStart = (start: SessionStart): Readonly<Record<string, string | boolean>> => ({
   program: start.program, ...optional('resume', start.resume?.toLowerCase()), ...optional('folder', start.folder), ...optional('name', start.name),
-  ...optional('sessionId', start.sessionId?.toLowerCase()), ...ifSaved(start),
+  ...optional('sessionId', start.sessionId?.toLowerCase()), ...ifSaved(start), ...ifGreet(start),
 });
 
 /** The sentence when the new fields of a start do not fit together or fail their alphabets (coai builds them, so this is a guard, not a person's error). */
-export const START_NAMED_SENTENCE = 'A start takes a session id (8-4-4-4-12 hexadecimal digits) or a resume id, not both; "resume if saved" needs the session id; the name has 1 to 64 letters, digits, "_" and "-".';
+export const START_NAMED_SENTENCE = 'A start takes a session id (8-4-4-4-12 hexadecimal digits) or a resume id, not both; "resume if saved" and the first message need the session id; the name has 1 to 64 letters, digits, "_" and "-".';
 
 
 
@@ -164,6 +172,7 @@ const START_CHECKS: readonly ((start: SessionStart, mode: SessionMode) => string
   (start) => (start.name === undefined || NAME.test(start.name) ? undefined : START_NAMED_SENTENCE),
   (start) => (start.sessionId === undefined || (RESUME_ID.test(start.sessionId) && start.resume === undefined) ? undefined : START_NAMED_SENTENCE),
   (start) => (start.resumeIfSaved === undefined || start.sessionId !== undefined ? undefined : START_NAMED_SENTENCE),
+  (start) => (start.greet === undefined || start.sessionId !== undefined ? undefined : START_NAMED_SENTENCE),
 ];
 
 /** The sentence that refuses a start, or `undefined` when it may be sent. */
@@ -191,6 +200,8 @@ export interface OpenedSession {
   /** True when creds showed a tab that was already open and opened nothing. */
   readonly reused: boolean;
   readonly window: { readonly pid: number; readonly remote: string };
+  /** True when the create asked for creds' first message and the window was too old to send it: Claude Code saves the conversation only after the person types one. */
+  readonly greetSkipped?: true;
 }
 
 /** How the answer of a session call is read. */
@@ -230,7 +241,7 @@ export interface Asked {
 }
 
 /** How the answer's `start` stands against the one that was sent: the same, absent (a window that does not know it), or different. */
-type StartEcho = 'same' | 'absent' | 'different';
+type StartEcho = 'same' | 'no-greet' | 'absent' | 'different';
 
 /** The keys of an object, in one order, as one text: two objects with the same fields give the same text. */
 const namesOf = (value: object): string => Object.keys(value).sort((left, right) => left.localeCompare(right)).join();
@@ -248,8 +259,15 @@ function startEcho(answer: Record<string, unknown>, sent: SessionStart | undefin
     return 'absent';
   }
 
-  return sameStart(echoed, wireStart(sent)) ? 'same' : 'different';
+  return sameStart(echoed, wireStart(sent)) ? 'same' : greetDropped(echoed, sent);
 }
+
+/**
+ * The echo of a start that asked for `greet` and came back without it, and otherwise the same: creds-mcp 0.15.0 asked a window older than `greet` once more without it (the window refused the
+ * field before any dialog), so the session opened and Claude got no first message. Anything else is `different`.
+ */
+const greetDropped = (echoed: Record<string, unknown>, sent: SessionStart): StartEcho =>
+  (sent.greet === true && sameStart(echoed, wireStart({ ...sent, greet: undefined })) ? 'no-greet' : 'different');
 
 /**
  * Reads the answer of `creds_open_terminal` for a call that sent `asked`. Strictly: `opened` is `true`, the echo of the session and the mode is the one that was sent, `reused` is
@@ -282,9 +300,9 @@ function openedWith(answer: ShapedAnswer, echo: StartEcho): OpenAnswer {
     return { kind: 'old-creds', sentence: UPDATE_CREDS_START_SENTENCE };
   }
 
-  return echo === 'same'
-    ? { kind: 'opened', terminal: answer.terminal, reused: answer.reused, window: { pid: answer.window.pid, remote: answer.window.remote } }
-    : { kind: 'unreadable', sentence: UNREADABLE };
+  return echo === 'different'
+    ? { kind: 'unreadable', sentence: UNREADABLE }
+    : { kind: 'opened', terminal: answer.terminal, reused: answer.reused, window: { pid: answer.window.pid, remote: answer.window.remote }, ...(echo === 'no-greet' ? { greetSkipped: true as const } : {}) };
 }
 
 /** The starts of the two sentences of an old window: one that opened a plain shell (it ignores `session`) and one that attached the tmux session without `start`. */

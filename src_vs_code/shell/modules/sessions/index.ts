@@ -11,7 +11,7 @@ import * as vscode from 'vscode';
 import { CredsMcpClient } from '../../../src/credsMcpClient';
 import { realClock } from '../../../src/credsMcpSession';
 import { factsWithRoad, findCredsRoad, hostRoadPorts, type RoadAnswer } from '../../../src/credsRoad';
-import { NAMED_START_FIELDS, updateCredsNamedSentence } from '../../../src/credsSessionContract';
+import { GREET_FIELD, NAMED_START_FIELDS, updateCredsNamedSentence } from '../../../src/credsSessionContract';
 import { SPIKE_FACTS } from '../../../src/credsSpikeFacts';
 import { notify, notifyAndAsk, notifyThen } from '../../../src/notify';
 import { hostPicks, hostsForNew, nameBoxProblem, resumeBoxProblem } from '../../../src/sessionAsk';
@@ -300,7 +300,10 @@ async function createWith(open: Window, typed: CreateInput): Promise<void> {
 }
 
 /** The create's input with the id it starts Claude with, when creds knows the named start: the id coai already keeps for this session, or a new one. */
-const withMadeId = (open: Window, typed: CreateInput, named: NamedStart): CreateInput => (named.known ? { ...typed, madeId: keptId(open, typed) ?? randomUUID() } : typed);
+const withMadeId = (open: Window, typed: CreateInput, named: NamedStart): CreateInput => (named.known ? { ...typed, madeId: keptId(open, typed) ?? randomUUID(), ...greetFor(named) } : typed);
+
+/** `{greet: true}` when the creds MCP declares `greet` (creds-mcp 0.15.0): creds gives a NEW conversation its fixed first message, so Claude Code saves it before anybody types. */
+const greetFor = (named: NamedStart): { readonly greet?: true } => (named.greet ? { greet: true } : {});
 
 /** The Claude session id that coai's record of the same host entry and session already keeps, if any. */
 const keptId = (open: Window, input: CreateInput): string | undefined => open.records.list().find((one) => one.hostEntryId === input.hostEntryId && one.sessionName === input.sessionName)?.claudeSessionId;
@@ -308,6 +311,8 @@ const keptId = (open: Window, input: CreateInput): string | undefined => open.re
 /** What the creds MCP child says of the named start: whether it knows it, and the version it named (shown when it does not). */
 interface NamedStart {
   readonly known: boolean;
+  /** True when the same child declares `greet` too. */
+  readonly greet: boolean;
   readonly version: string | undefined;
 }
 
@@ -315,7 +320,7 @@ interface NamedStart {
 async function namedOf(open: Window): Promise<NamedStart> {
   const facts = await open.client.startFacts();
 
-  return { known: NAMED_START_FIELDS.every((field) => facts.fields.has(field)), version: facts.version };
+  return { known: NAMED_START_FIELDS.every((field) => facts.fields.has(field)), greet: facts.fields.has(GREET_FIELD), version: facts.version };
 }
 
 /** An opened create or resume on a creds MCP without the named start says which creds-mcp runs (the version it named), what to update, and what to do meanwhile. */
