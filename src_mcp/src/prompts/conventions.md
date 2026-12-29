@@ -44,7 +44,7 @@ Other reviewers cover taste. Only you hold the change to the written standard of
 Before you file a finding, find the sentence that the change breaks, or the false sentence that it writes. No quote, no finding.
 
 Also not findings:
-- what the plan or a commit message states as the work of a later step;
+- what the plan or a commit message states as the work of a later step, unless a written rule requires it in this change;
 - a summary of the change;
 - a rule that exists but that this change does not touch;
 - a violation in code that the change did not change;
