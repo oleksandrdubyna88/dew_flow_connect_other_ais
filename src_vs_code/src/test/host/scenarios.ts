@@ -39,8 +39,8 @@ type Scenario = { readonly name: string; readonly run: () => Promise<void> };
  * { overwrite: true })` is not documented as atomic — the note in `extension.ts` beside the lock
  * says the disk provider checks for existence and then renames — so a reader can land in the
  * instant between. A bare `readFileSync` then throws `ENOENT` and the whole scenario fails with a
- * raw errno instead of an assertion, which is what it did on 2026-09-18 and what has been resetting
- * the twenty-run promotion streak this job is counting towards.</p>
+ * raw errno instead of an assertion, which is what it did on 2026-09-18 and what turned this job red
+ * on runs whose code was fine.</p>
  *
  * <p>An absent file is NEVER "ready", in either direction. That is the property that keeps this from
  * weakening anything: were it read as empty text, the final wait — that the marker is GONE — would
@@ -165,6 +165,33 @@ function scenariosForThisLaunch(): readonly Scenario[] {
 }
 
 /**
+ * The SETUP inside the editor, before any scenario (issue #1180): the extension under test is loaded into this host and activates.
+ *
+ * <p>A host without the extension, or one whose activation throws, would otherwise show up as every scenario failing at once — read as
+ * a dozen regressions when it is one broken setup. So it fails here first, with a sentence that starts `setup:` and is printed before
+ * the throw, so the log says it even when the launcher only reports "Test run failed".</p>
+ */
+async function theExtensionIsLoadedAndActivates(): Promise<void> {
+  const id = 'remsoftdev.connect-other-ais';
+  const extension = vscode.extensions.getExtension(id);
+  let problem: string | undefined;
+  if (extension === undefined) {
+    problem = `setup: the extension did not load into the editor: ${id} is not among its ${vscode.extensions.all.length} extensions`;
+  } else {
+    try {
+      await activated(extension);
+    } catch (reason) {
+      problem = `setup: the extension did not activate: ${reason instanceof Error ? reason.message : String(reason)}`;
+    }
+  }
+  if (problem !== undefined) {
+    console.error(problem);
+    throw new Error(problem);
+  }
+  console.log(`  setup: ${id} ${extension?.packageJSON?.version ?? ''} is loaded and active`);
+}
+
+/**
  * Run them, and FAIL LOUDLY when there is nothing to run.
  *
  * <p>The launcher decides pass or fail by whether this throws. A suite that quietly finds no
@@ -175,6 +202,7 @@ function scenariosForThisLaunch(): readonly Scenario[] {
 export async function run(): Promise<void> {
   const scenarios = scenariosForThisLaunch();
   assert.ok(scenarios.length > 0, 'no scenario was discovered, and an empty run is not a pass');
+  await theExtensionIsLoadedAndActivates();
 
   const failures: string[] = [];
   for (const scenario of scenarios) {
