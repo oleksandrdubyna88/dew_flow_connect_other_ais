@@ -60,7 +60,11 @@ export interface Tree {
   readonly notes: readonly string[];
 }
 
-export const LEVELS = ['feature', 'epoch', 'epic', 'story', 'task'] as const;
+/** The levels of a plan: a story is the last one and the unit of work (issue #1161) — an old plan's task folders are folded into their story by the server. */
+export const LEVELS = ['feature', 'epoch', 'epic', 'story'] as const;
+
+/** An item of work — a story — has no progress of its own: the server writes `counts` for a parent only. */
+export const isUnit = (item: Item): boolean => item.counts === undefined;
 
 /** What an item is called: its title, or its folder name when its file could not be read and it has no title. */
 export const nameOf = (item: Item): string => (item.title.length > 0 ? item.title : item.folder);
@@ -118,7 +122,7 @@ export function shown(items: readonly Item[], folded: ReadonlySet<string>, filte
   return items.filter((one) => !ancestorsOf(one, byPath).some((at) => folded.has(at.path)));
 }
 
-/** The progress of a parent as "done of total"; a task has none. */
+/** The progress of a parent as "done of total"; a story (the unit of work) has none. */
 export function progressOf(item: Item): string | null {
   return item.counts === undefined ? null : `${item.counts.done} of ${item.counts.total}`;
 }

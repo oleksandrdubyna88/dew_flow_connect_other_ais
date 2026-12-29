@@ -69,8 +69,7 @@ public sealed class ACoderJobHoldsAHeavySlotTests
     {
         var repo = TempDir.For("coai-coder-slot-");
         BaScenario.Lay(repo);
-        BaScenario.Write(repo, $"{Story}/story.yaml", WorkPlanYaml.Story(new BaStory("s1-first", "A story", [], [])));
-        BaScenario.Write(repo, $"{Story}/tasks/t1-a/task.yaml", WorkPlanYaml.Task(new BaTask("t1-a", "Write the thing", "code", 4, [], false, ["src/thing.cs"], [new BaDod("d1", "the thing works")], null)));
+        BaScenario.Write(repo, TaskFile, WorkPlanYaml.Story(new BaStory("s1-first", "Write the thing", [], "code", 4, false, ["src/thing.cs"], [new BaDod("d1", "the thing works")])));
         foreach (var args in new string[][] { ["init", "-b", "main"], ["add", "-A"], ["-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", "commit", "-m", "the plan"] })
         {
             var ran = await new ProcessLauncher().RunAsync(new ProcessRequest("git", args, repo.Path));
@@ -80,7 +79,7 @@ public sealed class ACoderJobHoldsAHeavySlotTests
         return repo;
     }
 
-    private const string TaskFile = $"{Story}/tasks/t1-a/task.yaml";
+    private const string TaskFile = $"{Story}/story.yaml";
 
     private static RoleJobService ServiceFor(RoleJobWorld world, Dictionary<string, string?> settings, MemInfo? memory = null)
     {

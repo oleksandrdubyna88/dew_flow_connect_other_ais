@@ -157,7 +157,7 @@ internal static class BaEpic
         return files.Count == 0 ? "- (none found)" : string.Join('\n', files.Select(path => $"- `{path}`"));
     }
 
-    /// <summary>One epic that has a story with a task — the first by epoch and epic number that is not this one — as the folder to read, or a sentence saying there is none yet.</summary>
+    /// <summary>One epic that has a story — the first by epoch and epic number that is not this one — as the folder to read, or a sentence saying there is none yet.</summary>
     private static string FinishedEpic(BaEpicSite site)
     {
         var feature = site.FeatureFolder;

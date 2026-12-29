@@ -17,10 +17,7 @@ internal sealed class PlanTreeRig : IDisposable
     internal const string Epoch = Feature + "/epoch-1";
     internal const string Epic = Epoch + "/e1-core";
     internal const string Story = Epic + "/stories/s1-first";
-    internal const string TaskOne = Story + "/tasks/t1-one";
-    internal const string TaskTwo = Story + "/tasks/t2-two";
     internal const string StoryTwo = Epic + "/stories/s2-second";
-    internal const string TaskThree = StoryTwo + "/tasks/t1-three";
 
     private readonly TempDir _repo = TempDir.For("coai-plan-tree-repo-");
     private readonly TempDir? _data;
@@ -33,13 +30,9 @@ internal sealed class PlanTreeRig : IDisposable
         _data = shareDataWith is null ? TempDir.For("coai-plan-tree-data-") : null;
         Directory.CreateDirectory(Path.Combine(Root, ".git"));
         var files = WorkPlan.Base();
-        files.Remove(WorkPlan.TaskFile);
-        files[WorkPlan.TaskPath(WorkPlan.Story, "t1-one")] = WorkPlan.Task("t1-one");
-        files[WorkPlan.TaskPath(WorkPlan.Story, "t2-two")] = WorkPlan.Task("t2-two");
         if (withSecondStory)
         {
-            files[Epic[(Feature.Length + 1)..] + "/stories/s2-second/story.yaml"] = "id: s2-second\ntitle: Second\ndependsOn: []\n";
-            files[WorkPlan.TaskPath(Epic[(Feature.Length + 1)..] + "/stories/s2-second", "t1-three")] = WorkPlan.Task("t1-three");
+            files[Epic[(Feature.Length + 1)..] + "/stories/s2-second/story.yaml"] = WorkPlan.StoryText("s2-second", files: "\n  - src/y.txt");
         }
 
         Write(files);

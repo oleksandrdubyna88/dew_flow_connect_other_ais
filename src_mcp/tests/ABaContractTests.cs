@@ -9,7 +9,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Epoch 3 E1 s4 t1 — the BA's contract: its output has ONE shape (<c>shared/ba-output.schema.json</c>), read strictly; the YAML coai writes from it reads back as the nodes it was made from, for every task and story file of
+/// Epoch 3 E1 s4 t1 — the BA's contract: its output has ONE shape (<c>shared/ba-output.schema.json</c>), read strictly; the YAML coai writes from it reads back as the nodes it was made from, for every story file of
 /// <c>v2/</c> (d1); and the prompt it is given carries the device's limits, so a changed limit shows in the built prompt (d2).
 /// </summary>
 public sealed class ABaContractTests
@@ -20,8 +20,6 @@ public sealed class ABaContractTests
 
     private static IReadOnlyList<string> V2Files(string name) =>
         [.. Directory.EnumerateFiles(Path.Combine(RepoPaths.Root(), "v2"), name, SearchOption.AllDirectories).Order(StringComparer.Ordinal)];
-
-    public static TheoryData<string> TaskFiles => [.. V2Files("task.yaml").Select(path => Path.GetRelativePath(RepoPaths.Root(), path).Replace('\\', '/'))];
 
     public static TheoryData<string> StoryFiles => [.. V2Files("story.yaml").Select(path => Path.GetRelativePath(RepoPaths.Root(), path).Replace('\\', '/'))];
 
@@ -37,10 +35,6 @@ public sealed class ABaContractTests
     private static IReadOnlyList<string> Strings(YamlMap map, string key) => [.. ((YamlList)map.Find(key)!.Value).Items.Select(item => ((YamlScalar)item).Text)];
 
     private static bool? Flag(YamlMap map, string key) => map.Find(key)?.Value is YamlScalar { Kind: YamlScalarKind.Boolean } scalar ? scalar.Boolean : null;
-
-    private static BaTask TaskOf(YamlMap map) => new(
-        Str(map, "id"), Str(map, "title"), Str(map, "kind"), (int)((YamlScalar)map.Find("complexity")!.Value).Integer, Strings(map, "dependsOn"), Flag(map, "parallel")!.Value, Strings(map, "files"),
-        [.. ((YamlList)map.Find("dod")!.Value).Items.Cast<YamlMap>().Select(item => new BaDod(Str(item, "id"), Str(item, "item")))], Flag(map, "security"));
 
     /// <summary>Two nodes are the same when they say the same thing: the lines they were read from do not count.</summary>
     private static bool Same(YamlNode a, YamlNode b) => (a, b) switch
@@ -73,9 +67,9 @@ public sealed class ABaContractTests
     [InlineData(" leading and trailing ")]
     public void AnyText_SurvivesAQuotedOrPlainScalar_AsTheSameString(string text)
     {
-        var task = new BaTask("t1-x", text, "code", 1, [text], true, [text], [new BaDod("d1", text)], false);
+        var story = new BaStory("s1-x", text, [text], "code", 1, true, [text], [new BaDod("d1", text)], Security: false);
 
-        var read = (YamlMap)((YamlRead.Parsed)Reader.Read(WorkPlanYaml.Task(task))).Root;
+        var read = (YamlMap)((YamlRead.Parsed)Reader.Read(WorkPlanYaml.Story(story))).Root;
 
         Str(read, "title").Should().Be(text);
         ((YamlScalar)read.Find("title")!.Value).Kind.Should().Be(YamlScalarKind.String, "a title that looks like a number or a word is still a string");

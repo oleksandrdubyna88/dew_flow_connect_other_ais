@@ -36,7 +36,7 @@ public sealed class TheBinaryAnswersLikeTheInProcessValidatorTests : IDisposable
     };
 
     private static string LimitsJson(WorkLimits limits) =>
-        $$"""{"maxEpicsPerEpoch":{{limits.MaxEpicsPerEpoch}},"mvpEpics":{"min":{{limits.MvpMin}},"max":{{limits.MvpMax}}},"maxStoriesPerEpic":{{limits.MaxStoriesPerEpic}},"maxTasksPerStory":{{limits.MaxTasksPerStory}}}""";
+        $$"""{"maxEpicsPerEpoch":{{limits.MaxEpicsPerEpoch}},"mvpEpics":{"min":{{limits.MvpMin}},"max":{{limits.MvpMax}}},"maxStoriesPerEpic":{{limits.MaxStoriesPerEpic}}}""";
 
     public void Dispose() => _root.Dispose();
 }

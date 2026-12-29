@@ -161,7 +161,7 @@ internal sealed class SelfResolution(
     /// <summary>One look, and the one thing it calls for.</summary>
     public async Task<SelfStep> StepAsync(string task, CancellationToken ct)
     {
-        if (!PendingResolutions.IsTask(task))
+        if (!PendingResolutions.IsStoryNode(task))
         {
             return new SelfStep.Gone();
         }

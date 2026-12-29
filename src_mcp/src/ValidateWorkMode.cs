@@ -15,7 +15,7 @@ namespace CoaiMcp;
 /// <para><b>A reader, and it never makes the data directory.</b> It reads the WORKING TREE and the device's settings (the environment over the data directory's settings file, through
 /// <see cref="RolesMode.Layered"/>, which writes nothing) and opens no database. <c>Program.WriterModes</c> does not hold it, and
 /// <c>AReaderModeNeverMakesTheDataDirectoryTests</c> runs it against a missing named root.</para>
-/// <para><b>The limits are the device's.</b> Epics per epoch, MVP epics, stories per epic and tasks per story are the work method of the <c>roles</c> answer — the shipped defaults with a person's
+/// <para><b>The limits are the device's.</b> Epics per epoch, MVP epics and stories per epic are the work method of the <c>roles</c> answer — the shipped defaults with a person's
 /// <c>COAI_ROLES_WORK_METHOD</c> over them — and the answer says <c>source: device</c> or <c>default</c> and the <c>settingsRevision</c>, because a plan valid on one device can be invalid on
 /// another. A setting that did not read is a note, so the numbers that were used are never a surprise.</para>
 /// <para><b>Exit codes.</b> 0 a valid plan; 1 an invalid one (the answer lists the errors); <b>65</b> for the wrong arguments, a path that is not a folder or a folder with no
@@ -103,7 +103,6 @@ internal static class ValidateWorkMode
             json.WriteNumber("epochs", report.Counts.Epochs);
             json.WriteNumber("epics", report.Counts.Epics);
             json.WriteNumber("stories", report.Counts.Stories);
-            json.WriteNumber("tasks", report.Counts.Tasks);
             json.WriteEndObject();
             json.WriteStartObject("limits");
             json.WriteNumber("maxEpicsPerEpoch", method.MaxEpicsPerEpoch);
@@ -112,7 +111,6 @@ internal static class ValidateWorkMode
             json.WriteNumber("max", method.MvpMax);
             json.WriteEndObject();
             json.WriteNumber("maxStoriesPerEpic", method.MaxStoriesPerEpic);
-            json.WriteNumber("maxTasksPerStory", method.MaxTasksPerStory);
             json.WriteString("source", source);
             json.WriteString("settingsRevision", roles.SettingsRevision);
             json.WriteEndObject();

@@ -12,7 +12,7 @@ namespace CoaiMcp.Server.Work;
 /// <param name="RepositoryId">The id of the green records and the claim (<see cref="GreenTrees.RepositoryIdOf"/>).</param>
 /// <param name="FeatureFolder">The plan's folder, from the top of the repository.</param>
 /// <param name="ScopeFile">The node file of the scope, from the top of the repository.</param>
-/// <param name="ScopeNode">The scope's node (<c>epoch-N</c>, <c>epoch-N/eN-x</c>, <c>…/sN-x</c> or <c>…/tN-x</c>).</param>
+/// <param name="ScopeNode">The scope's node (<c>epoch-N</c>, <c>epoch-N/eN-x</c> or <c>…/sN-x</c>).</param>
 /// <param name="Branch">The integration branch, <c>refs/heads/work/&lt;feature id&gt;/&lt;epoch id&gt;</c>.</param>
 /// <param name="StartCommit">The head of the branch when the run started: the plan is read from this commit and from no other place.</param>
 /// <param name="MaxParallel">1 to 3.</param>
@@ -76,7 +76,7 @@ internal sealed class WorkRunStore(string jobFolder)
     public string LogsFolder => Path.Combine(WorkDir, "logs");
 
     public string TaskFile(string node) =>
-        PendingResolutions.IsTask(node) ? Path.Combine(TasksFolder, node.Replace('/', '.') + ".json") : throw new ArgumentException("the node is not a task node of the plan: epoch-N/eN-x/sN-x/tN-x", nameof(node));
+        PendingResolutions.IsStoryNode(node) ? Path.Combine(TasksFolder, node.Replace('/', '.') + ".json") : throw new ArgumentException("the node is not a story node of the plan: epoch-N/eN-x/sN-x", nameof(node));
 
     // ---------- writes ----------
 
@@ -98,13 +98,13 @@ internal sealed class WorkRunStore(string jobFolder)
 
     /// <summary>Writes the file of a task inside the fence. Empty when written; else the sentence (nothing was written).</summary>
     public string SaveTask(IWorkFence fence, WorkTaskRecord task) =>
-        PendingResolutions.IsTask(task.Node)
+        PendingResolutions.IsStoryNode(task.Node)
             ? Stepped(fence, Path.GetFileName(TaskFile(task.Node)), () =>
             {
                 Directory.CreateDirectory(TasksFolder);
                 AtomicFile.Write(TaskFile(task.Node), JsonSerializer.Serialize(task, WorkJsonContext.Default.WorkTaskRecord), AtomicFile.SharingRetry);
             })
-            : "the task is not a task node of the plan: epoch-N/eN-x/sN-x/tN-x";
+            : "the task is not a story node of the plan: epoch-N/eN-x/sN-x";
 
     private static string Stepped(IWorkFence fence, string what, Action write)
     {
@@ -143,7 +143,7 @@ internal sealed class WorkRunStore(string jobFolder)
             foreach (var file in Directory.EnumerateFiles(TasksFolder, "*.json").Order(StringComparer.Ordinal))
             {
                 var (task, why) = ReadFile(file, WorkJsonContext.Default.WorkTaskRecord);
-                if (task is null || !PendingResolutions.IsTask(task.Node) || TaskFile(task.Node) != file)
+                if (task is null || !PendingResolutions.IsStoryNode(task.Node) || TaskFile(task.Node) != file)
                 {
                     return new WorkRunRead.Unreadable(Path.GetFileName(file), why ?? "the file is not the file of the task it names");
                 }

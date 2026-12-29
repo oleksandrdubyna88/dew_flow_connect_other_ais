@@ -73,7 +73,7 @@ internal abstract record CloseResult
 /// The pending resolutions and the resolution records of ONE run — the files <c>work/pending/&lt;task&gt;.json</c> and <c>work/resolved/&lt;task&gt;-&lt;round&gt;.json</c> of the run's job folder (epoch 3 E5 s4 t2; spec F).
 /// </summary>
 /// <remarks>
-/// <para><b>The task name.</b> A task is its node in the plan, four ids of the plan's own shapes joined by <c>/</c> (<c>epoch-3/e5-work-scheduler/s4-gate-and-resolver/t1-task-gate</c>), at most <see cref="MaxTaskLength"/> characters. In a file name the <c>/</c> is a <c>.</c>: no
+/// <para><b>The task name.</b> A task of a run is a story of the plan (the last level, issue #1161): its node, three ids of the plan's own shapes joined by <c>/</c> (<c>epoch-3/e5-work-scheduler/s4-gate-and-resolver</c>), at most <see cref="MaxTaskLength"/> characters. In a file name the <c>/</c> is a <c>.</c>: no
 /// id has one, so the name reads back to the node and holds nothing that could leave the folder. A name that is not of that shape is refused before any file is made.</para>
 /// <para><b>Whole or not at all.</b> A pending file is written through <see cref="AtomicFile"/> (a temporary file and a rename). A resolution record is written to a temporary file and moved into place without replacing: the FIRST record of a round stands, and a second writer finds it.</para>
 /// <para><b>The record first</b> (plan gate F4). <see cref="Close"/> writes the record, and only then removes the pending file. A process that ends between the two leaves both; the next reader (<see cref="List"/>, <see cref="Close"/>) finds the record, removes the pending file and does not
@@ -109,8 +109,8 @@ internal sealed class PendingResolutions(string jobFolder, TimeProvider clock)
 
     private string ResolvedDir => Path.Combine(jobFolder, "work", "resolved");
 
-    /// <summary>True for a task node of the strict shape: <c>epoch-N/eN-x/sN-x/tN-x</c>, each by its own pattern, in printable ASCII.</summary>
-    public static bool IsTask(string task)
+    /// <summary>True for a story node of the strict shape: <c>epoch-N/eN-x/sN-x</c>, each by its own pattern, in printable ASCII (a story is the unit of a run, issue #1161).</summary>
+    public static bool IsStoryNode(string task)
     {
         if (task is null || task.Length == 0 || task.Length > MaxTaskLength)
         {
@@ -119,11 +119,10 @@ internal sealed class PendingResolutions(string jobFolder, TimeProvider clock)
 
         var parts = task.Split('/');
 
-        return parts.Length == 4
+        return parts.Length == 3
             && WorkTables.IsId(WorkTables.EpochIdPattern, parts[0])
             && WorkTables.IsId(WorkTables.EpicIdPattern, parts[1])
-            && WorkTables.IsId(WorkTables.StoryIdPattern, parts[2])
-            && WorkTables.IsId(WorkTables.TaskIdPattern, parts[3]);
+            && WorkTables.IsId(WorkTables.StoryIdPattern, parts[2]);
     }
 
     public string PendingFile(string task) => Path.Combine(PendingDir, Stem(task) + Json);
@@ -134,7 +133,7 @@ internal sealed class PendingResolutions(string jobFolder, TimeProvider clock)
             : throw new ArgumentOutOfRangeException(nameof(round), $"a round is 1 to {MostRound}");
 
     private static string Stem(string task) =>
-        IsTask(task) ? task.Replace('/', '.') : throw new ArgumentException("the task is not a task node of the plan: epoch-N/eN-x/sN-x/tN-x", nameof(task));
+        IsStoryNode(task) ? task.Replace('/', '.') : throw new ArgumentException("the task is not a story node of the plan: epoch-N/eN-x/sN-x", nameof(task));
 
     // ---------- the pending file ----------
 
@@ -162,7 +161,7 @@ internal sealed class PendingResolutions(string jobFolder, TimeProvider clock)
 
     /// <summary>The pending resolution of a task, or null when there is none or it cannot be read.</summary>
     public PendingResolution? Read(string task) =>
-        IsTask(task) && ReadPending(PendingFile(task), task) is Parsed<PendingResolution> parsed ? parsed.Value : null;
+        IsStoryNode(task) && ReadPending(PendingFile(task), task) is Parsed<PendingResolution> parsed ? parsed.Value : null;
 
     /// <summary>Changes the pending resolution of a task (the resolver's state, mostly). False when there is none that can be read, or the change is refused.</summary>
     public bool Update(string task, Func<PendingResolution, PendingResolution> change) =>
@@ -241,9 +240,9 @@ internal sealed class PendingResolutions(string jobFolder, TimeProvider clock)
     /// </summary>
     public CloseResult Close(string task, string by, IReadOnlyList<ResolvedDecision> decisions, IReadOnlyList<PendingFinding> open)
     {
-        if (!IsTask(task))
+        if (!IsStoryNode(task))
         {
-            return new CloseResult.Refused("the task is not a task node of the plan: epoch-N/eN-x/sN-x/tN-x");
+            return new CloseResult.Refused("the task is not a story node of the plan: epoch-N/eN-x/sN-x");
         }
 
         if (by is not (ResolvedBy.Main or ResolvedBy.Resolver or ResolvedBy.GoodEnough))
@@ -525,7 +524,7 @@ internal sealed class PendingResolutions(string jobFolder, TimeProvider clock)
 
         var task = fileName[..^Json.Length].Replace('.', '/');
 
-        return IsTask(task) ? task : null;
+        return IsStoryNode(task) ? task : null;
     }
 
     /// <summary>The task and the round a record name says (<c>…t1-task-gate-2.json</c>), or null.</summary>
@@ -545,14 +544,14 @@ internal sealed class PendingResolutions(string jobFolder, TimeProvider clock)
 
         var task = stem[..dash].Replace('.', '/');
 
-        return IsTask(task) ? (task, round) : null;
+        return IsStoryNode(task) ? (task, round) : null;
     }
 
     private static string Refusal(PendingResolution r)
     {
-        if (!IsTask(r.Task))
+        if (!IsStoryNode(r.Task))
         {
-            return "the task is not a task node of the plan: epoch-N/eN-x/sN-x/tN-x";
+            return "the task is not a story node of the plan: epoch-N/eN-x/sN-x";
         }
 
         if (r.Round is < 1 or > MostRound)

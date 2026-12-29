@@ -22,7 +22,7 @@ internal abstract record BaPublished
     public sealed record Stale : BaPublished;
 }
 
-/// <summary>One line of <c>ba-manifest.json</c>: the file's path from the repository's top, the SHA-256 (hex, lower case) of its text with LF line ends, and <c>story</c> or <c>task</c>.</summary>
+/// <summary>One line of <c>ba-manifest.json</c>: the file's path from the repository's top, the SHA-256 (hex, lower case) of its text with LF line ends, and <c>story</c>.</summary>
 internal sealed record BaManifestEntry(string Path, string Sha256, string Kind);
 
 /// <summary>

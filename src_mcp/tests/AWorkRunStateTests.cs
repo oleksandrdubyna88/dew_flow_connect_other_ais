@@ -80,30 +80,30 @@ public sealed class AWorkRunStateTests
     /// <summary>A run with one task a that is brought to <paramref name="state"/>; the one task is never blocked by anything.</summary>
     private static WorkRunState InState(string state)
     {
-        var run = Run(WorkRunPlan.OneStory(("t1-a", "[]", true, 3)));
+        var run = Run(WorkRunPlan.OneEpic(("s1-a", "[]", true, 3)));
 
         return state switch
         {
             S.Waiting => run,
-            S.Running => Apply(run, Start("t1-a")),
-            S.Gate => Apply(run, Start("t1-a"), new WorkEvent.JobGreen(N("t1-a"))),
-            S.Pending => Apply(run, Start("t1-a"), new WorkEvent.JobGreen(N("t1-a")), new WorkEvent.GatePending(N("t1-a"))),
-            S.Lane => Apply(run, ToLane("t1-a")),
-            S.Merged => Apply(run, ToMerged("t1-a", Commit('b'))),
-            S.Failed => Apply(run, Start("t1-a"), new WorkEvent.Ended(N("t1-a"), S.Failed, "the job failed")),
+            S.Running => Apply(run, Start("s1-a")),
+            S.Gate => Apply(run, Start("s1-a"), new WorkEvent.JobGreen(N("s1-a"))),
+            S.Pending => Apply(run, Start("s1-a"), new WorkEvent.JobGreen(N("s1-a")), new WorkEvent.GatePending(N("s1-a"))),
+            S.Lane => Apply(run, ToLane("s1-a")),
+            S.Merged => Apply(run, ToMerged("s1-a", Commit('b'))),
+            S.Failed => Apply(run, Start("s1-a"), new WorkEvent.Ended(N("s1-a"), S.Failed, "the job failed")),
             _ => throw new ArgumentOutOfRangeException(nameof(state)),
         };
     }
 
     private static WorkEvent EventNamed(string name) => name switch
     {
-        "started" => Start("t1-a"),
-        "job-green" => new WorkEvent.JobGreen(N("t1-a")),
-        "gate-pending" => new WorkEvent.GatePending(N("t1-a")),
-        "gate-passed" => new WorkEvent.GatePassed(N("t1-a")),
-        "merged" => new WorkEvent.Merged(N("t1-a"), Commit('c')),
-        "ended" => new WorkEvent.Ended(N("t1-a"), S.CandidateRed, "red"),
-        "no-slot" => new WorkEvent.NoSlot(N("t1-a")),
+        "started" => Start("s1-a"),
+        "job-green" => new WorkEvent.JobGreen(N("s1-a")),
+        "gate-pending" => new WorkEvent.GatePending(N("s1-a")),
+        "gate-passed" => new WorkEvent.GatePassed(N("s1-a")),
+        "merged" => new WorkEvent.Merged(N("s1-a"), Commit('c')),
+        "ended" => new WorkEvent.Ended(N("s1-a"), S.CandidateRed, "red"),
+        "no-slot" => new WorkEvent.NoSlot(N("s1-a")),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 
@@ -123,25 +123,25 @@ public sealed class AWorkRunStateTests
     [Fact]
     public void D1_TheRecovery_MakesInterruptedEveryTaskThatIsNotAtAnEnd_AndKeepsTheIdOfItsChildJob()
     {
-        var plan = WorkRunPlan.OneStory(("t1-a", "[]", true, 3), ("t2-b", "[]", true, 3), ("t3-c", "[]", true, 3), ("t4-d", "[t1-a]", false, 3), ("t5-e", "[]", true, 3));
+        var plan = WorkRunPlan.OneEpic(("s1-a", "[]", true, 3), ("s2-b", "[]", true, 3), ("s3-c", "[]", true, 3), ("s4-d", "[s1-a]", false, 3), ("s5-e", "[]", true, 3));
         var run = Run(plan);
-        run = Apply(run, ToMerged("t1-a", Commit('1')));
-        run = Apply(run, Start("t2-b"), Start("t3-c"));
-        run = Apply(run, new WorkEvent.JobGreen(N("t3-c")), new WorkEvent.GatePending(N("t3-c")));
-        var childOfB = run.Task(N("t2-b"))!.ChildJobId;
-        var childOfC = run.Task(N("t3-c"))!.ChildJobId;
+        run = Apply(run, ToMerged("s1-a", Commit('1')));
+        run = Apply(run, Start("s2-b"), Start("s3-c"));
+        run = Apply(run, new WorkEvent.JobGreen(N("s3-c")), new WorkEvent.GatePending(N("s3-c")));
+        var childOfB = run.Task(N("s2-b"))!.ChildJobId;
+        var childOfC = run.Task(N("s3-c"))!.ChildJobId;
 
-        var recovered = Apply(run, new WorkEvent.Recovered(new Dictionary<string, string> { [N("t2-b")] = "running", [N("t3-c")] = "succeeded" }));
+        var recovered = Apply(run, new WorkEvent.Recovered(new Dictionary<string, string> { [N("s2-b")] = "running", [N("s3-c")] = "succeeded" }));
 
-        StateOf(recovered, "t1-a").Should().Be(S.Merged, "a task at an end is left as it is");
-        new[] { "t2-b", "t3-c", "t4-d", "t5-e" }.Should().OnlyContain(id => StateOf(recovered, id) == S.Interrupted);
-        recovered.Task(N("t2-b"))!.ChildJobId.Should().Be(childOfB);
-        recovered.Task(N("t2-b"))!.Reason.Should().Contain(childOfB).And.Contain("running");
-        recovered.Task(N("t3-c"))!.Reason.Should().Contain(childOfC).And.Contain("succeeded").And.Contain("pending");
-        recovered.Task(N("t5-e"))!.Reason.Should().Contain("no child job");
+        StateOf(recovered, "s1-a").Should().Be(S.Merged, "a task at an end is left as it is");
+        new[] { "s2-b", "s3-c", "s4-d", "s5-e" }.Should().OnlyContain(id => StateOf(recovered, id) == S.Interrupted);
+        recovered.Task(N("s2-b"))!.ChildJobId.Should().Be(childOfB);
+        recovered.Task(N("s2-b"))!.Reason.Should().Contain(childOfB).And.Contain("running");
+        recovered.Task(N("s3-c"))!.Reason.Should().Contain(childOfC).And.Contain("succeeded").And.Contain("pending");
+        recovered.Task(N("s5-e"))!.Reason.Should().Contain("no child job");
         recovered.Outcome.Should().Be("lost");
         recovered.Head.Should().Be(Commit('1'));
-        Refused(recovered, Start("t5-e")).Sentence.Should().Contain("over");
+        Refused(recovered, Start("s5-e")).Sentence.Should().Contain("over");
     }
 
     // ---------- d2: R2 ----------
@@ -150,22 +150,22 @@ public sealed class AWorkRunStateTests
     public void D2_R2_ATaskThatFails_MakesBlocked_EveryTaskThatWaitsForIt_DirectlyOrThroughOthers_WithItsName()
     {
         // a <- c <- e, b alone, d alone
-        var plan = WorkRunPlan.OneStory(("t1-a", "[]", true, 3), ("t2-b", "[]", true, 3), ("t3-c", "[t1-a]", false, 3), ("t4-d", "[]", true, 3), ("t5-e", "[t3-c]", false, 3));
-        var run = Apply(Run(plan), Start("t1-a"), Start("t2-b"));
+        var plan = WorkRunPlan.OneEpic(("s1-a", "[]", true, 3), ("s2-b", "[]", true, 3), ("s3-c", "[s1-a]", false, 3), ("s4-d", "[]", true, 3), ("s5-e", "[s3-c]", false, 3));
+        var run = Apply(Run(plan), Start("s1-a"), Start("s2-b"));
 
-        var after = Apply(run, new WorkEvent.Ended(N("t1-a"), S.Failed, "the job failed"));
+        var after = Apply(run, new WorkEvent.Ended(N("s1-a"), S.Failed, "the job failed"));
 
-        StateOf(after, "t1-a").Should().Be(S.Failed);
-        foreach (var id in new[] { "t3-c", "t5-e" })
+        StateOf(after, "s1-a").Should().Be(S.Failed);
+        foreach (var id in new[] { "s3-c", "s5-e" })
         {
             after.Task(N(id))!.State.Should().Be(S.Blocked);
-            after.Task(N(id))!.Root.Should().Be(N("t1-a"), "it names the first task that did not merge");
-            after.Task(N(id))!.Reason.Should().Contain(N("t1-a"));
+            after.Task(N(id))!.Root.Should().Be(N("s1-a"), "it names the first task that did not merge");
+            after.Task(N(id))!.Reason.Should().Contain(N("s1-a"));
         }
 
-        StateOf(after, "t2-b").Should().Be(S.Running, "no other task changes");
-        StateOf(after, "t4-d").Should().Be(S.Waiting);
-        after.Next(2, 2).Select(task => task.Folder).Should().Equal("t4-d");
+        StateOf(after, "s2-b").Should().Be(S.Running, "no other task changes");
+        StateOf(after, "s4-d").Should().Be(S.Waiting);
+        after.Next(2, 2).Select(task => task.Folder).Should().Equal("s4-d");
     }
 
     // ---------- d3: R1, Next ----------
@@ -175,8 +175,8 @@ public sealed class AWorkRunStateTests
     [Fact]
     public void D3_R1_ARandomWalk_NeverHasMoreThanMaxParallelRunning_AndANotParallelTaskIsAlwaysAlone()
     {
-        var plan = WorkRunPlan.OneStory(
-            ("t1-a", "[]", true, 5), ("t2-b", "[]", true, 4), ("t3-c", "[t1-a]", false, 3), ("t4-d", "[]", false, 2), ("t5-e", "[t2-b]", false, 3), ("t6-f", "[t3-c,t5-e]", false, 3));
+        var plan = WorkRunPlan.OneEpic(
+            ("s1-a", "[]", true, 5), ("s2-b", "[]", true, 4), ("s3-c", "[s1-a]", false, 3), ("s4-d", "[]", false, 2), ("s5-e", "[s2-b]", false, 3), ("s6-f", "[s3-c,s5-e]", false, 3));
         var graph = plan.Graph(WorkRunPlan.Epoch);
         for (var seed = 1; seed <= 25; seed++)
         {
@@ -192,7 +192,7 @@ public sealed class AWorkRunStateTests
                 }
 
                 run.Tasks.Count(t => t.State == S.Running).Should().BeLessThanOrEqualTo(max);
-                foreach (var alone in graph.Tasks.Where(t => !t.Parallel && S.IsLive(run.Task(t.Node)!.State)))
+                foreach (var alone in graph.Stories.Where(t => !t.Parallel && S.IsLive(run.Task(t.Node)!.State)))
                 {
                     run.Tasks.Count(t => S.IsLive(t.State)).Should().Be(1, $"{alone.Folder} runs alone (seed {seed})");
                 }
@@ -224,19 +224,19 @@ public sealed class AWorkRunStateTests
     [Fact]
     public void D3_R8_ACoderJobThatEndsNoSlot_IsPutBackThreeTimes_AndTheFourthTimeTheTaskFailsAndBlocksItsDependants()
     {
-        var plan = WorkRunPlan.OneStory(("t1-a", "[]", true, 3), ("t2-b", "[t1-a]", false, 3));
+        var plan = WorkRunPlan.OneEpic(("s1-a", "[]", true, 3), ("s2-b", "[s1-a]", false, 3));
         var run = Run(plan);
         for (var time = 1; time <= WorkRunState.MostNoSlotRetries; time++)
         {
-            run = Apply(run, Start("t1-a"), new WorkEvent.NoSlot(N("t1-a")));
-            StateOf(run, "t1-a").Should().Be(S.Waiting, $"put back the {time}. time");
-            run.Task(N("t1-a"))!.NoSlotRetries.Should().Be(time);
+            run = Apply(run, Start("s1-a"), new WorkEvent.NoSlot(N("s1-a")));
+            StateOf(run, "s1-a").Should().Be(S.Waiting, $"put back the {time}. time");
+            run.Task(N("s1-a"))!.NoSlotRetries.Should().Be(time);
         }
 
-        run = Apply(run, Start("t1-a"), new WorkEvent.NoSlot(N("t1-a")));
+        run = Apply(run, Start("s1-a"), new WorkEvent.NoSlot(N("s1-a")));
 
-        StateOf(run, "t1-a").Should().Be(S.Failed);
-        run.Task(N("t1-a"))!.Reason.Should().Contain("no-slot");
-        StateOf(run, "t2-b").Should().Be(S.Blocked);
+        StateOf(run, "s1-a").Should().Be(S.Failed);
+        run.Task(N("s1-a"))!.Reason.Should().Contain("no-slot");
+        StateOf(run, "s2-b").Should().Be(S.Blocked);
     }
 }

@@ -4,10 +4,10 @@ using CoaiMcp.Core.Work;
 namespace CoaiMcp.Roles;
 
 /// <summary>The work method's numbers (server.md §8) — read by the validator (<c>validate_work</c>) and the instructions, never typed into them.</summary>
-internal sealed record WorkMethod(int MvpMin, int MvpMax, int MaxEpicsPerEpoch, int MinConsultsPerEpoch, int MinConsultsPerEpic, int MaxStoriesPerEpic, int MaxTasksPerStory)
+internal sealed record WorkMethod(int MvpMin, int MvpMax, int MaxEpicsPerEpoch, int MinConsultsPerEpoch, int MinConsultsPerEpic, int MaxStoriesPerEpic)
 {
     /// <summary>The numbers the work-plan validator checks against: the device's, exactly as the <c>roles</c> answer holds them.</summary>
-    internal WorkLimits ToLimits() => new(MaxEpicsPerEpoch, MvpMin, MvpMax, MaxStoriesPerEpic, MaxTasksPerStory);
+    internal WorkLimits ToLimits() => new(MaxEpicsPerEpoch, MvpMin, MvpMax, MaxStoriesPerEpic);
 }
 
 /// <summary>The main AI the answer is for.</summary>

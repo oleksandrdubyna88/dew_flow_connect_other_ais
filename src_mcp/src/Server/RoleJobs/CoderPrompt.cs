@@ -6,8 +6,8 @@ using CoaiMcp.Runners.Consultation;
 
 namespace CoaiMcp.Server.RoleJobs;
 
-/// <summary>What the coder's prompt says about its task — text and lists, ready to be placed; <see cref="CoderTask"/> makes it from the task file.</summary>
-/// <param name="TaskPath">The task file, from the repository's top, written with <c>/</c>.</param>
+/// <summary>What the coder's prompt says about its story (the unit of work) — text and lists, ready to be placed; <see cref="CoderTask"/> makes it from the story file.</summary>
+/// <param name="TaskPath">The story file, from the repository's top, written with <c>/</c>.</param>
 internal sealed record CoderPromptInputs(string TaskPath, string TaskId, string Title, string Kind, IReadOnlyList<string> Files, IReadOnlyList<WorkDod> Dod);
 
 /// <summary>
@@ -147,7 +147,7 @@ internal static class CoderPrompt
         ["taskId"] = inputs.TaskId,
         ["title"] = inputs.Title,
         ["kind"] = inputs.Kind,
-        ["files"] = inputs.Files.Count == 0 ? "- (the task names no file: find the right ones in the repository)" : string.Join('\n', inputs.Files.Select(file => $"- `{file}`")),
+        ["files"] = inputs.Files.Count == 0 ? "- (the story names no file: find the right ones in the repository)" : string.Join('\n', inputs.Files.Select(file => $"- `{file}`")),
         ["dod"] = string.Join('\n', inputs.Dod.Select(item => $"- {item.Id}: {item.Item}")),
         ["schema"] = PromptTemplate.Embedded(SchemaResource).TrimEnd(),
     };

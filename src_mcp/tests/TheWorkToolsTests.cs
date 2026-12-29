@@ -29,7 +29,7 @@ public sealed class TheWorkToolsTests
 
     private static string Epic => "plan/epoch-1/e1-core/epic.yaml";
 
-    private static string Task2 => PlanBindingRig.Story + "/tasks/t2-b/task.yaml";
+    private const string Story2 = "plan/epoch-1/e1-core/stories/s2-b/story.yaml";
 
     private static (WorkService Work, RoleJobService Jobs) Make(PlanBindingRig rig, TimeProvider? clock = null)
     {
@@ -47,8 +47,8 @@ public sealed class TheWorkToolsTests
     private static async Task<PlanBindingRig> ApprovedAsync()
     {
         var rig = await PlanBindingRig.CreateAsync();
-        BaScenario.Write(rig.Repo, Task2, WorkPlanYaml.Task(new BaTask("t2-b", "Second", "code", 3, ["t1-a"], false, ["src/b.cs"], [new BaDod("d1", "b works")], null)));
-        await rig.CommitAsync("a second task");
+        BaScenario.Write(rig.Repo, Story2, WorkPlanYaml.Story(new BaStory("s2-b", "Second", ["s1-first"], "code", 3, false, ["src/b.cs"], [new BaDod("d1", "b works")])));
+        await rig.CommitAsync("a second story");
         await rig.ApproveAsync();
 
         return rig;
@@ -76,7 +76,7 @@ public sealed class TheWorkToolsTests
         answer.GetProperty("startCommit").GetString().Should().Be(await rig.HeadAsync());
         answer.GetProperty("timeoutMinutes").GetInt32().Should().Be(480);
         answer.GetProperty("tasks").EnumerateArray().Select(task => (task.GetProperty("node").GetString(), task.GetProperty("state").GetString()))
-            .Should().Equal((WorkRunPlan.Node("t1-a", "s1-first"), S.Waiting), (WorkRunPlan.Node("t2-b", "s1-first"), S.Waiting));
+            .Should().Equal((WorkRunPlan.Node("s1-first"), S.Waiting), (WorkRunPlan.Node("s2-b"), S.Waiting));
         var job = rig.Jobs.Read(workId)!;
         job.Role.Should().Be("work");
         job.TimeoutMinutes.Should().Be(480);
@@ -132,9 +132,9 @@ public sealed class TheWorkToolsTests
         var workId = Parse(await work.StartAsync(rig.Repo, Epic, null, null, TestContext.Current.CancellationToken)).GetProperty("workId").GetString()!;
         var folder = rig.Jobs.FolderOf(workId)!.Location;
         var pending = new PendingResolutions(folder, TimeProvider.System);
-        pending.Write(new PendingResolution(WorkRunPlan.Node("t1-a", "s1-first"), "coder/r20261201100000-aabbccdd", new string('a', 40), "s1", 1, "revise", [new PendingFinding("f1", "major", "a finding", new string('b', 64))], "2026-12-01T10:00:00.0000000+00:00", ResolverState.None)).Should().BeEmpty();
-        pending.Write(new PendingResolution(WorkRunPlan.Node("t2-b", "s1-first"), "coder/r20261201100001-aabbccdd", new string('a', 40), "s1", 1, "revise", [new PendingFinding("f1", "major", "another", new string('b', 64))], "2026-12-01T10:00:00.0000000+00:00", ResolverState.None)).Should().BeEmpty();
-        pending.Close(WorkRunPlan.Node("t2-b", "s1-first"), ResolvedBy.Main, [new ResolvedDecision("f1", "accept", string.Empty)], []).Should().BeOfType<CloseResult.Closed>();
+        pending.Write(new PendingResolution(WorkRunPlan.Node("s1-first"), "coder/r20261201100000-aabbccdd", new string('a', 40), "s1", 1, "revise", [new PendingFinding("f1", "major", "a finding", new string('b', 64))], "2026-12-01T10:00:00.0000000+00:00", ResolverState.None)).Should().BeEmpty();
+        pending.Write(new PendingResolution(WorkRunPlan.Node("s2-b"), "coder/r20261201100001-aabbccdd", new string('a', 40), "s1", 1, "revise", [new PendingFinding("f1", "major", "another", new string('b', 64))], "2026-12-01T10:00:00.0000000+00:00", ResolverState.None)).Should().BeEmpty();
+        pending.Close(WorkRunPlan.Node("s2-b"), ResolvedBy.Main, [new ResolvedDecision("f1", "accept", string.Empty)], []).Should().BeOfType<CloseResult.Closed>();
 
         var first = await work.StatusAsync(workId, 0, TestContext.Current.CancellationToken);
         var again = await Make(rig).Work.StatusAsync(workId, 0, TestContext.Current.CancellationToken);

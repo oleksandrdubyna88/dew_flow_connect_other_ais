@@ -7,7 +7,7 @@ using CoaiMcp.Server.RoleJobs;
 
 namespace CoaiMcp.Server.Work;
 
-/// <summary>A request that passed every refusal that needs no job: where the plan is, the scope, the integration branch and the start commit, what is merged already, and the tasks of the scope.</summary>
+/// <summary>A request that passed every refusal that needs no job: where the plan is, the scope, the integration branch and the start commit, what is merged already, and the stories of the scope.</summary>
 /// <param name="RepoPath">The top folder of the repository.</param>
 /// <param name="RepositoryId">The id of the green records, from the common git folder.</param>
 /// <param name="CommonGitDir">The repository's common git folder: where the claim lives.</param>
@@ -20,7 +20,7 @@ namespace CoaiMcp.Server.Work;
 /// <param name="BranchExists">Whether the branch was there when the request was read; when it was not, it is made at <paramref name="HeadCommit"/> by <see cref="WorkRunRequest.MakeBranchAsync"/>.</param>
 /// <param name="HeadCommit">HEAD of <paramref name="RepoPath"/> when the request was read.</param>
 /// <param name="StartCommit">The head of the branch, or HEAD when it is not there yet: the plan was read from this commit.</param>
-/// <param name="Merged">The task nodes that the integration branch holds (R5).</param>
+/// <param name="Merged">The story nodes that the integration branch holds (R5).</param>
 /// <param name="Graph">The graph of the scope, from the plan at the start commit.</param>
 internal sealed record WorkRunPlanned(
     string RepoPath, string RepositoryId, string CommonGitDir, string FeatureFolder, string FeatureId, string EpochId, string ScopeFile, string ScopeNode, string Branch, bool BranchExists, string HeadCommit, string StartCommit,
@@ -42,23 +42,23 @@ internal abstract record WorkRunCheck
 /// The request of a run and every refusal BEFORE a job is made (epoch 3 E5 s5 t2 d1 to d3; R4, R5, G6): nothing here makes a folder or writes a file but the integration branch (<see cref="MakeBranchAsync"/>, which the service calls after it holds the claim).
 /// </summary>
 /// <remarks>
-/// <para><b>What is refused</b>, each by name: a scope file that is not the <c>epoch.yaml</c>, <c>epic.yaml</c>, <c>story.yaml</c> or <c>task.yaml</c> of a plan inside the repository; a plan that is not valid when it is READ FROM GIT at the start commit (<see cref="GitWorkFolder"/> and the validator of <c>validate_work</c>, with the
-/// device's limits); a task of the scope that the binding rule of E2 s5 and E3 s3 does not bind (<see cref="CoderPlanBinding.CheckJobAsync"/>, the same function, asked with the record the coder job of that task would have; the task is named); an integration branch that a worktree has checked out; a task whose
+/// <para><b>What is refused</b>, each by name: a scope file that is not the <c>epoch.yaml</c>, <c>epic.yaml</c> or <c>story.yaml</c> of a plan inside the repository (a story is the last level, issue #1161: an old <c>task.yaml</c> is refused with the name of its story); a plan that is not valid when it is READ FROM GIT at the start commit (<see cref="GitWorkFolder"/> and the validator of <c>validate_work</c>, with the
+/// device's limits); a story of the scope that the binding rule of E2 s5 and E3 s3 does not bind (<see cref="CoderPlanBinding.CheckJobAsync"/>, the same function, asked with the record the coder job of that story would have; the story is named); an integration branch that a worktree has checked out; a story whose
 /// name cannot be a trailer of a merge commit. A live run on the same branch is the claim's refusal (<see cref="BranchClaim"/>), made in the same start.</para>
 /// <para><b>The integration branch</b> is <c>work/&lt;feature id&gt;/&lt;epoch id&gt;</c>. When it is not there it is made at HEAD of <c>repoPath</c> through <see cref="CandidateGit.AdvanceAsync"/> with the zero id; the start commit is its head, and the plan is read from that commit and from no other place.</para>
-/// <para><b>What is merged already</b> (R5) is <see cref="CandidateGit.MergedTasksAsync"/>; a scope task that waits for an outside task that is not merged starts blocked with the name of that task (G6, <see cref="WorkRunState.Start"/>). A trailer holds the node with a <c>.</c> for each <c>/</c> (<see cref="TrailerOf"/>).</para>
+/// <para><b>What is merged already</b> (R5) is <see cref="CandidateGit.MergedTasksAsync"/>; a scope story that waits for an outside story that is not merged starts blocked with the name of that story (G6, <see cref="WorkRunState.Start"/>). A trailer holds the node with a <c>.</c> for each <c>/</c> (<see cref="TrailerOf"/>).</para>
 /// </remarks>
 internal sealed class WorkRunRequest(CandidateGit candidates, GitHistory git, SessionStore sessions, Func<string, string?> settings)
 {
     private const int MostQuoted = 3;
 
-    /// <summary>The value of the <c>Coai-Task</c> trailer of a task node: each <c>/</c> is a <c>.</c> (no id of the plan has one), so it reads back to the node.</summary>
+    /// <summary>The value of the <c>Coai-Task</c> trailer of a story node (the trailer keeps its name: it is written in merge commits): each <c>/</c> is a <c>.</c> (no id of the plan has one), so it reads back to the node.</summary>
     public static string TrailerOf(string node) => node.Replace('/', '.');
 
-    /// <summary>The task node a trailer value names.</summary>
+    /// <summary>The story node a trailer value names.</summary>
     public static string NodeOf(string trailer) => trailer.Replace('.', '/');
 
-    private static readonly string[] NodeFiles = ["epoch.yaml", "epic.yaml", "story.yaml", "task.yaml"];
+    private static readonly string[] NodeFiles = ["epoch.yaml", "epic.yaml", "story.yaml"];
 
     public async Task<WorkRunCheck> CheckAsync(string repoPath, string scopeFile, CancellationToken ct)
     {
@@ -70,12 +70,17 @@ internal sealed class WorkRunRequest(CandidateGit candidates, GitHistory git, Se
         var (file, fileRefusal) = RoleRequestChecks.RelativeFile(scopeFile, "scopeFile");
         if (fileRefusal.Length > 0 || file.Length == 0)
         {
-            return Refused(fileRefusal.Length > 0 ? fileRefusal : "scopeFile is needed: the epoch.yaml, epic.yaml, story.yaml or task.yaml of a plan inside the repository");
+            return Refused(fileRefusal.Length > 0 ? fileRefusal : "scopeFile is needed: the epoch.yaml, epic.yaml or story.yaml of a plan inside the repository");
+        }
+
+        if (WorkNames.StoryOfOldTaskFile(file) is { } story)
+        {
+            return Refused($"scopeFile '{file}' is an old task file: a story is the last level of a plan now, so name its story, {story}");
         }
 
         if (Place(file) is not var (featureFolder, epoch, scopeNode))
         {
-            return Refused($"scopeFile '{file}' is not the epoch.yaml, epic.yaml, story.yaml or task.yaml of a plan: its path must end <feature>/epoch-N[/eN-x[/stories/sN-x[/tasks/tN-x]]]/<{string.Join(" | ", NodeFiles)}>, and the feature folder must hold a feature.yaml");
+            return Refused($"scopeFile '{file}' is not the epoch.yaml, epic.yaml or story.yaml of a plan: its path must end <feature>/epoch-N[/eN-x[/stories/sN-x]]/<{string.Join(" | ", NodeFiles)}>, and the feature folder must hold a feature.yaml");
         }
 
         var root = RealPath.Resolve(repoPath);
@@ -153,14 +158,14 @@ internal sealed class WorkRunRequest(CandidateGit candidates, GitHistory git, Se
         }
 
         var graph = WorkGraph.Of(feature, scopeNode);
-        if (!graph.Found || graph.Tasks.Count == 0)
+        if (!graph.Found || graph.Stories.Count == 0)
         {
-            return Refused(graph.Found ? $"'{scopeNode}' holds no task, so there is nothing to run" : graph.Refusal);
+            return Refused(graph.Found ? $"'{scopeNode}' holds no story, so there is nothing to run" : graph.Refusal);
         }
 
-        if (graph.Tasks.FirstOrDefault(task => !CandidateGit.IsTrailerValue(TrailerOf(task.Node))) is { } tooLong)
+        if (graph.Stories.FirstOrDefault(task => !CandidateGit.IsTrailerValue(TrailerOf(task.Node))) is { } tooLong)
         {
-            return Refused($"the task {tooLong.Node} has a name that cannot be the Coai-Task trailer of a merge commit (80 characters of letters, digits, '.', '_' and '-' at most), so it could not be merged and tracked");
+            return Refused($"the story {tooLong.Node} has a name that cannot be the Coai-Task trailer of a merge commit (80 characters of letters, digits, '.', '_' and '-' at most), so it could not be merged and tracked");
         }
 
         var merged = new HashSet<string>(StringComparer.Ordinal);
@@ -172,7 +177,7 @@ internal sealed class WorkRunRequest(CandidateGit candidates, GitHistory git, Se
                     merged.UnionWith(found.Tasks.Select(NodeOf));
                     break;
                 case MergedTasksOutcome.TooMany many:
-                    return Refused($"the first-parent history of {branch} has {many.Count} commits, more than the {CandidateGit.HistoryLimit} a run reads for the tasks that are merged; nothing is read from a history that long");
+                    return Refused($"the first-parent history of {branch} has {many.Count} commits, more than the {CandidateGit.HistoryLimit} a run reads for the stories that are merged; nothing is read from a history that long");
                 case MergedTasksOutcome.Unknown unknown:
                     return Refused($"what {branch} holds could not be read: {unknown.Sentence}");
             }
@@ -210,18 +215,18 @@ internal sealed class WorkRunRequest(CandidateGit candidates, GitHistory git, Se
     }
 
     /// <summary>
-    /// The binding rule (E2 s5, E3 s3), the same function as the gate's, for each task the run would start: the record the coder job of that task would have — started at the start commit, from the branch <c>repoPath</c> is on — must be bound to a plan that proceeded. The first task that is not is named.
+    /// The binding rule (E2 s5, E3 s3), the same function as the gate's, for each story the run would start: the record the coder job of that story would have — started at the start commit, from the branch <c>repoPath</c> is on — must be bound to a plan that proceeded. The first story that is not is named.
     /// </summary>
     private async Task<string> UnboundAsync(string repoPath, string featureFolder, WorkGraph graph, IReadOnlySet<string> merged, string start, CancellationToken ct)
     {
         var link = await CoderPlanBinding.CaptureAsync(sessions, new RoleJobRequest { RepoPath = repoPath }, ct);
-        foreach (var task in graph.Tasks.Where(task => !merged.Contains(task.Node)))
+        foreach (var task in graph.Stories.Where(task => !merged.Contains(task.Node)))
         {
             var taskFile = $"{featureFolder}/{task.Path}";
             var job = new RoleJobRecord { JobId = "r20000101000000-00000000", Role = RoleDescriptors.Coder, Repo = repoPath, TaskFile = taskFile, BaseSha = start, Plan = link };
             if (await CoderPlanBinding.CheckJobAsync(job, sessions, repoPath, ct) is PlanBindingOutcome.Refused refused)
             {
-                return $"the task {task.Node} ({taskFile}) is not bound to an approved plan, so no coder job could be started for it: {refused.Sentence}";
+                return $"the story {task.Node} ({taskFile}) is not bound to an approved plan, so no coder job could be started for it: {refused.Sentence}";
             }
         }
 
@@ -282,11 +287,10 @@ internal sealed class WorkRunRequest(CandidateGit candidates, GitHistory git, Se
         {
             "epoch.yaml" => 1,
             "epic.yaml" => 2,
-            "story.yaml" => 3,
-            _ => 4,
+            _ => 3,
         };
-        // the folders from the epoch down: epoch, epic, [stories] story, [tasks] task
-        var depth = levels switch { 1 => 1, 2 => 2, 3 => 4, _ => 6 };
+        // the folders from the epoch down: epoch, epic, [stories] story
+        var depth = levels switch { 1 => 1, 2 => 2, _ => 4 };
         if (folders.Length <= depth)
         {
             return null;
@@ -296,8 +300,7 @@ internal sealed class WorkRunRequest(CandidateGit candidates, GitHistory git, Se
         var featureFolder = string.Join('/', folders[..^depth]);
         var ok = WorkNames.IsEpoch(below[0])
             && (levels < 2 || WorkNames.IsEpic(below[1]))
-            && (levels < 3 || (below[2] == "stories" && WorkNames.IsStory(below[3])))
-            && (levels < 4 || (below[4] == "tasks" && WorkNames.IsTask(below[5])));
+            && (levels < 3 || (below[2] == "stories" && WorkNames.IsStory(below[3])));
         if (!ok)
         {
             return null;
@@ -307,8 +310,7 @@ internal sealed class WorkRunRequest(CandidateGit candidates, GitHistory git, Se
         {
             1 => new[] { below[0] },
             2 => [below[0], below[1]],
-            3 => [below[0], below[1], below[3]],
-            _ => [below[0], below[1], below[3], below[5]],
+            _ => [below[0], below[1], below[3]],
         };
 
         return (featureFolder, below[0], string.Join('/', names));

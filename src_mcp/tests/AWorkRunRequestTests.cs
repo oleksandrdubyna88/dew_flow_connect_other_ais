@@ -12,8 +12,8 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// Epoch 3 E5 s5 t2, DoD d1 to d3 (R4, R5, G6; <c>v2/epoch-3/e5-work-scheduler/stories/s5-work-run/tasks/t2-run-store-and-request/task.yaml</c>): <see cref="WorkRunRequest"/> refuses, before a job folder is made, a scope file that is not a node file of a plan, a plan that is not valid when it is read from git at the start commit, a
-/// task of the scope that the binding rule does not bind (the task is named), and an integration branch that a worktree has checked out. The integration branch is <c>work/&lt;feature id&gt;/&lt;epoch id&gt;</c>, made at HEAD through the one function that writes refs when it is not there; the start commit is its head and the plan is read from it.
-/// The tasks that are merged come from the branch; a scope task that waits for an outside task that is not merged starts blocked, with its name.
+/// story of the scope (a story is the last level, issue #1161) that the binding rule does not bind (the story is named), and an integration branch that a worktree has checked out. The integration branch is <c>work/&lt;feature id&gt;/&lt;epoch id&gt;</c>, made at HEAD through the one function that writes refs when it is not there; the start commit is its head and the plan is read from it.
+/// The stories that are merged come from the branch; a scope story that waits for an outside story that is not merged starts blocked, with its name.
 /// </summary>
 [Collection("fakecli-env")]
 public sealed class AWorkRunRequestTests
@@ -22,7 +22,12 @@ public sealed class AWorkRunRequestTests
 
     private const string Feature = "plan";
 
-    private static string Task2 => PlanBindingRig.Story + "/tasks/t2-b/task.yaml";
+    private const string EpicFile = "plan/epoch-1/e1-core/epic.yaml";
+
+    private const string Story2 = "plan/epoch-1/e1-core/stories/s2-b/story.yaml";
+
+    private static string StoryText(string id, string title, string[] dependsOn, string file) =>
+        WorkPlanYaml.Story(new BaStory(id, title, dependsOn, "code", 3, false, [file], [new BaDod("d1", title + " works")]));
 
     private static WorkRunRequest Request(PlanBindingRig rig)
     {
@@ -54,10 +59,10 @@ public sealed class AWorkRunRequestTests
         (await rig.GitOutAsync("branch", "--list", "work/*")).Should().BeEmpty("no integration branch was made by a refusal");
     }
 
-    private static async Task AddSecondTaskAsync(PlanBindingRig rig, string dependsOn = "t1-a")
+    private static async Task AddSecondStoryAsync(PlanBindingRig rig, string dependsOn = "s1-first")
     {
-        BaScenario.Write(rig.Repo, Task2, WorkPlanYaml.Task(new BaTask("t2-b", "Second", "code", 3, [dependsOn], false, ["src/b.cs"], [new BaDod("d1", "b works")], null)));
-        await rig.CommitAsync("a second task");
+        BaScenario.Write(rig.Repo, Story2, StoryText("s2-b", "Second", [dependsOn], "src/b.cs"));
+        await rig.CommitAsync("a second story");
     }
 
     // ---------- d1: the refusals ----------
@@ -69,6 +74,7 @@ public sealed class AWorkRunRequestTests
     [InlineData("plan/e1-core/epic.yaml")]
     [InlineData("plan/epoch-1/e1-core/stories/s1-first/task.yaml")]
     [InlineData("plan/epoch-1/e1-core/tasks/t1-a/task.yaml")]
+    [InlineData("plan/epoch-1/e1-core/stories/s1-first/tasks/t1-a/task.yaml")]
     [InlineData("epoch-1/epoch.yaml")]
     [InlineData("../outside/epoch-1/epoch.yaml")]
     [InlineData("/absolute/plan/epoch-1/epoch.yaml")]
@@ -85,14 +91,14 @@ public sealed class AWorkRunRequestTests
     }
 
     [Fact]
-    public async Task D1_R4_ATaskThatTheBindingRuleDoesNotBind_IsRefused_AndTheTaskIsNamed()
+    public async Task D1_R4_AStoryThatTheBindingRuleDoesNotBind_IsRefused_AndTheStoryIsNamed()
     {
         await using var rig = await PlanBindingRig.CreateAsync();
-        await AddSecondTaskAsync(rig);
+        await AddSecondStoryAsync(rig);
 
-        var sentence = Refusal(await Request(rig).CheckAsync(rig.Repo, PlanBindingRig.Story + "/story.yaml", TestContext.Current.CancellationToken));
+        var sentence = Refusal(await Request(rig).CheckAsync(rig.Repo, PlanBindingRig.StoryFile, TestContext.Current.CancellationToken));
 
-        sentence.Should().Contain(WorkRunPlan.Node("t1-a", "s1-first")).And.Contain("is not bound to an approved plan").And.Contain("the plan gate comes first");
+        sentence.Should().Contain(WorkRunPlan.Node("s1-first")).And.Contain("is not bound to an approved plan").And.Contain("the plan gate comes first");
         await NothingMadeAsync(rig);
     }
 
@@ -104,7 +110,7 @@ public sealed class AWorkRunRequestTests
         // testsToDelete-exempt: raw-worktree — the folder is under this test's own TempDir, which removes it
         await rig.GitAsync("worktree", "add", "-q", "-b", "work/demo/epoch-1", elsewhere.At("wt"));
 
-        var sentence = Refusal(await Request(rig).CheckAsync(rig.Repo, PlanBindingRig.TaskFile, TestContext.Current.CancellationToken));
+        var sentence = Refusal(await Request(rig).CheckAsync(rig.Repo, PlanBindingRig.StoryFile, TestContext.Current.CancellationToken));
 
         sentence.Should().Contain("is checked out in a worktree").And.Contain(Branch);
     }
@@ -115,16 +121,16 @@ public sealed class AWorkRunRequestTests
         await using var rig = await PlanBindingRig.CreateAsync();
         await rig.ApproveAsync();
         // the working tree is broken and not committed: the plan is read from git
-        BaScenario.Write(rig.Repo, PlanBindingRig.TaskFile, "id: dirty\n");
-        var first = Planned(await Request(rig).CheckAsync(rig.Repo, PlanBindingRig.TaskFile, TestContext.Current.CancellationToken));
-        BaScenario.Write(rig.Repo, PlanBindingRig.TaskFile, WorkPlanYaml.Task(new BaTask("t1-a", "Write the thing", "code", 4, [], false, ["src/thing.cs"], [new BaDod("d1", "the thing works")], null)));
+        BaScenario.Write(rig.Repo, PlanBindingRig.StoryFile, "id: dirty\n");
+        var first = Planned(await Request(rig).CheckAsync(rig.Repo, PlanBindingRig.StoryFile, TestContext.Current.CancellationToken));
+        BaScenario.Write(rig.Repo, PlanBindingRig.StoryFile, StoryText("s1-first", "Write the thing", [], "src/thing.cs"));
         (await Request(rig).MakeBranchAsync(first, TestContext.Current.CancellationToken)).Should().BeEmpty();
         var start = await rig.HeadAsync();
 
         // HEAD moves on, and its plan is broken: the branch head is the start commit, so the plan is the old one
-        BaScenario.Write(rig.Repo, PlanBindingRig.TaskFile, "id: broken\n");
+        BaScenario.Write(rig.Repo, PlanBindingRig.StoryFile, "id: broken\n");
         var moved = await rig.CommitAsync("HEAD moves on with a plan that does not validate");
-        var second = Planned(await Request(rig).CheckAsync(rig.Repo, PlanBindingRig.TaskFile, TestContext.Current.CancellationToken));
+        var second = Planned(await Request(rig).CheckAsync(rig.Repo, PlanBindingRig.StoryFile, TestContext.Current.CancellationToken));
 
         moved.Should().NotBe(start);
         second.BranchExists.Should().BeTrue();
@@ -132,14 +138,14 @@ public sealed class AWorkRunRequestTests
         second.HeadCommit.Should().Be(moved);
     }
 
-    // ---------- d3: what is merged already, and the outside task ----------
+    // ---------- d3: what is merged already, and the outside story ----------
 
     private static async Task<string> MergeAsync(PlanBindingRig rig, string node, string file)
     {
         var b1 = (await rig.GitOutAsync("rev-parse", Branch));
         await rig.GitAsync("checkout", "-q", "-b", "side-" + file.Replace('/', '-').Replace('.', '-'), b1);
         BaScenario.Write(rig.Repo, file, "work\n");
-        var head = await rig.CommitAsync("task work " + file);
+        var head = await rig.CommitAsync("story work " + file);
         await rig.GitAsync("checkout", "-q", "feature");
         var made = await Git.CandidateAsync(rig.Repo, b1, head, new CandidateTrailers(WorkRunRequest.TrailerOf(node), "r20261201100000-0a0b0c0d", "r20261201100000-0a0b0c0e"));
         made.Should().BeOfType<CandidateOutcome.Made>();
@@ -149,41 +155,40 @@ public sealed class AWorkRunRequestTests
     }
 
     [Fact]
-    public async Task D3_R5_TheTasksThatAreMergedAlready_ComeFromTheBranch_AndAreNeverStartedAgain()
+    public async Task D3_R5_TheStoriesThatAreMergedAlready_ComeFromTheBranch_AndAreNeverStartedAgain()
     {
         await using var rig = await PlanBindingRig.CreateAsync();
-        await AddSecondTaskAsync(rig);
+        await AddSecondStoryAsync(rig);
         await rig.ApproveAsync();
-        var first = Planned(await Request(rig).CheckAsync(rig.Repo, PlanBindingRig.Story + "/story.yaml", TestContext.Current.CancellationToken));
+        var first = Planned(await Request(rig).CheckAsync(rig.Repo, EpicFile, TestContext.Current.CancellationToken));
         await Request(rig).MakeBranchAsync(first, TestContext.Current.CancellationToken);
-        var a = WorkRunPlan.Node("t1-a", "s1-first");
-        var b = WorkRunPlan.Node("t2-b", "s1-first");
+        var a = WorkRunPlan.Node("s1-first");
+        var b = WorkRunPlan.Node("s2-b");
         first.Merged.Should().BeEmpty();
 
         var candidate = await MergeAsync(rig, a, "src/thing.cs");
-        var second = Planned(await Request(rig).CheckAsync(rig.Repo, PlanBindingRig.Story + "/story.yaml", TestContext.Current.CancellationToken));
+        var second = Planned(await Request(rig).CheckAsync(rig.Repo, EpicFile, TestContext.Current.CancellationToken));
 
         second.Merged.Should().BeEquivalentTo([a], "the merge commit of coai holds the trailer Coai-Task");
         second.StartCommit.Should().Be(candidate);
         var state = WorkRunState.Start(second.Graph, second.Merged, second.StartCommit);
         state.Task(a)!.State.Should().Be(S.Merged);
         state.Task(b)!.State.Should().Be(S.Waiting);
-        state.Next(2, 2).Select(task => task.Folder).Should().Equal("t2-b");
+        state.Next(2, 2).Select(task => task.Folder).Should().Equal("s2-b");
     }
 
     [Fact]
-    public async Task D3_G6_AScopeTaskThatWaitsForAnOutsideTaskThatIsNotMerged_StartsBlocked_WithTheNameOfThatTask()
+    public async Task D3_G6_AScopeStoryThatWaitsForAnOutsideStoryThatIsNotMerged_StartsBlocked_WithTheNameOfThatStory()
     {
         await using var rig = await PlanBindingRig.CreateAsync();
-        BaScenario.Write(rig.Repo, "plan/epoch-1/e1-core/stories/s2-second/story.yaml", WorkPlanYaml.Story(new BaStory("s2-second", "Second story", ["s1-first"], [])));
-        BaScenario.Write(rig.Repo, "plan/epoch-1/e1-core/stories/s2-second/tasks/t1-c/task.yaml", WorkPlanYaml.Task(new BaTask("t1-c", "Third", "code", 3, [], false, ["src/c.cs"], [new BaDod("d1", "c works")], null)));
+        BaScenario.Write(rig.Repo, "plan/epoch-1/e1-core/stories/s2-second/story.yaml", StoryText("s2-second", "Second story", ["s1-first"], "src/c.cs"));
         await rig.CommitAsync("a second story that waits for the first");
         await rig.ApproveAsync();
 
         var planned = Planned(await Request(rig).CheckAsync(rig.Repo, "plan/epoch-1/e1-core/stories/s2-second/story.yaml", TestContext.Current.CancellationToken));
 
-        var outside = WorkRunPlan.Node("t1-a", "s1-first");
-        var c = WorkRunPlan.Node("t1-c", "s2-second");
+        var outside = WorkRunPlan.Node("s1-first");
+        var c = WorkRunPlan.Node("s2-second");
         planned.Graph.Outside(c).Should().Equal(outside);
         var state = WorkRunState.Start(planned.Graph, planned.Merged, planned.StartCommit);
         state.Task(c)!.State.Should().Be(S.Blocked);

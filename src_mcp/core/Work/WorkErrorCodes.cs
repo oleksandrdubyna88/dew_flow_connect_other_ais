@@ -34,13 +34,9 @@ public static class WorkErrorCodes
 
     public const string TooManyStories = "too-many-stories";
 
-    public const string TooManyTasks = "too-many-tasks";
-
     public const string MvpCount = "mvp-count";
 
     public const string MvpOrder = "mvp-order";
-
-    public const string StoryWithoutTasks = "story-without-tasks";
 
     public const string UnknownDependency = "unknown-dependency";
 
@@ -77,10 +73,8 @@ public static class WorkErrorCodes
         ListFolderMismatch,
         TooManyEpics,
         TooManyStories,
-        TooManyTasks,
         MvpCount,
         MvpOrder,
-        StoryWithoutTasks,
         UnknownDependency,
         AmbiguousDependency,
         DependencyCycle,

@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// <c>WorkPack</c> (epoch 3 E3 s3 t3): the pack of a scope as a pure function — feature.yaml, the plan file, the ancestors, then the stories and tasks so that every node comes after the nodes it depends on, with its limits, its fences,
+/// <c>WorkPack</c> (epoch 3 E3 s3 t3): the pack of a scope as a pure function — feature.yaml, the plan file, the ancestors, then the stories (the last level, issue #1161) so that every node comes after the nodes it depends on, with its limits, its fences,
 /// its line Not sent and the approval lines. The vectors are <c>shared/work-pack-vectors.json</c>.
 /// </summary>
 public sealed class AWorkPackIsTopologicalTests
@@ -40,15 +40,15 @@ public sealed class AWorkPackIsTopologicalTests
         var sentence = Refused(vector.Files, vector.Scope);
 
         sentence.Should().Contain("262144").And.Contain("three largest");
-        var largest = vector.Files.Where(file => file.Key.EndsWith("task.yaml", StringComparison.Ordinal)).OrderByDescending(file => file.Value.Length).Take(3).ToList();
+        var largest = vector.Files.Where(file => file.Key.EndsWith("story.yaml", StringComparison.Ordinal)).OrderByDescending(file => file.Value.Length).Take(3).ToList();
         largest.Should().OnlyContain(file => sentence.Contains($"{Feature}/{file.Key}", StringComparison.Ordinal));
         sentence.Should().Contain($"{largest[0].Value.Length} bytes");
 
         var under = vector.Files.ToDictionary(file => file.Key, file => file.Value);
-        under.Remove(under.Keys.Single(key => key.Contains("t5-e", StringComparison.Ordinal)));
+        under.Remove(under.Keys.Single(key => key.Contains("s5-e", StringComparison.Ordinal)));
         var pack = Packed(under, vector.Scope);
         pack.Bytes.Should().BeLessThan(WorkPack.PackBytes);
-        pack.Text.Should().Contain(under.Single(file => file.Key.Contains("t4-d", StringComparison.Ordinal)).Value, "a pack under the limit holds every file whole");
+        pack.Text.Should().Contain(under.Single(file => file.Key.Contains("s4-d", StringComparison.Ordinal)).Value, "a pack under the limit holds every file whole");
     }
 
     [Theory]
@@ -66,7 +66,6 @@ public sealed class AWorkPackIsTopologicalTests
     }
 
     [Theory]
-    [InlineData("epoch-1/e2-more/stories/s1-more/tasks/t1-m/task.yaml", true)]
     [InlineData("epoch-1/e2-more/stories/s1-more/story.yaml", true)]
     [InlineData("feature.yaml", true)]
     [InlineData("PLAN.md", true)]
@@ -75,7 +74,6 @@ public sealed class AWorkPackIsTopologicalTests
     [InlineData("epoch-1/e2-more/SPEC.md", true)]
     [InlineData("epoch-1/e1-core/stories/s1-first/story.yaml", true)]
     [InlineData("epoch-1/e1-core/epic.yaml", false)]
-    [InlineData("epoch-1/e2-more/stories/s2-other/tasks/t1-o/task.yaml", false)]
     [InlineData("epoch-1/e2-more/stories/s2-other/story.yaml", false)]
     [InlineData("epoch-1/e1-core/SPEC.md", false)]
     [InlineData("architecture/design.md", false)]

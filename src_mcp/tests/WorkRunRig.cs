@@ -51,7 +51,7 @@ internal sealed class FakeCoders(WorkRunRig rig) : ICoderJobs
 
     public async Task<CoderStart> StartAsync(string repoPath, string taskFile, string baseSha, string jobId, CancellationToken ct)
     {
-        var node = rig.Graph.Tasks.First(task => taskFile.EndsWith(task.Path, StringComparison.Ordinal)).Node;
+        var node = rig.Graph.Stories.First(task => taskFile.EndsWith(task.Path, StringComparison.Ordinal)).Node;
         var tries = _tries.AddOrUpdate(node, 1, (_, was) => was + 1);
         if (Refusal?.Invoke(node, tries) is { } refused)
         {

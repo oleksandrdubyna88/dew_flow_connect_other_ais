@@ -221,7 +221,7 @@ public sealed class WorkRunState
     public static WorkRunState Start(WorkGraph graph, IReadOnlySet<string> merged, string head)
     {
         var tasks = new List<WorkTaskState>();
-        foreach (var task in graph.Tasks)
+        foreach (var task in graph.Stories)
         {
             if (merged.Contains(task.Node))
             {
@@ -243,7 +243,7 @@ public sealed class WorkRunState
 
     /// <summary>The state as it was written down (<c>run.json</c> and the task files): a new process reads the same state.</summary>
     public static WorkRunState Restore(WorkGraph graph, IReadOnlySet<string> outsideMerged, IReadOnlyList<WorkTaskState> tasks, string head, string end, string stop) =>
-        new(graph, [.. graph.Tasks.Select(task => tasks.FirstOrDefault(known => known.Node == task.Node) ?? new WorkTaskState(task.Node, WorkTaskStates.Waiting, string.Empty, string.Empty, string.Empty, 0, string.Empty))], outsideMerged, head, end, stop);
+        new(graph, [.. graph.Stories.Select(task => tasks.FirstOrDefault(known => known.Node == task.Node) ?? new WorkTaskState(task.Node, WorkTaskStates.Waiting, string.Empty, string.Empty, string.Empty, 0, string.Empty))], outsideMerged, head, end, stop);
 
     /// <summary>The outside tasks that were merged when the run started (they are not tasks of the scope).</summary>
     public IReadOnlySet<string> OutsideMerged => _outsideMerged;
@@ -254,7 +254,7 @@ public sealed class WorkRunState
     /// R1: the tasks to start now (<paramref name="freeSlots"/> heavy slots are free; at most <paramref name="maxParallel"/> tasks are running): the ready tasks that wait, in the order of the graph, each only when it may run together with every live task and every task chosen before it.
     /// Never more than <c>maxParallel</c> running, and a <c>parallel: false</c> task alone.
     /// </summary>
-    public IReadOnlyList<WorkTask> Next(int freeSlots, int maxParallel)
+    public IReadOnlyList<WorkStory> Next(int freeSlots, int maxParallel)
     {
         var running = _tasks.Count(task => task.State == WorkTaskStates.Running);
         var room = Math.Min(freeSlots, maxParallel - running);
@@ -265,7 +265,7 @@ public sealed class WorkRunState
 
         var mergedNow = MergedSet();
         var live = _tasks.Where(task => WorkTaskStates.IsLive(task.State)).Select(task => task.Node).ToList();
-        var chosen = new List<WorkTask>();
+        var chosen = new List<WorkStory>();
         foreach (var ready in _graph.Ready(mergedNow).Where(task => Task(task.Node)?.State == WorkTaskStates.Waiting))
         {
             if (chosen.Count >= room)

@@ -103,7 +103,7 @@ public sealed class AKilledRunIsRecoveredTests : IDisposable
         var one = LiveJob("coder", withSlot: true);
         var two = LiveJob("coder", withSlot: true);
         var resolver = LiveJob("resolver", withSlot: false);
-        var nodes = new[] { WorkRunPlan.Node("t1-a"), WorkRunPlan.Node("t2-b"), WorkRunPlan.Node("t3-c") };
+        var nodes = new[] { WorkRunPlan.Node("s1-a"), WorkRunPlan.Node("s2-b"), WorkRunPlan.Node("s3-c") };
         var folder = _world.Store.FolderOf(run.JobId)!.Location;
         var store = new WorkRunStore(folder);
         var head = new string('1', 40);
