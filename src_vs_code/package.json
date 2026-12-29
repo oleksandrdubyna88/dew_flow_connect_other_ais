@@ -1107,7 +1107,7 @@
         },
         "coai.consultCallsPerSession": {
           "type": "integer",
-          "default": 10,
+          "default": 100,
           "minimum": 1,
           "description": "How many consultations one AI session may open. The cap is what keeps a loop from spending an afternoon's tokens on the same question."
         },
