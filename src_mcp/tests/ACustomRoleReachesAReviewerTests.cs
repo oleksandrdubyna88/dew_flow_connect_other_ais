@@ -99,7 +99,7 @@ public sealed class ACustomRoleReachesAReviewerTests : IDisposable
 
         work[0].Invocation.Role.Should().Be(RoleCatalog.ArchitectureRole);
         work[0].Prompt.Should().Be("architecture");
-        Handed(work[0]).Should().Contain("ARCHITECTURE reviewer", "the shipped text, from the binary");
+        Handed(work[0]).Should().Contain("# Architecture reviewer", "the shipped text, from the binary");
     }
 
     [Fact]

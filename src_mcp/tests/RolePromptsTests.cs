@@ -40,8 +40,8 @@ public sealed class RolePromptsTests : IDisposable
         ["PlanCritique"] = "PLAN",
         // Never checked before this theory walked the catalog: the enum it used to walk had five
         // values mapping onto four files, and Conventions was the one that fell through.
-        ["Conventions"] = "CONVENTIONS reviewer",
-        ["Architecture"] = "ARCHITECTURE reviewer",
+        ["Conventions"] = "# Conventions reviewer",
+        ["Architecture"] = "# Architecture reviewer",
         ["SecurityReliability"] = "SECURITY AND RELIABILITY",
         ["UxDxPerformance"] = "CODE ONLY: no browser",
         ["DocumentReview"] = "independent reviewer of a DOCUMENT",
