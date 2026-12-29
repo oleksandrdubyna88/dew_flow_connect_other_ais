@@ -1,32 +1,29 @@
 #!/usr/bin/env bash
 # daily-full-notice.sh — the one issue a red daily full run leaves behind (daily-full.yml, issue #1185).
 #
-#   OUTCOME=red|green|none RUN_URL=<run> SHA=<commit> FAILED=<what failed> GH_REPO=<owner/repo> daily-full-notice.sh
+#   OUTCOME=red|green RUN_URL=<run> SHA=<commit> FAILED=<what failed> GH_REPO=<owner/repo> daily-full-notice.sh
 #
 # red    open the issue "Daily full run failed", or, when one is open, rewrite its body to this run (no daily comments).
 # green  comment this run on every open one and close it: only a FULL run that passed closes it.
-# none   nothing ran (nothing waits, or a dry run): the issue stays as it is.
+# The workflow does not call this when no suite ran (nothing waits, or a dry run): the issue then stays as it is.
 #
-# Only an issue the workflow itself opened counts (author app/github-actions): a person's issue with the same title is
-# never edited or closed. `gh issue list` reads the live list; search would lag behind an issue opened minutes ago.
+# Only an issue the workflow itself opened counts (creator github-actions[bot]): a person's issue with the same title is
+# never edited or closed. The REST list is live and paged to the end; search would lag behind an issue opened minutes
+# ago, and one page would lose an old issue behind newer ones.
 set -euo pipefail
 
 title='Daily full run failed'
 
 case "${OUTCOME:-}" in
   red | green) ;;
-  none)
-    echo "no full run today, the issue stays as it is"
-    exit 0
-    ;;
   *)
-    echo "daily-full-notice: OUTCOME must be red, green or none, not '${OUTCOME:-}'" >&2
+    echo "daily-full-notice: OUTCOME must be red or green, not '${OUTCOME:-}'" >&2
     exit 2
     ;;
 esac
 
-open=$(gh issue list --state open --limit 200 --json number,title,author \
-  --jq ".[] | select(.title == \"$title\" and .author.is_bot and (.author.login == \"app/github-actions\" or .author.login == \"github-actions\")) | .number")
+open=$(gh api --paginate "repos/$GH_REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+  --jq ".[] | select(.pull_request == null and .title == \"$title\") | .number")
 
 if [ "$OUTCOME" = green ]; then
   for number in $open; do

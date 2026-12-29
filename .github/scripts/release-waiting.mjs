@@ -45,12 +45,12 @@ function lineOf(repo, packagePath, component, version) {
 }
 
 function main(argv) {
-  const at = argv.indexOf('--repo');
-  if (at >= 0 && (argv[at + 1] === undefined || argv[at + 1].startsWith('--'))) {
-    console.error('usage: release-waiting.mjs [--repo <dir>] — --repo needs a directory.');
+  // Nothing, or exactly `--repo <dir>`: anything else would quietly count the current directory instead.
+  if (!(argv.length === 0 || (argv.length === 2 && argv[0] === '--repo' && !argv[1].startsWith('-')))) {
+    console.error('usage: release-waiting.mjs [--repo <dir>]');
     return 2;
   }
-  const repo = path.resolve(at >= 0 ? argv[at + 1] : process.cwd());
+  const repo = path.resolve(argv.length === 2 ? argv[1] : process.cwd());
   let lines;
   try {
     const config = JSON.parse(fs.readFileSync(path.join(repo, 'release-please-config.json'), 'utf8'));

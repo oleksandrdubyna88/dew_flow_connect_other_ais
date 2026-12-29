@@ -37,11 +37,12 @@ jobs:
     outputs:
       waiting: ${{ steps.count.outputs.waiting }}
     steps:
-      # Every commit and every tag: the count is `<tag>..HEAD` per package.
+      # Every commit and every tag, no old file contents: the count is `<tag>..HEAD` per package, which reads commits and trees.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           fetch-tags: true
+          filter: blob:none
           persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -62,12 +63,18 @@ jobs:
       contents: read
       packages: read
 
-  # Only on the default branch: a dispatch on a feature branch never touches the issue. Not on a cancelled run, which
-  # proves nothing either way.
+  # Only on main (a schedule always runs there; a dispatch on a feature branch never touches the issue), never for a dry
+  # run, never on a cancelled run, which proves nothing either way, and only when something was decided: the count failed
+  # (red), or the suites ran. When nothing waits no runner starts for it and the issue stays as it is. `main` is spelled
+  # out: a schedule's event carries no `repository`, so `github.event.repository.default_branch` is empty there.
   notice:
     name: notice · the failure issue
     needs: [waiting, suites]
-    if: ${{ !cancelled() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    if: >-
+      ${{ !cancelled()
+          && github.ref == 'refs/heads/main'
+          && inputs.full_run != 'never'
+          && (needs.waiting.result != 'success' || needs.suites.result != 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -89,13 +96,11 @@ jobs:
         run: |
           set -euo pipefail
           # red: the count could not be read, or the suites failed or were cancelled (ci.yml's own verdict counts a
-          # cancelled job red too). green: the suites passed. none: the suites were skipped — nothing waits, or a dry run.
+          # cancelled job red too). green: the suites passed.
           if [ "$WAITING_RESULT" != success ]; then
             OUTCOME=red FAILED="the count of waiting changes (job: waiting for a release)"
           elif [ "$SUITES_RESULT" = success ]; then
             OUTCOME=green FAILED=
-          elif [ "$SUITES_RESULT" = skipped ]; then
-            OUTCOME=none FAILED=
           else
             OUTCOME=red FAILED="the full suites (job: suites, $SUITES_RESULT)"
           fi
