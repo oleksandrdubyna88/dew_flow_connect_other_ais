@@ -47,14 +47,21 @@ const PLANNED_ENV_NAMES: readonly string[] = [
   'APPDATA', 'LOCALAPPDATA', 'ProgramData', 'ProgramFiles', 'LANG', 'LC_ALL', 'XDG_RUNTIME_DIR', 'DOTNET_ROOT',
 ];
 
+/**
+ * The tool that stores an image on the host of a session (issue #1187). creds-mcp 0.15.0 has none: it is called only when `tools/list` names it (fail closed). The contract that coai expects:
+ * `{entry, session, destination: "user@host", port, format: png|jpg|gif|webp, data: base64}` is answered with `{stored: true, session, destination, port, path, bytes}`. creds compares `destination` and
+ * `port` with the entry it uses BEFORE it writes anything: an entry that was edited meanwhile must not get the image. The bytes go to the host on ssh's stdin, never in an argv or a log.
+ */
+export const PUT_IMAGE_TOOL = 'creds_put_image';
+
 /** The tools of the creds MCP that coai calls. The client refuses a name that is not here and lists these. */
-export const CREDS_TOOLS = ['creds_list', 'creds_folders', 'creds_create', 'creds_run', 'creds_open_terminal', 'creds_exec', 'creds_end_session'] as const;
+export const CREDS_TOOLS = ['creds_list', 'creds_folders', 'creds_create', 'creds_run', 'creds_open_terminal', 'creds_exec', 'creds_end_session', PUT_IMAGE_TOOL] as const;
 
 /** One tool of the creds MCP that coai calls. */
 export type CredsTool = (typeof CREDS_TOOLS)[number];
 
 /** The plan's list (SPEC section C) of the calls that can open a consent dialog. */
-const PLANNED_CONSENT_TOOLS: readonly CredsTool[] = ['creds_create', 'creds_run', 'creds_open_terminal', 'creds_exec', 'creds_end_session'];
+const PLANNED_CONSENT_TOOLS: readonly CredsTool[] = ['creds_create', 'creds_run', 'creds_open_terminal', 'creds_exec', 'creds_end_session', PUT_IMAGE_TOOL];
 
 /** The facts of today: the plan's values, and "not known" for everything the spike has not measured. */
 export const SPIKE_FACTS: CredsSpikeFacts = {

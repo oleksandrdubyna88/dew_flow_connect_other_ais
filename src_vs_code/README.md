@@ -164,6 +164,17 @@ languages. This section is the overview; that article is the one kept in step wi
 
 ---
 
+## Give a session on another machine your screenshot
+
+Claude Code on a server, or in tmux inside WSL, cannot see the clipboard of your computer. In a window on
+Windows, the picture icon in the terminal's title bar (**Paste image into Claude session**, or
+`Ctrl+Shift+Alt+V` in the terminal) takes the image from the clipboard, stores it as a private file on the
+machine where that saved session runs, and pastes its path into Claude Code. It never presses Enter, and it
+sends nothing when the terminal is not surely the saved session. WSL sessions work now; a session on a
+server needs a CredsForDevs that can take an image, and the button says so until it can.
+
+---
+
 ## When your AI is the one who is stuck
 
 The chat is a person asking another vendor about a passage. **The consultant** is the same idea from

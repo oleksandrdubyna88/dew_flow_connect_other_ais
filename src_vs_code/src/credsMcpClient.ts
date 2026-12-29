@@ -4,7 +4,7 @@ import {
   type CredsOutcome, type Reply, type WaitingCall,
 } from './credsMcpWire';
 import { GREET_FIELD, NAMED_START_FIELDS, SESSION_ARGS, serverVersionOf } from './credsSessionContract';
-import { CREDS_TOOLS, SPIKE_FACTS, type CredsSpikeFacts } from './credsSpikeFacts';
+import { CREDS_TOOLS, PUT_IMAGE_TOOL, SPIKE_FACTS, type CredsSpikeFacts } from './credsSpikeFacts';
 import type { TreeOps, Termination, Unsubscribe } from './processLauncher';
 
 /**
@@ -200,6 +200,13 @@ export class CredsMcpClient {
     return opened instanceof CredsSession
       ? { fields: opened.toolArguments.get(START_KEY) ?? new Set(), version: opened.serverVersion, listTimedOut: opened.listTimedOut }
       : { fields: new Set(), version: undefined, listTimedOut: false };
+  }
+
+  /** Whether this creds MCP says that it can store an image: `no` when its tool list lacks the tool, `unknown` when there is no child or no list. Asked BEFORE the clipboard is read. */
+  public async takesImages(): Promise<'yes' | 'no' | 'unknown'> {
+    const opened = this.disposed ? undefined : await this.open().catch(() => undefined);
+
+    return opened instanceof CredsSession ? takesImage((await this.withList(opened)).tools) : 'unknown';
   }
 
   /** Calls one tool. It never throws: every end is an outcome. */
@@ -430,7 +437,12 @@ export class CredsMcpClient {
    * a list that times out again leaves the call refused before it is sent, as before.
    */
   private listed(opened: CredsSession | CredsOutcome, tool: string, args: CredsArgs): Promise<CredsSession | CredsOutcome> {
-    if (!listIsWorthAsking(opened, tool, args)) {
+    return listIsWorthAsking(opened, tool, args) ? this.withList(opened) : Promise.resolve(opened);
+  }
+
+  /** The session with its list: one that timed out is asked for once more, and the calls that meet the same wait share that request. */
+  private withList(opened: CredsSession): Promise<CredsSession> {
+    if (!lacksList(opened)) {
       return Promise.resolve(opened);
     }
     if (this.relisting?.session === opened) {
@@ -518,18 +530,33 @@ function initializeFailure(session: CredsSession, answered: Reply, cure: string)
   return INITIALIZE_FAILURES[answered.kind](session, cure);
 }
 
+/** What a tool list says about images: a list that was not read says nothing. */
+function takesImage(tools: ReadonlySet<string> | undefined): 'yes' | 'no' | 'unknown' {
+  if (tools === undefined) {
+    return 'unknown';
+  }
+
+  return tools.has(PUT_IMAGE_TOOL) ? 'yes' : 'no';
+}
+
+/** Whether the list of the child lacks the tool. A list that was not read lacks nothing, but an image is sent only to a creds that names its tool. */
+const lacksTool = (session: CredsSession, tool: string): boolean => (session.tools === undefined ? tool === PUT_IMAGE_TOOL : !session.tools.has(tool));
+
 /** Why `tool` cannot be asked with `args` of this creds MCP: it lacks the tool, or one of its arguments. `undefined` when it can. */
 function toolProblem(session: CredsSession, tool: string, args: CredsArgs): CredsOutcome | undefined {
-  if (session.tools?.has(tool) === false) {
+  if (lacksTool(session, tool)) {
     return failed('too-old', tool);
   }
 
   return takesArguments(session, tool, args) ? undefined : failed('too-old-argument', tool);
 }
 
+/** Whether a live session got no answer to its list in time. */
+const lacksList = (session: CredsSession): boolean => session.listTimedOut && !session.isUnusable;
+
 /** Whether `opened` is a live session whose list got no answer in time and `tool` with `args` needs that list. */
 const listIsWorthAsking = (opened: CredsSession | CredsOutcome, tool: string, args: CredsArgs): opened is CredsSession =>
-  opened instanceof CredsSession && opened.listTimedOut && !opened.isUnusable && carriedSessionArguments(tool, args).length > 0;
+  opened instanceof CredsSession && lacksList(opened) && carriedSessionArguments(tool, args).length > 0;
 
 /** The arguments of the session road that a call of `tool` carries: only `creds_open_terminal` has them. */
 const carriedSessionArguments = (tool: string, args: CredsArgs): readonly string[] => (tool === 'creds_open_terminal' ? SESSION_ARGS.filter((name) => name in args) : []);
