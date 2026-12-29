@@ -135,6 +135,29 @@ test('a real tmux on a private socket: list finds the session, End ends it, a se
   }
 });
 
+test('a list never follows an inherited TMUX to another server: it asks the server the terminal attaches to (#1167, code gate)', { skip: hasTmux ? false : 'tmux is not installed' }, async () => {
+  // Both servers are private: TMUX_TMPDIR moves the "default" server into a temp folder, so the owner's server is never asked, and TMUX names a second private one.
+  const dir = mkdtempSync(join(tmpdir(), 'coai-local-env-'));
+  const other = join(dir, 'other');
+  const saved = { TMUX: process.env['TMUX'], TMUX_TMPDIR: process.env['TMUX_TMPDIR'] };
+  const here: LocalHere = { machine: MACHINE, host: HOST, hostLabel: 'pc', window: { kind: 'unix' }, home: dir };
+  try {
+    process.env['TMUX_TMPDIR'] = dir;
+    delete process.env['TMUX'];
+    assert.equal(spawnSync('tmux', ['-S', other, 'new-session', '-d', '-s', 'work', 'sleep 600']).status, 0);
+    process.env['TMUX'] = `${other},1,0`;
+    assert.deepEqual(await runningSessions(localIdOf({ kind: 'this', machine: MACHINE, host: HOST }), here, realLocalExec), { kind: 'names', names: [] }, 'the session of the server that TMUX names is not listed');
+  } finally {
+    delete process.env['TMUX'];
+    spawnSync('tmux', ['-S', other, 'kill-server']);
+    Object.assign(process.env, Object.fromEntries(Object.entries(saved).filter(([, value]) => value !== undefined)));
+    if (saved.TMUX_TMPDIR === undefined) {
+      delete process.env['TMUX_TMPDIR'];
+    }
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('a record of a local target is kept; a malformed local id is not a record (#1167)', () => {
   const kept = recordsIn([
     { hostEntryId: UBUNTU, sessionName: 'work', hostName: 'WSL: Ubuntu' },

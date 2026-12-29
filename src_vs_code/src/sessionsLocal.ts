@@ -68,8 +68,13 @@ export type LocalExec = (file: string, args: readonly string[]) => Promise<Local
 const RUN_MS = 15_000;
 const RUN_BYTES = 64 * 1024;
 
-/** Names taken out of the environment of a `wsl.exe` child, as `remoteWsl.ts` does: `WSLENV` would send variables into the distro, and `HOME` is the distro's. */
-const WITHOUT_ENV: readonly string[] = ['WSLENV', 'HOME'];
+/**
+ * Names taken out of the environment of a child. `TMUX` always: a tmux client that inherits it talks to THAT server (the editor may run inside a tmux of its own), while the terminal starts
+ * without it, so a list or an end would reach another server than the one the session was opened on. For `wsl.exe` also `WSLENV` (it would send variables into the distro) and `HOME` (the
+ * distro's own), as `remoteWsl.ts` does.
+ */
+const WITHOUT_ENV: readonly string[] = ['TMUX'];
+const WITHOUT_ENV_WSL: readonly string[] = ['TMUX', 'WSLENV', 'HOME'];
 
 /** A run that did not end by itself. */
 const notEnded = (ended: string): LocalRun => ({ code: -1, stdout: '', stderr: '', ended });
@@ -81,7 +86,7 @@ const notEnded = (ended: string): LocalRun => ({ code: -1, stdout: '', stderr: '
 export const realLocalExec: LocalExec = (file, args) => new Promise((resolve) => {
   let child: ProcessHandle;
   try {
-    child = launch(file, args, { killTree: true, withoutEnv: WITHOUT_ENV });
+    child = launch(file, args, { killTree: true, withoutEnv: file === 'tmux' ? WITHOUT_ENV : WITHOUT_ENV_WSL });
   } catch {
     resolve(notEnded('not-started'));
 

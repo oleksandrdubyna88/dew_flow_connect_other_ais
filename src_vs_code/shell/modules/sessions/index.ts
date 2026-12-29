@@ -711,10 +711,12 @@ const NOTHING_RUN: BatchOutcome = { opened: [], failed: [], notTried: [], stoppe
 
 function resumeAll(open: Window, sessions: readonly SessionLeaf[], label: string): Promise<BatchOutcome> {
   return Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Resume all on “${label}”`, cancellable: true }, async (progress, token) => {
-    // creds is asked only when a creds session is among them: the local road never needs it.
-    const named = sessions.every((one) => isLocalId(one.hostEntryId)) || await namedOf(open);
+    // creds is asked only when a creds session is among them: the local road never needs it, and has no dialog to warn of.
+    const allLocal = sessions.every((one) => isLocalId(one.hostEntryId));
+    const named = allLocal || await namedOf(open);
     const items = sessions.map((session): BatchItem => ({ key: laneKeyOf(session), name: session.name, run: () => resumeOne(open, session, named) }));
-    const say = (place: number, name: string): void => { progress.report({ message: `${place} of ${items.length}: “${name}”. With “ask every time” in creds, its consent dialogs follow one after another.` }); };
+    const dialogs = allLocal ? '' : ' With “ask every time” in creds, its consent dialogs follow one after another.';
+    const say = (place: number, name: string): void => { progress.report({ message: `${place} of ${items.length}: “${name}”.${dialogs}` }); };
 
     return runBatch(open.lane, items, say, () => token.isCancellationRequested);
   }));
