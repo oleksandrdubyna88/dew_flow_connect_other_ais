@@ -1,0 +1,296 @@
+  // coai gate kit, the page around the frames: the part both layouts share. The layout script (design.js or
+  // architecture.js) follows it inside the same function and the same <script> element, so the page has one script hash.
+  // Shared: the views (Today and the variants, each a srcdoc kept in #coai-docs), the panes that show them, zoom and move
+  // for all panes together, the change-mark switch, the screen switcher, and the full-screen button of a saved copy.
+  var $ = function (selector, root) { return (root || document).querySelector(selector); };
+  var $$ = function (selector, root) { return Array.prototype.slice.call((root || document).querySelectorAll(selector)); };
+
+  var docs = {};
+  $$('#coai-docs > [data-view]').forEach(function (element) {
+    var screens = [];
+    try {
+      screens = JSON.parse(element.getAttribute('data-screens') || '[]');
+    } catch (ignored) {
+      screens = [];
+    }
+    docs[element.getAttribute('data-view')] = {
+      name: element.getAttribute('data-name') || '',
+      screens: Array.isArray(screens) ? screens : [],
+      srcdoc: element.getAttribute('data-srcdoc') || ''
+    };
+  });
+
+  var state = { marks: true, scale: 1, mode: 'use', syncing: false, autoFit: false };
+  var MIN = 0.25;
+  var MAX = 3;
+  var panes = $$('.coai-pane').map(function (element) {
+    return {
+      element: element,
+      frame: $('iframe', element),
+      viewport: $('.coai-viewport', element),
+      zoom: $('.coai-zoom', element),
+      caption: $('.coai-cap', element),
+      screens: $('.coai-screens', element),
+      view: '',
+      width: Number(element.getAttribute('data-width')) || 960,
+      height: Number(element.getAttribute('data-height')) || 600
+    };
+  });
+
+  function visiblePanes() {
+    return panes.filter(function (pane) { return !pane.element.hidden; });
+  }
+
+  function layoutPane(pane) {
+    pane.frame.style.width = pane.width + 'px';
+    pane.frame.style.height = pane.height + 'px';
+    pane.frame.style.transform = 'scale(' + state.scale + ')';
+    pane.zoom.style.width = Math.ceil(pane.width * state.scale) + 'px';
+    pane.zoom.style.height = Math.ceil(pane.height * state.scale) + 'px';
+  }
+
+  function setScale(scale) {
+    state.scale = Math.max(MIN, Math.min(MAX, Math.round(scale * 100) / 100));
+    panes.forEach(layoutPane);
+    var value = $('#coai-zoom-value');
+    if (value) {
+      value.textContent = Math.round(state.scale * 100) + '%';
+    }
+  }
+
+  function fit() {
+    var shown = visiblePanes();
+    if (shown.length === 0) {
+      return;
+    }
+    var scale = MAX;
+    shown.forEach(function (pane) {
+      var width = (pane.viewport.clientWidth - 4) / pane.width;
+      var height = (pane.viewport.clientHeight - 4) / pane.height;
+      scale = Math.min(scale, width, height);
+    });
+    setScale(scale);
+  }
+
+  // The target is '*' because a frame sandboxed without allow-same-origin has an opaque origin that no name can match; the
+  // message is posted to that pane's own window object, so nobody else receives it.
+  function post(pane, message) {
+    if (pane.frame.contentWindow) {
+      pane.frame.contentWindow.postMessage(message, '*'); // NOSONAR: an opaque-origin frame has no origin to name (see above)
+    }
+  }
+
+  function renderScreens(pane, current) {
+    var list = pane.screens;
+    if (!list) {
+      return;
+    }
+    list.textContent = '';
+    var doc = docs[pane.view];
+    if (!doc || doc.screens.length < 2) {
+      return;
+    }
+    doc.screens.forEach(function (name) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = name;
+      button.className = name === current ? 'on' : '';
+      button.addEventListener('click', function () { post(pane, { coai: 'screen', name: name }); });
+      list.appendChild(button);
+    });
+  }
+
+  function show(pane, view) {
+    var doc = docs[view];
+    if (!doc) {
+      return;
+    }
+    if (pane.caption) {
+      pane.caption.textContent = doc.name;
+    }
+    if (pane.view === view) {
+      return;
+    }
+    pane.view = view;
+    pane.element.setAttribute('data-view', view);
+    pane.frame.setAttribute('title', doc.name);
+    pane.width = Number(pane.element.getAttribute('data-width')) || 960;
+    pane.height = Number(pane.element.getAttribute('data-height')) || 600;
+    layoutPane(pane);
+    pane.frame.srcdoc = doc.srcdoc;
+    renderScreens(pane, doc.screens[0]);
+  }
+
+  panes.forEach(function (pane) {
+    pane.frame.addEventListener('load', function () {
+      post(pane, { coai: 'marks', on: state.marks });
+      post(pane, { coai: 'hello' });
+    });
+    // A browser fires the scroll a pane got from another one later, after this handler ended; when that pane is shorter its
+    // position is clamped, and passing it back would pull the taller pane up. So each pane remembers where it was put and
+    // ignores the one scroll that lands there.
+    pane.viewport.addEventListener('scroll', function () {
+      var echo = pane.echo;
+      pane.echo = null;
+      if (state.syncing || (echo && echo.left === pane.viewport.scrollLeft && echo.top === pane.viewport.scrollTop)) {
+        return;
+      }
+      state.syncing = true;
+      visiblePanes().forEach(function (other) {
+        var before = { left: other.viewport.scrollLeft, top: other.viewport.scrollTop };
+        if (other !== pane) {
+          other.viewport.scrollLeft = pane.viewport.scrollLeft;
+          other.viewport.scrollTop = pane.viewport.scrollTop;
+          var after = { left: other.viewport.scrollLeft, top: other.viewport.scrollTop };
+          other.echo = after.left !== before.left || after.top !== before.top ? after : null;
+        }
+      });
+      state.syncing = false;
+    });
+    pane.viewport.addEventListener('wheel', function (event) {
+      if (state.mode !== 'move' && !event.ctrlKey) {
+        return;
+      }
+      state.autoFit = false;
+      event.preventDefault();
+      var box = pane.viewport.getBoundingClientRect();
+      var x = event.clientX - box.left;
+      var y = event.clientY - box.top;
+      var before = state.scale;
+      setScale(before * (event.deltaY < 0 ? 1.1 : 1 / 1.1));
+      var ratio = state.scale / before;
+      pane.viewport.scrollLeft = (pane.viewport.scrollLeft + x) * ratio - x;
+      pane.viewport.scrollTop = (pane.viewport.scrollTop + y) * ratio - y;
+    }, { passive: false });
+    var shield = $('.coai-shield', pane.element);
+    if (shield) {
+      shield.addEventListener('pointerdown', function (event) {
+        var pointer = event.pointerId;
+        var startX = event.clientX;
+        var startY = event.clientY;
+        var left = pane.viewport.scrollLeft;
+        var top = pane.viewport.scrollTop;
+        shield.setPointerCapture(event.pointerId);
+        function move(next) {
+          if (next.pointerId !== pointer) {
+            return;
+          }
+          pane.viewport.scrollLeft = left - (next.clientX - startX);
+          pane.viewport.scrollTop = top - (next.clientY - startY);
+        }
+        // A drag ends on the button going up, and also when the browser cancels it or the capture is lost (a context menu,
+        // Alt+Tab, a touch gesture) — or the pane would follow the pointer with no button held.
+        var ends = ['pointerup', 'pointercancel', 'lostpointercapture'];
+        function up() {
+          shield.removeEventListener('pointermove', move);
+          ends.forEach(function (type) { shield.removeEventListener(type, up); });
+        }
+        shield.addEventListener('pointermove', move);
+        ends.forEach(function (type) { shield.addEventListener(type, up); });
+      });
+    }
+  });
+
+  // Messages: from a pane's own frame only a size or a screen name; from the window around the page (the VS Code panel)
+  // only "embedded". Anything else is ignored.
+  window.addEventListener('message', function (event) {
+    var message = event.data;
+    if (!message || typeof message !== 'object') {
+      return;
+    }
+    if (window.parent !== window && event.source === window.parent) {
+      if (message.coai === 'embedded') {
+        document.body.classList.add('coai-embedded');
+      }
+      return;
+    }
+    var pane = panes.filter(function (candidate) { return candidate.frame.contentWindow === event.source; })[0];
+    if (!pane) {
+      return;
+    }
+    if (message.coai === 'size' && typeof message.w === 'number' && typeof message.h === 'number') {
+      var baseWidth = Number(pane.element.getAttribute('data-width')) || 960;
+      var baseHeight = Number(pane.element.getAttribute('data-height')) || 600;
+      pane.width = Math.max(baseWidth, Math.min(8000, Math.ceil(message.w)));
+      pane.height = Math.max(Math.min(baseHeight, 200), Math.min(8000, Math.ceil(message.h)));
+      layoutPane(pane);
+      if (state.autoFit) {
+        fit();
+      }
+    } else if (message.coai === 'screen' && typeof message.name === 'string') {
+      renderScreens(pane, message.name);
+    }
+  });
+
+  var marks = $('#coai-marks');
+  if (marks) {
+    marks.addEventListener('change', function () {
+      state.marks = marks.checked;
+      panes.forEach(function (pane) { post(pane, { coai: 'marks', on: state.marks }); });
+    });
+  }
+
+  function setMode(mode) {
+    state.mode = mode === 'move' ? 'move' : 'use';
+    document.body.classList.toggle('coai-moving', state.mode === 'move');
+    $$('[data-mode]').forEach(function (button) {
+      button.classList.toggle('on', button.getAttribute('data-mode') === state.mode);
+    });
+  }
+
+  $$('[data-mode]').forEach(function (button) {
+    button.addEventListener('click', function () { setMode(button.getAttribute('data-mode')); });
+  });
+
+  $$('[data-zoom]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var what = button.getAttribute('data-zoom');
+      state.autoFit = what === 'fit';
+      if (what === 'in') {
+        setScale(state.scale * 1.15);
+      } else if (what === 'out') {
+        setScale(state.scale / 1.15);
+      } else if (what === 'fit') {
+        fit();
+      } else {
+        setScale(1);
+      }
+    });
+  });
+
+  // A fitted page stays fitted when the panel or window changes size, full screen included.
+  window.addEventListener('resize', function () {
+    if (state.autoFit) {
+      fit();
+    }
+  });
+
+  document.addEventListener('keydown', function (event) {
+    var target = event.target;
+    if (target instanceof Element && target.closest('input,textarea,select')) {
+      return;
+    }
+    if (['+', '=', '-', '0'].indexOf(event.key) >= 0) {
+      state.autoFit = false;
+    }
+    if (event.key === '+' || event.key === '=') {
+      setScale(state.scale * 1.15);
+    } else if (event.key === '-') {
+      setScale(state.scale / 1.15);
+    } else if (event.key === '0') {
+      setScale(1);
+    }
+  });
+
+  var full = $('#coai-full');
+  if (full && window.parent === window && document.documentElement.requestFullscreen) {
+    full.hidden = false;
+    full.addEventListener('click', function () {
+      if (document.fullscreenElement) {
+        void document.exitFullscreen();
+      } else {
+        void document.documentElement.requestFullscreen();
+      }
+    });
+  }
+
