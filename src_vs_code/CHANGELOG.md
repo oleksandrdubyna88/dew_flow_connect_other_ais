@@ -1,5 +1,61 @@
 # Changelog
 
+## Extension 3.0.0 — 2026-12-29
+
+3.0.0 is a major version because a work plan changed shape (see Server 3.0.0): a story is now the last level. Install
+it together with Server 3.0.0.
+
+**Saved sessions on this machine, not only on creds hosts (#1173).** **New saved session…** now lists local targets
+first: every WSL distro from a Windows window, the window's own distro from a WSL window, and "This machine" on other
+Linux and macOS. Then the creds hosts, as before. On a local target you can start a new tmux session or adopt one that is
+already running. An adopted session asks only for an optional Claude session id and starts nothing. Local rows have
+everything a creds row has: Attach, Resume by the kept id, End the tmux session, Remove and Resume all. They need no creds.
+
+**A new session can be resumed at once (#1172, #1159).** Claude Code saves a conversation only after its first message,
+so a session nobody typed in could not be resumed. When creds-mcp declares it (0.15.0 or newer), a new saved session now
+starts Claude with the first message "Hello". Only a new session gets it; Resume and Attach never do. With an older
+creds-mcp the note now names the creds-mcp version that runs and says what to do: type one message in Claude before
+leaving it, and update the creds-mcp **program** (not only the CredsForDevs extension) to 0.14.0 or newer.
+
+**Settings › Setup › Role models (#1164).** A new place shows coai's own role table: which models coai tries for each role,
+in order, and the coder's complexity bands. Below it, three closed sections say what roles Claude Code, Codex and
+Antigravity have built in.
+
+**Shared conventions without a submodule (#1162).** The snippet in `AGENTS.md` is now version 21: one short block that
+points at the `conventions` tool, and `CLAUDE.md` imports it with `@AGENTS.md`. The extension finds every file with an
+older block and offers **Update the snippet** as one in-place edit. A new setting, **Conventions git URL**, says where the
+server reads the conventions from.
+
+**The Plans page shows stories as the leaves (#1169).** An old plan with task folders still opens.
+
+**Setup › MCP server is the same size as every other Settings place (#1158).** It was drawn 1.5 times larger.
+
+## Server 3.0.0 — 2026-12-29
+
+**A story is the last level of a work plan (#1169).** This is the breaking change. The task level is gone: a story is
+the unit of work. `story.yaml` now carries `kind`, `complexity`, `parallel`, `files` and `dod` (all required), and may
+carry `security` and `status`. The BA writes only stories, and the coder and `start_work` take a `story.yaml`; an old
+`task.yaml` is refused with the name of its story. The work-method limits stay (MVP in 1–2 epics, at most 5 epics per
+epoch, at most 8 stories per epic, at least one consult per epoch); `maxTasksPerStory` is retired, and a setting that still
+names it gets a problem that says so. Old plans keep reading: a story with old `tasks/tN/task.yaml` folders is folded from
+them and `validate_work` adds a note. An approval given before this change needs a new plan round.
+
+**coai no longer tells the main AI which models to use (#1164).** The SessionStart hook text ("Hand work to these models…")
+and the line in Codex's `~/.codex/AGENTS.md` are removed. The next time the extension sets up the clients with this server
+(once per window start), both are taken out of your files; your own text and other tools' hooks stay. The `roles` tool stays as a read-only view of coai's own settings,
+and coai's own role jobs still fail over across vendors. Defaults changed: the Codex coder is `sol` (was `terra`), the
+Codex scout is `luna` (was `terra`), and Gemini Argon is off the coder list (it is Enterprise-only).
+
+**Shared conventions without pins (#1162).** coai no longer reads a pinned `.agents/conventions` submodule. The server
+keeps its own copy of the latest public `dew_flow_conventions`, refreshed at start and before a round when the last try
+is more than an hour old; a failed refresh keeps the old copy. `COAI_CONVENTIONS_SOURCE` takes another git URL, a folder
+or `off`. The new `conventions` tool (and `coai-mcp --conventions-path`) gives the copy's path. A review round freezes
+the copy once, points reviewers that read files at it, gives the text to api, local and Team rows, and records which
+revision it used.
+
+**Groundwork for the design and architecture gates (#1176).** The page builder for these gates is in the server, but
+nothing calls it yet. Nothing changes for you in this release.
+
 ## Server 2.4.1 — 2026-12-29
 
 2.4.0 was tagged but never released (its changelog entry was missing, and a tag is never moved). 2.4.1 ships the same

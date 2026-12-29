@@ -3,6 +3,20 @@
 > The next release of coai-mcp is 2.0.0, requested by hand with a `Release-As: 2.0.0` footer: the v1 data migration runs only from major version 2 (v2 epoch 1, E5).
 > What changes for a person is in `RELEASE_NOTES_2.0.md` at the repository root.
 
+## [3.0.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/mcp-v2.4.1...mcp-v3.0.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **work:** a story is the last level of a work plan ([#1169](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1169))
+
+### Features
+
+* **gates:** the variants file, the allow-list rebuild and the gate page builder with its viewer kit ([#1176](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1176)) ([43b1d06](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/43b1d06fe529e3d9c92052c6b6d13a751bd1473e))
+* **roles:** stop injecting the role table into the main AI; keep it as coai's own job settings ([#1164](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1164)) ([db5dfde](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/db5dfdebd0f4f2c34fc4fb6f3690a105b94f02ca))
+* shared conventions without pins — coai keeps the copy, a short v21 snippet points at it ([#1162](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1162)) ([904b934](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/904b9344ffc1bb81a4d4ae8fd32edde81d6a7ae4))
+* **work:** a story is the last level of a work plan ([#1169](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1169)) ([9c9b6f6](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/9c9b6f63f34d04436f8f2675143ab14b6420fc53)), closes [#1161](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1161)
+
 ## [2.4.1](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/mcp-v2.4.0...mcp-v2.4.1) (2026-12-29)
 
 
