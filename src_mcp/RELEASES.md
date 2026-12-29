@@ -5,6 +5,8 @@
 
 ## [2.4.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/mcp-v2.3.0...mcp-v2.4.0) (2026-12-29)
 
+> 2.4.0 was tagged but never released: its changelog entry was missing, and a tag is never moved. The same changes ship as 2.4.1.
+
 
 ### Features
 
