@@ -385,7 +385,7 @@ export const RESUME_NAMED_SENTENCE = (id: string, name: string): string =>
 
 /** The sentence of a resume that made the first id of a session (a record from before the named start): no earlier conversation is continued. */
 export const MADE_ID_SENTENCE = (id: string, name: string): string =>
-  `Opened in a terminal. coai had no Claude session id for this session, so a new session starts a new Claude conversation with the id ${id}, named “${name}”; the next Resume continues it. An existing session is only attached.`;
+  `Opened in a terminal. coai had no Claude session id for this session, so a new session starts a new Claude conversation with the id ${id}, named “${name}”, and the next Resume continues it. A session that was already running is only attached, and the Claude in it keeps its own conversation.`;
 
 /** What resume needs: the session as the tree knows it, and the reader of the Claude session id of its open terminal. */
 export interface ResumeInput {
@@ -412,7 +412,9 @@ export async function resumeSession(port: CredsPort, input: ResumeInput): Promis
   const ids = withMadeId(input.target, input.newId, await resumeIds(input.target, input.readId));
   const attached = await attachSession(port, input.target, 'create-or-attach', claudeStart(input.target, ids.id));
 
-  return attached.opened === true ? { ...attached, sentence: resumedSentence(input.target, ids), ...learned(ids.read ?? ids.made) } : attached;
+  const used = usedIds(ids, attached.reused === true);
+
+  return attached.opened === true ? { ...attached, sentence: attached.reused === true && used.id === undefined ? REUSED_SENTENCE : resumedSentence(input.target, used), ...learned(used.read ?? used.made) } : attached;
 }
 
 /** The ids of a resume, and the id that was made for it (with the named start, when nothing gave one and a coai record keeps it). */
@@ -428,6 +430,9 @@ function withMadeId(target: SessionTarget, newId: (() => string) | undefined, id
 
   return made === undefined ? ids : { ...ids, id: made, made };
 }
+
+/** The ids that the call used: a terminal that was already open was only shown, so a made id was not used, and it is neither said nor kept. */
+const usedIds = (ids: ResumeIds, reused: boolean): ResumeIds => (reused && ids.made !== undefined ? { read: ids.read, id: undefined } : ids);
 
 /** A new id from the maker, when it gives a UUID. */
 const madeBy = (newId: (() => string) | undefined): string | undefined => claudeIdOf(newId?.());

@@ -288,8 +288,9 @@ async function createCommand(open: Window): Promise<void> {
  */
 async function createWith(open: Window, typed: CreateInput): Promise<void> {
   const named = await namedOf(open);
-  // The id is made BEFORE the call (only when creds knows the named start): the arguments of the call are the identity of a late answer.
-  const input = named ? { ...typed, madeId: randomUUID() } : typed;
+  // The id is made BEFORE the call (only when creds knows the named start): the arguments of the call are the identity of a late answer. A session that coai already keeps an id for
+  // (made again from the view) keeps that id, so its conversation is not replaced.
+  const input = withMadeId(open, typed, named);
   const run = (): Promise<CommandResult> => open.late.expecting(input, () => createSession(open.client, input)).then((done) => done ?? { sentence: createBusySentence(input.sessionName), changed: false });
   const result = await inLane(open, { hostEntryId: input.hostEntryId, name: input.sessionName, id: '' }, run);
   if (result.pending !== undefined && result.terminal !== undefined) {
@@ -297,6 +298,12 @@ async function createWith(open: Window, typed: CreateInput): Promise<void> {
   }
   report(withNamedNote(result, named), open);
 }
+
+/** The create's input with the id it starts Claude with, when creds knows the named start: the id coai already keeps for this session, or a new one. */
+const withMadeId = (open: Window, typed: CreateInput, named: boolean): CreateInput => (named ? { ...typed, madeId: keptId(open, typed) ?? randomUUID() } : typed);
+
+/** The Claude session id that coai's record of the same host entry and session already keeps, if any. */
+const keptId = (open: Window, input: CreateInput): string | undefined => open.records.list().find((one) => one.hostEntryId === input.hostEntryId && one.sessionName === input.sessionName)?.claudeSessionId;
 
 /** Whether this creds knows the named start (`name`, `sessionId`, `resumeIfSaved` of creds-mcp 0.14.0), read from its `tools/list` before any session call. */
 async function namedOf(open: Window): Promise<boolean> {
@@ -310,7 +317,19 @@ const withNamedNote = (result: CommandResult, named: boolean): CommandResult => 
 
 /** Runs a person's call of a session in the lane: after the calls before it, and never beside another of the same session (that press is answered at once and sends nothing). */
 function inLane<T extends CommandResult>(open: Window, session: { readonly hostEntryId: string; readonly name: string; readonly id: string }, call: () => Promise<T>): Promise<T | CommandResult> {
-  return open.lane.run(laneKeyOf(session), call) ?? Promise.resolve({ sentence: LANE_BUSY_SENTENCE(session.name), changed: false });
+  const queued = open.lane.busyCount() > 0;
+  let begin: () => void = () => undefined;
+  const begun = new Promise<void>((resolve) => { begin = resolve; });
+  const run = open.lane.run(laneKeyOf(session), call, () => { begin(); });
+  if (run === undefined) {
+    return Promise.resolve({ sentence: LANE_BUSY_SENTENCE(session.name), changed: false });
+  }
+  if (queued) {
+    // A press while another session call runs (its creds dialog may be open) is not silent: the status bar says it waits, until its turn comes.
+    void vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: `Saved sessions: “${session.name}” waits for the session call before it (a creds dialog may be open)` }, () => Promise.race([begun, run]));
+  }
+
+  return run;
 }
 
 /** The session of the row that a node's button was pressed on. */
@@ -423,7 +442,8 @@ async function removeCommand(open: Window, row: unknown): Promise<void> {
 
     return;
   }
-  if (session.source === 'creds') {
+  if (session.source !== 'coai') {
+    // A session that a creds entry saves stays creds' own: coai never deletes the entry and does not end its tmux session (a "both" row loses coai's record only, as in E2).
     report(await removeSession(open.records, session, pendingSavesOf(open)), open);
 
     return;

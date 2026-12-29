@@ -105,8 +105,23 @@ test('resume all: excluded, host-missing, already open and hostless rows are ski
     assert.deepEqual(outcome, { opened: ['a'], failed: [{ name: 'b', sentence: 'No.' }, { name: 'c', sentence: 'stop' }], notTried: ['d'], stoppedBy: 'stop' }, JSON.stringify(stop));
   }
   let asked = 0;
-  const cancelled = await runBatch(new SessionsLane(manualClock().clock), [item('a', opened), item('b', opened)], () => undefined, () => { asked += 1; return asked > 1; });
+  const cancelled = await runBatch(new SessionsLane(manualClock().clock), [item('a', opened), item('b', opened)], () => undefined, () => { asked += 1; return asked > 2; });
   assert.deepEqual(cancelled.notTried, ['b']);
+
+  // A cancel while the batch's session waits in the lane behind another call: it is not sent when its turn comes.
+  const lane = new SessionsLane(manualClock().clock);
+  let release: () => void = () => undefined;
+  const holder = lane.run('h-1/other', () => new Promise<CommandResult>((resolve) => { release = () => { resolve(opened); }; }));
+  let stop = false;
+  let sent = 0;
+  const waiting = runBatch(lane, [{ key: 'h-1/a', name: 'a', run: () => { sent += 1; return Promise.resolve(opened); } }], () => undefined, () => stop);
+  await settle();
+  stop = true;
+  release();
+  await holder;
+  const outcome = await waiting;
+  assert.equal(sent, 0, 'nothing is sent after the cancel');
+  assert.deepEqual(outcome.notTried, ['a']);
 });
 
 /** A port that answers one tool with one outcome and records what it was sent. */
@@ -172,6 +187,9 @@ test('the made id: a named create starts Claude with it (resume if saved, else s
   assert.equal(first.learnedId, OTHER, 'a record with no id learns the made one');
   await resumeSession(port, { target: { ...target, named: false }, readId: () => Promise.resolve(undefined), newId: () => OTHER });
   assert.deepEqual(sent[2].start, { program: 'claude', resume: UUID }, 'an older creds: the start of E2');
+  const shown: CredsPort = { call: (_tool, args) => ({ result: Promise.resolve({ kind: 'ok', body: { ...(opened(args) as { body: object }).body, reused: true } } as CredsOutcome) }) };
+  const reused = await resumeSession(shown, { target: { ...target, recordId: undefined }, readId: () => Promise.resolve(undefined), newId: () => OTHER });
+  assert.equal(reused.learnedId, undefined, 'a terminal that was already open did not use the made id: it is not kept');
 });
 
 test('the client: a start with the new fields is refused BEFORE it is sent when tools/list does not declare them (creds-mcp 0.13.0); with 0.14.0 they are declared and the named create opens', async () => {

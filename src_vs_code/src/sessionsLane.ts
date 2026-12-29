@@ -34,13 +34,21 @@ export class SessionsLane {
     return this.held.has(key);
   }
 
-  /** Runs `call` for the session `key` after every call queued before it; `undefined` (and nothing run) when the session already has one queued or in flight. A busy answer is tried again by the waits. */
-  public run<T extends LaneResult>(key: string, call: () => Promise<T>): Promise<T> | undefined {
+  /** How many sessions have a call queued or in flight: a call run now waits when this is not 0. */
+  public busyCount(): number {
+    return this.held.size;
+  }
+
+  /**
+   * Runs `call` for the session `key` after every call queued before it; `undefined` (and nothing run) when the session already has one queued or in flight. A busy answer is tried again by the waits.
+   * `started` is told when the call's turn has come (before it is sent).
+   */
+  public run<T extends LaneResult>(key: string, call: () => Promise<T>, started: () => void = () => undefined): Promise<T> | undefined {
     if (this.held.has(key)) {
       return undefined;
     }
     this.held.add(key);
-    const turn = this.tail.then(() => this.tried(call, 0));
+    const turn = this.tail.then(() => { started(); return this.tried(call, 0); });
     this.tail = turn.catch(() => undefined);
 
     return turn.finally(() => { this.held.delete(key); });
@@ -64,10 +72,16 @@ export interface BatchItem {
   readonly run: () => Promise<CommandResult>;
 }
 
+/** A session that was tried and not opened, and why. */
+interface Failed {
+  readonly name: string;
+  readonly sentence: string;
+}
+
 /** How "resume all" ended. */
 export interface BatchOutcome {
   readonly opened: readonly string[];
-  readonly failed: readonly { readonly name: string; readonly sentence: string }[];
+  readonly failed: readonly Failed[];
   /** The sessions that were not tried, because the batch stopped or was cancelled. */
   readonly notTried: readonly string[];
   /** Why the batch stopped early (the sentence of the result that stopped it, or the cancel); `''` when it ran to the end. */
@@ -80,51 +94,65 @@ export const CANCELLED_SENTENCE = 'You cancelled resume all.';
 /** Whether a result stops the batch: an older creds, no creds MCP, or a call coai gave up waiting for (creds may still hold its dialog, so the next would be refused). */
 const stops = (result: CommandResult): boolean => result.update === true || result.gaveUp === true || result.noCreds === true;
 
-/** What one step came to: opened, failed and go on, or failed and stop. */
-type Step = { readonly kind: 'opened' } | { readonly kind: 'failed'; readonly sentence: string; readonly stop: boolean };
+/** What one step came to: opened, failed and go on, failed and stop, or cancelled before it was sent. */
+type Step = { readonly kind: 'opened' } | { readonly kind: 'failed'; readonly sentence: string; readonly stop: boolean } | { readonly kind: 'cancelled' };
 
-async function step(lane: SessionsLane, item: BatchItem): Promise<Step> {
-  const result = await (lane.run(item.key, item.run) ?? Promise.resolve<CommandResult>({ sentence: LANE_BUSY_SENTENCE(item.name), changed: false }));
+const stepOf = (result: CommandResult): Step => (result.opened === true ? { kind: 'opened' } : { kind: 'failed', sentence: result.sentence, stop: stops(result) });
 
-  return result.opened === true ? { kind: 'opened' } : { kind: 'failed', sentence: result.sentence, stop: stops(result) };
+/** Sends one session through the lane. The cancel is asked again when its turn comes, so a session that waited in the lane while the person cancelled is never sent. */
+async function step(lane: SessionsLane, item: BatchItem, cancelled: () => boolean): Promise<Step> {
+  let skipped = false;
+  const run = (): Promise<CommandResult> => {
+    skipped = cancelled();
+
+    return skipped ? Promise.resolve({ sentence: CANCELLED_SENTENCE, changed: false }) : item.run();
+  };
+  const result = await (lane.run(item.key, run) ?? Promise.resolve<CommandResult>({ sentence: LANE_BUSY_SENTENCE(item.name), changed: false }));
+
+  return skipped ? { kind: 'cancelled' } : stepOf(result);
 }
 
 /** The progress of a batch: told before each session is sent (its place, from 1, and its name). */
 export type BatchProgress = (place: number, name: string) => void;
 
+/** What the batch has so far. */
+interface Tally {
+  readonly opened: readonly string[];
+  readonly failed: readonly Failed[];
+}
+
+/** The tally with one more step (a new copy), and the sentence that stops the batch, or `''`. */
+function tallied(tally: Tally, name: string, done: Step): { readonly tally: Tally; readonly stoppedBy: string } {
+  if (done.kind === 'cancelled') {
+    return { tally, stoppedBy: CANCELLED_SENTENCE };
+  }
+  if (done.kind === 'opened') {
+    return { tally: { ...tally, opened: [...tally.opened, name] }, stoppedBy: '' };
+  }
+
+  return { tally: { ...tally, failed: [...tally.failed, { name, sentence: done.sentence }] }, stoppedBy: done.stop ? done.sentence : '' };
+}
+
 /**
  * Runs "resume all" through the lane, one session after another: an opened session is counted; a refusal is recorded and the batch goes on; an older creds, no creds MCP or a call coai gave up waiting for
- * stops it (the rest are not tried); a cancel stops it before the next session.
+ * stops it (the rest are not tried); a cancel stops it before the next session is sent, also one that already waits in the lane.
  */
 export async function runBatch(lane: SessionsLane, items: readonly BatchItem[], progress: BatchProgress, cancelled: () => boolean): Promise<BatchOutcome> {
-  const opened: string[] = [];
-  const failed: { readonly name: string; readonly sentence: string }[] = [];
+  let tally: Tally = { opened: [], failed: [] };
   for (const [index, item] of items.entries()) {
-    const stoppedBy = cancelled() ? CANCELLED_SENTENCE : await sendOne(lane, item, () => { progress(index + 1, item.name); }, { opened, failed });
-    if (stoppedBy !== '') {
-      return { opened, failed, notTried: notTriedFrom(items, index, stoppedBy), stoppedBy };
+    progress(index + 1, item.name);
+    const next = tallied(tally, item.name, cancelled() ? { kind: 'cancelled' } : await step(lane, item, cancelled));
+    tally = next.tally;
+    if (next.stoppedBy !== '') {
+      return { ...tally, notTried: notTriedFrom(items, index, next.stoppedBy), stoppedBy: next.stoppedBy };
     }
   }
 
-  return { opened, failed, notTried: [], stoppedBy: '' };
+  return { ...tally, notTried: [], stoppedBy: '' };
 }
 
 /** The names not tried when the batch stopped at `index`: a cancel stops before that session, a stop after it. */
 const notTriedFrom = (items: readonly BatchItem[], index: number, stoppedBy: string): readonly string[] => items.slice(index + (stoppedBy === CANCELLED_SENTENCE ? 0 : 1)).map((one) => one.name);
-
-/** Sends one session and records how it ended; the sentence that stops the batch, or `''`. */
-async function sendOne(lane: SessionsLane, item: BatchItem, told: () => void, into: { readonly opened: string[]; readonly failed: { readonly name: string; readonly sentence: string }[] }): Promise<string> {
-  told();
-  const done = await step(lane, item);
-  if (done.kind === 'opened') {
-    into.opened.push(item.name);
-
-    return '';
-  }
-  into.failed.push({ name: item.name, sentence: done.sentence });
-
-  return done.stop ? done.sentence : '';
-}
 
 /** Why a session under the row is not resumed by "resume all". */
 export type SkipWhy = 'excluded' | 'host-missing' | 'open' | 'no-host';
