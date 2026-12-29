@@ -631,6 +631,16 @@ jobs:
           tar -xzf actionlint.tar.gz actionlint
           ./actionlint -color
 
+      # The release gate's SHAPE, on every run, fast ones included (#1177): release.yml's publishing jobs wait for `suites`, and
+      # ci.yml runs FULL when called. It reads two workflow files, like the linter above, and takes seconds; it is the one test a
+      # fast run keeps, because the gate it checks otherwise executes only while a release is cut (.coderabbit.yaml).
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: The release gate waits for every suite
+        run: node scripts/run-lib-tests.mjs scripts/release-gate.test.mjs
+
   # E3 (the coai band, mods/coai-band): the vendor validator and the mod's own tests, run by the pinned Claude Code CLI of the
   # mod folder (devDependency, one exact version). NO sign-in and NO credential: scripts/claude-bin.mjs runs every call with an
   # empty HOME and no ANTHROPIC_* variable. FAST mode (#1177): only the validator, and only when a file under mods/ changed (the
