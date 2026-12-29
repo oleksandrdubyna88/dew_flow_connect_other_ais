@@ -153,9 +153,11 @@ public abstract class ConsultScenarioBase : IAsyncLifetime
         Noticing? noticing = null,
         string homes = "",
         TimeProvider? clock = null,
-        ConsultationStore? store = null) => new(
+        ConsultationStore? store = null,
+        SettingsFileFacts? settingsSource = null) => new(
         new PanelSettings
         {
+            SettingsSource = settingsSource ?? SettingsFileFacts.None,
             ConsultantHomesRoot = homes,
             Providers = providers ?? [new("codex") { ExecutablePath = FakeCliExe }],
             Rounds = PanelConfig.Uniform(3, 2),

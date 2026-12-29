@@ -108,7 +108,7 @@ internal sealed class ConsultationFanOut(
         var counted = counter.TryTake(call.Caller.Id, settings.ConsultCallsPerSession, Now);
         if (!counted.Allowed)
         {
-            return refuse(counted.CapSentence(settings.ConsultCallsPerSession), "ConsultationFanOut.CapSpent");
+            return refuse(counted.CapSentence(settings.ConsultCallsPerSession, settings.SettingsSource.Sentence()), "ConsultationFanOut.CapSpent");
         }
 
         var progress = new Progress();
@@ -268,7 +268,7 @@ internal sealed class ConsultationFanOut(
         var counted = counter.TryTake(call.Caller.Id, settings.ConsultCallsPerSession, Now);
         if (!counted.Allowed)
         {
-            return refuse(counted.CapSentence(settings.ConsultCallsPerSession), "ConsultationFanOut.CapSpent");
+            return refuse(counted.CapSentence(settings.ConsultCallsPerSession, settings.SettingsSource.Sentence()), "ConsultationFanOut.CapSpent");
         }
 
         var progress = new Progress();

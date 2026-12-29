@@ -370,7 +370,8 @@ public sealed class QuestionConsultService(
         {
             return Written(record, QuestionOutcomes.QuotaSpent, Statuses.QuotaSpent, 0,
                 $"this caller session has put {counted.Used} questions to consask, the cap ({QuestionConsultKeys.QuestionsPerSession} = {options.QuestionsPerSession}; "
-                + $"the window is {ConsultCallCounter.Window.TotalHours:0} hours from the first) — ask the person in your own conversation");
+                + $"the window is {ConsultCallCounter.Window.TotalHours:0} hours from the first) — ask the person in your own conversation"
+                + (settings.SettingsSource.Sentence() is { Length: > 0 } file ? $"; {file}" : string.Empty));
         }
 
         return await FannedOutAsync(record, Math.Max(0, options.QuestionsPerSession - counted.Used), counted.Note, ct);

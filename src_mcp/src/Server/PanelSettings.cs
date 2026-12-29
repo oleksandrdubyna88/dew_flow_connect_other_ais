@@ -244,6 +244,9 @@ public enum DocumentReviews
 /// </summary>
 public sealed record PanelSettings
 {
+    /// <summary>Which settings file this configuration was read from, who wrote it and when (issue #1153) — <see cref="SettingsFileFacts.None"/> unless a settings read set it.</summary>
+    public SettingsFileFacts SettingsSource { get; init; } = SettingsFileFacts.None;
+
     /// <remarks>
     /// Antigravity rather than Gemini since 2026-09-01: Google retired Code Assist for individual
     /// accounts, and the Gemini CLI now refuses before it reaches a model. The adapter for its
