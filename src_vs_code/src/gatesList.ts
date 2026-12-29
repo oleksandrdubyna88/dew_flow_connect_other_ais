@@ -142,7 +142,12 @@ export function variantName(id: string | undefined): string {
   return /^v\d$/.test(one) ? `Variant ${one.slice(1)}` : one;
 }
 
-const STATE_WORDS: Readonly<Record<string, string>> = { picking: 'Models picking', waiting: 'Waiting for you', redraw: 'Redraw asked', gone: 'No longer listed' };
+/** Panel-only states, never on the wire: a file a fresh listing no longer holds, and a file whose hash moved under an open panel. */
+export const GATE_GONE = 'gone';
+export const GATE_CHANGED = 'changed';
+
+const STATE_WORDS: Readonly<Record<string, string>> = { picking: 'Models picking', waiting: 'Waiting for you', redraw: 'Redraw asked',
+  [GATE_GONE]: 'No longer listed', [GATE_CHANGED]: 'Changed since this panel opened — close it and open the file again' };
 
 /** The state of one file, in the words the sidebar and the panel use. */
 export function gateStateText(row: GateRow): string {

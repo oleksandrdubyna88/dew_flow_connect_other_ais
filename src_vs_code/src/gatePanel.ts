@@ -6,7 +6,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
-import { type GateRow, type GatesRead } from './gatesList';
+import { GATE_CHANGED, GATE_GONE, type GateRow, type GatesRead } from './gatesList';
 import { chooseArgs, chooseResult, type GateChooseResult, gatePanelHtml } from './gatePanelPage';
 import { serverRun } from './roundsDbRead';
 import { webviewNonce } from './webviewNonce';
@@ -15,8 +15,6 @@ import { webviewNonce } from './webviewNonce';
 export const GATE_VIEW_TYPE = 'coai.gateView';
 
 const CHOOSE_CAP_MS = 30_000;
-/** The state of an open file that a fresh listing no longer holds (its folder went, or it aged out of the chosen ones). */
-const GONE = 'gone';
 /** One open panel: its webview, the row it was last drawn from, and the page it frames. */
 interface OpenPanel {
   readonly panel: vscode.WebviewPanel;
@@ -44,25 +42,40 @@ export interface GatePanelHost {
   readonly onChoice: () => void;
 }
 
-/** Opens the panel of one file, or reveals it when it is open. */
-export async function openGatePanel(row: GateRow, host: GatePanelHost): Promise<void> {
+/** Reveals the open panel of this file, drawn for this row, when there is one. */
+function revealed(row: GateRow): boolean {
   const existing = panels.get(row.fileId);
-  if (existing !== undefined) {
-    redraw(existing, row);
-    existing.panel.reveal();
-    return;
+  if (existing === undefined) {
+    return false;
   }
-  let gateHtml: string;
-  try {
-    gateHtml = await readFile(row.path, 'utf8');
-  } catch (error) {
-    void vscode.window.showErrorMessage(`ConnectOtherAIs: the gate page ${row.path} could not be read: ${String(error)}`);
-    return;
-  }
+  redraw(existing, row);
+  existing.panel.reveal();
+  return true;
+}
 
+/** Opens the panel of one file, or reveals it when it is open. */
+const panelTitle = (row: GateRow): string => `${row.gate === 'design' ? 'Design gate' : 'Architecture gate'} · ${row.title}`;
+
+/** The page the server built for this file, or nothing (and a message) when it cannot be read. */
+async function pageOf(row: GateRow): Promise<string | undefined> {
+  return readFile(row.path, 'utf8').catch((error: unknown) => {
+    void vscode.window.showErrorMessage(`ConnectOtherAIs: the gate page ${row.path} could not be read: ${String(error)}`);
+    return undefined;
+  });
+}
+
+export async function openGatePanel(row: GateRow, host: GatePanelHost): Promise<void> {
+  if (revealed(row)) {
+    return;
+  }
+  const gateHtml = await pageOf(row);
+  // A second Open while the first read the page: the panel the first one opened is the one.
+  if (gateHtml === undefined || revealed(row)) {
+    return;
+  }
   const panel = vscode.window.createWebviewPanel(
     GATE_VIEW_TYPE,
-    `${row.gate === 'design' ? 'Design gate' : 'Architecture gate'} · ${row.title}`,
+    panelTitle(row),
     vscode.ViewColumn.Active,
     { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] },
   );
@@ -75,15 +88,21 @@ export async function openGatePanel(row: GateRow, host: GatePanelHost): Promise<
     save: () => { void saveCopy(open.row, gateHtml); },
   };
   panel.webview.onDidReceiveMessage((message: ChooseMessage | undefined) => { handlers[String(message?.type)]?.(message!); });
-  panel.onDidDispose(() => { panels.delete(row.fileId); });
+  panel.onDidDispose(() => {
+    if (panels.get(row.fileId) === open) {
+      panels.delete(row.fileId);
+    }
+  });
 }
 
 /**
  * A panel drawn from an older row is drawn again when the file's state changed (a file the models were picking now waits
  * for the person, or was chosen elsewhere). A row whose state is the same leaves the panel alone, so a note being typed stays.
  */
-function redraw(open: OpenPanel, row: GateRow): void {
-  if (open.row.state === row.state && open.row.sha256 === row.sha256) {
+function redraw(open: OpenPanel, fresh: GateRow): void {
+  // The page this panel frames was read for the first hash: a new hash is a page it never read, so it takes no clicks.
+  const row = fresh.sha256 === open.row.sha256 ? fresh : { ...open.row, state: GATE_CHANGED };
+  if (open.row.state === row.state) {
     return;
   }
   open.row = row;
@@ -97,7 +116,7 @@ export function refreshGatePanels(read: GatesRead): void {
   }
   const rows = read.rows;
   for (const open of panels.values()) {
-    redraw(open, rows.find((row) => row.fileId === open.row.fileId) ?? { ...open.row, state: GONE });
+    redraw(open, rows.find((row) => row.fileId === open.row.fileId) ?? { ...open.row, state: GATE_GONE });
   }
 }
 
@@ -156,19 +175,26 @@ async function choose(message: ChooseMessage, open: OpenPanel, host: GatePanelHo
 }
 
 /** Runs `--gate-choose` with the note in a temporary file (never an argument), and deletes the file whatever happens. */
+const NOTE_NOT_WRITTEN: GateChooseResult = { type: 'result', done: false, sentence: 'The note could not be written to a temporary file. Try again.' };
+
+/** One `--gate-choose`, as the sentence the person reads. */
+async function run(executable: string, args: string[]): Promise<GateChooseResult> {
+  const done = await serverRun(executable)(args, CHOOSE_CAP_MS).catch(() => ({ code: -1, output: '' }));
+  return chooseResult(done.code, done.output);
+}
+
 async function send(open: OpenPanel, row: GateRow, click: { readonly choice: string; readonly note: string }, executable: string): Promise<void> {
   const folder = await mkdtemp(join(tmpdir(), 'coai-gate-note-')).catch(() => undefined);
   if (folder === undefined) {
-    tell(open, { type: 'result', done: false, sentence: 'The note could not be written to a temporary file. Try again.' });
+    tell(open, NOTE_NOT_WRITTEN);
     return;
   }
   try {
     const noteFile = join(folder, 'note.txt');
-    await writeFile(noteFile, click.note, 'utf8');
-    const run = await serverRun(executable)(chooseArgs(row, click.choice, noteFile), CHOOSE_CAP_MS).catch(() => ({ code: -1, output: '' }));
-    tell(open, chooseResult(run.code, run.output));
+    const written = await writeFile(noteFile, click.note, 'utf8').then(() => true, () => false);
+    tell(open, written ? await run(executable, chooseArgs(row, click.choice, noteFile)) : NOTE_NOT_WRITTEN);
   } finally {
-    await rm(folder, { recursive: true, force: true });
+    await rm(folder, { recursive: true, force: true }).catch(() => undefined);
   }
 }
 
