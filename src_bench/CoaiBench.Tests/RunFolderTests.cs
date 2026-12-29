@@ -70,3 +70,35 @@ public sealed class RunFolderTests : IDisposable
         TheOneLineRefusal(result, root, missing, sentinel);
     }
 }
+
+/// <summary>A theory whose <c>MemberData</c> runs at DISCOVERY: with the sentinel variable set it appends a line, so a refused child proves discovery never ran. Skips in a normal run.</summary>
+public sealed class DiscoverySentinel
+{
+    public static TheoryData<int> Rows()
+    {
+        Append("discovery");
+
+        return new TheoryData<int> { 1 };
+    }
+
+    private static void Append(string what)
+    {
+        if (Environment.GetEnvironmentVariable("COAI_S3_SENTINEL") is { Length: > 0 } file)
+        {
+            File.AppendAllText(file, what + "\n");
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Rows))]
+    public void ReadsTheSentinel_OnlyWhenAChildIsAskedTo(int row)
+    {
+        if (Environment.GetEnvironmentVariable("COAI_S3_SENTINEL") is not { Length: > 0 })
+        {
+            Assert.Skip("child-only: RunFolderTests starts the suite on this class with COAI_S3_SENTINEL set");
+        }
+
+        Append("test body");
+        row.Should().Be(1);
+    }
+}

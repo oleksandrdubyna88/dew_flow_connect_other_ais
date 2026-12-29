@@ -24,3 +24,42 @@ public static class RunTempChildren
         }
     }
 }
+
+/// <summary>A theory whose <c>MemberData</c> runs at DISCOVERY: with the sentinel variable set it appends one line, so a refused child proves discovery never ran.</summary>
+public sealed class DiscoverySentinel
+{
+    public static TheoryData<int> Rows()
+    {
+        RunTempChildren.Append("discovery");
+
+        return new TheoryData<int> { 1 };
+    }
+
+    [Theory]
+    [MemberData(nameof(Rows))]
+    public void ReadsTheSentinel_OnlyWhenAChildIsAskedTo(int row)
+    {
+        if (Environment.GetEnvironmentVariable(RunTempChildren.SentinelVariable) is not { Length: > 0 })
+        {
+            Assert.Skip("child-only: a scenario of RunTempTests starts the suite on this class with COAI_S3_SENTINEL set");
+        }
+
+        RunTempChildren.Append("test body");
+        row.Should().Be(1);
+    }
+}
+
+/// <summary>A fact that appends to the sentinel when it runs: the fallback's proof that no test body ran when the gate was bypassed.</summary>
+public sealed class GateBypassedSentinel
+{
+    [Fact]
+    public void RunsOnlyWhenTheGateWasBypassed()
+    {
+        if (Environment.GetEnvironmentVariable(RunTempChildren.SentinelVariable) is not { Length: > 0 })
+        {
+            Assert.Skip("child-only: a scenario of RunTempGateTests starts the suite on this class with COAI_S3_SENTINEL set");
+        }
+
+        RunTempChildren.Append("test body");
+    }
+}

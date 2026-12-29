@@ -25,8 +25,8 @@ import { ownedTemp } from './ownedTemp';
  * after a settings change, or the root removed after the last probe. What holds the root absent is the one maker
  * (`dataDirMaker.ts`), which never makes a named root, so each writer must be proven on the disk, not on its guard.</p>
  *
- * <p>Two writers need an editor to run and are held otherwise, each said: the settings file (`extension.ts`), which the
- * host's second launch runs against a missing root (`missingDataRootScenario.ts`), and the import's backup
+ * <p>Two writers need an editor to run and are held otherwise, each said: the settings file (`extension.ts`), which no
+ * test runs against a missing root (its host scenario was retired), and the import's backup
  * (`configTransferCommands.ts`), whose one directory call is the maker (the scan holds it to that).</p>
  */
 
@@ -63,7 +63,7 @@ const RUNS: Readonly<Record<string, Run | HeldElsewhere>> = {
     await quietly(() => makeDataDirectory(join(root, 'windows', 'consultations')));
     syncQuietly(() => { makeDataDirectorySync(join(root, 'windows')); });
   },
-  'extension.ts': { needsAnEditor: 'the settings file and its lock: run against a missing named root by the host\'s second launch (missingDataRootScenario.ts)' },
+  'extension.ts': { needsAnEditor: 'the settings file and its lock: needs a real editor, and no test runs it against a missing named root' },
   'jsonlLedger.ts': async (root) => { await appendLine(join(root, 'notifications.jsonl'), '{}\n', 'a test line', { chain: 'notifications' }); },
   'teamServerAuth.ts': async (root) => { await quietly(() => writeToken(root, 'https://team.example', 'a-token')); },
 };
