@@ -12,6 +12,7 @@
   var LEAST = { w: 320, h: 160 }; // a hover text has room in this
   var MOST_UNASKED = 120; // reports in a row without a person's action: two seconds of a moving part
   var SHAPES = 'rect,circle,ellipse,line,polyline,polygon,path,text,image,use';
+  var MARKED = '[data-change="added"],[data-change="changed"],[data-change="removed"]'; // "same" has no mark
   var UNDRAWN = 'script,style,defs,marker,symbol,pattern,mask,clipPath';
   var CONTROLS = 'img,input,button,select,textarea,progress,meter,hr';
   var nominal = null; // the size the content is laid out for, told by the page in "hello"
@@ -126,7 +127,7 @@
     }
     var beside = pseudo(element);
     var rect = element.getBoundingClientRect();
-    if (beside === 1 || element.matches(CONTROLS) || element.hasAttribute('data-change') || paints(style)) {
+    if (beside === 1 || element.matches(CONTROLS) || element.matches(MARKED) || paints(style)) {
       add(rect);
     }
     if (style.display === 'list-item') { // its bullet, number or triangle: at the start of the box, or before it
@@ -191,7 +192,7 @@
       return;
     }
     var found = []; // first all places are read, then all bars are written: one layout, not one for each bar
-    each(body, '[data-change]', function (element) {
+    each(body, MARKED, function (element) {
       var rect = element.getBoundingClientRect();
       if (!element.ownerSVGElement && rect.width > 0 && rect.height > 0) {
         var gap = window.getComputedStyle(element).display === 'inline' ? 4 : 8;
