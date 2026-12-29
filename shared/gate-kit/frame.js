@@ -63,7 +63,6 @@
   function pinRules(rules) {
     Array.prototype.slice.call(rules).forEach(function (rule) {
       if (rule.style) {
-        hovers = hovers || (/:hover/.test(rule.selectorText) && !/data-explain/.test(rule.selectorText)); // the kit's own only thickens a line
         pin(rule.style);
       }
       if (rule.cssRules) {
@@ -75,7 +74,11 @@
   function layOutAt(width, height) {
     nominal = { w: width, h: height };
     document.documentElement.style.setProperty('width', width + 'px', 'important');
-    Array.prototype.slice.call(document.styleSheets).forEach(function (sheet) { pinRules(sheet.cssRules); });
+    Array.prototype.slice.call(document.styleSheets).forEach(function (sheet, index) {
+      pinRules(sheet.cssRules);
+      // The first sheet is the kit's own; its hover rule only thickens a line. A nested rule is in the text of the one around it.
+      hovers = hovers || (index > 0 && Array.prototype.slice.call(sheet.cssRules).some(function (rule) { return /:hover/.test(rule.cssText); }));
+    });
     Array.prototype.slice.call(document.querySelectorAll('[style]')).forEach(function (element) { pin(element.style); });
   }
 
@@ -150,8 +153,11 @@
       if (element.closest(UNDRAWN)) {
         return;
       }
-      if (element.getClientRects().length === 0) { // not shown, or display: contents, which has text but no box of its own
-        addText(element, add);
+      if (element.getClientRects().length === 0) {
+        // Not shown, or a wrapper with no box of its own, whose text is drawn all the same.
+        if (!element.closest('[hidden]') && window.getComputedStyle(element).display === 'contents') {
+          addText(element, add);
+        }
       } else if (!element.ownerSVGElement) {
         known = addElement(element, add) && known;
       } else if (element.matches(SHAPES)) {
@@ -204,7 +210,7 @@
 
   function size() {
     // A rule that still answers to the frame's size (a height media query) could go on for ever.
-    if (!nominal || unasked > MOST_UNASKED) {
+    if (!nominal || unasked >= MOST_UNASKED) {
       return;
     }
     holdFixed();

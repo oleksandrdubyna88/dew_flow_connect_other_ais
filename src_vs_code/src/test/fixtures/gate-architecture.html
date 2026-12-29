@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Joc2nuH9yFn5bdFytBogu1dXmmMgNRHq8AwaFYfNJ78=' 'sha256-0kb2g0rh7flzTytZe9aV6NwGE9F67O99RNC1WCSODhA='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Joc2nuH9yFn5bdFytBogu1dXmmMgNRHq8AwaFYfNJ78=' 'sha256-Wj3soluaQ0AKkJEldFcuTMO2KzKZdHkDr8gC2VQ6IYU='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Architecture gate · Gate files in the sidebar</title>
 <style>/* coai gate kit: the page around the frames. Layout A (body.coai-design) and layout B (body.coai-arch). */
@@ -135,7 +135,7 @@ body.coai-arch .coai-explain p{margin:0 0 4px}
 </div>
 <div id="coai-docs" hidden>
 <div data-view="today" data-name="Today" data-screens="[]" data-srcdoc="&lt;!DOCTYPE html&gt;
-&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-Joc2nuH9yFn5bdFytBogu1dXmmMgNRHq8AwaFYfNJ78=' 'sha256-0kb2g0rh7flzTytZe9aV6NwGE9F67O99RNC1WCSODhA='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
+&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-Joc2nuH9yFn5bdFytBogu1dXmmMgNRHq8AwaFYfNJ78=' 'sha256-Wj3soluaQ0AKkJEldFcuTMO2KzKZdHkDr8gC2VQ6IYU='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
 :root{--coai-add:#2ea043;--coai-addbg:rgba(46,160,67,.16);--coai-del:#f85149;--coai-delbg:rgba(248,81,73,.14);--coai-chg:#d29922;--coai-chgbg:rgba(210,153,34,.16)}
 html,body{margin:0}
 /* The frame is as large as its content and never scrolls: the pane around it does. The agent's CSS cannot change that. */
@@ -243,7 +243,6 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   function pinRules(rules) {
     Array.prototype.slice.call(rules).forEach(function (rule) {
       if (rule.style) {
-        hovers = hovers || (/:hover/.test(rule.selectorText) &amp;&amp; !/data-explain/.test(rule.selectorText)); // the kit's own only thickens a line
         pin(rule.style);
       }
       if (rule.cssRules) {
@@ -255,7 +254,11 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   function layOutAt(width, height) {
     nominal = { w: width, h: height };
     document.documentElement.style.setProperty('width', width + 'px', 'important');
-    Array.prototype.slice.call(document.styleSheets).forEach(function (sheet) { pinRules(sheet.cssRules); });
+    Array.prototype.slice.call(document.styleSheets).forEach(function (sheet, index) {
+      pinRules(sheet.cssRules);
+      // The first sheet is the kit's own; its hover rule only thickens a line. A nested rule is in the text of the one around it.
+      hovers = hovers || (index &gt; 0 &amp;&amp; Array.prototype.slice.call(sheet.cssRules).some(function (rule) { return /:hover/.test(rule.cssText); }));
+    });
     Array.prototype.slice.call(document.querySelectorAll('[style]')).forEach(function (element) { pin(element.style); });
   }
 
@@ -330,8 +333,11 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
       if (element.closest(UNDRAWN)) {
         return;
       }
-      if (element.getClientRects().length === 0) { // not shown, or display: contents, which has text but no box of its own
-        addText(element, add);
+      if (element.getClientRects().length === 0) {
+        // Not shown, or a wrapper with no box of its own, whose text is drawn all the same.
+        if (!element.closest('[hidden]') &amp;&amp; window.getComputedStyle(element).display === 'contents') {
+          addText(element, add);
+        }
       } else if (!element.ownerSVGElement) {
         known = addElement(element, add) &amp;&amp; known;
       } else if (element.matches(SHAPES)) {
@@ -384,7 +390,7 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
 
   function size() {
     // A rule that still answers to the frame's size (a height media query) could go on for ever.
-    if (!nominal || unasked &gt; MOST_UNASKED) {
+    if (!nominal || unasked &gt;= MOST_UNASKED) {
       return;
     }
     holdFixed();
@@ -565,7 +571,7 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
 &lt;/body&gt;&lt;/html&gt;
 "></div>
 <div data-view="v1" data-name="Variant 1 · Variant v1" data-screens="[]" data-srcdoc="&lt;!DOCTYPE html&gt;
-&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-Joc2nuH9yFn5bdFytBogu1dXmmMgNRHq8AwaFYfNJ78=' 'sha256-0kb2g0rh7flzTytZe9aV6NwGE9F67O99RNC1WCSODhA='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
+&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-Joc2nuH9yFn5bdFytBogu1dXmmMgNRHq8AwaFYfNJ78=' 'sha256-Wj3soluaQ0AKkJEldFcuTMO2KzKZdHkDr8gC2VQ6IYU='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
 :root{--coai-add:#2ea043;--coai-addbg:rgba(46,160,67,.16);--coai-del:#f85149;--coai-delbg:rgba(248,81,73,.14);--coai-chg:#d29922;--coai-chgbg:rgba(210,153,34,.16)}
 html,body{margin:0}
 /* The frame is as large as its content and never scrolls: the pane around it does. The agent's CSS cannot change that. */
@@ -673,7 +679,6 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   function pinRules(rules) {
     Array.prototype.slice.call(rules).forEach(function (rule) {
       if (rule.style) {
-        hovers = hovers || (/:hover/.test(rule.selectorText) &amp;&amp; !/data-explain/.test(rule.selectorText)); // the kit's own only thickens a line
         pin(rule.style);
       }
       if (rule.cssRules) {
@@ -685,7 +690,11 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   function layOutAt(width, height) {
     nominal = { w: width, h: height };
     document.documentElement.style.setProperty('width', width + 'px', 'important');
-    Array.prototype.slice.call(document.styleSheets).forEach(function (sheet) { pinRules(sheet.cssRules); });
+    Array.prototype.slice.call(document.styleSheets).forEach(function (sheet, index) {
+      pinRules(sheet.cssRules);
+      // The first sheet is the kit's own; its hover rule only thickens a line. A nested rule is in the text of the one around it.
+      hovers = hovers || (index &gt; 0 &amp;&amp; Array.prototype.slice.call(sheet.cssRules).some(function (rule) { return /:hover/.test(rule.cssText); }));
+    });
     Array.prototype.slice.call(document.querySelectorAll('[style]')).forEach(function (element) { pin(element.style); });
   }
 
@@ -760,8 +769,11 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
       if (element.closest(UNDRAWN)) {
         return;
       }
-      if (element.getClientRects().length === 0) { // not shown, or display: contents, which has text but no box of its own
-        addText(element, add);
+      if (element.getClientRects().length === 0) {
+        // Not shown, or a wrapper with no box of its own, whose text is drawn all the same.
+        if (!element.closest('[hidden]') &amp;&amp; window.getComputedStyle(element).display === 'contents') {
+          addText(element, add);
+        }
       } else if (!element.ownerSVGElement) {
         known = addElement(element, add) &amp;&amp; known;
       } else if (element.matches(SHAPES)) {
@@ -814,7 +826,7 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
 
   function size() {
     // A rule that still answers to the frame's size (a height media query) could go on for ever.
-    if (!nominal || unasked &gt; MOST_UNASKED) {
+    if (!nominal || unasked &gt;= MOST_UNASKED) {
       return;
     }
     holdFixed();
@@ -995,7 +1007,7 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
 &lt;/body&gt;&lt;/html&gt;
 "></div>
 <div data-view="v2" data-name="Variant 2 · Variant v2" data-screens="[]" data-srcdoc="&lt;!DOCTYPE html&gt;
-&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-Joc2nuH9yFn5bdFytBogu1dXmmMgNRHq8AwaFYfNJ78=' 'sha256-0kb2g0rh7flzTytZe9aV6NwGE9F67O99RNC1WCSODhA='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
+&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-Joc2nuH9yFn5bdFytBogu1dXmmMgNRHq8AwaFYfNJ78=' 'sha256-Wj3soluaQ0AKkJEldFcuTMO2KzKZdHkDr8gC2VQ6IYU='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
 :root{--coai-add:#2ea043;--coai-addbg:rgba(46,160,67,.16);--coai-del:#f85149;--coai-delbg:rgba(248,81,73,.14);--coai-chg:#d29922;--coai-chgbg:rgba(210,153,34,.16)}
 html,body{margin:0}
 /* The frame is as large as its content and never scrolls: the pane around it does. The agent's CSS cannot change that. */
@@ -1103,7 +1115,6 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   function pinRules(rules) {
     Array.prototype.slice.call(rules).forEach(function (rule) {
       if (rule.style) {
-        hovers = hovers || (/:hover/.test(rule.selectorText) &amp;&amp; !/data-explain/.test(rule.selectorText)); // the kit's own only thickens a line
         pin(rule.style);
       }
       if (rule.cssRules) {
@@ -1115,7 +1126,11 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   function layOutAt(width, height) {
     nominal = { w: width, h: height };
     document.documentElement.style.setProperty('width', width + 'px', 'important');
-    Array.prototype.slice.call(document.styleSheets).forEach(function (sheet) { pinRules(sheet.cssRules); });
+    Array.prototype.slice.call(document.styleSheets).forEach(function (sheet, index) {
+      pinRules(sheet.cssRules);
+      // The first sheet is the kit's own; its hover rule only thickens a line. A nested rule is in the text of the one around it.
+      hovers = hovers || (index &gt; 0 &amp;&amp; Array.prototype.slice.call(sheet.cssRules).some(function (rule) { return /:hover/.test(rule.cssText); }));
+    });
     Array.prototype.slice.call(document.querySelectorAll('[style]')).forEach(function (element) { pin(element.style); });
   }
 
@@ -1190,8 +1205,11 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
       if (element.closest(UNDRAWN)) {
         return;
       }
-      if (element.getClientRects().length === 0) { // not shown, or display: contents, which has text but no box of its own
-        addText(element, add);
+      if (element.getClientRects().length === 0) {
+        // Not shown, or a wrapper with no box of its own, whose text is drawn all the same.
+        if (!element.closest('[hidden]') &amp;&amp; window.getComputedStyle(element).display === 'contents') {
+          addText(element, add);
+        }
       } else if (!element.ownerSVGElement) {
         known = addElement(element, add) &amp;&amp; known;
       } else if (element.matches(SHAPES)) {
@@ -1244,7 +1262,7 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
 
   function size() {
     // A rule that still answers to the frame's size (a height media query) could go on for ever.
-    if (!nominal || unasked &gt; MOST_UNASKED) {
+    if (!nominal || unasked &gt;= MOST_UNASKED) {
       return;
     }
     holdFixed();
