@@ -27,6 +27,7 @@ import {
 import { DEFAULT_QCONSULT, QCONSULT_SETTINGS, QconsultSettings, qconsultEnv, qconsultSettingsFrom } from './qconsultSettings';
 import { ON_EXHAUSTED_CHOICES, type OnExhausted } from './onExhaustedPanel';
 import { onExhaustedEnv } from './onExhaustedWire';
+import { GATE_PICKER_KEYS, type GatePicker, gatePickerOf } from './gatePicker';
 
 export type { OnExhausted };
 
@@ -173,6 +174,12 @@ export interface CoaiSettings {
    * that no run with one reached.</p>
    */
   readonly codeWorkspace: string;
+  /**
+   * Who chooses at each gate (issue #1174): `person` (default, "Wait for me") or `models` ("Let the models pick"). The words are
+   * `shared/gate-picker-vectors.json`'s, which the server reads too.
+   */
+  readonly designGatePicker: GatePicker;
+  readonly architectureGatePicker: GatePicker;
 
   /**
    * The review roles this person configured, as the rows `COAI_ROLES` carries.
@@ -246,6 +253,8 @@ export const DEFAULTS: CoaiSettings = {
   roundTimeoutMinutes: 0,
   credsKey: '',
   codeWorkspace: 'none',
+  designGatePicker: 'person',
+  architectureGatePicker: 'person',
   roles: [],
   consult: DEFAULT_CONSULT,
   qconsult: DEFAULT_QCONSULT,
@@ -268,6 +277,7 @@ export const OVERLAID_SETTINGS: readonly string[] = [
   'vendors', 'rounds', 'thresholds', 'roleEnabled', 'onExhausted', 'maxConcurrency', 'maxPerProvider',
   'reviewerTimeoutMinutes', 'roundTimeoutMinutes', 'credsKey',
   'codeWorkspace',
+  'designGatePicker', 'architectureGatePicker',
   // A person's own review roles belong to the WORK, which is what a side is — beside `rounds`,
   // `thresholds` and `roleEnabled`, which ask the same question about the roles this product ships.
   // The prompt BODIES do NOT: they live in one data directory, because a body is the text of a
@@ -385,6 +395,8 @@ export function settingsFrom(read: ConfigReader): CoaiSettings {
     conventionsSource: asString(read('conventionsSource')) || DEFAULT_CONVENTIONS_SOURCE,
 
     codeWorkspace: read('codeWorkspace') === 'worktree' ? 'worktree' : 'none',
+    designGatePicker: gatePickerOf(read('designGatePicker')),
+    architectureGatePicker: gatePickerOf(read('architectureGatePicker')),
     roles: rolesFrom(read('roles')),
     consult: consultSettingsFrom(read),
     qconsult: qconsultSettingsFrom(read),
@@ -443,6 +455,12 @@ export function envBlock(
   }
   if (settings.codeWorkspace !== DEFAULTS.codeWorkspace) {
     env['COAI_CODE_WORKSPACE'] = settings.codeWorkspace;
+  }
+  if (settings.designGatePicker !== DEFAULTS.designGatePicker) {
+    env[GATE_PICKER_KEYS.design] = settings.designGatePicker;
+  }
+  if (settings.architectureGatePicker !== DEFAULTS.architectureGatePicker) {
+    env[GATE_PICKER_KEYS.architecture] = settings.architectureGatePicker;
   }
 
   for (const [role, threshold] of Object.entries(settings.thresholds)) {

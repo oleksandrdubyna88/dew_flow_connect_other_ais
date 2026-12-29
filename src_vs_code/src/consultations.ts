@@ -11,9 +11,7 @@
  * whom".</p>
  */
 
-import { escapeHtml } from './escapeHtml';
-import { kindLine, kindOf } from './consultKind';
-import { shortDuration, shortNumber } from './usage';
+import { kindOf } from './consultKind';
 
 /** One answered turn, as the record keeps it. */
 export interface ConsultationTurn {
@@ -188,116 +186,6 @@ export function parseConsultation(text: string): Consultation | undefined {
 /** Whether this one is still going, which is the only kind the sidebar shows. */
 export function isLive(consultation: Consultation): boolean {
   return RUNNING_STATUSES.includes(consultation.status);
-}
-
-/**
- * The live region's body: every running consultation, newest first.
- *
- * <p>Empty is a SENTENCE rather than nothing, and it says where the finished ones are — the same
- * shape the running-rounds region uses, and for the same reason: a blank area cannot tell "nothing
- * is happening" from "this is broken".</p>
- */
-export function consultationsBody(
-  consultations: readonly Consultation[],
-  nowMs: number = Date.now(),
-): string {
-  const live = consultations
-    .filter(isLive)
-    .sort((a, b) => (b.startedUtc ?? '').localeCompare(a.startedUtc ?? ''));
-  if (live.length === 0) {
-    return '<div class="empty">Nobody is consulting anybody. Finished consultations are in <b>Show review rounds</b>.</div>';
-  }
-
-  return live.map((one) => card(one, nowMs)).join('\n');
-}
-
-/** What one running consultation says on screen. */
-function card(consultation: Consultation, nowMs: number): string {
-  // The turn IN FLIGHT counts. A record written before `maxTurns` existed falls to the second
-  // branch, which counted only FINISHED turns — so the first `asking` state of such a consultation
-  // said "0 turn(s)" while a vendor was being asked. (CodeRabbit, on the pull request.)
-  const active = consultation.turns.length + (consultation.status === 'asking' ? 1 : 0);
-  const turn = consultation.maxTurns > 0 ? Math.min(active, consultation.maxTurns) : active;
-  const budget = consultation.maxTurns > 0 ? `turn ${turn} of ${consultation.maxTurns}` : `${active} turn(s)`;
-  const spent = consultation.turns.reduce(
-    (total, one) => ({ tokens: total.tokens + one.tokensIn + one.tokensOut, seconds: total.seconds + one.seconds }),
-    { tokens: 0, seconds: 0 },
-  );
-
-  return `<div class="round" data-consultation="${escapeHtml(consultation.id)}">
-  <div class="subject">${escapeHtml(who(consultation))}</div>
-  <div class="line kind">${escapeHtml(kindLine(consultation.kind, consultation.epics, consultation.plan))}</div>
-  <div class="line branch">${escapeHtml(consultation.branch)}</div>
-  <div class="line"><span class="badge ${badgeClass(consultation.status)}">${escapeHtml(label(consultation.status))}</span> · ${escapeHtml(budget)}</div>
-  <div class="usage">${escapeHtml(age(consultation, nowMs))}${spent.tokens > 0 ? ` · ${escapeHtml(shortNumber(spent.tokens))} tokens` : ''}</div>
-${alertLine(consultation)}${note(consultation.status)}</div>`;
-}
-
-/** Who is asking whom, which is the whole point of the card. */
-function who(consultation: Consultation): string {
-  const asking = consultation.callerKind.length > 0 ? callerLabel(consultation.callerKind) : 'An AI';
-  const model = consultation.model.length > 0 ? ` · ${consultation.model}` : '';
-
-  return `${asking} is asking ${consultation.vendor.length > 0 ? consultation.vendor : 'another vendor'}${model}`;
-}
-
-function callerLabel(kind: string): string {
-  return kind === 'claude' ? 'Claude Code'
-    : kind === 'codex' ? 'Codex'
-      : kind === 'gemini' ? 'Gemini'
-        : 'Another client';
-}
-
-/**
- * `interrupted` is not a failure and must not read as one.
- *
- * <p>The vendor accepted the turn and the process died before the answer was read; the conversation
- * is resumable and that turn was not counted. A person seeing red would go looking for a fault that
- * is not there.</p>
- *
- * <p><b>And the card says who resumes it</b>, because "resumable" on its own promises an action a
- * person cannot take: the AI picks the conversation up by passing its consultation id back, which is
- * what `status` hands it. Two reviewers read the word as a button that was missing. A button that
- * resumed somebody's consultation for them would spend a vendor turn nobody asked for.</p>
- */
-function label(status: string): string {
-  return status === 'asking' ? 'asking' : status === 'interrupted' ? 'resumable' : 'open';
-}
-
-/** The sentence under a card whose state a person might otherwise expect to act on. */
-function note(status: string): string {
-  return status === 'interrupted'
-    ? '  <div class="hint">The turn was not counted. The AI picks this up with its consultation id — <code>status</code> hands it back.</div>\n'
-    : '';
-}
-
-function badgeClass(status: string): string {
-  return status === 'asking' ? 'running' : 'idle';
-}
-
-/** Since the last thing happened, or since it started when nothing has. */
-function age(consultation: Consultation, nowMs: number): string {
-  const stamp = consultation.updatedUtc.length > 0 ? consultation.updatedUtc : consultation.startedUtc;
-  const since = Date.parse(stamp);
-  if (!Number.isFinite(since)) {
-    return 'just now';
-  }
-
-  return `${shortDuration(Math.max(0, (nowMs - since) / 1000))} ago`;
-}
-
-/**
- * The filesystem invariant's sentence, when it fired.
- *
- * <p>The one field a person MUST read: it says the working tree changed while the consultant was
- * reading it, so the advice was formed against a tree that no longer holds. It never claims the
- * consultant did it — two snapshots cannot name a culprit, and a person's own editor is the likelier
- * one.</p>
- */
-function alertLine(consultation: Consultation): string {
-  return consultation.alert.length === 0
-    ? ''
-    : `  <div class="hint stale">${escapeHtml(consultation.alert)}</div>\n`;
 }
 
 /**

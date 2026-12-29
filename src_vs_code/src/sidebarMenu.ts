@@ -20,8 +20,8 @@ import { jsonForScript } from './webviewHtml';
 /** The sections of the menu, in the order a person sees them. `Consultation cadence` is not here: it is removed in v2. */
 export const MENU_SECTIONS = [
   { id: 'notifications', title: 'Notifications' },
-  { id: 'rounds', title: 'Active gates' },
-  { id: 'consultations', title: 'Active consultations' },
+  { id: 'designGates', title: 'Design gates' },
+  { id: 'architectureGates', title: 'Architecture gates' },
   { id: 'phrases', title: 'Phrases' },
   { id: 'bugz', title: 'Bugz' },
 ] as const;
@@ -77,9 +77,9 @@ export const MENU_SECTION_CSS = `
      about: something refused, failed, stood down or repeated. Sharing the hue with the gate's
      own reliability role says the two are asking the same question of different subjects. */
   .sec-notifications > summary { color: var(--tone-sec); }
-  .sec-rounds    > summary { color: var(--tone-plan); }
-  /* The Consultant section's own hue: the settings and the consultations they start read as one thing. */
-  .sec-consultations > summary { color: var(--tone-uxdx); }
+  /* The two gate lists (issue #1174): the design gate takes the UX tone, the architecture gate the plan tone. */
+  .sec-designGates > summary { color: var(--tone-uxdx); }
+  .sec-architectureGates > summary { color: var(--tone-plan); }
   .sec-phrases   > summary { color: var(--tone-plan); }
   /* Bugz takes the security tone because that is what the corpus IS: the accepted findings it
      reads back are Reliability, Performance and Security ones, filtered to exactly those. Sharing
