@@ -172,14 +172,17 @@ function createdResult(attached: CommandResult, input: CreateInput): CommandResu
   const record = recordOfInput(input);
   const opened = { ...attached, ...noIdFlag(input.resumeId ?? input.madeId) };
 
-  return record === undefined ? { ...opened, sentence: NOT_SAVED_SENTENCE } : { ...opened, sentence: createdSentence(input.sessionName, attached.greetSkipped === true), pending: { record, reused: attached.reused === true, started: true, ...optionalFolder(input.hostFolder) } };
+  const saved = record === undefined ? { ...opened, sentence: NOT_SAVED_SENTENCE } : { ...opened, sentence: CREATED_SENTENCE(input.sessionName), pending: { record, reused: attached.reused === true, started: true, ...optionalFolder(input.hostFolder) } };
+
+  return withGreetNote(saved, attached.greetSkipped === true);
 }
 
 /** What a create says when creds could not send Claude its first message: the conversation is saved only after the person types one. */
 export const GREET_SKIPPED_SENTENCE =
   'Your CredsForDevs extension is older than the first message that makes Claude Code save a new conversation without typing, so creds sent none. If Claude shows a new, empty conversation, type one message in it before you leave Claude, so that Resume finds it; a resumed conversation needs nothing. Updating the CredsForDevs extension fixes this.';
 
-const createdSentence = (name: string, greetSkipped: boolean): string => (greetSkipped ? `${CREATED_SENTENCE(name)} ${GREET_SKIPPED_SENTENCE}` : CREATED_SENTENCE(name));
+/** A create's result with the note of a first message that was not sent added, saved or not. */
+const withGreetNote = (result: CommandResult, greetSkipped: boolean): CommandResult => (greetSkipped ? { ...result, sentence: `${result.sentence} ${GREET_SKIPPED_SENTENCE}` } : result);
 
 export const SESSION_UNTOUCHED = 'The tmux session on the host is not touched.';
 
