@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/shared/gate-variants.schema.json",
+  "title": "coai gate variants file",
+  "description": "What the main AI writes for the design gate or the architecture gate: Today and 2 or 3 variants, with plain-English text. coai checks it (GateVariantsReader), rebuilds every markup and diagram through an allow-list and builds one HTML page from it. At most 1 MiB. Markup and diagrams must be well-formed XML. Unknown keys are reported as warnings.",
+  "type": "object",
+  "required": ["gate", "title", "whatChanges", "how", "affects", "variants", "comparison", "recommendation"],
+  "properties": {
+    "gate": { "enum": ["design", "architecture"] },
+    "title": { "$ref": "#/$defs/text" },
+    "whatChanges": { "$ref": "#/$defs/text" },
+    "how": { "$ref": "#/$defs/text" },
+    "affects": { "$ref": "#/$defs/text" },
+    "newPage": { "type": "boolean", "description": "design only: the page does not exist yet, so there is no today" },
+    "newSystem": { "type": "boolean", "description": "architecture only: the system does not exist yet, so there is no today" },
+    "today": { "$ref": "#/$defs/picture", "description": "required unless newPage (design) or newSystem (architecture) is true" },
+    "variants": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 3,
+      "items": { "$ref": "#/$defs/variant" },
+      "description": "ids v1, v2 (and v3), in this order"
+    },
+    "comparison": {
+      "type": "object",
+      "required": ["difference", "better", "worse", "tradeOffs", "why"],
+      "properties": {
+        "difference": { "$ref": "#/$defs/text" },
+        "better": { "$ref": "#/$defs/text" },
+        "worse": { "$ref": "#/$defs/text" },
+        "tradeOffs": { "$ref": "#/$defs/text" },
+        "why": { "$ref": "#/$defs/text" }
+      }
+    },
+    "recommendation": {
+      "type": "object",
+      "required": ["variant", "why"],
+      "properties": {
+        "variant": { "enum": ["v1", "v2", "v3"] },
+        "why": { "$ref": "#/$defs/text" }
+      }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1, "description": "plain text, short sentences (a sentence over 25 words is a warning)" },
+    "list": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/text" } },
+    "picture": {
+      "type": "object",
+      "description": "design: screens; architecture: diagram",
+      "properties": {
+        "screens": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["name", "markup"],
+            "properties": {
+              "name": { "$ref": "#/$defs/text" },
+              "markup": { "type": "string", "minLength": 1, "description": "an XHTML fragment, well-formed XML; changed elements carry data-change=added|changed|removed and may carry data-note; data-goto=<screen name> switches the screen, data-toggle=<id> shows or hides an element" },
+              "css": { "type": "string", "description": "no @import, no url( except data: images, no expression(, no </, no backslash; the css of all screens of one variant share one page" }
+            }
+          }
+        },
+        "diagram": { "type": "string", "minLength": 1, "description": "one <svg> element, well-formed XML; every <g data-block=id> carries data-change=added|removed|changed|same and a non-blank data-explain; every arrow <g data-flow> should carry data-explain" }
+      }
+    },
+    "variant": {
+      "type": "object",
+      "required": ["id", "name", "summary", "good", "bad", "effort", "risk"],
+      "allOf": [{ "$ref": "#/$defs/picture" }],
+      "properties": {
+        "id": { "enum": ["v1", "v2", "v3"] },
+        "name": { "$ref": "#/$defs/text" },
+        "summary": { "$ref": "#/$defs/text" },
+        "good": { "$ref": "#/$defs/list" },
+        "bad": { "$ref": "#/$defs/list" },
+        "effort": { "enum": ["small", "medium", "large"] },
+        "risk": { "enum": ["low", "medium", "high"] }
+      }
+    }
+  }
+}

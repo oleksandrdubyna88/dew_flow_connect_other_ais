@@ -1,0 +1,85 @@
+/* coai gate kit: the page around the frames. Layout A (body.coai-design) and layout B (body.coai-arch). */
+:root{--bg:#1e1e1e;--panel:#252526;--line:#3c3c3c;--fg:#cccccc;--dim:#9d9d9d;--accent:#0e639c;--accent2:#1177bb;--add:#2ea043;--del:#f85149;--chg:#d29922;font-family:-apple-system,"Segoe UI",Ubuntu,sans-serif;font-size:13px}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;overflow:hidden}
+header.coai-top{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);flex:none}
+header.coai-top h1{font-size:15px;margin:0;font-weight:600}
+.coai-pill{font-size:11px;padding:2px 8px;border-radius:10px;background:#3a3d41}
+.coai-where{color:var(--dim);font-size:12px}
+.coai-spacer{flex:1}
+.coai-reason{margin:0;padding:6px 16px;color:var(--dim);font-size:12px;border-bottom:1px solid var(--line);background:var(--panel);flex:none}
+button{font:inherit;color:var(--fg);background:#3a3d41;border:1px solid transparent;border-radius:3px;padding:4px 10px;cursor:pointer}
+button:hover{background:#45494e}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent2);outline-offset:1px}
+select{font:inherit;color:var(--fg);background:#3c3c3c;border:1px solid var(--line);border-radius:3px;padding:2px 4px}
+.coai-seg{display:inline-flex}
+.coai-seg button{border-radius:0}
+.coai-seg button:first-child{border-radius:3px 0 0 3px}
+.coai-seg button:last-child{border-radius:0 3px 3px 0}
+.coai-seg button.on{background:var(--accent);color:#fff}
+.coai-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 16px;border-bottom:1px solid var(--line);font-size:12px;color:var(--dim);flex:none}
+.coai-tools label{display:flex;gap:4px;align-items:center;cursor:pointer}
+.coai-legend{display:flex;gap:10px;font-size:11px}
+.coai-legend span::before{content:"";display:inline-block;width:14px;height:10px;margin-right:4px;vertical-align:-1px;border-left:3px solid}
+.coai-legend .a::before{border-color:var(--add);background:rgba(46,160,67,.3)}
+.coai-legend .c::before{border-color:var(--chg);border-left-style:dashed;background:rgba(210,153,34,.3)}
+.coai-legend .d::before{border-color:var(--del);border-left-style:dotted;background:rgba(248,81,73,.3)}
+.coai-legend .d{text-decoration:line-through}
+.coai-stage{flex:1;min-height:0;min-width:0;background:#181818;padding:12px;display:flex}
+.coai-panes,.coai-cols{display:flex;gap:16px;flex:1;min-width:0;min-height:0}
+.coai-pane{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.coai-pane[hidden]{display:none}
+.coai-pane-head{display:flex;gap:8px;align-items:center;margin-bottom:6px;min-height:24px}
+.coai-cap{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
+.coai-screens{display:flex;gap:4px;flex-wrap:wrap}
+.coai-screens button{padding:1px 8px;font-size:11px}
+.coai-screens button.on{background:var(--accent);color:#fff}
+.coai-viewport{flex:1;overflow:auto;min-height:0;border:1px solid var(--line);border-radius:4px;background:#1e1e1e}
+.coai-zoom{position:relative}
+.coai-zoom iframe{border:0;display:block;transform-origin:0 0;background:#1e1e1e}
+.coai-shield{position:absolute;inset:0;display:none;cursor:grab}
+body.coai-moving .coai-shield{display:block}
+.coai-card{border:1px solid var(--line);border-radius:5px;padding:10px;margin-bottom:10px;background:#2a2a2b}
+.coai-card[hidden]{display:none}
+.coai-card h3{font-size:13px;margin:0 0 4px}
+.coai-card p{margin:4px 0;line-height:1.45}
+.coai-card ul{margin:4px 0;padding-left:18px;line-height:1.45}
+.coai-good{color:#7ee787}
+.coai-bad{color:#ff9b93}
+.coai-good li::marker{content:"+ "}
+.coai-bad li::marker{content:"− "}
+.coai-badge{font-size:10px;background:var(--accent);color:#fff;border-radius:8px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+.coai-meta{color:var(--dim);font-size:12px}
+.coai-text{white-space:pre-line}
+table.coai-cmp{width:100%;border-collapse:collapse;font-size:12px}
+table.coai-cmp th,table.coai-cmp td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertical-align:top}
+table.coai-cmp th{color:var(--dim);font-weight:500;width:90px}
+.coai-small{color:var(--dim);font-size:11px;line-height:1.45}
+#coai-docs{display:none}
+/* Layout A: design */
+body.coai-design nav.coai-tabs{display:flex;gap:2px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line);flex:none;overflow-x:auto}
+body.coai-design nav.coai-tabs button{background:none;border-radius:0;border-bottom:2px solid transparent;padding:8px 14px;color:var(--dim);white-space:nowrap}
+body.coai-design nav.coai-tabs button.on{color:var(--fg);border-bottom-color:var(--accent2)}
+body.coai-design main.coai-main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 340px}
+body.coai-design aside.coai-notes{border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:14px 16px}
+body.coai-design aside.coai-notes h2{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim);margin:14px 0 6px}
+body.coai-design aside.coai-notes h2:first-child{margin-top:0}
+body.coai-design aside.coai-notes p{line-height:1.5;margin:4px 0}
+body.coai-design footer.coai-choice{display:flex;gap:8px;align-items:center;padding:10px 16px;border-top:1px solid var(--line);background:var(--panel);color:var(--dim);flex:none}
+body.coai-design.coai-embedded footer.coai-choice{display:none}
+/* Layout B: architecture */
+body.coai-arch .coai-body{flex:1;min-height:0;display:grid;grid-template-columns:260px 1fr}
+body.coai-arch aside.coai-rail{border-right:1px solid var(--line);background:var(--panel);overflow:auto;padding:14px}
+body.coai-arch aside.coai-rail h2{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim);margin:16px 0 8px}
+body.coai-arch aside.coai-rail h2:first-child{margin-top:0}
+body.coai-arch .coai-card{cursor:pointer}
+body.coai-arch .coai-card.on{border-color:var(--accent2);box-shadow:0 0 0 1px var(--accent2)}
+body.coai-arch .coai-status{padding:8px 10px;border-radius:4px;background:#3a2f12;color:#f0d68a;font-size:12px;line-height:1.4}
+body.coai-arch.coai-embedded .coai-body{grid-template-columns:1fr}
+body.coai-arch.coai-embedded aside.coai-rail{display:none}
+body.coai-arch .coai-main{display:flex;flex-direction:column;min-height:0;min-width:0}
+body.coai-arch .coai-explain{flex:none;border-top:1px solid var(--line);background:var(--panel);display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));max-height:220px;overflow:auto}
+body.coai-arch .coai-explain>div{padding:10px 14px;border-right:1px solid var(--line);line-height:1.5}
+body.coai-arch .coai-explain h3{font-size:11px;text-transform:uppercase;color:var(--dim);margin:0 0 4px;letter-spacing:.05em}
+body.coai-arch .coai-explain p{margin:0 0 4px}

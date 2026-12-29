@@ -1,0 +1,28 @@
+/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
+:root{--coai-add:#2ea043;--coai-addbg:rgba(46,160,67,.16);--coai-del:#f85149;--coai-delbg:rgba(248,81,73,.14);--coai-chg:#d29922;--coai-chgbg:rgba(210,153,34,.16)}
+html,body{margin:0}
+body.coai-frame{font-family:-apple-system,"Segoe UI",Ubuntu,sans-serif;font-size:13px;background:#1e1e1e;color:#ccc;padding:12px}
+body.coai-arch{background:#181818}
+/* Change marks: a background and an inset bar, so nothing moves; removed is also struck through. */
+body.coai-marks [data-change="added"]{background-color:var(--coai-addbg);box-shadow:inset 3px 0 0 var(--coai-add)}
+body.coai-marks [data-change="changed"]{background-color:var(--coai-chgbg);box-shadow:inset 3px 0 0 var(--coai-chg)}
+body.coai-marks [data-change="removed"]{background-color:var(--coai-delbg);box-shadow:inset 3px 0 0 var(--coai-del);text-decoration:line-through;opacity:.85}
+/* In a diagram the mark is the shape's stroke: solid for added, dashed for changed, dotted for removed. */
+body.coai-marks svg [data-change]{background:none;box-shadow:none;text-decoration:none;opacity:1}
+body.coai-marks svg [data-change="added"]>:is(rect,circle,ellipse,polygon,path,line,polyline){stroke:var(--coai-add);stroke-width:2.5}
+body.coai-marks svg [data-change="changed"]>:is(rect,circle,ellipse,polygon,path,line,polyline){stroke:var(--coai-chg);stroke-width:2.5;stroke-dasharray:7 4}
+body.coai-marks svg [data-change="removed"]>:is(rect,circle,ellipse,polygon,path,line,polyline){stroke:var(--coai-del);stroke-width:2.5;stroke-dasharray:2 4}
+body.coai-marks svg [data-change="removed"]{opacity:.7}
+svg [data-explain]{cursor:help}
+svg [data-explain]:focus{outline:none}
+svg [data-explain]:focus>:first-child,svg [data-explain]:hover>:first-child{stroke-width:3}
+[data-goto],[data-toggle]{cursor:pointer}
+.coai-screen[hidden]{display:none}
+#coai-tip{position:fixed;z-index:2147483647;pointer-events:none;background:#111;color:#ddd;border:1px solid #555;padding:8px 10px;border-radius:4px;max-width:300px;font:12px/1.45 -apple-system,"Segoe UI",Ubuntu,sans-serif;text-decoration:none;opacity:1}
+#coai-tip b{display:block;margin-bottom:3px}
+#coai-tip[hidden]{display:none}
+/* A diagram shape or text with no colour of its own gets the kit's, not the browser's black. */
+.coai-diagram svg :is(rect,circle,ellipse,polygon,path):not([fill]){fill:#2d2d30}
+.coai-diagram svg :is(rect,circle,ellipse,polygon,path,line,polyline):not([stroke]){stroke:#8a8a8a}
+.coai-diagram svg :is(line,polyline):not([fill]){fill:none}
+.coai-diagram svg text:not([fill]){fill:#dddddd;stroke:none}
