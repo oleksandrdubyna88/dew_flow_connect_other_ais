@@ -2,7 +2,7 @@
 // full-run-passed.mjs — did every suite already pass on this commit? (daily-full.yml, issue #1191)
 //
 //   gh api --method GET --paginate --slurp "repos/<owner>/<repo>/commits/<sha>/check-runs" \
-//     -f filter=all -f per_page=100 > runs.json && node .github/scripts/full-run-passed.mjs runs.json
+//     -f check_name='suites / build · test · family checks' -f filter=all -f per_page=100 > runs.json && node .github/scripts/full-run-passed.mjs runs.json
 //
 // Exit 0  a decision: `passed: true|false` with its reason; under Actions also `passed=true|false` in $GITHUB_OUTPUT.
 // Exit 2  the answer is not what it should be, or not all of it. Nothing is written, and the workflow runs the suites.
@@ -41,8 +41,10 @@ function checkRunsOf(pages) {
     throw new TypeError('not a list of check-run pages');
   }
   const all = pages.flatMap((page) => page.check_runs);
-  if (all.length !== pages[0].total_count) {
-    throw new RangeError(`${all.length} check runs of ${pages[0].total_count}`);
+  // Distinct ones: a list that changed between two pages can repeat a check run and lose another.
+  const distinct = new Set(all.map((run) => run.id)).size;
+  if (distinct !== all.length || pages.some((page) => page.total_count !== distinct)) {
+    throw new RangeError(`${distinct} distinct check runs in ${all.length}, of ${pages.map((page) => page.total_count).join(', ')}`);
   }
 
   return all;

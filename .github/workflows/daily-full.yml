@@ -76,7 +76,7 @@ jobs:
         run: |
           set -euo pipefail
           gh api --method GET --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" \
-            -f filter=all -f per_page=100 > "$RUNNER_TEMP/check-runs.json"
+            -f check_name='suites / build · test · family checks' -f filter=all -f per_page=100 > "$RUNNER_TEMP/check-runs.json"
           node .github/scripts/full-run-passed.mjs "$RUNNER_TEMP/check-runs.json"
 
   # The same call release.yml's `suites` makes at a tag: ci.yml whole, FULL (its `full` input defaults to true).

@@ -104,7 +104,7 @@ test('skipped suites and a fast run are no proof that every suite passed; the ve
   const check = (name, conclusion) => ({ app: { slug: 'github-actions' }, name, status: 'completed', conclusion, started_at: '2026-12-29T19:40:15Z' });
   const passed = (checkRuns) => {
     const [answer, output] = [join(dir, 'check-runs.json'), join(dir, 'output')];
-    writeFileSync(answer, JSON.stringify([{ total_count: checkRuns.length, check_runs: checkRuns }]));
+    writeFileSync(answer, JSON.stringify([{ total_count: checkRuns.length, check_runs: checkRuns.map((run, id) => ({ ...run, id })) }]));
     writeFileSync(output, '');
     execFileSync(process.execPath, [join(SCRIPTS, 'full-run-passed.mjs'), answer], { env: { ...process.env, GITHUB_OUTPUT: output }, stdio: 'pipe' });
     return readFileSync(output, 'utf8');
