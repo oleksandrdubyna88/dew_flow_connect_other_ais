@@ -206,8 +206,13 @@ public class TheGateSaysWhenToConsultTests
     }
 
     /// <summary>The one predicate both the prohibition and its companion run.</summary>
+    /// <remarks>
+    /// A SENTENCE that names a severity and `critical` together: the tests gate (issue #1136) names its Critical SUITE of
+    /// tests, which is a word for a kind of test and offers no severity, and the word alone could not tell the two apart.
+    /// </remarks>
     private static bool Offers(string description) =>
-        description.Contains("critical", StringComparison.OrdinalIgnoreCase);
+        description.Split('.').Any(sentence => sentence.Contains("severit", StringComparison.OrdinalIgnoreCase)
+            && sentence.Contains("critical", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Every registered tool's description literal, in the order they are created.</summary>
     private static IReadOnlyList<string> AllDescriptions() =>

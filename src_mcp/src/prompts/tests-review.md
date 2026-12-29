@@ -38,6 +38,6 @@ Look for these, and start each finding's title with its kind:
 Prefer deleting to adding: when a gap can be closed by changing an existing test, say so rather than asking for a new
 one. A finding you could not verify from what you were given says so and names what you would have needed.
 
-Severity, calibrated: `blocking` = a realistic failure of the change ships uncaught, or the definition of done misses the
-requirement; `major` = a real gap or a clearly wasted Critical test; `minor` / `nit` = worth a line, never a blocker.
+Severity is one of the four below — Critical and Additional are suites of tests, never a severity. Calibrated:
+`blocking` = a realistic failure of the change ships uncaught, or the definition of done misses the requirement; `major` = a real gap or a clearly wasted Critical test; `minor` / `nit` = worth a line, never a blocker.
 Three real findings beat twelve padded ones, and an empty findings list is a valid answer.

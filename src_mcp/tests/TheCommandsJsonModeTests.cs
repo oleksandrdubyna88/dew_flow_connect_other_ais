@@ -127,7 +127,7 @@ public sealed class TheCommandsJsonModeTests : IDisposable
         root.GetProperty("tokensEstimateNote").GetString().Should().Contain("estimate");
         root.GetProperty("longBytes").GetInt32().Should().Be(TextSizes.LongBytes);
         rows.Select(row => row.GetProperty("kind").GetString()).Distinct().Should().BeEquivalentTo("instructions", "tool", "prompt", "hook", "block");
-        rows.Where(row => row.GetProperty("kind").GetString() == "tool").Should().HaveCount(20, "the twenty tools the server lists");
+        rows.Where(row => row.GetProperty("kind").GetString() == "tool").Should().HaveCount(21, "the twenty-one tools the server lists");
         foreach (var row in rows)
         {
             var id = row.GetProperty("id").GetString();

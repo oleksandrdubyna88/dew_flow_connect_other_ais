@@ -28,6 +28,7 @@ const ROLE_TONE: Readonly<Record<string, string>> = {
   SecurityReliability: 'sec',
   UxDxPerformance: 'uxdx',
   FeatureReview: 'feature',
+  TestsReview: 'tests',
 };
 
 /**
@@ -42,13 +43,8 @@ export function roleTone(roleId: string, stage: string): string {
     return ROLE_TONE[roleId];
   }
 
-  switch (stage) {
-    case 'plan':
-    case 'feature':
-      return stage;
-    default:
-      return 'arch';
-  }
+  // A list rather than a switch: the tests stage made a third case, one branch over the complexity ceiling.
+  return ['plan', 'feature', 'tests'].includes(stage) ? stage : 'arch';
 }
 
 /**
@@ -75,6 +71,9 @@ export const ROLE_TONE_CSS = `  /* The role palette, taken from the sibling prod
        before a release. The Keys section shares the hue; a role and a section header are two kinds
        of thing, as the chat and the server sections already share green. */
     --tone-feature: var(--vscode-charts-red, #f14c4c);
+    /* The tests review takes the charts foreground, a light grey: the six charts colours are spent, and
+       it is the one charts token left that is none of them. */
+    --tone-tests: var(--vscode-charts-foreground, #cccccc);
   }
   .role-plan { border-left-color: var(--tone-plan); }
   .role-arch { border-left-color: var(--tone-arch); }
@@ -82,4 +81,5 @@ export const ROLE_TONE_CSS = `  /* The role palette, taken from the sibling prod
   .role-uxdx { border-left-color: var(--tone-uxdx); }
   .role-conv { border-left-color: var(--tone-conv); }
   .role-code { border-left-color: var(--tone-code); }
-  .role-feature { border-left-color: var(--tone-feature); }`;
+  .role-feature { border-left-color: var(--tone-feature); }
+  .role-tests { border-left-color: var(--tone-tests); }`;

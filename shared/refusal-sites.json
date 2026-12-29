@@ -7,7 +7,7 @@
     },
     {
       "file": "src_mcp/src/Server/PanelService.cs",
-      "refusals": 27
+      "refusals": 30
     },
     {
       "file": "src_mcp/src/Server/QuestionConsult/QuestionConsultService.cs",

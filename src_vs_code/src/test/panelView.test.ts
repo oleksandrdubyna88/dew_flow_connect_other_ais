@@ -516,7 +516,7 @@ test('a spending row shows the vendor and its cost apart, not run together', () 
   assert.match(html, /\.spend \.figures \{/, 'the tokens are the answer, so they are not styled as a hint');
 });
 
-// ---------- the prompts section: a frame per BUCKET — plan, code, document ----------
+// ---------- the prompts section: a frame per BUCKET — plan, code, document, feature, tests ----------
 
 test('each stage stands in its own frame, and no role appears in two', () => {
   // Reviews › Stages on the new page (E4.1): the stages half of the old Prompts section. A role is found by its rounds
@@ -525,8 +525,8 @@ test('each stage stands in its own frame, and no role appears in two', () => {
   const groups = html.split('class="role-group"');
   const of = (role: string): string => `id="rounds-${role}"`;
 
-  assert.equal(groups.length, 5, 'four frames: the plan stage, the code stage, the document stage, the feature stage');
-  const [, planFrame, codeFrame, documentFrame, featureFrame] = groups;
+  assert.equal(groups.length, 6, 'five frames: the plan stage, the code stage, the document stage, the feature stage, the tests stage');
+  const [, planFrame, codeFrame, documentFrame, featureFrame, testsFrame] = groups;
   assert.ok(planFrame!.includes(of('PlanCritique')), 'the plan role is in the first frame');
   assert.ok(!planFrame!.includes(of('Architecture')), 'and the code roles are not');
   for (const role of ['Architecture', 'SecurityReliability', 'UxDxPerformance']) {
@@ -542,6 +542,9 @@ test('each stage stands in its own frame, and no role appears in two', () => {
   // Roles & prompts there (E4.3).
   assert.ok(featureFrame!.includes(of('FeatureReview')), 'the feature role is in the feature frame');
   assert.ok(!codeFrame!.includes(of('FeatureReview')), 'FeatureReview reviews no diff');
+  // The tests role likewise (issue #1136): its own frame, never counted into the code fan-out.
+  assert.ok(testsFrame!.includes(of('TestsReview')), 'the tests role is in the tests frame');
+  assert.ok(!codeFrame!.includes(of('TestsReview')), 'TestsReview is not a code role');
 });
 
 test('each code role is wrapped in its own colour, and still says its name', () => {
