@@ -191,6 +191,9 @@ public sealed record ProviderSettings(string Provider)
         // Its own tick, and never a Team server in this version (D10): a feature review sends a
         // whole plan's outline, and the box has no code for it yet.
         Stage.FeatureReview => Feature && !IsRemote,
+        // The tests gate reads code, so the code tick serves it — and never a Team server in this version (issue #1136):
+        // the Team server has no tests role yet, so a remote vendor is left out rather than sent a role it would refuse.
+        Stage.TestsReview => Code && !IsRemote,
         // Exhaustive on purpose, and throwing rather than guessing: a stage added later that lands
         // here would otherwise take the code switch in silence. The same shape `PanelConfig.BucketFor`
         // already has, for the same reason.
@@ -1465,6 +1468,7 @@ public sealed record PanelSettings
     {
         RoleStages.Plan => "PLAN",
         RoleStages.Feature => "FEATURE",
+        RoleStages.Tests => "TESTS",
         _ => "CODE",
     };
 

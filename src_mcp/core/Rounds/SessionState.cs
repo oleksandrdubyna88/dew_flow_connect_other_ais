@@ -284,6 +284,13 @@ public enum Stage
     /// release on a review nobody configured.
     /// </remarks>
     FeatureReview,
+
+    /// <summary>
+    /// The TESTS of a branch whose code stage advanced (issue #1136): whether its Critical tests are
+    /// really critical and enough, whether its definition of done and acceptance checks guarantee the
+    /// requirement — in the branch's own session, after the code stage, appended last.
+    /// </summary>
+    TestsReview,
 }
 
 /// <summary>A role the round decided not to ask for, and why.</summary>

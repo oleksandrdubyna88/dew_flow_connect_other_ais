@@ -74,7 +74,7 @@ public static class Stages
             Reads: ReaderMaterial.Change),
         new(Stage.CodeReview, RoleBuckets.ResultCode, "code review", "code",
             AdvancesTo: Stage.Done,
-            CompletedSentence: "The code stage is complete. This session is done.",
+            CompletedSentence: "The code stage is complete. Once the tests are written, call review_tests; otherwise this session is done.",
             ReviseInstruction: RunThisReviewAgain,
             RecordsSha: true,
             Answers: SchemaShape.Finding,
@@ -104,6 +104,16 @@ public static class Stages
             // The one stage whose reviewer may ask for source, and whose code is an outline with hunks (§4.6, §4.9).
             Answers: SchemaShape.Feature,
             Reads: ReaderMaterial.Outline),
+        // The fifth (issue #1136): the tests of a branch whose code stage advanced, in the branch's own
+        // session. It records the commit it read, as the code stage does — the next tests round says which
+        // commits came after the last code round.
+        new(Stage.TestsReview, RoleBuckets.TestsCode, "tests review", "tests",
+            AdvancesTo: Stage.Done,
+            CompletedSentence: "The tests stage is complete. This session is done.",
+            ReviseInstruction: RunThisReviewAgain,
+            RecordsSha: true,
+            Answers: SchemaShape.Finding,
+            Reads: ReaderMaterial.Change),
     ];
 
     private static readonly FrozenDictionary<Stage, StageDescriptor> ByStage =

@@ -68,6 +68,7 @@ function panelWordFor(stage: string, programmingTask: boolean): string {
   switch (stage) {
     case 'plan':
     case 'feature':
+    case 'tests':
       return stage;
     default:
       return programmingTask ? 'code' : 'document';

@@ -34,6 +34,7 @@ public sealed class ASavedOverrideReachesTheRealInvocationTests
         CodeRound,
         DocumentRound,
         FeatureRound,
+        TestsRound,
         Cons,
         Consask,
         Scout,
@@ -53,6 +54,7 @@ public sealed class ASavedOverrideReachesTheRealInvocationTests
         ["document-review"] = Route.DocumentRound,
         ["document-summary"] = Route.DocumentRound,
         ["feature-review"] = Route.FeatureRound,
+        ["tests-review"] = Route.TestsRound,
         ["consult"] = Route.Cons,
         ["question-opinion"] = Route.Consask,
         ["question-disk"] = Route.Consask,
@@ -144,7 +146,7 @@ public sealed class ASavedOverrideReachesTheRealInvocationTests
 
     private static Task<Proof> InvokeAsync(Route route, string id, string? saved) => route switch
     {
-        Route.PlanRound or Route.CodeRound or Route.DocumentRound or Route.FeatureRound => ReviewerRoundAsync(route, id, saved),
+        Route.PlanRound or Route.CodeRound or Route.DocumentRound or Route.FeatureRound or Route.TestsRound => ReviewerRoundAsync(route, id, saved),
         Route.Cons => ConsultBed.RunAsync(id, saved),
         Route.Consask => ConsaskAsync(id, saved),
         Route.Scout or Route.Judge => ReadOnlyRoleAsync(route, id, saved),
@@ -174,6 +176,15 @@ public sealed class ASavedOverrideReachesTheRealInvocationTests
                 await service.ReviewPlanAsync(bed.Repo, "feature", "the plan");
                 await service.ResolveAsync(bed.Repo, "feature", "[]");
                 answer = await service.ReviewCodeAsync(bed.Repo, "feature", "main", CodeRoundHarness.Scope);
+                break;
+            case Route.TestsRound:
+                await service.OpenAsync(bed.Repo, "feature");
+                await service.ReviewPlanAsync(bed.Repo, "feature", "the plan");
+                await service.ResolveAsync(bed.Repo, "feature", "[]");
+                await service.ReviewCodeAsync(bed.Repo, "feature", "main", CodeRoundHarness.Scope);
+                await service.ResolveAsync(bed.Repo, "feature", "[]");
+                answer = await service.ReviewTestsAsync(
+                    bed.Repo, "feature", "main", """[{"name": "Buy doubles the price", "suite": "critical"}]""", CodeRoundHarness.Scope, "[]", string.Empty, string.Empty);
                 break;
             case Route.DocumentRound:
                 await service.OpenAsync(bed.Repo, "feature");

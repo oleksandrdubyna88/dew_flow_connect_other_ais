@@ -94,6 +94,15 @@
       "prompts": [
         { "id": "feature-review", "label": "Universal", "purpose": "The feature as a whole, once every epic is built: plan-to-code gaps across epics, the seams between them, the members that changed, and what the implementer learned the hard way." }
       ]
+    },
+    {
+      "id": "TestsReview",
+      "name": "The tests",
+      "stage": "tests",
+      "programmingTask": true,
+      "prompts": [
+        { "id": "tests-review", "label": "Universal", "purpose": "The fewest tests that still guarantee quality: whether each Critical test is really critical and the set is enough, the count rule, the definition of done and the acceptance checks." }
+      ]
     }
   ]
 }
