@@ -99,9 +99,17 @@ internal sealed class ConventionsCopy(
         }
 
         var view = View(now);
-        return view is ConventionsView.None none && now is ConventionsSource.Url && RefreshRunning(FolderOf(now))
-            ? none with { Reason = $"{none.Reason}; a refresh is running now — call again in a minute" }
-            : view;
+        if (now is not ConventionsSource.Url || !RefreshRunning(FolderOf(now)))
+        {
+            return view;
+        }
+
+        return view switch
+        {
+            ConventionsView.None none => none with { Reason = $"{none.Reason}; a refresh is running now — call again in a minute" },
+            ConventionsView.Ready ready => ready with { AgeNote = $"{ready.AgeNote}; a refresh is running now" },
+            _ => view,
+        };
     }
 
     /// <summary>Whether another refresh holds the source folder's lock right now.</summary>
@@ -139,11 +147,19 @@ internal sealed class ConventionsCopy(
     public async Task<ConventionsView> ForRoundAsync(CancellationToken ct = default)
     {
         var now = source();
-        if (now is ConventionsSource.Url && Due(now)
-            && await RefreshAsync(now, ct) == RefreshResult.Busy && View(now) is ConventionsView.None)
+        if (now is ConventionsSource.Url)
         {
-            // A first round on a fresh install meets the start-up clone still running: wait for it, within the clone's own limit.
-            await WaitForRefreshAsync(FolderOf(now), ct);
+            // Due only decides whether to START a refresh. A round that finds no usable copy waits for one that is
+            // already running (a first round on a fresh install meets the start-up clone), within the clone's own limit.
+            if (Due(now))
+            {
+                await RefreshAsync(now, ct);
+            }
+
+            if (View(now) is ConventionsView.None)
+            {
+                await WaitForRefreshAsync(FolderOf(now), ct);
+            }
         }
 
         return await ReadAsync(ct);
@@ -342,7 +358,10 @@ internal sealed class ConventionsCopy(
             IgnoreInaccessible = true,
             AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.System,
         };
+        // A folder that holds coai's data directory must not read coai's own copies back in.
+        var copies = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(dataDir, FolderName))) + Path.DirectorySeparatorChar;
         var paths = Directory.EnumerateFiles(folder, "*.md", walk)
+            .Where(p => !Path.GetFullPath(p).StartsWith(copies, StringComparison.Ordinal))
             .Select(p => Path.GetRelativePath(folder, p).Replace('\\', '/'));
         return (ReadAll(folder, paths), "local folder", string.Empty);
     }
@@ -569,7 +588,10 @@ internal sealed class ConventionsCopy(
                     }
                 }
 
-                Directory.Delete(folder, recursive: true);
+                // After the lock is released: the lock file, then the folder only if it is empty. A refresh that took
+                // the lock in between has written its state there, and a non-recursive delete leaves it alone.
+                File.Delete(Path.Combine(folder, LockName));
+                Directory.Delete(folder, recursive: false);
                 log.Information("shared conventions: removed the copy of a source unused for {Days} days ({Folder})", KeepUnused.TotalDays, folder);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
