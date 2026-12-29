@@ -118,12 +118,11 @@ public sealed class ATwoTasksInParallelAreMeasuredTests
             return world;
         }
 
-        /// <summary>A clean clone of this checkout's HEAD, its rules mount, a local identity, and ONE commit on top that holds the fake's model map: each turn of the fake writes the probe file. <c>.coai/toolchain.yaml</c> is the clone's own, not changed.</summary>
+        /// <summary>A clean clone of this checkout's HEAD, a local identity, and ONE commit on top that holds the fake's model map: each turn of the fake writes the probe file. <c>.coai/toolchain.yaml</c> is the clone's own, not changed.</summary>
         private async Task CloneAsync(bool quick)
         {
             SourceSha = await RunAsync(RepoPaths.Root(), "git", "rev-parse", "HEAD");
             await RunAsync(Folder, "git", "clone", "--no-hardlinks", "--quiet", RepoPaths.Root(), Clone);
-            await RunAsync(Clone, "git", "submodule", "update", "--init", "--depth", "1", ".agents/conventions");
             foreach (var (key, value) in new[] { ("user.email", "t@t"), ("user.name", "t"), ("commit.gpgsign", "false") })
             {
                 await RunAsync(Clone, "git", "config", key, value);
