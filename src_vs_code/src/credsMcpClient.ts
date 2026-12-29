@@ -3,7 +3,7 @@ import {
   CONSENT_DEADLINE_MS, failed, outcomeOfReply, PLAIN_DEADLINE_MS, spoken, WAITING_SHOWN_AFTER_MS,
   type CredsOutcome, type Reply, type WaitingCall,
 } from './credsMcpWire';
-import { SESSION_ARGS } from './credsSessionContract';
+import { NAMED_START_FIELDS, SESSION_ARGS } from './credsSessionContract';
 import { CREDS_TOOLS, SPIKE_FACTS, type CredsSpikeFacts } from './credsSpikeFacts';
 import type { TreeOps, Termination, Unsubscribe } from './processLauncher';
 
@@ -180,6 +180,16 @@ export class CredsMcpClient {
     for (const waiting of this.waiting().filter((one) => only === undefined || one.id === only)) {
       this.slots.get(waiting.id)?.cancelRequest?.();
     }
+  }
+
+  /**
+   * The fields of `creds_open_terminal`'s `start` that this creds MCP declares in its `tools/list` (creds-mcp 0.14.0 declares them; 0.13.0 does not), read before a session call is built so that an older creds is
+   * never sent a field it refuses. It starts the child as any call would; no child, a failed list or a list without them is the empty set.
+   */
+  public async startFields(): Promise<ReadonlySet<string>> {
+    const opened = this.disposed ? undefined : await this.open().catch(() => undefined);
+
+    return opened instanceof CredsSession ? (opened.toolArguments.get(START_KEY) ?? new Set()) : new Set();
   }
 
   /** Calls one tool. It never throws: every end is an outcome. */
@@ -525,7 +535,16 @@ function takesArguments(session: CredsSession, tool: string, args: CredsArgs): b
   }
   const known = session.toolArguments.get(tool);
 
-  return known !== undefined && carried.every((name) => known.has(name));
+  return known !== undefined && carried.every((name) => known.has(name)) && startFieldsKnown(session, args);
+}
+
+/** Whether every NEW field of the `start` that a call carries (`name`, `sessionId`, `resumeIfSaved`) is declared by the list: an older creds-mcp refuses them, and its window would too. FAIL CLOSED like the arguments. */
+function startFieldsKnown(session: CredsSession, args: CredsArgs): boolean {
+  const start = asRecord(args.start);
+  const carried = start === undefined ? [] : NAMED_START_FIELDS.filter((name) => name in start);
+  const known = session.toolArguments.get(START_KEY);
+
+  return carried.every((name) => known?.has(name) === true);
 }
 
 const asRecord = (value: unknown): Record<string, unknown> | undefined => (isPlainObject(value) ? (value as Record<string, unknown>) : undefined);
@@ -544,11 +563,25 @@ function propertyNames(listed: unknown): readonly [string, ReadonlySet<string>] 
   return properties === undefined ? undefined : [tool.name, new Set(Object.keys(properties))];
 }
 
-/** For each tool of a `tools/list` result that has an `inputSchema.properties` object: the names of its properties. */
+/** The key under which the names of `creds_open_terminal`'s `start.properties` are kept beside the tools' own argument names. */
+const START_KEY = 'creds_open_terminal.start';
+
+/** The names of the properties of `start` that the listed `creds_open_terminal` declares, as one more entry of the map; none when it declares none. */
+function startPropertyNames(listed: unknown): readonly (readonly [string, ReadonlySet<string>])[] {
+  const tool = asRecord(listed);
+  const start = tool?.name === 'creds_open_terminal' ? startSchemaOf(tool) : undefined;
+
+  return start === undefined ? [] : [[START_KEY, new Set(Object.keys(start))]];
+}
+
+/** The `properties` of the `start` property of a tool's `inputSchema`, or `undefined`. */
+const startSchemaOf = (tool: Record<string, unknown>): Record<string, unknown> | undefined => asRecord(asRecord(schemaProperties(tool)?.start)?.properties);
+
+/** For each tool of a `tools/list` result that has an `inputSchema.properties` object: the names of its properties; and the names of `creds_open_terminal`'s `start` properties under {@link START_KEY}. */
 function toolArgumentNames(result: unknown): ReadonlyMap<string, ReadonlySet<string>> {
   const tools = asRecord(result)?.tools;
 
-  return new Map((Array.isArray(tools) ? tools : []).flatMap((one: unknown) => { const found = propertyNames(one); return found === undefined ? [] : [found]; }));
+  return new Map((Array.isArray(tools) ? tools : []).flatMap((one: unknown) => { const found = propertyNames(one); return [...(found === undefined ? [] : [found]), ...startPropertyNames(one)]; }));
 }
 
 /** The names in a `tools/list` result, or `undefined` when the result has no list. */

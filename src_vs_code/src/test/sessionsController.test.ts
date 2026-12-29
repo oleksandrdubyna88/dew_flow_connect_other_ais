@@ -28,7 +28,7 @@ test('a saved session has a key, an attach target (its host entry and its tmux n
   await one.items();
   assert.equal(one.isSaved('session:t1'), true);
   assert.equal(one.isSaved('session:other'), false);
-  assert.deepEqual(one.targetOf('session:t1'), { hostEntryId: 'h1', session: 'work', saved: { kind: 'claude' } }, 'the saved command is read into what a new session starts');
+  assert.deepEqual(one.targetOf('session:t1'), { hostEntryId: 'h1', session: 'work', saved: { kind: 'claude' }, recordKept: false }, 'the saved command is read into what a new session starts');
   assert.equal(one.targetOf('session:other'), undefined);
 });
 
@@ -59,7 +59,7 @@ test('a record is a row of the view, and its key, its attach target and "still s
 
   assert.ok(flat(rows).includes('record:h1/mine'), 'the record has a row');
   assert.equal(one.isSaved('record:h1/mine'), true);
-  assert.deepEqual(one.targetOf('record:h1/mine'), { hostEntryId: 'h1', session: 'mine', saved: { kind: 'claude' } });
+  assert.deepEqual(one.targetOf('record:h1/mine'), { hostEntryId: 'h1', session: 'mine', saved: { kind: 'claude' }, recordKept: true });
 });
 
 test('creds locked, refused or unreachable is not a reason to forget a record: the view shows the problem AND the record, and the record can still be asked for its target', async () => {

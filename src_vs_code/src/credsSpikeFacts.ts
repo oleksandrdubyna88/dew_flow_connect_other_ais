@@ -48,13 +48,13 @@ const PLANNED_ENV_NAMES: readonly string[] = [
 ];
 
 /** The tools of the creds MCP that coai calls. The client refuses a name that is not here and lists these. */
-export const CREDS_TOOLS = ['creds_list', 'creds_folders', 'creds_create', 'creds_run', 'creds_open_terminal', 'creds_exec'] as const;
+export const CREDS_TOOLS = ['creds_list', 'creds_folders', 'creds_create', 'creds_run', 'creds_open_terminal', 'creds_exec', 'creds_end_session'] as const;
 
 /** One tool of the creds MCP that coai calls. */
 export type CredsTool = (typeof CREDS_TOOLS)[number];
 
 /** The plan's list (SPEC section C) of the calls that can open a consent dialog. */
-const PLANNED_CONSENT_TOOLS: readonly CredsTool[] = ['creds_create', 'creds_run', 'creds_open_terminal', 'creds_exec'];
+const PLANNED_CONSENT_TOOLS: readonly CredsTool[] = ['creds_create', 'creds_run', 'creds_open_terminal', 'creds_exec', 'creds_end_session'];
 
 /** The facts of today: the plan's values, and "not known" for everything the spike has not measured. */
 export const SPIKE_FACTS: CredsSpikeFacts = {
