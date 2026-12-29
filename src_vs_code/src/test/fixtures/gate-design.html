@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-75c3XrI2LAQDGDoMDvzIiKdZOAuJlSt0T8eOc++uJKA=' 'sha256-UrGK2NXPt/30Lsbou67tHKvuymO9tF/D6hkqoVaJuUw='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-75c3XrI2LAQDGDoMDvzIiKdZOAuJlSt0T8eOc++uJKA=' 'sha256-NXrX/yQVayR7zuvrrRoF7Tx1XDRyGPQiLRzJXY4l33o='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Design gate · Gate files in the sidebar</title>
 <style>/* coai gate kit: the page around the frames. Layout A (body.coai-design) and layout B (body.coai-arch). */
@@ -129,13 +129,13 @@ body.coai-arch .coai-explain p{margin:0 0 4px}
 <footer class="coai-choice">The choice is made in the coai panel in VS Code (one button per variant, or "Neither" with a note).</footer>
 <div id="coai-docs" hidden>
 <div data-view="today" data-name="Today" data-screens="[&quot;Main&quot;]" data-srcdoc="&lt;!DOCTYPE html&gt;
-&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-75c3XrI2LAQDGDoMDvzIiKdZOAuJlSt0T8eOc++uJKA=' 'sha256-UrGK2NXPt/30Lsbou67tHKvuymO9tF/D6hkqoVaJuUw='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
+&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-75c3XrI2LAQDGDoMDvzIiKdZOAuJlSt0T8eOc++uJKA=' 'sha256-NXrX/yQVayR7zuvrrRoF7Tx1XDRyGPQiLRzJXY4l33o='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
 :root{--coai-add:#2ea043;--coai-addbg:rgba(46,160,67,.16);--coai-del:#f85149;--coai-delbg:rgba(248,81,73,.14);--coai-chg:#d29922;--coai-chgbg:rgba(210,153,34,.16)}
 html,body{margin:0}
 /* The frame is as large as its content and never scrolls: the pane around it does. The agent's CSS cannot change that. */
-html:root{overflow:hidden!important;height:auto!important;min-height:0!important;max-width:none!important}
+html:root{overflow:hidden!important;height:auto!important;min-height:0!important;max-width:none!important;
 /* Room at the left for the bar of a mark on an element that starts at the drawing's edge; the pane shows it only when used. */
-html:root{box-sizing:content-box!important;margin:0 0 0 12px!important;padding:0!important}
+box-sizing:content-box!important;margin:0 0 0 12px!important;padding:0!important}
 body.coai-frame{overflow:visible!important;height:auto!important;min-height:0!important;max-height:none!important}
 /* With a fixed element on the page: the body stands for the window (a transform makes it the place fixed elements go by). */
 body.coai-frame.coai-fixed{transform:translate(0)!important;min-height:var(--coai-height)!important;box-sizing:border-box!important}
@@ -205,7 +205,7 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   });
 
   function each(root, selector, work) {
-    Array.prototype.slice.call(root.querySelectorAll(selector)).forEach(work);
+    Array.prototype.slice.call(root.querySelectorAll(selector)).forEach(function (element) { work(element); });
   }
 
   // The target is '*' because the page around a sandboxed srcdoc frame is reached by its window object, and the frame cannot
@@ -566,13 +566,13 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
 &lt;/body&gt;&lt;/html&gt;
 "></div>
 <div data-view="v1" data-name="Variant 1 · Variant v1" data-screens="[&quot;Main&quot;,&quot;Details&quot;]" data-srcdoc="&lt;!DOCTYPE html&gt;
-&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-75c3XrI2LAQDGDoMDvzIiKdZOAuJlSt0T8eOc++uJKA=' 'sha256-UrGK2NXPt/30Lsbou67tHKvuymO9tF/D6hkqoVaJuUw='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
+&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-75c3XrI2LAQDGDoMDvzIiKdZOAuJlSt0T8eOc++uJKA=' 'sha256-NXrX/yQVayR7zuvrrRoF7Tx1XDRyGPQiLRzJXY4l33o='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
 :root{--coai-add:#2ea043;--coai-addbg:rgba(46,160,67,.16);--coai-del:#f85149;--coai-delbg:rgba(248,81,73,.14);--coai-chg:#d29922;--coai-chgbg:rgba(210,153,34,.16)}
 html,body{margin:0}
 /* The frame is as large as its content and never scrolls: the pane around it does. The agent's CSS cannot change that. */
-html:root{overflow:hidden!important;height:auto!important;min-height:0!important;max-width:none!important}
+html:root{overflow:hidden!important;height:auto!important;min-height:0!important;max-width:none!important;
 /* Room at the left for the bar of a mark on an element that starts at the drawing's edge; the pane shows it only when used. */
-html:root{box-sizing:content-box!important;margin:0 0 0 12px!important;padding:0!important}
+box-sizing:content-box!important;margin:0 0 0 12px!important;padding:0!important}
 body.coai-frame{overflow:visible!important;height:auto!important;min-height:0!important;max-height:none!important}
 /* With a fixed element on the page: the body stands for the window (a transform makes it the place fixed elements go by). */
 body.coai-frame.coai-fixed{transform:translate(0)!important;min-height:var(--coai-height)!important;box-sizing:border-box!important}
@@ -643,7 +643,7 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   });
 
   function each(root, selector, work) {
-    Array.prototype.slice.call(root.querySelectorAll(selector)).forEach(work);
+    Array.prototype.slice.call(root.querySelectorAll(selector)).forEach(function (element) { work(element); });
   }
 
   // The target is '*' because the page around a sandboxed srcdoc frame is reached by its window object, and the frame cannot
@@ -1004,13 +1004,13 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
 &lt;/body&gt;&lt;/html&gt;
 "></div>
 <div data-view="v2" data-name="Variant 2 · Variant v2" data-screens="[&quot;Main&quot;,&quot;Details&quot;]" data-srcdoc="&lt;!DOCTYPE html&gt;
-&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-75c3XrI2LAQDGDoMDvzIiKdZOAuJlSt0T8eOc++uJKA=' 'sha256-UrGK2NXPt/30Lsbou67tHKvuymO9tF/D6hkqoVaJuUw='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
+&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-75c3XrI2LAQDGDoMDvzIiKdZOAuJlSt0T8eOc++uJKA=' 'sha256-NXrX/yQVayR7zuvrrRoF7Tx1XDRyGPQiLRzJXY4l33o='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
 :root{--coai-add:#2ea043;--coai-addbg:rgba(46,160,67,.16);--coai-del:#f85149;--coai-delbg:rgba(248,81,73,.14);--coai-chg:#d29922;--coai-chgbg:rgba(210,153,34,.16)}
 html,body{margin:0}
 /* The frame is as large as its content and never scrolls: the pane around it does. The agent's CSS cannot change that. */
-html:root{overflow:hidden!important;height:auto!important;min-height:0!important;max-width:none!important}
+html:root{overflow:hidden!important;height:auto!important;min-height:0!important;max-width:none!important;
 /* Room at the left for the bar of a mark on an element that starts at the drawing's edge; the pane shows it only when used. */
-html:root{box-sizing:content-box!important;margin:0 0 0 12px!important;padding:0!important}
+box-sizing:content-box!important;margin:0 0 0 12px!important;padding:0!important}
 body.coai-frame{overflow:visible!important;height:auto!important;min-height:0!important;max-height:none!important}
 /* With a fixed element on the page: the body stands for the window (a transform makes it the place fixed elements go by). */
 body.coai-frame.coai-fixed{transform:translate(0)!important;min-height:var(--coai-height)!important;box-sizing:border-box!important}
@@ -1081,7 +1081,7 @@ svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-chil
   });
 
   function each(root, selector, work) {
-    Array.prototype.slice.call(root.querySelectorAll(selector)).forEach(work);
+    Array.prototype.slice.call(root.querySelectorAll(selector)).forEach(function (element) { work(element); });
   }
 
   // The target is '*' because the page around a sandboxed srcdoc frame is reached by its window object, and the frame cannot
