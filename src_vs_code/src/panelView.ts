@@ -46,7 +46,7 @@ import { chatProvidersFromPresets, type ChatProviderList } from './chatModels';
 import { mainPrompt } from './chatPresets';
 import { ON_EXHAUSTED_CHOICES, gateNotes } from './onExhaustedPanel';
 import { CoaiSettings, LANGUAGES, OnExhausted, enabledCodeRoles, keptPerSide, roleIsOn } from './settingsShape';
-import { Consultation, consultationsBody } from './consultations';
+import { type GatesRead, gatesBody } from './gatesList';
 import { HELP, HelpKey } from './help';
 import { DEFAULT_API_DIALECT, dialectChoices } from './apiRuntime';
 import { featureNote, reviewsFeatures } from './featureGate';
@@ -62,8 +62,8 @@ import type { RoundsSnapshot } from './roundCountsCache';
 import type { PlanPriceRefusal, PlanPrices } from './planPrice';
 import { CUSTOM_ROLES_SINCE } from './rolesBlocks';
 import { barWidth, estimated, money, shortDuration, shortNumber, totalsByVendor, UsageEntry, VendorTotals, Window, within } from './usage';
-import { costPhrase, elapsed, isRunning, reviewerRows, RoundRecord, SessionFile, stageName } from './rounds';
-import { vendorPalette, VendorPalette } from './vendorColour';
+import { RoundRecord, SessionFile } from './rounds';
+import { vendorPalette } from './vendorColour';
 import { CliStatus, cliStatusNote, updateAvailable, UNKNOWN_CLI } from './cliVersions';
 import { SnippetStatus, snippetNote } from './claudeSnippet';
 import { ProbeResult } from './claudeModels';
@@ -153,12 +153,10 @@ export interface PanelState {
    */
   readonly consultPrompt?: string | undefined;
   /**
-   * Consultations running right now — the third live region.
-   *
-   * <p>Optional for the reason {@link teamServers} is, and absent means none: a fixture that does not
-   * supply it is a panel where nobody is consulting anybody, which is the ordinary state.</p>
+   * The gate files `coai-mcp --gates-json` listed last (issue #1174), drawn by the two gate sections. Absent until the
+   * first read lands; the sections then say they are reading.
    */
-  readonly consultations?: readonly Consultation[] | undefined;
+  readonly gates?: GatesRead | undefined;
   /**
    * The question consultant's shipped prompts' override files as they are ON DISK, by prompt id — read at paint
    * time like {@link consultPrompt} (S4). Absent or empty = the shipped words.
@@ -517,13 +515,12 @@ export const PANEL_SECTIONS: readonly SectionSpec<PanelState>[] = [
   // The SIDEBAR: what is happening now, and the two tools a person reaches for while it happens — in the
   // order the operator named them (D1).
   { id: 'notifications', title: menuTitle('notifications'), surface: 'sidebar', body: (_state, live) => liveRegion('notifications', live) },
-  // The gates and the consultations each in a section of its own, where Active rounds was — the operator's
-  // ask of 2026-09-29 (S4). The gates keep the id `rounds`. A consultation
-  // being had is present tense exactly as a round is, so it stays in the sidebar (D2).
+  // The design and architecture gate files (issue #1174), where Active gates and Active consultations were: each lists
+  // its files from `coai-mcp --gates-json`, waiting ones first; a running round is in the Rounds log and the mod band.
   // The cadence section is gone (owner, 2026-11-23: removed in v2). The titles and the order are `sidebarMenu.ts`'s: the
   // shell's own menu draws the same headers before this code has loaded.
-  { id: 'rounds', title: menuTitle('rounds'), surface: 'sidebar', body: (_state, live) => liveRegion('rounds', live) },
-  { id: 'consultations', title: menuTitle('consultations'), surface: 'sidebar', body: (_state, live) => liveRegion('consultations', live) },
+  { id: 'designGates', title: menuTitle('designGates'), surface: 'sidebar', body: (_state, live) => liveRegion('designGates', live) },
+  { id: 'architectureGates', title: menuTitle('architectureGates'), surface: 'sidebar', body: (_state, live) => liveRegion('architectureGates', live) },
   { id: 'phrases', title: menuTitle('phrases'), surface: 'sidebar', body: (state) => phrasesBody(state.phrases ?? []) },
   { id: 'bugz', title: menuTitle('bugz'), surface: 'sidebar', body: (state) => bugzSection(state) },
 ];
@@ -2247,6 +2244,9 @@ ${serverNotes(state, role)}
   return stagesBody(state, { plan, code, documents, features, tests, gates });
 }
 
+/** The two answers to "who chooses at a gate", in the words of the Settings page (issue #1174). */
+const GATE_PICKER_CHOICES: readonly (readonly [string, string])[] = [['person', 'Wait for me'], ['models', 'Let the models pick']];
+
 /** Each stage's role boxes, drawn. */
 interface RoleGroups {
   readonly plan: string;
@@ -2299,6 +2299,10 @@ ${tests}
 <div class="role-group">
   <div class="group-head">Design and architecture gates</div>
   <div class="hint">What <code>review_variants</code> runs, after a plan that declared <code>UI change: yes</code> or <code>Architecture change: yes</code>: one review round of the variants Claude drew, before you choose. The models that review plans review the variants.</div>
+  <div class="field inline"><span class="label">Design gate</span>
+    ${segmentedRadio('designGatePicker', s.designGatePicker, 'Who chooses at the design gate', GATE_PICKER_CHOICES)}</div>
+  <div class="field inline"><span class="label">Architecture gate</span>
+    ${segmentedRadio('architectureGatePicker', s.architectureGatePicker, 'Who chooses at the architecture gate', GATE_PICKER_CHOICES)}</div>
 ${gates}
 </div>
 <div class="field">
@@ -2620,38 +2624,6 @@ ${chats.html}</section>
 }
 
 /**
- * The rounds that are RUNNING, newest first — and nothing else.
- *
- * <p>This section used to be a 72-hour history of finished rounds, each a disclosure that opened
- * to its reviewers, with a policy for who had opened what and a document-level toggle listener to
- * report it. That is where the flicker lived: a list replaced through innerHTML every five seconds
- * fires `toggle` for every open card exactly as a click does, and the provider answered each with
- * another patch. Ruled on 2026-09-05: the sidebar answers "what is happening now"; everything that
- * has happened is a log, and a log is a page with a table. A running round is shown whole, because
- * its reviewers are what somebody is waiting on; a finished one is not shown at all.</p>
- */
-export function roundsBody(
-  sessions: readonly SessionFile[],
-  nowMs: number = Date.now(),
-  vendorIds: readonly string[] = [],
-): string {
-  const running = sessions
-    .flatMap((s) => s.rounds.map((r) => ({ branch: s.state.branch, ...r })))
-    .filter(isRunning)
-    .sort((a, b) => (b.startedUtc ?? '').localeCompare(a.startedUtc ?? ''));
-  if (running.length === 0) {
-    return '<div class="empty">Nothing is running. Every round, finished or not, is in <b>Show review rounds</b>.</div>';
-  }
-
-  // One palette for every round on screen, from the configured list rather than from whoever
-  // happens to appear in these sessions — two views that each inferred their own list would paint
-  // one vendor two colours the moment the lists differed by a name.
-  const colour = vendorPalette(vendorIds);
-
-  return running.map((r) => roundCard(r, nowMs, colour)).join('\n');
-}
-
-/**
  * A round's identity across repaints — branch, stage, number and the instant it started.
  *
  * <p>Four fields rather than the round number: two rounds of the same number on two branches are
@@ -2709,36 +2681,6 @@ const STATUS_MARKS: Readonly<Record<string, string>> = {
   failed: '✗',
 };
 
-/** One running round, whole: what it is, how far it has got, and every reviewer's line. */
-function roundCard(round: RoundRecord & { branch: string }, nowMs: number, colour: VendorPalette): string {
-  // Only the vendor's WORD carries the colour; the rest of the row is exactly as it was. Both
-  // halves come out of a session file somebody else wrote, so both are escaped.
-  // Two lines per reviewer, inside ONE row: what it IS — vendor, role, model — and under it, what
-  // it is DOING. The model name doubled the length of the sentence when it was added (#132) and a
-  // model id is one unbreakable 30-character token, so the wrap landed wherever that token ended.
-  // A reviewer with no recorded status gets no second line rather than an indented empty one.
-  const reviewers = reviewerRows(round)
-    .map((row) =>
-      `<div class="reviewer"><span class="who" style="color:${colour(row.provider)}">`
-      + `${escapeHtml(row.provider)}</span>${escapeHtml(row.rest)}`
-      + `${row.said.length > 0 ? `<div class="said">${statusMark(row.status)}${escapeHtml(row.said)}</div>` : ''}</div>`)
-    .join('\n');
-  const took = elapsed(round, nowMs);
-  // WHAT is being reviewed leads the line; the branch and the round number follow it.
-  const subject = (round.subject ?? '').length > 0
-    ? `<div class="subject">${escapeHtml(round.subject!)}</div>`
-    : '';
-  // Three lines, not one: the sidebar is narrow, and one line with the stage, the branch and the
-  // badge was cut off with an ellipsis exactly where the branch name got interesting.
-  const head = `${subject}<div class="line">${escapeHtml(stageName(round.stage))} ${round.number}</div>`
-    + `<div class="line branch">${escapeHtml(round.branch)}</div>`
-    + `<div class="line"><span class="badge running">running</span> · ${round.gatingCount} gating</div>`
-    + `<div class="usage">${took.length > 0 ? `${escapeHtml(took)} · ` : ''}${escapeHtml(costPhrase(round))}</div>`;
-
-  return `<div class="round" data-round="${escapeHtml(roundKey(round))}">${head}
-${reviewers}</div>`;
-}
-
 
 /**
  * The three regions the provider may patch without reloading the webview — the round in flight, a
@@ -2752,11 +2694,11 @@ ${reviewers}</div>`;
 export function liveRegions(
   state: PanelState,
   nowMs: number = Date.now(),
-): { qconsults: string; rounds: string; consultations: string; notifications: string } {
+): { qconsults: string; designGates: string; architectureGates: string; notifications: string } {
   return {
     qconsults: activeQuestionsBody(state.qconsults ?? [], nowMs),
-    rounds: roundsBody(state.sessions, nowMs, state.vendors.map((v) => v.id)),
-    consultations: consultationsBody(state.consultations ?? [], nowMs),
+    designGates: gatesBody(state.gates, 'design'),
+    architectureGates: gatesBody(state.gates, 'architecture'),
     notifications: notificationsBody(state),
   };
 }
@@ -2974,11 +2916,11 @@ ${MENU_SECTION_CSS}
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .usage { font-size: calc(11rem / 13); opacity: .7; margin: 0 0 4px; }
-  /* Three days of rounds is a list of unknown length inside a sidebar section, so it scrolls in
-     place rather than pushing every section below it off the bottom of the panel. */
-  /* Twice what it was. A sidebar is usually far taller than 320px, so five rounds filled the list
-     and everything else sat behind a scrollbar in a panel with room to spare. */
-  #live-rounds { max-height: 640px; overflow-y: auto; }
+  /* The gate files (issue #1174): a list of unknown length inside a sidebar section, so it scrolls in place. */
+  #live-designGates, #live-architectureGates { max-height: 640px; overflow-y: auto; }
+  .gate-file { margin: 0 0 6px; }
+  .gate-file .subject { font-weight: 600; }
+  .gate-file .line { white-space: normal; overflow-wrap: anywhere; }
   /* A running round is a block: nothing to open, so nothing to point at. */
   .round { margin: 0 0 4px; }
   .round .subject { font-weight: 600; }
@@ -3093,6 +3035,7 @@ ${BUSY_CSS}
  */
 export const PANEL_COMMANDS = [
   'showNotifications',
+  'openGate',
   'addVendor',
   'removeVendor',
   'runVendor',

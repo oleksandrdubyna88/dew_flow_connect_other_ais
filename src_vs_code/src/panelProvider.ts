@@ -116,6 +116,8 @@ import { isApiSettingKey, resetTarget, withApiSetting, withoutApiSetting } from 
 import { modelsForKey } from './apiModelsProbe';
 import { NOT_INSTALLED, pressClearMarker } from './kimiMarker';
 import { Found, FoundRound, keysFileIn, readBugs, readFileAt, readPairs, readRealMethod, RoundKey, serverRun, uploadRun, writeDecisions } from './roundsDbRead';
+import { GATES_ARGS, type GatesRead, readGates } from './gatesList';
+import { openGatePanel } from './gatePanel';
 import { BinaryFeatures, FEATURES, FeaturesCache, hasFeature, settledFeatures } from './binaryFeatures';
 import { collectWithPick } from './bugzCollect';
 import { bugzInputsOf, type BugzInputs } from './bugzPick';
@@ -634,6 +636,13 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     view.onDidDispose(() => { this.sidebar.detach(view); });
     // Shown again: a paint a hidden document somebody typed in was refused is wanted now, and comes through the normal question.
     view.onDidChangeVisibility(() => { if (view.visible) { void this.render(); } });
+    // The gate lists: read now and every five seconds while the sidebar is on screen (issue #1174).
+    this.readGates();
+    this.gatesTimer ??= setInterval(() => { if (view.visible) { this.readGates(); } }, PanelProvider.GATES_EVERY_MS);
+    view.onDidDispose(() => {
+      clearInterval(this.gatesTimer);
+      this.gatesTimer = undefined;
+    });
     view.webview.options = { enableScripts: true };
     view.webview.onDidReceiveMessage((m: PanelMessage) => { this.receive(this.sidebar, m); });
 
@@ -1025,6 +1034,55 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
 
   /** What the last look at the notification ledgers found. Rendered; never awaited by a render. */
   private notificationsGlance: LedgerGlance = NOT_LOOKED;
+
+  /**
+   * The gate files `--gates-json` listed last (issue #1174): read every five seconds while the sidebar is visible, never awaited by a render;
+   * a read that changes what the lists say repaints. An older server (exit 64) stops the reads until the window reloads.
+   */
+  private gates: GatesRead | undefined;
+  private gatesReading = false;
+  private gatesTimer: ReturnType<typeof setInterval> | undefined;
+
+  /** One read of the gate files, unless one is running or the server is too old. */
+  private readGates(): void {
+    if (this.gatesReading || this.gates?.kind === 'old') {
+      return;
+    }
+    this.readGatesWith(this.serverExecutable());
+  }
+
+  private readGatesWith(executable: string): void {
+    if (executable.length === 0) {
+      this.landGates({ kind: 'none', why: 'No coai server is installed on this side yet.' });
+      return;
+    }
+    this.gatesReading = true;
+    void serverRun(executable)(GATES_ARGS, PanelProvider.GATES_CAP_MS)
+      .then((run) => readGates(run.code, run.output))
+      .catch(() => readGates(-1, ''))
+      .then((read) => { this.landGates(read); })
+      .finally(() => { this.gatesReading = false; });
+  }
+
+  private landGates(read: GatesRead): void {
+    if (JSON.stringify(read) !== JSON.stringify(this.gates)) {
+      this.gates = read;
+      void this.render();
+    }
+    if (read.kind === 'old' && this.gatesTimer !== undefined) {
+      clearInterval(this.gatesTimer);
+      this.gatesTimer = undefined;
+    }
+  }
+
+  /** Opens one gate file's panel from the last listing; a click reads the files again. */
+  private async openGate(fileId: string): Promise<void> {
+    const row = this.gates?.kind === 'rows' ? this.gates.rows.find((one) => one.fileId === fileId) : undefined;
+    if (row === undefined) {
+      return;
+    }
+    await openGatePanel(row, { executable: () => this.serverExecutable(), onChoice: () => { this.readGates(); } });
+  }
 
   /** One read in flight at a time, and which one it is. */
   private glanceInFlight = false;
@@ -1538,10 +1596,11 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   }
 
   /** The live regions' own caches and the rest of what the host already holds in memory — read, never asked. */
-  private sidebarCaches(): Pick<SidebarReads, 'openSections' | 'notifications' | 'phrases' | 'localEngines'> {
+  private sidebarCaches(): Pick<SidebarReads, 'openSections' | 'notifications' | 'gates' | 'phrases' | 'localEngines'> {
     return {
       openSections: this.openSections,
       notifications: this.notificationsGlance,
+      gates: this.gates,
       phrases: this.phrases(),
       localEngines: this.localEngines,
     };
@@ -1703,6 +1762,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       // Read from the cache and NEVER awaited here; the look is started below, after the html
       // has gone out, so a slow disk delays the count and not the panel.
       notifications: this.notificationsGlance,
+      gates: this.gates,
       localEngines: after('renderLocalEngines', staged?.localEngines ?? await this.probeLocalEngines(vendors)),
       rankByRuntime: hasFeature(features, FEATURES.bugzRuntime),
       // The Settings page (the "one model catalog" plan E3): what the binary takes once it has said, when each new
@@ -2943,6 +3003,11 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
         // Delegated like the data folder's commands: the press runs the registered command, so the palette and the page are one flow (E4.S3).
         await vscode.commands.executeCommand(VSCODE_COMMAND_FOR[command]);
         break;
+      case 'openGate':
+        if (id !== undefined) {
+          await this.openGate(id);
+        }
+        break;
       case 'startBackupSeries':
         await this.backup.startSeries(false);
         break;
@@ -3703,6 +3768,8 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
 
   /** How long the one-shot `--roles` may take: it reads one settings file. */
   private static readonly ROLE_MODELS_CAP_MS = 20_000;
+  private static readonly GATES_CAP_MS = 20_000;
+  private static readonly GATES_EVERY_MS = 5_000;
 
   /** The last read, but only when it came from the binary in use now: another binary's table is never shown as this one's ("Reading…" until this one answers). */
   private roleModelsShown(): RoleModelsRead | undefined {

@@ -456,7 +456,7 @@
   },
   "src/consultations.ts": {
     "complexity": {
-      "count": 4
+      "count": 3
     }
   },
   "src/conversationChoice.ts": {

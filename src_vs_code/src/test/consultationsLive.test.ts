@@ -1,10 +1,6 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  Consultation,
-  consultationsBody,
-} from '../consultations';
 import { consultationsHtml } from '../roundsLog';
 import { EMPTY_LOG, parseLog } from '../roundsDb';
 import type { DbLog } from '../roundsDb';
@@ -21,48 +17,9 @@ const priced = (log: DbLog, vendors: readonly Vendor[] = [], listed: PriceLookup
   consultationsHtml(log, vendors, listed);
 
 /**
- * What the sidebar says while a consultation is running, and what the log says once it is over.
- *
- * <p>The two are deliberately different surfaces: the sidebar is present tense — the 2026-09-05
- * ruling that took finished rounds out of it — and the log is the history. A consultation that is
- * closed or failed must therefore be absent from one and present in the other.</p>
+ * What the Rounds log says of a consultation (the sidebar no longer lists running consultations: issue #1174 replaced
+ * that section with the gate files; the mod band shows them).
  */
-
-const NOW = Date.parse('2026-09-13T10:00:00.000Z');
-
-function record(over: Partial<Consultation> = {}): Consultation {
-  return {
-    id: 'b8f1c2d3e4a5b6c7d8e9f0a1b2c3d4e5',
-    callerKind: 'claude',
-    repoPath: 'D:/rsd/repo',
-    branch: 'feat/x',
-    vendor: 'codex',
-    model: 'gpt-5.6-luna',
-    status: 'asking',
-    startedUtc: '2026-09-13T09:58:00.000Z',
-    updatedUtc: '2026-09-13T09:58:00.000Z',
-    maxTurns: 5,
-    turns: [],
-    alert: '',
-    reason: '',
-    kind: 'stuck',
-    plan: '',
-    epics: '',
-    ...over,
-  };
-}
-
-test('the invariant’s alert is on the card, because it is the one line a person must read', () => {
-  const html = consultationsBody([record({ alert: '2 files changed under D:/rsd/repo during this consultation' })], NOW);
-
-  assert.match(html, /2 files changed/);
-});
-
-test('a repository path is escaped like every other value that came off a disk', () => {
-  const html = consultationsBody([record({ branch: '<script>x</script>' })], NOW);
-
-  assert.ok(!html.includes('<script>x</script>'));
-});
 
 test('a consultation the server wrote with NO price draws a dash, not a page that stops updating', () => {
   // THE SHAPE ON THE WIRE, not the one the type declares. The server writes `--log` through
