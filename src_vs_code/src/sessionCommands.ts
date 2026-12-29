@@ -16,7 +16,11 @@ import type { SessionLeaf } from './sessionsTree';
  *
  * <p><b>Create</b> is `creds_open_terminal` of the host entry with `session`, `sessionMode: create-or-attach` and a structured `start` of Claude Code (the contract of the creds repository,
  * `credsSessionContract.ts`). creds cannot make a terminal entry that depends on a host entry (owner decision 2026-12-12, option b), so the saved record is coai's own (`sessionRecords.ts`), written only AFTER the terminal
- * opened: a dialog the person declined, a refusal or a failure leaves no record. <b>Remove</b> removes coai's record only; it never deletes a creds entry and never touches the tmux session on the host.</p>
+ * opened: a dialog the person declined, a refusal or a failure leaves no record. <b>Remove</b> removes coai's record; it never deletes a creds entry. Since the follow-ups of the E2 pass (issue #1141) the module
+ * ends the tmux session first (`sessionEnd.ts`) and removes the record only when it ended or was not there.</p>
+ *
+ * <p><b>The named start</b> (creds 1.29.0 / creds-mcp 0.14.0): when the creds MCP declares it, a session gets a Claude session id that coai makes or keeps (`sessionId` with `resumeIfSaved`, so a Resume after
+ * /exit continues that conversation, or starts it with that id when it was never saved) and the coai session's name (`name`). An older creds gets exactly the start of E2.</p>
  */
 
 /** A UUID, as the Claude session ids are. */
@@ -31,6 +35,8 @@ export interface CreateInput {
   readonly user?: string | undefined;
   /** A UUID of an earlier Claude session; absent for a new one. */
   readonly resumeId?: string | undefined;
+  /** The id that coai made for the new Claude session (a UUID): set ONLY when this creds knows the named start. It is made before the call, so the arguments of the call (a late answer's identity) are fixed. */
+  readonly madeId?: string | undefined;
   /** The folder of the host entry ('' for none), as the list of creds shows it: not stored and not sent, it only tells the terminal of this session from another host entry's of the same name. */
   readonly hostFolder?: string | undefined;
 }
@@ -43,6 +49,7 @@ const CHECKS: readonly { readonly ok: (input: CreateInput) => boolean; readonly 
     sentence: 'A session name has letters, digits, “_” and “-” only, does not start with “_” or “-”, and has at most 64 characters. A “.” is not allowed (tmux changes it).',
   },
   { ok: (input) => input.resumeId === undefined || UUID.test(input.resumeId), sentence: 'A resume id is the id of a Claude session: a UUID like 123e4567-e89b-12d3-a456-426614174000.' },
+  { ok: (input) => input.madeId === undefined || UUID.test(input.madeId), sentence: 'coai could not make a Claude session id for the new session. Try again.' },
   { ok: (input) => recordOf(input) !== undefined, sentence: 'The host entry has no name to show. Refresh the view and pick the host entry again.' },
 ];
 
@@ -70,6 +77,10 @@ export interface CommandResult {
   readonly learnedId?: string | undefined;
   /** True when the call ended because coai gave up waiting (a deadline or a cancel): creds may still answer it, and a late answer is this call's. */
   readonly gaveUp?: boolean | undefined;
+  /** True when creds refused because another dialog holds its one place (or too many prompts came too quickly): the same call may go through a little later. */
+  readonly busy?: boolean | undefined;
+  /** True when there is no creds MCP to ask (it was not found, or did not start): nothing else can be asked either. */
+  readonly noCreds?: boolean | undefined;
 }
 
 /** What the commands need of the creds client. */
@@ -99,12 +110,17 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 
 export const rowIdOf = (row: unknown): string | undefined => (isObject(row) && typeof row.id === 'string' ? row.id : undefined);
 
-/** The start of a new session: Claude Code, resuming the id when there is one. */
-const newStart = (resumeId: string | undefined): SessionStart => ({ program: 'claude', ...optional('resume', resumeId?.toLowerCase()) });
+/**
+ * The start of a new session. With the named start (a made id is there): the typed id, else the made one, as `sessionId` with `resumeIfSaved` (resume it when it was saved, else start it with that id), and the
+ * session's name. Without it: Claude Code, resuming the typed id when there is one (the start of E2).
+ */
+const newStart = (input: CreateInput): SessionStart => (input.madeId === undefined
+  ? { program: 'claude', ...optional('resume', input.resumeId?.toLowerCase()) }
+  : { program: 'claude', sessionId: (input.resumeId ?? input.madeId).toLowerCase(), resumeIfSaved: true, name: input.sessionName });
 
 /** The arguments that the create of `input` sends to `creds_open_terminal`, or `undefined` when the input is refused before any call: what a late answer of that call carries back, so that the answer is known for the call it answers (`sessionsLate.ts`). */
 export function createCallArgs(input: CreateInput): SessionCallArgs | undefined {
-  const built = refusalOf(input) === undefined ? sessionArgs(input.hostEntryId, input.sessionName, 'create-or-attach', newStart(input.resumeId)) : undefined;
+  const built = refusalOf(input) === undefined ? sessionArgs(input.hostEntryId, input.sessionName, 'create-or-attach', newStart(input)) : undefined;
 
   return built?.kind === 'args' ? built.args : undefined;
 }
@@ -118,8 +134,8 @@ export const CREATED_SENTENCE = (name: string): string => `Opened in a terminal.
 /** What a person is told when the terminal opened but the record could not be written (it cannot be: the fields were checked first). */
 const NOT_SAVED_SENTENCE = 'Opened in a terminal, but the session could not be saved in coai.';
 
-/** The record of a create: the three checked fields, the shown text and the Claude session id that was typed (a UUID, or none). */
-export const recordOfInput = (input: CreateInput): SavedRecord | undefined => recordOf({ hostEntryId: input.hostEntryId, sessionName: input.sessionName, hostName: input.hostName, user: input.user, claudeSessionId: input.resumeId });
+/** The record of a create: the three checked fields, the shown text and the Claude session id that was typed or made (a UUID, or none). */
+export const recordOfInput = (input: CreateInput): SavedRecord | undefined => recordOf({ hostEntryId: input.hostEntryId, sessionName: input.sessionName, hostName: input.hostName, user: input.user, claudeSessionId: input.resumeId ?? input.madeId });
 
 /**
  * Makes a session: opens it (`creds_open_terminal`, which asks the person), and when creds answers that the terminal opened hands back the record as PROVISIONAL (`pending`): `opened` is not proof that
@@ -131,7 +147,7 @@ export async function createSession(port: CredsPort, input: CreateInput): Promis
   if (refusal !== undefined) {
     return { sentence: refusal, changed: false };
   }
-  const attached = await attachSession(port, { hostEntryId: input.hostEntryId, session: input.sessionName }, 'create-or-attach', newStart(input.resumeId));
+  const attached = await attachSession(port, { hostEntryId: input.hostEntryId, session: input.sessionName }, 'create-or-attach', newStart(input));
   if (attached.opened !== true) {
     return attached;
   }
@@ -140,15 +156,15 @@ export async function createSession(port: CredsPort, input: CreateInput): Promis
   return record === undefined ? { ...attached, sentence: NOT_SAVED_SENTENCE } : { ...attached, sentence: CREATED_SENTENCE(input.sessionName), pending: { record, reused: attached.reused === true, started: true, ...optionalFolder(input.hostFolder) } };
 }
 
-const SESSION_UNTOUCHED = 'The tmux session on the host is not touched.';
+export const SESSION_UNTOUCHED = 'The tmux session on the host is not touched.';
 
 /** What remove says for a session that only a creds entry saves: coai never deletes a creds entry. */
 const credsOnlySentence = (leaf: SessionLeaf): string =>
   `“${leaf.name}” is saved as the creds entry “${leaf.entryName}”. coai never deletes a creds entry: remove it in creds, then refresh the view. ${SESSION_UNTOUCHED}`;
 
 /** What remove says for a session that creds saves too: the row stays until the creds entry is removed. */
-const bothSentence = (leaf: SessionLeaf): string =>
-  `The record of “${leaf.name}” is removed from coai, but the row stays because creds still has the entry “${leaf.entryName}”. Remove that entry in creds to remove the row. ${SESSION_UNTOUCHED}`;
+const bothSentence = (leaf: SessionLeaf, tail: string): string =>
+  `The record of “${leaf.name}” is removed from coai, but the row stays because creds still has the entry “${leaf.entryName}”. Remove that entry in creds to remove the row. ${tail}`;
 
 /** What remove needs of the saves that are still waiting for the proof of their terminal: the pending save of one host entry and session is called off. */
 export interface PendingSaves {
@@ -159,7 +175,12 @@ export interface PendingSaves {
  * Remove: what it does depends on where the session is saved. A coai record is deleted. A creds entry is never deleted by coai (the sentence says to do it in creds). A session in both loses its coai
  * record only. No call is made to creds, and the tmux session on the host is never touched.
  */
-export async function removeSession(records: SavedRecords, leaf: SessionLeaf, pending: PendingSaves): Promise<CommandResult> {
+export const removeSession = (records: SavedRecords, leaf: SessionLeaf, pending: PendingSaves): Promise<CommandResult> => removeRecord(records, leaf, pending, SESSION_UNTOUCHED);
+
+/** The remove of the record after its tmux session was ended (or was not there): the same, without the sentence that the tmux session is not touched. */
+export const removeAfterEnd = (records: SavedRecords, leaf: SessionLeaf, pending: PendingSaves): Promise<CommandResult> => removeRecord(records, leaf, pending, '');
+
+async function removeRecord(records: SavedRecords, leaf: SessionLeaf, pending: PendingSaves, tail: string): Promise<CommandResult> {
   if (leaf.source === 'creds') {
     return { sentence: credsOnlySentence(leaf), changed: false };
   }
@@ -170,7 +191,7 @@ export async function removeSession(records: SavedRecords, leaf: SessionLeaf, pe
     return { sentence: `There is no record of “${leaf.name}” in coai any more. Refresh the view.`, changed: false };
   }
 
-  return { sentence: leaf.source === 'both' ? bothSentence(leaf) : `“${leaf.name}” is removed from coai. ${SESSION_UNTOUCHED}`, changed: true };
+  return { sentence: (leaf.source === 'both' ? bothSentence(leaf, tail) : `“${leaf.name}” is removed from coai. ${tail}`).trim(), changed: true };
 }
 
 /** What attach says when creds opened the terminal. */
@@ -201,6 +222,10 @@ export interface SessionTarget {
   readonly saved?: SavedStart | undefined;
   /** The Claude session id of the coai record of this session (a UUID): it comes before the id of the saved command. */
   readonly recordId?: string | undefined;
+  /** True when a coai record of this session keeps an id that a resume makes or learns (a row saved only in creds has none). */
+  readonly recordKept?: boolean | undefined;
+  /** True when this creds knows the named start (`name`, `sessionId`, `resumeIfSaved`; creds-mcp 0.14.0): the module asks the client before the call. */
+  readonly named?: boolean | undefined;
 }
 
 /**
@@ -250,7 +275,20 @@ const savedClaude = (target: SessionTarget): Extract<SavedStart, { readonly kind
 function savedStartOf(target: SessionTarget, mode: SessionMode): SessionStart | undefined {
   const saved = savedClaude(target);
 
-  return mode === 'create-or-attach' && saved !== undefined ? { program: 'claude', ...optional('resume', claudeIdOf(target.recordId) ?? saved.resume), ...optional('folder', saved.folder) } : undefined;
+  return mode === 'create-or-attach' && saved !== undefined ? claudeStart(target, claudeIdOf(target.recordId) ?? saved.resume) : undefined;
+}
+
+/**
+ * The start of Claude Code for a session, with the id to go on with (or none) and the folder of the saved command. With the named start: the session's name, and the id as `sessionId` with `resumeIfSaved`
+ * (so a session whose conversation was never saved starts one with that id instead of failing). Without it: the start of E2 (`resume`).
+ */
+function claudeStart(target: SessionTarget, id: string | undefined): SessionStart {
+  const folder = optional('folder', savedClaude(target)?.folder);
+  if (target.named !== true) {
+    return { program: 'claude', ...optional('resume', id), ...folder };
+  }
+
+  return { program: 'claude', name: target.session, ...(id === undefined ? {} : { sessionId: id, resumeIfSaved: true }), ...folder };
 }
 
 /** The arguments of the call, or the sentence that refuses the host entry, the name or the start. */
@@ -313,8 +351,25 @@ const isTransient = (outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): b
 function problem(outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): CommandResult {
   const update = outcome.kind === 'failed' ? outcome.why === 'too-old-argument' : isOldWindowRefusal(outcome.error);
 
-  return { sentence: problemOf(outcome), changed: false, ...(update ? { update: true } : {}), ...(gaveUp(outcome) ? { gaveUp: true } : {}) };
+  return { sentence: problemOf(outcome), changed: false, ...(update ? { update: true } : {}), ...(gaveUp(outcome) ? { gaveUp: true } : {}), ...whyFlags(outcome) };
 }
+
+/** The starts of creds' refusals that say another dialog holds its one place: its hint for too many prompts, and the window's busy answer. */
+const BUSY_STARTS = ['Too many prompts too quickly', 'Another request holds this window\'s dialog place'] as const;
+
+/** Whether a refusal is creds' busy answer (read by the start of its error or hint, as `isOldWindowRefusal`). */
+const isBusy = (outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): boolean => outcome.kind === 'refused' && BUSY_STARTS.some((start) => outcome.error.startsWith(start) || outcome.hint.startsWith(start));
+
+/** No creds MCP to ask: it was not found, or it did not start. */
+const NO_CREDS: ReadonlySet<string> = new Set(['absent', 'not-started']);
+
+/** The flags of a busy refusal and of a creds MCP that is not there. */
+const whyFlags = (outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): Pick<CommandResult, 'busy' | 'noCreds'> => ({
+  ...(isBusy(outcome) ? { busy: true } : {}), ...(outcome.kind === 'failed' && NO_CREDS.has(outcome.why) ? { noCreds: true } : {}),
+});
+
+/** The result of an outcome that is not a success: for a caller of another tool of the session road (`sessionEnd.ts`). */
+export const problemResult = (outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): CommandResult => problem(outcome);
 
 /** The sentence when no Claude session id was found: the command attaches and says so. */
 export const NO_ID_SENTENCE = 'No Claude session id was found for this session, so it was attached without “--resume”.';
@@ -324,12 +379,22 @@ export const resumeLine = (id: string): string => `claude --resume ${id}`;
 export const RESUME_SENTENCE = (id: string): string =>
   `Opened in a terminal. A new session resumes the Claude session ${id}; an existing session is only attached, so run “${resumeLine(id)}” in it if Claude is not running.`;
 
+/** The sentence of a resume with the named start: the id is resumed when it was saved, else a conversation starts with it; the name finds it by hand. */
+export const RESUME_NAMED_SENTENCE = (id: string, name: string): string =>
+  `Opened in a terminal. A new session resumes the Claude session ${id} when it was saved, else starts a new one with that id, named “${name}”; an existing session is only attached (run “${resumeLine(name)}” in it if Claude is not running).`;
+
+/** The sentence of a resume that made the first id of a session (a record from before the named start): no earlier conversation is continued. */
+export const MADE_ID_SENTENCE = (id: string, name: string): string =>
+  `Opened in a terminal. coai had no Claude session id for this session, so a new session starts a new Claude conversation with the id ${id}, named “${name}”, and the next Resume continues it. A session that was already running is only attached, and the Claude in it keeps its own conversation.`;
+
 /** What resume needs: the session as the tree knows it, and the reader of the Claude session id of its open terminal. */
 export interface ResumeInput {
   /** The host entry and the session name; `undefined` when the host entry is not one entry of creds. */
   readonly target: SessionTarget | undefined;
   /** The id of the Claude session that runs in the session's terminal; `undefined` when none is read (the reader of `remoteSessionHost.ts`). */
   readonly readId: () => Promise<string | undefined>;
+  /** Makes a new Claude session id (a UUID): used, with the named start, for a session whose coai record has none. */
+  readonly newId?: (() => string) | undefined;
 }
 
 /** The id that a reader read, when it is a UUID (lower case); anything else is no id. */
@@ -344,10 +409,53 @@ export async function resumeSession(port: CredsPort, input: ResumeInput): Promis
   if (input.target === undefined) {
     return { sentence: NO_HOST_SENTENCE, changed: false };
   }
-  const ids = await resumeIds(input.target, input.readId);
-  const attached = await attachSession(port, input.target, 'create-or-attach', resumeStart(input.target, ids.id));
+  const ids = withMadeId(input.target, input.newId, await resumeIds(input.target, input.readId));
+  const attached = await attachSession(port, input.target, 'create-or-attach', claudeStart(input.target, ids.id));
 
-  return attached.opened === true ? { ...attached, sentence: ids.id === undefined ? NO_ID_SENTENCE : RESUME_SENTENCE(ids.id), ...learned(ids.read) } : attached;
+
+  return attached.opened === true ? resumedResult(attached, input.target, usedIds(ids, attached.reused === true)) : attached;
+}
+
+/** What a resume that opened a terminal answers: its sentence, and the id coai keeps (the one read, else the one made and used). */
+function resumedResult(attached: CommandResult, target: SessionTarget, used: ResumeIds): CommandResult {
+  const sentence = attached.reused === true && used.id === undefined ? REUSED_SENTENCE : resumedSentence(target, used);
+
+  return { ...attached, sentence, ...learned(used.read ?? used.made) };
+}
+
+/** The ids of a resume, and the id that was made for it (with the named start, when nothing gave one and a coai record keeps it). */
+interface ResumeIds {
+  readonly read: string | undefined;
+  readonly id: string | undefined;
+  readonly made?: string | undefined;
+}
+
+/** The ids with a made one when the named start is known, a coai record keeps it and no id was found; a maker that gives no UUID makes nothing. */
+function withMadeId(target: SessionTarget, newId: (() => string) | undefined, ids: ResumeIds): ResumeIds {
+  const made = ids.id === undefined && makesIds(target) ? madeBy(newId) : undefined;
+
+  return made === undefined ? ids : { ...ids, id: made, made };
+}
+
+/** The ids that the call used: a terminal that was already open was only shown, so a made id was not used, and it is neither said nor kept. */
+const usedIds = (ids: ResumeIds, reused: boolean): ResumeIds => (reused && ids.made !== undefined ? { read: ids.read, id: undefined } : ids);
+
+/** A new id from the maker, when it gives a UUID. */
+const madeBy = (newId: (() => string) | undefined): string | undefined => claudeIdOf(newId?.());
+
+/** Whether a resume of this target may make an id: creds knows the named start and a coai record keeps the id. */
+const makesIds = (target: SessionTarget): boolean => target.named === true && target.recordKept === true;
+
+/** What a resume that opened a terminal says, by the id it went on with and whether creds knows the named start. */
+function resumedSentence(target: SessionTarget, ids: ResumeIds): string {
+  if (ids.id === undefined) {
+    return NO_ID_SENTENCE;
+  }
+  if (ids.made !== undefined) {
+    return MADE_ID_SENTENCE(ids.made, target.session);
+  }
+
+  return target.named === true ? RESUME_NAMED_SENTENCE(ids.id, target.session) : RESUME_SENTENCE(ids.id);
 }
 
 /** The id that the reader read, and the id to resume, in ONE order: the id the reader read (`readRemoteSession`), then the id of the coai record, then the id of the saved command of the creds entry; with none, attach only and say so. Anything that is not a UUID is no id. */
@@ -360,7 +468,5 @@ async function resumeIds(target: SessionTarget, readId: () => Promise<string | u
 /** The id that a resume read, as the field of the result: the record of the session keeps it. */
 const learned = (read: string | undefined): { readonly learnedId?: string } => (read === undefined ? {} : { learnedId: read });
 
-/** The start of a resume: claude with the id (when there is one) and the folder of the saved command. */
-const resumeStart = (target: SessionTarget, id: string | undefined): SessionStart => ({ program: 'claude', ...optional('resume', id), ...optional('folder', savedClaude(target)?.folder) });
 
 

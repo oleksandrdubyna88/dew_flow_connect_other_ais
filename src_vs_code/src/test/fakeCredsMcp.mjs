@@ -23,6 +23,7 @@
 //   --no-start-echo           a window that knows `session` and not `start`: it opens the session and its answer has no `start`
 //   --old-window-start        a NEW creds-mcp that reached such a window: a call with `start` is refused with the sentence of creds plan section 16
 //   --wrong-start-echo        an answer whose `start` is not the one that was sent
+//   --named-start             a creds-mcp 0.14.0: tools/list declares the properties of `start` (name, sessionId and resumeIfSaved included), the call takes them and the answer echoes them
 //   --reused                  a session call answers `reused: true` (a tab for the same entry and session was already open)
 //   --window-pid=<n>          the `window.pid` of the answer of a session call (default 4242); --window-remote=<text> its `remote` (default wsl)
 //   --create-id=<id>          creds_create answers {id: <id>} (the id of the entry it made)
@@ -63,7 +64,12 @@ const TOOLS = options.tools === undefined
 // The arguments of creds_open_terminal as tools/list names them (contract/mcp-tools-v1.json): `entry`, and — from the session road on — `session` and `sessionMode`.
 const schemaOf = (name) => (name !== 'creds_open_terminal'
   ? { type: 'object' }
-  : { type: 'object', properties: { entry: { type: 'string' }, ...(options['old-creds'] === 'true' ? {} : { session: { type: ['string', 'null'], default: null }, sessionMode: { type: ['string', 'null'], default: null } }), ...(options['old-creds'] === 'true' || options['no-start'] === 'true' ? {} : { start: { default: null } }) }, required: ['entry'] });
+  : { type: 'object', properties: { entry: { type: 'string' }, ...(options['old-creds'] === 'true' ? {} : { session: { type: ['string', 'null'], default: null }, sessionMode: { type: ['string', 'null'], default: null } }), ...(options['old-creds'] === 'true' || options['no-start'] === 'true' ? {} : { start: startSchema() }) }, required: ['entry'] });
+
+/** The schema of `start`: creds-mcp 0.13.0 declares no properties; 0.14.0 (`--named-start`) declares them all. */
+function startSchema() {
+  return options['named-start'] === 'true' ? { type: ['object', 'null'], properties: Object.fromEntries(START_KEYS.map((key) => [key, {}])), required: ['program'], default: null } : { default: null };
+}
 
 /** The answer to tools/list: the contract's schemas, or one of the broken lists of the flags above. */
 const listAnswer = (id) => {
@@ -136,6 +142,9 @@ const OLD_WINDOW_START = "A terminal opened and attached the tmux session, but t
 const RESUME_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const FOLDER = /^\/[A-Za-z0-9 ._+@/-]{0,1023}$/u;
 
+/** The fields of `start` this fake takes: those of 0.13.0, or all of 0.14.0 with `--named-start`. */
+const START_KEYS = options['named-start'] === 'true' ? ['program', 'resume', 'folder', 'name', 'sessionId', 'resumeIfSaved'] : ['program', 'resume', 'folder'];
+
 /** The sentence that refuses `start`, or undefined: the order of creds-mcp (a session, a mode that starts, the shape, the program, the id, the folder). */
 function startRefusal(session, mode, start) {
   if (start === undefined || start === null) {
@@ -147,7 +156,7 @@ function startRefusal(session, mode, start) {
   if (mode === 'attach-only') {
     return START_ATTACH_ONLY;
   }
-  if (typeof start !== 'object' || Array.isArray(start) || !Object.keys(start).every((key) => ['program', 'resume', 'folder'].includes(key))) {
+  if (typeof start !== 'object' || Array.isArray(start) || !Object.keys(start).every((key) => START_KEYS.includes(key))) {
     return START_BAD_SHAPE;
   }
   if (start.program !== 'claude') {
@@ -161,7 +170,10 @@ function startRefusal(session, mode, start) {
 }
 
 /** The start as creds-mcp puts it on the wire and a window echoes it: the id in lower case. */
-const wireStart = (start) => ({ program: 'claude', ...(start.resume === undefined ? {} : { resume: start.resume.toLowerCase() }), ...(start.folder === undefined ? {} : { folder: start.folder }) });
+const wireStart = (start) => ({
+  program: 'claude', ...(start.resume === undefined ? {} : { resume: start.resume.toLowerCase() }), ...(start.folder === undefined ? {} : { folder: start.folder }),
+  ...(start.name === undefined ? {} : { name: start.name }), ...(start.sessionId === undefined ? {} : { sessionId: start.sessionId.toLowerCase() }), ...(start.resumeIfSaved === true ? { resumeIfSaved: true } : {}),
+});
 
 /**
  * The `terminal` of an answer: creds titles a tab with the NAME of the entry it opened, though the call may name the entry by its id (coai sends the id). The fake reads the name from the list it
