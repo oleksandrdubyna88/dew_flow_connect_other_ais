@@ -315,10 +315,15 @@ jobs:
           # Through the extension's RUNNER, not a bare `node --test` (E5 S4): the runner makes ONE owned run folder, points TEMP, TMP and TMPDIR at it, and fails closed
           # before any test; every test file refuses to run outside it. c8 still covers: it sets NODE_V8_COVERAGE to an ABSOLUTE folder under its report dir, the runner
           # starts `node --test` with the inherited environment, and `node --test` hands it to every test file, so each test process writes its V8 data there.
-          ./node_modules/.bin/c8 --reporter=lcovonly --report-dir=../coverage/c8 --src=src node scripts/run-tests.mjs "out/test/"*.test.js
+          # --allowExternal because the gate page's kit (issue #1174) lives in ../shared/gate-kit, outside this folder, and the
+          # shim suite runs it from there under its own file names; without it those files arrive at the gate as 0 % covered.
+          ./node_modules/.bin/c8 --allowExternal --reporter=lcovonly --report-dir=../coverage/c8 --src=src node scripts/run-tests.mjs "out/test/"*.test.js
           # c8 writes them relative to THIS folder, with the platform's separators; Sonar wants them
-          # relative to the repository root.
-          sed -e 's|^SF:|SF:src_vs_code/|' -e 's|\\|/|g' ../coverage/c8/lcov.info > ../coverage/extension.lcov
+          # relative to the repository root. Of the files outside this folder only the gate kit is kept: anything else a
+          # test happened to run from outside (a script, a temporary file) is not this report's to measure.
+          sed -e 's|^SF:|SF:src_vs_code/|' -e 's|\\|/|g' -e 's|^SF:src_vs_code/\.\./|SF:|' ../coverage/c8/lcov.info \
+            | awk '/^TN:/ { tn = $0; next } /^SF:/ { keep = ($0 ~ /^SF:(src_vs_code|shared\/gate-kit)\//); if (keep && tn != "") print tn; tn = "" } keep' \
+            > ../coverage/extension.lcov
       - name: End
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

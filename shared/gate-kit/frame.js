@@ -13,7 +13,7 @@
   // know its origin (a saved copy is a file: page). The messages carry only a size and a screen name.
   function post(message) {
     if (window.parent !== window) {
-      window.parent.postMessage(message, '*');
+      window.parent.postMessage(message, '*'); // NOSONAR: the frame cannot know its parent's origin (see above)
     }
   }
 

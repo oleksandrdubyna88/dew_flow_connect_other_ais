@@ -76,7 +76,7 @@
   // message is posted to that pane's own window object, so nobody else receives it.
   function post(pane, message) {
     if (pane.frame.contentWindow) {
-      pane.frame.contentWindow.postMessage(message, '*');
+      pane.frame.contentWindow.postMessage(message, '*'); // NOSONAR: an opaque-origin frame has no origin to name (see above)
     }
   }
 

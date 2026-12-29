@@ -1,0 +1,196 @@
+import '../../scripts/inRunFolder.cjs';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { builtPage, GateWorld } from './gateKitWorld';
+import { DomElement } from './pageDom';
+
+/*
+ * The gate page's own controls, RUN (issue #1174, plan test 2, its second half). The page allows scripts only by hash, and
+ * the .NET half proves the hashes; this half proves that what those hashes let run does its job on the page the builder
+ * really writes: the tabs and the Show switch put the right view in the right pane, "Show change marks" reaches every
+ * frame, a data-toggle and a data-goto inside a frame work, zoom moves every pane together, and the hover text appears.
+ * A miss is a page that opens and does nothing — the person cannot compare what they are asked to choose between.
+ */
+
+const caption = (pane: DomElement): string => pane.querySelector('.coai-cap')!.textContent;
+
+const visiblePanes = (world: GateWorld): DomElement[] => world.doc.querySelectorAll('.coai-pane').filter((pane) => !pane.hidden);
+
+const screenOf = (world: GateWorld, index: number): string =>
+  world.frame(index).doc!.querySelectorAll('.coai-screen').filter((screen) => !screen.hidden).map((screen) => screen.getAttribute('data-screen')).join(',');
+
+test('design page (layout A): the tabs, the screens, the change marks, a data-toggle and a data-goto do what they say', () => {
+  const world = new GateWorld(builtPage('gate-design.html'), 'design.js');
+  const [first, second] = world.doc.querySelectorAll('.coai-pane');
+
+  // It opens on variant 1, alone, with its two screens as buttons above it.
+  assert.equal(caption(first!), 'Variant 1 · Variant v1');
+  assert.equal(second!.hidden, true);
+  assert.equal(world.one('[data-tab="v1"]').getAttribute('aria-selected'), 'true');
+  assert.equal(screenOf(world, 0), 'Main');
+  const buttons = first!.querySelectorAll('.coai-screens button');
+  assert.deepEqual(buttons.map((button) => button.textContent), ['Main', 'Details']);
+
+  // A screen button switches the frame, and the frame says so back.
+  world.click(buttons[1]!);
+  assert.equal(screenOf(world, 0), 'Details');
+  assert.equal(first!.querySelector('.coai-screens button.on')!.textContent, 'Details');
+
+  // A data-goto inside the frame switches the screen too.
+  world.click(world.one('[data-tab="v2"]'));
+  assert.equal(caption(first!), 'Variant 2 · Variant v2');
+  const goto = world.frame(0).doc!.querySelector('[data-goto="Details"]')!;
+  world.inFrame(0, goto, 'click');
+  assert.equal(screenOf(world, 0), 'Details');
+
+  // A data-toggle shows what it names, and hides it again.
+  world.click(world.one('[data-tab="v1"]'));
+  const toggle = world.frame(0).doc!.querySelector('[data-toggle]')!;
+  const target = world.frame(0).doc!.getElementById(toggle.getAttribute('data-toggle')!)!;
+  assert.equal(target.hidden, true);
+  world.inFrame(0, toggle, 'click');
+  assert.equal(target.hidden, false);
+  world.inFrame(0, toggle, 'click');
+  assert.equal(target.hidden, true);
+
+  // "Show change marks" reaches the frame: off, then on.
+  const marks = world.one('#coai-marks');
+  const marked = (): boolean => world.frame(0).doc!.body!.classList.contains('coai-marks');
+  assert.equal(marked(), true);
+  marks.checked = false;
+  world.at(marks, 'change');
+  assert.equal(marked(), false);
+  marks.checked = true;
+  world.at(marks, 'change');
+  assert.equal(marked(), true);
+
+  // Today has no variant card; Compare shows two panes side by side, each with its own picker.
+  world.click(world.one('[data-tab="today"]'));
+  assert.equal(caption(first!), 'Today');
+  assert.equal(world.doc.querySelectorAll('[data-card]').filter((card) => card.hidden).length, 0);
+  world.click(world.one('[data-tab="compare"]'));
+  assert.deepEqual(visiblePanes(world).map(caption), ['Today', 'Variant 1 · Variant v1'], 'Compare opens on Today beside the first variant');
+  assert.equal(world.doc.body!.classList.contains('coai-comparing'), true);
+  const right = second!.querySelector('.coai-pick')!;
+  right.value = 'v2';
+  world.at(right, 'change');
+  assert.deepEqual(visiblePanes(world).map(caption), ['Today', 'Variant 2 · Variant v2']);
+  assert.equal(marked(), true, 'a frame loaded again gets the change marks as the switch stands');
+});
+
+test('the zoom of every pane moves together, by button, key and wheel, and a drag moves the view', () => {
+  const world = new GateWorld(builtPage('gate-design.html'), 'design.js');
+  world.click(world.one('[data-tab="compare"]'));
+  const value = world.one('#coai-zoom-value');
+  const scales = (): string[] => world.frames.map((frame) => frame.iframe.style['transform'] ?? '');
+
+  world.click(world.one('[data-zoom="in"]'));
+  assert.equal(value.textContent, '115%');
+  assert.deepEqual(scales(), ['scale(1.15)', 'scale(1.15)']);
+  world.click(world.one('[data-zoom="out"]'));
+  assert.equal(value.textContent, '100%');
+  world.at(world.doc.body!, 'keydown', { key: '+' });
+  assert.equal(value.textContent, '115%');
+  world.at(world.doc.body!, 'keydown', { key: '-' });
+  world.at(world.doc.body!, 'keydown', { key: '0' });
+  assert.equal(value.textContent, '100%');
+  world.at(world.one('#coai-marks'), 'keydown', { key: '+' });
+  assert.equal(value.textContent, '100%', 'a key typed into a control is not a zoom');
+  world.click(world.one('[data-zoom="reset"]'));
+
+  // Fit: the smallest scale at which every shown pane fits its viewport.
+  const viewports = world.doc.querySelectorAll('.coai-viewport');
+  for (const viewport of viewports) { Object.assign(viewport, { clientWidth: 484, clientHeight: 2000 }); }
+  world.click(world.one('[data-zoom="fit"]'));
+  assert.equal(value.textContent, `${Math.round((480 / Number(world.doc.querySelector('.coai-pane')!.getAttribute('data-width'))) * 100)}%`);
+  world.click(world.one('[data-zoom="reset"]'));
+
+  // The wheel zooms only in "Move and zoom" mode, or with Ctrl.
+  const [left, rightViewport] = viewports;
+  world.at(left!, 'wheel', { deltaY: -1, clientX: 0, clientY: 0 });
+  assert.equal(value.textContent, '100%');
+  world.at(left!, 'wheel', { deltaY: -1, clientX: 0, clientY: 0, ctrlKey: true });
+  assert.equal(value.textContent, '110%');
+  world.click(world.one('[data-mode="move"]'));
+  assert.equal(world.doc.body!.classList.contains('coai-moving'), true);
+  world.at(left!, 'wheel', { deltaY: 1, clientX: 0, clientY: 0 });
+  assert.equal(value.textContent, '100%');
+
+  // A drag on the shield moves the view, and the other pane follows it.
+  const shield = world.doc.querySelector('.coai-shield')!;
+  world.at(shield, 'pointerdown', { clientX: 100, clientY: 100, pointerId: 7 });
+  world.at(shield, 'pointermove', { clientX: 80, clientY: 90 });
+  world.at(shield, 'pointerup', {});
+  assert.deepEqual([left!.scrollLeft, left!.scrollTop], [20, 10]);
+  world.at(left!, 'scroll');
+  assert.deepEqual([rightViewport!.scrollLeft, rightViewport!.scrollTop], [20, 10]);
+  world.at(shield, 'pointermove', { clientX: 0, clientY: 0 });
+  assert.equal(left!.scrollLeft, 20, 'after the button is up, a move is no drag');
+});
+
+test('a frame grows its pane by its size, and the page heeds only its own frames and the window around it', () => {
+  const world = new GateWorld(builtPage('gate-design.html'), 'design.js');
+  const frame = world.frame(0);
+  Object.assign(frame.doc!.body!, { scrollWidth: 2000, scrollHeight: 1500 });
+  frame.win!.fire('load');
+  world.settle();
+  assert.equal(frame.iframe.style['width'], '2000px');
+  assert.equal(frame.iframe.style['height'], '1500px');
+
+  world.fromStranger({ coai: 'size', w: 10, h: 10 });
+  world.fromStranger('size');
+  assert.equal(frame.iframe.style['width'], '2000px', 'a stranger cannot resize a pane');
+  world.fromHost({ coai: 'embedded' });
+  assert.equal(world.doc.body!.classList.contains('coai-embedded'), false, 'a page with no window around it takes no "embedded"');
+
+  // A saved copy opened on its own offers full screen, both ways.
+  const full = world.one('#coai-full');
+  assert.equal(full.hidden, false);
+  world.click(full);
+  Object.assign(world.doc, { fullscreenElement: world.doc.documentElement });
+  world.click(full);
+  assert.deepEqual(world.fullscreen, ['enter', 'exit']);
+});
+
+test('in the VS Code panel the page takes "embedded" from the window around it, and offers no full screen of its own', () => {
+  const world = new GateWorld(builtPage('gate-design.html'), 'design.js', true);
+  world.fromHost({ coai: 'embedded' });
+  assert.equal(world.doc.body!.classList.contains('coai-embedded'), true);
+  assert.equal(world.one('#coai-full').hidden, true);
+});
+
+test('architecture page (layout B): the Show switch and the variant cards put the right views side by side; blocks explain themselves', () => {
+  const world = new GateWorld(builtPage('gate-architecture.html'), 'architecture.js');
+  const switches = world.doc.querySelectorAll('[data-show]');
+
+  // It opens comparing Today with every variant.
+  assert.deepEqual(visiblePanes(world).map(caption), ['Today', 'Variant 1 · Variant v1', 'Variant 2 · Variant v2']);
+  assert.equal(switches[0]!.classList.contains('on'), true);
+
+  // A card shows Today beside that variant, and marks the card.
+  const card = world.one('[data-card="v2"]');
+  world.click(card);
+  assert.deepEqual(visiblePanes(world).map(caption), ['Today', 'Variant 2 · Variant v2']);
+  assert.equal(card.classList.contains('on'), true);
+  assert.equal(world.one('[data-card="v1"]').classList.contains('on'), false);
+
+  world.click(switches[0]!);
+  assert.deepEqual(visiblePanes(world).map(caption), ['Today', 'Variant 1 · Variant v1', 'Variant 2 · Variant v2']);
+
+  // Hover text: a block's name in bold and what it is; it goes when the pointer leaves.
+  const doc = world.frame(1).doc!;
+  const tip = doc.getElementById('coai-tip')!;
+  const block = doc.querySelector('[data-block="gates"]')!;
+  world.inFrame(1, block, 'mousemove', { clientX: 10, clientY: 10 });
+  assert.equal(tip.hidden, false);
+  assert.equal(tip.querySelector('b')!.textContent, 'gates');
+  assert.match(tip.textContent, /keeps the gate files/);
+  world.inFrame(1, doc.body!, 'mousemove', { clientX: 10, clientY: 10 });
+  assert.equal(tip.hidden, true);
+  world.inFrame(1, block, 'focusin');
+  assert.equal(tip.hidden, false);
+  world.inFrame(1, block, 'focusout');
+  assert.equal(tip.hidden, true);
+  assert.equal(block.getAttribute('tabindex'), '0', 'a block can be reached with Tab');
+});
