@@ -1,0 +1,103 @@
+name: daily full run
+
+# ONCE A DAY, EVERY SUITE, WHEN A MERGED CHANGE WAITS FOR A RELEASE (owner 2026-12-29, #1185): "if fewer than five pull
+# requests have piled up but more than none wait, run the full check once a day".
+#
+# Pull requests run no test suites (#1178) and releases are cut in batches of about five, so between two releases no suite
+# looks at main. This run does, once a day: `waiting` counts the commits under each release line's package since its tag
+# (.github/scripts/release-waiting.mjs); nothing waits — the run ends green and near-empty; something waits — `suites` calls
+# ci.yml, which runs FULL when called (every suite, macOS, Windows, the real editor, the cold starts) and publishes nothing.
+# A red run opens one issue "Daily full run failed", and the next daily run that passes FULL closes it (`notice`).
+on:
+  schedule:
+    # 02:17 UTC: night in Europe, off the hour when GitHub's scheduler is busiest.
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+    inputs:
+      full_run:
+        description: 'when-waiting: run every suite if a change waits for a release; never: only say what waits'
+        type: choice
+        options: [when-waiting, never]
+        default: when-waiting
+
+# One run at a time and none cancelled. The input is in the group, so a dry run never queues against a real run nor
+# replaces one that is pending (GitHub keeps one pending run per group).
+concurrency:
+  group: daily-full-${{ github.ref }}-${{ inputs.full_run || 'when-waiting' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  waiting:
+    name: waiting for a release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      waiting: ${{ steps.count.outputs.waiting }}
+    steps:
+      # Every commit and every tag: the count is `<tag>..HEAD` per package.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - id: count
+        name: Count the commits each release line has not released
+        run: node .github/scripts/release-waiting.mjs
+
+  # The same call release.yml's `suites` makes at a tag: ci.yml whole, FULL (its `full` input defaults to true).
+  suites:
+    name: suites
+    needs: [waiting]
+    if: needs.waiting.outputs.waiting == 'true' && inputs.full_run != 'never'
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      packages: read
+
+  # Only on the default branch: a dispatch on a feature branch never touches the issue. Not on a cancelled run, which
+  # proves nothing either way.
+  notice:
+    name: notice · the failure issue
+    needs: [waiting, suites]
+    if: ${{ !cancelled() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          WAITING_RESULT: ${{ needs.waiting.result }}
+          SUITES_RESULT: ${{ needs.suites.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # red: the count could not be read, or the suites failed or were cancelled (ci.yml's own verdict counts a
+          # cancelled job red too). green: the suites passed. none: the suites were skipped — nothing waits, or a dry run.
+          if [ "$WAITING_RESULT" != success ]; then
+            OUTCOME=red FAILED="the count of waiting changes (job: waiting for a release)"
+          elif [ "$SUITES_RESULT" = success ]; then
+            OUTCOME=green FAILED=
+          elif [ "$SUITES_RESULT" = skipped ]; then
+            OUTCOME=none FAILED=
+          else
+            OUTCOME=red FAILED="the full suites (job: suites, $SUITES_RESULT)"
+          fi
+          export OUTCOME FAILED
+          .github/scripts/daily-full-notice.sh
