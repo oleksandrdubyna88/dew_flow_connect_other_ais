@@ -50,8 +50,8 @@ export interface HostChoice {
 /** Where ssh goes for a host entry. */
 export interface HostAddress {
   readonly destination: string;
-  /** `22` when the entry has none. */
-  readonly port: string;
+  /** 22 when the entry has none. */
+  readonly port: number;
 }
 
 /** A saved session with what a terminal's title is matched by. */
@@ -79,8 +79,16 @@ const hostOf = (one: unknown): HostChoice | undefined => (isObject(one) && one.k
 /** The user of a host entry as a field that is there only when it is a nonempty text. */
 const userOf = (one: Record<string, unknown>): { readonly user?: string } => (typeof one.user === 'string' && one.user !== '' ? { user: one.user } : {});
 
-const addressOf = (entry: Record<string, unknown>): HostAddress | undefined =>
-  (typeof entry.host === 'string' && entry.host !== '' ? { destination: [...Object.values(userOf(entry)), entry.host].join('@'), port: String(entry.port ?? 22) } : undefined);
+/** The address of an entry; none without a host, or with a port that is not one. */
+function addressOf(entry: Record<string, unknown>): HostAddress | undefined {
+  const port = Number(entry.port ?? 22);
+
+  return isText(entry.host) && isPort(port) ? { destination: [...Object.values(userOf(entry)), entry.host].join('@'), port } : undefined;
+}
+
+const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
+
+const isPort = (port: number): boolean => Number.isInteger(port) && port > 0 && port < 65_536;
 
 const named = (one: Record<string, unknown>): HostChoice | undefined => (typeof one.id === 'string' && typeof one.name === 'string' ? { id: one.id, name: one.name, folder: typeof one.folder === 'string' ? one.folder : '', ...userOf(one) } : undefined);
 

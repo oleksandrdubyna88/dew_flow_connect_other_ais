@@ -58,6 +58,7 @@ export const CREDS_UNREAD = 'creds could not be read, so coai cannot check which
 export const CREDS_TOO_OLD = 'The installed creds cannot take an image for a server yet, so nothing was read or sent. A newer CredsForDevs is needed for this.';
 export const NOT_STORED = 'The image was not stored on the machine of this session, so nothing was pasted.';
 export const BAD_ANSWER = 'The answer about the stored image does not fit what was sent, so nothing was pasted.';
+export const TERMINAL_CHANGED = 'Another terminal became active before the clipboard was read, so nothing was sent. Press the button again in the terminal of the session.';
 export const TERMINAL_GONE = 'The terminal was closed while the image was sent, so nothing was pasted.';
 
 /** The session of the terminal and the road to it. */
@@ -66,7 +67,7 @@ interface Matched {
   readonly hostEntryId: string;
   readonly session: string;
   /** Where a creds session runs: creds must write there and its answer must name it. A local session has none. */
-  readonly address?: { readonly destination: string; readonly port: number } | undefined;
+  readonly address?: HostAddress | undefined;
 }
 
 const PROGRAM = /(?:^|[\\/])ssh(?:\.exe)?$/iu;
@@ -78,9 +79,10 @@ function opensSession(command: unknown, session: string): boolean {
   return [`tmux attach-session -t '=${session}'`, start].includes(String(command)) || [` -c '/`, ' -- '].some((next) => String(command).startsWith(`${start}${next}`));
 }
 
-/** The words creds puts before the destination: the flags alone, and the flags with a value. An option can send ssh elsewhere (`-o HostName=`, `-F`, `-l`, `-p2222`), so any other word is refused. */
+/** The words creds puts before the destination: the flags alone, and the flags with a value. An option can send ssh elsewhere (`-o HostName=`, `-F`, `-l`, `-p2222`), so any other word is refused; so is a jump host (`-J`): creds does not list it, and the same
+ * address behind another jump host is another server. */
 const ALONE: ReadonlySet<unknown> = new Set(['-t', '-A']);
-const WITH_VALUE: ReadonlySet<unknown> = new Set(['-i', '-p', '-J', '-L', '-R', '-o']);
+const WITH_VALUE: ReadonlySet<unknown> = new Set(['-i', '-p', '-L', '-R', '-o']);
 const PLAIN_OPTION = /^(?:StrictHostKeyChecking|UserKnownHostsFile|BatchMode|NumberOfPasswordPrompts|ConnectTimeout|ServerAliveInterval|ServerAliveCountMax)=/u;
 
 /** How many words the option at the start of `words` takes; 0 for one that is not creds'. */
@@ -99,7 +101,7 @@ const portsOf = (words: readonly unknown[]): readonly unknown[] => words.flatMap
 const isPair = (flag: unknown, value: unknown): boolean => WITH_VALUE.has(flag) && typeof value === 'string' && (flag !== '-o' || PLAIN_OPTION.test(value));
 
 /** Whether the port words are the entry's: none for the default port, else exactly one with it. */
-const fitsPort = (ports: readonly unknown[], port: string): boolean => ports.join() === (port === '22' ? '' : port);
+const fitsPort = (ports: readonly unknown[], port: number): boolean => ports.join() === (port === 22 ? '' : String(port));
 
 /** Whether `run` is creds' own ssh to `address` with tmux on `session`: `ssh … [-p port] … -- user@host '<tmux command>'`. */
 export function startedSsh(run: PasteTerminal['creationOptions'], address: HostAddress, session: string): boolean {
@@ -150,7 +152,7 @@ function checkedSsh(terminal: PasteTerminal, creds: CredsSide): Matched | undefi
 
 /** The session with the address of its host entry, when the terminal's own ssh goes there. */
 const sshMatch = (terminal: PasteTerminal, found: Matched, address: HostAddress | undefined): Matched | undefined =>
-  (address !== undefined && startedSsh(terminal.creationOptions, address, found.session) ? { ...found, address: { destination: address.destination, port: Number(address.port) } } : undefined);
+  (address !== undefined && startedSsh(terminal.creationOptions, address, found.session) ? { ...found, address } : undefined);
 
 /** Why an image cannot go through this creds; nothing when it can. */
 const TAKES: Readonly<Record<'yes' | 'no' | 'unknown', string | undefined>> = { yes: undefined, no: CREDS_TOO_OLD, unknown: CREDS_UNREAD };
@@ -186,8 +188,14 @@ async function store(matched: Matched, image: SessionImage): Promise<{ readonly 
   return path === undefined ? BAD_ANSWER : { path };
 }
 
-/** Reads the clipboard and stores its image, unless the terminal was closed meanwhile: nothing is left behind for a terminal that is gone. */
+/**
+ * Reads the clipboard and stores its image. Not when the person went to another terminal while creds was read (what they copied since is for that one), and not for a terminal that was closed meanwhile
+ * (nothing is left behind for it).
+ */
 async function storeClipboard(terminal: PasteTerminal, matched: Matched, deps: PasteDeps): Promise<{ readonly path: string } | string> {
+  if (deps.active() !== terminal) {
+    return TERMINAL_CHANGED;
+  }
   const clipboard = await deps.clipboard();
   if (clipboard.kind === 'none') {
     return clipboard.sentence;
@@ -206,7 +214,9 @@ async function deliver(terminal: PasteTerminal, matched: Matched, deps: PasteDep
     return TERMINAL_GONE;
   }
   terminal.sendText(asPaste(stored.path), false);
-  terminal.show();
+  if (deps.active() === terminal) {
+    terminal.show(); // the focus goes back from the title bar; never away from a terminal the person went to meanwhile
+  }
 
   return undefined;
 }

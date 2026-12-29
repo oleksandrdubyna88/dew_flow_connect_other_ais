@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { imageOf, NOT_AN_IMAGE, type ClipboardAnswer } from '../clipboardImage';
 import type { CredsArgs } from '../credsMcpClient';
 import { storedPath, storeScript } from '../imageStore';
-import { BAD_ANSWER, CREDS_TOO_OLD, CREDS_UNREAD, NOT_A_SESSION, NOT_MATCHED, pasteImageInto, TERMINAL_GONE, type PasteDeps, type PasteTerminal } from '../pasteImage';
+import { BAD_ANSWER, CREDS_TOO_OLD, CREDS_UNREAD, NOT_A_SESSION, NOT_MATCHED, pasteImageInto, TERMINAL_CHANGED, TERMINAL_GONE, type PasteDeps, type PasteTerminal } from '../pasteImage';
 import { localIdOf } from '../sessionLocalId';
 import type { LocalHere } from '../sessionsLocal';
 
@@ -63,7 +63,7 @@ async function press(given: Press = {}): Promise<{ readonly said: string | undef
       read: () => Promise.resolve(true),
       sessions: () => [{ terminal: 'prod [work]', folder: '', hostEntryId: 'e1', session: 'work' }],
       hosts: () => [{ id: 'e1', name: 'prod', folder: '' }],
-      addressOf: () => ({ destination: 'dev@prod.example', port: '22' }),
+      addressOf: () => ({ destination: 'dev@prod.example', port: 22 }),
       takesImages: () => Promise.resolve('yes'),
       port: port({ destination: 'dev@prod.example', port: 22 }),
       ...given.creds,
@@ -91,6 +91,7 @@ test('a terminal that is not surely the saved session: the clipboard is not read
     ['an old tab of an entry that was moved to another server', { run: { shellPath: ssh, shellArgs: sshWords('dev@old.example', ATTACH) } }, NOT_MATCHED],
     ['a tab on another port of the host', { run: { shellPath: ssh, shellArgs: sshWords('dev@prod.example', ATTACH, ['-p', '2222']) } }, NOT_MATCHED],
     ['a tab that an option sends to another host', { run: { shellPath: ssh, shellArgs: ['-o', 'HostName=old.example', ...sshWords('dev@prod.example', ATTACH)] } }, NOT_MATCHED],
+    ['a tab behind a jump host, which creds does not list', { run: { shellPath: ssh, shellArgs: ['-J', 'bastion', ...sshWords('dev@prod.example', ATTACH)] } }, NOT_MATCHED],
     ['a tab of a session whose name only starts the same', { run: { shellPath: ssh, shellArgs: sshWords('dev@prod.example', 'tmux new-session -A -s work-2') } }, NOT_MATCHED],
     ['a plain shell renamed to the title', { run: { shellPath: 'pwsh.exe', shellArgs: [] } }, NOT_MATCHED],
     ['two entries that share the title', { creds: { hosts: () => [{ id: 'e1', name: 'prod', folder: '' }, { id: 'e2', name: 'prod', folder: '' }] } }, NOT_MATCHED],
@@ -135,6 +136,13 @@ test('nothing is pasted for an answer about another server or image, a path that
     const done = await press(given);
     assert.deepEqual([done.said, done.typed], [sentence, []], name);
   }
+});
+
+test('the person went to another terminal while creds was read: what they copied since is not read for the first one (#1187)', async () => {
+  let looks = 0;
+  const first = { name: 'Creds SSH: prod [work]', creationOptions: { shellPath: 'ssh', shellArgs: sshWords('dev@prod.example', ATTACH) }, sendText: () => assert.fail('something was typed'), show: () => undefined };
+  const done = await press({ deps: { active: () => { looks += 1; return looks === 1 ? first : { ...first, name: 'other' }; } } });
+  assert.deepEqual([done.said, done.read, done.stored], [TERMINAL_CHANGED, 0, []]);
 });
 
 test('a terminal closed while the clipboard was read: the image is not stored (#1187)', async () => {

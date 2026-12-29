@@ -52,10 +52,13 @@ function Encoded([System.Drawing.Image]$image, [bool]$jpeg) {
   $flat.Dispose()
   return ,$out.ToArray()
 }
-function Fit([byte[]]$b) {
+function Fit([byte[]]$b, $image) {
   if (-not (IsImage $b)) { Say 'not-an-image'; return }
   if ($b.Length -gt $max) {
-    try { $b = Encoded ([System.Drawing.Image]::FromStream((New-Object System.IO.MemoryStream (,$b)))) $true } catch { Say 'large'; return }
+    try {
+      if ($null -eq $image) { $image = [System.Drawing.Image]::FromStream((New-Object System.IO.MemoryStream (,$b))) }
+      $b = Encoded $image $true
+    } catch { Say 'large'; return }
   }
   if ($b.Length -gt $max) { Say 'large'; return }
   Say ('ok ' + [Convert]::ToBase64String($b))
@@ -81,7 +84,7 @@ function Answer($data) {
     return
   }
   $bitmap = $data.GetData([System.Windows.Forms.DataFormats]::Bitmap)
-  if ($bitmap -is [System.Drawing.Image]) { Fit (Encoded $bitmap $false); return }
+  if ($bitmap -is [System.Drawing.Image]) { Fit (Encoded $bitmap $false) $bitmap; return }
   Say 'none'
 }
 `;
@@ -105,7 +108,7 @@ const none = (sentence: string): ClipboardAnswer => ({ kind: 'none', sentence })
 
 export const NO_IMAGE = 'The clipboard holds no image. Take a screenshot or copy one picture, then press the button again.';
 export const NOT_AN_IMAGE = 'What was copied is not a PNG, JPEG, GIF or WebP image, so nothing was sent.';
-export const TOO_LARGE = 'The image is larger than 3 MB, also as a JPEG, so nothing was sent. Copy a smaller part of it.';
+export const TOO_LARGE = 'The image is over 3 MB and could not be made smaller, so nothing was sent. Copy a smaller part of it, or save it as a smaller JPEG first.';
 export const ONE_FILE = 'More than one file was copied. Copy one picture, then press the button again.';
 export const UNREADABLE = 'The clipboard could not be read, so nothing was sent. Copy the image again and press the button again.';
 export const NOT_SUPPORTED = 'coai can read an image from the clipboard only in a window on Windows, or in a WSL window of that computer. Nothing was sent.';
