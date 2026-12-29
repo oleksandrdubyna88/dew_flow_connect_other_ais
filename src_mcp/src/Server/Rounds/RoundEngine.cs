@@ -380,6 +380,8 @@ internal sealed class RoundEngine(
                     // And what the round did not look at: a `proceed` must not cover an uncommitted
                     // tail nobody read. Empty for every round that has none.
                     + roundWork.Unreviewed
+                    // And what it said about its shared conventions: a row sent fewer shared files, a changed revision, none available.
+                    + roundWork.ConventionsNote
                     // And what a launch control WARNED about a reviewer it let run — a CLI version nobody measured (the
                     // owner's decision of 2026-10-13: warn, not refuse). Empty for every round that has none.
                     + RoundWarnings.Clause(results),
@@ -388,6 +390,7 @@ internal sealed class RoundEngine(
             var record = live.Finish(answer.Verdict, gate.GatingCount, summary.Sentence, results) with
             {
                 Sha = Stages.Of(stage.Stage).RecordsSha ? sha : string.Empty,
+                ConventionsRevision = roundWork.ConventionsRevision,
                 Size = roundWork.Size,
                 Gitlinks = roundWork.Gitlinks,
                 // What the round machine decided on its own and why — empty for a plain proceed or revise.

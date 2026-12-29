@@ -5,13 +5,13 @@ using FluentAssertions;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// A real main checkout with a real submodule at <c>.agents/conventions</c> (named <c>shared</c>, as this repository's own is, with a name that is not its path), for the suites of the submodule mount of a coder job (epoch 3 E2 s6, the recorded change).
+/// A real main checkout with a real submodule at <c>libs/shared</c> (named <c>shared</c>, a name that is not its path), for the suites of the submodule mount of a coder job (epoch 3 E2 s6, the recorded change).
 /// The base commit pins the submodule's FIRST commit; afterwards the submodule's own repository moves on and the main checkout's working copy of it is checked out at the SECOND — so "what the main checkout shows" and "what the base pins" differ, and a mount
 /// that takes the wrong one is seen. Everything is a temp folder; the submodule's URL is a local path and nothing here uses a network.
 /// </summary>
 internal sealed class CoderSubmoduleWorld : IAsyncDisposable
 {
-    internal const string MountPath = ".agents/conventions";
+    internal const string MountPath = "libs/shared";
 
     internal const string PinnedText = "rule one\n";
 

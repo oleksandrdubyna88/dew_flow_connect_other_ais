@@ -38,25 +38,21 @@ public sealed class RuleFilesTests : IDisposable
     private static string Filler(string marker, int bytes) => marker + new string('x', bytes);
 
     [Fact]
-    public void NeutralRulesIncludeProjectAndLocalPolicy_BeforeSharedBodies_WithoutMountHousekeeping()
+    public void OwnRulesComeBeforeAMountedRulesSubmodule_WithoutTheMountsHousekeeping()
     {
-        Write(".gitmodules", "[submodule \"conventions\"]\n path = .agents/conventions\n url = https://example.invalid/rules\n");
+        Write(".gitmodules", "[submodule \"shared\"]\n path = .claude/rules/shared\n url = https://example.invalid/rules\n");
         Write(".agents/PROJECT.md", "Project obligations");
         Write(".agents/rules/nested/local.md", "Local obligations");
-        Write(".agents/conventions/common/security.md", "Shared security");
-        Write(".agents/conventions/csharp/doctrine.md", "C# constraints");
-        Write(".agents/conventions/typescript/doctrine.md", "TypeScript constraints");
-        Write(".agents/conventions/rust/doctrine.md", "Rust constraints");
-        Write(".agents/conventions/research/audit.md", "Historical audit");
-        Write(".agents/conventions/.agents/PROJECT.md", "Conventions source obligations");
-        Write(".agents/conventions/ENTRY.md", "Source loading procedure");
+        Write(".claude/rules/shared/common/security.md", "Shared security");
+        Write(".claude/rules/shared/csharp/doctrine.md", "C# constraints");
+        Write(".claude/rules/shared/todo/plan.md", "An open plan of the rules repository");
+        Write(".claude/rules/shared/README.md", "About the rules repository");
 
         var bundle = RuleFiles.Collect(_repo, RuleOrder.Walk);
 
         bundle.Files.Select(file => file.Path).Should().BeEquivalentTo([
             ".agents/PROJECT.md", ".agents/rules/nested/local.md",
-            ".agents/conventions/common/security.md", ".agents/conventions/csharp/doctrine.md",
-            ".agents/conventions/typescript/doctrine.md", ".agents/conventions/rust/doctrine.md",
+            ".claude/rules/shared/common/security.md", ".claude/rules/shared/csharp/doctrine.md",
         ]);
         bundle.Files.Take(2).Select(file => file.Path).Should().Equal([
             ".agents/PROJECT.md", ".agents/rules/nested/local.md",
@@ -65,14 +61,13 @@ public sealed class RuleFilesTests : IDisposable
     }
 
     [Fact]
-    public void ADeclaredNeutralMountWithoutRuleBodies_IsReportedAsMissing()
+    public void ADeclaredRulesMountThatIsNotPopulated_IsReportedAsMissing()
     {
-        Write(".gitmodules", "[submodule \"conventions\"]\n path = .agents/conventions\n url = https://example.invalid/rules\n");
-        Write(".agents/conventions/.git", "gitdir: unpopulated\n");
+        Write(".gitmodules", "[submodule \"shared\"]\n path = .claude/rules/shared\n url = https://example.invalid/rules\n");
 
         var bundle = RuleFiles.Collect(_repo);
 
-        bundle.MissingMounts.Should().Equal([".agents/conventions"]);
+        bundle.MissingMounts.Should().Equal([".claude/rules/shared"]);
         bundle.Render().Should().Contain("NOT in the tree");
     }
 

@@ -7,10 +7,10 @@ namespace CoaiMcp.Runners.Worktrees;
 /// Fills a round worktree's submodules from the PARENT checkout's own copies.
 /// </summary>
 /// <remarks>
-/// <para>git does not populate submodules in a linked worktree, and in this family a project's
-/// written rules ARE a submodule — so every conventions pass was reading an empty directory where
-/// the rules were supposed to be, and reporting compliance with a body of rules it had never seen.
-/// Measured 2026-09-04 on a consumer whose <c>.claude/rules/</c> holds nothing but the mount.</para>
+/// <para>git does not populate submodules in a linked worktree, and a repository may keep written
+/// rules (or code a change depends on) in a submodule — so a conventions pass would read an empty
+/// directory where the rules were supposed to be, and report compliance with a body of rules it had
+/// never seen. Measured 2026-09-04 on a repository whose <c>.claude/rules/</c> held nothing but a mount.</para>
 /// <para><b>From the parent, not from the remote.</b> The parent's object store already holds every
 /// commit the reviewed SHA pins, so cloning from it is offline, faster, and immune to a private
 /// submodule or an unreachable host. `git worktree add` has no `--recurse-submodules` to do this

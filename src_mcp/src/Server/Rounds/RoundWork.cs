@@ -48,6 +48,16 @@ internal sealed record RoundWork(
     public string Unreviewed { get; init; } = string.Empty;
 
     /// <summary>
+    /// What the round says about its shared conventions on the reviewer line — a row that had to be sent fewer shared
+    /// files to fit its cap, the revision changing since an earlier round, or why there were none. Empty when there is
+    /// nothing to say.
+    /// </summary>
+    public string ConventionsNote { get; init; } = string.Empty;
+
+    /// <summary>The shared conventions revision this round handed out, for its record; empty when it handed none.</summary>
+    public string ConventionsRevision { get; init; } = string.Empty;
+
+    /// <summary>
     /// The round's own scratch folder — its sanitised snapshot and its Vibe homes (<see cref="RoundScratch"/>) — which the
     /// engine disposes when the round ends, however it ends. <see cref="RoundScratch.None"/> for a round that has none.
     /// </summary>

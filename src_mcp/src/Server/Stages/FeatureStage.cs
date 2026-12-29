@@ -226,9 +226,10 @@ internal sealed class FeatureStage(
                 call.Plan.Text, session.State.SessionId),
             launcher, ct);
         var rules = RuleFiles.Collect(repoPath, RuleOrder.ForBranch(session.State.Branch));
+        var shared = await RoundConventions.ReadAsync(settings.DataDir, Environment.GetEnvironmentVariable, launcher, log, ct);
         var context = FeatureContext.Render(new FeatureContextInput(
             call.Plan.Identity, call.Plan.Text, call.Epics, call.Lessons, history,
-            RulesText.Section(rules), outline, Guid.NewGuid().ToString("N")[..8]));
+            RulesText.Section(rules, shared.Usable), outline, Guid.NewGuid().ToString("N")[..8]));
         LogPack(outline, rules, context);
 
         var round = session.State.RoundsRunThisStage + 1;
@@ -247,7 +248,9 @@ internal sealed class FeatureStage(
             stage: Stage.FeatureReview, readsCheckout: false, seed: PanelService.StableSeed(session.State.SessionId, round),
             source: source, codexTiers: tiers,
             // The round's own scratch: no checkout here, so no snapshot — the folder its Vibe homes live in (D17).
-            scratch: await roster.ScratchAsync(launcher, Stage.FeatureReview, workingDir, readsCheckout: false, ct));
+            scratch: await roster.ScratchAsync(launcher, Stage.FeatureReview, workingDir, readsCheckout: false, ct),
+            shared: shared);
+        work = RoundConventions.Stamped(work, shared, session.Rounds);
 
         // A retry asks ONLY the reviewers that failed in round 1 (D23); every other round is the work as built.
         // The RESOLVED base, as the code stage records it: what the outline was actually compared against.
