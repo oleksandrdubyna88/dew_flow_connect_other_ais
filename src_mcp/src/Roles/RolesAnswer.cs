@@ -206,7 +206,6 @@ internal static class RolesAnswer
             json.WriteEndObject();
             json.WriteNumber("maxEpicsPerEpoch", result.WorkMethod.MaxEpicsPerEpoch);
             json.WriteNumber("maxStoriesPerEpic", result.WorkMethod.MaxStoriesPerEpic);
-            json.WriteNumber("maxTasksPerStory", result.WorkMethod.MaxTasksPerStory);
             json.WriteNumber("minConsultsPerEpoch", result.WorkMethod.MinConsultsPerEpoch);
             json.WriteNumber("minConsultsPerEpic", result.WorkMethod.MinConsultsPerEpic);
             json.WriteEndObject();

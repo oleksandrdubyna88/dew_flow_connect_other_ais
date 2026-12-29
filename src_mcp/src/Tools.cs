@@ -607,8 +607,8 @@ internal static class Tools
                     `v2`) under `repoPath`, from the working tree — nothing is written. Answers ONE object, the same as `coai-mcp --validate-work`:
                     `valid`, `counts`, the `limits` it checked against (this device's work method, with `source` device|default and the
                     `settingsRevision`: a plan valid on one device can be invalid on another), `errors` [{code, path, node, message}] sorted and at
-                    most 200, `notes`, `important` (the tasks that run on the important models: security: true, kind security or complexity 10, with
-                    the reason) and `truncated`. The rules and the error codes are in shared/work-method.md. A path that is absolute, has a `..`
+                    most 200, `notes`, `important` (the stories that run on the important models: security: true, kind security or complexity 10, with
+                    the reason) and `truncated`. A story is the last level of a plan; an old `tasks/` folder is read and folded into its story, with a note. The rules and the error codes are in shared/work-method.md. A path that is absolute, has a `..`
                     segment or runs through a link, or a folder with no feature.yaml, answers {"error": "..."} instead.
                     """,
                 ReadOnly = true,
@@ -631,8 +631,8 @@ internal static class Tools
                     Send exactly one of `taskFile` (a path inside `repoPath`, written from its top level) or `brief` (text, at most 64 KiB) — except `scout` and `judge`, which answer a question: they need `brief` (the question) and may add `taskFile`, the file it is about. `model` is optional and names one model;
                     `timeoutMinutes` is 1 to 1440 (default {TIMEOUT_DEFAULTS}); `workItem` is the plan item the job is for; `baseSha` (the coder only) is the full 40-character commit the coder's worktree starts at — without it, the HEAD of `repoPath` at this call. At most `COAI_ROLE_JOBS_MAX` jobs run at once (3, and 2 on WSL): a start past the
                     cap is REFUSED with the live job ids, never queued. A role with no descriptor in this build is refused naming the roles that can be started (today: `ba`, which plans
-                    the epic named by `taskFile` (an `epic.yaml` with no stories) into stories and tasks and writes them after `validate_work`'s rules pass; `coder`, which works on ONE task —
-                    `taskFile` is its `task.yaml` — in its own git worktree made at `baseSha` and answers with the branch `coder/<jobId>`, the one commit coai made of its work, the files that
+                    the epic named by `taskFile` (an `epic.yaml` with no stories) into stories (the last level of a plan) and writes them after `validate_work`'s rules pass; `coder`, which works on ONE story —
+                    `taskFile` is its `story.yaml` — in its own git worktree made at `baseSha` and answers with the branch `coder/<jobId>`, the one commit coai made of its work, the files that
                     changed (from git) and the coder's report, as `result` of `role_status`; there is no `start_coder` tool, the coder is this case, and it is launched only on a launchable coder vendor — claude, and codex or agy only where the coder boundary table (`shared/coder-boundary-releases.json`) holds the verdict ship AND the mark launchable for them; a model of another vendor is dropped from its route with the reason, and one you name on such a vendor is refused naming the launchable vendors; `scout`, which answers the question in `brief` (about
                     the file `taskFile`, when one is given) READ-ONLY on the `scout` models, as `result` = `{status, facts[{claim, evidence[{file, line, text, verified, why}]}], files[{path, exists}], unknown[], counts, repairTurns, commit}` —
                     coai checks every evidence item against the file itself (`verified`), and a text that is blank or a path that leaves the repository is an error of the answer; `judge`, which decides or reviews
@@ -689,13 +689,13 @@ internal static class Tools
             new McpServerToolCreateOptions
             {
                 Name = "start_work",
-                Title = "Run the tasks of a plan by itself, as a detached job",
+                Title = "Run the stories of a plan by itself, as a detached job",
                 Description = """
-                    Starts a RUN of the tasks of a work plan as a DETACHED job of the role `work`, and answers at once with `{workId, state, branch, startCommit, maxParallel, timeoutMinutes, tasks[{node, state, reason}]}` — it never waits for the runner. `scopeFile` is the `epoch.yaml`,
-                    `epic.yaml`, `story.yaml` or `task.yaml` of the scope, written from the top level of `repoPath`; `maxParallel` is 1 to 3 (default: the heavy slots of this host); `timeoutMinutes` is 1 to 1440 (default 480). The run reads the order of the tasks from the YAML files AT the start commit, runs
-                    two tasks at the same time only when both say `parallel: true` and nothing makes one wait for the other, starts a coder job for each (as `start_role` with the role `coder` does), starts the code gate on each green job itself, resolves the findings itself when no main AI does (after a grace, the
-                    resolver; after three failed attempts or ten minutes the task goes on `good_enough` with a notice), and merges each task into the integration branch `work/<feature id>/<epoch id>` only after the checks of the merge candidate were green. A task that does not merge blocks only the tasks that wait for it; the
-                    run ends `partial` cleanly. The start is REFUSED, before any job is made, for a scope file that is not a node file of a plan, a plan that is not valid at the start commit, a task that is not bound to an approved plan, an integration branch that a worktree has checked out, and a run that holds the
+                    Starts a RUN of the stories of a work plan (a story is the last level) as a DETACHED job of the role `work`, and answers at once with `{workId, state, branch, startCommit, maxParallel, timeoutMinutes, tasks[{node, state, reason}]}` — it never waits for the runner. `scopeFile` is the `epoch.yaml`,
+                    `epic.yaml` or `story.yaml` of the scope, written from the top level of `repoPath`; `maxParallel` is 1 to 3 (default: the heavy slots of this host); `timeoutMinutes` is 1 to 1440 (default 480). The run reads the order of the stories from the YAML files AT the start commit, runs
+                    two stories at the same time only when both say `parallel: true` and nothing makes one wait for the other, starts a coder job for each (as `start_role` with the role `coder` does), starts the code gate on each green job itself, resolves the findings itself when no main AI does (after a grace, the
+                    resolver; after three failed attempts or ten minutes the story goes on `good_enough` with a notice), and merges each story into the integration branch `work/<feature id>/<epoch id>` only after the checks of the merge candidate were green. A story that does not merge blocks only the stories that wait for it; the
+                    run ends `partial` cleanly. The start is REFUSED, before any job is made, for a scope file that is not a node file of a plan, a plan that is not valid at the start commit, a story that is not bound to an approved plan, an integration branch that a worktree has checked out, and a run that holds the
                     same branch (from any data folder). A run that was killed and still holds its claim is recovered first. Read the run with `work_status`, stop it with `work_cancel`.
                     """,
                 ReadOnly = false,
@@ -711,9 +711,9 @@ internal static class Tools
                 Name = "work_status",
                 Title = "Where a work run stands",
                 Description = """
-                    Answers, for `workId`, the state of the run's job, the `outcome` (`running`, `done`, `partial`, `cancelled`, `timeout`, `failed` or `lost`), the integration head, the state and the reason of each task (`merged`, `failed`, `blocked`, `merge-conflict`, `candidate-red`, `findings-accepted`,
+                    Answers, for `workId`, the state of the run's job, the `outcome` (`running`, `done`, `partial`, `cancelled`, `timeout`, `failed` or `lost`), the integration head, the state and the reason of each story (listed as `tasks`; `merged`, `failed`, `blocked`, `merge-conflict`, `candidate-red`, `findings-accepted`,
                     `gate-refused`, `not-started`, `interrupted`), the PENDING resolutions (the code rounds that await their `resolve`, with their findings: resolve them with the `resolve` tool on the branch `coder/<jobId>`, or leave them to the resolver), the resolution records and the heavy slots the run holds. It reads the
-                    run's own files, so a new client gets the same answer after a restart, also for a run that is lost; for a run that is dead and still holds its claim it runs the recovery first and then shows the interrupted tasks. `maxSeconds` (0 to 50, default 0) waits up to that long for the run to END.
+                    run's own files, so a new client gets the same answer after a restart, also for a run that is lost; for a run that is dead and still holds its claim it runs the recovery first and then shows the interrupted stories. `maxSeconds` (0 to 50, default 0) waits up to that long for the run to END.
                     """,
                 ReadOnly = false,
                 Idempotent = true,

@@ -26,9 +26,10 @@ internal sealed class CoderRig : IAsyncDisposable
 {
     internal const string Story = "plan/epoch-1/e1-core/stories/s1-first";
 
-    internal const string TaskId = "t1-a";
+    internal const string TaskId = "s1-first";
 
-    internal const string TaskFile = $"{Story}/tasks/{TaskId}/task.yaml";
+    /// <summary>The unit of the coder: a story file (a story is the last level of a plan, issue #1161).</summary>
+    internal const string TaskFile = $"{Story}/story.yaml";
 
     internal static readonly string[] Dod = ["d1", "d2"];
 
@@ -122,14 +123,13 @@ internal sealed class CoderRig : IAsyncDisposable
     }
 
     /// <summary>
-    /// Lays the fixture of a coder scenario into <paramref name="repo"/> and commits it: the plan with ONE task (<see cref="TaskFile"/>), the toolchain file (<paramref name="toolchain"/>, as <see cref="CreateAsync"/> reads it) and any <paramref name="extra"/>
+    /// Lays the fixture of a coder scenario into <paramref name="repo"/> and commits it: the plan with ONE story (<see cref="TaskFile"/>), the toolchain file (<paramref name="toolchain"/>, as <see cref="CreateAsync"/> reads it) and any <paramref name="extra"/>
     /// files, with a LOCAL git identity (coai's own commit goes through the hardened door, which cannot carry one). Answers the commit the repository is on — the base of the job. One copy for the in-process rig and the real-binary scenarios.
     /// </summary>
     internal static async Task<string> LayFixtureAsync(TempGitRepo repo, string? toolchain = null, IReadOnlyDictionary<string, string>? extra = null)
     {
         BaScenario.Lay(repo.Path);
-        BaScenario.Write(repo.Path, $"{Story}/story.yaml", WorkPlanYaml.Story(new BaStory("s1-first", "A story", [], [])));
-        BaScenario.Write(repo.Path, TaskFile, WorkPlanYaml.Task(new BaTask(TaskId, "Write the thing", "code", 4, [], false, ["src/thing.cs"], [new BaDod("d1", "the thing works"), new BaDod("d2", "the thing is tested")], null)));
+        BaScenario.Write(repo.Path, TaskFile, WorkPlanYaml.Story(new BaStory(TaskId, "Write the thing", [], "code", 4, false, ["src/thing.cs"], [new BaDod("d1", "the thing works"), new BaDod("d2", "the thing is tested")])));
         if ((toolchain ?? DefaultToolchain()) is { Length: > 0 } toolchainText)
         {
             BaScenario.Write(repo.Path, ".coai/toolchain.yaml", toolchainText);

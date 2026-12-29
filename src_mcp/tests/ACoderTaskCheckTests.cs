@@ -12,8 +12,8 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Epoch 3 E2 s3 t2 — the coder's request check: <c>taskFile</c> is a file called <c>task.yaml</c> inside the repository that passes the work-plan task rules, or the start is refused with a sentence before any folder is made (d1);
-/// and the task's complexity and security go to the router: the band model then the coder list, the important list for a security or complexity-10 task, claude entries only, and a route with no claude model refused naming
+/// Epoch 3 E2 s3 t2 — the coder's request check: <c>taskFile</c> is a file called <c>story.yaml</c> inside the repository that passes the work-plan story rules (a story is the last level of a plan, issue #1161), or the start is refused with a sentence before any folder is made (d1);
+/// and the story's complexity and security go to the router: the band model then the coder list, the important list for a security or complexity-10 story, claude entries only, and a route with no claude model refused naming
 /// <c>COAI_ROLES_MODELS</c> (d2).
 /// </summary>
 /// <remarks>
@@ -32,15 +32,15 @@ public sealed class ACoderTaskCheckTests
 
     private const string Story = "plan/epoch-1/e1-core/stories/s1-first";
 
-    private static BaTask TaskOf(string id = "t1-a", int complexity = 4, string kind = "code", bool? security = null) =>
-        new(id, "Write the thing", kind, complexity, [], false, ["src/thing.cs", "src/tests"], [new BaDod("d1", "the thing works"), new BaDod("d2", "the thing is tested")], security);
+    private static BaStory StoryOf(int complexity = 4, string kind = "code", bool? security = null) =>
+        new("s1-first", "Write the thing", [], kind, complexity, false, ["src/thing.cs", "src/tests"], [new BaDod("d1", "the thing works"), new BaDod("d2", "the thing is tested")], Security: security);
 
-    /// <summary>A git repository with the demo plan and one story, committed (a coder's start reads the HEAD it will work from); the task is written by <see cref="Put"/>.</summary>
+    /// <summary>A git repository with the demo plan and one story, committed (a coder's start reads the HEAD it will work from); the story is written again by <see cref="Put"/>.</summary>
     private static async Task<TempDir> RepoAsync()
     {
         var repo = TempDir.For("coai-coder-task-");
         BaScenario.Lay(repo);
-        BaScenario.Write(repo, $"{Story}/story.yaml", WorkPlanYaml.Story(new BaStory("s1-first", "A story", [], [])));
+        BaScenario.Write(repo, $"{Story}/story.yaml", WorkPlanYaml.Story(StoryOf()));
         foreach (var args in new string[][] { ["init", "-b", "main"], ["add", "-A"], ["-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", "commit", "-m", "the plan"] })
         {
             var ran = await new ProcessLauncher().RunAsync(new ProcessRequest("git", args, repo.Path));
@@ -50,11 +50,11 @@ public sealed class ACoderTaskCheckTests
         return repo;
     }
 
-    /// <summary>Writes the task file below the story and answers its repository-relative path.</summary>
-    private static string Put(string repo, BaTask task, Func<string, string>? change = null)
+    /// <summary>Writes the story file and answers its repository-relative path.</summary>
+    private static string Put(string repo, BaStory story, Func<string, string>? change = null)
     {
-        var relative = $"{Story}/tasks/{task.Id}/task.yaml";
-        BaScenario.Write(repo, relative, (change ?? (text => text))(WorkPlanYaml.Task(task)));
+        var relative = $"{Story}/story.yaml";
+        BaScenario.Write(repo, relative, (change ?? (text => text))(WorkPlanYaml.Story(story)));
 
         return relative;
     }
@@ -88,16 +88,16 @@ public sealed class ACoderTaskCheckTests
     }
 
     [Fact]
-    public async Task ATaskFile_ThatIsALinkOutOfTheRepository_IsRefused()
+    public async Task AStoryFile_ThatIsALinkOutOfTheRepository_IsRefused()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "a symbolic link needs a privilege there");
         using var world = new RoleJobWorld();
         using var repo = await RepoAsync();
         using var outside = TempDir.For("coai-coder-outside-");
-        var file = Put(repo, TaskOf());
-        File.Copy(Path.Combine(repo, file), Path.Combine(outside, "task.yaml"));
+        var file = Put(repo, StoryOf());
+        File.Copy(Path.Combine(repo, file), Path.Combine(outside, "story.yaml"));
         File.Delete(Path.Combine(repo, file));
-        File.CreateSymbolicLink(Path.Combine(repo, file), Path.Combine(outside, "task.yaml"));
+        File.CreateSymbolicLink(Path.Combine(repo, file), Path.Combine(outside, "story.yaml"));
 
         var answer = Parse(await Start(ServiceFor(world), repo, file));
 
@@ -107,6 +107,6 @@ public sealed class ACoderTaskCheckTests
 
     // ---------- d2: the route ----------
 
-    private static Task<string> StartWith(RoleJobWorld world, string repo, BaTask task, Dictionary<string, string?>? settings = null, string? model = null) =>
-        Start(ServiceFor(world, settings), repo, Put(repo, task), model);
+    private static Task<string> StartWith(RoleJobWorld world, string repo, BaStory story, Dictionary<string, string?>? settings = null, string? model = null) =>
+        Start(ServiceFor(world, settings), repo, Put(repo, story), model);
 }

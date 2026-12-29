@@ -19,7 +19,7 @@ public sealed class APlanRoundOverAFeatureFolderTests : IDisposable
 
     private const string Branch = "feature";
 
-    private const string Task = $"plan/{WorkPlan.TaskFile}";
+    private const string Task = $"plan/{WorkPlan.StoryFile}";
 
     private readonly TempDir _data = TempDir.For("coai-folder-stdio-data-");
     private readonly TempDir _home = TempDir.For("coai-folder-stdio-home-");
@@ -157,7 +157,7 @@ public sealed class APlanRoundOverAFeatureFolderTests : IDisposable
     public async Task P2_AnInvalidFolder_GivesARefusal_ZeroLaunches_NoRoundRow_TheSameStage_AndNoWorktree()
     {
         var broken = WorkPlan.Base();
-        broken[WorkPlan.TaskFile] = WorkPlan.Task("t1-one", dependsOn: "\n  - t9-nobody");
+        broken[WorkPlan.StoryFile] = WorkPlan.StoryText("s1-first", dependsOn: "\n  - s9-nobody");
         await using var repo = await RepoAsync(broken);
         var server = Server();
         try
@@ -167,7 +167,7 @@ public sealed class APlanRoundOverAFeatureFolderTests : IDisposable
 
             var answer = await ReviewAsync(server, repo);
 
-            answer.GetProperty("error").GetString().Should().ContainAll("unknown-dependency", "t9-nobody", "1 error", "limits source default", "No reviewer was launched");
+            answer.GetProperty("error").GetString().Should().ContainAll("unknown-dependency", "s9-nobody", "1 error", "limits source default", "No reviewer was launched");
             Prompts().Should().BeEmpty("zero reviewer launches");
             var after = await StdioServer.Call(server, 6, "status", $$"""{"repoPath":{{JsonSerializer.Serialize(repo.Path)}},"branch":"{{Branch}}"}""");
             after.GetRawText().Should().Be(before.GetRawText(), "the same stage and round count");

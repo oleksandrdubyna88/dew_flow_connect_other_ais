@@ -1,8 +1,8 @@
 namespace CoaiMcp.Core.Work;
 
 /// <summary>
-/// The rules about how many and in what order: the <c>epochs</c> and <c>epics</c> lists equal the folders, the limits of the device (epics per epoch, stories per epic, tasks
-/// per story), the MVP epics first, and a story with a task. The numbers arrive in <see cref="WorkLimits"/>; none is typed here.
+/// The rules about how many and in what order: the <c>epochs</c> and <c>epics</c> lists equal the folders, the limits of the device (epics per epoch, stories per epic) and the MVP
+/// epics first. A story is the last level (issue #1161): there is no task to count. The numbers arrive in <see cref="WorkLimits"/>; none is typed here.
 /// </summary>
 internal static class WorkStructureRules
 {
@@ -63,19 +63,6 @@ internal static class WorkStructureRules
         if (epic.Stories.Count > limits.MaxStoriesPerEpic)
         {
             errors.Add(new WorkError(WorkErrorCodes.TooManyStories, epic.Path, epic.Node, $"{epic.Stories.Count} stories; this device allows at most {limits.MaxStoriesPerEpic} per epic"));
-        }
-
-        foreach (var story in epic.Stories)
-        {
-            if (story.Tasks.Count > limits.MaxTasksPerStory)
-            {
-                errors.Add(new WorkError(WorkErrorCodes.TooManyTasks, story.Path, story.Node, $"{story.Tasks.Count} tasks; this device allows at most {limits.MaxTasksPerStory} per story"));
-            }
-
-            if (story.Tasks.Count == 0)
-            {
-                errors.Add(new WorkError(WorkErrorCodes.StoryWithoutTasks, story.Path, story.Node, "a story must have at least one task folder"));
-            }
         }
     }
 

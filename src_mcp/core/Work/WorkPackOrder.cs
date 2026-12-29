@@ -49,7 +49,7 @@ internal static class WorkPackOrder
         return new Layout(walk.Files, Dependencies(feature, edges, walk.ScopeNodes), Nodes(feature).Count(node => !walk.Has(node.Path)));
     }
 
-    // ---------- context: the epochs and epics, then the ancestors of a story or a task ----------
+    // ---------- context: the epochs and epics, then the ancestors of a story ----------
 
     private static void Context(WorkFeature feature, IReadOnlyDictionary<string, IReadOnlyList<string>> edges, WorkPackScope scope, Walk walk)
     {
@@ -69,10 +69,7 @@ internal static class WorkPackOrder
         if (scope.Story is not null)
         {
             walk.Add(scope.Story.Path);
-            if (scope.Task is null)
-            {
-                walk.ScopeNodes.Add(scope.Story.Node);
-            }
+            walk.ScopeNodes.Add(scope.Story.Node);
         }
     }
 
@@ -99,7 +96,7 @@ internal static class WorkPackOrder
         }
     }
 
-    // ---------- stories and tasks ----------
+    // ---------- stories (and the old task files a story was folded from, in folder order) ----------
 
     private static void Stories(WorkFeature feature, IReadOnlyDictionary<string, IReadOnlyList<string>> edges, WorkPackScope scope, Walk walk)
     {
@@ -111,11 +108,7 @@ internal static class WorkPackOrder
                 walk.ScopeNodes.Add(story.Node);
             }
 
-            foreach (var task in Tasks(story, edges).Where(task => scope.Task is null || task.Node == scope.Task.Node))
-            {
-                walk.Add(task.Path);
-                walk.ScopeNodes.Add(task.Node);
-            }
+            story.LegacyTaskPaths.ToList().ForEach(path => walk.Add(path));
         }
     }
 
@@ -128,22 +121,14 @@ internal static class WorkPackOrder
 
         var epics = scope.Epic is not null ? [scope.Epic] : scope.Epoch is not null ? scope.Epoch.Epics : feature.AllEpics.ToList();
         var stories = epics.SelectMany(epic => epic.Stories).ToList();
-        var storyOf = stories.SelectMany(story => story.Tasks.Select(task => (task.Node, Story: story.Node))).ToDictionary(pair => pair.Node, pair => pair.Story, StringComparer.Ordinal);
         var order = new Dictionary<string, (int, int, int)>(StringComparer.Ordinal);
         foreach (var epic in epics)
         {
             epic.Stories.ToList().ForEach(story => order[story.Node] = (WorkNames.Number(feature.Epochs.First(epoch => epoch.Epics.Contains(epic)).Folder), WorkNames.Number(epic.Folder), WorkNames.Number(story.Folder)));
         }
 
-        return Sorted(stories, story => story.Node, story => order[story.Node], story => StoryDependencies(story, edges, storyOf));
+        return Sorted(stories, story => story.Node, story => order[story.Node], story => Edges(edges, story.Node));
     }
-
-    /// <summary>The stories a story must come after: the ones it names, and the stories of the tasks its tasks name.</summary>
-    private static IEnumerable<string> StoryDependencies(WorkStory story, IReadOnlyDictionary<string, IReadOnlyList<string>> edges, Dictionary<string, string> storyOf) =>
-        Edges(edges, story.Node).Concat(story.Tasks.SelectMany(task => Edges(edges, task.Node)).Select(target => storyOf.GetValueOrDefault(target, string.Empty)));
-
-    private static List<WorkTask> Tasks(WorkStory story, IReadOnlyDictionary<string, IReadOnlyList<string>> edges) =>
-        Sorted(story.Tasks, task => task.Node, task => (WorkNames.Number(task.Folder), 0, 0), task => Edges(edges, task.Node));
 
     private static List<WorkEpoch> Epochs(WorkFeature feature, IReadOnlyDictionary<string, IReadOnlyList<string>> edges) =>
         Sorted(feature.Epochs, epoch => epoch.Node, epoch => (WorkNames.Number(epoch.Folder), 0, 0), epoch => Edges(edges, epoch.Node));
@@ -165,8 +150,7 @@ internal static class WorkPackOrder
     private static IEnumerable<(string Node, string Title, string Path)> Nodes(WorkFeature feature) =>
         feature.Epochs.Select(epoch => (epoch.Node, epoch.Title, epoch.Path))
             .Concat(feature.AllEpics.Select(epic => (epic.Node, epic.Title, epic.Path)))
-            .Concat(feature.AllStories.Select(story => (story.Node, story.Title, story.Path)))
-            .Concat(feature.AllTasks.Select(task => (task.Node, task.Title, task.Path)));
+            .Concat(feature.AllStories.Select(story => (story.Node, story.Title, story.Path)));
 
     private static IReadOnlyList<string> Edges(IReadOnlyDictionary<string, IReadOnlyList<string>> edges, string node) =>
         edges.TryGetValue(node, out var targets) ? targets : [];

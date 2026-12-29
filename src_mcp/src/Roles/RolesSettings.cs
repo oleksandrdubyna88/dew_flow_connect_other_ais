@@ -217,9 +217,13 @@ internal static class RolesSettings
                 {
                     method = applied;
                 }
+                else if (member.Name == RetiredTasksPerStory)
+                {
+                    problems.Add(Problem(RolesKeys.WorkMethod, $"'{RetiredTasksPerStory}' is retired: a story is the last level of a plan and is not split into tasks; remove the key"));
+                }
                 else
                 {
-                    problems.Add(Problem(RolesKeys.WorkMethod, $"'{member.Name}' is not a work-method number this server reads (mvpEpics {{min,max}}, maxEpicsPerEpoch, maxStoriesPerEpic, maxTasksPerStory, minConsultsPerEpoch, minConsultsPerEpic — whole numbers); the default of that key stands"));
+                    problems.Add(Problem(RolesKeys.WorkMethod, $"'{member.Name}' is not a work-method number this server reads (mvpEpics {{min,max}}, maxEpicsPerEpoch, maxStoriesPerEpic, minConsultsPerEpoch, minConsultsPerEpic — whole numbers); the default of that key stands"));
                 }
             }
 
@@ -233,13 +237,15 @@ internal static class RolesSettings
         }
     }
 
+    /// <summary>The work-method key a person may still have set from before the story became the last level (issue #1161): it is named as retired, not as unknown.</summary>
+    private const string RetiredTasksPerStory = "maxTasksPerStory";
+
     /// <summary>The method with one member applied, or null when the member is not a key this server knows or its value does not read.</summary>
     private static WorkMethod? WorkNumber(JsonProperty member, WorkMethod method) => member.Name switch
     {
         "mvpEpics" => MvpRange(member.Value) is { } range ? method with { MvpMin = range.Min, MvpMax = range.Max } : null,
         "maxEpicsPerEpoch" => Positive(member.Value, 1) is { } epics ? method with { MaxEpicsPerEpoch = epics } : null,
         "maxStoriesPerEpic" => Positive(member.Value, 1) is { } stories ? method with { MaxStoriesPerEpic = stories } : null,
-        "maxTasksPerStory" => Positive(member.Value, 1) is { } tasks ? method with { MaxTasksPerStory = tasks } : null,
         "minConsultsPerEpoch" => Positive(member.Value, 0) is { } perEpoch ? method with { MinConsultsPerEpoch = perEpoch } : null,
         "minConsultsPerEpic" => Positive(member.Value, 0) is { } perEpic ? method with { MinConsultsPerEpic = perEpic } : null,
         _ => null,

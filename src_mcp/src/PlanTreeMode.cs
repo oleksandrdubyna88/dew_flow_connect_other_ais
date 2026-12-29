@@ -11,8 +11,8 @@ namespace CoaiMcp;
 
 /// <summary>
 /// <c>coai-mcp --plan-tree &lt;feature-dir&gt; --json</c> — the whole YAML tree of a plan as ONE JSON object on stdout, then exit 0 (epoch 4 E5 s1; <c>v2/epoch-4/e5-features-page/SPEC.md</c> section A).
-/// Each item (the feature, an epoch, an epic, a story, a task) has its path — the spelling a caller sends as <c>workItem</c> — its title and parent; a task has its kind, complexity, security flag,
-/// <c>dependsOn</c>, declared status and dod items. Beside each item sit the errors and notes of the validator that name it, its computed status, the counts of its tasks and the report numbers of
+/// Each item (the feature, an epoch, an epic, a story) has its path — the spelling a caller sends as <c>workItem</c> — its title and parent; a story (the last level, issue #1161) has its kind,
+/// complexity, security flag, <c>dependsOn</c>, declared status and dod items. Beside each item sit the errors and notes of the validator that name it, its computed status, the counts of its stories and the report numbers of
 /// <c>--plan-report</c> (its own and its rollup).
 /// </summary>
 /// <remarks>
@@ -112,7 +112,6 @@ internal static class PlanTreeMode
             json.WriteNumber("epochs", report.Counts.Epochs);
             json.WriteNumber("epics", report.Counts.Epics);
             json.WriteNumber("stories", report.Counts.Stories);
-            json.WriteNumber("tasks", report.Counts.Tasks);
             json.WriteEndObject();
             json.WriteBoolean("truncated", report.Truncated);
             PlanTreeJson.WriteItems(json, root, report, statuses, events.Events);

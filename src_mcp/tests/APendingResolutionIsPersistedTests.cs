@@ -7,14 +7,14 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Epoch 3 E5 s4 t2 — the pending resolutions of a run (spec F). d1: the file of a round that awaits its resolve, its shape, the strict task name and the temporary file with its rename; d2 (P3): the file is on the disk before anything
+/// Epoch 3 E5 s4 t2 — the pending resolutions of a run (spec F). d1: the file of a round that awaits its resolve, its shape, the strict story name (a story is the unit of work, issue #1161) and the temporary file with its rename; d2 (P3): the file is on the disk before anything
 /// waits, and a run that is over or lost is listed all the same; d3: the texts go through the redaction pass; d4 (plan gate F4): the resolution record is written, with a temporary file and a rename, BEFORE the pending file goes; d5 (P8): a process
 /// that ends between the two leaves both, and the restart resolves and counts the round once. A job folder and its files only: no model, no data folder of the person.
 /// </summary>
 public sealed class APendingResolutionIsPersistedTests : IDisposable
 {
-    private const string Task1 = "epoch-3/e5-work-scheduler/s4-gate-and-resolver/t1-task-gate";
-    private const string Task2 = "epoch-3/e5-work-scheduler/s4-gate-and-resolver/t2-pending-resolutions";
+    private const string Task1 = "epoch-3/e5-work-scheduler/s4-gate-and-resolver";
+    private const string Task2 = "epoch-3/e5-work-scheduler/s5-pending-resolutions";
     private const string Sha = "0123456789abcdef0123456789abcdef01234567";
 
     private static readonly DateTimeOffset Start = new(2026, 12, 1, 8, 0, 0, TimeSpan.Zero);
@@ -45,22 +45,22 @@ public sealed class APendingResolutionIsPersistedTests : IDisposable
 
     [Theory]
     [InlineData("")]
-    [InlineData("t1-task-gate")]
-    [InlineData("../t1-task-gate")]
-    [InlineData("epoch-3/e5-work-scheduler/s4-gate-and-resolver/../../../x")]
-    [InlineData("epoch-3/e5-work-scheduler/s4-gate-and-resolver/T1-Task")]
-    [InlineData("epoch-3/e5-work-scheduler/s4-gate-and-resolver/t1-task\n")]
-    [InlineData("/epoch-3/e5-work-scheduler/s4-gate-and-resolver/t1-task")]
-    [InlineData("epoch-3/e5-work-scheduler/s4-gate-and-resolver/t1-task/")]
-    [InlineData("epoch-3\\e5-work-scheduler\\s4-gate-and-resolver\\t1-task")]
-    [InlineData("epoch-3/e5-work-scheduler/s4-gate-and-resolver/t1-task.json")]
-    [InlineData("epoch-x/e5-work-scheduler/s4-gate-and-resolver/t1-task")]
-    [InlineData("epoch-3/e5-work-scheduler/s4-gate-and-resolver/t1-task/extra")]
-    public void D1_TheTaskNameInThePath_HasTheStrictShape_AndAnotherIsRefusedBeforeAnyFile(string task)
+    [InlineData("s4-gate-and-resolver")]
+    [InlineData("../s4-gate-and-resolver")]
+    [InlineData("epoch-3/e5-work-scheduler/../../../x")]
+    [InlineData("epoch-3/e5-work-scheduler/S4-Gate")]
+    [InlineData("epoch-3/e5-work-scheduler/s4-gate\n")]
+    [InlineData("/epoch-3/e5-work-scheduler/s4-gate")]
+    [InlineData("epoch-3/e5-work-scheduler/s4-gate/")]
+    [InlineData("epoch-3\\e5-work-scheduler\\s4-gate")]
+    [InlineData("epoch-3/e5-work-scheduler/s4-gate.json")]
+    [InlineData("epoch-x/e5-work-scheduler/s4-gate")]
+    [InlineData("epoch-3/e5-work-scheduler/s4-gate-and-resolver/t1-task-gate")]
+    public void D1_TheStoryNameInThePath_HasTheStrictShape_AndAnotherIsRefusedBeforeAnyFile(string task)
     {
         var pending = Pending();
 
-        PendingResolutions.IsTask(task).Should().BeFalse();
+        PendingResolutions.IsStoryNode(task).Should().BeFalse();
         pending.Write(Round(task)).Should().NotBeEmpty("a task of another shape is refused with a sentence");
         pending.Read(task).Should().BeNull();
         pending.Close(task, ResolvedBy.Main, [], []).Should().BeOfType<CloseResult.Refused>();
@@ -121,13 +121,13 @@ public sealed class APendingResolutionIsPersistedTests : IDisposable
         File.WriteAllText(broken, "{ this is not json");
         File.WriteAllText(Path.Combine(PendingDir, "notes.txt"), "a stray file");
         File.WriteAllText(Path.Combine(PendingDir, "not a task.json"), "{}");
-        File.WriteAllText(pending.PendingFile("epoch-3/e5-work-scheduler/s4-gate-and-resolver/t3-resolver-contract"), JsonSerializer.Serialize(Round(Task1)) + "x");
+        File.WriteAllText(pending.PendingFile("epoch-3/e5-work-scheduler/s6-resolver-contract"), JsonSerializer.Serialize(Round(Task1)) + "x");
 
         var list = pending.List();
 
         list.Pending.Select(p => p.Task).Should().Equal(Task1);
         list.NotReadable.Should().BeEquivalentTo(
-            [Path.GetFileName(broken), "not a task.json", Path.GetFileName(pending.PendingFile("epoch-3/e5-work-scheduler/s4-gate-and-resolver/t3-resolver-contract"))]);
+            [Path.GetFileName(broken), "not a task.json", Path.GetFileName(pending.PendingFile("epoch-3/e5-work-scheduler/s6-resolver-contract"))]);
         File.Exists(broken).Should().BeTrue("a file that does not parse is never dropped");
         pending.Close(Task2, ResolvedBy.Main, [], []).Should().BeOfType<CloseResult.NotReadable>().Which.Name.Should().Be(Path.GetFileName(broken));
         File.ReadAllText(broken).Should().Be("{ this is not json");

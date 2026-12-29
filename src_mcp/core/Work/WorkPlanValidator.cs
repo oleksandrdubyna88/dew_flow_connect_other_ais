@@ -2,7 +2,7 @@ namespace CoaiMcp.Core.Work;
 
 /// <summary>
 /// Validates a feature folder against the work-plan contract (<c>shared/work-method.md</c>): reads it through <see cref="IWorkFolder"/> and <see cref="IYamlReader"/>, checks every file,
-/// then the rules of structure, dependencies, parallel work and tasks. Pure over its inputs and never writes. <b>The limits are an argument</b> — the device's work method — and no
+/// then the rules of structure, dependencies, parallel work and stories. Pure over its inputs and never writes. <b>The limits are an argument</b> — the device's work method — and no
 /// number of the work method is written in this class or the rule classes it calls.
 /// </summary>
 public sealed class WorkPlanValidator(IYamlReader reader)
@@ -19,18 +19,18 @@ public sealed class WorkPlanValidator(IYamlReader reader)
         var errors = new List<WorkError>();
         if (new WorkPlanLoader(folder, reader, errors).Load() is not { } feature)
         {
-            return new WorkPlanRead(Report(false, new WorkCounts(0, 0, 0, 0), errors, [], []), null);
+            return new WorkPlanRead(Report(false, new WorkCounts(0, 0, 0), errors, [], []), null);
         }
 
         var important = new List<WorkImportant>();
         WorkStructureRules.Check(feature, limits, errors);
         var edges = WorkDependencyRules.Check(feature, errors);
         WorkParallelRules.Check(feature, edges, errors);
-        WorkTaskRules.Check(feature, errors, important);
+        WorkStoryRules.Check(feature, errors, important);
 
-        var counts = new WorkCounts(feature.Epochs.Count, feature.AllEpics.Count(), feature.AllStories.Count(), feature.AllTasks.Count());
+        var counts = new WorkCounts(feature.Epochs.Count, feature.AllEpics.Count(), feature.AllStories.Count());
 
-        return new WorkPlanRead(Report(true, counts, errors, WorkTaskRules.Notes(feature, limits), important), feature);
+        return new WorkPlanRead(Report(true, counts, errors, WorkStoryRules.Notes(feature, limits), important), feature);
     }
 
     private static WorkReport Report(bool found, WorkCounts counts, List<WorkError> errors, IReadOnlyList<string> notes, List<WorkImportant> important)

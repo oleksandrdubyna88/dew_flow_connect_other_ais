@@ -1,7 +1,7 @@
-// The report of one item of the Plans page (v2 epoch 4 E5 s2 t3): the gates and rounds, the counts of cons and consask, the role jobs, the execution time, the sizes, and — for a task — its
-// dod items; the errors of the validator for any item. Every number is the server's: a task shows its own events and a parent shows the numbers the server computed for it AND everything
+// The report of one item of the Plans page (v2 epoch 4 E5 s2 t3): the gates and rounds, the counts of cons and consask, the role jobs, the execution time, the sizes, and — for a story — its
+// dod items; the errors of the validator for any item. Every number is the server's: a story (the unit of work) shows its own events and a parent shows the numbers the server computed for it AND everything
 // below it (`rollup`), so this file adds nothing and a number that was not recorded is a dash. A text from a plan is set with `textContent`, never read as markup.
-import { DASH, duration, nameOf, statusWord, type Item, type Totals } from './planModel';
+import { DASH, duration, isUnit, nameOf, statusWord, type Item, type Totals } from './planModel';
 
 const PARTIAL = 'partial';
 
@@ -77,14 +77,14 @@ function details(doc: Document, item: Item): HTMLElement[] {
   ];
 }
 
-/** The heading of the numbers: a task's are its own; a parent's cover everything below it, and a partial one says so. */
+/** The heading of the numbers: a story's are its own; a parent's cover everything below it, and a partial one says so. */
 function headingOf(item: Item, totals: Totals): string {
-  const base = item.level === 'task' ? 'Numbers' : 'Numbers of this item and every item below it';
+  const base = isUnit(item) ? 'Numbers' : 'Numbers of this item and every item below it';
 
-  return totals.partial && item.level !== 'task' ? `${base} (${PARTIAL})` : base;
+  return totals.partial && !isUnit(item) ? `${base} (${PARTIAL})` : base;
 }
 
-/** The report of `item`, as one element: a heading, the status, the numbers (the item's own events for a task, the item and everything below it for a parent), its dod items and its errors. */
+/** The report of `item`, as one element: a heading, the status, the numbers (the item's own events for a story, the item and everything below it for a parent), its dod items and its errors. */
 export function reportOf(doc: Document, item: Item): HTMLElement {
   const root = doc.createElement('section');
   root.className = 'coai-report';
@@ -92,7 +92,7 @@ export function reportOf(doc: Document, item: Item): HTMLElement {
   root.appendChild(node(doc, 'h2', nameOf(item)));
   root.appendChild(node(doc, 'p', item.path, 'coai-report__path'));
   root.appendChild(node(doc, 'p', statusLine(item)));
-  const totals = item.level === 'task' ? item.report : item.rollup;
+  const totals = isUnit(item) ? item.report : item.rollup;
   root.appendChild(node(doc, 'h3', headingOf(item, totals)));
   root.appendChild(numbers(doc, totals));
   for (const part of details(doc, item)) {

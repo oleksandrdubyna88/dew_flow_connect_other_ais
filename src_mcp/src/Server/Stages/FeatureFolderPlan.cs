@@ -134,7 +134,7 @@ internal static class FeatureFolderPlan
         var method = limits.Limits;
 
         return $"'{folder}' at commit {GitIds.Short(tip)} is not a valid work plan: {count} ({shown} listed below); limits source {limits.Source} "
-            + $"(epics per epoch {number(method.MaxEpicsPerEpoch)}, MVP epics {number(method.MvpMin)} to {number(method.MvpMax)}, stories per epic {number(method.MaxStoriesPerEpic)}, tasks per story {number(method.MaxTasksPerStory)}). "
+            + $"(epics per epoch {number(method.MaxEpicsPerEpoch)}, MVP epics {number(method.MvpMin)} to {number(method.MvpMax)}, stories per epic {number(method.MaxStoriesPerEpic)}). "
             + $"No reviewer was launched and no round was started. Fix the plan and commit it (validate_work shows the same list):\n{string.Join('\n', listed)}";
     }
 

@@ -11,7 +11,7 @@ internal sealed record BaPromptInputs(string EpicPath, string EpicFolder, string
 /// The BA's prompt (<c>src_mcp/src/Roles/prompts/ba.md</c>, embedded) with its numbers and texts filled in — and the repair prompt that carries the errors of a wrong answer back to the same session.
 /// </summary>
 /// <remarks>
-/// <para><b>No number of the work method is written in the prompt file.</b> The limits (<c>maxStoriesPerEpic</c>, <c>maxTasksPerStory</c>), the kinds and the complexity range are placeholders filled from the device's work method and
+/// <para><b>No number of the work method is written in the prompt file.</b> The limit (<c>maxStoriesPerEpic</c>), the kinds and the complexity range are placeholders filled from the device's work method and
 /// from the validator's own tables, so a plan the prompt asks for is a plan this device accepts, and a changed limit shows in the built prompt (<c>TheBaPromptShowsTheDevicesLimitsTests</c>). The rule text is
 /// <c>shared/work-method.md</c> and the output schema is <c>shared/ba-output.schema.json</c>, both embedded: the prompt cannot say something else than the checker does.</para>
 /// <para>One pass over the template: a value that holds <c>{{…}}</c> is not read again, so an epic whose text names a placeholder cannot change the prompt. An unknown placeholder in the template is a build fault, so it throws.</para>
@@ -59,7 +59,6 @@ internal static class BaPrompt
         ["architecturePaths"] = inputs.ArchitecturePaths,
         ["finishedEpic"] = inputs.FinishedEpic,
         ["maxStoriesPerEpic"] = method.MaxStoriesPerEpic.ToString(System.Globalization.CultureInfo.InvariantCulture),
-        ["maxTasksPerStory"] = method.MaxTasksPerStory.ToString(System.Globalization.CultureInfo.InvariantCulture),
         ["complexityMin"] = WorkTables.ComplexityMin.ToString(System.Globalization.CultureInfo.InvariantCulture),
         ["complexityMax"] = WorkTables.ComplexityMax.ToString(System.Globalization.CultureInfo.InvariantCulture),
         ["kinds"] = string.Join(", ", WorkTables.Kinds),
