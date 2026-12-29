@@ -1685,7 +1685,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       // Story 6.2 of the "every round is counted" plan: the plan prices as stored, and the last one refused at its card.
       planPrices: planPricesFrom(config.get(PLAN_PRICES_SETTING)),
       planPriceRefusal: this.planPriceRefusal,
-      snippetStatus: after('renderSnippet', await pastedSnippetStatus()),
+      snippetStatus: after('renderSnippet', await pastedSnippetStatus(settings.conventionsSource)),
       consultPrompt: await this.consultPrompt.readConsultPrompt(),
       qconsultPromptOverrides: after('renderPrompts', await this.qconsult.overrides()),
       qconsultPlaces: after('renderPlaces', await this.qconsult.places(settings.qconsult.roots)),
@@ -2938,6 +2938,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       case 'backupNow':
       case 'chooseBackupFolder':
       case 'restoreBackup':
+      case 'updateSnippet':
         // Delegated like the data folder's commands: the press runs the registered command, so the palette and the page are one flow (E4.S3).
         await vscode.commands.executeCommand(VSCODE_COMMAND_FOR[command]);
         break;

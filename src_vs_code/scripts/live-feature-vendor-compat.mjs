@@ -18,9 +18,9 @@
  *       this server wrote.</b> No tick is no vendor: `review_feature` records a `skipped` round and does
  *       not block. The released extension then reads that session file, parses this server's `--log`,
  *       and its rounds-log page — bundled and RUN, as it ships — draws the round without throwing.</li>
- *   <li><b>The snippet.</b> This build reads a copy the released one handed out as behind on exactly
- *       the halves this build raised (the feature, consultant and question halves since artefact v15);
- *       the released build reads this one's copy as NEWER on the same halves, and says keep it.</li>
+ *   <li><b>The snippet.</b> This build reads a copy the released one handed out as behind (since v21 the
+ *       snippet is one block, and a paste carrying the retired halves is older); the released build reads
+ *       this one's copy as NEWER on the gate marker, and says keep it.</li>
  * </ol>
  *
  * <h2>How to run it</h2>
@@ -292,19 +292,17 @@ if (page !== undefined && key.length > 0) {
 const oldSnippet = released.snippet.claudeSnippet();
 const newSnippet = fresh.snippet.claudeSnippet();
 const behind = fresh.snippet.snippetStatus(oldSnippet);
-// The halves this build moved past the released one: since artefact v15 the feature (v3), the
-// consultant (v4) and the new question half. Edit with every artefact change, as before.
-const raised = JSON.stringify(['coai-consultant', 'coai-feature', 'coai-question']);
-const sorted = (ids) => JSON.stringify([...ids].sort());
-say(behind.kind === 'older' && sorted(behind.behind) === raised,
-  `this build reads ${oldExtension.tag}'s snippet as behind on exactly the halves it raised`, JSON.stringify(behind));
-say(fresh.snippet.snippetNote(behind).includes('the feature gate') && fresh.snippet.snippetNote(behind).includes(`v${fresh.snippet.ARTEFACT_VERSION}`),
-  'and tells the person which half, and which version to copy', fresh.snippet.snippetNote(behind));
+// Since v21 the snippet is one block: a released paste (six halves, or an older single block) is behind as a whole,
+// named by the file that holds it. Edit with every snippet change, as before.
+say(behind.kind === 'older' && JSON.stringify(behind.behind) === JSON.stringify(['CLAUDE.md']),
+  `this build reads ${oldExtension.tag}'s snippet as behind`, JSON.stringify(behind));
+say(fresh.snippet.snippetNote(behind).includes(`v${fresh.snippet.ARTEFACT_VERSION}`),
+  'and tells the person which version to copy', fresh.snippet.snippetNote(behind));
 const inRepo = await fresh.snippet.readSnippetStatus(async (name) => (name === 'CLAUDE.md' ? `# repo\n\n${oldSnippet}` : ''));
 say(JSON.stringify(inRepo) === JSON.stringify(behind), 'the same when it is read out of a CLAUDE.md');
 const ahead = released.snippet.snippetStatus(newSnippet);
-say(ahead.kind === 'ahead' && sorted(ahead.newer) === raised,
-  `${oldExtension.tag} reads this build's snippet as NEWER on the same halves`, JSON.stringify(ahead));
+say(ahead.kind === 'ahead',
+  `${oldExtension.tag} reads this build's snippet as NEWER`, JSON.stringify(ahead));
 say(/Keep what you have/.test(released.snippet.copiedMessage(ahead)), 'and tells the person to keep it rather than paste over it',
   released.snippet.copiedMessage(ahead));
 

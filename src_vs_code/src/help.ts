@@ -154,6 +154,8 @@ export const HELP = {
 
   credsKey:
     'The CredsForDevs config-entry key that unlocks the vendor API keys. It is a pass to one vault entry — revocable, and useless while VS Code is closed — not a secret itself. Vendors whose CLI is signed in need no key at all.',
+  conventionsSource:
+    'Where coai takes the shared conventions from. A git URL (the default is the public dew_flow_conventions repository): coai keeps a copy of its latest main in its data folder and refreshes it — there is no pin to bump. An absolute local folder: read as it is, for rules you edit yourself. off: no shared conventions. Agents reach the copy through the conventions tool the snippet names; CLI reviewers that read files get a pointer to it, the others its text — once per content revision. A URL carrying a password or token is refused; a private repository uses this machine’s git credential helper. Copying the snippet fills this URL in: the default without a question, another URL only after you agree to commit it, a folder or off never.',
 } as const;
 
 export type HelpKey = keyof typeof HELP;

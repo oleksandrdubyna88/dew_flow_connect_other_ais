@@ -239,7 +239,12 @@
       },
       {
         "command": "coai.copyClaudeSnippet",
-        "title": "Copy the CLAUDE.md snippet (v20)",
+        "title": "Copy the coai snippet (v21)",
+        "category": "ConnectOtherAIs"
+      },
+      {
+        "command": "coai.updateClaudeSnippet",
+        "title": "Update the coai snippet in this workspace",
         "category": "ConnectOtherAIs"
       },
       {
@@ -745,6 +750,11 @@
           "default": false,
           "scope": "machine",
           "markdownDescription": "Let coai use a **Kimi sign-in folder that lives on network storage** (NFS, CIFS/SMB, sshfs and the like) on WSL2 or Linux. Off by default, and coai then refuses to start Kimi and says how to fix it: Kimi's sign-in token is replaced every time it refreshes, so a Kimi running on **another machine** that shares the same home can refresh it first and leave you **signed out** — and coai cannot see that other machine. Turn it on only if you never run Kimi anywhere else with this home. When it is on, the Kimi card carries a one-line warning. A **machine** setting: a workspace's `.vscode/settings.json` cannot switch it on, Settings Sync does not copy it, and a WSL window keeps its own value. Needs `coai-mcp` **0.61.0** or later. Also on the Kimi card, under *Connection*."
+        },
+        "coai.conventionsSource": {
+          "type": "string",
+          "default": "https://github.com/oleksandrdubyna88/dew_flow_conventions",
+          "markdownDescription": "**Conventions git URL** — where coai takes the shared conventions from: a **git URL** (coai keeps a local copy of its latest `main` in its data folder and refreshes it; there is no pin), an **absolute local folder** read as it is (for editing the rules yourself), or `off`. Agents find the copy through coai's `conventions` tool, which the snippet names; reviewers get it once per content revision. A URL with a password or token in it is refused — a private repository uses this machine's git credential helper. The snippet's copy command fills the URL in: this default without a question, another URL only after you agree to commit it, a folder or `off` never. Kept per side of this machine. Reaches the server as `COAI_CONVENTIONS_SOURCE`."
         },
         "coai.alsoWatchDataDirectories": {
           "type": "array",
