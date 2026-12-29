@@ -7,7 +7,7 @@
     "person's tool, never a sweep, and it refuses every prefix in this list.",
     "",
     "neverSwept is what the PRODUCT makes at runtime under the same prefix: a round's answers, its repair launch, a workspace-less review, an escalation's plan, a Team",
-    "server job, a question row's scratch, a chat's working directory, and a consultant check's scratch repository (coai-check-, which the product removes after a day).",
+    "server job, a question row's scratch, a chat's working directory, a consultant check's scratch repository (coai-check-, which the product removes after a day), and the shared conventions' clone and a round's frozen copy of them (coai-conventions-).",
     "A live chat can sit for an hour writing nothing, so its directory is older than any window a sweep could use; the product sweeps these itself, on its own clock",
     "(PanelService.PruneOldScratchDirs). A downloaded server, coai-<version>, is a cache and is never scratch either. The list is held complete by three scans that",
     "read only this key: TempDirsAreSwept (the server), startOfRun.test.mjs (the extension) and TheTestSweepLeavesAJobAloneTests (the Team server), each over its own",
@@ -24,6 +24,7 @@
     "coai-server-job-",
     "coai-chat-",
     "coai-question-",
-    "coai-check-"
+    "coai-check-",
+    "coai-conventions-"
   ]
 }

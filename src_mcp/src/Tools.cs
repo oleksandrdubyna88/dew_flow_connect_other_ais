@@ -759,5 +759,27 @@ internal static class Tools
                 Destructive = false,
                 OpenWorld = false,
             });
+
+        yield return McpServerTool.Create(
+            // Needs no service, like `roles`: it reads the local copy and the settings afresh per call, and never fetches.
+            async () => Conventions.ConventionsAnswer.Json(await Conventions.ConventionsCopy.For(
+                Server.SettingsFile.DataDirFrom(Environment.GetEnvironmentVariable).Path, new Runners.Processes.ProcessLauncher(), Serilog.Log.Logger).ReadAsync()),
+            new McpServerToolCreateOptions
+            {
+                Name = "conventions",
+                Title = "Where coai's copy of the shared conventions is",
+                Description = """
+                    The path of coai's local copy of the shared conventions — one file, CONVENTIONS.md, the latest
+                    main of the source this machine names (a git URL, by default the public dew_flow_conventions,
+                    or a local folder) — with its source, commit, revision, fetch time and age. Call it once per
+                    task, read the file it names, and apply the conventions that fit this project; the
+                    repository's own instruction files win. Reads the local copy only and never fetches, so it
+                    works offline. Answers {off} when the setting is off and {none, reason} when there is no copy.
+                    """,
+                ReadOnly = true,
+                Idempotent = true,
+                Destructive = false,
+                OpenWorld = false,
+            });
     }
 }

@@ -209,6 +209,13 @@ internal static class Program
         Roles,
 
         /// <summary>
+        /// The path of coai's local copy of the shared conventions on stdout — <c>--conventions-path</c>; exit 1 and the reason on stderr when there is
+        /// none. Reads the copy only, never fetches. See <see cref="Conventions.ConventionsAnswer"/>.
+        /// </summary>
+        /// <remarks>Its own <c>args[0]</c>. Exit 0 a path, 1 no copy, 65 any argument — never 64.</remarks>
+        ConventionsPath,
+
+        /// <summary>
         /// Finds claude, codex and agy on this side and writes the <c>coai</c> MCP entry through each one's own command — a backup first, nothing changed when it is already right — and prints ONE JSON object.
         /// See <see cref="Install.SetupClientsMode"/> (v2 E3.S6). Not a writer of the data directory: its state is <c>~/.local/state/coai</c>.
         /// </summary>
@@ -464,6 +471,7 @@ internal static class Program
                 "--plan-tree" => Startup.PlanTree,
                 "--validate-work" => Startup.ValidateWork,
                 "--roles" => Startup.Roles,
+                "--conventions-path" => Startup.ConventionsPath,
                 "--setup-clients" => Startup.SetupClients,
                 "--install" => Startup.Install,
                 "--probe-api" => Startup.ProbeApi,
@@ -616,6 +624,13 @@ internal static class Program
             case Startup.Roles:
                 // One object on stdout, read-only, exit 0; a wrong argument is 65, never 64. A hook calls this, so nothing here may take a session down.
                 return Roles.RolesMode.Run(args[1..], Environment.GetEnvironmentVariable, Console.Out, Note);
+
+            case Startup.ConventionsPath:
+                // The path on stdout, exit 0; no copy is 1 with the reason on stderr; an argument is 65, never 64.
+                return await Conventions.ConventionsAnswer.RunAsync(
+                    args[1..],
+                    Conventions.ConventionsCopy.For(Server.SettingsFile.DataDirFrom(Environment.GetEnvironmentVariable).Path, new Runners.Processes.ProcessLauncher(), Serilog.Core.Logger.None),
+                    Console.Out, Note);
 
             case Startup.SetupClients:
             case Startup.Install:
@@ -2456,6 +2471,8 @@ internal static class Program
                 // which kills a probe still running.
                 var surveying = ConsultantsReadMode.WriteInBackground(settings, launcher, log, noticing, serving.Token);
                 // The role jobs a dead runner left (epoch 3 E1 s1): one look at each job not over, then the retention. Background, never fatal.
+                // The shared conventions (plan "conventions without pins"): the current source refreshed in the background, never blocking, never fatal.
+                var conventionsRefresh = Conventions.ConventionsCopy.RefreshInBackground(dataDir, launcher, log, serving.Token);
                 var sweepingRoles = Server.RoleJobs.RoleJobStartup.SweepInBackground(dataDir, Roles.RolesMode.Layered(Environment.GetEnvironmentVariable), log, noticing, serving.Token);
                 // The data folder backup (E2): once the start is READY and a delay has passed, one look at local files and, when a backup is due, a detached `--backup --if-due`.
                 // Nothing here runs before the transport, and it opens no backup folder.
@@ -2472,7 +2489,7 @@ internal static class Program
                     // ONE bounded wait, well inside the signal's grace so the notices still drain: the stop cuts a survey's
                     // probes, the vault read and the sweeper's wait short, and an ending process does not wait on a start
                     // still sweeping or a beat still running (the code round, codex and gemini, 2026-10-07).
-                    await StartingHost.Ended(Task.WhenAll(sweeping, surveying, sweepingRoles, scheduling, starting.Started), StartingHost.EndBudget);
+                    await StartingHost.Ended(Task.WhenAll(sweeping, surveying, sweepingRoles, conventionsRefresh, scheduling, starting.Started), StartingHost.EndBudget);
                 }
             }
             catch (Exception) when (starting.Failed)
@@ -2863,6 +2880,9 @@ internal static class Program
         the task kinds a small model may take, the work method and a settings revision — as ONE JSON object, or with `claude-hook` as Claude Code's SessionStart hook output
         (a short role table and the work-method sentence in `hookSpecificOutput.additionalContext`). Read from the settings file and the environment (`COAI_ROLES_MODELS`,
         `COAI_ROLES_BANDS`, `COAI_ROLES_HAIKU_KINDS`, `COAI_ROLES_WORK_METHOD`, `COAI_ROLES_MAIN_AI`) and never creating the data directory. A wrong argument is 65.
+        `--conventions-path` prints the path of coai's local copy of the shared conventions (one file, CONVENTIONS.md, kept in the data folder from the source
+        COAI_CONVENTIONS_SOURCE names: a git URL, default https://github.com/oleksandrdubyna88/dew_flow_conventions, an absolute folder, or off). Reads the copy only and never
+        fetches. Exit 0 with the path, 1 with the reason on stderr when there is no copy, 65 for any argument. The MCP tool `conventions` answers the same.
         `--setup-clients [--dry-run] [--only claude,codex,agy] [--binary <path>] [--remove | --restore <id|latest>]` finds the CLIs on this side and writes the `coai` MCP
         entry through each one's own command (`claude mcp add-json --scope user`, `codex mcp add`) — a backup in the state folder first, nothing changed when the entry
         is already right — and prints ONE JSON object: per CLI found, absent, changed, unchanged, refused, failed or unmeasured (agy), per target the action and the

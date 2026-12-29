@@ -140,6 +140,14 @@ public sealed record ReviewerSettings(string Provider)
     public bool Confined { get; init; }
 
     /// <summary>
+    /// Folders this launch may READ besides its own workspace — the round's frozen copy of the shared conventions, which a
+    /// reviewer that reads files is pointed at instead of being handed the text. Empty for every other launch.
+    /// </summary>
+    /// <remarks>Read by the adapters that bound their reads to named roots (claude and agy: one more <c>--add-dir</c> each);
+    /// codex's read-only sandbox reads them already.</remarks>
+    public IReadOnlyList<string> ReadRoots { get; init; } = [];
+
+    /// <summary>
     /// For a <c>claude</c> vendor only: what the INSTALLED CLI can be asked to do — read off its own
     /// <c>--help</c> by <see cref="ClaudeCapability.ProbeAsync"/> before the launch is built.
     /// </summary>
@@ -383,6 +391,17 @@ public interface IReviewerRuntime
     bool ReadsTheCheckout => true;
 
     /// <summary>
+    /// Whether a reviewer of this runtime can open a file on THIS machine that its prompt points at — so the round's shared
+    /// conventions reach it as one line and a path rather than as their text (plan "conventions without pins" §2.5).
+    /// </summary>
+    /// <remarks>
+    /// False by default: an api row, a local engine and a Team server only have their prompt, and a runtime that runs in a
+    /// sanitised snapshot reads only that. The CLIs launched here that read files (claude, codex and its custom endpoints,
+    /// agy) say true.
+    /// </remarks>
+    bool ReadsAPointedFile => false;
+
+    /// <summary>
     /// Whether a catalog row's system prompt is delivered to this reviewer inside its prompt body
     /// (epic 2, story 2). True for every runtime but a Team server's, whose operator decides
     /// whether a client's prompt is taken (story 5): putting it in the body would go around that decision.
@@ -592,6 +611,9 @@ public static class ReviewerOutput
 public class CodexRuntime(string id = "codex") : IReviewerRuntime
 {
     public virtual string Provider => id;
+
+    /// <summary>Its read-only sandbox reads any file of this machine, so the round points it at its shared conventions.</summary>
+    public bool ReadsAPointedFile => true;
 
     /// <summary>The codex CLI — what a launch starts when no path is configured, and what the probe asks.</summary>
     /// <remarks>
