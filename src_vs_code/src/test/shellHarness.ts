@@ -169,7 +169,7 @@ export function recordingEditor(): RecordingEditor {
     QuickPickItemKind: { Separator: -1, Default: 0 },
     ExtensionMode: { Production: 1, Development: 2, Test: 3 },
     UIKind: { Desktop: 1, Web: 2 },
-    env: { clipboard: { readText: async () => '', writeText: async () => undefined }, uiKind: 1, remoteName: undefined, openExternal: async () => true },
+    env: { clipboard: { readText: async () => '', writeText: async () => undefined }, uiKind: 1, remoteName: undefined, machineId: 'stub-machine-id', openExternal: async () => true },
     extensions: { getExtension: () => undefined, all: [] },
     languages: section('languages', {}),
     commands: section('commands', {

@@ -2,8 +2,9 @@ import type { CredsArgs, CredsCall } from './credsMcpClient';
 import type { CredsOutcome } from './credsMcpWire';
 import { isOldWindowRefusal, optional, readOpenAnswer, sessionArgs, type OpenAnswer, type SessionArgs, type SessionCallArgs, type SessionMode, type SessionStart } from './credsSessionContract';
 import type { PendingRecord } from './sessionRecordConfirm';
-import { isEntryId, isSessionNameOfRecord, recordOf, type SavedRecord, type SavedRecords } from './sessionRecords';
+import { isHostId, isSessionNameOfRecord, recordOf, type SavedRecord, type SavedRecords } from './sessionRecords';
 import type { SavedStart } from './sessionsTmux';
+import { isLocalId } from './sessionLocalId';
 import type { SessionLeaf } from './sessionsTree';
 
 /**
@@ -43,7 +44,7 @@ export interface CreateInput {
 
 /** The checks of a new session, in order; the first that fails gives its sentence. */
 const CHECKS: readonly { readonly ok: (input: CreateInput) => boolean; readonly sentence: string }[] = [
-  { ok: (input) => isEntryId(input.hostEntryId), sentence: 'The host entry is not one that creds can name safely. Pick a host entry from the list.' },
+  { ok: (input) => isHostId(input.hostEntryId), sentence: 'The host entry is not one that creds can name safely. Pick a host entry from the list.' },
   {
     ok: (input) => isSessionNameOfRecord(input.sessionName),
     sentence: 'A session name has letters, digits, “_” and “-” only, does not start with “_” or “-”, and has at most 64 characters. A “.” is not allowed (tmux changes it).',
@@ -218,8 +219,17 @@ export const NO_HOST_SENTENCE = 'The host entry of this session is not one entry
 /** What is said for a session whose host entry this machine lacks (a record synced from another machine, or a host entry no longer opened to agents): creds is never called with an id that is not listed here. */
 export const HOST_MISSING_SENTENCE = 'The host entry of this session is not found on this machine: creds does not list it here (a session saved on another machine, or a host entry that is no longer opened to agents). Open that host in creds and refresh the view, or use Remove.';
 
-/** Why a session has no target: its host entry is not listed on this machine, or it is not one entry of creds. */
-export const noTargetSentence = (session: SessionLeaf): string => (session.hostMissing ? HOST_MISSING_SENTENCE : NO_HOST_SENTENCE);
+/** What is said for a LOCAL session (a WSL distro, this machine) that this window cannot open (issue #1167). */
+export const LOCAL_MISSING_SENTENCE = 'This local session cannot be opened from this window: it is on another PC (a record synced from there), or it is a WSL distro other than the one this WSL window runs in. Open it from a Windows window of that PC or from a window of that distro, or use Remove.';
+
+/** Why a session has no target: its host entry (or local target) is not on this machine, or it is not one entry of creds. */
+export const noTargetSentence = (session: SessionLeaf): string => {
+  if (!session.hostMissing) {
+    return NO_HOST_SENTENCE;
+  }
+
+  return isLocalId(session.hostEntryId) ? LOCAL_MISSING_SENTENCE : HOST_MISSING_SENTENCE;
+};
 
 /** What attach says when a new session starts Claude Code (and an existing one is only attached). */
 export const OPENED_STARTS_SENTENCE = 'Opened in a terminal. A new session starts Claude Code there; an existing session is only attached.';
@@ -304,7 +314,7 @@ function claudeStart(target: SessionTarget, id: string | undefined): SessionStar
 }
 
 /** The arguments of the call, or the sentence that refuses the host entry, the name or the start. */
-const argsOf = (target: SessionTarget, mode: SessionMode, start: SessionStart | undefined): SessionArgs => (isEntryId(target.hostEntryId)
+const argsOf = (target: SessionTarget, mode: SessionMode, start: SessionStart | undefined): SessionArgs => (isHostId(target.hostEntryId)
   ? sessionArgs(target.hostEntryId, target.session, mode, start)
   : { kind: 'refused', sentence: 'The host entry of this session is not one that creds can name safely, so it is not opened.' });
 

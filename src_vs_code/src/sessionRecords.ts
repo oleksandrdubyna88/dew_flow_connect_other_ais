@@ -1,4 +1,5 @@
 import { isSessionName } from './credsSession';
+import { isLocalId } from './sessionLocalId';
 
 /**
  * The saved record of a session, kept in coai's OWN storage (epoch 4 E2, story s3; owner decision 2026-12-12, option b). `creds_create` cannot make a terminal entry that depends on a host entry (creds
@@ -54,6 +55,9 @@ const hidden = (character: string): boolean => HIDDEN.some(([from, to]) => (char
 
 export const isEntryId = (text: string): boolean => ENTRY_ID.test(text);
 
+/** The host of a session: a creds host entry id, or the id of a local target (`sessionLocalId.ts`; it has a `:`, which no creds id has). */
+export const isHostId = (text: string): boolean => isEntryId(text) || isLocalId(text);
+
 export const isSessionNameOfRecord = (text: string): boolean => isSessionName(text) && text.length <= SESSION_NAME_MAX;
 
 /** Display text, cleaned and cut; empty when nothing is left. */
@@ -77,7 +81,7 @@ function recordFrom(value: Record<string, unknown>): SavedRecord | undefined {
   const sessionName = textAt(value, 'sessionName');
   const hostName = shown(value.hostName);
 
-  return isEntryId(hostEntryId) && isSessionNameOfRecord(sessionName) && hostName !== '' ? { hostEntryId, sessionName, hostName, ...userPart(shown(value.user)), ...idPart(value.claudeSessionId), ...markPart(value.excluded) } : undefined;
+  return isHostId(hostEntryId) && isSessionNameOfRecord(sessionName) && hostName !== '' ? { hostEntryId, sessionName, hostName, ...userPart(shown(value.user)), ...idPart(value.claudeSessionId), ...markPart(value.excluded) } : undefined;
 }
 
 /** The record of a raw value, or `undefined` when it is not one. */
