@@ -87,94 +87,102 @@ public sealed partial class PanelService
         // The pick lock is taken BEFORE the meta says "picking" and held until the pick ends, so "picking" with the lock free means a pick
         // that died: a reader may hand the file to the person at once (GateChoices.Unstuck).
         FileStream? pickLock = null;
-        using (var claim = SessionClaim.TryTake(_settings.DataDir, repoPath, branch))
+        try
         {
-            if (claim is null)
+            using (var claim = SessionClaim.TryTake(_settings.DataDir, repoPath, branch))
             {
-                return Error(SessionClaim.Busy(branch));
-            }
-
-            if (_store.Load(repoPath, branch) is not { } session)
-            {
-                return Error("no session for this repo+branch — call open first");
-            }
-
-            // A retry after the choice already moved the session on (a lost reply, a models' pick that finished): the stored answer.
-            var current = GateFiles.FolderOf(_settings.DataDir, session.State.SessionId, gate, session.State.TrackOf(gate).FileNumber);
-            if (GateFiles.ReadMeta(current) is { FinalSha256.Length: > 0 } done && done.FinalSha256 == GateFiles.Sha256(json)
-                && GateFiles.ReadChoice(current) is not null)
-            {
-                return Shown(done, current, warnings);
-            }
-
-            if (RoundMachine.ShowRefusal(session.State, gate) is { Length: > 0 } notYet)
-            {
-                return Error(notYet);
-            }
-
-            var track = session.State.TrackOf(gate);
-            folder = GateFiles.FolderOf(_settings.DataDir, session.State.SessionId, gate, track.FileNumber);
-            var sha = GateFiles.Sha256(json);
-            var stored = GateFiles.ReadMeta(folder) ?? NewMeta(session, gate, track.FileNumber, file, json);
-            if (stored.FinalSha256.Length > 0)
-            {
-                if (stored.FinalSha256 != sha)
+                if (claim is null)
                 {
-                    return Error($"{GateFiles.Word(gate)} file {track.FileNumber} was already shown with other content — wait with "
-                        + "variant_choice. A changed drawing needs the person's 'Neither' and a new file");
+                    return Error(SessionClaim.Busy(branch));
                 }
 
-                // The same content again: the agent lost its reply. A pick that died runs again; a live one is left alone.
-                meta = stored;
-                if (meta.State == GateStates.Picking && GateFiles.ReadChoice(folder) is null)
+                if (_store.Load(repoPath, branch) is not { } session)
                 {
-                    pickLock = GateFiles.TryTakePickLock(folder);
+                    return Error("no session for this repo+branch — call open first");
                 }
 
-                if (pickLock is null)
+                // A retry after the choice already moved the session on (a lost reply, a models' pick that finished): the stored answer.
+                var current = GateFiles.FolderOf(_settings.DataDir, session.State.SessionId, gate, session.State.TrackOf(gate).FileNumber);
+                if (GateFiles.ReadMeta(current) is { FinalSha256.Length: > 0 } done && done.FinalSha256 == GateFiles.Sha256(json)
+                    && GateFiles.ReadChoice(current) is not null)
                 {
-                    if (meta.State == GateStates.Waiting && GateFiles.ReadChoice(folder) is null)
+                    return Shown(done, current, warnings);
+                }
+
+                if (RoundMachine.ShowRefusal(session.State, gate) is { Length: > 0 } notYet)
+                {
+                    return Error(notYet);
+                }
+
+                var track = session.State.TrackOf(gate);
+                folder = GateFiles.FolderOf(_settings.DataDir, session.State.SessionId, gate, track.FileNumber);
+                var sha = GateFiles.Sha256(json);
+                var stored = GateFiles.ReadMeta(folder) ?? NewMeta(session, gate, track.FileNumber, file, json);
+                if (stored.FinalSha256.Length > 0)
+                {
+                    if (stored.FinalSha256 != sha)
                     {
-                        // The person may never have been told: the process may have died between the meta and the notice.
-                        _noticing.Offer(GateNotices.Waiting(meta, _gateClock.GetUtcNow()));
+                        return Error($"{GateFiles.Word(gate)} file {track.FileNumber} was already shown with other content — wait with "
+                            + "variant_choice. A changed drawing needs the person's 'Neither' and a new file");
                     }
 
-                    return Shown(meta, folder, warnings);
-                }
-            }
-            else
-            {
-                var picker = _settings.PickerOf(gate);
-                var page = GatePage.Build(file, new GatePageInfo(
-                    Path.GetFileName(repoPath.TrimEnd('/', '\\')), branch,
-                    session.State.Declarations?.ReasonFor(gate) ?? string.Empty,
-                    ReviewLines(session)), GateKit.Embedded);
-                GateFiles.WriteText(folder, "variants.final.json", json);
-                GateFiles.WriteText(folder, "gate.html", page.Html);
-                meta = stored with
-                {
-                    Title = file.Title,
-                    FinalSha256 = sha,
-                    PageScriptHash = page.PageScriptHash,
-                    FrameScriptHash = page.FrameScriptHash,
-                    Picker = picker,
-                    State = picker == GatePickers.Models ? GateStates.Picking : GateStates.Waiting,
-                    PickStarted = picker == GatePickers.Models ? _gateClock.GetUtcNow().UtcDateTime : null,
-                    Cards = CardsOf(file),
-                    Recommended = file.Recommended,
-                };
-                if (picker == GatePickers.Models)
-                {
-                    pickLock = GateFiles.TryTakePickLock(folder);
-                }
+                    // The same content again: the agent lost its reply. A pick that died runs again; a live one is left alone.
+                    meta = stored;
+                    if (meta.State == GateStates.Picking && GateFiles.ReadChoice(folder) is null)
+                    {
+                        pickLock = GateFiles.TryTakePickLock(folder);
+                    }
 
-                GateFiles.WriteMeta(folder, meta);
-                if (picker == GatePickers.Person)
+                    if (pickLock is null)
+                    {
+                        if (meta.State == GateStates.Waiting && GateFiles.ReadChoice(folder) is null)
+                        {
+                            // The person may never have been told: the process may have died between the meta and the notice.
+                            _noticing.Offer(GateNotices.Waiting(meta, _gateClock.GetUtcNow()));
+                        }
+
+                        return Shown(meta, folder, warnings);
+                    }
+                }
+                else
                 {
-                    _noticing.Offer(GateNotices.Waiting(meta, _gateClock.GetUtcNow()));
-                    return Shown(meta, folder, warnings);
+                    var picker = _settings.PickerOf(gate);
+                    var page = GatePage.Build(file, new GatePageInfo(
+                        Path.GetFileName(repoPath.TrimEnd('/', '\\')), branch,
+                        session.State.Declarations?.ReasonFor(gate) ?? string.Empty,
+                        ReviewLines(session)), GateKit.Embedded);
+                    GateFiles.WriteText(folder, "variants.final.json", json);
+                    GateFiles.WriteText(folder, "gate.html", page.Html);
+                    meta = stored with
+                    {
+                        Title = file.Title,
+                        FinalSha256 = sha,
+                        PageScriptHash = page.PageScriptHash,
+                        FrameScriptHash = page.FrameScriptHash,
+                        Picker = picker,
+                        State = picker == GatePickers.Models ? GateStates.Picking : GateStates.Waiting,
+                        PickStarted = picker == GatePickers.Models ? _gateClock.GetUtcNow().UtcDateTime : null,
+                        Cards = CardsOf(file),
+                        Recommended = file.Recommended,
+                    };
+                    if (picker == GatePickers.Models)
+                    {
+                        pickLock = GateFiles.TryTakePickLock(folder);
+                    }
+
+                    GateFiles.WriteMeta(folder, meta);
+                    if (picker == GatePickers.Person)
+                    {
+                        _noticing.Offer(GateNotices.Waiting(meta, _gateClock.GetUtcNow()));
+                        return Shown(meta, folder, warnings);
+                    }
                 }
             }
+        }
+        catch
+        {
+            pickLock?.Dispose(); // a throw before the pick must not keep the file's lock in this long-lived process
+            throw;
         }
 
         // The models' pick, outside the session's claim so a person's click is never blocked by it; its own lock says it is alive.
@@ -208,7 +216,7 @@ public sealed partial class PanelService
                 return Error("this session has no gate: the last plan round declared no UI or architecture change");
             }
 
-            if (answer.State != GateStates.Waiting || _gateClock.GetUtcNow() >= until)
+            if (answer.State is not (GateStates.Waiting or GateStates.Picking) || _gateClock.GetUtcNow() >= until)
             {
                 return Json(answer, ServerJsonContext.Default.VariantChoiceAnswer);
             }
@@ -224,7 +232,7 @@ public sealed partial class PanelService
         {
             var track = state.TrackOf(open);
             var id = GateFiles.FileIdOf(state.SessionId, open, track.FileNumber);
-            if (track.FileNumber > 1 && GateFiles.ReadMeta(GateFiles.FolderOf(_settings.DataDir, state.SessionId, open, track.FileNumber)) is not { FinalSha256.Length: > 0 })
+            if (track.FileNumber > 1 && !track.ReviewRan && !state.AwaitingResolve && GateFiles.ReadMeta(GateFiles.FolderOf(_settings.DataDir, state.SessionId, open, track.FileNumber)) is not { FinalSha256.Length: > 0 })
             {
                 var before = GateFiles.ReadChoice(GateFiles.FolderOf(_settings.DataDir, state.SessionId, open, track.FileNumber - 1));
                 return new VariantChoiceAnswer("redraw", GateFiles.Word(open), id, GateChoices.Neither, track.RedrawNote, before?.By,
@@ -242,7 +250,11 @@ public sealed partial class PanelService
                     : new VariantChoiceAnswer("not_shown", GateFiles.Word(open), id, Instruction: RoundMachine.NextAtTheGate(state));
             }
 
-            GateChoices.Unstuck(folder, meta, _gateClock, _noticing.Offer);
+            if (GateChoices.Unstuck(folder, meta, _gateClock, _noticing.Offer).State == GateStates.Picking)
+            {
+                return new VariantChoiceAnswer(GateStates.Picking, GateFiles.Word(open), id,
+                    Instruction: "The models are still picking. Call variant_choice again; do not ask the person yet.");
+            }
 
             return new VariantChoiceAnswer(GateStates.Waiting, GateFiles.Word(open), id,
                 Instruction: "Nothing is chosen yet. Call variant_choice again (it waits up to 50 s), or end your turn and tell the person "
@@ -291,16 +303,18 @@ public sealed partial class PanelService
 
         if (choice is null)
         {
-            var waiting = meta with { State = GateStates.Waiting, PickStarted = null };
-            GateFiles.WriteMeta(folder, waiting);
-            _noticing.Offer(GateNotices.Disagree(waiting, why[0], _gateClock.GetUtcNow()));
-            _noticing.Offer(GateNotices.Waiting(waiting, _gateClock.GetUtcNow()));
+            GateChoices.HandToThePerson(_settings.DataDir, folder, meta, why[0], _gateClock, _noticing.Offer);
             return;
         }
 
         var recorded = GateChoices.Record(_settings.DataDir, _store, meta.FileId, meta.FinalSha256, choice, string.Empty, "models", why,
             _gateClock, _noticing.Offer);
         _log.Information("the models' pick of {FileId}: {Choice} — {Outcome}", meta.FileId, choice, recorded.Sentence);
+        if (recorded.Outcome != ChoiceOutcome.Recorded)
+        {
+            // The models agreed but the record did not land (the session stayed busy): the person decides, and is told.
+            GateChoices.HandToThePerson(_settings.DataDir, folder, meta, "the models' pick could not be recorded — please choose", _gateClock, _noticing.Offer);
+        }
     }
 
     /// <summary>The agreed variant and every reason, or null with the one reason the person decides.</summary>
@@ -345,7 +359,7 @@ public sealed partial class PanelService
         Json(new ShowVariantsAnswer(meta.FileId, meta.FinalSha256, Path.Combine(folder, "gate.html"), meta.Picker, meta.State,
             meta.State switch
             {
-                GateStates.Chosen => "The models picked a variant. Call variant_choice to read it.",
+                GateStates.Chosen => "A variant was chosen. Call variant_choice to read it.",
                 GateStates.Picking => "The models are picking. Call variant_choice (it waits up to 50 s).",
                 _ => "The variants wait for the person in the coai sidebar. Call variant_choice (it waits up to 50 s) until it says chosen or redraw.",
             },

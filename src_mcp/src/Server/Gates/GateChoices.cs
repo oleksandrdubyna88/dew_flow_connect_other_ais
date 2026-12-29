@@ -150,6 +150,26 @@ public static class GateChoices
         return waiting;
     }
 
+    /// <summary>
+    /// The models did not record a choice: under the session's claim — the one a click takes — and only while no choice exists,
+    /// the file waits for the person, with one <c>gate-models-disagree</c> and the waiting notice. A click that landed first wins and
+    /// nothing is written; with no claim in time the meta stays <c>picking</c> with its lock about to be freed, which the next
+    /// reader hands over (<see cref="Unstuck"/>).
+    /// </summary>
+    public static void HandToThePerson(string dataDir, string folder, GateMeta meta, string reason, TimeProvider clock, Func<ServerNotice, bool>? notice)
+    {
+        using var claim = TakeClaim(dataDir, meta, clock);
+        if (claim is null || GateFiles.ReadChoice(folder) is not null)
+        {
+            return;
+        }
+
+        var waiting = meta with { State = GateStates.Waiting, PickStarted = null };
+        GateFiles.WriteMeta(folder, waiting);
+        notice?.Invoke(GateNotices.Disagree(waiting, reason, clock.GetUtcNow()));
+        notice?.Invoke(GateNotices.Waiting(waiting, clock.GetUtcNow()));
+    }
+
     private static SessionClaim? TakeClaim(string dataDir, GateMeta meta, TimeProvider clock)
     {
         var until = clock.GetUtcNow() + ClaimWait;

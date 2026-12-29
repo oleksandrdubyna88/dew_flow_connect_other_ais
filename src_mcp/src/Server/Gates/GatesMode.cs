@@ -56,7 +56,10 @@ internal static class GatesMode
     /// <summary>The listing itself, a stuck pick repaired on the way (plan section 9).</summary>
     internal static GatesListing Listing(PanelSettings settings, TimeProvider clock, Func<Core.Notices.ServerNotice, bool>? notice)
     {
-        var rows = new List<GateRow>();
+        // A meta that says chosen or redraw was written after its choice.json, so only the newest of those are opened further; a
+        // meta that still says waiting or picking is checked against its choice.json (a process may have died in between).
+        var open = new List<GateRow>();
+        var done = new List<(string Folder, GateMeta Meta)>();
         foreach (var (folder, stored) in GateFiles.All(settings.DataDir))
         {
             if (stored.FinalSha256.Length == 0)
@@ -64,19 +67,36 @@ internal static class GatesMode
                 continue; // reviewed, never shown
             }
 
-            var meta = GateChoices.Unstuck(folder, stored, clock, notice);
-            var choice = GateFiles.ReadChoice(folder);
-            var state = choice is null ? meta.State : choice.Choice == GateChoices.Neither ? GateStates.Redraw : GateStates.Chosen;
-            rows.Add(new GateRow(meta.FileId, meta.Gate, meta.RepoPath, meta.Branch, meta.Title, meta.Created, state,
-                choice?.Choice, choice?.By, choice is { Note.Length: > 0 } ? choice.Note : null, System.IO.Path.Combine(folder, "gate.html"),
-                meta.FinalSha256, meta.PageScriptHash, meta.FrameScriptHash, meta.Cards, meta.Recommended));
+            if (stored.State is not (GateStates.Waiting or GateStates.Picking))
+            {
+                done.Add((folder, stored));
+                continue;
+            }
+
+            var row = RowOf(folder, GateChoices.Unstuck(folder, stored, clock, notice));
+            if (row.State is GateStates.Waiting or GateStates.Picking)
+            {
+                open.Add(row);
+            }
+            else
+            {
+                done.Add((folder, stored with { State = row.State }));
+            }
         }
 
-        var open = rows.Where(r => r.State is GateStates.Waiting or GateStates.Picking);
-        var finished = rows.Where(r => r.State is not (GateStates.Waiting or GateStates.Picking))
-            .GroupBy(r => r.Gate)
-            .SelectMany(g => g.OrderByDescending(r => r.Created).Take(FinishedPerGate));
+        var finished = done.GroupBy(d => d.Meta.Gate)
+            .SelectMany(g => g.OrderByDescending(d => d.Meta.Created).Take(FinishedPerGate))
+            .Select(d => RowOf(d.Folder, d.Meta));
         return new GatesListing([.. open.Concat(finished).OrderByDescending(r => r.Created)]);
+    }
+
+    private static GateRow RowOf(string folder, GateMeta meta)
+    {
+        var choice = GateFiles.ReadChoice(folder);
+        var state = choice is null ? meta.State : choice.Choice == GateChoices.Neither ? GateStates.Redraw : GateStates.Chosen;
+        return new GateRow(meta.FileId, meta.Gate, meta.RepoPath, meta.Branch, meta.Title, meta.Created, state,
+            choice?.Choice, choice?.By, choice is { Note.Length: > 0 } ? choice.Note : null, System.IO.Path.Combine(folder, "gate.html"),
+            meta.FinalSha256, meta.PageScriptHash, meta.FrameScriptHash, meta.Cards, meta.Recommended);
     }
 
     /// <summary><c>--gate-choose --file &lt;id&gt; --sha256 &lt;hex&gt; --choice &lt;v1|v2|v3|neither&gt; [--note-file &lt;path&gt;]</c>.</summary>
@@ -111,7 +131,7 @@ internal static class GatesMode
             {
                 text = File.ReadAllText(noteFile);
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
             {
                 note($"--gate-choose: the note file could not be read: {e.Message}");
                 return BadRequest;
