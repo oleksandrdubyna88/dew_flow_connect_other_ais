@@ -14,8 +14,6 @@ const SHELL = `
   .catalog .pane { max-width: none; }
   /* The old page's sections, moved whole (E4.1): the width they were written for. */
   .catalog .moved { max-width: 760px; padding: 4px 2px 16px; }
-  /* The MCP server, one and a half times the size, as on the old page — the tab people read rather than set. */
-  .catalog [data-pane="setup/mcp"] .moved { zoom: 1.5; }
   .catalog .used-by { margin: 8px 0 10px; color: var(--muted); }
   /* Setup's tables (E4.5): the CLIs and the MCP clients. */
   .catalog table.map { border-collapse: collapse; margin: 6px 0 12px; }
