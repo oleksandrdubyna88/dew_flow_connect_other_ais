@@ -64,7 +64,7 @@ public sealed class ReviewPlanTakesACommittedPlanTests : FakeCliRoundTests
             text.Append($"{i:D5} the build step that comes after step {i - 1} and keeps this line a plausible length\n");
         }
 
-        return text.Append(lastLine).ToString();
+        return text.Append(Declared.Lines).Append('\n').Append(lastLine).ToString();
     }
 
     private async Task<(JsonElement Answer, string[] Prompts)> RoundAsync(PanelService service, string branch, PlanInput input)

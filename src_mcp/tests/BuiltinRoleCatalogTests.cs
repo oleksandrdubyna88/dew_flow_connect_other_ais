@@ -52,7 +52,7 @@ public sealed class BuiltinRoleCatalogTests
     }
 
     [Fact]
-    public void TheCatalog_IsTodaysNineRolesAndThirtyOnePrompts_InTodaysOrder()
+    public void TheCatalog_IsTodaysElevenRolesAndThirtyThreePrompts_InTodaysOrder()
     {
         // The characterization of what `PromptCatalog.All` and `PanelConfig.AllRoles` were the day
         // the catalog became data. Ids are permanent — settings keys, session files and the rounds
@@ -71,7 +71,9 @@ public sealed class BuiltinRoleCatalogTests
             // The feature stage's one, appended for the same reason (S2.1 of the feature-review plan).
             "FeatureReview",
             // The tests stage's one, appended for the same reason (issue #1136).
-            "TestsReview");
+            "TestsReview",
+            // The two gates' drawing reviewers, appended for the same reason (issue #1174).
+            "ArchitectureVariants", "DesignVariants");
 
         // And the constants are those literals, so the rest of the file may keep reading them.
         (RoleCatalog.PlanRole, RoleCatalog.ConventionsRole, RoleCatalog.ArchitectureRole,
@@ -84,12 +86,12 @@ public sealed class BuiltinRoleCatalogTests
         // point of pinning a number instead of a shape. Twenty-nine since plan 4: the document
         // role's three lenses and the summary role's one. Thirty since the feature stage: its one
         // role has one prompt, because a whole-feature review is one question until a lens earns
-        // its place in a measurement. Thirty-one since the tests stage (issue #1136), for the same reason.
-        RoleCatalog.Builtin.Roles.Sum(r => r.Prompts.Count).Should().Be(31);
+        // its place in a measurement. Thirty-one since the tests stage (issue #1136), for the same reason; thirty-three since the gates (issue #1174), one each.
+        RoleCatalog.Builtin.Roles.Sum(r => r.Prompts.Count).Should().Be(33);
         RoleCatalog.Builtin.Roles.Select(r => r.Prompts.Count).Should().Equal(
-            [6, 1, 6, 6, 6, 3, 1, 1, 1],
+            [6, 1, 6, 6, 6, 3, 1, 1, 1, 1, 1],
             "six choices per section, and the conventions role has one — the shape the operator asked for; "
-            + "plan 4's document role has three lenses and its summary role one; the feature role one; the tests role one");
+            + "plan 4's document role has three lenses and its summary role one; the feature role one; the tests role one; each gate role one");
 
         // And each of the twenty-five by NAME. A prompt id is as permanent as a role id: it is the
         // file under `<dataDir>/prompts/`, the value stored in COAI_PROMPTS_PER_ROUND, and the
@@ -106,14 +108,17 @@ public sealed class BuiltinRoleCatalogTests
             "document-review", "document-decisions", "document-reader", "document-summary",
             "feature-review",
             "tests-review",
+            "architecture-variants", "design-variants",
         ]);
 
         RoleCatalog.Builtin.ById(RoleCatalog.PlanRole)!.Stage.Should().Be(RoleStages.Plan);
         RoleCatalog.Builtin.ById(RoleCatalog.FeatureRole)!.Stage.Should().Be(RoleStages.Feature);
         RoleCatalog.Builtin.ById(RoleCatalog.TestsRole)!.Stage.Should().Be(RoleStages.Tests);
-        RoleCatalog.Builtin.Roles.Where(r => r.Id is not (RoleCatalog.PlanRole or RoleCatalog.FeatureRole or RoleCatalog.TestsRole))
+        RoleCatalog.Builtin.ById(RoleCatalog.ArchitectureGateRole)!.Stage.Should().Be(RoleStages.ArchitectureGate);
+        RoleCatalog.Builtin.ById(RoleCatalog.DesignGateRole)!.Stage.Should().Be(RoleStages.DesignGate);
+        RoleCatalog.Builtin.Roles.Where(r => r.Id is not (RoleCatalog.PlanRole or RoleCatalog.FeatureRole or RoleCatalog.TestsRole or RoleCatalog.ArchitectureGateRole or RoleCatalog.DesignGateRole))
             .Should().OnlyContain(r => r.Stage == RoleStages.Result,
-                "every shipped role but the plan, feature and tests ones belongs to the result stage");
+                "every shipped role but the plan, feature, tests and gate ones belongs to the result stage");
 
         // And the BUCKET each shipped role is in, which is what a round is now selected by. Pinned
         // as a list rather than as a predicate, because the mistake this guards is a role changing
@@ -125,6 +130,7 @@ public sealed class BuiltinRoleCatalogTests
             RoleBuckets.ResultDocument, RoleBuckets.ResultDocument,
             RoleBuckets.FeatureCode,
             RoleBuckets.TestsCode,
+            RoleBuckets.ArchitectureGateCode, RoleBuckets.DesignGateCode,
         ]);
     }
 

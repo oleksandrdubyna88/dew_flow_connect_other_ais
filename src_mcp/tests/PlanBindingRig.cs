@@ -26,7 +26,7 @@ internal sealed class PlanBindingRig : IAsyncDisposable
 
     internal const string PlanFile = "plan/PLAN.md";
 
-    internal const string PlanText = "# The plan\n\nGoal: the thing is written, tested and proven by a test, so that the feature can name it. What must be true when it is done: src/thing.cs exists, a test names it, and the rounds that review it judge it against this text.\n\nConstraints: no new dependency, and the launcher stays the one launcher of the build.\n";
+    internal const string PlanText = "# The plan\n\nGoal: the thing is written, tested and proven by a test, so that the feature can name it. What must be true when it is done: src/thing.cs exists, a test names it, and the rounds that review it judge it against this text.\n\nConstraints: no new dependency, and the launcher stays the one launcher of the build.\n" + "\n" + Declared.Lines + "\n";
 
     private readonly CodeRoundHarness _h = new();
 

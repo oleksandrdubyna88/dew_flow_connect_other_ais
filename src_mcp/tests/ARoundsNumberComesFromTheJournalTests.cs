@@ -156,7 +156,7 @@ public sealed class ARoundsNumberComesFromTheJournalTests : IAsyncLifetime
         var service = Service();
         await service.OpenAsync(_repo, "feature");
         Script(Clean);
-        await service.ReviewPlanAsync(_repo, "feature", "a plan nobody objects to");
+        await service.ReviewPlanAsync(_repo, "feature", Declared.Plan("a plan nobody objects to"));
         await service.ResolveAsync(_repo, "feature", "[]");
         Script(Clean);
         Parse(await service.ReviewCodeAsync(_repo, "feature", "main", Scope)).GetProperty("verdict").GetString()

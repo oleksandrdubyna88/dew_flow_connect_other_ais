@@ -36,7 +36,11 @@ internal abstract record PlanBindingOutcome
     public sealed record Refused(string Sentence) : PlanBindingOutcome;
 
     /// <summary>The binding holds: the plan the session inherits and the text of that plan revision, read from the commit that was approved.</summary>
-    public sealed record Bound(InheritedPlan Plan, string PlanText) : PlanBindingOutcome;
+    public sealed record Bound(InheritedPlan Plan, string PlanText) : PlanBindingOutcome
+    {
+        /// <summary>The variants chosen at the gates of the session the plan was approved in (issue #1174), for the code scope.</summary>
+        public string Choices { get; init; } = string.Empty;
+    }
 }
 
 /// <summary>
@@ -100,7 +104,10 @@ internal static class CoderPlanBinding
 
         return unread.Length > 0
             ? Refused(unread)
-            : new PlanBindingOutcome.Bound(new InheritedPlan(job.Plan!.SourceSession, job.Plan.StartBranch, HashOf(plan), plan.Commit, plan.Path, job.JobId), text);
+            : new PlanBindingOutcome.Bound(new InheritedPlan(job.Plan!.SourceSession, job.Plan.StartBranch, HashOf(plan), plan.Commit, plan.Path, job.JobId), text)
+            {
+                Choices = sessions.Load(repoPath, job.Plan.StartBranch) is { } source ? RoundMachine.ChoicesForTheScope(source.State) : string.Empty,
+            };
     }
 
     /// <summary>The text the code rounds are judged against: a plan file as the approved commit holds it, or the pack a folder round made, rebuilt at that commit.</summary>
@@ -157,6 +164,12 @@ internal static class CoderPlanBinding
         if (approved is null)
         {
             return (null, $"session {link.SourceSession} of branch '{link.StartBranch}' has no plan that proceeded now");
+        }
+
+        // A plan whose gate waits for a choice (issue #1174) is not yet a plan to build: the choice belongs to it.
+        if (RoundMachine.OpenGate(source.State) is { } gate)
+        {
+            return (null, $"the {GateSentences.Word(gate)} gate of session {link.SourceSession} (branch '{link.StartBranch}') is open — a variant must be chosen there before a job builds its plan");
         }
 
         return HashOf(approved) != link.PlanHash || approved.Commit != link.PlanCommit

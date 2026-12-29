@@ -191,7 +191,7 @@ public sealed class ACustomRoleReviewsAChangeTests : IAsyncLifetime
         await service.OpenAsync(_repo, "feature");
 
         Script(OneMajor);
-        var plan = Parse(await service.ReviewPlanAsync(_repo, "feature", Scope));
+        var plan = Parse(await service.ReviewPlanAsync(_repo, "feature", Declared.Plan(Scope)));
 
         plan.GetProperty("reviewers").GetString().Should().Contain("2 reviewers",
             "the shipped plan role and the one this person added");

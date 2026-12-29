@@ -52,6 +52,8 @@
     <EmbeddedResource Include="consultant\consult.md" LogicalName="CoaiMcp.prompts.consult.md" />
     <!-- The prompt of the AskUserQuestion hook (epoch 4 E1): id "ask-hook" in RolePrompts, so a person may override it like every prompt. -->
     <EmbeddedResource Include="Hooks\ask-hook.md" LogicalName="CoaiMcp.prompts.ask-hook.md" />
+    <!-- The gates' drawing prompt for the main AI (issue #1174): an MCP prompt, OUTSIDE prompts\ for the reason the consultant's is (no role seed names it). -->
+    <EmbeddedResource Include="Gates\gate-draw.md" LogicalName="CoaiMcp.gate-draw.md" />
     <!-- The capability record of the AskUserQuestion hook (epoch 4 E1 s1 t2): claude.askHook of the shipped install-clients.json, read by AskHookCapability. -->
     <EmbeddedResource Include="..\..\shared\install-clients.json" LogicalName="CoaiMcp.install-clients.json" />
     <!-- The roles' defaults per main-AI vendor (v2 E3.S7): inside the binary for the same reason as the prompts above. -->

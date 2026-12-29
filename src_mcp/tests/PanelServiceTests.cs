@@ -72,7 +72,7 @@ public sealed class PanelServiceTests : IAsyncLifetime
         var service = _h.Service();
         await service.OpenAsync(_h.Repo, "feature");
 
-        Parse(await service.ReviewPlanAsync(_h.Repo, "feature", "the plan"))
+        Parse(await service.ReviewPlanAsync(_h.Repo, "feature", Declared.Plan("the plan")))
             .GetProperty("verdict").GetString().Should().Be("proceed");
         Parse(await service.ResolveAsync(_h.Repo, "feature", "[]"))
             .GetProperty("instruction").GetString().Should().Contain("review_code");
@@ -89,7 +89,7 @@ public sealed class PanelServiceTests : IAsyncLifetime
         CodeRoundHarness.SetAnswer(OneMajor);
         var service = _h.Service(threshold: 0);
         await service.OpenAsync(_h.Repo, "feature");
-        await service.ReviewPlanAsync(_h.Repo, "feature", "the plan");
+        await service.ReviewPlanAsync(_h.Repo, "feature", Declared.Plan("the plan"));
 
         var answer = Parse(await service.ResolveAsync(_h.Repo, "feature", """[{"finding": 0, "action": "reject"}]"""));
 
@@ -102,12 +102,12 @@ public sealed class PanelServiceTests : IAsyncLifetime
         CodeRoundHarness.SetAnswer(OneMajor);
         var service = _h.Service(threshold: 0);
         await service.OpenAsync(_h.Repo, "feature");
-        await service.ReviewPlanAsync(_h.Repo, "feature", "the plan");
+        await service.ReviewPlanAsync(_h.Repo, "feature", Declared.Plan("the plan"));
         await service.ResolveAsync(_h.Repo, "feature",
             """[{"finding": 0, "action": "reject", "reason": "constant time is not required for this token"}]""");
 
         // The reviewers repeat the same remark with the same argument next round.
-        var answer = Parse(await service.ReviewPlanAsync(_h.Repo, "feature", "the plan v2"));
+        var answer = Parse(await service.ReviewPlanAsync(_h.Repo, "feature", Declared.Plan("the plan v2")));
 
         answer.GetProperty("verdict").GetString().Should().Be("proceed", "a standing rejection does not count");
         answer.GetProperty("discounted").GetArrayLength().Should().Be(1);
@@ -118,7 +118,7 @@ public sealed class PanelServiceTests : IAsyncLifetime
     {
         var service = _h.Service();
         await service.OpenAsync(_h.Repo, "feature");
-        await service.ReviewPlanAsync(_h.Repo, "feature", "the plan");
+        await service.ReviewPlanAsync(_h.Repo, "feature", Declared.Plan("the plan"));
         await service.ResolveAsync(_h.Repo, "feature", "[]");
 
         var reborn = _h.Service(); // a fresh instance over the same data dir IS the restart
@@ -166,7 +166,7 @@ public sealed class PanelServiceTests : IAsyncLifetime
         {
             var service = _h.Service();
             await service.OpenAsync(_h.Repo, "feature");
-            await service.ReviewPlanAsync(_h.Repo, "feature", "the plan");
+            await service.ReviewPlanAsync(_h.Repo, "feature", Declared.Plan("the plan"));
             await service.ResolveAsync(_h.Repo, "feature", "[]");
             Directory.GetFiles(record).Should().HaveCount(2, "the plan stage is one reviewer per provider");
             foreach (var file in Directory.GetFiles(record))
@@ -204,7 +204,7 @@ public sealed class PanelServiceTests : IAsyncLifetime
         {
             var service = _h.Service();
             await service.OpenAsync(_h.Repo, "feature");
-            await service.ReviewPlanAsync(_h.Repo, "feature", "the plan");
+            await service.ReviewPlanAsync(_h.Repo, "feature", Declared.Plan("the plan"));
 
             var worktrees = Path.Combine(_h.Data, "worktrees");
             var created = Directory.Exists(worktrees) ? Directory.GetDirectories(worktrees) : [];
@@ -236,7 +236,7 @@ public sealed class PanelServiceTests : IAsyncLifetime
         {
             var service = _h.Service();
             await service.OpenAsync(_h.Repo, "feature");
-            await service.ReviewPlanAsync(_h.Repo, "feature", "the plan");
+            await service.ReviewPlanAsync(_h.Repo, "feature", Declared.Plan("the plan"));
 
             var prompts = Directory.GetFiles(record, "*.argv")
                 .Select(f => LaunchRecords.Read(f).Split('\0')[^1])

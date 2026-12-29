@@ -94,7 +94,7 @@ public sealed class ARowsSystemPromptLeavesNoTraceTests : IAsyncLifetime
             Console.SetError(serverStderr);
             var service = Service(new LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(logged).CreateLogger());
             await service.OpenAsync(_repo, "feature");
-            reply = await service.ReviewPlanAsync(_repo, "feature", Scope);
+            reply = await service.ReviewPlanAsync(_repo, "feature", Declared.Plan(Scope));
         }
         finally
         {

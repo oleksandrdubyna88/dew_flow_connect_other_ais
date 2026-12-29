@@ -132,7 +132,7 @@ public sealed class AKimiRowRunsThroughTheServiceOnWsl2Tests : IAsyncLifetime
         var service = Service(data);
         await service.OpenAsync(repo, "feature");
 
-        var planned = JsonDocument.Parse(await service.ReviewPlanAsync(repo, "feature", Scope)).RootElement;
+        var planned = JsonDocument.Parse(await service.ReviewPlanAsync(repo, "feature", Declared.Plan(Scope))).RootElement;
         var status = JsonDocument.Parse(await service.StatusAsync(repo, "feature")).RootElement;
 
         planned.GetProperty("verdict").GetString().Should().Be("proceed", $"the fake Kimi answered a clean review: {planned}");
@@ -173,7 +173,7 @@ public sealed class AKimiRowRunsThroughTheServiceOnWsl2Tests : IAsyncLifetime
         var (repo, data) = await RepositoryAsync();
         var service = Service(data);
         await service.OpenAsync(repo, "feature");
-        var planned = await service.ReviewPlanAsync(repo, "feature", Scope);
+        var planned = await service.ReviewPlanAsync(repo, "feature", Declared.Plan(Scope));
         await service.ResolveAsync(repo, "feature", "[]");
 
         var answered = await service.ReviewCodeAsync(repo, "feature", "main", Scope);

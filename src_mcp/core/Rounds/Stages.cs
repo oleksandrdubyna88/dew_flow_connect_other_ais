@@ -114,6 +114,23 @@ public static class Stages
             RecordsSha: true,
             Answers: SchemaShape.Finding,
             Reads: ReaderMaterial.Change),
+        // The gates (issue #1174). `resolve` never advances them — a recorded choice does (RoundMachine.Gates) — so their
+        // AdvancesTo is where a choice goes when the declarations name no later gate, and the completed sentence is the one a
+        // choice reply uses. One review round per variants file: a `revise` never comes from them.
+        new(Stage.ArchitectureGate, RoleBuckets.ArchitectureGateCode, "architecture gate", "architecture-gate",
+            AdvancesTo: Stage.CodeReview,
+            CompletedSentence: GateSentences.Chosen,
+            ReviseInstruction: GateSentences.FixThenShow,
+            RecordsSha: true,
+            Answers: SchemaShape.Finding,
+            Reads: ReaderMaterial.Change),
+        new(Stage.DesignGate, RoleBuckets.DesignGateCode, "design gate", "design-gate",
+            AdvancesTo: Stage.CodeReview,
+            CompletedSentence: GateSentences.Chosen,
+            ReviseInstruction: GateSentences.FixThenShow,
+            RecordsSha: true,
+            Answers: SchemaShape.Finding,
+            Reads: ReaderMaterial.Change),
     ];
 
     private static readonly FrozenDictionary<Stage, StageDescriptor> ByStage =

@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using CoaiMcp.Core.Context;
+using CoaiMcp.Core.GateVariants;
 using CoaiMcp.Core.Rounds;
 using CoaiMcp.Runners.Context;
 using CoaiMcp.Runners.Processes;
@@ -17,7 +18,7 @@ namespace CoaiMcp.Server;
 /// this class carries data between the wire, the runners and the state machine — and answers
 /// every failure as a sentence in JSON, never as an exception up the stdio stack.
 /// </summary>
-public sealed class PanelService
+public sealed partial class PanelService
 {
     private readonly PanelSettings _settings;
     private readonly VaultKeys _keys;
@@ -70,6 +71,7 @@ public sealed class PanelService
         _launcher = launcher;
         _log = log;
         _noticing = noticing;
+        _gateClock = clock ?? TimeProvider.System;
         _environment = environment ?? Environment.GetEnvironmentVariable;
         // The store converts a held session it loads across the same boundary the migration uses: an answered hold is announced through the host's writer first.
         _store = new SessionStore(settings.DataDir, settings.Rounds.Catalog) { Notice = noticing.Settled, Log = log };
@@ -662,11 +664,28 @@ public sealed class PanelService
             return Error(((PlanInputOutcome.Refused)prepared).Sentence);
         }
 
+        // The two declaration lines (issue #1174) decide which gates follow the plan stage. A plan without them is refused here,
+        // before the claim and any round: read as "no" they would let a plan skip both gates by omission.
+        // A feature folder's pack fences every file, so its lines are read from inside the files.
+        var (declarations, undeclared) = plan.Source is { Origin: Core.Rounds.PlanOrigin.Folder }
+            ? PlanDeclarationReader.ReadPack(plan.Text)
+            : PlanDeclarationReader.Read(plan.Text);
+        if (declarations is null)
+        {
+            _log.Warning("review_plan refused before any reviewer: the declaration lines are missing or malformed");
+            return Error(undeclared);
+        }
+
         // No floor here on purpose. A three-line plan is a BAD plan, and saying so is the reviewers'
         // job — refusing it at the gate does their work for them and takes away the one round that
         // would have told the person why. The floor belongs to the code stage, where the scope has
         // something to be checked against.
-        return await _engine.RunStageAsync(repoPath, branch, plan.Text, new StageRun(RoundMachine.BeginPlanRound,
+        return await _engine.RunStageAsync(repoPath, branch, plan.Text, new StageRun(
+            state => RoundMachine.BeginPlanRound(state) switch
+            {
+                Transition.Moved { State: var begun } => new Transition.Moved(begun with { Declarations = declarations }),
+                var refused => refused,
+            },
             NeedsWorktree: false, Stage: Stage.PlanReview, ReadsCheckout: false,
             async (session, workingDir, _, roundToken) =>
             {
@@ -796,7 +815,9 @@ public sealed class PanelService
                 var collected = await _context.CollectAsync(repoPath, baseRef, sha, ct: roundToken);
                 var shaped = DiffShaper.Shape(collected.Files);
                 var measured = await RoundSizer.MeasureAsync(_context, repoPath, sha, collected, shaped, session.Rounds, _log, roundToken);
-                var bundle = new ReviewBundle(scope, branch, baseRef, sha, shaped);
+                // The variants chosen at the gates (issue #1174) ride with the scope, so a reviewer can say when the code does not follow them.
+                var choices = RoundMachine.ChoicesForTheScope(session.State) is { Length: > 0 } own ? own : inherited?.Choices ?? string.Empty;
+                var bundle = new ReviewBundle(choices.Length > 0 ? scope + "\n\n" + choices : scope, branch, baseRef, sha, shaped);
 
                 // WHICH commit this round is a diff of, said out loud. Findings re-read a week later
                 // cannot be re-checked without it — and each fallback is worth its own sentence,
@@ -1847,9 +1868,12 @@ public sealed class PanelService
                 // A stage that ADVANCED says so in its own words — the stage that just completed
                 // owns the sentence. It read `Done => "The code stage is complete"`, which told a
                 // document review a code round had finished (§9.2 of the feature-review plan).
+                // A stage that advances INTO a gate (issue #1174) names the drawing; a gate round stays in its gate.
                 var instruction = moved.State.Stage != session.State.Stage
-                    ? Stages.Of(session.State.Stage).CompletedSentence
-                    : "Decisions recorded. Apply the accepted findings, then run the review again.";
+                    ? GateSentences.Entering(moved.State.Stage) is { Length: > 0 } entering ? entering + "\n\n" + GateDrawPrompt.Text : Stages.Of(session.State.Stage).CompletedSentence
+                    : RoundMachine.GateOf(session.State.Stage) is not null
+                        ? "Decisions recorded. Now " + GateSentences.FixThenShow + "."
+                        : "Decisions recorded. Apply the accepted findings, then run the review again.";
                 return Json(new ResolveAnswer(moved.State.Stage.ToString(), moved.State.AwaitingResolve, decisions.Count, instruction),
                     ServerJsonContext.Default.ResolveAnswer);
             default:
@@ -1979,6 +2003,9 @@ public sealed class PanelService
         Consultations = _consultations.OpenIn(session.State.RepoPath),
         Pending = session.State.AwaitingResolve ? session.Pending : [],
         Inherited = session.State.Inherited,
+        Gates = session.State.Declarations is { } declared && (declared.Ui || declared.Architecture)
+            ? new GateStatus(declared, session.State.ArchitectureTrack, session.State.DesignTrack, RoundMachine.NextAtTheGate(session.State))
+            : null,
     };
 
     /// <summary>

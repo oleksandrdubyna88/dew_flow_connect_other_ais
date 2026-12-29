@@ -137,7 +137,7 @@ public sealed class AnUnrecordedRoundIsNotAnAnswerTests : IAsyncLifetime
         Assert.SkipUnless(FolderHolds.CanMakeOneUndeletable, "a privileged Unix process writes where the mode forbids");
         using var folder = FolderHolds.Unwritable(sessions);
 
-        var answer = Parse(await service.ReviewPlanAsync(_repo, "feature", "a plan worth reviewing"));
+        var answer = Parse(await service.ReviewPlanAsync(_repo, "feature", Declared.Plan("a plan worth reviewing")));
 
         answer.TryGetProperty("error", out var error).Should().BeTrue(
             "an answer whose findings cannot be resolved is a failure, not a verdict");

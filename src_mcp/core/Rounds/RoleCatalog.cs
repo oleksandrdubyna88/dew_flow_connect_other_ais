@@ -18,6 +18,12 @@ public static class RoleStages
     /// <summary>The tests gate — a branch's tests, its definition of done and its acceptance checks, after its code stage (issue #1136).</summary>
     public const string Tests = "tests";
 
+    /// <summary>The architecture gate — Today and 2-3 variants as diagrams, before the code (issue #1174).</summary>
+    public const string ArchitectureGate = "architecture-gate";
+
+    /// <summary>The design gate — Today and 2-3 variants as mockups, before the code (issue #1174).</summary>
+    public const string DesignGate = "design-gate";
+
     /// <summary>
     /// Every stage a role can belong to — the ONE list the seed loader and a person's composition read.
     /// </summary>
@@ -26,7 +32,7 @@ public static class RoleStages
     /// (S2.1 of the feature-review plan); a stage added to one and not the other would have been a
     /// shipped role the seed accepts and a person's row composition refuses, in the same build.
     /// </remarks>
-    public static readonly ImmutableArray<string> All = [Plan, Result, Feature, Tests];
+    public static readonly ImmutableArray<string> All = [Plan, Result, Feature, Tests, ArchitectureGate, DesignGate];
 
     /// <summary>The list as a refusal spells it: <c>'plan', 'result' or 'feature'</c>.</summary>
     public static string Spelled => $"{string.Join(", ", All[..^1].Select(s => $"'{s}'"))} or '{All[^1]}'";
@@ -61,6 +67,12 @@ public static class RoleBuckets
 
     /// <summary>The tests stage's roster: a programming task, because what it reads is the change and its tests.</summary>
     public static readonly RoleBucket TestsCode = new(RoleStages.Tests, ProgrammingTask: true);
+
+    /// <summary>The architecture gate's roster: a programming task, because the reviewer reads the branch beside the diagrams.</summary>
+    public static readonly RoleBucket ArchitectureGateCode = new(RoleStages.ArchitectureGate, ProgrammingTask: true);
+
+    /// <summary>The design gate's roster: a programming task, because the reviewer reads the branch beside the mockups.</summary>
+    public static readonly RoleBucket DesignGateCode = new(RoleStages.DesignGate, ProgrammingTask: true);
 }
 
 /// <summary>
@@ -178,6 +190,12 @@ public sealed record RoleCatalog
 
     /// <summary>The one shipped role of the tests stage (issue #1136).</summary>
     public const string TestsRole = "TestsReview";
+
+    /// <summary>The one shipped role of the architecture gate (issue #1174).</summary>
+    public const string ArchitectureGateRole = "ArchitectureVariants";
+
+    /// <summary>The one shipped role of the design gate (issue #1174).</summary>
+    public const string DesignGateRole = "DesignVariants";
 
     /// <summary>The one prompt that judges nothing but the project's own written rules.</summary>
     public const string ConventionsId = "conventions";

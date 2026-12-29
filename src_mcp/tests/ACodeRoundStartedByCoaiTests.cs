@@ -127,7 +127,7 @@ public sealed partial class ACodeRoundStartedByCoaiTests : IAsyncLifetime
         var service = Service(data);
         await service.OpenAsync(_repo, Branch);
         Script(Clean);
-        await service.ReviewPlanAsync(_repo, Branch, "a plan nobody objects to");
+        await service.ReviewPlanAsync(_repo, Branch, Declared.Plan("a plan nobody objects to"));
         await service.ResolveAsync(_repo, Branch, "[]");
 
         return service;
@@ -251,7 +251,7 @@ public sealed partial class ACodeRoundStartedByCoaiTests : IAsyncLifetime
         }));
         var planned = Service(world.DataDir);
         await planned.OpenAsync(_repo, Branch);
-        await planned.ReviewPlanAsync(_repo, Branch, "a plan nobody objects to");
+        await planned.ReviewPlanAsync(_repo, Branch, Declared.Plan("a plan nobody objects to"));
         await planned.ResolveAsync(_repo, Branch, "[]");
         Script(TwoMajors);
         var env = new Dictionary<string, string?> { ["COAI_DATA_DIR"] = world.DataDir };

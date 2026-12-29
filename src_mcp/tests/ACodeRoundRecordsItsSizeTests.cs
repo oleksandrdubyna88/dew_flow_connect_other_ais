@@ -152,7 +152,7 @@ public sealed class ACodeRoundRecordsItsSizeTests : IAsyncLifetime
         var service = Service(launcher);
         await service.OpenAsync(_repo, branch);
         Script(Clean);
-        await service.ReviewPlanAsync(_repo, branch, "a plan nobody objects to");
+        await service.ReviewPlanAsync(_repo, branch, Declared.Plan("a plan nobody objects to"));
         await service.ResolveAsync(_repo, branch, "[]");
 
         return service;
@@ -252,7 +252,7 @@ public sealed class ACodeRoundRecordsItsSizeTests : IAsyncLifetime
         var service = Service(launcher, data);
         await service.OpenAsync(_repo, branch);
         Script(Clean);
-        await service.ReviewPlanAsync(_repo, branch, "a plan nobody objects to");
+        await service.ReviewPlanAsync(_repo, branch, Declared.Plan("a plan nobody objects to"));
         await service.ResolveAsync(_repo, branch, "[]");
         Script(answer);
         var reply = JsonDocument.Parse(await service.ReviewCodeAsync(_repo, branch, "main", Scope)).RootElement;
