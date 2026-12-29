@@ -80,3 +80,17 @@ for (const { name, after, lines } of CASES) {
     assert.equal(result.status, 0);
   });
 }
+
+// It cannot tell what waits: the run must go red. A "nothing waits" here would be the same silent green as a wrong count.
+const UNREADABLE = [
+  { name: 'a config with no packages is refused', file: 'release-please-config.json', text: '{}' },
+  { name: 'a manifest that is not JSON is refused', file: '.release-please-manifest.json', text: '{' },
+];
+
+for (const { name, file, text } of UNREADABLE) {
+  test(name, () => {
+    const result = decide(repository(({ commit }) => commit(file, text)));
+
+    assert.deepEqual([result.status, result.output], [2, '']);
+  });
+}
