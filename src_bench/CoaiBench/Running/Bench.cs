@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CoaiBench.Cli;
 using CoaiBench.Model;
 
@@ -181,8 +182,16 @@ public sealed class Bench(
         }
 
         Sessions.Reset(dataDir, options.Repo, BranchFor(cell));
+        SeedPrompts(dataDir);
+        var opening = Stopwatch.StartNew();
+        if (cell.Case.Gate.Length > 0
+            && await GateOpening.OpenAsync(options, cell.Case, dataDir, env, BranchFor(cell), ct) is { Length: > 0 } notOpened)
+        {
+            return new RunRecord(cell.Case, cell.Arm, cell.Repeat, lane) { HarnessError = notOpened };
+        }
+
         await using var client = new GateClient(options.Executable, dataDir, env);
-        var run = await new RoundRunner(client, options.Repo, options.Timeout)
+        var run = await new RoundRunner(client, options.Repo, Remaining(opening.Elapsed))
             .RunAsync(cell.Case, cell.Arm, cell.Repeat, lane, options.Stages, BranchFor(cell));
 
         // The disk, not the answer. They came apart once and nothing said so — and neither did
@@ -194,6 +203,24 @@ public sealed class Bench(
             OnDisk = onDisk,
             Settings = SettingsCheck.Of(env, onDisk.Config, run.Stages),
         };
+    }
+
+    /// <summary>What opening the gate left of the run's one time limit.</summary>
+    private TimeSpan Remaining(TimeSpan spent) =>
+        options.Timeout > spent ? options.Timeout - spent : TimeSpan.Zero;
+
+    /// <summary>Read once, before the first run: a file edited while the campaign goes would give its runs two different prompts.</summary>
+    private readonly Dictionary<string, string> _prompts =
+        options.Prompts.ToDictionary(p => p.Key, p => File.ReadAllText(p.Value), StringComparer.Ordinal);
+
+    /// <summary>The campaign's prompt overrides, where the server reads them.</summary>
+    private void SeedPrompts(string dataDir)
+    {
+        foreach (var (id, text) in _prompts)
+        {
+            Directory.CreateDirectory(Path.Combine(dataDir, "prompts"));
+            File.WriteAllText(Path.Combine(dataDir, "prompts", id + ".md"), text);
+        }
     }
 
     /// <summary>

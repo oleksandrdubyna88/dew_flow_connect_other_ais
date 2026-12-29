@@ -86,6 +86,13 @@ public sealed record Options
     public IReadOnlyDictionary<string, string> Settings { get; init; } =
         new Dictionary<string, string>(StringComparer.Ordinal);
 
+    /// <summary>
+    /// Prompt overrides, as <c>prompt-id=file</c>, written into each run's own data directory before its server starts.
+    /// </summary>
+    /// <remarks>Only with <see cref="Isolate"/>: in the real directory an override would change the operator's own reviews.</remarks>
+    public IReadOnlyDictionary<string, string> Prompts { get; init; } =
+        new Dictionary<string, string>(StringComparer.Ordinal);
+
     /// <summary>Where the run files and the tables go.</summary>
     public string OutDir { get; init; } = string.Empty;
 
@@ -117,6 +124,7 @@ public static class OptionsParser
         var options = new Options { Verb = args[0] };
         var models = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var settings = new Dictionary<string, string>(StringComparer.Ordinal);
+        var prompts = new Dictionary<string, string>(StringComparer.Ordinal);
         for (var at = 1; at < args.Count; at++)
         {
             // A switch takes no value, and must not swallow the flag after it — which is what a
@@ -133,14 +141,22 @@ public static class OptionsParser
                 return (null, $"'{name}' needs a value");
             }
 
-            options = Apply(options, name, value, models, settings);
+            options = Apply(options, name, value, models, settings, prompts);
             if (options.Verb.Length == 0)
             {
                 return (null, $"unknown option '{name}'\n\n{Usage}");
             }
         }
 
-        return (options with { Models = models, Settings = settings }, string.Empty);
+        // The id becomes a file name under the run's directory, and Path.Combine drops the directory for a rooted one.
+        if (prompts.Keys.FirstOrDefault(id => !id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')) is { } bad)
+        {
+            return (null, $"--prompt '{bad}': a prompt id has only letters, digits, '-' and '_', for example design-variants=<file>");
+        }
+
+        return prompts.Count > 0 && !options.Isolate
+            ? (null, "--prompt needs --isolate: in the real data directory it would change the operator's own reviews")
+            : (options with { Models = models, Settings = settings, Prompts = prompts }, string.Empty);
     }
 
     /// <summary>Flags that are on or off, and therefore take nothing after them.</summary>
@@ -175,7 +191,8 @@ public static class OptionsParser
         string name,
         string value,
         Dictionary<string, string> models,
-        Dictionary<string, string> settings)
+        Dictionary<string, string> settings,
+        Dictionary<string, string> prompts)
     {
         switch (name)
         {
@@ -195,6 +212,7 @@ public static class OptionsParser
                 return options with { Timeout = TimeSpan.FromMinutes(Number(value, 30)) };
             case "--model": return Remember(options, models, value);
             case "--set": return Remember(options, settings, value);
+            case "--prompt": return Remember(options, prompts, value);
             default: return options with { Verb = string.Empty };
         }
     }
@@ -244,6 +262,7 @@ public static class OptionsParser
           --arm <codex,gemini>      one arm per vendor SET; repeatable
           --model <vendor>=<model>  the model that vendor runs
           --set COAI_X=<value>      a setting handed to every server
+          --prompt <id>=<file>      a prompt override for this campaign; needs --isolate
           --repeat <n>              runs per cell; two is the floor for believing anything
           --parallel <n>            runs in flight at once, each its own server. Default: one lane
                                     per ARM, so a three-vendor matrix takes a third of the evening.
