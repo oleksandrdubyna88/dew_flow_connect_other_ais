@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { Armed, MigrationWait, RETRY_AFTER_MS } from '../migrationWait';
 
 /**
- * One retry, then one warning (research/PLAN_catalog_migration_waits_for_its_settings.md): a window that has not
+ * One retry, then one warning: a window that has not
  * registered the keys the move writes gets one more try — on the next settings change or after a short timer — and is
  * told to reload when that try waits too.
  */

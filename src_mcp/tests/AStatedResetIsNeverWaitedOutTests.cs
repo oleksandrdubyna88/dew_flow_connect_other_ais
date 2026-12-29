@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// A stated reset is never waited out locally — story 5.3c of <c>research/PLAN_every_round_is_counted.md</c>, as E5's plan
+/// A stated reset is never waited out locally — story 5.3c of the "every round is counted" plan, as E5's plan
 /// round narrowed it.
 /// </summary>
 /// <remarks>
@@ -22,7 +22,7 @@ namespace CoaiMcp.Tests;
 /// </remarks>
 public sealed class AStatedResetIsNeverWaitedOutTests
 {
-    /// <summary>agy 1.3.3's refusal on stderr, verbatim (RESULTS_vendor_quota_gauges.md §3.1).</summary>
+    /// <summary>agy 1.3.3's refusal on stderr, verbatim.</summary>
     private const string AgyQuotaLine =
         "error: Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 88h49m9s.";
 

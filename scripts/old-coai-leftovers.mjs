@@ -8,7 +8,7 @@
  * `list` prints one line per entry and writes the listing (default `./old-coai-leftovers-listing.json`), which records the temp root it read.
  * `remove` takes the named picks — and only those, each only while it is still the object that was listed — and prints `removed <name>` or
  * `refused <name>: <check>`. Exit 0 when every pick was removed, 1 when any was refused, 2 on a usage error. There is no `--force`, no `--all`, no glob.
- * The logic and its checks, in order, are `scripts/lib/old-coai-leftovers.mjs`; the section of `research/module_tests.md` says what it never does.
+ * The logic and its checks, in order, are `scripts/lib/old-coai-leftovers.mjs`; the section of the tests module notes says what it never does.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -107,10 +107,10 @@ async function main(args) {
   let owned;
   try {
     lib = await import(pathToFileURL(path.join(here, 'lib', 'old-coai-leftovers.mjs')).href);
-    owned = await import(pathToFileURL(path.join(here, '..', '.agents', 'conventions', 'tools', 'lib', 'owned.mjs')).href);
+    owned = await import(pathToFileURL(path.join(here, '..', 'src_vs_code', 'scripts', 'leftovers', 'owned.mjs')).href);
   } catch (error) {
     if (error?.code !== 'ERR_MODULE_NOT_FOUND') throw error;
-    console.error('old-coai-leftovers: the shared conventions are not mounted; run: git submodule update --init .agents/conventions (then npm ci --ignore-scripts --prefix .agents/conventions)');
+    console.error('old-coai-leftovers: the temp-folder helper could not be loaded; nothing was changed');
     return 2;
   }
   const [command, ...rest] = args;

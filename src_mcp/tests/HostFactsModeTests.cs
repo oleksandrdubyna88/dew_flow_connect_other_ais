@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// <c>coai-mcp --host-facts</c> (E1.S2, S-N14; DN10 of <c>todo/PLAN_kimi_and_vibe_on_native_linux.md</c>): one JSON line on stdout — host kind, the kernel banner and whether it was read, each runtime's admission answer,
+/// <c>coai-mcp --host-facts</c> (E1.S2, S-N14): one JSON line on stdout — host kind, the kernel banner and whether it was read, each runtime's admission answer,
 /// the keyring-session facts as recorded facts — read-only, exit 0, before any transport. It is the product's own reading, to be set beside the facts script's raw one.
 /// </summary>
 [Collection("console-out")]

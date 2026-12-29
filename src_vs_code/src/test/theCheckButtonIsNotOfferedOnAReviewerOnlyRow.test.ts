@@ -15,7 +15,7 @@ import { type Page, runPageHtml } from './pageScriptHarness';
 
 /**
  * The Models card's ✓ Check is a CONSULTANT check, so it is offered only on a runtime that can hold a consultation
- * (todo/PLAN_a_spent_kimi_quota_is_not_a_lost_sign_in.md, D7 / S8).
+ * (D7 / S8).
  *
  * <p>Seen 2026-10-19: the owner pressed ✓ Check on the Kimi card, was asked to pay for one turn, and the server answered
  * that "the vendor 'kimi' runs on 'kimi', which cannot hold a consultation in this build". The button promised a paid
@@ -75,7 +75,7 @@ function checksPostedBy(running: RunningModelsPage, button: PageNode): readonly 
 
 const ROWS = [KIMI, GEMINI, REMOTE, CODEX];
 
-// Kimi left this list with S5 (E5.4 of todo/PLAN_vibe_and_kimi_runtimes_E5.md): it holds a consultation, so its card is offered like codex's.
+// Kimi left this list with S5: it holds a consultation, so its card is offered like codex's.
 for (const row of [GEMINI, REMOTE]) {
   test(`a ${row.runtime} card shows ✓ Check disabled, with the reason as its title, and pressing it posts no checkModel`, () => {
     const running = runningModelsPage(ROWS);
@@ -128,7 +128,7 @@ test('the reason is one sentence, said in one place', () => {
   assert.equal(checkNotOffered('gemini'), 'the consultant check is not offered for gemini — this runtime cannot hold a consultation');
 });
 
-// Deviation 37 of todo/PLAN_vibe_and_kimi_runtimes_E5.md, fixed (the owner, 2026-10-27): the list says what THIS extension can consult on; the
+// Deviation 37 of the "vibe and kimi runtimes E5" plan, fixed (the owner, 2026-10-27): the list says what THIS extension can consult on; the
 // installed server may be older. A known server below the runtime's CONSULTANT_SINCE refuses the check by name, so the card says so before
 // the press — the button disabled, the update note as its title, bound to nothing — and a server at the release offers it.
 const known = (version: string): PanelState['server'] => ({ kind: 'known', version, remembered: false, updateOffered: false });

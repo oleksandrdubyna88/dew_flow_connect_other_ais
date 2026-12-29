@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// D13 on the SERVER (<c>todo/PLAN_question_consultant.md</c>, revised by the operator on 2026-10-03): a pair the runtime
+/// D13 on the SERVER (revised by the operator on 2026-10-03): a pair the runtime
 /// can do but cannot be CONFINED on — codex for every capability, agy's disk read, held only by a headless default — is
 /// ADMITTED and FLAGGED. The flag ("can read this machine") is what the person sees on the row, the card and the log;
 /// there is no acknowledgement to tick, because codex has no setting that would confine what it reads.
@@ -82,7 +82,7 @@ public sealed class QuestionAdmissionTests
     [Fact]
     public void AStrandedCatalogRow_IsBlocked_InTheExtensionsOwnWords_AndNeverShowsAnEmptyQuote()
     {
-        // research/PLAN_names_and_a_missing_root.md story 2: the extension sends a pick whose catalog row is gone, or no
+        // the "names and a missing root" plan story 2: the extension sends a pick whose catalog row is gone, or no
         // longer ticked, as {vendor:'<id>', runtime:''} and says "<id> is no longer ticked consask (or was
         // removed) — pick another model" (qconsultWrite.ts, noModel). The server blocked the same row with a sentence about
         // vendors and runtimes nobody had picked.

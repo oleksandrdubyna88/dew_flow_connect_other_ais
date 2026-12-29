@@ -342,7 +342,7 @@ public sealed class StartOfRunSweepRaceAndRootTests : IDisposable
     {
         // (a) the private drawer, 5 000 times.
         var drawer = typeof(LeftoversSweep).GetNestedType("Pass", BindingFlags.NonPublic)?.GetMethod("QuarantinePath", BindingFlags.NonPublic | BindingFlags.Static);
-        drawer.Should().NotBeNull("the drawer moved: template-manifest.json must say how a test reaches it (plan B.10 item 7)");
+        drawer.Should().NotBeNull("the drawer moved: the test must be told how to reach it");
         var root = _owned.Dir("b10-root");
         var target = Path.Combine(root, Name("draw"));
         for (var draw = 0; draw < 5000; draw++)

@@ -5,18 +5,18 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S2 of <c>todo/PLAN_kimi_and_vibe_on_native_linux_E1.md</c> (DN1, DN6 server half): the Linux arm of <see cref="HostAdmission"/> asks a PER-RUNTIME set of runtimes measured on a native Linux host — EMPTY in
+/// E1.S2 of the "kimi and vibe on native linux E1" plan (DN1, DN6 server half): the Linux arm of <see cref="HostAdmission"/> asks a PER-RUNTIME set of runtimes measured on a native Linux host — EMPTY in
 /// E1, membership asked FIRST, so no answer of any host changes — and a runtime that IS in the set is still refused when the kernel banner could not be read (a WSL1 kernel whose banner is hidden must not start it).
 /// The existing pins (<c>KimiLaunchChecksTests</c>, <c>VibeRuntimeTests</c>) are not edited: they are the proof that nothing moved.
 /// </summary>
 public sealed class HostAdmissionOnNativeLinuxTests
 {
-    private const string Wsl2OnlyVibe = "Vibe runs on WSL2 only for now — it is measured on WSL2 and not yet on a native Linux host (DL1 of research/PLAN_kimi_and_vibe_on_linux.md)";
+    private const string Wsl2OnlyVibe = "Vibe runs on WSL2 only for now — it is measured on WSL2 and not yet on a native Linux host (DL1)";
 
-    private const string Wsl2OnlyKimi = "Kimi runs on WSL2 only for now — it is measured on WSL2 and not yet on a native Linux host (DL1 of research/PLAN_kimi_and_vibe_on_linux.md)";
+    private const string Wsl2OnlyKimi = "Kimi runs on WSL2 only for now — it is measured on WSL2 and not yet on a native Linux host (DL1)";
 
     private const string UnreadableVibe =
-        "Vibe is refused on this Linux host — the kernel banner /proc/version could not be read, so coai cannot tell a native Linux host from WSL1 (DN6 of todo/PLAN_kimi_and_vibe_on_native_linux.md)";
+        "Vibe is refused on this Linux host — the kernel banner /proc/version could not be read, so coai cannot tell a native Linux host from WSL1 (DN6)";
 
     private static readonly IReadOnlySet<string> VibeMeasured = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Vibe" };
 

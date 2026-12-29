@@ -67,7 +67,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      # THE ANCHORS FIRST (research/PLAN_the_release_guards_contradict.md, 2026-09-26). release-please
+      # THE ANCHORS FIRST (2026-09-26). release-please
       # counts each line's next release from the commit its tag sits on, and finds that commit among
       # the commits touching the line's package. A tag moved onto a commit outside the package — the
       # old recovery moved `mcp-v0.38.0` onto the baseline commit — made it open an empty `mcp 0.39.0`
@@ -104,8 +104,9 @@ jobs:
           echo "  RELEASE_PLEASE_APP_PRIVATE_KEY set: $APP_KEY_SET" >&2
           echo "  The app is dew-flow-release-please. Installing it on a repository needs a browser:" >&2
           echo "  the manifest route has a REST endpoint, but the code it consumes comes only from a" >&2
-          echo "  browser redirect. The steps are in" >&2
-          echo "  todo/PLAN_release_please_meets_a_narrative_changelog.md." >&2
+          echo "  browser redirect. Create the app at https://github.com/settings/apps/new (contents," >&2
+          echo "  pull requests and issues: write; metadata: read), install it on this repository, and set" >&2
+          echo "  the two secrets above with gh secret set." >&2
           echo "  Nothing here is broken; it is not set up yet." >&2
           exit 1
 

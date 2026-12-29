@@ -11,7 +11,7 @@ import { test } from 'node:test';
  * the label, and `showQuickPick` was given neither `matchOnDetail` nor `matchOnDescription`, so
  * VS Code filtered on the label alone. The label is fixed in `vendors.ts` and tested by calling it.
  * These two flags cannot be: they are arguments to a VS Code API, and this suite has no extension
- * host to drive (`research/module_tests.md` names that as a known gap).</p>
+ * host to drive (the tests module notes names that as a known gap).</p>
  *
  * <p>So this is a source assertion, deliberately and narrowly. The prohibition on source assertions
  * in `.agents/PROJECT.md` is about webview PAGES — those are programs, and a page test that reads
@@ -29,7 +29,7 @@ const PROVIDER = path.join(__dirname, '..', '..', 'src', 'panelProvider.ts');
 const source = (): string => fs.readFileSync(PROVIDER, 'utf8');
 
 test('the Add a reviewer pick filters on the detail and the description, not the label alone', () => {
-  // "Add a model" since the picker is grouped by where a model runs (PLAN_one_model_catalog.md E3.2).
+  // "Add a model" since the picker is grouped by where a model runs (the "one model catalog" plan E3.2).
   const options = /\{\s*title: 'Add a model',[\s\S]*?\}/.exec(source())?.[0];
 
   assert.ok(options, 'the Add a model quick pick no longer passes a title, so this test is asserting nothing');

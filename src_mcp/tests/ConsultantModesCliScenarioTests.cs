@@ -11,7 +11,7 @@ namespace CoaiMcp.Tests;
 /// check killed mid-turn.
 /// </summary>
 /// <remarks>
-/// <para>Epic 4 of PLAN_the_consultant_works_on_every_vendor.md. The panel reaches these two modes through a spawn and
+/// <para>Epic 4 of the "consultant works on every vendor" plan. The panel reaches these two modes through a spawn and
 /// nothing else, so only a real process can show what it reads: 0 / 65 / 74 and never 64, exactly one JSON document,
 /// and — for the lock — what two PROCESSES do, which two objects in one process cannot prove
 /// (<c>EngineLease</c>'s own cross-process test is the precedent).</para>

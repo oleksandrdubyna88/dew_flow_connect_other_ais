@@ -12,7 +12,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Usage, never 0 (research/PLAN_api_streaming.md, test plan): a streamed call that began with a 200 may have been billed,
+/// Usage, never 0 (test plan): a streamed call that began with a 200 may have been billed,
 /// so however it ends — cut, failed inside the stream, over the answer cap, past the deadline — what
 /// <see cref="ApiRuntime.ReadUsage"/> makes of the shim's output is the counted usage or UNKNOWN, never
 /// <see cref="Usage.None"/> priced at $0. Judged at the parent's own reader, on a PRICED row: an unpriced one carries

@@ -10,7 +10,7 @@ import { cellsOf } from './roundsBlockCells';
 import { counted, hoursAgo, KEY_A, KEY_B, MERGED_JSON, NOW, snapshot, THIS_STORE, usageLine, WSL_STORE } from './roundCountsFixtures';
 
 /**
- * "Stores are not accounts" (section 9 of todo/PLAN_the_round_counter_tail_E6.md), through the REAL renderer: activity is summed
+ * "Stores are not accounts", through the REAL renderer: activity is summed
  * across stores, status is not. Keyed money follows the round to the store `keyStore` names (and is never dropped for want of
  * an owner); a foreign line is priced at the LIST rate and marked; a stated reset is per (provider, store); a foreign ledger
  * that did not read leaves this side's money on screen and says which store's is missing.

@@ -8,7 +8,7 @@ import { WriteQueue } from '../writeQueue';
 import { settledWrites } from '../settledWrites';
 
 /**
- * The count of writes over ALL the queues, and what a paint does with it (`research/PLAN_typing_keeps_the_text.md`, point 4): a render waits
+ * The count of writes over ALL the queues, and what a paint does with it (point 4): a render waits
  * until every queue is quiet together, notes the count, reads the settings, and does not paint from them when a write was queued since.
  */
 

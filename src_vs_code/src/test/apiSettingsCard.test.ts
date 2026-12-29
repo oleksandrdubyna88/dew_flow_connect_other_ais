@@ -12,7 +12,7 @@ import { GENERIC_ANSWER, QWEN_ANSWER, XAI_ANSWER } from './apiReportFixtures';
 import { click, lastWrite, panelState, runPanel, work, type Control, type Page } from './panelPageHarness';
 
 /**
- * The per-model settings on an `api` card, RUN (story S3.8 of `todo/PLAN_feature_review.md`, the extension
+ * The per-model settings on an `api` card, RUN (story S3.8 of the "feature review" plan, the extension
  * half): the panel is rendered from a providers answer this branch's `coai-mcp` really printed, its own
  * script is run over its own markup, and the assertions are about what a person is offered and what the page
  * posts — never about the page's source text.

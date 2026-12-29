@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S4 of <c>todo/PLAN_cons_asks_several_consultants.md</c> (D8, D9, D10): the consultation's id — the group's — follows up and closes EVERY member
+/// E1.S4 of the "cons asks several consultants" plan (D8, D9, D10): the consultation's id — the group's — follows up and closes EVERY member
 /// that can still take it; a member's own id still acts on that one alone, the SECOND consultant included.
 /// </summary>
 /// <remarks>The whole flow through the real service and the fake CLI, each consultant on its own model name (<see cref="ConsultGroupScenarioBase"/>).</remarks>

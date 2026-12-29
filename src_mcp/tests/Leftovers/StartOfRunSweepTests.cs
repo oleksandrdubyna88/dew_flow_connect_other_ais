@@ -10,7 +10,7 @@ using static CoaiMcp.Tests.Leftovers.SweepPlants;
 namespace CoaiMcp.Tests.Leftovers;
 
 /// <summary>
-/// The start-of-run sweep as coai wires it (E5 S2-B, <c>todo/PLAN_test_leftovers_E5_S2_spec.md</c> B.4 B3-B7): the root it sweeps, how a fresh run folder and this process's own claim survive it (in both languages), which names it judges and which it
+/// The start-of-run sweep as coai wires it (E5 S2-B, the "test leftovers E5 S2 spec" plan B.4 B3-B7): the root it sweeps, how a fresh run folder and this process's own claim survive it (in both languages), which names it judges and which it
 /// never looks at, and how it lists the legacy names. The copied <see cref="LeftoversSweepTests"/> hold the sweep's own scenarios; nothing of them is repeated here.
 /// </summary>
 /// <remarks>

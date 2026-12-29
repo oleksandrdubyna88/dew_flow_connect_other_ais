@@ -7,12 +7,12 @@ import { ARTEFACT_VERSION, claudeSnippet, HALF_IDS, KNOWN_HALVES, QUESTION_VERSI
 
 /**
  * The question half of the pasted snippet — ask the consultants before the person
- * (research/PLAN_the_feature_and_question_halves_are_shared_rules.md, D3/D4).
+ * (D3/D4).
  *
  * <p>The server's phase rule lets planning questions and the first two batches after a plan's
  * `proceed` reach the person directly. On 2026-10-09 the operator asked for more: every question goes
  * to `ask_consultants` first, and the person is asked only what the answers did not settle and what is
- * theirs to decide. The rule is the conventions' `common/coai-question-consultant.md`; these tests hold
+ * theirs to decide. The rule is `shared/gate-rules/coai-question-consultant.md`; these tests hold
  * the paste to the sentences that carry it.</p>
  */
 
@@ -67,9 +67,9 @@ test('it keeps the server’s mechanics — consultId, ask_in_conversation, the 
   assert.match(text, /without a `consultId`/, 'the fallback has a door when no consultant can be had');
 });
 
-test('the half is the mounted rule, verbatim, and the paste without it is OLDER naming it', async () => {
-  const mounted = repo('.agents', 'conventions', 'common', 'coai-question-consultant.md');
-  assert.ok(fs.existsSync(mounted), `run git submodule update --init .agents/conventions (${mounted})`);
+test('the half is the rule file, verbatim, and the paste without it is OLDER naming it', async () => {
+  const mounted = repo('shared', 'gate-rules', 'coai-question-consultant.md');
+  assert.ok(fs.existsSync(mounted), `the question rule is missing: ${mounted}`);
   assert.ok(fs.readFileSync(mounted, 'utf8').replace(/\r\n/g, '\n').endsWith(questionHalf().text));
 
   const without = claudeSnippet().replace(/<!-- coai-question v\d+ -->/, '');
@@ -81,7 +81,7 @@ test('the half is the mounted rule, verbatim, and the paste without it is OLDER 
   const files: ReadonlyMap<string, string> = new Map(KNOWN_HALVES
     .filter((one) => (one.id as string) !== QUESTION_ID)
     .map((half): [string, string] =>
-      [`.agents/conventions/common/${half.file}`, fs.readFileSync(repo('.agents', 'conventions', 'common', half.file), 'utf8')]));
+      [`.agents/conventions/common/${half.file}`, fs.readFileSync(repo('shared', 'gate-rules', half.file), 'utf8')]));
   assert.deepEqual(await readSnippetStatus(async (name) => files.get(name) ?? ''),
     { kind: 'older', behind: [QUESTION_ID], current: ARTEFACT_VERSION });
 });

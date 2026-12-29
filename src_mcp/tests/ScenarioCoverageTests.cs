@@ -14,7 +14,7 @@ namespace CoaiMcp.Tests;
 /// and this test fails until the tool is either covered by a scenario or written down here as a gap
 /// with the reason it is one. An honest gap is a finding; a silent one is a lie the catalogue tells
 /// for months.</para>
-/// <para>The record a reader looks for is <c>research/module_tests.md</c>, which this test is the
+/// <para>The record a reader looks for is the tests module notes, which this test is the
 /// enforcement half of.</para>
 /// </remarks>
 public sealed class ScenarioCoverageTests
@@ -24,7 +24,7 @@ public sealed class ScenarioCoverageTests
     /// </summary>
     /// <remarks>
     /// The value is the suite, so a reader who wants to see a flow exercised has somewhere to go.
-    /// `research/module_tests.md` carries the same table in prose, and this is what keeps the two
+    /// the tests module notes carries the same table in prose, and this is what keeps the two
     /// from drifting.
     /// </remarks>
     private static readonly Dictionary<string, string> Covered = new(StringComparer.Ordinal)

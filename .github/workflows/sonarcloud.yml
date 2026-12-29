@@ -35,18 +35,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0 # blame and new-code detection need the whole history
-      # This job runs the extension's tests for their coverage, and one of them compares the shared
-      # rule with the snippet the menu hands out — so it needs the rule on disk for the same reason
-      # the CI job does. It fails rather than skips without it, deliberately.
-      - name: Conventions submodule
-        run: git submodule update --init --depth 1 .agents/conventions
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - name: Shared instruction dependencies and pin verification
-        run: |
-          npm ci --ignore-scripts --prefix .agents/conventions
-          node .agents/conventions/tools/rules.mjs check --repo .
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: zulu
@@ -58,24 +49,6 @@ jobs:
         run: |
           dotnet tool install --global dotnet-sonarscanner
           dotnet tool install --global dotnet-coverage
-      #   sonar.exclusions        + research/data/**
-      #     By the owner's decision of 2026-11-06. This folder holds measurements kept as they were
-      #     collected, with the throwaway scripts that produced them. They ship in nothing, and a
-      #     collected record must not be rewritten to satisfy a linter. Consequence, accepted: nothing
-      #     placed under this folder is analysed, so product code does not belong here.
-      #
-      #   sonar.exclusions        + .agents/conventions/**
-      #     A SUBMODULE. It is `dew_flow_conventions`, a separate repository with its own CI and its
-      #     own Sonar project, mounted here so the shared rules travel with the checkout. Scanning it
-      #     as this project's code was measured on 2026-09-21 and it is why `main`'s quality gate had
-      #     stopped meaning anything: ERROR, `new_reliability_rating=4` and `new_security_rating=3`,
-      #     from 32 new-code findings of which **17 were in the submodule** — path-traversal and PATH
-      #     warnings on its CLI tools, `localeCompare` sort findings in its checkers. None of them is
-      #     fixable from here. A gate that is permanently red reports nothing, so a real regression on
-      #     `main` arrives invisible; story 3.3's own pull request passed at 1/1 while `main` was red
-      #     the whole time. This is the ANALYSIS list rather than the coverage list on purpose: the
-      #     claim is not "do not measure these", it is "these are not ours to judge".
-      #
       # Two further additions, both about build scripts rather than shipped code,
       # and both worth knowing about because an exclusion is a decision to stop looking:
       #
@@ -128,7 +101,7 @@ jobs:
       #   sonar.coverage.exclusions + scripts/**
       #     The PAID live probes — `probe-*.mjs` and `live-consult-all.mjs` — and nothing else lives
       #     there. Each one drives a real vendor CLI on the operator's own sign-in and writes a
-      #     `research/RESULTS_*.md` record; no CI job can run one, so any change to a probe (PR #692
+      #     measurement record; no CI job can run one, so any change to a probe (PR #692
       #     widened one with a question-row mode) arrives as 0 % of the new code. Analysis stays ON.
       #     A probe that grows logic worth testing moves it into a module that is tested in-process.
       #
@@ -163,7 +136,7 @@ jobs:
       #     scenario "the old activation hands the shell a handler for every command" runs the hand-over for real. Analysis stays ON.
       #
       #   sonar.coverage.exclusions + src_mcp/runners/Files/PrivateFolderWindowsNative.cs
-      #     The Windows-only NATIVE SHELL of `PrivateFolder` (D7 of research/PLAN_vibe_live_round_fixes.md): the
+      #     The Windows-only NATIVE SHELL of `PrivateFolder`: the
       #     P/Invoke declarations and the code that touches a directory handle — CreateFileW,
       #     GetSecurityInfo, SetSecurityInfo — plus the ACL calls on descendants. SonarCloud's analysis
       #     host is Linux, where none of it can run: a pull request that adds it arrived at the gate as
@@ -181,7 +154,7 @@ jobs:
       #     bytes out.
       #
       #   sonar.coverage.exclusions + src_mcp/runners/Files/JunctionsNative.cs, src_mcp/runners/Kimi/HostProcessListNative.cs
-      #     The two Windows-only NATIVE SHELLS of the Kimi runtime (E4 of todo/PLAN_vibe_and_kimi_runtimes_E4.md), the same method as
+      #     The two Windows-only NATIVE SHELLS of the Kimi runtime, the same method as
       #     `PrivateFolderWindowsNative` above. `JunctionsNative` is the kernel call that turns an empty folder into a junction
       #     (CreateFileW + DeviceIoControl FSCTL_SET_REPARSE_POINT), the handle-final-path call and the drive-type question;
       #     `HostProcessListNative` is the toolhelp snapshot (CreateToolhelp32Snapshot, Process32First/Next) that lists the host's processes so the shim can see the
@@ -199,12 +172,9 @@ jobs:
       #     shell has stopped being measured; keep these files to bytes in and bytes out.
       #
       #   both lists            + .claude/hooks/**
-      #     The Claude host adapter, which exists to run `git rev-parse` and then the pinned
-      #     resolver — the developer's toolchain again, so S4036 fires for the same reason and can
-      #     never be satisfied for the same reason. Same caveat as above: real defects there are no
-      #     longer looked for either, and what guards it instead is
-      #     `src_vs_code/src/test/claudeAdapter.test.mjs`, which runs the hook and asserts what it
-      #     emits — including the case where the submodule is missing.
+      #     The build guard of the agent host: developer toolchain, not shipped code. Same caveat as above: real
+      #     defects there are no longer looked for, and what guards it instead is
+      #     `src_vs_code/src/test/claudeHooks.test.mjs`, which runs the hook and asserts what it refuses.
       #
       #
       #   sonar.issue.ignore  csharpsquid:S3453 in src_bugs/src/Program.cs — ONE FILE, one rule
@@ -258,7 +228,7 @@ jobs:
       #     files. Take it out the day the catalogue stops being one file per language.
       #     What guards the thing CPD cannot see here — a translation that has silently gone stale —
       #     is `helpCoverage.test.ts`, and only partly: it proves every article exists in every
-      #     language, not that it still says what the English says. `todo/PLAN_a_stale_translation_is_invisible.md`
+      #     language, not that it still says what the English says. the "a stale translation is invisible" plan
       #     is the open plan for that half.
       #   securityLane.generated.ts is emitted entirely from shared/security-lane.json during
       #     prepare:gate. Its repeated data rows are the catalog, not copied application logic.
@@ -280,7 +250,7 @@ jobs:
             /d:sonar.token="$SONAR_TOKEN" \
             /d:sonar.host.url="https://sonarcloud.io" \
             /d:sonar.cs.vscoveragexml.reportsPaths="coverage/*.xml"             /d:sonar.javascript.lcov.reportPaths="coverage/extension.lcov"             /d:sonar.typescript.lcov.reportPaths="coverage/extension.lcov" \
-            /d:sonar.exclusions="**/bin/**,**/obj/**,artifacts/**,**/node_modules/**,src_mcp/tests_fakecli/**,src_vs_code/scripts/**,.claude/hooks/**,.agents/conventions/**,research/data/**" \
+            /d:sonar.exclusions="**/bin/**,**/obj/**,artifacts/**,**/node_modules/**,src_mcp/tests_fakecli/**,src_vs_code/scripts/**,.claude/hooks/**" \
             /d:sonar.cpd.exclusions="src_vs_code/src/helpContent.ts,src_vs_code/src/helpRu.ts,src_vs_code/src/helpUk.ts,src_vs_code/src/helpDe.ts,src_vs_code/src/helpEs.ts,src_vs_code/src/securityLane.generated.ts,src_vs_code/src/runtimeCapabilities.generated.ts" \
             /d:sonar.issue.ignore.multicriteria="e1,e2,e3" \
             /d:sonar.issue.ignore.multicriteria.e1.ruleKey="typescript:S1523" \
@@ -344,8 +314,7 @@ jobs:
           # the lock file pins.
           # Through the extension's RUNNER, not a bare `node --test` (E5 S4): the runner makes ONE owned run folder, points TEMP, TMP and TMPDIR at it, and fails closed
           # before any test; every test file refuses to run outside it. c8 still covers: it sets NODE_V8_COVERAGE to an ABSOLUTE folder under its report dir, the runner
-          # starts `node --test` with the inherited environment, and `node --test` hands it to every test file, so each test process writes its V8 data there. The sonar job
-          # mounts the conventions (above), so the runner's wrap loads.
+          # starts `node --test` with the inherited environment, and `node --test` hands it to every test file, so each test process writes its V8 data there.
           ./node_modules/.bin/c8 --reporter=lcovonly --report-dir=../coverage/c8 --src=src node scripts/run-tests.mjs "out/test/"*.test.js
           # c8 writes them relative to THIS folder, with the platform's separators; Sonar wants them
           # relative to the repository root.

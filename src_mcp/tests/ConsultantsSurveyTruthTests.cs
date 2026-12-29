@@ -13,7 +13,7 @@ namespace CoaiMcp.Tests;
 /// its TURN uses, a failure only when it is that consultant's, and a health file that cannot be read said as such.
 /// </summary>
 /// <remarks>
-/// The whole-branch review of PLAN_the_consultant_works_on_every_vendor.md (2026-10-03), findings A3, A4 and B. The
+/// The whole-branch review of the "consultant works on every vendor" plan (2026-10-03), findings A3, A4 and B. The
 /// survey runs in-process over a launcher that answers every CLI with a version and runs nothing, so no real CLI on
 /// this machine is asked anything.
 /// </remarks>

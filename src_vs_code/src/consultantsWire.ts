@@ -26,14 +26,14 @@ import { RowPriceLookup, rowOnTheWire } from './vendorsWire';
  * compared with the shipped pairs those are "different", and every untouched install would write
  * this key while the server, with no key, resolves the same absence to the same consultant.
  *
- * What CROSSES is the resolved entry — since story B4 of PLAN_the_consultant_has_its_own_vendors
+ * What CROSSES is the resolved entry — since story B4 of the "consultant has its own vendors" plan
  * measured a definition against the last released server (mcp-v0.22.0, 2026-09-15). That server's
  * DTO is `(Vendor, Model)`: `System.Text.Json` skips the three members it does not declare, and it
  * consulted through the reviewer row with the same id — that row's runtime, endpoint and CLI path,
  * with the entry's model — exactly as it did for the legacy pair, and refused a definition whose id
  * had no row as "not configured". The definition's own three fields are dropped without a word, so
  * `consultantSkewNote` says so in the section while such a server is installed, and
- * `research/module_server.md` holds the replies verbatim.
+ * the server module notes holds the replies verbatim.
  *
  * PER CALLER: only an entry that differs from its shipped pair travels. Every caller used to
  * travel as a legacy pair whenever one differed, which cost nothing — the server resolved a shipped
@@ -133,7 +133,7 @@ function wireEntry(one: ResolvedConsultant, row: Readonly<Record<string, unknown
 
 /**
  * The catalog row a stored reference names, as `COAI_VENDORS` would write it — the consultant's effort, system prompt,
- * timeout and key travel with it (research/PLAN_one_model_catalog.md, C2). Only to a binary that lists `consultantRow`: an
+ * timeout and key travel with it (C2). Only to a binary that lists `consultantRow`: an
  * older one skips an unknown member without a word, so the person would believe settings applied that were not. Found
  * by the rule `resolveConsultant` uses for a reference — the row with that id, switched on or off — and written switched
  * on, as `--check-model` is handed it, because a consultant-only row reviews nothing.

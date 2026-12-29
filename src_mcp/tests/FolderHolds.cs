@@ -6,7 +6,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// Ways to make an EMPTY folder that something else is using or that cannot be removed — for the arms of S7 of
-/// <c>todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp.md</c>: a round that ends must leave such a folder to the sweep, say so, and not fail.
+/// the "suite is deterministic and leaves no temp" plan: a round that ends must leave such a folder to the sweep, say so, and not fail.
 /// </summary>
 internal static class FolderHolds
 {

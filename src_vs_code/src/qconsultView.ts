@@ -26,13 +26,13 @@ import {
 import type { Vendor } from './vendors';
 
 /**
- * The *Question consultant* section (todo/PLAN_question_consultant.md, S4): the rows — a model and exactly one
+ * The *Question consultant* section (S4): the rows — a model and exactly one
  * base prompt each, on or off, at most six on — the prompts with their capability, the folders a disk row may
  * read, the mode and the limits.
  *
  * <p>{@link questionRowView} DECIDES which prompts a row offers and whether its switch may be turned on, and the
  * markup only renders that value — so a test asserts the decision, and the page test runs the page. Who a row asks
- * is a pick of a catalog row ticked "question consultant" (research/PLAN_one_model_catalog.md E4.2); its model is edited
+ * is a pick of a catalog row ticked "question consultant" (the "one model catalog" plan E4.2); its model is edited
  * on Models. An incompatible pair is DISABLED with the capability table's own reason (A3); a pair that can
  * read this machine (D13) is shown so — with a tick that is ON and cannot be taken off, because no setting of that
  * runtime confines what it reads (revised by the operator on 2026-10-03; there is no acknowledgement to give).</p>
@@ -49,9 +49,9 @@ export interface QconsultViewState {
   readonly places?: RootPlaces | undefined;
   /** The paths of this side the watch found missing or unanswerable (E5.4); absent draws no mark beside a root. */
   readonly findings?: readonly PathFinding[] | undefined;
-  /** The catalog rows a question row picks from — those ticked "question consultant" among them (PLAN_one_model_catalog.md E4.2). */
+  /** The catalog rows a question row picks from — those ticked "question consultant" among them (the "one model catalog" plan E4.2).*/
   readonly pickFrom: readonly Vendor[];
-  /** Both sides, when the folders are drawn in groups (research/PLAN_paths_per_side.md E4.2); undefined draws one list. */
+  /** Both sides, when the folders are drawn in groups (the "paths per side" plan E4.2); undefined draws one list.*/
   readonly sides?: PathSides | undefined;
   /** What was typed into the other side's folder box and refused — drawn beside the box. */
   readonly refusals?: TypedRefusals | undefined;
@@ -82,7 +82,7 @@ export interface QuestionRowView {
   /** Why the switch of a row that is OFF may not be turned on — empty when it may. */
   readonly blocked: string;
   /**
-   * The installed server cannot consult on this row's runtime (E5.7 of todo/PLAN_vibe_and_kimi_runtimes_E5.md) — empty when it can or
+   * The installed server cannot consult on this row's runtime — empty when it can or
    * its version is unknown. A note only: the row is drawn and crosses as it is, and that server refuses it by name.
    */
   readonly serverNote: string;
@@ -300,7 +300,7 @@ function rootLine(root: string, state: QconsultViewState): string {
 }
 
 /**
- * The folders in the three groups of `pathGroups.ts` once both sides are known (research/PLAN_paths_per_side.md E4.2): Add a
+ * The folders in the three groups of `pathGroups.ts` once both sides are known (the "paths per side" plan E4.2): Add a
  * folder… adds to this side's; the other side's takes TYPED text (`typedRoots.ts` decides, the host refuses beside the
  * box); Remove works in every group. Grouped by THIS window's verdict, the disk asked only at this machine's own spelling.
  */

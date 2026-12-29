@@ -1,5 +1,5 @@
 /**
- * The Review rounds page's own clock for Team-server figures (todo/PLAN_team_usage_by_person.md, story 1.1).
+ * The Review rounds page's own clock for Team-server figures.
  *
  * <p>Before this, the figures were refreshed only from the end of the SIDEBAR's render, which returns early when no
  * sidebar is held — so with the sidebar closed the page never refreshed them at all.</p>

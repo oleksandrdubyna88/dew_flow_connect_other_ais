@@ -102,7 +102,7 @@ test('a runtime this build does not know has no source at all', () => {
 
 test('every source is a host the vendor itself publishes from', () => {
   // pypi.org: Vibe is published there as `mistral-vibe` — the package `uv tool install` takes, and the one Mistral's
-  // README badges (todo/PLAN_vibe_and_kimi_runtimes.md D16).
+  // README badges (the "vibe and kimi runtimes" plan D16).
   const OFFICIAL = ['registry.npmjs.org', 'antigravity.google', 'run.app', 'pypi.org'];
   assert.ok(CLI_RUNTIMES.length >= 5, 'the list this loop reads has shrunk — the check is asserting less than it says');
   for (const runtime of CLI_RUNTIMES) {

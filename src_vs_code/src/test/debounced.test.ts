@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { type Timer, WATCH_DEBOUNCE_MS, debounced, needsPoll } from '../debounced';
 
 /**
- * The watchers' debounce (todo/PLAN_question_consultant.md, S4 acceptance 4 / A5) with a STOPPED clock: time
+ * The watchers' debounce (S4 acceptance 4 / A5) with a STOPPED clock: time
  * moves only when the test moves it, so "one refresh at 175 ms" is a statement about the code, not the machine.
  */
 

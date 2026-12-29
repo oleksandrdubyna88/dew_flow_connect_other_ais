@@ -1,5 +1,5 @@
 // node --test scripts/lib/vibe.test.mjs — the manifest script's listing and classifier (D4, C8 of
-// research/PLAN_vibe_live_round_fixes.md). Runs nothing of Vibe's; makes folders only under this user's own temp folder, and
+// the "vibe live round fixes" plan). Runs nothing of Vibe's; makes folders only under this user's own temp folder, and
 // removes them. The rules below are the script's own constants, so a rule the C# side holds and the script forgot fails here.
 import '../../src_vs_code/scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
@@ -255,7 +255,7 @@ test('a replaced environment is the arm\'s own plus the pin on every platform, a
 });
 
 // ------------------------------------------------------------------------------------------------------ M-V7's keyring arms (S-N17)
-// DN4/DN5 item 5/DN10 of todo/PLAN_kimi_and_vibe_on_native_linux.md: on a native Linux host coai's Vibe launch sets PYTHON_KEYRING_BACKEND=
+// DN4/DN5 item 5/DN10 of the "kimi and vibe on native linux" plan: on a native Linux host coai's Vibe launch sets PYTHON_KEYRING_BACKEND=
 // keyring.backends.fail.Keyring, so M-V7 must measure THAT road — arms a and a2 carry it — and arms a3/a3c give Vibe a keyring that IS available
 // (a fake HOME whose keyringrc.cfg names a probe-owned backend), so the claim "the forced backend beats an available one" is proven, not assumed.
 // Nothing here runs Vibe or Python; the backend's text is checked as text.

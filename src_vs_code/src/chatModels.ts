@@ -21,7 +21,7 @@ import { ModelPreset, chatRunSpec } from './chatPresets';
  * <p><b>Only runtimes with an ADAPTER appear, and since 2026-09-09 that is all three vendor CLIs.</b>
  * Each speaks its own shape — two hold a conversation in one process and `codex` resumes a stored
  * one — and every shape was measured rather than read out of a manual:
- * [research/PLAN_three_chat_adapters.md](../../research/PLAN_three_chat_adapters.md). What is
+ * the "three chat adapters" plan. What is
  * refused now is a runtime with no adapter at all — a local OpenAI endpoint, a Team server — and it
  * is refused BY NAME rather than routed through a protocol it does not speak: `vendor-routing.md`
  * is explicit that a Claude model never goes through `agy`, and the adapter map keeps that by
@@ -307,7 +307,7 @@ export function chatProvidersFrom(
       // another's account, and picking an alias it does not know runs its default in silence.
       executableFor(vendor),
       // And the endpoint it talks to: a codex row on OpenRouter is offered its saved model, never the
-      // Codex CLI's cache (PLAN_custom_endpoint_model_list). The chat has no ≡, so nothing listed.
+      // Codex CLI's cache. The chat has no ≡, so nothing listed.
       { baseUrl: vendor.baseUrl, keyName: vaultKeyOf(vendor) },
     ).filter((model) => routableOn(vendor.runtime, model.id)),
   }));

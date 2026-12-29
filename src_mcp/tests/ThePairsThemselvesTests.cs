@@ -368,7 +368,7 @@ public sealed class ThePairsThemselvesTests : IDisposable
     }
 
     // ------------------------------------------------------------------------------------------
-    // What a person wrote about a pair (story 4.2 of PLAN_a_comment_crosses_the_machine_boundary.md).
+    // What a person wrote about a pair.
     // ------------------------------------------------------------------------------------------
 
     /// <summary>A collected pair, kept, carrying the given words — the ordinary starting point.</summary>

@@ -9,7 +9,7 @@ using Xunit;
 namespace CoaiServer.Tests;
 
 /// <summary>
-/// The Team server captures the codex gauge, safely — story 6.1a of <c>research/PLAN_every_round_is_counted.md</c>: inside
+/// The Team server captures the codex gauge, safely — story 6.1a of the "every round is counted" plan: inside
 /// the slot's lease, after the job, behind the expiry guard, suspended on an authentication error, never changing the
 /// job's result, never logging what the reader said.
 /// </summary>
@@ -17,7 +17,7 @@ namespace CoaiServer.Tests;
 /// <para>Through the REAL <see cref="JobRunner"/>, <see cref="SlotRegistry"/> on disk and <see cref="GaugeCapture"/>,
 /// with two fakes for the two processes a test cannot have: a reviewer (a fake <see cref="IReviewLauncher"/>, the seam
 /// every runner test uses) and the reader (a fake <see cref="IProcessLauncher"/> answering the MEASURED app-server
-/// line, research/RESULTS_vendor_quota_gauges.md §2.2). The containment against a real process is
+/// line, the "vendor quota gauges" measurement §2.2). The containment against a real process is
 /// <see cref="ReaderBarrierTests"/>'s and the crash harness's.</para>
 /// <para>Every credential is fake and disposable: a token set in codex's shape under a temp directory, a JWT signed by
 /// nobody whose one claim is its expiry.</para>
@@ -265,7 +265,7 @@ public sealed class GaugeCaptureTests : IDisposable
 
     /// <summary>
     /// The server-side half of the launcher's "a child that exited before its start time was read" path
-    /// (todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp.md, C2): the launch RETURNED and <c>Record</c> was never called, so
+    /// (C2): the launch RETURNED and <c>Record</c> was never called, so
     /// the reader marker still says "spawning". The capture's own end clears it — the gauge is stored and the slot is not
     /// blocked. A guard: it is green against the code as it stands, written because the plan's first draft claimed this
     /// outcome for a reason that was wrong.

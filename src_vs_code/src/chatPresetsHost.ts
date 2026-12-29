@@ -23,7 +23,7 @@ import { CountForwarder, type WriteCount } from './writeCount';
 import { teamServersFrom } from './teamServers';
 
 /**
- * The editing core of the chat presets — what both pages that edited them called (research/PLAN_one_model_catalog.md E4.6b):
+ * The editing core of the chat presets — what both pages that edited them called (the "one model catalog" plan E4.6b):
  * the Chat presets tab (`chatPresetsPanel.ts`, deleted in E5.1) and, on the Settings page, Chat. Moved here from
  * `chatPresetsPanel.ts`, never copied — the roles' and the commands' arrangement (`rolesHost.ts`, `commandsHost.ts`).
  *
@@ -58,7 +58,7 @@ export function savedPromptPresets(): readonly PromptPreset[] {
 }
 
 /**
- * The chat's models as the chat lists them (PLAN_one_model_catalog.md E4.6a): this side's rows ticked Chat, and a preset
+ * The chat's models as the chat lists them (the "one model catalog" plan E4.6a): this side's rows ticked Chat, and a preset
  * only while the move has not taken it — with MAIN shown on the model the chat opens on, `coai.chatModel`, since the
  * catalog has no main of its own.
  */
@@ -216,7 +216,7 @@ function apply(command: PresetCommand): Promise<boolean> {
 }
 
 /**
- * An answer to a preset an older build edited after the move (research/PLAN_one_model_catalog.md, epic 5 prerequisite (a),
+ * An answer to a preset an older build edited after the move (the "one model catalog" plan, epic 5 prerequisite (a),
  * R7) — carried out by `chatPresetRevision.applyRevisionChoice`: read and written in ONE catalog turn, so no migration
  * reads the row changed and the record not yet. Through this side, where the record and the rows it names live; never
  * the presets, which stay as the older build left them. A refusal stops the writes: the row goes first, so a choice

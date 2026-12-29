@@ -4,7 +4,7 @@ namespace CoaiMcp.Core.QuestionConsult;
 
 /// <summary>
 /// A context that has been through <see cref="SecretCheck"/> and carries no secret shape — the only
-/// kind of context the api question prompt accepts (PLAN_question_consultant.md, A9, D10).
+/// kind of context the api question prompt accepts (A9, D10).
 /// </summary>
 /// <remarks>
 /// Constructible by the check alone, so "after SecretCheck" is a TYPE rather than a call order

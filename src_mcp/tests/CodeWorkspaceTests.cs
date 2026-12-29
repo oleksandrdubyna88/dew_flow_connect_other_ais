@@ -125,7 +125,7 @@ public class CodeWorkspaceTests
         // code says the opposite: the repair never has one.
         var worktree = Worktree();
 
-        // A CLI reviewer: only a reviewer that can READ a checkout is told it has one (PLAN_one_model_catalog.md E2.1,
+        // A CLI reviewer: only a reviewer that can READ a checkout is told it has one (the "one model catalog" plan E2.1,
         // ReviewerMaterial). This test used a local model, which is one HTTP request with no tools — telling it about a
         // checkout was the defect E2.1 removed, not the guarantee this test is about.
         var work = Service("worktree", runtime: "codex").Roster.BuildWork([RoleCatalog.ArchitectureRole], worktree, "ctx", round: 1, stage: Stage.CodeReview, readsCheckout: true, codexTiers: CodexTiers.None).Reviewers;

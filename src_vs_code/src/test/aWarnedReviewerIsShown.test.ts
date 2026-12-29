@@ -15,7 +15,7 @@ import { pageTree } from './pageTree';
  * A launch the server ALLOWED and still warned about is said where the person looks (the owner's decision of
  * 2026-10-13: an unmeasured Vibe version warns and runs instead of being refused).
  *
- * <p>The server carries one runtime-neutral string in two places (research/module_server.md, *A launch the control
+ * <p>The server carries one runtime-neutral string in two places (the server module notes, *A launch the control
  * WARNED about*): `reviewerStates[].warning` in the session file, for ANY status, and `providers[].warning` on the
  * providers wire. Both were invisible: the round's line showed a reviewer's note only when it failed, queued or stood
  * down, and the card showed `note` only for an unavailable row — while a warned Vibe is DONE and AVAILABLE.</p>

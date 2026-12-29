@@ -10,7 +10,7 @@ import { test } from 'node:test';
  * <p>`bugsKeysPanel.ts` imports `vscode`, which throws at the first `require` outside an extension
  * host, so the decisions live in modules a test can load — `bugsKeysFlow`, `bugsKeysPage`,
  * `bugsAdminWire`, `bugsKeysTurns` — and what is left in the panel is the WIRING. This repository
- * has no extension-host harness (`research/module_tests.md` records that as its largest gap), so
+ * has no extension-host harness (the tests module notes records that as its largest gap), so
  * what is pinned here is the source, which is the house pattern: see `chatFreshWiring.test.ts`.</p>
  *
  * <p>Every assertion below is one of round 2's findings, and every one of them was red on this file

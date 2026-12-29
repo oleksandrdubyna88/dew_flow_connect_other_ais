@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The sanitised snapshot's copy contracts (D6 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>, S1): what is left
+/// The sanitised snapshot's copy contracts (S1): what is left
 /// out, what refuses, what is listed unavailable, the ceilings, and the live tree's two modes — against REAL git
 /// in temp repositories, because every rule here is about what git lists and what the disk holds.
 /// </summary>

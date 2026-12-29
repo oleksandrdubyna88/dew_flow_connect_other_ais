@@ -11,7 +11,7 @@ import { appendLine } from '../jsonlLedger';
 import { ownedTemp } from './ownedTemp';
 
 /**
- * No writer recreates a NAMED data root — not even one the board believes is there (research/PLAN_paths_per_side.md E5.7,
+ * No writer recreates a NAMED data root — not even one the board believes is there (the "paths per side" plan E5.7,
  * D3; the risk consultation of story 5.7, items E and F).
  *
  * <p><b>The race (F).</b> The guard asks the board, then the writer makes the directory: a root removed — a drive

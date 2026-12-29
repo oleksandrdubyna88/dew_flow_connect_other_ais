@@ -10,7 +10,7 @@ import { DEFAULT_VENDORS, type Vendor } from '../vendors';
 import { ownedTemp } from './ownedTemp';
 
 /**
- * E2.S3 (host half) of todo/PLAN_cons_asks_several_consultants.md: one press is one write of `coai.consultants` and its consequences — the
+ * E2.S3 (host half) of the "cons asks several consultants" plan: one press is one write of `coai.consultants` and its consequences — the
  * health files that follow a changed first consultant, then the memory of the `also` — and a refused press does none of them.
  */
 

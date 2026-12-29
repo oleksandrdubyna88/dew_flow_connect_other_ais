@@ -13,7 +13,7 @@ import { type Page, panelState, runPanel, withoutSeq } from './panelPageHarness'
 import { type PageNode, pageTree } from './pageTree';
 
 /**
- * E2.S4 of todo/PLAN_cons_asks_several_consultants.md, as a person meets it: the Consultant tab as it SHIPS (bundled, minified, its own
+ * E2.S4 of the "cons asks several consultants" plan, as a person meets it: the Consultant tab as it SHIPS (bundled, minified, its own
  * script run), with the server's survey and check files of TWO consultants of one caller. Nothing here reads the page's source: every
  * assertion is about what the RUN page draws or posts, and each says what it would see if the behaviour were deleted.
  */

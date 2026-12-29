@@ -1,5 +1,5 @@
 /**
- * The watchers' debounce and their poll rule (todo/PLAN_question_consultant.md, A5): the sidebar reacts to a
+ * The watchers' debounce and their poll rule (A5): the sidebar reacts to a
  * FILE CHANGE within 175 ms, and the five-second poll is kept only where change events are not delivered.
  *
  * <p>Pure, with the timer injected, so "five events in 100 ms are one refresh at 175 ms" is a test with a stopped

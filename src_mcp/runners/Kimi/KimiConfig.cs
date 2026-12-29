@@ -3,13 +3,13 @@ using System.Text;
 namespace CoaiMcp.Runners.Kimi;
 
 /// <summary>
-/// The <c>config.toml</c> coai WRITES into an owned Kimi home (D19 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>; E4.2 brief
+/// The <c>config.toml</c> coai WRITES into an owned Kimi home (D19 of the "vibe and kimi runtimes" plan; E4.2 brief
 /// section 7): the managed provider by name, its OAuth slot (the person's, so the junctioned credentials file is the one their own
 /// launch uses), the default model and the one model block — and nothing else. No <c>api_key</c>, no hooks, no services.
 /// </summary>
 /// <remarks>
 /// <para><b>Rendered from values, never copied</b>, and byte for byte the probe's rung-3 text
-/// (<c>scripts/lib/kimi-home.mjs</c> <c>minimalConfigToml</c> with <c>withModels</c>; research/RESULTS_kimi_confinement.md section
+/// (<c>scripts/lib/kimi-home.mjs</c> <c>minimalConfigToml</c> with <c>withModels</c>; the "kimi confinement" measurement section
 /// 17): LF-separated, one trailing LF, no byte-order mark.</para>
 /// <para><b>No escaping is invented.</b> A value holding a quote, a backslash or a control character would need an escape coai
 /// never measured, so <see cref="Render"/> refuses it (<see cref="ArgumentException"/> naming the KEY, never the value) and the

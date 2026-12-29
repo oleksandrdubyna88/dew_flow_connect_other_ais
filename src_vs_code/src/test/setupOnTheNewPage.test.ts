@@ -12,7 +12,7 @@ import { pageTree } from './pageTree';
 
 /**
  * Setup › Team servers and Setup › MCP server on the NEW Settings page, RUN — every button of both places pressed
- * through the page's own script and the message it posts asserted (research/PLAN_one_model_catalog.md E5.1b).
+ * through the page's own script and the message it posts asserted (the "one model catalog" plan E5.1b).
  *
  * <p><b>Why these two, and why now.</b> Before E5.1 step 5 deletes the current page, every place of the new page has to
  * have a test that runs it and works a control, or a control wired on the current page alone would go with it unseen.
@@ -127,7 +127,7 @@ test('setup/mcp offers no delete of the old folder after a move that did not ver
 });
 
 test('setup/mcp says a watched folder of the other OS is the other side\'s, quietly — never the refusal tone', () => {
-  // research/PLAN_paths_per_side.md E1.3: the list is shared with the WSL window, where `/home/...` is right.
+  // the "paths per side" plan E1.3: the list is shared with the WSL window, where `/home/...` is right.
   const alsoWatched = watchedDirs('C:\\Own', ['/home/user/.local/share/coai-mcp', 'C:\\Elsewhere'], 'win32');
   const { html } = opened('setup/mcp', everyButton({ storage: { ...WHERE, alsoWatched } }));
   const pane = pageTree(html).one((node) => node.dataset.pane === 'setup/mcp', 'the setup/mcp pane');

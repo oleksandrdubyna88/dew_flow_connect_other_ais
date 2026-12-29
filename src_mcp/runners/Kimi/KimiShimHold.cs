@@ -4,7 +4,7 @@ using CoaiMcp.Runners.Files;
 namespace CoaiMcp.Runners.Kimi;
 
 /// <summary>
-/// The shim's side of the tree hold (E4.2 decision 10, E4.3 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>): the two inheritable files of a
+/// The shim's side of the tree hold (E4.2 decision 10): the two inheritable files of a
 /// running Kimi tree taken for the turn, in the shim's words. Its own unit so the profile stays a table of what Kimi is and the lock stays
 /// a lock.
 /// </summary>

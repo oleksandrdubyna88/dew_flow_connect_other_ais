@@ -12,7 +12,7 @@ import {
 import { LineRate, parseUsage } from '../usage';
 
 /**
- * Tokens and money beside every count (story 2.5 of research/PLAN_every_round_is_counted.md): per vendor row × model × kind,
+ * Tokens and money beside every count: per vendor row × model × kind,
  * tokens in / cached / out / reasoning with the uncaptured lines counted apart, recorded turns, medians per RECORDED
  * TURN, money reported or estimated with its floor — and the per-round division the Rounds block will show once the
  * round counts arrive (stories 2.1–2.3).
@@ -270,7 +270,7 @@ test('TheTwoAttemptSets_AreDisjoint_AndEachNotOneLaunchWordSaysWhy', () => {
   }
 });
 
-// E3.S3 / E3.S4 of todo/PLAN_the_round_counter_tail_E3.md.
+// E3.S3 / E3.S4 of the "round counter tail E3" plan.
 
 test('ChatLedgerLines_CarryTheCli — and a chat line is still not a launch line', () => {
   const [named, old] = chatLedgerLines([

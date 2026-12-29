@@ -13,7 +13,7 @@ namespace CoaiMcp.Runners.Files;
 /// or fails, and the kernel releases the handle when the holder dies — a kill, a crash, a power cut — so
 /// there is no stale lock to break, no pid to trust and no rename. A holder that is merely paused keeps
 /// holding it, which is the property a heartbeat-fenced lock cannot have (the risk consultation of
-/// PLAN_the_consultant_works_on_every_vendor.md, faa596bf, 2026-10-03).</para>
+/// the "consultant works on every vendor" plan, faa596bf, 2026-10-03).</para>
 /// <para><b>Extracted, not written a fourth time.</b> <c>EngineLease</c> (one local engine across every
 /// process), <c>SessionTurn</c> (one session file's readers and writers), <c>RepositoryLock</c> (one
 /// consultation per checkout) each held their own copy of this open and its two catches; the consultant
@@ -25,13 +25,13 @@ namespace CoaiMcp.Runners.Files;
 /// through <c>\\wsl$</c> do not see each other's lock. Every lock here guards state on ONE side, so the
 /// boundary is never crossed by a writer.</para>
 /// <para><b>An inheritable hold is held by every process that inherits the handle</b> until the last of them is gone — the property
-/// the Kimi tree hold wants (decision 10 of E4.2, <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>), and the reason it is never the
+/// the Kimi tree hold wants (decision 10 of E4.2), and the reason it is never the
 /// default: .NET's non-shell <c>Process.Start</c> passes <c>bInheritHandles = TRUE</c> and no handle list, so EVERY child started
 /// while the hold is open inherits it, redirected or not — which is also why no TEST ever holds one in the test host (S2.43 holds it
 /// in a child). <see cref="FileShare.Inheritable"/> is not a share mode but the <c>bInheritHandle</c> of the handle's security
 /// attributes, so the open stays exclusive.</para>
 /// <para><b>On Linux the inheritable take is native</b> (<see cref="LinuxHeldFile"/>): <c>open</c> with <c>O_CLOEXEC</c>, <c>flock(LOCK_EX|LOCK_NB)</c> and the flag cleared once the take has succeeded, because .NET's combined share mode was measured to take a
-/// SHARED lock there (L-N1, CI run 38923199105; <c>research/RESULTS_kimi_confinement.md</c> §30) — a second inheritable take succeeded. Every other take, inheritable or not, on any host, is .NET's.</para>
+/// SHARED lock there (L-N1, CI run 38923199105) — a second inheritable take succeeded. Every other take, inheritable or not, on any host, is .NET's.</para>
 /// </remarks>
 public static class HeldFile
 {

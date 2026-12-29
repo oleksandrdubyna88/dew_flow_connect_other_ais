@@ -6,7 +6,7 @@ import { textControlsScript } from './textControls';
 import { jsonForScript } from './webviewHtml';
 
 /**
- * The Settings page's own script (research/PLAN_one_model_catalog.md, E3.1), appended to the shared page script that
+ * The Settings page's own script (E3.1), appended to the shared page script that
  * `pageDocument` already runs — the settings writes, the commands, focus restore, the busy marks.
  *
  * <p><b>Two levels of tabs, one place.</b> A top tab's key is its id (`reviews`); a sub-tab's key is the whole place
@@ -176,7 +176,7 @@ function modelFiltersScript(): string {
 }
 
 /**
- * Save price on Setup › Team servers (story 6.2 of research/PLAN_every_round_is_counted.md): the account and what was typed in
+ * Save price on Setup › Team servers: the account and what was typed in
  * the box beside the button, as one command — the host reads it, stores it or refuses it at the card.
  */
 function planPriceScript(): string {

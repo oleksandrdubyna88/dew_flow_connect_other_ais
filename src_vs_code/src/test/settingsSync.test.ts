@@ -367,7 +367,7 @@ test('a section that cannot run its work writes nothing, and that is not a failu
 
 
 test('two windows over one file: exactly one enters, and the file is one whole payload', async () => {
-  // The guarantee itself, at the only level this repository can run it — `module_tests.md` names
+  // The guarantee itself, at the only level this repository can run it — the tests module notes names
   // "no extension host" as a standing gap, so there are no two real windows to interleave. Two syncs
   // over one fake lock and one fake file is the same shape: A is paused mid-section while B tries.
   let file = '';

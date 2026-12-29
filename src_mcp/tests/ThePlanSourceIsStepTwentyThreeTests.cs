@@ -9,7 +9,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Schema step 23: <c>rounds.plan_source</c> (E2.S1 of <c>todo/PLAN_the_plan_gate_reads_the_committed_plan_E2.md</c>,
+/// Schema step 23: <c>rounds.plan_source</c> (E2.S1 of the "plan gate reads the committed plan E2" plan,
 /// contract C1) — appended after step 22, written by <c>RecordRound</c> from the record's <c>PlanSource</c>, empty on every
 /// round written before it and on every round that is not a plan round, and reached by every database shape in the field —
 /// as step 22 was (<see cref="TheRoundsSizeIsStepTwentyTwoTests"/>).

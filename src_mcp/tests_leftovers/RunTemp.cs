@@ -6,7 +6,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The test process's temp folder: ONE fresh, claimed, owner-form folder per run, made before any test code, that everything a run makes in "temp" lands in — and the
-/// gate that REFUSES a run which does not have it (<c>todo/PLAN_test_leftovers_E5.md</c>, S3; the folder first came with E2).
+/// gate that REFUSES a run which does not have it (S3; the folder first came with E2).
 /// </summary>
 /// <remarks>
 /// <para><b>Two parts, one per project.</b> <see cref="Start"/> is called by each test assembly's own module initializer (<c>RunTempStart.cs</c>: a module initializer runs only when

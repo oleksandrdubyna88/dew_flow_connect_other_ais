@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The person's OWN Kimi beside a coai launch (decision 74 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>, the epic 4 code gate): coai's sign-in locks
+/// The person's OWN Kimi beside a coai launch (the epic 4 code gate): coai's sign-in locks
 /// serialise coai's launches only, so a <c>kimi</c> the person runs near the token's expiry could refresh the rotating token at the same time as coai's
 /// agent. Before the hold is taken and the agent started the shim looks — through a fake process list here — and waits within the deadline.
 /// </summary>
@@ -328,6 +328,6 @@ public sealed class ForeignKimiTests
         var holding = KimiShimHold.Taken(Places(), TimeSpan.FromSeconds(2), new ForeignKimiWatch(new ScriptedList(new ProcessListing.Unreadable("/proc/9/stat: denied")), Shim, Poll, _ => { }));
 
         holding.Should().BeOfType<AcpHolding.Busy>().Which.Sentence.Should().Be(ForeignKimiWatch.UnreadableSentence("/proc/9/stat: denied"));
-        ForeignKimiWatch.UnreadableSentence("x").Should().Contain("cannot tell whether your own Kimi Code is running").And.Contain("DL10 of research/PLAN_kimi_and_vibe_on_linux.md");
+        ForeignKimiWatch.UnreadableSentence("x").Should().Contain("cannot tell whether your own Kimi Code is running").And.Contain("DL10");
     }
 }

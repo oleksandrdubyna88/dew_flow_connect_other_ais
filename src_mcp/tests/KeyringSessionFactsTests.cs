@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S2 (DN10 of <c>todo/PLAN_kimi_and_vibe_on_native_linux.md</c>): the three keyring-session facts, each with its own value — recorded, never decided on. An unreadable process listing is "cannot tell", not "no daemon".
+/// E1.S2: the three keyring-session facts, each with its own value — recorded, never decided on. An unreadable process listing is "cannot tell", not "no daemon".
 /// </summary>
 public sealed class KeyringSessionFactsTests
 {

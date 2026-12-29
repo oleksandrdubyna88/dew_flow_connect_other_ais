@@ -83,7 +83,7 @@ public sealed class SingleUseTake(CounterTake take)
 /// file, rather than handed a fresh window (epic 2's review, the gate's finding). Only a file that does
 /// not exist is a fresh window.</para>
 /// <para><b>The give-back keeps that property, and that is why it is fenced three ways</b>
-/// (PLAN_the_consultant_works_on_every_vendor.md, E2.3). A turn that produced no advice for a reason
+/// (E2.3). A turn that produced no advice for a reason
 /// outside the caller's control — the vendor denied a command, ran out of quota, could not be started —
 /// returns the call it took, so an agent is not starved of help by a vendor's failure. But a refund is
 /// an increment of the cap, and an unfenced one is the cap failing open by a side door: so it returns
@@ -208,7 +208,7 @@ public sealed class ConsultCallCounter(string dataDir)
     /// still be had before it refuses a question (S3 of the question consultant, D9). Memory first when this
     /// process is already counting in memory, else the file; a file that exists and cannot be read holds the
     /// caller at its cap, as <see cref="TryTake"/> does — "unreadable" is not "nothing spent" (epic 2's review of
-    /// PLAN_the_consultant_works_on_every_vendor.md, reconciled with the question consultant on the rebase).
+    /// the "consultant works on every vendor" plan, reconciled with the question consultant on the rebase).
     /// </summary>
     public CounterOutcome Peek(string caller, int cap, DateTime nowUtc)
     {

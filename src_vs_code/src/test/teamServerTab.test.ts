@@ -19,7 +19,7 @@ import { pageTree } from './pageTree';
 import { UsageCell } from '../teamUsageCache';
 
 /**
- * The Team server tab's renderers and its selection, pure (todo/PLAN_team_usage_by_person.md, stories 1.2 and 1.3).
+ * The Team server tab's renderers and its selection, pure (stories 1.2 and 1.3).
  * What the PAGE does with them is `teamServerTabPage.test.ts`, which runs it.
  */
 
@@ -193,16 +193,16 @@ test('the page helpers: search is case-blind on the server text, sort is highest
 });
 
 test('the Settings sheet is byte-identical after its tokens, chips and badges moved to the shared leaf', () => {
-  // Pinned when the three pieces were EXTRACTED from catalogCss.ts (todo/PLAN_team_usage_by_person.md, 1.3): the
+  // Pinned when the three pieces were EXTRACTED from catalogCss.ts (1.3): the
   // hash of CATALOG_CSS as main's UNEXTRACTED catalogCss.ts produces it. Re-pinned at the merge of main's #724 (the
   // Settings tabs' two columns, bd11f64a) from main's own file — built against this tree's settingsPage, never from
   // the merged sheet — so it still proves the extraction changed nothing. A deliberate change re-pins it, on purpose:
   // re-pinned 2026-10-10 for the Models card's lock line (`.catalog .card .lock`, one rule added in catalogCss.ts),
-  // and again for the card's `.rounds-line` rule (story 2.4 of research/PLAN_every_round_is_counted.md): the sheet with
+  // and again for the card's `.rounds-line` rule: the sheet with
   // that comment and rule taken out still hashes to the lock line's pin, a7f97106…2aa5. Re-pinned 2026-10-11 when
   // paths per side E5 (`.tab-mark`, `.path-missing`/`.path-unknown` sharing `.skew`'s shape) met it on main: main's
   // sheet alone pinned e6185fd3…f4ab, E5's alone ddad3645…a103; this sheet carries both changes and nothing else.
-  // Re-pinned 2026-10-11 for the card's `.reset-line` rule (story 5.3b of research/PLAN_every_round_is_counted.md) and for
+  // Re-pinned 2026-10-11 for the card's `.reset-line` rule and for
   // paths per side E4 (`fieldset.other-side` and its legend, after `.path-mark`), when the two met: each alone pinned
   // 456ad98a…fff8 (`.reset-line`) and bddeea71…4791 (paths per side E4) over becbdd07…877c; this sheet carries both.
   // Re-pinned 2026-10-13 for the card's `.skew.warned` rule (a row coai-mcp runs with a warning — an unmeasured Vibe):
@@ -211,8 +211,10 @@ test('the Settings sheet is byte-identical after its tokens, chips and badges mo
   // and the sheet with only that path put back hashes to the previous pin, 1d7f4705…d514.
   // Re-pinned 2026-11-22 (v2 E3.S2): the Security lane tab's stylesheet left the sheet with the tab; the sheet with that
   // block put back hashes to the previous pin, 862e9808…d82e.
+  // Re-pinned 2026-12-29 when the plan folders left the tree: one comment of the card's `.rounds-line` rule no longer
+  // names a plan file, and the sheet with that comment put back hashes to the previous pin, 9dd5bbaa…3b0b.
   assert.equal(createHash('sha256').update(CATALOG_CSS).digest('hex'),
-    '9dd5bbaace97391f2eb85c97918eb58ab3b440e8c0b5449e51580c6740ed3b0b');
+    'abf7ee78faa6adbc8fc20f416d4cac5fe14114d958ee6300f173d397bd92187d');
   for (const piece of [CATALOG_TOKENS, CATALOG_CHIPS, CATALOG_BADGES]) {
     assert.ok(CATALOG_CSS.includes(piece) && TEAM_TAB_CSS.includes(piece), 'both sheets wear the one shared piece');
   }

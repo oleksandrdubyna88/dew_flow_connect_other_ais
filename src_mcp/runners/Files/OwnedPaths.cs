@@ -2,7 +2,7 @@ namespace CoaiMcp.Runners.Files;
 
 /// <summary>
 /// The link test for a folder coai OWNS and is about to create in, write into or delete — a consultant's homes folder, a
-/// conversation's folder, a snapshot's parent (R2 of the S3 risk consultation, todo/PLAN_vibe_and_kimi_runtimes.md).
+/// conversation's folder, a snapshot's parent (R2 of the S3 risk consultation).
 /// </summary>
 /// <remarks>
 /// <para>Fails CLOSED like <c>SnapshotLinks.IsLink</c>, whose question it asks: a path that is there and cannot be

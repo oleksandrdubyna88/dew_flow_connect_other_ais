@@ -4,7 +4,7 @@ namespace CoaiMcp.Server;
 
 /// <summary>
 /// Records how a consultation ENDED — the verb behind <c>cons_close</c> and the panel's <c>--close-consult</c> — and answers a sentence either way.
-/// It takes either kind of id (E1.S4 of <c>todo/PLAN_cons_asks_several_consultants.md</c>, D9): a consultant's own, which closes that one alone exactly as
+/// It takes either kind of id (D9): a consultant's own, which closes that one alone exactly as
 /// it always did, or the id of a consultation that asked several, which records the outcome on every member that has no verdict yet.
 /// </summary>
 /// <remarks>

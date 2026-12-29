@@ -1,6 +1,6 @@
 /**
- * A NAMED data folder that is missing, across the seam (research/PLAN_names_and_a_missing_root.md, the plan round's
- * finding 1): the extension decides it is missing and creates nothing (research/PLAN_paths_per_side.md D3), and since
+ * A NAMED data folder that is missing, across the seam (the "names and a missing root" plan, the plan round's
+ * finding 1): the extension decides it is missing and creates nothing (the "paths per side" plan D3), and since
  * story 3 the real coai-mcp refuses the same folder by itself — a writer mode exits 74, a served tool is an MCP error
  * naming the folder. Two suites each agree with themselves; this leg is the live check that the two halves agree with
  * EACH OTHER over the real binary, for the same environment.

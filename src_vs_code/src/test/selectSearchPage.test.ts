@@ -10,7 +10,7 @@ import { type Control, PageEvent, type Page, panelState, runPanel, withoutSeq } 
 
 /**
  * A long model list's search box, RUN — the panel's own script over the card the panel really renders
- * (research/PLAN_model_search_and_busy_marks.md, Epic 2).
+ * (Epic 2).
  *
  * <p>Reported on 2026-10-02: ≡ on an OpenRouter card filled its dropdown with two hundred `vendor/model` ids in the
  * endpoint's own order, and the only way to find one was to scroll. Every assertion here answers "what would I see if

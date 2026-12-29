@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S1 of <c>todo/PLAN_cons_asks_several_consultants.md</c>: a caller's entry in <c>COAI_CONSULTANTS</c> is the FIRST
+/// E1.S1 of the "cons asks several consultants" plan: a caller's entry in <c>COAI_CONSULTANTS</c> is the FIRST
 /// consultant exactly as before and may carry <c>also</c> — further entries of the same shape — and the reader returns
 /// the validated list, with one sentence per thing it set aside.
 /// </summary>
@@ -14,7 +14,7 @@ namespace CoaiMcp.Tests;
 /// The old single-object file is read unchanged (D1); an <c>also</c> that is not a list of objects does not parse, so
 /// <c>cons</c> is refused as it is for any unreadable setting (D2); a name that resolves to nothing is NOT a parse fault
 /// (the resolver refuses it by name when it is asked). Two readers older than this one skip the unknown member, which
-/// <c>research/module_server.md</c> records as measured.
+/// the server module notes records as measured.
 /// </remarks>
 public sealed class AConsultantEntryCanNameMoreConsultantsTests
 {

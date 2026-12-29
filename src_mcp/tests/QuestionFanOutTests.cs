@@ -14,7 +14,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The fan-out (PLAN_question_consultant.md, S2 acceptance 2): rows launched in parallel under their own
+/// The fan-out (S2 acceptance 2): rows launched in parallel under their own
 /// deadlines, each given what its capability allows and nothing more, each persisted as it settles, the
 /// invariant once around the disk rows — over a scripted launcher, so ONE row of six can be slow and every
 /// row's prompt can be read apart from its siblings'.
@@ -110,7 +110,7 @@ public sealed class QuestionFanOutTests : IAsyncLifetime
         : launch.Request.Executable.Contains("codex", StringComparison.OrdinalIgnoreCase) ? ScriptedAnswer.Codex("A ladder, and give up after four.")
         : null);
 
-    // ---------- a local row is told what a local reviewer is told (research/PLAN_local_effort_reaches_every_local_launch.md, S1.1) ----------
+    // ---------- a local row is told what a local reviewer is told (S1.1) ----------
 
     [Fact]
     public async Task ALocalQuestionRow_IsLaunchedWithThePanelsLocalEffortAndCeiling()
@@ -201,7 +201,7 @@ public sealed class QuestionFanOutTests : IAsyncLifetime
         launcher.Vendors.Should().OnlyContain(l => l.Request.Executable == "claude");
     }
 
-    /// <summary>A question row's catalog row sets its CLI effort, and the launch is told it (research/PLAN_one_model_catalog.md, C2).</summary>
+    /// <summary>A question row's catalog row sets its CLI effort, and the launch is told it (C2).</summary>
     [Fact]
     public async Task AQuestionRowsEffort_ReachesItsLaunch()
     {
@@ -217,7 +217,7 @@ public sealed class QuestionFanOutTests : IAsyncLifetime
 
     /// <summary>
     /// A question row reads its catalog row's system prompt; a WEB row is still given strictly the question (A2) — the
-    /// person's instruction is not the sanitiser's to vet (research/PLAN_one_model_catalog.md, C2).
+    /// person's instruction is not the sanitiser's to vet (C2).
     /// </summary>
     [Fact]
     public async Task AQuestionRowsInstruction_ReachesItsPrompt_ButNeverAWebRow()
@@ -477,7 +477,7 @@ public sealed class QuestionFanOutTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// Story 3.3 of research/PLAN_every_round_is_counted.md: a failed row's LEDGER line keeps the vendor's reason whole —
+    /// Story 3.3 of the "every round is counted" plan: a failed row's LEDGER line keeps the vendor's reason whole —
     /// and redacted, like the record. It wrote the summary's 160-character cut, unredacted: the bearer above reached
     /// <c>usage.jsonl</c> though the record had lost it, and the end of a longer sentence never reached it at all.
     /// </summary>

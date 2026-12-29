@@ -10,7 +10,7 @@ import { counted, snapshot } from './roundCountsFixtures';
 
 /**
  * Whether the other installations' stores are THERE, asked off the render path (E6.S4, "the RENDER path" of the risk paragraph
- * of todo/PLAN_the_round_counter_tail_E6.md): `panelProvider.ts` used to ask `existsSync` while drawing, and a synchronous
+ * of the "round counter tail E6" plan): `panelProvider.ts` used to ask `existsSync` while drawing, and a synchronous
  * probe against a share that is not answering (WSL stopped, a NAS unplugged) blocks the extension host for the SMB timeout —
  * which the 8 s spawn cap cannot bound. The render now reads a CACHED answer; the probe runs in the background and loses a
  * race against a deadline.

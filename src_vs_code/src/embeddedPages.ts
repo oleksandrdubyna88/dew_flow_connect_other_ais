@@ -1,5 +1,5 @@
 /**
- * The Settings host's side of the pages that live in its tabs (research/PLAN_settings_tabs.md, D3 and D4): what a tab posts goes to the lazy `pages` module, what the module answers goes back to the tab in
+ * The Settings host's side of the pages that live in its tabs (D3 and D4): what a tab posts goes to the lazy `pages` module, what the module answers goes back to the tab in
  * an envelope, and the Plans host is told whether its tab is the shown one. One of these belongs to one Settings panel and ends with it.
  *
  * <p>Pure: the editor's pieces arrive through {@link EmbeddedPorts}, so a test runs every branch — a panel that closes while the module loads, a module that fails to load — with a fake of each.</p>

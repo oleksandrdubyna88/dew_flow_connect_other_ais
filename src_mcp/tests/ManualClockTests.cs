@@ -4,7 +4,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The manual clock's contract (<c>todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp_E4.md</c> §5.4, M1-M17): a clock a test
+/// The manual clock's contract (M1-M17): a clock a test
 /// moves by hand whose timers fire ONLY inside <see cref="ManualClock.Advance"/>, on the advancing thread, in due order, outside the
 /// clock's lock — so a deadline a test must race is a step the test takes, never a race with the machine's load.
 /// </summary>

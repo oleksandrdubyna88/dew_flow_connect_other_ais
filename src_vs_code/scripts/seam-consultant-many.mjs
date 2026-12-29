@@ -1,5 +1,5 @@
 /**
- * The several-consultants leg of the settings seam (todo/PLAN_cons_asks_several_consultants.md, E2.S2).
+ * The several-consultants leg of the settings seam (E2.S2).
  *
  * <p>A caller's entry carries `also` — its further consultants — only to a binary that lists `consultantsMany`. The two halves have
  * to agree on the shape: the file is written through the extension's own writer with an `also`, and the REAL binary's

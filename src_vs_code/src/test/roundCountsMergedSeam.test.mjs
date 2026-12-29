@@ -8,7 +8,7 @@ import {
 } from '../../scripts/seam-round-counts-merged.mjs';
 
 /**
- * The round-counts leg of the seam, held to what it claims (E6.S5 of todo/PLAN_the_round_counter_tail_E6.md).
+ * The round-counts leg of the seam, held to what it claims.
  *
  * <p>The leg runs the real `coai-mcp`; these run its VERDICTS over answers written the way the real mode writes them, so a leg
  * that went blind — comparing only what is present, or reading a collapsed count as fine — is a red test here and not a green

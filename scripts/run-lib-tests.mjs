@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * The runner in front of the measurement scripts' own tests (E5 S2-B, `todo/PLAN_test_leftovers_E5_S2_spec.md` B.1 § 7): the start-of-run sweep of the mounted
- * reference over the REAL temp root FIRST, then node's own glob, `node --test scripts/**\/*.test.mjs`, as `ci.yml` ran it bare before.
+ * The runner in front of the measurement scripts' own tests (E5 S2-B, the "test leftovers E5 S2 spec" plan B.1 § 7): the start-of-run sweep
+ * over the REAL temp root FIRST, then node's own glob, `node --test scripts/**\/*.test.mjs`, as `ci.yml` ran it bare before.
  *
  * Why a runner and not a `--import` preload: `--import` sits in `process.execArgv`, which `node --test` hands to every test-file child, so a preload would sweep once per test
  * file, concurrently, over the real temp root. One command, one sweep.
@@ -11,11 +11,11 @@
  * `node --test scripts/lib/x.test.mjs` now refuses (the first import of the file); `node scripts/run-lib-tests.mjs scripts/lib/x.test.mjs` runs exactly that file.
  *
  * The sweep's report lines are `run-tests`' own, under this runner's prefix; the switch is the same file (`shared/leftovers-sweep.json`). The sweep never changes the exit code:
- * the child's status is the runner's, and only a missing mount ends the run (exit 2), before anything is spawned.
+ * the child's status is the runner's, and only a helper that cannot be loaded ends the run (exit 2), before anything is spawned.
  */
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { beginGated, filesRefusal, isMain, mountMissingLine, nodeTestArgs, reportLeftoversFirst, startOfRunSweep, testEnv } from '../src_vs_code/scripts/run-tests.mjs';
+import { beginGated, filesRefusal, helperMissingLine, isMain, nodeTestArgs, reportLeftoversFirst, startOfRunSweep, testEnv } from '../src_vs_code/scripts/run-tests.mjs';
 
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PREFIX = 'run-lib-tests';
@@ -23,7 +23,7 @@ const PREFIX = 'run-lib-tests';
 /**
  * Sweeps, counts, makes the run folder, then runs the lib tests inside it; answers the status the process ends with. `files` (the command's arguments, paths from the
  * repository root) replace the glob: they are validated FIRST, before anything is loaded, swept or made (exit 2). `loadOwned` (the repository's one Node helper module), `sweep`
- * (the loader of the reference), `sweepOptions`, `spawn`, `log`, `error`, `repoRoot`, `root` (the real temp root; the wrap's `tempRoot()` before the folder is made when
+ * (the loader of the sweep), `sweepOptions`, `spawn`, `log`, `error`, `repoRoot`, `root` (the real temp root; the wrap's `tempRoot()` before the folder is made when
  * absent), `mode` and `begin` are the seams its test uses: the real spawn is never made there. A run folder that cannot be made, or a gate that does not pass, is ONE line and
  * 78, and nothing is spawned.
  */
@@ -41,7 +41,7 @@ export async function runLibTests({
   try {
     owned = await loadOwned();
   } catch (caught) {
-    error(mountMissingLine(caught, PREFIX));
+    error(helperMissingLine(caught, PREFIX));
     return 2;
   }
   const realRoot = root ?? owned.owned.tempRoot();

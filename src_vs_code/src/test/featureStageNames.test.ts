@@ -7,7 +7,7 @@ import { noteOf, RoundRecord, stageName } from '../rounds';
  * Every stage the server names is spoken the way a person would say it — and a name this build has
  * never heard of is shown as it came, never turned into a word that means something else.
  *
- * <p>§9.5 of `todo/PLAN_feature_review.md`: `stageName` knew `PlanReview` and `CodeReview` only, so a
+ * <p>§9.5 of the "feature review" plan: `stageName` knew `PlanReview` and `CodeReview` only, so a
  * document round sat in the log as the raw enum `DocumentReview` beside rows reading "plan review".
  * The server's own phrases are the `Stages` table's (`src_mcp/core/Rounds/Stages.cs`): "document
  * review" and, since S2.1, "feature review".</p>

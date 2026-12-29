@@ -6,7 +6,7 @@ import { RoundRecord, SessionFile } from '../rounds';
 import { parseUsageLine, UsageEntry } from '../usage';
 
 /**
- * S3.7 of PLAN_feature_review.md in the rounds log: an `api` reviewer whose row has no price says
+ * S3.7 of the "feature review" plan in the rounds log: an `api` reviewer whose row has no price says
  * "no price set" — never `$0`, and never the dash that means "nobody knows" for a CLI.
  *
  * <p>The ledger line is the server's: a metered run with no rate is written with `costUsd: null` and

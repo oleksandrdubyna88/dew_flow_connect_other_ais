@@ -11,7 +11,7 @@ import * as path from 'node:path';
  * things in, and the order is the whole story: a reset that stopped the old turn without waiting for
  * it, or that cleared the transcript before the answer in flight had landed, would pass every value
  * test and file an answer into a conversation that had already been archived. This repository has no
- * extension-host harness — `research/module_tests.md` records that as its largest gap — so what is
+ * extension-host harness — the tests module notes records that as its largest gap — so what is
  * pinned is the source, which is the house pattern here.</p>
  */
 

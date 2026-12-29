@@ -188,7 +188,7 @@ test('paused when the Settings tab closes, it stops polling every side — a WSL
   assert.deepEqual(one.polls, [HEALTH_POLL_MS, HEALTH_POLL_MS], 'the next ask did not resume the poll');
 });
 
-// ---------- the whole-branch review of PLAN_the_consultant_works_on_every_vendor.md (2026-10-03) ----------
+// ---------- the whole-branch review of the "consultant works on every vendor" plan (2026-10-03) ----------
 
 test('a new failure on THIS side re-asks the server — the probe never writes the outcome files, so this cannot loop (A2)', async () => {
   const one = kit();

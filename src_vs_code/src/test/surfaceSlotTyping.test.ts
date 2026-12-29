@@ -7,7 +7,7 @@ import { ANSWER_WAIT_MS, BUSY_RETRY_MS, TYPING_QUIET_MS, UNANSWERED_RETRY_MS } f
 import { PageClock } from './panelPageHarness';
 
 /**
- * The hold that follows the typing, and the question before a paint (`research/PLAN_typing_keeps_the_text.md`, points 1 and 3): the pure rule, and the
+ * The hold that follows the typing, and the question before a paint (points 1 and 3): the pure rule, and the
  * slot on a clock the test moves.
  */
 

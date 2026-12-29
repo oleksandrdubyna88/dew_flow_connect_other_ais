@@ -91,7 +91,7 @@ public static partial class Redaction
     /// <c>org-[A-Za-z0-9._-]{8,}</c> would also take <c>org-settings-panel</c> out of a file served to a reviewer
     /// (<see cref="SafeSource"/>) and refuse a consultant question (<see cref="FirstSecretClass"/>). The digit is what an id has and a word
     /// does not. The look-ahead is bounded (<c>{0,127}</c>) like every other quantifier here. The real shape is not measured;
-    /// story 3 of todo/PLAN_a_spent_kimi_quota_is_not_a_lost_sign_in.md checks the first real line against this pattern.
+    /// story 3 of the "a spent kimi quota is not a lost sign in" plan checks the first real line against this pattern.
     /// </remarks>
     private const string MoonshotIdPattern =
         NotAsciiWordBefore + @"(org-|ak-)(?=[A-Za-z0-9_-]{0,127}[0-9])[A-Za-z0-9_-]{8,4096}";
@@ -351,7 +351,7 @@ public static partial class Redaction
     /// </summary>
     /// <remarks>
     /// <para>The question consultant's <c>SecretCheck</c> REFUSES a text carrying a secret rather than
-    /// redacting it (PLAN_question_consultant.md, D10): the text goes to a hosted model and into the
+    /// redacting it (D10): the text goes to a hosted model and into the
     /// vendor's own store, and a shape a redactor missed would travel with the rest. Recognising the
     /// secret still has to be the SAME passes as the redaction — a second list of shapes is the defect
     /// <c>security.md</c> counts — so this classifies with the redaction's own patterns and callbacks

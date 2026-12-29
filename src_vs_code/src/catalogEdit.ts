@@ -9,7 +9,7 @@ import { hostFamily } from './hostSide';
 import type { PathFamily } from './pathFamily';
 
 /**
- * The panel writes through the catalog (PLAN_one_model_catalog.md E1.4, "one write road").
+ * The panel writes through the catalog (the "one model catalog" plan E1.4, "one write road").
  *
  * <p>A write of a consultant or a question row may carry a DEFINITION: it resolves the reference, changes one
  * field and writes the whole entry back (`consultantRecordUpdate`; the question tab writes every row resolved).

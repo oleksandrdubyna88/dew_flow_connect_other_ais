@@ -7,7 +7,7 @@ namespace CoaiMcp.Tests.Leftovers;
 /// <summary>
 /// No test of the leftovers helper asks the machine for a temp path (E5 S3, must-not-copy row 11). In coai a raw temp call inside a test lands in the
 /// run folder and vanishes with it, so a run can never see one: only a read of the source can. A helper test makes everything through
-/// <see cref="DarwinLayout.FreshOwnedScope"/> or an owned folder. The repository-wide guard of S6 supersedes this check; until then it is the only one.
+/// <see cref="DarwinLayout.FreshOwnedScope"/> or an owned folder.
 /// </summary>
 public sealed class TheHelpersTestsMakeNothingOutsideAnOwnedScopeTests
 {

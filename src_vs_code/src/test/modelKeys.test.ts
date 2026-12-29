@@ -8,7 +8,7 @@ import { overlayKey, Side } from '../coaiInstall';
 
 /**
  * The settings that name a model — and therefore a program to run — are read from the person's own
- * layer only (PLAN_one_model_catalog.md, E1.1).
+ * layer only (E1.1).
  *
  * <p>Without this, a cloned repository's `.vscode/settings.json` could set `coai.vendors` with an
  * `executablePath` of its choosing, and the next review would run it. VS Code merges the workspace

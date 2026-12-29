@@ -65,7 +65,7 @@ export const SNIPPET_BODY_SHA = 'edc9eea979fd2b2d';
  * hand, and two tests fail naming the value to write: the hash guard in `snippetVersion.test.ts` on
  * any change to the artefact text, and `snippetVersionIsVisible.test.ts` when the manifest disagrees.
  * A DERIVED number was tried first and refused on the plan round; the guard reproduces that refuted
- * design, and `research/PLAN_the_menu_names_the_clipboards_version.md` records why.</p>
+ * design, and the "menu names the clipboards version" plan records why.</p>
  */
 export const ARTEFACT_VERSION = 20;
 
@@ -153,7 +153,7 @@ export const CALLER_VERSION = 2;
  * 2026-09-13 that a rule about when to call one tool of one server is not shared. The ruling was
  * reversed on 2026-09-25 — this server gates every repository in the family, so a rule about when to
  * call its consultant is as shared as the gate rule — and v3, which added the cadence trigger, is the
- * first read from <c>.agents/conventions/common/coai-consultant.md</c>. v4 (conventions #58): a
+ * first read from a shared rule file, today <c>shared/gate-rules/coai-consultant.md</c>. v4 (conventions #58): a
  * cadence consultation counts only after `close_consult` records its outcome.</p>
  *
  * <p>It is not cosmetic, for the same reason theirs are not: a copy pasted before the consultant
@@ -164,12 +164,12 @@ export const CONSULTANT_VERSION = 4;
 
 /**
  * The FEATURE half's version — when to call `review_feature`, what to pass it, and what its verdicts
- * mean (stories S3.3 and S3.5 of `todo/PLAN_feature_review.md`).
+ * mean (the feature review stories S3.3 and S3.5).
  *
  * <p><b>A fifth number, and a mounted rule like the other four since v3.</b> v1 and v2 were this
  * product's own file, <c>src_vs_code/src/featureRule.md</c>, under D11's ruling that a rule about one
  * tool of one server is not shared. Conventions #58 reversed it as 2026-09-25 did for the consultant:
- * v3 is <c>.agents/conventions/common/coai-feature-gate.md</c>, and it says what the server does — one
+ * v3 is <c>shared/gate-rules/coai-feature-gate.md</c>, and it says what the server does — one
  * round is the budget, a second only on a reviewer failure, a `blocking` finding or the person's
  * request — where v2 still promised a reopen the server refuses. v4 (conventions #182) says what the feature
  * gate does under policy `auto`: an unreviewed round is `not_reviewed`, and only the first two grounds remain.
@@ -189,8 +189,8 @@ export const FEATURE_VERSION = 5;
  * <p><b>A sixth number, a mounted rule from its first version.</b> The server's phase rule lets planning
  * questions and the first two batches after a plan's `proceed` reach the person directly; the rule sets
  * a higher bar — every question goes to `ask_consultants` first, and the person gets only what the
- * answers did not settle and what is theirs to decide. Asked by the operator on 2026-10-09
- * (research/PLAN_the_feature_and_question_halves_are_shared_rules.md). v2 (conventions #182) raises the floor
+ * answers did not settle and what is theirs to decide. Asked by the operator on 2026-10-09.
+ * v2 (conventions #182) raises the floor
  * under policy `auto`, where the gate itself never asks a person and the AI's own question is the road left.</p>
  *
  * <p>Not cosmetic either: a paste without it never learns the bar, and the person is asked what the
@@ -379,7 +379,7 @@ export const MOUNTED_SIBLINGS: readonly string[] = KNOWN_HALVES
 /**
  * The first applicable paste wins, using the same reader for the panel and copy command.
  *
- * <p><b>A mount is read with its siblings</b> (research/PLAN_consult_on_a_cadence.md, story 5.2). A repository
+ * <p><b>A mount is read with its siblings</b>. A repository
  * that mounts the rules and pasted nothing holds its halves as separate files, and reading the gate
  * rule alone told it that it was behind on the ones it had. Only the SELECTED location's own mount is
  * read — a half missing from it is never filled from another mount — and a real paste still wins over
@@ -555,8 +555,8 @@ export function callerVersionIn(text: string): number | undefined {
  *
  * <p>The three gates come first, together, because they are the three ways work is REVIEWED; the caller
  * declaration follows them and the consultant is last on purpose — it is about the assistant asking for
- * help mid-task. All five come from the shared conventions (the consultant since its v3, see
- * `CONSULTANT_VERSION`; the feature gate since its v3, see `FEATURE_VERSION`).</p>
+ * help mid-task. All of them are generated from the rule files in
+ * `shared/gate-rules/` by `scripts/prepare-gate.mjs`.</p>
  */
 export function claudeSnippet(): string {
   return KNOWN_HALVES.map((half) => half.text).join('\n');

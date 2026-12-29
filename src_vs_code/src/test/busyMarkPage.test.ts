@@ -9,8 +9,7 @@ import { staticKey } from '../panelView';
 import { type Control, type Page, panelState, runPanel } from './panelPageHarness';
 
 /**
- * The busy mark, RUN — the panel's own script on a clock that moves only when the test moves it
- * (research/PLAN_model_search_and_busy_marks.md §3.7, §3.11–§3.13).
+ * The busy mark, RUN — the panel's own script on a clock that moves only when the test moves it.
  *
  * <p>Asked for on 2026-10-02: a setting change froze the panel for seconds with nothing on screen. Every assertion
  * answers "what would I see if the behaviour were deleted": no bar after the delay, a bar that flashes for a quick
@@ -220,7 +219,7 @@ test('two writes in flight keep the bar until BOTH are settled', () => {
   assert.equal(shown(page), false);
 });
 
-// ---- Waiting on the person (research/PLAN_busy_mark_pauses_while_you_type.md §3.4) ----
+// ---- Waiting on the person ----
 // "пока печатаю не считаем" (the operator, 2026-10-02): a box VS Code opens for the person is not the host working.
 
 /** What the host posts when the work numbered `seq` opens a box for the person, and when the person answers it. */

@@ -6,7 +6,7 @@ using CoaiMcp.Runners.Processes;
 namespace CoaiMcp.Runners.Platform;
 
 /// <summary>
-/// The three signs of a desktop keyring session on a Linux host (DN10 of <c>todo/PLAN_kimi_and_vibe_on_native_linux.md</c>), each with its own value: a D-Bus session address in the environment, a session bus
+/// The three signs of a desktop keyring session on a Linux host, each with its own value: a D-Bus session address in the environment, a session bus
 /// socket on disk, and a keyring daemon in the process listing. <b>They are RECORDED, never read by any decision</b> — the admission does not ask them, because coai closes the keyring road itself
 /// (<c>PYTHON_KEYRING_BACKEND</c>, E2) instead of guessing from three signs; <c>coai-mcp --host-facts</c> prints them so a person can set them beside the facts script's own raw reading (two readings, on purpose).
 /// </summary>

@@ -9,7 +9,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// A reviewer that answers at once and exits before the launcher reads its start time is a reviewer that ANSWERED — not
-/// one that "could not be started" (todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp.md, C2).
+/// one that "could not be started" (C2).
 /// </summary>
 /// <remarks>
 /// <para>On macOS <c>Process.StartTime</c> throws a <see cref="Win32Exception"/> ("Unable to retrieve the specified
@@ -62,7 +62,7 @@ public sealed class AChildThatExitedBeforeItsStartTimeWasReadTests
     public async Task AChildStillAliveWhoseStartTimeCannotBeRead_IsKilled_AndTheErrorReachesTheCaller(string spelling)
     {
         // The guard the fix keeps: a child that is ALIVE and cannot be recorded is the one state nothing can clean up
-        // after (story 6.1a of todo/PLAN_every_round_is_counted.md), so the launcher ends it and the failure travels.
+        // after, so the launcher ends it and the failure travels.
         var tracker = new RecordingTracker();
         var seen = new List<(int Pid, DateTime StartedUtc)>();
         var launcher = new ProcessLauncher(tracker, process =>

@@ -492,7 +492,7 @@ test('pressing Send posts the command the provider dispatches on', () => {
     'the button is wired to nothing');
 });
 
-// ---------------------------------------------------------------- ranked by runtime (PLAN_one_model_catalog.md E2.1)
+// ---------------------------------------------------------------- ranked by runtime (the "one model catalog" plan E2.1)
 
 test('a binary that ranks by runtime is offered every local instance, whatever the row is called', () => {
   const rows = [ticked('local-2', 'qwen3.5', 'local'), ticked('bugz-local', 'qwen3.5', 'local')];

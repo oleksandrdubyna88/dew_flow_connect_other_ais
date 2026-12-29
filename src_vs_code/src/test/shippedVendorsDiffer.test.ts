@@ -14,7 +14,7 @@ import { DEFAULT_VENDORS, Vendor } from '../vendors';
  * enabled and base URL only, so every other box on the shipped codex / antigravity cards was dropped on
  * the way to the server: untick "reviews code" on codex and the server went on asking it for code; point
  * it at a native CLI in WSL and the server went on using the Windows shim. Found while building the
- * feature tick (S3.3a of `todo/PLAN_feature_review.md`); D12 — fix what you find.</p>
+ * feature tick; D12 — fix what you find.</p>
  */
 
 type Row = { id: string; plan?: boolean; code?: boolean; document?: boolean; executablePath?: string };
@@ -50,7 +50,7 @@ test('saying yes or no to "reviews documents" on a shipped row reaches the file'
 
 test('a CLI path on a shipped row reaches the file', () => {
   // The WSL case the field exists for: PATH resolves `codex` to the Windows npm shim.
-  // A path spelled for THIS host's OS: one of the other OS is the other side's and is skipped (research/PLAN_paths_per_side.md E1.2).
+  // A path spelled for THIS host's OS: one of the other OS is the other side's and is skipped (the "paths per side" plan E1.2).
   const own = hostFamily() === 'windows' ? 'C:\\Users\\me\\npm\\codex.cmd' : '/home/me/.npm-global/bin/codex';
   assert.equal(codexIn(written({ executablePath: own })).executablePath, own);
 });

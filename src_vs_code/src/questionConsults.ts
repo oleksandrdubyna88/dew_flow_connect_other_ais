@@ -1,5 +1,5 @@
 /**
- * The question consultant's records, as the sidebar draws them (todo/PLAN_question_consultant.md, S4): one file
+ * The question consultant's records, as the sidebar draws them (S4): one file
  * per question under `<dataDir>/question-consults/<id>.json`, written by `coai-mcp` as the question advances —
  * `consulting` with every row consulting BEFORE anything is launched, then each row as it settles.
  *

@@ -6,12 +6,12 @@ namespace CoaiMcp.Runners.Vibe;
 
 /// <summary>
 /// The check every coai-owned <c>VIBE_HOME</c> passes before EVERY Vibe launch (D17 of
-/// <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>): it holds only what Vibe itself writes, or the launch is refused with the
+/// the "vibe and kimi runtimes" plan): it holds only what Vibe itself writes, or the launch is refused with the
 /// path named.
 /// </summary>
 /// <remarks>
 /// <para><b>Why a home of coai's own.</b> Vibe reads the person's hooks (a user <c>hooks.toml</c> fired in an untrusted
-/// folder 3 of 3, research/RESULTS_vibe_confinement.md §14), their MCP servers (§7: a user server started 3 of 3, and
+/// folder 3 of 3, the "vibe confinement" measurement §14), their MCP servers (§7: a user server started 3 of 3, and
 /// <c>VIBE_MCP_SERVERS=[]</c> did not stop it), their agents (a <c>~/.vibe/agents/plan.toml</c> replaces the built-in
 /// <c>plan</c>, §15) and their trust list (§8) from its home. The sign-in is not there — it is in the OS keyring, and an
 /// empty home ran signed in 24 of 24 (§12) — so coai gives Vibe a home of its own and never reads the person's.</para>
@@ -39,7 +39,7 @@ public static class VibeHome
 
     /// <summary>
     /// <see cref="Refusal(string, VibeHomeManifest, VibeHomeEntry)"/> on a host that admits ONE link in an owned home
-    /// (<paramref name="admitted"/>: DL2 of <c>research/PLAN_kimi_and_vibe_on_linux.md</c>): the person's sign-in, as <c>.env</c> at the top
+    /// (<paramref name="admitted"/>: DL2 of the "kimi and vibe on linux" plan): the person's sign-in, as <c>.env</c> at the top
     /// level, compared by its RAW target. Any other link — another name, another target, a folder — is refused as before.
     /// </summary>
     public static string Refusal(string home, VibeHomeManifest manifest, VibeHomeEntry entry, AdmittedLink admitted) =>
@@ -131,7 +131,7 @@ public static class VibeHome
         problem.Length == 0
             ? string.Empty
             : $"the coai-owned Vibe home {home} holds {relative}, which {problem} — coai refuses to start Vibe on it "
-              + $"(D17 of todo/PLAN_vibe_and_kimi_runtimes.md); delete {home} and the next launch starts from an empty home";
+              + $"(D17); delete {home} and the next launch starts from an empty home";
 
     /// <summary>The manifest's three answers for one home, held together so each check is one call.</summary>
     /// <param name="byHash">False for the shape check: a file or folder under the pinned prefix is admitted by place alone.</param>

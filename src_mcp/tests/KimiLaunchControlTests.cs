@@ -13,7 +13,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The ONE Kimi launch control, over a fake <c>kimi</c> (E4.2 brief section 10, S2.25–S2.31, S2.34–S2.35 and S2.42 of
-/// <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>): every check before anything starts, in order; the home's in-process turn and the
+/// the "vibe and kimi runtimes E4" plan): every check before anything starts, in order; the home's in-process turn and the
 /// sign-in's gate held until the launch has been read; the version asked in the BUILT environment on the owned home; the shape
 /// checked again after it; and everything given back on every way out.
 /// </summary>
@@ -515,7 +515,7 @@ public sealed class KimiLaunchControlTests : IDisposable
         var turn = await KimiLaunch.TakeAsync(HostKind.Windows, Request(places), places, fake, TestContext.Current.CancellationToken);
 
         turn.Refusal.Should().Contain(row == "exit" ? "answered no version (exit 1)" : "could not be started").And.Contain(row == "exit" ? "boom" : InstallScript);
-        turn.CliMissing.Should().Be(row == "cannot start", "a Kimi the OS cannot start is cli-not-found with the install cure (PLAN_vibe_live_round_fixes D5), one that started and answered nothing is the launch control's own verdict");
+        turn.CliMissing.Should().Be(row == "cannot start", "a Kimi the OS cannot start is cli-not-found with the install cure, one that started and answered nothing is the launch control's own verdict");
         VibeHomeTurns.Held(places.OwnedRoot).Should().BeFalse();
         HeldFile.IsHeld(KimiCredentialsLock.PathFor(places.Credentials)).Should().BeFalse();
     }

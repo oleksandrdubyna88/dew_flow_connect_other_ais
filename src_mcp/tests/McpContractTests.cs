@@ -624,7 +624,7 @@ public sealed class McpContractTests : IDisposable
 
     /// <summary>
     /// `consultId`, `productionRisk` and `riskReason` are declared on `ask_human`, and OPTIONAL — every client that
-    /// never sent one keeps calling as it did (<c>todo/PLAN_question_consultant.md</c>, S3 acceptance 6).
+    /// never sent one keeps calling as it did (S3 acceptance 6).
     /// </summary>
     [Fact]
     public async Task AskHuman_DeclaresItsThreeGateArguments_AllOptional()

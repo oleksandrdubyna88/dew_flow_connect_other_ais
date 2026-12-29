@@ -49,8 +49,8 @@ test('a start date from an older server does not render as a billion minutes', (
  *
  * <p>A round that names its vendor and its role but not its model cannot answer the question people
  * actually ask about a slow or a weak reviewer — which is how the claude row came to be investigated
- * by reading a spending ledger instead of the log
- * (`research/RESULTS_reviewer_input_sizes.md`).</p>
+ * by reading a spending ledger instead of the log.
+ * </p>
  *
  * <p>The absent case matters as much: every round written before this field exists has none, and
  * must read exactly as it did rather than growing an empty separator.</p>
@@ -347,7 +347,7 @@ test('a reviewer that stood down carries the reason the cloud was quiet', () => 
   assert.match(row!.said, /^stood down \(the cloud reviewers found 1 remark/);
 });
 
-// ---------- what a plan round reviewed (E2.S3 of todo/PLAN_the_plan_gate_reads_the_committed_plan_E2.md, contract C3) ----------
+// ---------- what a plan round reviewed (contract C3) ----------
 
 const COMMIT = 'a'.repeat(40);
 const BLOB = 'b'.repeat(40);

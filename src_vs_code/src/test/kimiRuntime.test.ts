@@ -24,8 +24,8 @@ import { panelState, runPanel } from './panelPageHarness';
 import { pageTree } from './pageTree';
 
 /**
- * The `kimi` runtime on the panel's side — E4.5 of todo/PLAN_vibe_and_kimi_runtimes_E4.md: Moonshot's own CLI on the
- * person's own Kimi Code plan, signed in as itself, run by coai-mcp's `KimiRuntime` over ACP (`module_runners.md`).
+ * The `kimi` runtime on the panel's side — E4.5 of the "vibe and kimi runtimes E4" plan: Moonshot's own CLI on the
+ * person's own Kimi Code plan, signed in as itself, run by coai-mcp's `KimiRuntime` over ACP.
  *
  * <p>The same two ways it goes wrong silently as Vibe's (`vibeRuntime.test.ts`): a runtime the parser does not know comes
  * back as `codex` under its own name, and an older `coai-mcp` that does not know it never reviews with it. Everything

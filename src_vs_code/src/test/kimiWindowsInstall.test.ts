@@ -9,7 +9,7 @@ import { fromOfficialSources, OFFICIAL_SOURCES, vendorInstall, vendorUpdate } fr
 import type { Vendor } from '../vendors';
 
 /**
- * ⤓ and ⟳ for Kimi Code, per OS (E4.5 of todo/PLAN_vibe_and_kimi_runtimes_E4.md; the owner's order of 2026-10-13 that
+ * ⤓ and ⟳ for Kimi Code, per OS (E4.5 of the "vibe and kimi runtimes E4" plan; the owner's order of 2026-10-13 that
  * "the install buttons must WORK, per OS", and the plan round's of 2026-10-14 that they also PROVISION ripgrep and fd on
  * Windows, because a Kimi launch is refused before any process when either is missing — D19).
  *

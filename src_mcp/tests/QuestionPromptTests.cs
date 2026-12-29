@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// What a CLI question row's prompt carries, by capability (PLAN_question_consultant.md, D10): a web row the
+/// What a CLI question row's prompt carries, by capability (D10): a web row the
 /// question ALONE; a none row the context and the outline, fenced; a disk row the context and its folders; the
 /// question last on every one.
 /// </summary>

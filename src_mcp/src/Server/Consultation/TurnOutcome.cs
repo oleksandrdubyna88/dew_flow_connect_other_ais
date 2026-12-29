@@ -8,7 +8,7 @@ namespace CoaiMcp.Server;
 /// <remarks>
 /// <para>What <see cref="ConsultationTurnRunner.RunAsync"/> returns. The single path writes today's reply from it
 /// (<c>ConsultationService.Reply</c>); asking several consultants at once (E1.S3 of
-/// <c>todo/PLAN_cons_asks_several_consultants.md</c>) runs the same turn for each and folds the values — which is why a turn
+/// the "cons asks several consultants" plan) runs the same turn for each and folds the values — which is why a turn
 /// does not write a reply of its own. The caller's own cancellation is the one ending that is not a value: it propagates.</para>
 /// <para>A closed hierarchy, by the family's doctrine: an expected ending is a value with its cases, not a tuple and not an exception.</para>
 /// </remarks>
@@ -36,7 +36,7 @@ internal abstract record TurnOutcome
 }
 
 /// <summary>
-/// What a turn is handed by its CALLER rather than taking itself (E1.S2 of <c>todo/PLAN_cons_asks_several_consultants.md</c>, T3):
+/// What a turn is handed by its CALLER rather than taking itself (T3):
 /// the checkout as it stood before anything launched, and the shaped working tree the prompt carries.
 /// </summary>
 /// <remarks>

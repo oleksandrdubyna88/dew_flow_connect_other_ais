@@ -6,7 +6,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// A consultant carries its WHOLE catalog row — key name, price, api settings, system prompt, timeout, CLI effort — not
-/// only the five launch fields (the cadence consultation for epics 1–3 of research/PLAN_one_model_catalog.md, finding C2).
+/// only the five launch fields (the cadence consultation for epics 1–3 of the "one model catalog" plan, finding C2).
 /// </summary>
 /// <remarks>
 /// The extension writes the row, exactly as it writes a reviewer's, beside the entry's <c>vendor</c> as <c>row</c> — only to
@@ -59,7 +59,7 @@ public sealed class AConsultantCarriesItsWholeRowTests
     [Fact]
     public void ARowsFastMode_ReachesTheConsultant()
     {
-        // research/PLAN_fast_mode.md: the consultant runs on the row it carries, fast mode included.
+        // the "fast mode" plan: the consultant runs on the row it carries, fast mode included.
         var resolved = Resolve(
             """{"claude":{"vendor":"codex","runtime":"codex","model":"gpt-6","row":{"id":"codex","runtime":"codex","model":"gpt-6","fast":"on"}}}""");
 

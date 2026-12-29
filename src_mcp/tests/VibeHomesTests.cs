@@ -7,13 +7,13 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The one-shot homes' folder, its owner and its sweep (D1, D3 of <c>research/PLAN_vibe_live_round_fixes.md</c>; scenarios A12 and B1–B5).
+/// The one-shot homes' folder, its owner and its sweep (D1; scenarios A12 and B1–B5).
 /// Every root is a <c>vh-*</c> folder, never the machine's own.
 /// </summary>
 /// <remarks>
 /// <para>In the serial <c>fakecli-env</c> collection: it calls <c>PanelService.ForgetTheLastSweep</c>, which resets a static of the PROCESS, and the next
 /// <c>BuildWork</c> anywhere then walks the real temp folder — inside whatever round deadline that call runs under (C6 of
-/// <c>todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp.md</c>).</para>
+/// the "suite is deterministic and leaves no temp" plan).</para>
 /// </remarks>
 [Collection("fakecli-env")]
 public sealed class VibeHomesTests : IDisposable

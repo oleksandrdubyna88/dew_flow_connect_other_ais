@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { blanked } from './blankedSource';
 
 /**
- * The host's half of the busy mark, as WIRED in `PanelProvider` (research/PLAN_model_search_and_busy_marks.md §3.8–§3.12).
+ * The host's half of the busy mark, as WIRED in `PanelProvider`.
  *
  * <p>Structural, for the reason `bothPagesWriteThroughOneQueue.test.ts` gives: `PanelProvider` imports `vscode` and no
  * unit test here can construct it. What each piece DOES is run elsewhere — the settle order by `settleAfterWrite` and

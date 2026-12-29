@@ -1,19 +1,21 @@
 /**
  * Where a cold-start result goes (v2 extension.md § 2; epic E2 story S2): the JSON file `--json` names, and — with `--row` — one more row at the end of
- * `research/RESULTS_v2_start.md`. Shared by `run-host.mjs measure` and `coldstart-report.mjs` so both write the same row. The numbers themselves are
+ * the "v2 start" measurement. Shared by `run-host.mjs measure` and `coldstart-report.mjs` so both write the same row. The numbers themselves are
  * `coldstart-lib.mjs`'s; this file only writes them.
  */
 import { spawn } from 'node:child_process';
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { kill } from './team-server-child.mjs';
-import { tableRow } from './coldstart-lib.mjs';
+import { TABLE_HEADER, tableRow } from './coldstart-lib.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
-/** The results file of the v2 start measurements, by default. */
-export const RESULTS_FILE = join(HERE, '..', '..', 'research', 'RESULTS_v2_start.md');
+/** The results file of the v2 start measurements, by default: a local, untracked file; the first row writes its table header. */
+export const RESULTS_FILE = join(HERE, '..', '..', 'artifacts', 'RESULTS_v2_start.md');
+
+const SEPARATOR = `|${'---|'.repeat(TABLE_HEADER.split('|').length - 2)}`;
 
 /** The longest `git rev-parse` may take; a result row is never worth waiting longer for. */
 const GIT_TIMEOUT_MS = 5_000;
@@ -61,6 +63,10 @@ export async function writeResult(result, options, { now = () => new Date(), com
   }
   if (options.row) {
     const row = tableRow(result, { date: now().toISOString().slice(0, 10), commit: options.commit ?? await commit(), label: options.label ?? '' });
+    if (!existsSync(resultsFile)) {
+      mkdirSync(dirname(resultsFile), { recursive: true });
+      writeFileSync(resultsFile, `${TABLE_HEADER}\n${SEPARATOR}\n`);
+    }
     appendFileSync(resultsFile, `${row}\n`);
   }
 }

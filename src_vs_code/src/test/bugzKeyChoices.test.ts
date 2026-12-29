@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { ADOPT_PREFIX, DISCARD, NO_SERVER, revokeRefusal, settleChoice, settledSentence } from '../bugzKeyChoices';
 
 /**
- * What the Bugz key flows offer and say, as values (research/PLAN_bugz_keys_per_server.md, the code round of coai
+ * What the Bugz key flows offer and say, as values (the "bugz keys per server" plan, the code round of coai
  * session d5cdb1b2): nothing destructive a click away from a toast, adoption only under a server the person can read,
  * every outcome said, and no revoke against a server that did not issue the key.
  */

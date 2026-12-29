@@ -1,5 +1,5 @@
 // node scripts/run-lib-tests.mjs scripts/speed-baseline.test.mjs — the speed baseline (E5 s3 t1): ONE table for the epics of an epoch, no model call. Every case runs the script on RECORDED
-// inputs (the tree answer, the pull requests, the CI runs, the prompts, the commands, the rules) or through a fake that records which programs it would start; nothing here reaches GitHub,
+// inputs (the tree answer, the pull requests, the CI runs, the prompts, the commands, the instruction files) or through a fake that records which programs it would start; nothing here reaches GitHub,
 // a model or the real data folder. One case runs the REAL `--plan-tree` binary over a temp repository (the live check of the two halves of the contract); it FAILS when the binary is not built.
 import '../src_vs_code/scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
@@ -67,13 +67,12 @@ const RUNS = {
 // The shape coai-mcp --prompts-json answers: `effectiveBytes` and `effective` (the text a session gets), never `bytes` and `text`, which are the commands'.
 const PROMPTS = { prompts: [{ id: 'coder', effectiveBytes: 5000 }, { id: 'judge', effectiveBytes: 1200 }, { id: 'cons', effective: 'twelve bytes' }, { id: 'no-size' }] };
 const COMMANDS = [{ id: 'server-instructions', bytes: 7000 }, { id: 'tool:review_code', bytes: 900 }];
-const RULES = {
-  rules: [{ id: 'common.coding-style', load: 'always', bytes: 1420 }, { id: 'common.security', load: 'always', bytes: 1463 }],
-  instructions: [{ path: 'AGENTS.md', bytes: 540 }, { path: 'CLAUDE.md', bytes: 11 }, { path: 'README.md', bytes: 22349 }, { path: 'research/architecture.md', bytes: 188938 }],
+const INSTRUCTIONS = {
+  instructions: [{ path: 'CLAUDE.md', bytes: 80 }, { path: 'AGENTS.md', bytes: 540 }],
 };
 
 const input = (overrides = {}) => ({
-  tree: { value: TREE }, prs: { value: PRS }, runsOf: (branch) => ({ value: RUNS[branch] ?? [] }), prompts: { value: PROMPTS }, commands: { value: COMMANDS }, rules: { value: RULES }, ...overrides,
+  tree: { value: TREE }, prs: { value: PRS }, runsOf: (branch) => ({ value: RUNS[branch] ?? [] }), prompts: { value: PROMPTS }, commands: { value: COMMANDS }, instructions: { value: INSTRUCTIONS }, ...overrides,
 });
 const measured = (overrides, meta = { date: '2026-12-02', commit: 'abc12345' }) => measure(OPTIONS, input(overrides), meta);
 const rowOf = (model, name) => model.rows.find((row) => row.name.startsWith(name));
@@ -82,7 +81,7 @@ test('the options: defaults, every flag has a value, an unknown one is refused, 
   const { options } = parseArgs([]);
   assert.equal(options.epoch, 'epoch-4');
   assert.equal(options.feature, 'v2');
-  assert.equal(options.out, join('research', 'RESULTS_v2_speed_baseline.md'));
+  assert.equal(options.out, join('artifacts', 'RESULTS_v2_speed_baseline.md'));
   assert.equal(parseArgs(['--plan-tree-json', 'a.json', '--commit', 'x']).options.planTreeJson, 'a.json');
   assert.match(parseArgs(['--nope', '1']).error, /unknown argument '--nope'/u);
   assert.match(parseArgs(['--epoch']).error, /--epoch needs a value/u);
@@ -231,14 +230,12 @@ test('a list gh answers that reaches its limit is refused, never counted as the 
   assert.doesNotMatch(table, /2026-12-02T13:30/u, 'no merge time is taken from a list that may be cut');
 });
 
-test('the fixed share: the bytes of the prompts, the commands and the rules a session start loads', () => {
+test('the fixed share: the bytes of the prompts, the commands and the instruction files a session start loads', () => {
   const { fixed } = measured();
 
   assert.match(fixed.prompts, /^4 rows, 6212 bytes \(1 with no size\); longest: coder 5000, judge 1200, cons 12$/u);
   assert.match(fixed.commands, /^2 rows, 7900 bytes; longest: server-instructions 7000, tool:review_code 900$/u);
-  assert.equal(fixed.rules, '2 rules, 2883 bytes');
-  assert.equal(fixed.instructions, '2 files, 551 bytes');
-  assert.match(fixed.required, /^2 files, 211287 bytes \(named by PROJECT\.md, not loaded by the hook\)$/u);
+  assert.equal(fixed.instructions, '2 files, 620 bytes');
 });
 
 test('a binary with no --prompts-json answers exit 64, and that is a dash with its reason in the fixed share', () => {
@@ -283,11 +280,11 @@ test('a program that runs past its time is ended with its WHOLE tree: a grandchi
   }
 });
 
-test('live, the script starts only the binary, gh and the rules tool, each as an argument list, and never a model', async () => {
+test('live, the script starts only the binary and gh, each as an argument list, reads the instruction files, and never calls a model', async () => {
   const calls = [];
   const out = [];
   const io = {
-    root: REPO, read: () => { throw new Error('no recorded file is read in live mode'); }, resolve: (name) => `/resolved/${name}`, write: (file, text) => out.push([file, text]), now: () => '2026-12-02', commit: () => 'abc12345',
+    root: REPO, read: (file) => (file === join(REPO, 'CLAUDE.md') ? '@AGENTS.md\n' : file === join(REPO, 'AGENTS.md') ? 'rules\n' : assert.fail(`only the instruction files are read in live mode: ${file}`)), resolve: (name) => `/resolved/${name}`, write: (file, text) => out.push([file, text]), now: () => '2026-12-02', commit: () => 'abc12345',
     log: () => {}, error: (text) => assert.fail(text),
     run: (file, args, cwd) => {
       calls.push({ file, args, cwd });
@@ -295,14 +292,14 @@ test('live, the script starts only the binary, gh and the rules tool, each as an
       if (args[0] === 'pr') return { status: 0, stdout: JSON.stringify([...PRS, { number: 15, headRefName: '--upload-pack=evil', createdAt: at(8), mergedAt: null, state: 'OPEN' }]), stderr: '' };
       if (args[0] === 'run') return { status: 0, stdout: JSON.stringify(RUNS[args[args.indexOf('--branch') + 1]] ?? []), stderr: '' };
       if (args[0] === '--prompts-json' || args[0] === '--commands-json') return { status: 64, stdout: '', stderr: '' };
-      return { status: 0, stdout: JSON.stringify(RULES), stderr: '' };
+      return assert.fail(`an unexpected program: ${args[0]}`);
     },
   };
 
   assert.equal(await main(['--out', 'out.md', '--repo', 'owner/name'], io), 0);
 
   const programs = new Set(calls.map((call) => basename(call.file)));
-  assert.deepEqual([...programs].sort(), [EXE, 'gh', basename(process.execPath)].sort());
+  assert.deepEqual([...programs].sort(), [EXE, 'gh'].sort());
   for (const call of calls) {
     assert.ok(Array.isArray(call.args) && call.args.every((one) => typeof one === 'string'), 'an argument list, never a shell line');
     assert.doesNotMatch(call.file, /claude|codex|agy/u, 'no model CLI');
@@ -321,15 +318,15 @@ test('the command writes only its output file; --out - writes nothing', async ()
   const writes = [];
   const printed = [];
   const files = {
-    tree: join(base, 'tree.json'), prs: join(base, 'prs.json'), runs: join(base, 'runs.json'), prompts: join(base, 'prompts.json'), commands: join(base, 'commands.json'), rules: join(base, 'rules.json'),
+    tree: join(base, 'tree.json'), prs: join(base, 'prs.json'), runs: join(base, 'runs.json'), prompts: join(base, 'prompts.json'), commands: join(base, 'commands.json'), instructions: join(base, 'instructions.json'),
   };
   writeFileSync(files.tree, JSON.stringify(TREE));
   writeFileSync(files.prs, JSON.stringify(PRS));
   writeFileSync(files.runs, JSON.stringify(RUNS));
   writeFileSync(files.prompts, JSON.stringify(PROMPTS));
   writeFileSync(files.commands, JSON.stringify(COMMANDS));
-  writeFileSync(files.rules, JSON.stringify(RULES));
-  const args = ['--plan-tree-json', files.tree, '--prs-json', files.prs, '--runs-json', files.runs, '--prompts-json-file', files.prompts, '--commands-json-file', files.commands, '--rules-json', files.rules, '--now', '2026-12-02', '--commit', 'abc12345'];
+  writeFileSync(files.instructions, JSON.stringify(INSTRUCTIONS));
+  const args = ['--plan-tree-json', files.tree, '--prs-json', files.prs, '--runs-json', files.runs, '--prompts-json-file', files.prompts, '--commands-json-file', files.commands, '--instructions-json', files.instructions, '--now', '2026-12-02', '--commit', 'abc12345'];
   const io = {
     root: base, read: (file) => readFileSync(file, 'utf8'), write: (file, text) => writes.push([file, text]), run: () => assert.fail('a recorded run starts nothing'), resolve: (name) => name,
     now: () => assert.fail('--now was given'), commit: () => assert.fail('--commit was given'), log: (text) => printed.push(text), error: (text) => assert.fail(text),
@@ -352,14 +349,14 @@ test('the command writes only its output file; --out - writes nothing', async ()
 test('as a program: recorded inputs, no PATH, one output file and nothing else', () => {
   const folder = join(base, 'program');
   mkdirSync(folder);
-  const names = { tree: 'tree.json', prs: 'prs.json', runs: 'runs.json', prompts: 'prompts.json', commands: 'commands.json', rules: 'rules.json' };
-  const content = { tree: TREE, prs: PRS, runs: RUNS, prompts: PROMPTS, commands: COMMANDS, rules: RULES };
+  const names = { tree: 'tree.json', prs: 'prs.json', runs: 'runs.json', prompts: 'prompts.json', commands: 'commands.json', instructions: 'instructions.json' };
+  const content = { tree: TREE, prs: PRS, runs: RUNS, prompts: PROMPTS, commands: COMMANDS, instructions: INSTRUCTIONS };
   for (const [key, file] of Object.entries(names)) writeFileSync(join(folder, file), JSON.stringify(content[key]));
   const out = join(folder, 'result.md');
   const given = Object.fromEntries(Object.entries(names).map(([key, file]) => [key, join(folder, file)]));
 
   const done = spawnSync(process.execPath, [
-    SCRIPT, '--plan-tree-json', given.tree, '--prs-json', given.prs, '--runs-json', given.runs, '--prompts-json-file', given.prompts, '--commands-json-file', given.commands, '--rules-json', given.rules,
+    SCRIPT, '--plan-tree-json', given.tree, '--prs-json', given.prs, '--runs-json', given.runs, '--prompts-json-file', given.prompts, '--commands-json-file', given.commands, '--instructions-json', given.instructions,
     '--now', '2026-12-02', '--commit', 'abc12345', '--out', out,
   ], { encoding: 'utf8', env: { ...process.env, PATH: '' }, timeout: 60_000 });
 
@@ -392,7 +389,7 @@ test('LIVE: the real coai-mcp --plan-tree answer, over a temp repository, is wha
 
   const done = spawnSync(process.execPath, [
     SCRIPT, '--plan-tree-json', join(repo, 'tree.json'), '--prs-json', join(repo, 'prs.json'), '--runs-json', join(repo, 'runs.json'), '--prompts-json-file', join(repo, 'none.json'),
-    '--commands-json-file', join(repo, 'none.json'), '--rules-json', join(repo, 'none.json'), '--now', '2026-12-02', '--commit', 'live', '--out', out,
+    '--commands-json-file', join(repo, 'none.json'), '--instructions-json', join(repo, 'none.json'), '--now', '2026-12-02', '--commit', 'live', '--out', out,
   ], { encoding: 'utf8', timeout: 60_000, env: { ...process.env, PATH: '' } });
 
   assert.equal(done.status, 0, done.stderr);

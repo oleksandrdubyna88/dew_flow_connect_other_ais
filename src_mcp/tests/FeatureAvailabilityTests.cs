@@ -8,7 +8,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// coai-mcp reads <c>shared/feature-availability.json</c> itself — the file the extension generates its pickers from
-/// (research/PLAN_one_model_catalog.md D4; epic 1 story 2 made the file, epic 2 story 1 makes this half read it).
+/// (the "one model catalog" plan D4; epic 1 story 2 made the file, epic 2 story 1 makes this half read it).
 /// </summary>
 /// <remarks>
 /// Until epic 2, <see cref="ConsultantResolution.Consulting"/> was a literal held level with the file by this test. Now it
@@ -68,8 +68,8 @@ public sealed class FeatureAvailabilityTests
     }
 
     /// <summary>
-    /// S4.13 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>: Kimi is a runtime; its effort and thinking are unmeasured (M-K7: the k3 models carry
-    /// levels, nothing shows one taking effect), it has no fast tier — and, since E5.4 of <c>todo/PLAN_vibe_and_kimi_runtimes_E5.md</c> (S5.4.12),
+    /// S4.13 of the "vibe and kimi runtimes E4" plan: Kimi is a runtime; its effort and thinking are unmeasured (M-K7: the k3 models carry
+    /// levels, nothing shows one taking effect), it has no fast tier — and, since E5.4 of the "vibe and kimi runtimes E5" plan (S5.4.12),
     /// it IS a consultant.
     /// </summary>
     [Fact]

@@ -49,7 +49,7 @@ public sealed record HookConsulted(string Reason, QuestionConsultRecord? Record)
 }
 
 /// <summary>
-/// The <c>ask_consultants</c> tool's whole flow (PLAN_question_consultant.md, S2): the switch, the
+/// The <c>ask_consultants</c> tool's whole flow (S2): the switch, the
 /// argument checks, the rows, the per-session quota, the record written before any launch, the fan-out,
 /// and every answer fenced and returned separately — with a sentence for every way it can refuse,
 /// decided BEFORE anything is launched wherever the fact is ours to know.
@@ -222,7 +222,7 @@ public sealed class QuestionConsultService(
     /// </summary>
     /// <param name="endedAs">How the record says the question ended when somebody answered: <see cref="QuestionOutcomes.ProductionRisk"/>
     /// beside a held gate's card, <see cref="QuestionOutcomes.ProductionRiskConsultedFirst"/> when the consultants ran before
-    /// the AI asked in its conversation (<c>research/PLAN_ask_human_is_for_the_gate.md</c>, G3).</param>
+    /// the AI asked in its conversation (G3).</param>
     public async Task<QuestionConsultRecord?> BesideAsync(
         string repoPath, string question, string contextText, string sessionId, string escalationId, CancellationToken ct,
         string endedAs = QuestionOutcomes.ProductionRisk)

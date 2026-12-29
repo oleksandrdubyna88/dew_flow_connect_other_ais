@@ -2,7 +2,7 @@ import { escapeHtml } from './escapeHtml';
 import { shortDuration } from './usage';
 
 /**
- * The Logs page's **Questions** tab (todo/PLAN_question_consultant.md, S4, §0 item 5): one row per question an AI
+ * The Logs page's **Questions** tab (S4, §0 item 5): one row per question an AI
  * put to the question consultant, newest first — when, where, how many models answered, what it cost, how long it
  * took and what happened next — opening to one row per model with its prompt, its status, its flag and its advice.
  *
@@ -125,7 +125,7 @@ const OUTCOMES: Readonly<Record<string, string>> = {
   answered_by_consultants: 'answered by the consultants',
   person_asked: 'then asked the person',
   production_risk: 'production risk — the person was asked at once',
-  // research/PLAN_ask_human_is_for_the_gate.md: the AI's own questions are asked in its chat, not on a card.
+  // the "ask human is for the gate" plan: the AI's own questions are asked in its chat, not on a card.
   person_asked_in_conversation: 'then sent back to ask the person in the AI’s chat',
   production_risk_consulted_first: 'production risk — the consultants first, then sent back to ask in the AI’s chat',
   quota_spent: 'the session’s questions were spent',

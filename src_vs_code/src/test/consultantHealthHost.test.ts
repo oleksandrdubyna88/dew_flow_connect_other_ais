@@ -175,7 +175,7 @@ test('a clipboard that refuses is said in the snippet\'s own words, and the page
   assert.deepEqual(one.posted, []);
 });
 
-// ---------- the whole-branch review of PLAN_the_consultant_works_on_every_vendor.md (2026-10-03), P ----------
+// ---------- the whole-branch review of the "consultant works on every vendor" plan (2026-10-03), P ----------
 
 /** A finished check as the server prints it. */
 function reported(over: Record<string, unknown>): CheckRunResult {
@@ -207,7 +207,7 @@ test('every way a press can land has its own sentence', () => {
   assert.match(landedSentence('codex', reported({ state: 'failed', failureKind: 'quota' })), /failed — Quota spent/u);
   assert.match(landedSentence('codex', reported({ state: 'already-checking', reason: 'another check holds the lock' })), /already-checking — another check holds the lock/u);
   assert.match(landedSentence('codex', { kind: 'too-old' }), /update the MCP server/u);
-  // A row that asked to stream hears whether it did (research/PLAN_api_streaming.md, Story C); one that did not, nothing.
+  // A row that asked to stream hears whether it did (Story C); one that did not, nothing.
   assert.match(landedSentence('qwen', reported({ markerRead: true, streamed: 'streamed' })), /the answer was streamed/u);
   assert.match(landedSentence('qwen', reported({ markerRead: true, streamed: 'not-streamed' })), /NOT streamed — the endpoint or this coai-mcp ignored the switch/u);
   assert.doesNotMatch(landedSentence('qwen', reported({ markerRead: true })), /stream/u);

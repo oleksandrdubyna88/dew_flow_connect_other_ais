@@ -9,7 +9,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// <c>--log</c> carries what each plan round reviewed (E2.S2 of <c>todo/PLAN_the_plan_gate_reads_the_committed_plan_E2.md</c>,
+/// <c>--log</c> carries what each plan round reviewed (E2.S2 of the "plan gate reads the committed plan E2" plan,
 /// contract C2): <c>LoggedRound.PlanSource</c> is read in one query per page from <c>rounds.plan_source</c> of schema step 23,
 /// absent on a round that has none, and a database written before step 23 is read exactly as before — read-only, and left at
 /// the version it had.

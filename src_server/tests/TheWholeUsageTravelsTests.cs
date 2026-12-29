@@ -9,7 +9,7 @@ using Xunit;
 namespace CoaiServer.Tests;
 
 /// <summary>
-/// The whole usage travels (story 3.1 of <c>research/PLAN_every_round_is_counted.md</c>): what a launch reported reaches
+/// The whole usage travels: what a launch reported reaches
 /// the job and the server's ledger line whole — cached and reasoning included, and on a failure as well as an answer.
 /// </summary>
 /// <remarks>
@@ -20,7 +20,7 @@ namespace CoaiServer.Tests;
 /// </remarks>
 public sealed class TheWholeUsageTravelsTests : IDisposable
 {
-    /// <summary>What codex-cli prints on stdout for one turn (the shape measured in RESULTS_vendor_quota_gauges.md).</summary>
+    /// <summary>What codex-cli prints on stdout for one turn (the shape measured in the "vendor quota gauges" measurement).</summary>
     private const string CodexStream =
         """{"type":"thread.started","thread_id":"t-1"}""" + "\n"
         + """{"type":"turn.completed","usage":{"input_tokens":14508,"cached_input_tokens":12544,"cache_write_input_tokens":0,"output_tokens":5,"reasoning_output_tokens":0}}""" + "\n";

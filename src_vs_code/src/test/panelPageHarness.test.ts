@@ -18,7 +18,7 @@ function selectOf(...values: string[]): ReturnType<typeof controlFrom> {
 }
 
 test('a select refuses a value none of its options carries, as a DOM does — it selects nothing', () => {
-  // Widened for the list search box (research/PLAN_model_search_and_busy_marks.md, Epic 2). Before, any string was
+  // Widened for the list search box (Epic 2). Before, any string was
   // accepted, so a test could "pick" a model the page never offered and pass.
   const select = selectOf('', 'a', 'b');
   select.value = 'b';

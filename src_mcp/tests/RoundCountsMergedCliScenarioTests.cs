@@ -11,7 +11,7 @@ using static CoaiMcp.Tests.RoundCountsSnapshotFixtures;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// <c>--round-counts-merged</c>, run as the PROCESS the extension runs (E6.S1 of <c>todo/PLAN_the_round_counter_tail_E6.md</c>).
+/// <c>--round-counts-merged</c>, run as the PROCESS the extension runs.
 /// </summary>
 /// <remarks>
 /// <para>The extension spawns this binary, reads stdout and believes the exit code, so the argument grammar, the JSON names and the codes

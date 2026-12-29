@@ -251,7 +251,7 @@ public sealed class TheSettingsCarryTheRolesTests : IDisposable
     /// It is the one failure only a CUSTOM role can have: a shipped prompt's text is embedded in the
     /// binary. The round must run without it and SAY so — a reviewer that silently does not run is a
     /// round that reviewed less than it reported, which is the defect
-    /// `PLAN_a_skipped_role_reaches_the_ai` was written for.
+    /// the "a skipped role reaches the ai" plan was written for.
     /// </remarks>
     [Fact]
     public void ARoleWhosePromptHasNoText_IsNamedAsNotAsked_AndTheRoundStillRuns()

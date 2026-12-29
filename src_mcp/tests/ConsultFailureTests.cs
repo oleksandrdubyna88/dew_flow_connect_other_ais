@@ -17,7 +17,7 @@ namespace CoaiMcp.Tests;
 /// vocabulary both halves of the product hold.
 /// </summary>
 /// <remarks>
-/// Epic 2 of PLAN_the_consultant_works_on_every_vendor.md, E2.1 and E2.2. The scenario half — the words
+/// Epic 2 of the "consultant works on every vendor" plan, E2.1 and E2.2. The scenario half — the words
 /// reaching the caller, the record, the database and the health files through the real flow — is
 /// <see cref="ConsultFailureScenarioTests"/> and <see cref="ConsultAntigravityDenialScenarioTests"/>.
 /// </remarks>
@@ -64,7 +64,7 @@ public sealed class ConsultFailureTests
     {
         var shared = Shared().GetProperty("kinds").EnumerateArray().Select(kind => kind.GetProperty("word").GetString()!).ToList();
 
-        shared.Should().HaveCount(15, "the plan names fifteen kinds (launch-refused joined in PLAN_vibe_live_round_fixes.md D5), and a file that did not load names none");
+        shared.Should().HaveCount(15, "the plan names fifteen kinds (launch-refused among them), and a file that did not load names none");
         EveryCase().Select(failure => failure.Kind).Should().BeEquivalentTo(shared, "every case is a word of the shared file, and every word a case");
         Constants().Should().BeEquivalentTo(shared, "and the constants the code names them by are the same words");
         shared.Should().OnlyHaveUniqueItems();
@@ -133,7 +133,7 @@ public sealed class ConsultFailureTests
     [Fact]
     public void ALaunchControlRefusal_IsLaunchRefused_ItsWholeCureReaches_AndNoInstallCureIsOffered()
     {
-        // D1 of PLAN_vibe_live_round_fixes.md: the REAL refusal a hooks.toml in an owned home earns - its "delete {home}" ends a
+        // D1 of the "vibe live round fixes" plan: the REAL refusal a hooks.toml in an owned home earns - its "delete {home}" ends a
         // sentence ~330 characters long, past the 240 a vendor's words are cut at.
         using var home = TempDir.For("vh-refusal-");
         var owned = home.At(new string('h', 60));
@@ -226,7 +226,7 @@ public sealed class ConsultFailureTests
 
     /// <summary>
     /// codex 0.110.0–0.130.0 refuse <c>-c service_tier=default</c> at config load, before any request
-    /// (research/RESULTS_codex_service_tier_versions_2026-10-07.md) — and say so by naming a config file the person never
+    /// — and say so by naming a config file the person never
     /// edited. The sentence is the measured one, byte for byte; the cure names both ways out.
     /// </summary>
     [Fact]
@@ -375,7 +375,7 @@ public sealed class ConsultFailureTests
     }
 
     /// <summary>
-    /// S5.4.16 (E5.3 decision c of <c>todo/PLAN_vibe_and_kimi_runtimes_E5.md</c>), pure: a launch coai's own control refused on a conversation that had
+    /// S5.4.16 (E5.3 decision c of the "vibe and kimi runtimes E5" plan), pure: a launch coai's own control refused on a conversation that had
     /// already gone on returns the record to the status it had — nothing was launched — and records the failure beside it; a first turn refused so
     /// is ended, as before, since there is no conversation to keep.
     /// </summary>

@@ -11,7 +11,7 @@ import { parseUsageLine, type UsageEntry } from '../usage';
 import { ANSWER_JSON, MERGED_JSON, THIS_STORE, WSL_STORE } from './roundCountsFixtures';
 
 /**
- * Asking `coai-mcp --round-counts-merged` first (E6.S1, section 4.6 of todo/PLAN_the_round_counter_tail_E6.md): with each other
+ * Asking `coai-mcp --round-counts-merged` first (E6.S1): with each other
  * store's snapshot path; an older binary (exit 64) or a merged call that did not answer in time (-1, D7) falls back to
  * `--round-counts`, today's single-store sentence, and a timeout names every snapshot store as not answering.
  *

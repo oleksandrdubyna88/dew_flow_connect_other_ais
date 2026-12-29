@@ -18,7 +18,7 @@ public sealed record TokenRates(double In, double Cached, double Out)
 /// What a metered vendor row charges — the rates, and an optional long-context tier.
 /// </summary>
 /// <remarks>
-/// <para><b>Why the server prices anything at all</b> (PLAN_feature_review.md S3.7). An <c>api</c> reviewer
+/// <para><b>Why the server prices anything at all</b> (the "feature review" plan S3.7). An <c>api</c> reviewer
 /// is billed per token by the key's own vendor, and an OpenAI-compatible response carries tokens and no
 /// money. The rates cross with the vendor row from the panel, which takes them from the lookup it already
 /// had — a rate somebody typed wins over a looked-up one — so this record holds numbers and no table.</para>

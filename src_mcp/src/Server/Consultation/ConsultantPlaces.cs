@@ -8,7 +8,7 @@ namespace CoaiMcp.Server;
 
 /// <summary>
 /// Where a consultant that must not stand in the checkout stands for one launch: a coai-owned folder for its home and a
-/// sanitised copy of the tree it reads (D6, D17 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>) — or the checkout, unchanged,
+/// sanitised copy of the tree it reads (D6) — or the checkout, unchanged,
 /// for every adapter that does not ask (<see cref="IConsultantRuntime.NeedsASanitisedSnapshot"/>).
 /// </summary>
 /// <remarks>
@@ -142,7 +142,7 @@ public sealed class ConsultantPlaces(string homesRoot, string store, IProcessLau
 
     /// <summary>The cure a refused place carries: the copy is coai's, so the cause is in the tree or this machine.</summary>
     public const string Cure =
-        "this consultant reads a copy coai makes of the live tree (D6 of todo/PLAN_vibe_and_kimi_runtimes.md) and the copy was refused — "
+        "this consultant reads a copy coai makes of the live tree (D6) and the copy was refused — "
         + "the sentence says why (a link, a ceiling, a tree that kept changing, a full disk); fix that, or consult on another runtime";
 
     /// <summary>What makes every copy — the product's ceilings and the shared budget; a test's seam for a slow copy.</summary>
@@ -336,7 +336,7 @@ public sealed class ConsultantPlaces(string homesRoot, string store, IProcessLau
     /// </summary>
     /// <remarks>
     /// <para>A source that is a Git work tree is copied as it is. A source that is NOT one — a parent folder of repositories —
-    /// is expanded into the repositories beneath it (D1–D7, D9 of <c>research/PLAN_vibe_reads_a_folder_of_repositories.md</c>,
+    /// is expanded into the repositories beneath it (D1–D7, D9 of the "vibe reads a folder of repositories" plan,
     /// <see cref="ParentExpansion"/>), each copied through the same method at <c>tree/&lt;grant index&gt;/&lt;relative path&gt;/snapshot-&lt;id&gt;</c>.</para>
     /// <para>The order is: every granted folder asked of git once and counted; every repository beneath every parent confirmed; the
     /// linked worktrees whose main checkout is copied left out; the bound judged over what is left — and only then the copies, made one

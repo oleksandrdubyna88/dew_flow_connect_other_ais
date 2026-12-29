@@ -170,7 +170,7 @@ public sealed class ConsultStoryTwoSecondRoundTests : IDisposable
 /// <summary>The cumulative-usage rule itself, in the core, where the service reads it from.</summary>
 /// <remarks>
 /// Against the running total the record keeps (<see cref="ConsultationBilled"/>) since epic 2 of
-/// PLAN_the_consultant_works_on_every_vendor.md — it was a list of the answered turns, which billed a failed
+/// the "consultant works on every vendor" plan — it was a list of the answered turns, which billed a failed
 /// or interrupted turn again inside the next answer — and through the one subtraction, <c>Less</c>.
 /// </remarks>
 public sealed class CumulativeUsageTests
@@ -214,7 +214,7 @@ public sealed class CumulativeUsageTests
     }
 
     /// <summary>
-    /// E5.4 deviation 31, antigravity's half: only agy's INPUT counter is measured cumulative (research/RESULTS_agy_consult_follow_up.md §3 — its output
+    /// E5.4 deviation 31, antigravity's half: only agy's INPUT counter is measured cumulative (the "agy consult follow up" measurement §3 — its output
     /// is not settled), so an output below what was billed is no restarted counter: the input is billed as its delta, the output floored.
     /// </summary>
     [Fact]
@@ -288,7 +288,7 @@ public sealed class CumulativeUsageTests
     }
 
     /// <summary>
-    /// S5.4.14 (decision 12 of E5.4, <c>todo/PLAN_vibe_and_kimi_runtimes_E5.md</c>): for a vendor that declares its counters can restart, a CAPTURED
+    /// S5.4.14 (decision 12 of E5.4): for a vendor that declares its counters can restart, a CAPTURED
     /// total below its counter's last report is a counter that RESTARTED — this turn is billed what the report said, whole, never a flat zero. Both
     /// totals are judged together (one counter below means the pair restarted); an uncaptured report is zeros that are not a counter, never a reset.
     /// </summary>

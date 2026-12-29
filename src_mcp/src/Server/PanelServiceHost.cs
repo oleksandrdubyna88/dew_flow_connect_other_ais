@@ -67,7 +67,7 @@ public sealed class PanelServiceHost : IPanelServiceSource
     /// <param name="hostStopping">
     /// The server's own stopping token, handed to EVERY service this host builds — the rebuilds included. REQUIRED, for the reason
     /// <paramref name="noticing"/> is: the production road cannot forget it. A local round that ends cancelled reads it to tell a host stop
-    /// from a person's withdrawal (E3.S2 of todo/PLAN_the_round_counter_tail_E3.md, decision D4).
+    /// from a person's withdrawal (decision D4).
     /// </param>
     public PanelServiceHost(
         Func<string, string?> env,

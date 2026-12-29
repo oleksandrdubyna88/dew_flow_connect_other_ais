@@ -12,7 +12,7 @@ namespace CoaiMcp.Tests;
 /// never answers, a turn that times out, and the refusals that launch nothing.
 /// </summary>
 /// <remarks>
-/// <para>E4.2 of PLAN_the_consultant_works_on_every_vendor.md. In process for what needs a small reviewer timeout (the
+/// <para>E4.2 of the "consultant works on every vendor" plan. In process for what needs a small reviewer timeout (the
 /// setting is minutes on the wire) and for the fake CLI's steering, which travels in this process's environment —
 /// hence the <c>fakecli-env</c> collection. The exit codes, the stdout shape, the HOME without a git identity, the two
 /// concurrent checks and the killed holder are driven as real processes in
@@ -132,8 +132,8 @@ public sealed class ConsultantCheckTests : IDisposable
     }
 
     /// <summary>
-    /// The check launches its consultant the way a consultation does, so it asks the installed codex its release first
-    /// (research/PLAN_codex_tier_floor.md): an Off row on 0.120.0 — which refuses <c>service_tier=default</c> at config load,
+    /// The check launches its consultant the way a consultation does, so it asks the installed codex its release first:
+    /// an Off row on 0.120.0 — which refuses <c>service_tier=default</c> at config load,
     /// and so would fail every check — is sent no tier; one on 0.160.0 is sent exactly what it was before.
     /// </summary>
     [Theory]
@@ -152,7 +152,7 @@ public sealed class ConsultantCheckTests : IDisposable
             .Select(pair => pair.Second).Should().Equal(sent, $"codex {release} with fast Off");
     }
 
-    // ---------- --check-model <row on stdin> (PLAN_one_model_catalog.md D10, epic 2 story 4) ----------
+    // ---------- --check-model <row on stdin> (the "one model catalog" plan D10, epic 2 story 4) ----------
 
     /// <summary>The same check, of ONE catalog row handed on stdin — a row that reviews nothing is on no wire the server reads.</summary>
     private async Task<(int Code, JsonElement Said, string Err)> CheckModel(string stdin)
@@ -488,7 +488,7 @@ public sealed class ConsultantCheckTests : IDisposable
     }
 
     /// <summary>
-    /// A Vibe check (S3 of todo/PLAN_vibe_and_kimi_runtimes.md) runs as a Vibe consultation's turn does: in a COPY of the
+    /// A Vibe check runs as a Vibe consultation's turn does: in a COPY of the
     /// scratch repository, never in it (D6), on a home of its own in the check's scratch (D17) — and reads its marker there.
     /// </summary>
     [Fact]

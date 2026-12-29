@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// S13 of <c>todo/PLAN_a_spent_kimi_quota_is_not_a_lost_sign_in.md</c> (story 5) — ONE round with a Kimi reviewer whose MONTHLY quota is spent, from the vendor's
+/// S13 of the "a spent kimi quota is not a lost sign in" plan (story 5) — ONE round with a Kimi reviewer whose MONTHLY quota is spent, from the vendor's
 /// answer to the three lines a person reads. The same product road as <see cref="ASpentKimiQuotaReadsAsAQuotaTests"/>: the real shim, runtime, executor, scheduler and ledger.
 /// </summary>
 public sealed class AMonthlyKimiQuotaReadsAsAQuotaTests : IDisposable

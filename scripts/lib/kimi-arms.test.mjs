@@ -1,4 +1,4 @@
-// node --test scripts/lib/*.test.mjs — S-N4 of todo/PLAN_kimi_and_vibe_on_native_linux.md, for the cells of the Kimi 2.2.0 window (M-K3, M-K4, M-K6, M-K12):
+// node --test scripts/lib/*.test.mjs — S-N4 of the "kimi and vibe on native linux" plan, for the cells of the Kimi 2.2.0 window (M-K3, M-K4, M-K6, M-K12):
 // every arm — through the shim, in `-p`, or through the small client — carries an owned root (the shim refuses a Kimi turn without --home, --persons-bin
 // and --locks, E4.3; nothing may run on the person's real KIMI_CODE_HOME), and the launch REFUSES an arm that lost it. The arms are read off the table with
 // fakes for the probe's helpers: nothing is launched, no file is written, no credential is opened.

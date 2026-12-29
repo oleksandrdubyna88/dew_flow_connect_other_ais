@@ -46,14 +46,11 @@ public sealed class AThisRepositoryUnderTheBoundaryTests
         var main = Path.Combine(folder, "m");
         Directory.CreateDirectory(folder);
 
-        // What CI does around a checkout (ci.yml), done by the harness BEFORE the job: a clean clone of HEAD, the rules mount and the node packages the tests that read it need.
+        // What CI does around a checkout (ci.yml), done by the harness BEFORE the job: a clean clone of HEAD.
         await RunAsync(launcher, folder, "git", "clone", "--no-hardlinks", "--quiet", RepoPaths.Root(), main);
-        await RunAsync(launcher, main, "git", "submodule", "update", "--init", "--depth", "1", ".agents/conventions");
         var head = (await launcher.RunAsync(new ProcessRequest("git", ["rev-parse", "HEAD"], main))).StdOut.Trim();
         var started = await new CoderWorktree(launcher, Path.Combine(folder, "c")).StartAsync(main, "m1", head);
         var tree = started.Should().BeOfType<CoderWorktreeOutcome.Started>(started.ToString()).Subject;
-        await RunAsync(launcher, tree.Path, "git", "submodule", "update", "--init", "--depth", "1", ".agents/conventions");
-        await RunAsync(launcher, tree.Path, "npm", "ci", "--ignore-scripts", "--prefix", ".agents/conventions");
         var opened = CoderTree.Open(tree.Path, main).Should().BeOfType<CoderTreeOpening.Opened>().Subject.Tree;
         var job = new BoundaryJob("m1", opened, Path.Combine(folder, "j"), Network("COAI_RECORD_BOUNDARY_BUILD_NETWORK"), Network("COAI_RECORD_BOUNDARY_TEST_NETWORK"),
             int.Parse(Setting("COAI_RECORD_BOUNDARY_MEMORY_MB", "8000"), System.Globalization.CultureInfo.InvariantCulture));

@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// §9.10 of PLAN_feature_review.md: the vault is read where CredsForDevs actually installs its CLI.
+/// §9.10 of the "feature review" plan: the vault is read where CredsForDevs actually installs its CLI.
 /// </summary>
 /// <remarks>
 /// <para>Found by S0.5's probe on 2026-09-26: the CredsForDevs extension downloads <c>creds.exe</c>

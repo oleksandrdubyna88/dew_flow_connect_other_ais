@@ -7,7 +7,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// Where the OS folds <c>.</c> and <c>..</c> as text before it follows any link (Windows), a <c>Path</c> with such a segment is denied: the
-/// spelling the hook judges is then the spelling the OS opens (research/PLAN_the_agy_hook_on_windows_folds_dot_dot_as_text_E1_S3_spec.md, W1).
+/// spelling the hook judges is then the spelling the OS opens (W1).
 /// </summary>
 /// <remarks>
 /// <para><c>RealPath</c> applies <c>..</c> to the path resolved so far, which is what a Unix kernel does. With a junction <c>R\nm</c> to

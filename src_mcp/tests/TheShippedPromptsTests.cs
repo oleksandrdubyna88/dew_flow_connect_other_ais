@@ -32,8 +32,7 @@ public sealed class TheShippedPromptsTests
     {
         // Six choices per section is the number a person was asked to be given, and the count is
         // pinned here rather than left to grow: a section with eleven options is a section nobody
-        // reads, and every lens past the first three had to earn its place in a measurement
-        // (research/RESULTS_focused_prompts.md).
+        // reads, and every lens past the first three had to earn its place in a measurement.
         foreach (var role in Roles)
         {
             var choices = Shipped.For(role).ToList();

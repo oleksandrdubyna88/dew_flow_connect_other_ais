@@ -1,5 +1,5 @@
 // node --test scripts/lib/old-coai-leftovers.test.mjs — the one-off clean-up of old `coai-*` test leftovers (E5 S2-A, D4;
-// todo/PLAN_test_leftovers_E5_S2_spec.md § A.3, S1–S16). Every case runs over a fresh private root, `now` fixed, the claim probe injected. CI runs it
+// the "test leftovers E5 S2 spec" plan § A.3, S1–S16). Every case runs over a fresh private root, `now` fixed, the claim probe injected. CI runs it
 // on Linux ("Probe script tests").
 import '../../src_vs_code/scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
@@ -9,9 +9,9 @@ import * as path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { listOldLeftovers, removePicked } from './old-coai-leftovers.mjs';
-import { moveToQuarantine as referenceMoveToQuarantine } from '../../.agents/conventions/tools/lib/leftovers-sweep.mjs';
+import { moveToQuarantine as referenceMoveToQuarantine } from '../../src_vs_code/scripts/leftovers/leftovers-sweep.mjs';
 import * as lib from './old-coai-leftovers.mjs';
-import { processProbe, thisOwner } from '../../.agents/conventions/tools/lib/owned.mjs';
+import { processProbe, thisOwner } from '../../src_vs_code/scripts/leftovers/owned.mjs';
 import { owned as wrap } from '../../src_vs_code/scripts/owned.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));

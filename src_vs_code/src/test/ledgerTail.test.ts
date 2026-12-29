@@ -11,7 +11,7 @@ import { ownedTemp } from './ownedTemp';
 import { tempRoot } from './tempRoot';
 
 /**
- * The ledger read for the Rounds block stops at the oldest window (story 2.2 of research/PLAN_every_round_is_counted.md):
+ * The ledger read for the Rounds block stops at the oldest window:
  * a year of history before the 7 d window costs one chunk, not a year's parse per refresh.
  */
 

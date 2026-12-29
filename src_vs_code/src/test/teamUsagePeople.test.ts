@@ -6,7 +6,7 @@ import { PersonListing, ServerResult, Usage } from '../teamServerApi';
 import { Prepared, TeamUsageCache, UsageTarget, UsageWant } from '../teamUsageCache';
 
 /**
- * The people listing (`GET /api/people`) through the one-owner cache (todo/PLAN_team_usage_by_person.md, story 3.1):
+ * The people listing (`GET /api/people`) through the one-owner cache:
  * asked only of an admin, kept apart from the spending, and forgotten with the company figures on any refusal.
  */
 

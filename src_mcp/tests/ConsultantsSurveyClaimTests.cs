@@ -7,7 +7,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// One consultants survey per window for every server on a data directory
-/// (<c>todo/PLAN_an_idle_server_is_idle_and_starts_at_once.md</c>, D2): seven sessions restarting together probed four
+/// (D2): seven sessions restarting together probed four
 /// CLIs seven times on 2026-10-06. The claim's NAME carries the slot and the identity, so nothing is taken over.
 /// </summary>
 public sealed class ConsultantsSurveyClaimTests : IDisposable

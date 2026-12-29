@@ -1,5 +1,5 @@
 /**
- * The one-off clean-up of old `coai-*` test leftovers — the logic (E5 S2-A, D4; `todo/PLAN_test_leftovers_E5_S2_spec.md` decision 5).
+ * The one-off clean-up of old `coai-*` test leftovers — the logic (E5 S2-A, D4; the "test leftovers E5 S2 spec" plan decision 5).
  *
  * A person's tool, run with no coai session and no VS Code window open on the machine; never a sweep, never the janitor's, never wired into
  * a runner. `listOldLeftovers` says what is there, with age and identity; the person picks names; `removePicked` takes ONLY those, and only
@@ -22,14 +22,14 @@
  * an interrupted clean-up. Between that check and the removal only the same user can swap the dot-named quarantine, which is the threat this
  * tool does not guard against. An object that comes back with the same inode AND the same last-write time to the nanosecond is not told apart.
  *
- * The exclusive move, the placeholder checks and the quarantine draw are the conventions' own (`.agents/conventions/tools/lib/leftovers-sweep.mjs`, exported since
+ * The exclusive move, the placeholder checks and the quarantine draw are the conventions' own (`src_vs_code/scripts/leftovers/leftovers-sweep.mjs`, exported since
  * release 5863c60), imported — not copied, and with no seam of ours in front of them: every quarantine move, test or not, goes through the reference's `moveToQuarantine`
  * (a test drives its redraws through the `io` it passes).
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { moveToQuarantine as moveToQuarantineOf } from '../../.agents/conventions/tools/lib/leftovers-sweep.mjs';
-import { hidepidActive, isAskablePid, legacyOwnerState, parseLegacyOwner, processProbe, readClaimText } from '../../.agents/conventions/tools/lib/owned.mjs';
+import { moveToQuarantine as moveToQuarantineOf } from '../../src_vs_code/scripts/leftovers/leftovers-sweep.mjs';
+import { hidepidActive, isAskablePid, legacyOwnerState, parseLegacyOwner, processProbe, readClaimText } from '../../src_vs_code/scripts/leftovers/owned.mjs';
 
 const OWNER_SUFFIX = '.owner';
 // testsToDelete-exempt: legacy-name — the one-off clean-up names the old run folders; helper-own, it is the only tool that may

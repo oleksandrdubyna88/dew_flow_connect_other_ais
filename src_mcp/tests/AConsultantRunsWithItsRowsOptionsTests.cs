@@ -9,7 +9,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// A consultant's row options reach its LAUNCH, not only its settings (the cadence consultation for epics 1–3 of
-/// research/PLAN_one_model_catalog.md, finding C2, step C2b): the row's CLI effort, by the reviewers' own rule
+/// the "one model catalog" plan, finding C2, step C2b): the row's CLI effort, by the reviewers' own rule
 /// (<c>RosterBuilder.EffortFor</c>), and the row's own timeout where its runtime takes one.
 /// </summary>
 public sealed class AConsultantRunsWithItsRowsOptionsTests
@@ -21,7 +21,7 @@ public sealed class AConsultantRunsWithItsRowsOptionsTests
 
     /// <summary>
     /// A local consultant with no effort of its own is told the PANEL's local effort and ceiling, as a local reviewer is
-    /// (research/PLAN_local_effort_reaches_every_local_launch.md, S1.1) — read off the shim argv the turn is launched with.
+    /// (S1.1) — read off the shim argv the turn is launched with.
     /// NON-default values, so a launch hard-coding <c>none</c>/8192 could not pass.
     /// </summary>
     [Fact]

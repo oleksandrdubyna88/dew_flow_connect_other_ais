@@ -8,7 +8,7 @@ import { escapeHtml } from './escapeHtml';
  * builders live there and are private, and a registry module that needed them would be an import cycle.
  * `panelView.ts` declares its sections as data of this shape; this module owns what is done with them.</p>
  *
- * <p><b>The paint key is the markup itself</b> (`research/PLAN_settings_page.md`, F1). It used to be a list of
+ * <p><b>The paint key is the markup itself</b> (F1). It used to be a list of
  * state fields kept beside the markup by hand, and ten fields the page draws were missing from it — so a
  * probe that answered after the first paint changed the state, left the key where it was, and never
  * reached the screen. A key made of what is DRAWN cannot miss a field, because it is not a list. What it
@@ -19,7 +19,7 @@ import { escapeHtml } from './escapeHtml';
 /**
  * The regions a live message patches in place. Everything else on a page is a control.
  *
- * <p>`qconsults` is **Active questions** (todo/PLAN_question_consultant.md, S4): it REPLACED the `questions` region
+ * <p>`qconsults` is **Active questions** (S4): it REPLACED the `questions` region
  * that drew "A review is waiting on you", so a question waiting on the person is drawn once — beside whatever the
  * consultants answered — and stays where that region stood, first and never collapsible.</p>
  */

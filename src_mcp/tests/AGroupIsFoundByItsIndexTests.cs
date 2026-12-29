@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The code gate of 2026-12-10 on E1.S4 of <c>todo/PLAN_cons_asks_several_consultants.md</c> (D7, and the deviation that gave a group an index): a follow-up or a
+/// The code gate of 2026-12-10 on E1.S4 of the "cons asks several consultants" plan (D7, and the deviation that gave a group an index): a follow-up or a
 /// close finds a call's members by <c>consultations/groups/&lt;group id&gt;.json</c>, written under the repository lock BEFORE any launch, never by reading the
 /// whole consultation history. The cost is counted in file reads through the store's seam, never timed.
 /// </summary>

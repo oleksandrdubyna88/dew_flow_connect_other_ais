@@ -5,7 +5,7 @@
  * <p>No unit test can answer either question. The suite runs one binary against one reader, both
  * from this checkout; the claim in the plan's two-sided table is about two DIFFERENT builds meeting
  * on one data directory, which is the situation a person is in for as long as they have updated one
- * half and not the other. `module_server.md` records what that has already cost once — a wire field
+ * half and not the other. the server module notes records what that has already cost once — a wire field
  * dropped by every component written before it existed, for three releases.</p>
  *
  * <h2>What it asserts</h2>

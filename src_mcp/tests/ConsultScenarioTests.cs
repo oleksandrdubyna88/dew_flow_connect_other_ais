@@ -327,7 +327,7 @@ public sealed class ConsultScenarioTests : ConsultScenarioBase
     }
 
     /// <summary>
-    /// Story 3.3 of research/PLAN_every_round_is_counted.md: a failed turn's ledger row keeps the vendor's reason whole, and
+    /// Story 3.3 of the "every round is counted" plan: a failed turn's ledger row keeps the vendor's reason whole, and
     /// redacted. It was the summary's 160-character cut of the CLI's stderr, unredacted.
     /// </summary>
     [Fact]
@@ -545,7 +545,7 @@ public sealed class ConsultScenarioTests : ConsultScenarioBase
         (await Status()).Should().Be(before, "a refusal touches nothing in the checkout");
     }
 
-    // ---------- the consultant has its own vendors (PLAN_the_consultant_has_its_own_vendors, story B3) ----------
+    // ---------- the consultant has its own vendors ----------
 
     /// <summary>
     /// A consultant that carries its own definition needs no reviewer row at all.

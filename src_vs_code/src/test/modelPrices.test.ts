@@ -106,7 +106,7 @@ test('junk in, nothing out', () => {
 });
 
 // ---------------------------------------------------------------------------------------------
-// S3.7 and §9.12 (PLAN_feature_review.md): the cached rate, the route, the tier, and `-max`.
+// S3.7 and §9.12: the cached rate, the route, the tier, and `-max`.
 // The rows below are the real answers of 2026-09-26 for our routes, trimmed to the fields read.
 // ---------------------------------------------------------------------------------------------
 
@@ -175,7 +175,7 @@ test('a routed model the provider does not list falls back rather than inventing
 });
 
 test('the default Antigravity model has no typed price: a list that carries it prices it, one that does not leaves the dash', () => {
-  // research/PLAN_the_agy_default_is_a_model_agy_offers.md: no list price for gemini-3.8-flash is used anywhere in this
+  // the "agy default is a model agy offers" plan: no list price for gemini-3.8-flash is used anywhere in this
   // repo (prices are looked up, never typed), so the new default `gemini-3.8-flash-low` prices like any unknown model —
   // a floor of "no list price" — until OpenRouter or LiteLLM carries the model. Nothing is invented for it.
   assert.equal(priceKey('gemini-3.8-flash-low'), 'gemini-3.8-flash', 'the effort is stripped, as for 3.7');

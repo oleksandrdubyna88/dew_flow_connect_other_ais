@@ -9,7 +9,7 @@ import { PROMPT_ID, TypingRig } from './typingRig';
 /**
  * The report of 2026-12-15 (extension 2.5.0, Settings, Chat, Prompt presets): while text is typed or pasted into the large
  * prompt box, pieces of it disappear and later come back — and if the person types on over the rolled-back text, that
- * version is saved and the rest is lost for good (research/PLAN_typing_keeps_the_text.md).
+ * version is saved and the rest is lost for good.
  *
  * <p>The cause was two clocks that disagree. A repaint is withheld for half a minute from the FIRST focus, and a person who
  * has sat in a box for longer than that is no longer protected; and the page's paint key is the saved text, so every settled

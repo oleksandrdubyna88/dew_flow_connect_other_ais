@@ -6,7 +6,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// No test ever holds an INHERITABLE handle in the test host (E4.2 decision 10, review B1 and B2 (b) of
-/// <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>): .NET's non-shell <c>Process.Start</c> passes <c>bInheritHandles = TRUE</c> and no handle
+/// the "vibe and kimi runtimes E4" plan): .NET's non-shell <c>Process.Start</c> passes <c>bInheritHandles = TRUE</c> and no handle
 /// list, so for as long as a test holds one, every process the other seven parallel tests start inherits it — a sign-in tree hold
 /// that outlives its test, held by a stranger's <c>git</c>. The tree hold is taken by the SHIM, which a test plays as a
 /// <c>FakeCli.exe tree-hold</c> child; a test re-takes the same files only with the NON-inheriting <c>HeldFile</c> calls.

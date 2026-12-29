@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// <c>COAI_CONSASK_ROWS</c> as the server reads it (PLAN_question_consultant.md, S2): a model and exactly one
+/// <c>COAI_CONSASK_ROWS</c> as the server reads it (S2): a model and exactly one
 /// prompt per row, the same prompt allowed on several rows, at most six on.
 /// </summary>
 public sealed class QuestionRowsTests

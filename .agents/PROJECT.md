@@ -1,12 +1,6 @@
----
-requires: ["README.md","research/architecture.md"]
----
 # Project instructions — ConnectOtherAIs
 
 Local rules live in `.agents/rules/common/`; [review-gate.md](rules/common/review-gate.md) governs how this product's own gate is called — a code round is fed the SCOPE as well as the diff, and the server refuses one without it. [vendor-routing.md](rules/common/vendor-routing.md) fixes which CLI each model runs on — a Claude model goes through the `claude` CLI and never through `agy` or `codex`, which is a rule because breaking it is invisible in the output and cost this project three cells of a measurement.
-
-Shared family rules are mounted at `.agents/conventions` (the `dew_flow_conventions` submodule) and
-apply here exactly as local rules would. Fresh clone: `git submodule update --init .agents/conventions`.
 
 ## What this repository is
 
@@ -24,8 +18,7 @@ a human is called. Three parts, each with its own release line (`mcp-v*`, `exten
 The Team server is optional — nothing needs it — but it is a shipped product, not a sample, so a wire
 field added on one side must be measured against the OLD other side before it ships.
 
-The full design is `research/PLAN_connect_other_ais.md` (master plan) and `research/PLAN_epic_0*.md` (the
-build order, each with its deviations recorded). **Session start:** read `research/architecture.md` first, then the epic you are working.
+**Session start:** read [ARCHITECTURE.md](../ARCHITECTURE.md) first, then the GitHub issue you are working.
 
 ## Commands
 
@@ -34,14 +27,10 @@ build order, each with its deviations recorded). **Session start:** read `resear
 dotnet build dew_flow_connect_other_ais.slnx -c Debug -m:4
 
 # Tests — ALWAYS the MTP executable, NEVER `dotnet test` (no VSTest host here; it aborts)
-node .agents/conventions/tools/low-priority.mjs ./src_mcp/tests/bin/Debug/net10.0/CoaiMcp.Tests.exe
+node scripts/low-priority.mjs ./src_mcp/tests/bin/Debug/net10.0/CoaiMcp.Tests.exe
 
 # Extension (once src_vs_code exists)
 cd src_vs_code && npm ci && npm test
-
-# Family checks (what CI runs)
-node .agents/conventions/tools/plan-lifecycle.mjs
-node .agents/conventions/tools/pin-check.mjs
 ```
 
 ## Non-negotiables inherited from the design
@@ -103,7 +92,7 @@ node .agents/conventions/tools/pin-check.mjs
   control also opens the row it sits in, and no source assertion can see a missing `return`.
   `bundledPage.test.ts` bundles the page, runs its script against a DOM shim and asserts on the
   result. **A new behavioural assertion over page source text is refused** (operator ruling,
-  2026-09-14); the backlog of existing ones is `todo/PLAN_the_page_tests_run_the_page.md`.
+  2026-09-14).
   Source assertions stay legitimate where there is no program to run — a nonce, a CSP header, a
   value appearing escaped. And executing is not sufficient on its own: ask what the assertion would
   SEE if the behaviour were deleted, because this rule's own first tests stayed green when it was.
@@ -113,17 +102,7 @@ node .agents/conventions/tools/pin-check.mjs
   `PruneOursAsync` deletes by prefix on every `open`, and its cap refuses rather than evicts.**
 - **No secret ever reaches argv or a log line.** Vendor keys come from one CredsForDevs `config`
   entry, read once at startup: `creds config -`, key on stdin.
-- **Logging** per `.agents/conventions/common/logging-serilog.md`: coloured ANSI console (stderr in
+- **Logging**: coloured ANSI console (stderr in
   stdio mode) + one file per run under `logs/{yyyy-MM-dd}/`, everything UTC.
-- `.claude/settings.json` and `.claude/hooks/load-instructions.mjs` are byte-identical copies of
-  the family reference (`.agents/conventions/settings/`) — never edit either independently.
-  `adapter-check.mjs` fails CI when a copy drifts, is unwired or is missing.
-- **The Claude host adapter loads instructions through a hook, and that is not a preference.**
-  `validateInstructions` in `.agents/conventions/tools/lib/rule-cli.mjs` refuses a `CLAUDE.md`
-  that is anything but `@AGENTS.md` and refuses a non-empty `.claude/rules` — the two doors
-  Claude Code loads project instructions through on its own. Closing them is what makes one
-  source for two hosts true, and it also left a session holding 561 bytes telling it to go and
-  read the rules. The hook runs the same canonical resolver Codex is told to run, at the same
-  pin, and prints what applies to every task. Restoring instructions the obvious way instead —
-  imports in `CLAUDE.md`, or files under `.claude/rules` — makes `rules check` report
-  INCOMPLETE, which by ENTRY.md blocks edits. `claudeAdapter.test.mjs` guards both halves.
+- **One source of the gate rules.** `shared/gate-rules/` holds the text of the gate snippet the extension hands to other
+  repositories; `src_vs_code/scripts/prepare-gate.mjs` generates the snippet modules from it.

@@ -32,7 +32,7 @@ import { batches as runnerBatches } from '../../scripts/run-tests.mjs';
  * enough to survive that would be a fiction whose agreement with VS Code nobody checks. This asks
  * the one question a stub can answer honestly: does the module graph come up, and is the entry point
  * a function. The honest gap — that no behaviour is exercised — is
- * `research/module_tests.md`'s largest, and this does not close it.</p>
+ * the tests module notes's largest, and this does not close it.</p>
  */
 
 const HERE = dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/u, '$1'));
@@ -225,10 +225,9 @@ test('the packaged extension lists every bundle: dist/extension.js and every dis
  *
  * <p><b>Measured, because it was found the expensive way.</b> The test above shells out to
  * `npm run bundle`, whose `prebundle` hook is `scripts/prepare-gate.mjs` — and that script
- * deliberately INVALIDATES its previous output before it verifies the pinned conventions:
- * `removeOutput(output)`, then `rules.mjs check` under a 30-second timeout, then the write. So
- * `src/generated/gateRule.ts` does not exist for the whole of that verification. Measured on this
- * machine while one bundle ran: <b>absent for 2 047 ms</b>, and a CI runner is slower.</p>
+ * deliberately INVALIDATES its previous output before it reads the rule sources:
+ * `removeOutput(output)`, then the reads, then the write. So `src/generated/gateRule.ts` does not exist in between.
+ * When the script also verified the rules it read, one bundle left the file <b>absent for 2 047 ms</b>.</p>
  *
  * <p>`node --test` runs the files it is given in PARALLEL processes. Put this file in a batch
  * beside one that walks the source tree — `notificationSites.test.mjs` reads every `.ts` under

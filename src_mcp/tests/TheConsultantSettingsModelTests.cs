@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The shape of the parsed consultant setting (the code gate of 2026-12-10 on E1.S1 to E1.S6 of <c>todo/PLAN_cons_asks_several_consultants.md</c>): a caller's
+/// The shape of the parsed consultant setting (the code gate of 2026-12-10 on E1.S1 to E1.S6 of the "cons asks several consultants" plan): a caller's
 /// consultants are a LIST in the map, so a reader of the map cannot take a caller's head for all of it, and no business method takes a null where an empty
 /// key is meant. The wire (<c>ConsultantDto</c>, the JSON of <c>COAI_CONSULTANTS</c>) is not in question here: it did not change.
 /// </summary>

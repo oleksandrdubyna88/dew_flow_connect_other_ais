@@ -119,7 +119,7 @@ export function chatSettingsFrom(read: (key: string) => unknown, presets: unknow
     prompt: chosen?.text ?? DEFAULT_CHAT_PROMPT,
     promptChoice: choice,
     prompts,
-    // The rows ticked Chat, and a preset only while the move has not taken it (PLAN_one_model_catalog.md E4.6a) —
+    // The rows ticked Chat, and a preset only while the move has not taken it (the "one model catalog" plan E4.6a) —
     // the list the chat opens from, so the picker never strands the row `coai.chatModel` names after the move.
     models: chatModelsReading(presets, read),
     conflicts: chatConflictsReading(presets, read),

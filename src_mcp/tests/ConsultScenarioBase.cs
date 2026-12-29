@@ -16,7 +16,7 @@ namespace CoaiMcp.Tests;
 /// </summary>
 /// <remarks>
 /// Extracted from <c>ConsultScenarioTests</c> when the cadence kinds arrived
-/// (<c>research/PLAN_consult_on_a_cadence.md</c>, epic 2): that file was already past the 800-line ceiling,
+/// (epic 2): that file was already past the 800-line ceiling,
 /// and a second suite copying its harness would have been the second copy the reuse rule forbids.
 /// Every derived class belongs to the <c>fakecli-env</c> collection, for the reason
 /// <see cref="CallingAs"/> gives.
@@ -53,7 +53,7 @@ public abstract class ConsultScenarioBase : IAsyncLifetime
 
         public async Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken ct = default)
         {
-            // A codex consultant asks the same executable its `--version` before every turn (research/PLAN_codex_tier_floor.md):
+            // A codex consultant asks the same executable its `--version` before every turn:
             // that is not the consultant's launch, and a scripted turn must neither answer it nor count it as one.
             if (request.Arguments is ["--version"])
             {

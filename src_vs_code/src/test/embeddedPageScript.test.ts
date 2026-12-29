@@ -6,7 +6,7 @@ import { LOAD_MS } from '../embeddedPageScript';
 import { BASE, ORIGIN, world } from './embeddedWorld';
 
 /**
- * The part of the Settings page's script that shows a page in a tab (research/PLAN_settings_tabs.md, D2 and D5), RUN: the factory `createEmbeddedHost(env)` against the DOM of `pageDom.ts`, a
+ * The part of the Settings page's script that shows a page in a tab (D2 and D5), RUN: the factory `createEmbeddedHost(env)` against the DOM of `pageDom.ts`, a
  * clock a test advances and a window that records its listeners. A script or a stylesheet is an element appended to the head; the test is the network, and answers by calling its `onload` or
  * `onerror` — or by never answering.
  */

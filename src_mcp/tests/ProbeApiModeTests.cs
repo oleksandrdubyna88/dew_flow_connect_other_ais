@@ -14,7 +14,7 @@ namespace CoaiMcp.Tests;
 /// <remarks>
 /// The vault is a fake launcher answering <c>creds config</c> with a key; the endpoint is a real socket
 /// whose error bodies echo the request's <c>Authorization</c> header and a key-shaped token — the
-/// exact thing the plan round asked to see redacted (PLAN_feature_review.md §7.2, S1.2).
+/// exact thing the plan round asked to see redacted (S1.2).
 /// </remarks>
 public sealed class ProbeApiModeTests : IDisposable
 {
@@ -258,7 +258,7 @@ public sealed class ProbeApiModeTests : IDisposable
 
     /// <summary>
     /// The matrix makes paid completions against a metered key — and wrote nothing (story 3.3 of
-    /// research/PLAN_every_round_is_counted.md; RESULTS_vendor_quota_gauges.md §5.1, row 7): one ledger line per completion
+    /// the "every round is counted" plan; the "vendor quota gauges" measurement §5.1, row 7): one ledger line per completion
     /// sent with the real key, of kind <c>probe</c>, never a review.
     /// </summary>
     [Fact]
@@ -284,7 +284,7 @@ public sealed class ProbeApiModeTests : IDisposable
     }
 
     /// <summary>
-    /// A probe line says what it ran with (E3.S1, decision D3 of todo/PLAN_the_round_counter_tail_E3.md): the CLI is <c>api</c>, and
+    /// A probe line says what it ran with (E3.S1): the CLI is <c>api</c>, and
     /// the effort the variant sent is labelled <c>row</c> — "sent, from what coai fills in" — while the plain variants sent none.
     /// </summary>
     [Fact]

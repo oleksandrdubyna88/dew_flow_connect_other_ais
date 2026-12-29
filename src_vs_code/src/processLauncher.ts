@@ -29,8 +29,8 @@ export { CLEAN, KILL_GRACE_MS, REAL_OPS, signalGroup, terminateTree, type GroupS
  *
  * <p><b>A kill takes the whole tree, on every platform</b> (`common/security.md`, External processes). Win32: `taskkill /t /f`. Elsewhere
  * every child leads a process group of its own and a kill signals the group — SIGTERM, then SIGKILL after `KILL_GRACE_MS` — so a
- * shell, an `ssh` or a forking CLI leaves nothing running after a timeout. Until 2026-12-10 that half was `child.kill()` only
- * (`research/module_extension.md`, "The launcher kills the whole tree off Windows too").</p>
+ * shell, an `ssh` or a forking CLI leaves nothing running after a timeout. Until 2026-12-10 that half was `child.kill()` only.
+ * </p>
  *
  * <p><b>Two details are load-bearing.</b> The exit event fires on `close`, not `exit`: `exit` can
  * arrive with output still buffered, and a truncated banner parses to no version at all. And every
@@ -628,7 +628,7 @@ const REAL_SHUTDOWN: ShutdownOps = { platform: () => process.platform, tree: REA
  * <p>Off win32 the table is read ONCE for all the live children (`killTreesNow`). On win32 each registered tree is ended with a bounded synchronous
  * `taskkill /pid N /t /f` — `child.kill()` would end the shell and leave what it started, as it did before — within {@link SHUTDOWN_BUDGET_MS} in all,
  * so a window that is closing is never held longer; a tree whose `taskkill` failed or was left out of the budget is reported, and the child alone is
- * ended by `child.kill()` as the fallback. Written and unit-tested through the seam, **not run on Windows** (`module_tests.md`).</p>
+ * ended by `child.kill()` as the fallback. Written and unit-tested through the seam, **not run on Windows**.</p>
  */
 export function killLiveGroups(ops: ShutdownOps = REAL_SHUTDOWN): readonly string[] {
   return ops.platform() === 'win32' ? taskkillEach([...live().children], ops) : killTreesNow(liveGroups(), ops.tree);
@@ -709,7 +709,7 @@ function hookExit(): void {
  * <p>`stdio: 'ignore'`, as `taskkillNow` has it: nobody reads its output, and a pipe that is not drained can fill and hold `taskkill` on a big tree until the wait runs out.</p>
  *
  * <p>Awaited, since the termination is: it answers when `taskkill` has exited (0, or 128 for a tree that was already gone), failed to start, or
- * has not answered in {@link TASKKILL_WAIT_MS}. Not exercised on this machine (no Windows): see `module_tests.md`.</p>
+ * has not answered in {@link TASKKILL_WAIT_MS}. Not exercised on this machine (no Windows): see the tests module notes.</p>
  */
 export function spawnTaskkill(pid: number, start: typeof spawn = spawn, waitMs: number = TASKKILL_WAIT_MS): Promise<Taskkilled> {
   return new Promise((resolve) => {

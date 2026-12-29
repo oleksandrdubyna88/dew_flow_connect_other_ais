@@ -134,7 +134,7 @@ test('the shipped tick box selects the row, and does not open it', () => {
 });
 
 /* ------------------------------------------------------------------------------------------------
- * A SKIPPED round, run rather than matched (story S3.3 of todo/PLAN_feature_review.md).
+ * A SKIPPED round, run rather than matched.
  *
  * The feature gate records a round nobody could serve as `skipped` with its reason (D1), and that
  * round does not block the release. Drawn as `done` it read as a review that happened; opened, it said
@@ -571,7 +571,7 @@ test('S4-T6b: the Asked text takes the room the open region has left, whatever h
   // with a FIXED height of 40vh less one row is too tall by the note's height: the region clips its last lines and its scrollbar cannot
   // reach them. The region lays its children out as a column and the text box shrinks to what is left.
   // A STYLESHEET question, read with the shared parser (`cssRules.ts`): the DOM shim has no cascade or layout, so there is no program to
-  // run (PROJECT.md's carve-out; todo/PLAN_one_reader_for_a_page_stylesheet.md, its boundary table). That the box scrolls to its last line
+  // run (PROJECT.md's carve-out, its boundary table). That the box scrolls to its last line
   // in a real window is the owner's look with the pre-release VSIX.
   const { html } = runPage();
   const rules = stylesheet(html);
@@ -1016,7 +1016,7 @@ test('the shipped page does not offer a retry when the host says there is nothin
 /* ------------------------------------------------------------------------------------------------
  * The THIRD page, and the reason it is here is a correction rather than a feature.
  *
- * Epic 1 of PLAN_the_review_page_can_be_read wrote, in three docblocks, that a review-page module
+ * Epic 1 of the "review page can be read" plan wrote, in three docblocks, that a review-page module
  * reaching for `node:` or `vscode` "fails the bundle test". It would not have: this file bundled the
  * rounds log and the chat page, and `theBundleLoads.test.mjs` loads the whole extension bundle, where
  * `node:` is available and a page module importing it proves nothing. The review page's purity was
@@ -1060,7 +1060,7 @@ test('the review page bundles without dragging the host into it', () => {
 });
 
 test('the Settings page bundles without the host, and the shipped page switches a tab on a press', async () => {
-  // The Settings page is the catalog page (research/PLAN_one_model_catalog.md; the only one since E5.1 step 5).
+  // The Settings page is the catalog page (the only one since E5.1 step 5).
   const bundle = bundleOf('catalogPage.ts', 'catalogHtml');
 
   assert.doesNotMatch(bundle, /require\("vscode"\)/u, 'the Settings page imports the vscode API, which a webview does not have');
@@ -1090,7 +1090,7 @@ test('the Settings page bundles without the host, and the shipped page switches 
 });
 
 test('the Settings page bundles with its list search ranking embedded whole, and the minified text ranks as the source does', async () => {
-  // The search box over a long model list (research/PLAN_model_search_and_busy_marks.md, Epic 2) embeds `rankChoices` by
+  // The search box over a long model list (Epic 2) embeds `rankChoices` by
   // its SOURCE TEXT, exactly as the rounds log embeds `rowMatches` — the 0.29.10 defect is a renamed helper inside it.
   const bundle = bundleOf('catalogPage.ts', 'catalogHtml');
   const shim = { exports: {} as Record<string, unknown> };
@@ -1115,7 +1115,7 @@ test('the Settings page bundles with its list search ranking embedded whole, and
 });
 
 /* ------------------------------------------------------------------------------------------------
- * The Logs page's Questions tab (todo/PLAN_question_consultant.md, S4 acceptance 5), as it SHIPS: the
+ * The Logs page's Questions tab (S4 acceptance 5), as it SHIPS: the
  * modules bundled and minified together, the table drawn by the bundled renderer from a `--log` answer the
  * bundled parser read, the page's own script run over a stub DOM — a press on the tab, a push into it.
  * --------------------------------------------------------------------------------------------- */
@@ -1252,7 +1252,7 @@ test('the shipped page opens the Questions tab on a press, and a push replaces i
 
 /* ------------------------------------------------------------------------------------------------
  * What a PLAN round reviewed, run rather than matched (E2.S3 of
- * todo/PLAN_the_plan_gate_reads_the_committed_plan_E2.md, contract C3).
+ * the "plan gate reads the committed plan E2" plan, contract C3).
  *
  * The line is built by `reviewedFromHtml`, embedded in the page by its source text — so only the page as it SHIPS can say
  * whether the minifier left the function standing and whether opening a row draws it. A round with no recorded source draws
@@ -1296,7 +1296,7 @@ test('opening a round with no recorded source draws no source element at all', (
 
 /* ------------------------------------------------------------------------------------------------
  * Who WROTE what a round reviewed, run rather than matched (E5.S6 of
- * research/PLAN_a_round_records_who_wrote_the_code_and_how_much_E5.md).
+ * the "a round records who wrote the code and how much E5" plan).
  *
  * The line is built by `writtenWithHtml`, embedded in the page by its source text, and `detail(row)` adds it to the `asked`
  * expression — so a deleted term there leaves every unit test green and the opened row without the line. Only the page as it

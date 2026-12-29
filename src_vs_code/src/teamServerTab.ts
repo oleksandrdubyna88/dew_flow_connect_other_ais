@@ -13,12 +13,12 @@ import { shortNumber } from './usage';
 import { VendorPalette } from './vendorColour';
 
 /**
- * The Team server tab's figures, as markup (todo/PLAN_team_usage_by_person.md, story 1.3) — pure, so every sentence an
+ * The Team server tab's figures, as markup — pure, so every sentence an
  * admin reads is a test rather than something only a real server can show.
  *
  * <p><b>Launches, and the server's rounds beside them.</b> The server's ledger has a line per vendor RUN, so grouping it
  * by person or day yields launches; the tab counts those and says so. Rounds are what the SERVER counted by the round id
- * each client sent (story 5.1 of PLAN_every_round_is_counted.md) and are drawn under the vendor rows by `teamRounds.ts`;
+ * each client sent and are drawn under the vendor rows by `teamRounds.ts`;
  * the cached share and the vendor quota gauges of the approved mockup are that plan's later stories.</p>
  *
  * <p><b>Absent is never zero (D8).</b> What today's server cannot say — a model per row, a price, who is signed in, a

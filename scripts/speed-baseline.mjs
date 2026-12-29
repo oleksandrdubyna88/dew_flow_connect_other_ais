@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-// The speed baseline of epoch 4 (E5 s3; `todo/PLAN_claude_writes_code_faster.md` "Measure first"): ONE table for the epics of an epoch, made with no model call.
+// The speed baseline of epoch 4 (E5 s3, "measure first"): ONE table for the epics of an epoch, made with no model call.
 //
-//   node scripts/speed-baseline.mjs [--epoch epoch-4] [--feature v2] [--out research/RESULTS_v2_speed_baseline.md] [--bin <coai-mcp>] [--gh gh] [--repo owner/name]
+//   node scripts/speed-baseline.mjs [--epoch epoch-4] [--feature v2] [--out artifacts/RESULTS_v2_speed_baseline.md] [--bin <coai-mcp>] [--gh gh] [--repo owner/name]
 //
 // What it reads: `coai-mcp --plan-tree <feature> --json` (the items of the epoch, their events, the gate time, the role jobs and the sizes that are known), the pull requests and the CI runs of
 // the epoch from the `gh` command (queued, started, ended), `coai-mcp --prompts-json` and `--commands-json` (the bytes of every prompt and command, when the binary has them) and
-// `rules.mjs explain --task inspect` (the bytes a session start loads). Each source can be a recorded file instead (`--plan-tree-json`, `--prs-json`, `--runs-json`, `--prompts-json-file`,
-// `--commands-json-file`, `--rules-json`): that is how the test runs it. It starts nothing but those programs, as an argument list with a timeout, and writes ONLY its output file (`--out -`
+// the instruction files a session start loads (`CLAUDE.md` and the files it imports with `@`, read from this checkout). Each source can be a recorded file instead (`--plan-tree-json`, `--prs-json`, `--runs-json`, `--prompts-json-file`,
+// `--commands-json-file`, `--instructions-json`): that is how the test runs it. It starts nothing but those programs, as an argument list with a timeout, and writes ONLY its output file (`--out -`
 // prints the table and writes nothing). Every program goes through the shared launcher of the scripts (`lib/launch-tree.mjs`), whose timeout ends the program's WHOLE process tree.
 //
 // A value that could not be measured is a dash with its reason, never a zero. The table is one point in time: the lead runs this again on main after the last merge of the epoch (the section
 // "After the merge" at the end of the file).
-import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolved } from '../.github/scripts/lib/resolved.mjs';
@@ -21,7 +21,7 @@ import { compareOrdinal } from './lib/ordinal.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..');
 const DEFAULT_BIN = join('src_mcp', 'src', 'bin', 'Debug', 'net10.0', process.platform === 'win32' ? 'coai-mcp.exe' : 'coai-mcp');
-const DEFAULT_OUT = join('research', 'RESULTS_v2_speed_baseline.md');
+const DEFAULT_OUT = join('artifacts', 'RESULTS_v2_speed_baseline.md');
 /** The default branch prefix of an epoch: `feat/<feature>-ep<n>-` for `epoch-<n>` (`feat/v2-ep4-` for the defaults). */
 const prefixOf = (feature, epoch) => {
   const number = /^epoch-(\d+)$/u.exec(epoch)?.[1];
@@ -36,7 +36,7 @@ const KEY_AFTER_PREFIX = /^(e\d+)(?:[-/]|$)/u;
 const TIMEOUT_MS = 120_000;
 const MAX_BUFFER = 64 * 1024 * 1024;
 const FLAGS = new Set([
-  '--epoch', '--feature', '--out', '--bin', '--gh', '--repo', '--branch-prefix', '--plan-tree-json', '--prs-json', '--runs-json', '--prompts-json-file', '--commands-json-file', '--rules-json',
+  '--epoch', '--feature', '--out', '--bin', '--gh', '--repo', '--branch-prefix', '--plan-tree-json', '--prs-json', '--runs-json', '--prompts-json-file', '--commands-json-file', '--instructions-json',
   '--now', '--commit',
 ]);
 
@@ -172,10 +172,28 @@ async function sources(options, io) {
     runsOf: (branch) => runs.get(branch) ?? { reason: `gh run list: the branch '${cell(branch)}' was not read` },
     prompts: given('promptsJsonFile') ? recorded(io.read, options.promptsJsonFile, '--prompts-json') : await ask(bin, ['--prompts-json'], '--prompts-json'),
     commands: given('commandsJsonFile') ? recorded(io.read, options.commandsJsonFile, '--commands-json') : await ask(bin, ['--commands-json'], '--commands-json'),
-    rules: given('rulesJson')
-      ? recorded(io.read, options.rulesJson, 'rules explain')
-      : await ask(process.execPath, [join(io.root, '.agents', 'conventions', 'tools', 'rules.mjs'), 'explain', '--repo', io.root, '--task', 'inspect'], 'rules explain'),
+    instructions: given('instructionsJson') ? recorded(io.read, options.instructionsJson, 'the instruction files') : instructionFiles(io),
   };
+}
+
+/** The files a session start loads: `CLAUDE.md` and every file it imports with an `@path` line, followed once each, with the bytes of each. */
+export function instructionFiles(io) {
+  const seen = new Set();
+  const found = [];
+  const queue = ['CLAUDE.md'];
+  try {
+    while (queue.length > 0) {
+      const path = queue.shift();
+      if (seen.has(path)) continue;
+      seen.add(path);
+      const text = io.read(resolve(io.root, path));
+      found.push({ path, bytes: Buffer.byteLength(text, 'utf8') });
+      queue.push(...[...text.matchAll(/^@(\S+)\s*$/gmu)].map((match) => match[1]));
+    }
+    return { value: { instructions: found } };
+  } catch (caught) {
+    return { reason: `the instruction files: ${firstLine(caught.message)}` };
+  }
 }
 
 // ---------- the numbers ----------
@@ -324,14 +342,11 @@ function sizedRows(source, name, note) {
   return { text: `${rows.length} rows, ${total} bytes${unknown > 0 ? ` (${unknown} with no size)` : ''}; longest: ${longest.map((one) => `${cell(one.id)} ${one.size}`).join(', ') || '—'}`, bytes: total };
 }
 
-function rulesShare(source, note) {
-  if (source.value === undefined) return { rules: note.dash(source.reason), instructions: note.dash(source.reason), required: note.dash(source.reason) };
-  const sum = (list) => (list ?? []).reduce((total, one) => total + (Number.isFinite(one.bytes) ? one.bytes : 0), 0);
-  const instructions = source.value.instructions ?? [];
-  const required = instructions.filter((one) => one.path === 'README.md' || one.path.startsWith('research/'));
-  const own = instructions.filter((one) => !required.includes(one));
-  const rules = source.value.rules ?? [];
-  return { rules: `${rules.length} rules, ${sum(rules)} bytes`, instructions: `${own.length} files, ${sum(own)} bytes`, required: `${required.length} files, ${sum(required)} bytes (named by PROJECT.md, not loaded by the hook)` };
+function instructionShare(source, note) {
+  if (source.value === undefined) return { instructions: note.dash(source.reason) };
+  const list = source.value.instructions ?? [];
+  const bytes = list.reduce((total, one) => total + (Number.isFinite(one.bytes) ? one.bytes : 0), 0);
+  return { instructions: `${list.length} files, ${bytes} bytes` };
 }
 
 // ---------- the table ----------
@@ -357,9 +372,7 @@ export function render(model) {
     '|---|---|',
     `| Prompts sent to other models | ${model.fixed.prompts} |`,
     `| Commands given to the main AI | ${model.fixed.commands} |`,
-    `| Rules a session start loads (\`explain --task inspect\`) | ${model.fixed.rules} |`,
     `| Instruction files a session start loads | ${model.fixed.instructions} |`,
-    `| Required reading of PROJECT.md | ${model.fixed.required} |`,
     '',
     '## What was not measured',
     '',
@@ -369,13 +382,13 @@ export function render(model) {
     '',
     '## After the merge',
     '',
-    'The script runs inside the E5 branch, so this table cannot hold E5 itself or an epic that merges later. The lead of the epoch runs it again on main after the last merge of the epoch and commits the table with the rows of E5 and of every epic that merged after the first run, as one docs commit that names the command.',
+    'The script runs inside the E5 branch, so this table cannot hold E5 itself or an epic that merges later. The lead of the epoch runs it again on main after the last merge of the epoch and posts the table, with the rows of E5 and of every epic that merged after the first run and the command, on the GitHub issue of the measurement.',
     '',
   ];
   return lines.join('\n');
 }
 
-/** The model of the result for the sources `input` (`tree`, `prs`, `runsOf`, `prompts`, `commands`, `rules`), without reading or writing anything. */
+/** The model of the result for the sources `input` (`tree`, `prs`, `runsOf`, `prompts`, `commands`, `instructions`), without reading or writing anything. */
 export function measure(options, input, meta) {
   const note = makeNotes();
   const tree = input.tree.value;
@@ -383,7 +396,7 @@ export function measure(options, input, meta) {
   const rows = epics.map((epic) => epicRow(epic, { prs: input.prs, prefix: options.branchPrefix, runsOf: input.runsOf }, note));
   if (tree === undefined) rows.push({ name: '—', title: '', tasks: note.dash(input.tree.reason), first: '—', merged: '—', total: '—', gates: '—', queued: '—', running: '—', rest: '—', rounds: '—', jobs: '—', tokens: '—' });
   else if (epics.length === 0) note.dash(`the tree holds no epic under ${tree.featureDir}/${options.epoch}`);
-  const share = rulesShare(input.rules, note);
+  const share = instructionShare(input.instructions, note);
   const fixed = { prompts: sizedRows(input.prompts, '--prompts-json', note).text, commands: sizedRows(input.commands, '--commands-json', note).text, ...share };
   return { epoch: options.epoch, feature: options.feature, date: meta.date, commit: meta.commit, rows, fixed, reasons: note.reasons };
 }
@@ -423,7 +436,7 @@ function realIo() {
     const ran = await runProgram(resolve_('git'), ['rev-parse', '--short=8', 'HEAD'], REPO);
     return ran.status === 0 ? ran.stdout.trim() : 'unknown';
   };
-  return { root: REPO, read: (file) => readFileSync(file, 'utf8'), write: writeFileSync, run: runProgram, resolve: resolve_, now: () => new Date().toISOString().slice(0, 10), commit, log: console.log, error: console.error };
+  return { root: REPO, read: (file) => readFileSync(file, 'utf8'), write: (file, text) => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, text); }, run: runProgram, resolve: resolve_, now: () => new Date().toISOString().slice(0, 10), commit, log: console.log, error: console.error };
 }
 
 const isMain = () => {

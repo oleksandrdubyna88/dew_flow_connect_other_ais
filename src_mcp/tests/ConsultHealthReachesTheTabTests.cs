@@ -12,7 +12,7 @@ namespace CoaiMcp.Tests;
 /// OTHER side's window reads — without a re-probe, and the notice a failed turn leaves names its kind.
 /// </summary>
 /// <remarks>
-/// The whole-branch review of PLAN_the_consultant_works_on_every_vendor.md (2026-10-03), findings A1 and D. Before it,
+/// The whole-branch review of the "consultant works on every vendor" plan (2026-10-03), findings A1 and D. Before it,
 /// a failure was written to the caller kind's health file only, and <c>consultants.json</c> — rewritten by a survey
 /// alone — went on telling a plain Windows window that the WSL consultant was healthy until the next server start.
 /// </remarks>

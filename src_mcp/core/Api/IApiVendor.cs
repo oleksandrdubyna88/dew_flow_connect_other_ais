@@ -13,7 +13,7 @@ namespace CoaiMcp.Core.Api;
 /// <see cref="ApiVendors"/>. The three Alibaba families share one transport
 /// (<see cref="DashScopeTransport"/>) by composition, never by a branch inside a class.</para>
 /// <para><b>The measured rows stay data.</b> A module's <see cref="Dialect"/> is a row of
-/// <c>shared/api-dialects.json</c>: what a vendor ANSWERED to the probe (PLAN_feature_review.md §4.10),
+/// <c>shared/api-dialects.json</c>: what a vendor ANSWERED to the probe,
 /// copied into a file the extension mirrors by name and a test on each side is held to. The module owns
 /// the behaviour around the row — its capabilities, its defaults, the spelling of a thinking switch —
 /// which a JSON file cannot hold.</para>

@@ -1,5 +1,5 @@
 #!/bin/bash
-# make-series.sh — prepares ONE series folder on the native Linux host (todo/PLAN_kimi_and_vibe_on_native_linux.md §6, DN11, E1.S1).
+# make-series.sh — prepares ONE series folder on the native Linux host (DN11, E1.S1).
 #
 # The lead makes the BARE folder first (`/bin/mkdir -m 700 -- <folder>`, no -p, so an existing folder fails), copies this file into
 # it with scp and runs it by its path: `/bin/bash -- <folder>/make-series.sh`. It takes no argument and reads no host data into

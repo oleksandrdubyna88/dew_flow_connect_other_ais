@@ -3,7 +3,7 @@ import { type FileRead, type SideFiles, readSide, sideSignature, withBeatsSeen }
 import type { HealthSide } from './consultantSides';
 
 /**
- * The health files of every side, kept fresh — E5.4 of `research/PLAN_the_consultant_works_on_every_vendor.md`.
+ * The health files of every side, kept fresh — E5.4 of the "consultant works on every vendor" plan.
  *
  * <p>The consultation watcher's shape (since removed): THIS side's `consultations/health/*.json` under a file watcher, and EVERY side
  * on a five-second poll — a watcher on a path outside the workspace is not guaranteed to fire, and on a
@@ -32,7 +32,7 @@ export const HEALTH_POLL_MS = 5000;
  * block nobody can see.
  */
 export function consultantTabShowing(settingsVisible: boolean, heldTab: string): boolean {
-  // The Consultant tab is a place, and the Models tab shows each row's ✓ Check (PLAN_one_model_catalog.md E3.3). The held
+  // The Consultant tab is a place, and the Models tab shows each row's ✓ Check (the "one model catalog" plan E3.3). The held
   // tab is always a place since E5.1 step 5: an old id (`consultant`) reaches `consultants/consultant` through placeOf.
   return settingsVisible && HEALTH_SHOWN_ON.includes(heldTab);
 }
@@ -47,7 +47,7 @@ export interface HealthWatchPorts {
   /** Watches `<dir>/consultations/health/*.json`; the function returned stops it. */
   readonly watch: (dir: string, changed: () => void) => () => void;
   readonly every: (ms: number, tick: () => void) => () => void;
-  /** The checks to read beyond the caller kinds' — each catalog row's `model-<id>` (PLAN_one_model_catalog.md E3.3). */
+  /** The checks to read beyond the caller kinds' — each catalog row's `model-<id>` (the "one model catalog" plan E3.3).*/
   readonly moreKinds?: () => readonly string[];
 }
 

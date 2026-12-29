@@ -315,7 +315,7 @@ public sealed class AFeatureIsReviewedEndToEndTests : IAsyncLifetime
 
     /// <summary>
     /// The feature round asks the installed codex its release before it builds, as every review round does
-    /// (research/PLAN_codex_tier_floor.md; the other rounds are <see cref="EveryReviewRoundAsksTheInstalledCodexTests"/>): an
+    /// (the other rounds are <see cref="EveryReviewRoundAsksTheInstalledCodexTests"/>): an
     /// Off row on codex 0.120.0 — which refuses <c>service_tier=default</c> at config load — is sent no tier, and one on
     /// 0.160.0 is sent exactly what it was before.
     /// </summary>
@@ -720,7 +720,7 @@ public sealed class AFeatureIsReviewedEndToEndTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// T9b of <c>research/PLAN_a_reviewer_is_not_sent_more_than_it_can_read.md</c>: every feature reviewer over its row's
+    /// T9b of the "a reviewer is not sent more than it can read" plan: every feature reviewer over its row's
     /// <c>maxPromptKib</c> is the same state as nobody ticked — a skip recorded with the reason, not a refusal and not a launch.
     /// </summary>
     [Fact]

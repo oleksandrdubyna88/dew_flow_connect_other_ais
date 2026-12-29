@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { consultantChoicesIn, consultantListFrom, MAX_CONSULTANTS, rawEntriesOf } from '../consultantList';
 
 /**
- * E2.S1.T1 of todo/PLAN_cons_asks_several_consultants.md: the list reader. One entry of `coai.consultants` is the first
+ * E2.S1.T1 of the "cons asks several consultants" plan: the list reader. One entry of `coai.consultants` is the first
  * consultant of a caller, exactly as before, and its optional `also` holds the further ones (D1). What the server reads
  * is D2: three at most, a name twice is asked once, an `also` of an `also` is ignored, and an `also` that is not a list
  * of objects is a setting the server cannot read at all.

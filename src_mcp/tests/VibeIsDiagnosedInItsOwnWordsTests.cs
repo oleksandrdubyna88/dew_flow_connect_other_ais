@@ -6,8 +6,8 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Vibe's own failure sentences become cures (S2 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>): the not-signed-in wording
-/// M-V7 captured (research/RESULTS_vibe_confinement.md §11, arm a2), the Rust CLI's refusal of the shipped flags (§3), and
+/// Vibe's own failure sentences become cures: the not-signed-in wording
+/// M-V7 captured (arm a2), the Rust CLI's refusal of the shipped flags (§3), and
 /// the install cure per OS from Mistral's own instructions (D16).
 /// </summary>
 public sealed class VibeIsDiagnosedInItsOwnWordsTests
@@ -30,7 +30,7 @@ public sealed class VibeIsDiagnosedInItsOwnWordsTests
         + "(e.g. in ~/.vibe/.env or your shell), or run `vibe --setup` once interactively.";
 
     /// <summary>
-    /// S-V7 (DL2 of <c>research/PLAN_kimi_and_vibe_on_linux.md</c>; L-V1): off Windows the sign-in is the file <c>~/.vibe/.env</c> — which coai LINKS into
+    /// S-V7 (L-V1): off Windows the sign-in is the file <c>~/.vibe/.env</c> — which coai LINKS into
     /// its own homes, never copies — and a sign-in kept in a desktop keyring is invisible to coai's launches (no D-Bus session in their
     /// built environment). The word <c>keyring</c> MUST be in the sentence: it is the case a person with a desktop Linux would be in.
     /// </summary>
@@ -105,7 +105,7 @@ public sealed class VibeIsDiagnosedInItsOwnWordsTests
     }
 
     /// <summary>
-    /// The encoding crash of research/RESULTS_vibe_confinement.md §26, named rather than left as a bare exit 2: Vibe's Python
+    /// The encoding crash of the "vibe confinement" measurement §26, named rather than left as a bare exit 2: Vibe's Python
     /// wrote a pipe in the console's code page and died on a character outside it. coai launches Vibe with UTF-8 mode on, so
     /// meeting this means the launch did not — the sentence says what fixes it. Never read as a review (see VibeRuntime).
     /// </summary>

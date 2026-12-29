@@ -6,7 +6,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// A web row is given strictly the question — no code, no path, no config, no secret, nothing of this
-/// machine (PLAN_question_consultant.md, A2; D10). The sanitiser REFUSES and never redacts: every
+/// machine (A2; D10). The sanitiser REFUSES and never redacts: every
 /// refusal names its class and its cure, and a clean question passes through unchanged (S1 acceptance 3).
 /// </summary>
 /// <remarks>

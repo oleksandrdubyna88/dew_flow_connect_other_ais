@@ -100,7 +100,7 @@ public sealed class ConsultationStore(
 
     /// <summary>
     /// The index of a call that asked several consultants, written BEFORE any member is launched and beside the members' records: the group id and the
-    /// ids of its members' records, in the order the call named them (E1.S4 of <c>todo/PLAN_cons_asks_several_consultants.md</c>, D7 — the index is the
+    /// ids of its members' records, in the order the call named them (E1.S4 of the "cons asks several consultants" plan, D7 — the index is the
     /// deviation the code gate of 2026-12-10 decided; the plan first said "no group file"). The caller holds the repository lock.
     /// </summary>
     public void WriteGroup(string group, IReadOnlyList<string> memberIds)
@@ -202,7 +202,7 @@ public sealed class ConsultationStore(
     /// handed in. The lock used to be taken and released just to check it was free, and the write
     /// came after, from the copy: a follow-up starting in between had its <c>asking</c> overwritten by a
     /// stale close. A sweep once per start made that window rare; a sweep every minute made it worth
-    /// closing (<c>research/PLAN_consult_limits_kinds_and_help.md</c>, the code round).</para>
+    /// closing (the code round).</para>
     /// <para>Expiry is decided the same way (CodeRabbit, the pull request): a lapsed consultation past
     /// retention can be given its verdict at any moment, so its delete, too, is decided on the record as it
     /// is under the lock.</para>

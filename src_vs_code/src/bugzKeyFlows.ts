@@ -6,7 +6,7 @@ import { askPerson } from './personWait';
 
 /**
  * The Bugz key flows that are not the keys page itself — the contributor key, and the keys saved before they were
- * filed per server (research/PLAN_bugz_keys_per_server.md). Only VS Code here; what is said and offered is decided in
+ * filed per server. Only VS Code here; what is said and offered is decided in
  * `bugzKeyChoices.ts`, as values.
  */
 

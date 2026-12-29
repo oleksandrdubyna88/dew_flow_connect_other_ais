@@ -2,7 +2,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The suite's ONE manual clock: a wall clock and a monotonic reading a test moves by hand, and timers that fire only when it does
-/// (<c>todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp_E4.md</c> §5.4; <c>ManualClockTests</c> holds each point).
+/// (<c>ManualClockTests</c> holds each point).
 /// </summary>
 /// <remarks>
 /// <para>Shaped on wsl_care's <c>ManualTimeProvider</c>, with its two flags gone (a hand-moved clock whose monotonic reading or timers

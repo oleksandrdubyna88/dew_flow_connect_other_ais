@@ -1,6 +1,6 @@
 'use strict';
 /**
- * The check behind "a test file started directly refuses" (E5 S4, `todo/PLAN_test_leftovers_E5_S4_brief.md` K1, K5, K6; plan P1).
+ * The check behind "a test file started directly refuses" (E5 S4, the "test leftovers E5 S4 brief" plan K1, K5, K6; plan P1).
  *
  * A runner of this repository (`run-tests.mjs`, `scripts/run-lib-tests.mjs`) makes ONE owned run folder, points TEMP, TMP and TMPDIR at it and sets
  * `COAI_TEST_RUN_FOLDER` to its absolute path. Every test file imports `inRunFolder.cjs` as its FIRST import; that module runs `enforce()` here, which ends the

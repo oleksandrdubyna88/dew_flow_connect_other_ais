@@ -8,7 +8,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The arms of <see cref="AcpClient"/>'s clock that the two deadline tests (S12 in <c>AcpClientUsageTests</c>, C23 in <c>AcpClientTests</c>) do not
-/// reach (<c>todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp_E4.md</c> §8 S2, risk consult §15 points 2 and 5): the caller's
+/// reach (the "suite is deterministic and leaves no temp E4" plan §8 S2, risk consult §15 points 2 and 5): the caller's
 /// cancellation against the deadline's, the timers a finished turn leaves behind, and a deadline of zero. Every one is on a manual clock that
 /// nobody moves past what the test means.
 /// </summary>

@@ -217,7 +217,7 @@ public sealed class ThePairModesTests : IDisposable
     }
 
     // ------------------------------------------------------------------------------------------
-    // `--pairs-decide`: keeps AND comments (story 4.2 of PLAN_a_comment_crosses_the_machine_boundary.md).
+    // `--pairs-decide`: keeps AND comments.
     // ------------------------------------------------------------------------------------------
 
     /// <summary>A decisions file holding one decision with the given words.</summary>

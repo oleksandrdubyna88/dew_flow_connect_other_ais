@@ -1,11 +1,11 @@
 // Probe: what confines a Mistral Vibe launch from coai? PAID: every run that reaches the model is a turn on the person's
-// Mistral subscription. Plan: todo/PLAN_vibe_and_kimi_runtimes.md (S1, §5 cells M-V1…M-V14, M-V3b).
-// Results: research/RESULTS_vibe_confinement.md.
+// Mistral subscription. Plan: the "vibe and kimi runtimes" plan (S1, §5 cells M-V1…M-V14, M-V3b).
+// Results: the "vibe confinement" measurement.
 //
 // The person's ~/.vibe is never written by this script and nothing outside <scratch> is created or deleted: every arm
 // builds its own folders under <scratch>, and an arm that needs a user-level file (hooks.toml, an MCP server, trusted
 // folders) runs on a SHORT copied VIBE_HOME inside <scratch> — never the real one. A deep VIBE_HOME broke on a
-// >260-character path (RESULTS_vibe_and_kimi_first_probe.md §4), so the default <scratch> is an owned folder in the OS
+// >260-character path, so the default <scratch> is an owned folder in the OS
 // temp dir (removed at exit; on Windows a default scratch path past 98 characters is refused with a line asking for a short --scratch).
 //
 //   node scripts/probe-vibe-confinement.mjs [--vibe <exe>] [--scratch <dir>] [--repeats 3] [--cells M-V1,M-V2,...]
@@ -48,7 +48,7 @@
 //   M-V16  an mcp.json canary planted in the cached BUILT-IN plugin package of a primed owned home, the BUILT environment
 //          (D17), the shipped flags; control: primed, nothing planted (RESULTS §25)
 //
-// Linux (E1 of research/PLAN_kimi_and_vibe_on_linux.md, §5): the same cells, with the Linux arms — a folder link is `ln -s`'s symlink,
+// Linux: the same cells, with the Linux arms — a folder link is `ln -s`'s symlink,
 // the minimal environment is MinimalUnix, the canaries run `python3`, Vibe's own Python is uv's `bin/python`. On Linux a Vibe home
 // is signed in only through `<home>/.env` (L-V1: no keyring on WSL), so every short home this probe makes gets the `.env` LINK to
 // the person's Vibe home's `.env` (made by lstat alone — never opened, read or copied), and an arm that would have run on the

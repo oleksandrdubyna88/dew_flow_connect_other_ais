@@ -3,7 +3,7 @@ using CoaiMcp.Core.Notices;
 namespace CoaiMcp.Runners.Kimi;
 
 /// <summary>
-/// The one sentence a spent Kimi plan quota is told in (D3 of <c>todo/PLAN_a_spent_kimi_quota_is_not_a_lost_sign_in.md</c>) — pure, so the shim's cure,
+/// The one sentence a spent Kimi plan quota is told in — pure, so the shim's cure,
 /// the <c>VendorDiagnosis</c> row and the reviewer's reason are one string by one constant, not three copies that drift.
 /// </summary>
 /// <remarks>

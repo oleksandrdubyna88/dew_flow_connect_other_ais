@@ -12,7 +12,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// A Kimi failure is classified from the shim's REPORT — its exit and its structured <c>failure</c> field — never from text (S4.5–S4.8 of
-/// <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>, the risk consultation <c>ba5f661a</c>). The shim prints the whole trace of a turn on stdout, file
+/// the "vibe and kimi runtimes E4" plan, the risk consultation <c>ba5f661a</c>). The shim prints the whole trace of a turn on stdout, file
 /// paths and tool titles included, and a path named <c>quota.cs</c> is not a rate limit. Through the real executor AND the real scheduler.
 /// </summary>
 public sealed class KimiIsClassifiedFromItsReportTests : IDisposable

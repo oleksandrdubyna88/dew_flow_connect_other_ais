@@ -8,7 +8,7 @@ import { envBlock, settingsFrom } from '../settingsShape';
 import { vendorsFrom } from '../vendors';
 
 /**
- * E2.S2 of todo/PLAN_cons_asks_several_consultants.md (D3): `COAI_CONSULTANTS` keeps its shape, a caller's entry gains `also`, and
+ * E2.S2 of the "cons asks several consultants" plan (D3): `COAI_CONSULTANTS` keeps its shape, a caller's entry gains `also`, and
  * `also` crosses only to a binary that lists `consultantsMany`. An older binary skips an unknown member without a word (measured,
  * E1.S1.T5), so a person who chose two models would believe two were asked while one was.
  */

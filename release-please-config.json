@@ -9,7 +9,7 @@
     "paragraphs of prose, one per release — and `changelog-names-the-release.mjs` REFUSES an mcp",
     "release that is not written up in it. `changelog-path` sends every generated file to RELEASES.md",
     "instead, so the two never meet. This is option A of",
-    "todo/PLAN_release_please_meets_a_narrative_changelog.md, and it is the only option that keeps a",
+    "the release-please plan, and it is the only option that keeps a",
     "guard whose whole purpose is to make sure a person wrote something."
   ],
   "$order": [
@@ -22,7 +22,7 @@
     "dispatch. The baseline row follows in its own pull request once the tag exists (the phantom test",
     "refuses a row with no tag). NEVER move the tag afterwards: the tag's commit is what the next",
     "release is counted from, and `release-anchors.mjs` stops the next run if it no longer touches the",
-    "package — see research/PLAN_the_release_guards_contradict.md, 2026-09-26.",
+    "package — the two release guards contradicted each other, 2026-09-26.",
     "",
     "That makes the release pull request a CHECKPOINT rather than a button, which is the right shape:",
     "the alternative is cutting the tag first and having the guard refuse afterwards, which leaves a",

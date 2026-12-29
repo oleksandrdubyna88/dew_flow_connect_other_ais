@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Measures what one coai-mcp costs when nobody uses it, and how long it takes to answer `initialize`
-// (research/RESULTS_idle_cpu_and_slow_start.md, 2026-10-06).
+// (2026-10-06).
 //
 //   node scripts/measure-idle-server.mjs <coai-mcp binary> <data-dir snapshot> [--env <file>] [--settle <s>] [--idle <s>]
 //

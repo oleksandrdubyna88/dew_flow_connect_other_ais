@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { owned } from '../../scripts/owned.mjs';
 
 /**
- * `run-host.mjs` (E5 S4, `todo/PLAN_test_leftovers_E5_S4_brief.md` § 4.6 and § 16 D-c, H0-H2; must-not-copy #14): the editor-host runner owns ONE run folder (`what` `host`, TEMP, TMP,
+ * `run-host.mjs` (E5 S4, the "test leftovers E5 S4 brief" plan § 4.6 and § 16 D-c, H0-H2; must-not-copy #14): the editor-host runner owns ONE run folder (`what` `host`, TEMP, TMP,
  * TMPDIR and the marker moved there) and, INSIDE it, three owned folders of the wrap — the workspace, the data directory and the editor's user-data directory
  * (`host-ws`, `host-data`, `host-profile`), each with its claim. Both texts of the plan stand.
  *

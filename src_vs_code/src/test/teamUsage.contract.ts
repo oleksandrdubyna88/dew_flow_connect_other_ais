@@ -1,5 +1,5 @@
 /**
- * The Team server tab's flow against a REAL Team server (todo/PLAN_team_usage_by_person.md, story 1.5).
+ * The Team server tab's flow against a REAL Team server.
  *
  * <p>The unit suite stubs `fetch`, so it can prove what the cache asks and how the tab renders an answer, never that
  * the server answers the question the client puts. This file puts it through the real client — `fetchCatalog`,

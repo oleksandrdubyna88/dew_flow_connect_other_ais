@@ -1,6 +1,6 @@
 /**
  * The count of writes over ALL the queues of the panel — its own, the roles', the presets', the phrases' — and what a render does with it
- * (`research/PLAN_typing_keeps_the_text.md`, point 4).
+ * (point 4).
  *
  * <p>A render reads the settings, and then reads much else (models, the published version, the sessions) before it paints. A person who typed
  * and left the field in that time would get the OLD text back for a moment. So a render waits until every queue is quiet together, notes the

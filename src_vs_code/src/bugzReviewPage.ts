@@ -28,7 +28,7 @@ import { zoomControlHtml, zoomScript } from './zoomControl';
  * see a missing one. The plan's first draft called this the first multi-select in the codebase and a
  * plan reviewer corrected it.</p>
  *
- * <p><b>Every row is collapsed when the page opens</b> (`PLAN_the_review_page_can_be_read.md`,
+ * <p><b>Every row is collapsed when the page opens</b> (the "review page can be read" plan,
  * story 1.1). Two hundred pairs each showing two skeletons is a page nobody scrolls; what a person
  * needs to see at once is the LIST, and the code when they ask for it. Which rows are open is held
  * by the panel and handed back in {@link ReviewView.expanded}, because a redraw replaces the whole
@@ -86,7 +86,7 @@ export interface ReviewView {
    * where they were typed.</p>
    */
   readonly comments?: ReadonlyMap<number, string>;
-  /** What the host had running when this page was drawn: the busy mark's painted half (research/PLAN_busy_marks_on_every_webview.md). */
+  /** What the host had running when this page was drawn: the busy mark's painted half.*/
   readonly busy?: BusySnapshot;
   readonly uiScale?: number;
   readonly textTone?: number;
@@ -380,7 +380,7 @@ ${rows}
  */
 /**
  * The posts this page numbers: a decision (a server write and a re-read through coai-mcp, 0.7-0.9 s measured) and the
- * presses that open something for the person (research/PLAN_busy_marks_on_every_webview.md, E2). Not `comment`, which is
+ * presses that open something for the person (E2). Not `comment`, which is
  * saved as it is typed — typing is not the panel working — and not `fetchReal`, an automatic queue of up to four reads
  * that each show their own pending state on their row.
  */

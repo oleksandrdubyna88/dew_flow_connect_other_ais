@@ -6,7 +6,7 @@ import { anyHeld, paintEach, SurfaceSlot, type SurfaceView } from '../surfaceSlo
 
 /**
  * What belongs to ONE webview the panel paints: the held view, what was painted into it, and whether
- * somebody is typing in it (`surfaceSlot.ts`, `research/PLAN_settings_page.md` F2, F3, F8).
+ * somebody is typing in it (`surfaceSlot.ts`, the "settings page" plan F2, F3, F8).
  */
 
 interface FakeView extends SurfaceView {

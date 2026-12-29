@@ -6,7 +6,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// An assertion that says "never under TEMP" compares against the MACHINE's temp folder, <see cref="RunTemp.Real"/> — never against
-/// <c>Path.GetTempPath()</c>, which is the run's own folder (<c>todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp.md</c>, D2/J2, scenario S5b).
+/// <c>Path.GetTempPath()</c>, which is the run's own folder (D2/J2, scenario S5b).
 /// </summary>
 /// <remarks>
 /// <para>Under the per-run temp folder, <c>Path.GetTempPath()</c> is a folder deep inside the machine's. A guard that compares a

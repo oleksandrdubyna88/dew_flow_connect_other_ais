@@ -1,7 +1,7 @@
 import { TYPING_QUIET_MS, TYPING_REPORT_MS } from './typingHold';
 
 /**
- * What the page does so that a repaint never replaces text a person is typing (`research/PLAN_typing_keeps_the_text.md`), written into
+ * What the page does so that a repaint never replaces text a person is typing, written into
  * the shared page script (`pageDocument`, `panelView.ts`) — the Settings page and the sidebar run the same one.
  *
  * <p>Three jobs, in four pieces each held to the fifty lines a function may take:</p>

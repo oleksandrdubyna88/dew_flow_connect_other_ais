@@ -2,7 +2,7 @@ import { CatalogLayer, LayerWrite, migrateLayer, MigrationOptions, MigrationOutc
 
 /**
  * One layer's run of the move into the catalog — read, plan, write in order — without `vscode`, so the host's half of
- * PLAN_one_model_catalog.md E1.3 is a value a test can drive (research/PLAN_catalog_migration_waits_for_its_settings.md).
+ * the "one model catalog" plan E1.3 is a value a test can drive.
  * `catalogMigrationHost.ts` supplies the layers and the reports; nothing here decides what a person is told.
  */
 

@@ -88,7 +88,7 @@ const SANCTIONED: Readonly<Record<string, { readonly count: number; readonly why
   'skipShellHost.ts global write': { count: 1, why: 'terminal.integrated.commandsToSkipShell — a VS Code setting of the person, appended to after a press of Add (E3.S3), never a per-side setting' },
   'textToneHost.ts global write': { count: 1, why: 'coai.textTone — about the reader, not the work' },
   'uiScaleHost.ts global write': { count: 1, why: 'coai.uiScale — about the reader, not the work' },
-  // The catalog migration moves EACH layer on its own (PLAN_one_model_catalog.md E1.3): the user layer is read raw
+  // The catalog migration moves EACH layer on its own (the "one model catalog" plan E1.3): the user layer is read raw
   // and written Global on purpose — a workspace value is not the person's to have migrated, and the merged reader
   // would hand it one — and a side's overlay reads the user layer's rows its keys fall back to (`sharedVendors`).
   // (The chat's three shared-layer readers left with E1.1: the chat reads its model keys through `userLayer`.)
@@ -97,7 +97,7 @@ const SANCTIONED: Readonly<Record<string, { readonly count: number; readonly why
   // round, finding 6) — still the user layer, built from the configuration it is handed.
   'modelKeys.ts forwarding reader': { count: 1, why: 'userChatPresets — the chat presets as the move, Chat and a choice read them: the user layer, the shipped ones included (E4.6a, R7)' },
   'catalogMigrationHost.ts global write': { count: 1, why: 'the migration writes the user layer it read, and no other' },
-  // The one-time reset of When the rounds run out to Auto (E2.S2, research/PLAN_auto_never_asks_a_person_E2_S2_spec.md D15): like the catalog
+  // The one-time reset of When the rounds run out to Auto (E2.S2, the "auto never asks a person E2 S2 spec" plan D15): like the catalog
   // migration it reads the person's OWN layer raw — `inspect().globalValue`, never a workspace's — and writes only the Global target,
   // because a workspace value is not the person's to have reset (the owner's decision on Q1). The host half reads the three layers
   // once more, to say which value stays in force in this window — the same three reads `readerFor` makes.

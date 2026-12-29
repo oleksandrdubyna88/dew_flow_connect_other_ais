@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// S7 of <c>todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp.md</c> (D4, E3): a real code round removes the two folders it always makes empty — the
+/// S7 of the "suite is deterministic and leaves no temp" plan (D4, E3): a real code round removes the two folders it always makes empty — the
 /// repair launch's <c>coai-repair-</c> and, in the <c>none</c> workspace mode, the review launch's <c>coai-noworkspace-</c> — when it ends. NON-recursive,
 /// only when EMPTY; a folder that is not empty, that cannot be removed or that a surviving descendant still has as its working folder is said once
 /// and left to the six-hour sweep, and the round's outcome is the same in every arm.

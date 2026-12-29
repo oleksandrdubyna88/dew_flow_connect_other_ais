@@ -3,14 +3,14 @@ namespace CoaiMcp.Runners.Consultation;
 /// <summary>
 /// Where a consultant CLI's coai-owned conversation homes live: one folder per runtime under the person's local
 /// application data, one sub-folder per conversation, named by its consultation id (D17, D19 and D20 of
-/// <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>).
+/// the "vibe and kimi runtimes" plan).
 /// </summary>
 /// <remarks>
 /// <para>One list, read by both sides of the folder's life: the adapter names its folder
 /// (<see cref="IConsultantRuntime.HomesFolder"/>), and the home sweep walks every folder here — Kimi's included before
 /// any Kimi adapter exists, so a home left by a later build is never outside the sweep.</para>
-/// <para>Short names on purpose: a deep Vibe home broke on a path over 260 characters
-/// (research/RESULTS_vibe_and_kimi_first_probe.md §4).</para>
+/// <para>Short names on purpose: a deep Vibe home broke on a path over 260 characters.
+/// </para>
 /// </remarks>
 public static class ConsultantHomes
 {

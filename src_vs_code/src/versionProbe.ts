@@ -148,7 +148,7 @@ export function capture(
    * the door that does it — a version probe does not care where the data lives.</p>
    */
   env?: Readonly<Record<string, string>>,
-  /** What the child reads on stdin — a model check's row (`--check-model`, PLAN_one_model_catalog.md E3.3); empty for every probe. */
+  /** What the child reads on stdin — a model check's row (`--check-model`, the "one model catalog" plan E3.3); empty for every probe.*/
   input = '',
   /** The working folder, a byte cap on stdout and the tree kill — and, when it is given, the stderr tail in the answer (E2.S2). */
   options?: CaptureOptions,

@@ -74,7 +74,7 @@ public static class UsageWindow
         return (string.IsNullOrWhiteSpace(name) ? "today" : name).ToLowerInvariant() switch
         {
             "today" => new UsageRange(new DateTimeOffset(nowUtc.UtcDateTime.Date, TimeSpan.Zero), end),
-            // Trailing, as `week` is (story 5.1 of research/PLAN_every_round_is_counted.md): a vendor's own five-hour window
+            // Trailing, as `week` is: a vendor's own five-hour window
             // does not start at midnight, and the local counter's 5 h / 24 h are trailing too, so the two halves agree.
             "5h" => new UsageRange(end.AddHours(-5), end),
             "24h" => new UsageRange(end.AddHours(-24), end),
@@ -129,7 +129,7 @@ public sealed record VendorTotal(
     int UnpricedRuns,
     /// <summary>The same runs, by the model that ran them.</summary>
     /// <remarks>
-    /// <para>Story 2.2 of <c>PLAN_team_usage_by_person.md</c> (D4): the client prices each MODEL at its
+    /// <para>Story 2.2 of the "team usage by person" plan (D4): the client prices each MODEL at its
     /// public list price, because a vendor's current model is not what ran, and a vendor total cannot
     /// be priced at all. Trailing and defaulted like <see cref="UsageDto.Kinds"/>, for the same reason —
     /// a client older than the field deserialises the answer unchanged — and computed for BOTH scopes by
@@ -272,7 +272,7 @@ public static class UsageTotals
             sum.CostIsFloor,
             sum.UnpricedRuns,
             ByModel(lines),
-            // Story 5.1 of research/PLAN_every_round_is_counted.md — the same lines, counted as rounds and requests.
+            // Story 5.1 of the "every round is counted" plan — the same lines, counted as rounds and requests.
             rounds.Rounds,
             rounds.RunsWithoutRound,
             rounds.Retries,

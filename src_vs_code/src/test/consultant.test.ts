@@ -107,7 +107,7 @@ test('nothing configured is the shipped map, and the shipped map is four differe
 
 test('the shipped pairs are legacy references — byte-for-byte the pairs the server ships', () => {
   // A runtime on a shipped pair would make it a definition the C# has nothing to agree with, and the
-  // VALUES belong to the sibling plan (`PLAN_consultant_defaults_from_phase_0.md`), which this shape
+  // VALUES belong to the sibling plan, which this shape
   // change leaves alone.
   for (const { id } of CALLER_KINDS) {
     const pair = DEFAULT_CONSULT.stored[id]![0]!;
@@ -245,7 +245,7 @@ test('a cap the server could not hold is not a cap', () => {
 });
 
 // ---------------------------------------------------------------------------------------------
-// A legacy entry resolves into a definition when it is READ (PLAN_the_consultant_has_its_own_vendors, A1)
+// A legacy entry resolves into a definition when it is READ (A1)
 
 /** A `coai.vendors` row as `settings.json` holds it — `vendorsFrom` fills in the rest. */
 const LUNA_ROW = { id: 'codex', runtime: 'codex', model: 'gpt-5.6-luna' };
@@ -444,7 +444,7 @@ test('sameCallers notices a change in EVERY field a choice has — the field lis
 // with the same id — that row's runtime, endpoint and CLI path — with the entry's model, exactly as
 // it did for the legacy pair; a definition whose id had no row was refused "not configured". So the
 // wire now carries what the panel resolved, and `consultantSkewNote` says what an older server does
-// with it. The replies are recorded verbatim in `research/module_server.md` under B4.
+// with it. The replies are recorded verbatim in the server module notes under B4.
 
 /** What `COAI_CONSULTANTS` carries, parsed — one map, as the server reads it. */
 function wire(stored: Record<string, unknown>): Record<string, unknown> {
@@ -468,7 +468,7 @@ test('COAI_CONSULTANTS carries the RESOLVED definition — all five fields — n
 });
 
 test('a stored definition crosses as itself — its own endpoint and CLI path, nothing borrowed from a row', () => {
-  // A path spelled for THIS host's OS: one of the other OS is the other side's and is skipped (research/PLAN_paths_per_side.md E1.2).
+  // A path spelled for THIS host's OS: one of the other OS is the other side's and is skipped (the "paths per side" plan E1.2).
   const own = hostFamily() === 'windows' ? 'C:\\opt\\claude\\claude.exe' : '/opt/claude/bin/claude';
   const map = wire({
     consultants: { codex: { vendor: 'claude', runtime: 'claude', model: 'opus', baseUrl: '', executablePath: own } },
@@ -612,7 +612,7 @@ test('the note is silent when nothing on the wire is a definition — a legacy e
 });
 
 // ---------------------------------------------------------------------------------------------
-// The consultant-runtime gate (E5.7 of todo/PLAN_vibe_and_kimi_runtimes_E5.md): a NOTE, never a withheld entry
+// The consultant-runtime gate: a NOTE, never a withheld entry
 
 /** A Claude Code caller pointed at a Kimi consultant of its own — a definition, so it crosses as itself. */
 const ON_KIMI = { consultants: { claude: { vendor: 'my-kimi', runtime: 'kimi', model: 'kimi-code/k3-256k' } }, vendors: [] };
@@ -661,8 +661,8 @@ test('the offered runtimes are the ones the server can actually resolve', () => 
   // The extension's copy of `ConsultantResolution.Consulting`. It decides what a picker OFFERS,
   // which has to be drawable before the server is installed — so it is a mirror, and this is the
   // list the agreement test holds against the C#.
-  // `api` since PLAN_one_model_catalog.md D9 (E2.3) — the server reads the same shared file; `vibe` since S3 of
-  // PLAN_vibe_and_kimi_runtimes.md, when coai-mcp gained the Vibe consultant; `kimi` since S5 (E5.4 seeds it, E5.7 offers it).
+  // `api` since the "one model catalog" plan D9 (E2.3) — the server reads the same shared file; `vibe` since S3 of
+  // the "vibe and kimi runtimes" plan, when coai-mcp gained the Vibe consultant; `kimi` since S5 (E5.4 seeds it, E5.7 offers it).
   assert.deepEqual([...CONSULTING_RUNTIMES], ['codex', 'claude', 'antigravity', 'local', 'api', 'vibe', 'kimi']);
 });
 

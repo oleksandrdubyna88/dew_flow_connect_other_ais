@@ -58,7 +58,7 @@ internal sealed class RosterBuilder(
     /// lane of its own, bounded only by its engine, so there is no slot to hold; and at the head the
     /// local rows meet the engine's FIFO queue together, with no hosted launch between
     /// <c>local/1</c> and <c>local/2</c> (plan round, gemini). See
-    /// <c>research/PLAN_the_local_reviewers_have_their_own_lane.md</c>.</para>
+    /// the "local reviewers have their own lane" plan.</para>
     ///
     /// <para>Stable in both directions: the local rows and the hosted rows each keep the shuffle's
     /// relative order, so the fairness it buys is untouched and a replayed seed still replays.</para>
@@ -173,7 +173,7 @@ internal sealed class RosterBuilder(
         Stage stage,
         bool readsCheckout,
         // What this round's codex executables said about the standard tier (CodexTiersAsync), asked by the stage before
-        // it builds. REQUIRED, for the reason `stage` is (the code round of PLAN_codex_tier_floor.md): an optional one
+        // it builds. REQUIRED, for the reason `stage` is (the code round of the "codex tier floor" plan): an optional one
         // defaulted a future stage into "nobody asked", which on codex 0.110–0.130 fails every launch at config load,
         // with no compile error. A caller that has not asked says so — `CodexTiers.None` — in so many words.
         CodexTiers codexTiers,
@@ -190,8 +190,8 @@ internal sealed class RosterBuilder(
         // Only what can actually run: a vendor whose CLI is missing or whose key is absent is
         // reported by `providers` and left out of the deal rather than dealt work it cannot do.
         //
-        // And only what serves THIS stage. Measured over fourteen judged runs
-        // (research/RESULTS_vendor_overlap_2026-09-06.md): a local model was 19 % useful on a plan
+        // And only what serves THIS stage. Measured over fourteen judged runs:
+        // a local model was 19 % useful on a plan
         // and 3 % on code while writing more findings than both hosted vendors together, so "on for
         // the plan, off for the code" is a setting somebody actually wants.
         var eligible = _settings.Providers.Where(p => p.Serves(stage)).Where(_canRun).ToList();
@@ -349,7 +349,7 @@ internal sealed class RosterBuilder(
     /// <summary>
     /// The text a reviewer's FIRST launch is handed, composed once for everybody who needs it: <see cref="ReviewerFor"/> sends it
     /// and the prompt cap (<see cref="WhyOverTheCap"/>) counts it — two sizes that must agree are one value (D3 of
-    /// <c>research/PLAN_a_reviewer_is_not_sent_more_than_it_can_read.md</c>).
+    /// the "a reviewer is not sent more than it can read" plan).
     /// </summary>
     /// <remarks>
     /// The row's instruction is read ONCE here, for the body AND for the redaction list: two calls that must agree are one value.
@@ -459,7 +459,7 @@ internal sealed class RosterBuilder(
         RoundTree.Made made => new LaunchPlace.At(made.Snapshot.Root, made.Snapshot),
         RoundTree.Refused refused => new LaunchPlace.Refused(refused.Reason),
         _ => new LaunchPlace.Refused(
-            "no sanitised snapshot of the tree was made for this round, and this runtime is never started in the checkout itself (D6 of todo/PLAN_vibe_and_kimi_runtimes.md)"),
+            "no sanitised snapshot of the tree was made for this round, and this runtime is never started in the checkout itself (D6)"),
     };
 
     /// <summary>A CLI row seen through no module: the generic defaults, which nothing below reads for it.</summary>
@@ -488,10 +488,10 @@ internal sealed class RosterBuilder(
             Timeout = TimeoutFor(provider, runtime, _settings.ReviewerTimeout),
             // Only RemoteRuntime reads it: the row's prompt as the field a Team server's operator can refuse (E2.5).
             SystemPrompt = FieldPromptFor(provider, runtime),
-            // Every runtime with a tier reads it — codex and claude here; the others ignore it (research/PLAN_fast_mode.md).
+            // Every runtime with a tier reads it — codex and claude here; the others ignore it.
             Fast = provider.Fast,
             // Only CodexRuntime reads it: whether this row's installed codex can be told the standard tier, as the stage
-            // asked it before building (research/PLAN_codex_tier_floor.md) — Unprobed for every row nobody asked about.
+            // asked it before building — Unprobed for every row nobody asked about.
             CodexTier = tiers.For(provider, runtime),
             // Only RemoteRuntime uses it, to find this machine's token for its Team server.
             DataDir = _settings.DataDir,
@@ -615,7 +615,7 @@ internal sealed class RosterBuilder(
         runtime.CarriesTheRowsPrompt ? string.Empty : provider.SystemPrompt;
 
     /// <summary>
-    /// What a CLI row's launch is told about effort (PLAN_one_model_catalog.md E2.2): claude and a Team server row their
+    /// What a CLI row's launch is told about effort (the "one model catalog" plan E2.2): claude and a Team server row their
     /// row's level and nothing else — the local engines' setting is not theirs; a local row its own, else the panel's
     /// local setting; every other runtime NOTHING, so the first new runtime that reads an effort is never handed a
     /// llama.cpp level (epic 2's code round). A codex row's effort is kept and not sent while codex is unmeasured. An
@@ -624,7 +624,7 @@ internal sealed class RosterBuilder(
     /// <remarks>
     /// Takes the PANEL, never a loose default string: two of the three launch composers once passed <c>string.Empty</c>
     /// here, so a thinking local model consulted or checked was told no effort and thought to its ceiling (2026-10-13 —
-    /// research/PLAN_local_effort_reaches_every_local_launch.md). With the panel as the argument there is no empty default to
+    /// the "local effort reaches every local launch" plan). With the panel as the argument there is no empty default to
     /// pass.
     /// </remarks>
     internal static string EffortFor(ProviderSettings provider, PanelSettings panel) => RuntimeResolution.NameOf(provider.Identity()) switch
@@ -646,7 +646,7 @@ internal sealed class RosterBuilder(
         settings with { ReasoningEffort = EffortFor(provider, panel), MaxTokens = panel.LocalMaxTokens };
 
     /// <summary>
-    /// A row's own timeout, else the round's (PLAN_one_model_catalog.md E2.2) — where its runtime takes one
+    /// A row's own timeout, else the round's (the "one model catalog" plan E2.2) — where its runtime takes one
     /// (<see cref="IReviewerRuntime.TakesItsOwnTimeout"/>). An api row keeps the round's launch timeout: its own limit is
     /// the whole review (<c>reviewMinutes</c>), applied to the conversation.
     /// </summary>

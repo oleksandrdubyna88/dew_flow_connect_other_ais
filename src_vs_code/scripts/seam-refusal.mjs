@@ -1,6 +1,6 @@
 /**
  * The seam's SIXTH leg: a REAL refusal over stdio lands with its secret taken out, asserted on the
- * bytes — story 2.4 of `PLAN_the_server_says_what_it_did.md`, owed since story 1.1.
+ * bytes — story 2.4 of the "server says what it did" plan, owed since story 1.1.
  *
  * <p>`server-notices.jsonl` is written by C# and read by TypeScript, and BOTH halves redact before
  * anything reaches disk. The parity harness (`test:parity`) proves the two REDACTORS agree, by driving

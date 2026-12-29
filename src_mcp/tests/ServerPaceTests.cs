@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The two settings an idle server's cost depends on (<c>todo/PLAN_an_idle_server_is_idle_and_starts_at_once.md</c>):
+/// The two settings an idle server's cost depends on:
 /// read through the settings like every other, defaulted when unset or unusable, and clamped — a zero sweep interval
 /// would be a busy loop (plan round 1, codex).
 /// </summary>

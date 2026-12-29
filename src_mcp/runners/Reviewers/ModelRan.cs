@@ -1,7 +1,7 @@
 namespace CoaiMcp.Runners.Reviewers;
 
 /// <summary>
-/// The model a ledger line names (decision 75 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>): the one that RAN, not the one the row said.
+/// The model a ledger line names: the one that RAN, not the one the row said.
 /// </summary>
 /// <remarks>
 /// An adapter that resolves a default for a row that names none (Kimi's <c>kimi-code/k3-256k</c>, Vibe's <c>mistral-medium-3.5</c>) puts it on the launch it

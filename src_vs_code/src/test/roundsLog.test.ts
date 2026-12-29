@@ -572,7 +572,7 @@ test('the page embeds the asked-by builder by assignment, so the tested function
   assert.ok(script.includes('var askedByHtml = ' + askedByHtml.toString()), 'bound by assignment, as compareRows is');
 });
 
-// ---------- what a plan round reviewed (E2.S3 of todo/PLAN_the_plan_gate_reads_the_committed_plan_E2.md, contract C3) ----------
+// ---------- what a plan round reviewed (contract C3) ----------
 
 const PLAN_SOURCE = {
   origin: 'commit', commit: 'a'.repeat(40), path: 'todo/PLAN_x.md', blob: 'b'.repeat(40), bytes: 98304, textId: '0123456789abcdef',
@@ -617,7 +617,7 @@ test('a hostile path cannot put markup on the page', () => {
 // That the page EMBEDS the builder and DRAWS the line is asserted where the page runs — `bundledPage.test.ts`, "opening a plan
 // round shows what it reviewed" — over the bundled, minified page, not by matching its source text here.
 
-// ---------- who wrote what a round reviewed (E5.S6 of research/PLAN_a_round_records_who_wrote_the_code_and_how_much_E5.md) ----------
+// ---------- who wrote what a round reviewed ----------
 
 const AUTHORS_ROW = {
   window: 'round', stage: 'CodeReview', number: 1, who: 'main', agent: { id: 'main' }, agentType: '', requested: 'opus',

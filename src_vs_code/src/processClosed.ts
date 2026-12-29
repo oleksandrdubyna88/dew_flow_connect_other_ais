@@ -24,7 +24,7 @@ export const ROOT_GONE_WAIT_MS = 1000;
  * `taskkill /pid N /t /f` found no process N (exit code 128): the root had exited already. That is NOT proof that its tree is gone — `taskkill` walks the tree from
  * the root, and a descendant of a root that has gone is out of its reach. What can be seen from here is the root's output pipes: when they close within
  * {@link ROOT_GONE_WAIT_MS} nothing that holds them is left (a descendant that redirected its output is still invisible — the limit of this platform, stated in
- * `module_extension.md`); when they stay open a descendant holds them, and the answer says so instead of claiming a tree that was not looked at.
+ * the extension module notes); when they stay open a descendant holds them, and the answer says so instead of claiming a tree that was not looked at.
  */
 export async function rootGone(child: Closing, closed: { readonly done: boolean }): Promise<Termination> {
   return await closedWithin(child, closed, ROOT_GONE_WAIT_MS)

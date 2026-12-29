@@ -16,8 +16,8 @@ import { DEFAULT_VENDORS } from '../vendors';
  *
  * <p><b>The rounds section shows what is RUNNING.</b> It was a top-six, then a 72-hour window of
  * finished rounds with disclosures — and the disclosures are where the flicker lived. Ruled on
- * 2026-09-05: the sidebar answers "what is happening now", the history is a log with a table
- * (`PLAN_rounds_log_view.md`). What this file keeps from the window era is the one rule that still
+ * 2026-09-05: the sidebar answers "what is happening now", the history is a log with a table.
+ * What this file keeps from the window era is the one rule that still
  * holds — a round in flight is shown whatever its age — and the scroll container.</p>
  *
  * <p><b>A vendor's spending row can be forgotten.</b> `gemini` sits in the ledger with two failed

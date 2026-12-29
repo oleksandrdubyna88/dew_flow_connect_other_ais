@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The <c>COAI_CONSASK_*</c> keys (PLAN_question_consultant.md, §4) read into their own record, and D14 (c): a disk
+/// The <c>COAI_CONSASK_*</c> keys read into their own record, and D14 (c): a disk
 /// root that is a drive, the profile, a system directory, inside the data directory, relative or missing is refused.
 /// </summary>
 public sealed class QuestionConsultSettingsTests : IDisposable

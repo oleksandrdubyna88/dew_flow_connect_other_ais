@@ -281,7 +281,7 @@ test('a child is killed by pid only while it is still running', async () => {
 });
 
 // ------------------------------------------------------------------------------------------------- the credential-safe manifest (S-N2)
-// DN5 item 2 of todo/PLAN_kimi_and_vibe_on_native_linux.md (gate finding 0): the confinement probe records the person's home around every launch,
+// DN5 item 2 of the "kimi and vibe on native linux" plan (gate finding 0): the confinement probe records the person's home around every launch,
 // and hashing a file READS its bytes — for credentials/*.json that is a refresh token. The folder is recorded by lstat only; the hash function is
 // injected so the test can prove it is never called for a path under it. Nothing here runs Kimi; the "secret" is a made-up word in a temp file.
 

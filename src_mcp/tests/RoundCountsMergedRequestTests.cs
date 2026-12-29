@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The request <c>--round-counts-merged</c> reads off its arguments (E6.S1 of <c>todo/PLAN_the_round_counter_tail_E6.md</c>), without a
+/// The request <c>--round-counts-merged</c> reads off its arguments, without a
 /// process: the cap on snapshot paths is a cap on what is READ from a possibly slow share, and it is enforced on what was GIVEN.
 /// </summary>
 public sealed class RoundCountsMergedRequestTests

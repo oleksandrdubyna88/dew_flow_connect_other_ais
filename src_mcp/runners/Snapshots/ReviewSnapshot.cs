@@ -14,7 +14,7 @@ namespace CoaiMcp.Runners.Snapshots;
 /// a path that was never copied, is answered with nothing rather than with whatever happens to be on the disk under that
 /// name.</para>
 /// <para><b>The root never changes.</b> A resumed Vibe session is bound to the folder it was created in (§22 of
-/// research/RESULTS_vibe_confinement.md), so a conversation refreshes its snapshot IN PLACE through
+/// the "vibe confinement" measurement), so a conversation refreshes its snapshot IN PLACE through
 /// <see cref="RefreshAsync"/>: the manifest and the hold are replaced, the path is not. A stateful class, therefore,
 /// rather than a record — it owns a directory and a reservation for as long as it lives.</para>
 /// <para><b>A refresh and a disposal never run together.</b> Both take the snapshot's turn: a disposal arriving while a

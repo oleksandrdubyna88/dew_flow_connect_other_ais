@@ -17,7 +17,7 @@ import {
 } from '../consultantHealthState';
 
 /**
- * One health block per consultant (E2.S4 of todo/PLAN_cons_asks_several_consultants.md): the block of a caller's first consultant is
+ * One health block per consultant: the block of a caller's first consultant is
  * today's block, under the kind's own key; the block of a further one is about ITS row of the survey (the `consultant` member), ITS
  * check file (`also-<kind>-<name>.check.json`), and a Check press that names it. Each assertion says what it would see if the behaviour
  * were deleted.

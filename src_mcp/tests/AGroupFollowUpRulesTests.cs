@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S4 of <c>todo/PLAN_cons_asks_several_consultants.md</c> as tables: who is in a group, why a member cannot take a follow-up, what a close on the
+/// E1.S4 of the "cons asks several consultants" plan as tables: who is in a group, why a member cannot take a follow-up, what a close on the
 /// consultation's id does for each member, and which definition a RESUMED conversation of a further consultant runs on today.
 /// </summary>
 public sealed class AGroupFollowUpRulesTests

@@ -12,7 +12,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The <c>ask_consultants</c> flow (PLAN_question_consultant.md, S2 acceptance 5): the argument checks, the
+/// The <c>ask_consultants</c> flow (S2 acceptance 5): the argument checks, the
 /// switch, nobody to ask, the per-session quota, and every answer fenced <c>advisory_only</c> and returned
 /// separately — over a scripted launcher, with real git for the checkout.
 /// </summary>
@@ -226,7 +226,7 @@ public sealed class QuestionConsultServiceTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// Epic 5's code round (gating finding) of research/PLAN_every_round_is_counted.md: a QUESTION row refused with a stated
+    /// Epic 5's code round (gating finding) of the "every round is counted" plan: a QUESTION row refused with a stated
     /// reset wrote its ledger line without <c>resetsUtc</c> — only the reviewer path read the reset. The refusal here is
     /// agy's verbatim line, on a claude row: the classification reads the words, and the scripted launcher answers claude.
     /// </summary>

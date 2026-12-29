@@ -11,7 +11,7 @@ namespace CoaiMcp.Tests;
 /// WSL rows are asserted on a Windows machine too.
 /// </summary>
 /// <remarks>
-/// E4.1 of PLAN_the_consultant_works_on_every_vendor.md; requirements 8, 12 and 13: a claude row's limitation follows
+/// E4.1 of the "consultant works on every vendor" plan; requirements 8, 12 and 13: a claude row's limitation follows
 /// what its installed CLI SAID; agy's allow-rule snippet appears on Linux/WSL only, with its warning; a failure is shown
 /// as current only when it is later than the last answer (<see cref="ConsultHealth.Current"/>, the one rule).
 /// </remarks>

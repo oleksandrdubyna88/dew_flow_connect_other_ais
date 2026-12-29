@@ -1,8 +1,6 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import test from 'node:test';
 import {
   ACCOUNTS_CEILING_SECONDS, ACCOUNTS_CONNECT_SECONDS, ACCOUNTS_DIGEST, ACCOUNTS_KILL_SECONDS, ACCOUNTS_LINES_MAX, ACCOUNTS_LINE_BYTES_MAX, ACCOUNTS_MODES,
@@ -12,7 +10,7 @@ import {
 import { SSH_OPTIONS } from '../remoteSsh';
 
 /**
- * The accounts script as a TEXT (E1.S2, spec § A2.3 and § A2.11.2): that it is the spec's block, pinned; that its two operands are a
+ * The accounts script as a TEXT (E1.S2): that it is pinned by its hash; that its two operands are a
  * closed list in TypeScript and again in `sh`; that it keeps its own rules (one function, called last by ONE brace group, no write,
  * no package manager); and that every number written into it is a constant of the module. What it DOES when a shell runs it is
  * `remoteAccountsRuns*.test.ts`'s.
@@ -23,37 +21,6 @@ import { SSH_OPTIONS } from '../remoteSsh';
 
 /** The sha256 of `ACCOUNTS_SCRIPT`, as pinned by the E3.S2 spec (§ R2.3). A later change of the text moves the block, the pin and this literal in one commit. */
 const PINNED = '81019643f52dda5468e15510bc8affffb37e4a36c884479ce9bccb4cc0509912';
-
-const HERE = join(__dirname, '..', '..');
-const SPEC_NAME = 'PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E3_S2_spec.md';
-
-/** The spec, from `todo/` or from `research/` once it is promoted: found in both, or in neither, is a failure. */
-function specText(): string {
-  const places = ['todo', 'research'].map((folder) => join(HERE, '..', folder, SPEC_NAME)).filter((file) => existsSync(file));
-  assert.equal(places.length, 1, `the spec must be in exactly one of todo/ and research/, found in ${places.length}`);
-
-  return readFileSync(places[0] as string, 'utf8');
-}
-
-/** The first `sh` block after the heading that starts `## R2.3`, with its last line end, as the spec's own pin takes it. */
-function specBlock(spec: string): string {
-  const heading = spec.indexOf('\n## R2.3');
-  assert.ok(heading >= 0, 'the spec has no heading that starts "## R2.3"');
-  const open = spec.indexOf('```sh\n', heading);
-  assert.ok(open >= 0, 'no sh block after the heading');
-  const start = open + '```sh\n'.length;
-
-  return spec.slice(start, spec.indexOf('\n```', start) + 1);
-}
-
-function firstDifference(left: string, right: string): string {
-  const a = left.split('\n');
-  const b = right.split('\n');
-  const at = a.findIndex((line, index) => line !== b[index]);
-  const line = at < 0 ? Math.min(a.length, b.length) : at;
-
-  return `line ${line + 1}: spec ${JSON.stringify(a[line] ?? '(none)')} vs constant ${JSON.stringify(b[line] ?? '(none)')}`;
-}
 
 const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex');
 
@@ -67,22 +34,9 @@ test('E3S2-T1: the sha256 of ACCOUNTS_SCRIPT is the pinned value, and the text i
   assert.ok(ACCOUNTS_SCRIPT.endsWith('\n'), 'the text ends with a line end');
 });
 
-test('E3S2-T1: the spec has the same pin on its own line, and its sh block IS the constant', () => {
-  const spec = specText();
-  const pin = /^Pinned sha256: (.*)$/mu.exec(spec);
-  assert.ok(pin !== null, 'the spec has no line "Pinned sha256:"');
-  const value = /^`([0-9a-f]{64})`/u.exec(pin?.[1] ?? '');
-  assert.ok(value !== null, `the spec's pin line still says ${JSON.stringify((pin?.[1] ?? '').slice(0, 20))}`);
-  assert.equal(value?.[1], PINNED, 'the spec and the test pin different values');
-  const block = specBlock(spec);
-  assert.equal(block === ACCOUNTS_SCRIPT, true, `the spec and the constant differ at ${firstDifference(block, ACCOUNTS_SCRIPT)}`);
-});
-
-test('E3S2-T1 companions: a difference of one byte is named by its line, and a hash of another text differs', () => {
-  assert.match(firstDifference('a\nb c\nd', 'a\nb  c\nd'), /^line 2: /u);
+test('E3S2-T1 companions: a difference of one byte moves the hash', () => {
   assert.notEqual(sha256(`${ACCOUNTS_SCRIPT} `), sha256(ACCOUNTS_SCRIPT));
   assert.notEqual(sha256(ACCOUNTS_SCRIPT.replace('unset IFS', 'unset  IFS')), PINNED, 'one byte more does not move the hash');
-  assert.equal(specBlock('x\n## R2.3 — t\n```sh\nline one\nline two\n```\nmore').endsWith('line two\n'), true);
 });
 
 // ───────────────── A2-T3 (the TypeScript half): the modes ─────────────────

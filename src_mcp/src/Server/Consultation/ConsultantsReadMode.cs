@@ -19,7 +19,7 @@ namespace CoaiMcp.Server;
 /// consultant asked with none read "no model" whatever its definition said. Asked once per distinct launch — runtime,
 /// executable and model — and all at once, each under its own timeout and all under one ceiling, so a hung CLI costs
 /// one bounded wait, not four.</para>
-/// <para><b>The auth source is the TURN's</b> (the whole-branch review of PLAN_the_consultant_works_on_every_vendor.md,
+/// <para><b>The auth source is the TURN's</b> (the whole-branch review of the "consultant works on every vendor" plan,
 /// 2026-10-03, B): a consultation never hands its CLI a vault key — <see cref="ConsultantTurnInputs.Settings"/> sets
 /// none; only the reviewers' roster does — so every consultant is probed with no key, and its row never says
 /// <c>vault key</c> for a key its turn does not read. Wiring keys into consultations is the operator's decision, not

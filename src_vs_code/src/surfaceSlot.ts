@@ -11,7 +11,7 @@ import { isDisposedRejection, ViewHandle } from './viewHandle';
  * whether somebody is typing in it.
  *
  * <p>These were single fields on `PanelProvider` while there was one webview, and two defects lived in
- * them (`research/PLAN_settings_page.md`):</p>
+ * them:</p>
  * <ul>
  *   <li><b>F2</b> — the painted key survived a new view. VS Code re-creates a view it disposed on hide,
  *       and a view resolved again with an unchanged state matched the old key, skipped the html write
@@ -21,7 +21,7 @@ import { isDisposedRejection, ViewHandle } from './viewHandle';
  *       actually holds.</li>
  * </ul>
  *
- * <p>And a third, added with the typing hold (`research/PLAN_typing_keeps_the_text.md`): the hold follows the TYPING and not only the focus, and
+ * <p>And a third, added with the typing hold: the hold follows the TYPING and not only the focus, and
  * before a paint lands under a text control somebody has typed in, the page is asked whether it may (`repaintQuestion.ts`). A
  * repaint replaces every field of the document, so the one thing that can still be lost is what is pressed during the few
  * milliseconds of the swap itself, after two quiet seconds and a page that answered clear — a residual, not a guarantee.</p>

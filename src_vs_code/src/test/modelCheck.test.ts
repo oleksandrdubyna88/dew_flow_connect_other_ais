@@ -13,7 +13,7 @@ import { capture } from '../versionProbe';
 import { DEFAULT_VENDORS, type Vendor } from '../vendors';
 
 /**
- * The Models card's ✓ Check and its world-facing parts (research/PLAN_one_model_catalog.md E3.3, D10): one paid turn of a
+ * The Models card's ✓ Check and its world-facing parts (the "one model catalog" plan E3.3, D10): one paid turn of a
  * catalog row through `coai-mcp --check-model`, the row on stdin, asked first, its state read back from the durable
  * record `model-<id>` — and the CLI, endpoint and Team server lines each card shows.
  */
@@ -104,7 +104,7 @@ test('the card reads the check from its durable record — and says "checking…
   assert.equal(checkFactsOf(undefined, 'codex').said, '', 'no badge while the health is not being read');
 });
 
-// research/PLAN_local_effort_reaches_every_local_launch.md, S1.3 — measured 2026-10-13: two checks of a local row failed
+// the "local effort reaches every local launch" plan, S1.3 — measured 2026-10-13: two checks of a local row failed
 // with a classified reason on record, and the card said only "checked: no answer", because a failed check carries
 // `failureWhat` and no `reason`.
 test('a failed check says WHY on the card — the classified failure when the record has no reason, the reason when it has one', () => {

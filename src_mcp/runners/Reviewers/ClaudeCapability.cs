@@ -33,7 +33,7 @@ public enum RestrictedSupport
 /// the turn is then refused as <c>cli-not-found</c> with the install cure, never as the vendor refusing anything.
 /// </param>
 /// <remarks>
-/// <para><b>Why the argv has to ask.</b> Measured 2026-10-02 (research/RESULTS_claude_consultant_confinement.md,
+/// <para><b>Why the argv has to ask.</b> Measured 2026-10-02 (the "claude consultant confinement" measurement,
 /// harness scripts/probe-claude-consultant-confinement.mjs): claude 2.1.258 on Windows, launched with
 /// <c>--restricted --tools Read,Glob,Grep</c>, was confined to the repository 9 of 9 — fresh and resumed, sign-in
 /// intact — while claude 2.1.197 in WSL refuses any launch that carries the flag
@@ -49,7 +49,7 @@ public enum RestrictedSupport
 /// the fresh one; WSL's <c>claude</c> is a symlink into an npm package, so an mtime-keyed cache would watch the wrong
 /// file; and the question costs 0.26–0.86 s on Windows and 0.35–0.49 s in WSL (measured) against turns of 5–30+ s.</para>
 /// <para><b>In <c>Reviewers</c>, not <c>Consultation</c>,</b> because the claude REVIEWER is next
-/// (todo/PLAN_the_claude_reviewer_is_confined_by_an_allowlist.md) and reads the same fact through
+/// and reads the same fact through
 /// <see cref="ReviewerSettings.ClaudeCli"/>.</para>
 /// </remarks>
 public sealed partial record ClaudeCapability(RestrictedSupport Support, string Reason, bool CouldNotStart = false)

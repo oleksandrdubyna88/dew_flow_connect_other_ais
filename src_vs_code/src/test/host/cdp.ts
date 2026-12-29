@@ -3,7 +3,7 @@ import * as http from 'node:http';
 import type { Duplex } from 'node:stream';
 
 /**
- * A Chrome DevTools protocol connection with nothing but Node's own modules (`research/PLAN_typing_keeps_the_text.md`: the one thing
+ * A Chrome DevTools protocol connection with nothing but Node's own modules (the "typing keeps the text" plan: the one thing
  * the extension-host API cannot do is press a key in a webview, and the editor is Electron, so its remote-debugging port can).
  *
  * <p>No `ws` package and no global `WebSocket`: the extension host's Node may not have one (Node 20 has it behind a flag), and a new

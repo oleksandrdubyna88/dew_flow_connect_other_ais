@@ -60,7 +60,7 @@ test('a path with a space survives being put on a command line', () => {
   assert.equal(vendorUpdate(pinned, 'win32').command, '"C:/Program Files/claude/claude.exe" update');
 });
 
-// ---- Codex updates itself from 0.126.0 (todo/PLAN_codex_updates_itself.md) ----
+// ---- Codex updates itself from 0.126.0 ----
 // This used to say "codex has no self-update, so it is installed again", read off `codex --help`. It
 // was the agy mistake a second time: `codex --help` on codex-cli 0.156.1 lists `update  Update Codex
 // to the latest version`, and on the Team server host `codex update` took 0.153.4 to 0.160.0

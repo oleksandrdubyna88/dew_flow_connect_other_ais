@@ -5,7 +5,7 @@ namespace CoaiMcp.Server;
 
 /// <summary>
 /// <c>--round-counts-merged [--now &lt;utc instant&gt;] [&lt;absolute snapshot path&gt; …]</c>: the round counter over THIS side's rounds database and every
-/// snapshot the other side's coai-mcp wrote, as one population (E6.S1 of <c>todo/PLAN_the_round_counter_tail_E6.md</c>).
+/// snapshot the other side's coai-mcp wrote, as one population.
 /// </summary>
 /// <remarks>
 /// <para><b>Why a mode of its own.</b> For the reason <c>--round-counts</c> is one: a server too old for it must answer <b>64</b> so the extension falls

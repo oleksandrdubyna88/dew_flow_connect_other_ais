@@ -1,5 +1,5 @@
 /**
- * The ledger-fields leg of the seam (E3 of todo/PLAN_the_round_counter_tail_E3.md, S1, S2 and S4).
+ * The ledger-fields leg of the seam (S1, S2 and S4).
  *
  * <p>`coai-mcp` WRITES `usage.jsonl` lines and the extension READS them through `parseUsageLine`; each side has its own suite,
  * and each suite compares its side against its own idea of the names. E3 added keys to that line — `consultation` (S4), the

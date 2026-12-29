@@ -5,8 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// In a class that owns a <see cref="TimeProvider"/>, every budget that decides an outcome reads THAT clock
-/// (<c>todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp_E4.md</c> §5.1, §8 S1 "The structural scan").
+/// In a class that owns a <see cref="TimeProvider"/>, every budget that decides an outcome reads THAT clock.
 /// </summary>
 /// <remarks>
 /// <para>The mistake this guards is per class and invisible: a <c>Stopwatch</c> left beside an injected timer, or a <c>CancelAfter</c> on a

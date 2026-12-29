@@ -1,5 +1,5 @@
 /**
- * The round-counts leg of the seam (E6.S5 of todo/PLAN_the_round_counter_tail_E6.md).
+ * The round-counts leg of the seam.
  *
  * <p>`coai-mcp` WRITES the rounds snapshot beside `coai.db` and ANSWERS `--round-counts` and `--round-counts-merged`; the
  * extension READS those answers through `parseRoundCounts`. Each side has its own suite, and each suite compares its side

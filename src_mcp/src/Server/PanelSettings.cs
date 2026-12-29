@@ -10,21 +10,21 @@ namespace CoaiMcp.Server;
 public sealed record ProviderSettings(string Provider)
 {
     /// <summary>
-    /// The person's own instruction for this row (PLAN_one_model_catalog.md E2.2): delivered inside the prompt body after
+    /// The person's own instruction for this row (the "one model catalog" plan E2.2): delivered inside the prompt body after
     /// the product's reviewer instruction, which it cannot replace, and never logged — only its length and hash. Empty is
     /// none.
     /// </summary>
     public string SystemPrompt { get; init; } = string.Empty;
 
     /// <summary>
-    /// A CLI row's own reviewer timeout in whole minutes, 1 to 1440 (PLAN_one_model_catalog.md E2.2); 0 is unset — the
+    /// A CLI row's own reviewer timeout in whole minutes, 1 to 1440 (the "one model catalog" plan E2.2); 0 is unset — the
     /// round's timeout. An api row keeps its whole-review <c>reviewMinutes</c> instead.
     /// </summary>
     public int TimeoutMinutes { get; init; }
 
     /// <summary>
     /// The most this row's reviewer is sent in its first prompt (<c>maxPromptKib</c>, whole KiB, 1 to 4096); <see cref="Core.Catalog.PromptCap.None"/>
-    /// is no cap, as it has always been (PLAN_a_reviewer_is_not_sent_more_than_it_can_read.md D1). An OPERATOR's number, written
+    /// is no cap, as it has always been (the "a reviewer is not sent more than it can read" plan D1). An OPERATOR's number, written
     /// after the row was seen to lose the end of a long prompt — never a model capability the product guesses (D2: bytes, not
     /// tokens). The range, the KiB-to-bytes unit and the inclusive boundary live in the type.
     /// </summary>
@@ -32,7 +32,7 @@ public sealed record ProviderSettings(string Provider)
     public Core.Catalog.PromptCap PromptCap { get; init; }
 
     /// <summary>
-    /// A CLI row's reasoning effort, lower-cased (PLAN_one_model_catalog.md E2.2) — what it means is the runtime's, per
+    /// A CLI row's reasoning effort, lower-cased (the "one model catalog" plan E2.2) — what it means is the runtime's, per
     /// <c>shared/feature-availability.json</c>: claude's levels are passed as <c>--effort</c>, a codex effort is kept and not
     /// sent while codex is unmeasured, a local row's is sent per call. Empty is none. An api row's effort is <c>Api</c>'s.
     /// </summary>
@@ -132,7 +132,7 @@ public sealed record ProviderSettings(string Provider)
     public Core.Api.ApiRowSettings Api { get; init; } = Core.Api.ApiRowSettings.None;
 
     /// <summary>
-    /// The row's fast mode (research/PLAN_fast_mode.md): Off unless the row says <c>on</c> or <c>cli</c> — the owner's
+    /// The row's fast mode: Off unless the row says <c>on</c> or <c>cli</c> — the owner's
     /// default, a row written before the field existed included.
     /// </summary>
     public Core.Catalog.FastMode Fast { get; init; }
@@ -158,7 +158,7 @@ public sealed record ProviderSettings(string Provider)
     /// Whether this vendor serves the stage being run.
     /// </summary>
     /// <remarks>
-    /// <para>Measured over fourteen judged runs (`research/RESULTS_vendor_overlap_2026-09-06.md`): a
+    /// <para>Measured over fourteen judged runs: a
     /// local model was 19 % useful on a plan and 3 % on code, while writing more findings than the
     /// two hosted vendors together. So the useful setting was never "local on or off" — and until
     /// these flags existed it could not be expressed at all. `Enabled` remains the master switch.</para>
@@ -325,7 +325,7 @@ public sealed record PanelSettings
     /// </summary>
     /// <remarks>
     /// A real server reads it from the environment as <see cref="Runners.Worktrees.WorktreeManager.MachineLocalRoot"/>
-    /// (D4 of research/PLAN_a_failed_round_can_be_retried.md): the data dir is routinely a network share,
+    /// the data dir is routinely a network share,
     /// where a linked worktree is broken for every other machine and a pid — which the tree's owner
     /// marker records — means nothing. <c>COAI_ROUND_WORKTREES</c> overrides it, which is how a
     /// scenario test keeps a spawned server out of the machine's own directory.
@@ -337,14 +337,14 @@ public sealed record PanelSettings
 
     /// <summary>
     /// Where a consultant CLI's coai-owned CONVERSATION homes live — <c>&lt;this&gt;/coai-vibe/&lt;consultation id&gt;</c> (D17 and
-    /// D20 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>): the person's local application data, or
+    /// D20 of the "vibe and kimi runtimes" plan): the person's local application data, or
     /// <c>COAI_CONSULTANT_HOMES</c> when set.
     /// </summary>
     /// <remarks>
     /// Empty unless the environment built these settings, which is every server — so a test or a tool that builds settings
     /// by hand neither makes nor SWEEPS homes in the machine's own folder; a conversation on a runtime that needs one is
     /// then refused by name. A LOCAL path, like <see cref="RoundTreeRoot"/>: a Vibe home must be short and on this machine
-    /// (a deep home broke on a path over 260 characters, research/RESULTS_vibe_and_kimi_first_probe.md §4), never a share.
+    /// (a deep home broke on a path over 260 characters), never a share.
     /// </remarks>
     public string ConsultantHomesRoot { get; init; } = string.Empty;
 
@@ -482,8 +482,8 @@ public sealed record PanelSettings
     /// <para><b>It is the default because it was measured.</b> On one commit across three hosted
     /// models, taking the checkout away made every one of them find MORE useful defects — 4→8,
     /// 6→10, 6→7 — at a half to a third of the input tokens, with no wrong finding from any of
-    /// them, and three real defects surfaced that NO run with a checkout had reached
-    /// (<c>RESULTS_findings_that_are_worth_something.md</c>). <c>worktree</c> remains for a review
+    /// them, and three real defects surfaced that NO run with a checkout had reached.
+    /// <c>worktree</c> remains for a review
     /// that genuinely needs the surrounding code.</para>
     /// </remarks>
     public string CodeWorkspace { get; init; } = "none";
@@ -524,7 +524,7 @@ public sealed record PanelSettings
 
     /// <summary>
     /// The unrecognised settings whose problem has a KIND — the projection <c>--providers</c> prints as
-    /// <c>settingProblems</c> (research/PLAN_paths_per_side.md E5.2), beside <see cref="Unrecognised"/>, which keeps every
+    /// <c>settingProblems</c> (the "paths per side" plan E5.2), beside <see cref="Unrecognised"/>, which keeps every
     /// sentence for an older extension.
     /// </summary>
     public IReadOnlyList<SettingProblem> SettingProblems =>
@@ -560,7 +560,7 @@ public sealed record PanelSettings
     public bool ConsultEnabled { get; init; } = true;
 
     /// <summary>
-    /// Whether a Kimi sign-in folder on network storage (nfs, cifs, sshfs …) may be used — default OFF (DL6 of <c>research/PLAN_kimi_and_vibe_on_linux.md</c>, Q7). The extension's <c>coai.kimiAllowNetworkSignIn</c> writes
+    /// Whether a Kimi sign-in folder on network storage (nfs, cifs, sshfs …) may be used — default OFF (Q7). The extension's <c>coai.kimiAllowNetworkSignIn</c> writes
     /// <c>COAI_KIMI_ALLOW_NETWORK_SIGNIN</c> into the data directory's settings file, which this reads like every other <c>COAI_*</c> setting; a variable in the client's config wins over the file. Read through <see cref="Flag"/>:
     /// an unreadable value stays OFF, which is the safe side of a rotating sign-in.
     /// </summary>
@@ -576,7 +576,7 @@ public sealed record PanelSettings
     /// </remarks>
     public bool ConsultantsUnreadable { get; init; }
 
-    /// <summary>The question consultant's eight keys, in a record of their own (PLAN_question_consultant.md, D12).</summary>
+    /// <summary>The question consultant's eight keys, in a record of their own (D12).</summary>
     public QuestionConsultSettings QuestionConsult { get; init; } = QuestionConsultSettings.Default;
 
     public static string DefaultDataDir => Path.Combine(
@@ -748,11 +748,11 @@ public sealed record PanelSettings
         env("COAI_DATA_DIR")?.Trim() is { Length: > 0 } ? DataRootFor(env) : string.Empty;
 
     /// <summary>
-    /// Why no mode may write: the NAMED data root is confirmed absent (research/PLAN_names_and_a_missing_root.md, story 3) —
+    /// Why no mode may write: the NAMED data root is confirmed absent —
     /// or empty, when it may. Pure over the attribute read.
     /// </summary>
     /// <remarks>
-    /// <para>The extension never creates a named data folder that is not there (research/PLAN_paths_per_side.md, D3) — a
+    /// <para>The extension never creates a named data folder that is not there (D3) — a
     /// folder made in a bare <c>/mnt/z</c> mount point hides the missing drive — and this is the server's half of that
     /// promise. THREE answers, through <see cref="QuestionRoots.PresenceOf(string, Func{string, FileAttributes}, bool)"/>:
     /// only <see cref="RootPresence.Absent"/> refuses. A root the disk would not describe (access denied, busy, an I/O
@@ -1335,7 +1335,7 @@ public sealed record PanelSettings
         // An unknown runtime is KEPT, not turned into codex. It used to be, so that "a name from a newer panel still
         // launches something" — and what it launched was the Codex CLI on the person's own account, for a row set to
         // something else: the shape `api` was once the example of. Kept, it reaches RuntimeResolution, which has no
-        // adapter for it and refuses the row by that name (research/PLAN_one_model_catalog.md, epic 2, story 1).
+        // adapter for it and refuses the row by that name (epic 2, story 1).
         return runtime?.Trim().ToLowerInvariant() ?? string.Empty;
     }
 

@@ -85,7 +85,7 @@ public sealed class PanelServiceHostTests : IDisposable
     }
 
     /// <summary>
-    /// The host's stopping token reaches EVERY service it builds (E3.S2 of todo/PLAN_the_round_counter_tail_E3.md, decision D4) — the first
+    /// The host's stopping token reaches EVERY service it builds (decision D4) — the first
     /// and the one rebuilt when the settings change — so a round's cancellation can be told a host stop from a withdrawal.
     /// </summary>
     [Fact]
@@ -300,7 +300,7 @@ public sealed class PanelServiceHostTests : IDisposable
         CodexModel(host).Should().Be(DefaultCodexModel(), "an empty file is an explicit thing too: defaults, as before");
     }
 
-    // ---------- a settings read that failed (research/PLAN_auto_never_asks_a_person_E1_S1_spec.md, § S1.5.2) ----------
+    // ---------- a settings read that failed ----------
 
     private sealed record Heard(List<Serilog.Events.LogEvent> Events, List<CoaiMcp.Core.Notices.ServerNotice> Notices)
     {

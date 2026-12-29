@@ -1,4 +1,4 @@
-// node --test scripts/lib/*.test.mjs — S-N18 of todo/PLAN_kimi_and_vibe_on_native_linux.md (DN5 item 4, cadence consult e9a9b20e decision 2): N-K2 must
+// node --test scripts/lib/*.test.mjs — S-N18 of the "kimi and vibe on native linux" plan (DN5 item 4, cadence consult e9a9b20e decision 2): N-K2 must
 // see an abrupt shim death AND the very next launch. The pure parts of scripts/probe-kimi-tree-hold.mjs live in lib/kimi-schedule.mjs so they are
 // tested here without a shim, a kimi, or a process: the schedule of killed->normal PAIRS, the signal each killed arm sends, the evidence a
 // SIGKILL row needs (a survivor marker existing at the kill), and each orphan's NEW parent. Makes one folder under this user's temp folder.

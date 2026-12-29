@@ -15,7 +15,7 @@ namespace CoaiMcp.Runners.Files;
 /// story 3.2a's code round when a reviewer counted the seventh open-coded copy.</para>
 /// <para><b>A temp that could not be moved is removed</b>, best effort, before the failure flies on: a
 /// directory of evidence or health files that collected orphaned temporaries on every failed write would
-/// be a growth surface with no owner (epic 2's review of PLAN_the_consultant_works_on_every_vendor.md,
+/// be a growth surface with no owner (epic 2's review of the "consultant works on every vendor" plan,
 /// which moved <c>EvidenceFile</c> and <c>ConsultHealthStore</c> onto this instead of a third and fourth
 /// hand-written copy).</para>
 /// <para><b>The retry covers the refusal Windows really gives</b> — <see cref="UnauthorizedAccessException"/>, not only <see cref="IOException"/>

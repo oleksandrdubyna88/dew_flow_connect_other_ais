@@ -8,8 +8,8 @@ using CoaiMcp.Runners.Reviewers;
 namespace CoaiMcp.Runners.Kimi;
 
 /// <summary>
-/// Kimi Code as a consultant — the stuck consultant's conversation (E5.4 of <c>todo/PLAN_vibe_and_kimi_runtimes_E5.md</c>; S5 of
-/// <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>). Every launch is the reviewer's own shim request, composed from <see cref="KimiRuntime"/> and never
+/// Kimi Code as a consultant — the stuck consultant's conversation (E5.4 of the "vibe and kimi runtimes E5" plan; S5 of
+/// the "vibe and kimi runtimes" plan). Every launch is the reviewer's own shim request, composed from <see cref="KimiRuntime"/> and never
 /// built a second time (decision 1): the executor then asks the one launch control (<see cref="KimiLaunch"/>) through that adapter — the host, the
 /// tools, the model, the built environment, the sign-in, the home's shape, the gate on the sign-in, the version.
 /// </summary>

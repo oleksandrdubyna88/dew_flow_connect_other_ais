@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests.Leftovers;
 
 /// <summary>
-/// What is coai's own about the end of the run and, further down, about the guard's layout (E5 S6, <c>todo/PLAN_test_leftovers_E5_S6_brief.md</c> § 11 and § 14). The template has no run folder, no
+/// What is coai's own about the end of the run and, further down, about the guard's layout (E5 S6). The template has no run folder, no
 /// second helper folder and no baseline, so none of this is in its tests: it is HERE, in a file that is not a copy.
 /// </summary>
 /// <remarks>
@@ -121,32 +121,6 @@ public sealed class LeftoversCoaiLayoutTests : IDisposable
                 b.Kill(entireProcessTree: true);
             }
         }
-    }
-
-    /// <summary>R11. The scan sees every root of this repository's layout, and only them.</summary>
-    [Fact]
-    public void The_scan_sees_the_coai_roots()
-    {
-        string[] seen =
-        [
-            "src_mcp/tests_leftovers/X.cs", "src_mcp/tests_fakecli/X.cs", "src_server/tests/X.cs", "src_bugs/tests/X.cs", "src_bench/CoaiBench.Tests/X.cs", "src_mcp/tests/X.cs",
-        ];
-        string[] unseen = [".agents/conventions/x.sh", ".claude/hooks/x.sh", "src_server/install-cli.sh", "src_mcp/core/X.cs"];
-        var root = _owned.Dir("s6-roots");
-        var violation = PlantedLines.CSharp("x");
-        foreach (var file in seen.Concat(unseen).Append("src_vs_code/scripts/x.mjs"))
-        {
-            var text = (file.EndsWith(".sh", StringComparison.Ordinal) ? PlantedLines.Shell() : file.EndsWith(".mjs", StringComparison.Ordinal) ? PlantedLines.Mjs() : violation) + "\n";
-            var target = Path.Combine(root, file.Replace('/', Path.DirectorySeparatorChar));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.WriteAllText(target, text);
-        }
-
-        var report = LeftoversGuard.Scan(root, RepositoryRoot.Path);
-
-        report.FilesScanned.Should().Be(seen.Length + 1, "six C# roots and the script folder are read; the mount, a hidden adapter folder, the frozen list and product code are not");
-        report.Findings.Select(f => f.File).Should().BeEquivalentTo([.. seen, "src_vs_code/scripts/x.mjs"]);
-        report.Findings.Should().OnlyContain(f => f.Class == "raw-temp");
     }
 
     /// <summary>R18. <c>RunTempFixture</c> ends nothing: ending the run is the sweep fixture's disposal, after the audit.</summary>

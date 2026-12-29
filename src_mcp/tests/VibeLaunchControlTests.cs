@@ -14,7 +14,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The ONE Vibe launch control, through the real executor (D8b, D10, D17, D18 of
-/// <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>): every launch — a review, its repair, a retry — is checked immediately
+/// the "vibe and kimi runtimes" plan): every launch — a review, its repair, a retry — is checked immediately
 /// before it starts, against the host, the built environment, the curated model, the owned home and the installed Vibe's
 /// version; a refusal starts nothing; a turn on a home is held until the launch has been read.
 /// </summary>
@@ -191,7 +191,7 @@ public sealed class VibeLaunchControlTests : IDisposable
         failure.Cure.Contains(installCure, StringComparison.Ordinal).Should().Be(kind == "cli-not-found", "only a CLI that is not there is told to install it");
     }
 
-    /// <summary>S-V17 (DL1 of <c>research/PLAN_kimi_and_vibe_on_linux.md</c>): D18 lifts for WSL2 only — a native Linux host stays refused, with a sentence that says so.</summary>
+    /// <summary>S-V17: D18 lifts for WSL2 only — a native Linux host stays refused, with a sentence that says so.</summary>
     [Fact]
     public async Task ANativeLinuxHost_IsRefused_BeforeAnythingStarts_WithTheWsl2OnlySentence()
     {

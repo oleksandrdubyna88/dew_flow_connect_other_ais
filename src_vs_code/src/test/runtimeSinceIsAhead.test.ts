@@ -51,7 +51,7 @@ function sectionOf(version: string, changelog: string): string {
 /**
  * What a table's SINCE claims, as the guard reads it: what the release's section must say to prove it, and who is exempt.
  *
- * <p>Two tables, one rule (E5.7 of todo/PLAN_vibe_and_kimi_runtimes_E5.md, decision 3). `RUNTIME_SINCE` says a release KNOWS a runtime, so
+ * <p>Two tables, one rule (decision 3). `RUNTIME_SINCE` says a release KNOWS a runtime, so
  * a section naming the runtime anywhere proves it. `CONSULTANT_SINCE` says a release CONSULTS on it, and that is a stricter claim: the
  * release that first reviews with Kimi (0.57.0) names Kimi all through its section — as a reviewer — so the runtime's name alone would let a
  * consultant SINCE of 0.57.0 through. Its section must name the runtime and a consultant in ONE sentence.</p>
@@ -185,7 +185,7 @@ test('the section is the release\'s own: a runtime named only in the NEXT releas
   assert.match(refusal('kimi', '0.57.0', '0.58.0', sectionOf('0.57.0', log)), /does not name kimi/u);
 });
 
-// ---------------------------------------------------------------- S5.7.4 the consultant table (E5.7 of PLAN_vibe_and_kimi_runtimes_E5.md)
+// ---------------------------------------------------------------- S5.7.4 the consultant table
 
 test('S5.7.4 theGuardReadsTheConsultantTable: a planted kimi at the release that only REVIEWS with it is refused', () => {
   // 0.57.0 is the release that first reviews with Kimi, and its section names Kimi — as a reviewer. A consultant SINCE of 0.57.0 would

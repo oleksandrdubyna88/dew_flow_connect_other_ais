@@ -171,7 +171,7 @@ public sealed class VendorProbeTests : IDisposable
     /// An <c>api</c> vendor is probed WITHOUT contacting the endpoint: the key is present, the URL
     /// parses, and the note says the endpoint was not asked — a live <c>GET /models</c> is
     /// <c>--probe-api</c>'s job, and a health probe that spent a paid call on every panel repaint
-    /// would be a bill nobody chose. (PLAN_feature_review.md §4.10.)
+    /// would be a bill nobody chose.
     /// </summary>
     [Fact]
     public async Task AnApiVendorWithAKeyAndAWellFormedUrl_IsHealthy_WithoutTheEndpointBeingContacted()
@@ -242,7 +242,7 @@ public sealed class VendorProbeTests : IDisposable
     [Fact]
     public async Task ACodexRowOnAnEndpointWithNoModel_IsReportedUnavailable_BeforeAnyRound()
     {
-        // `providers` says what the round will do (research/PLAN_refuse_an_endpoint_row_without_a_model.md), so the panel can
+        // `providers` says what the round will do, so the panel can
         // badge the row before somebody waits for a round to fail at the endpoint.
         var health = await Probe(
             Vendor("openrouter", "codex", "https://openrouter.ai/api/v1"), exe: FakeCliInvocations.Exe, model: "", hasKey: true);

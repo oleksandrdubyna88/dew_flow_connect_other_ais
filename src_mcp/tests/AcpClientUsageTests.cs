@@ -8,7 +8,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The client’s two E4.3 duties against a scripted agent in a real second process (S3.4, S3.9 and S3.13 of
-/// <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>): the model found in the session’s own announcement, and <c>/usage</c> asked once, bounded,
+/// the "vibe and kimi runtimes E4" plan): the model found in the session’s own announcement, and <c>/usage</c> asked once, bounded,
 /// after an answer — whose hang or failure never reaches the turn’s end.
 /// </summary>
 public sealed class AcpClientUsageTests

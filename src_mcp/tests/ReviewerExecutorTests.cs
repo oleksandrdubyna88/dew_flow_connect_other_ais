@@ -214,7 +214,7 @@ public sealed class ReviewerExecutorTests : IDisposable
     /// A billing refusal is a SPENT allowance: named as one, and never put on the retry ladder.
     /// </summary>
     /// <remarks>
-    /// Captured 2026-10-11 from Kimi Code 0.41.0 on an API-key account (research/RESULTS_vibe_and_kimi_first_probe.md §5),
+    /// Captured 2026-10-11 from Kimi Code 0.41.0 on an API-key account,
     /// the account ids redacted. Its <c>429</c> is followed by neither "too many" nor a status label, so before this it
     /// matched nothing and reached the person as a bare non-zero exit — never retried, but never named either: a
     /// consultant reported no quota and a round no spent vendor.

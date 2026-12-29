@@ -5,7 +5,7 @@ import type { BugCorpus } from './roundsDb';
 /**
  * The sidebar's first paint (v2 E2): the page is handed to the webview from what is in memory, and its slow cards are filled later.
  *
- * <p>The cold-start measurement (M2, `research/RESULTS_v2_start.md`) ends at the sidebar's `ready`, and `ready` can only come once the webview has
+ * <p>The cold-start measurement (M2) ends at the sidebar's `ready`, and `ready` can only come once the webview has
  * a document. The old first render awaited every read of the whole state — the published version over the network, each CLI's models and version,
  * the card prices, the corpus, the local engines — BEFORE the first `webview.html` was written, and the sidebar draws almost none of them
  * (`PANEL_SECTIONS`: notifications, gates, consultations, phrases, Bugz). This file is the half that has no `vscode` in it, so a test can

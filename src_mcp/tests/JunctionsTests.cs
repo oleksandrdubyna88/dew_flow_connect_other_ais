@@ -10,7 +10,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The directory junction coai makes from an owned Kimi home to the person's <c>credentials</c> folder (E4.1 of
-/// <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>, scenarios S1.1–S1.6 and S1.14): made by the kernel call and not by
+/// the "vibe and kimi runtimes E4" plan, scenarios S1.1–S1.6 and S1.14): made by the kernel call and not by
 /// <c>cmd.exe</c>, read back before anyone trusts it, refused with a sentence before anything is made, and removed
 /// leaving the person's folder whole.
 /// </summary>

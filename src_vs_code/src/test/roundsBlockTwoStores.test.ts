@@ -9,7 +9,7 @@ import { cellsOf } from './roundsBlockCells';
 import { ANSWER_JSON, counted, hoursAgo, MERGED_JSON, NOW, snapshot, THIS_STORE, usageLine, WSL_STORE } from './roundCountsFixtures';
 
 /**
- * The Rounds block and the Models card over TWO stores (E6.S4 of todo/PLAN_the_round_counter_tail_E6.md): the sentence names
+ * The Rounds block and the Models card over TWO stores: the sentence names
  * each store with its part and its age, a store that could not be counted is *not included* with the reason and never a 0, a
  * quiet one is 0 *as of* its last write, a count cell's tooltip lists each store's share, and the sub-rows are labelled as
  * STORES (coai cannot tell whether two stores sign in to one vendor account).

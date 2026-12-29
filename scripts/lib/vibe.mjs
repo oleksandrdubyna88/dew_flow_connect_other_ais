@@ -1,11 +1,11 @@
 // lib/vibe.mjs — what every Vibe measurement script here launches with, and how it starts a child.
 //
-// Shared by scripts/probe-vibe-confinement.mjs (the confinement cells, research/RESULTS_vibe_confinement.md §3–§21) and
-// scripts/vibe-home-manifest.mjs (the owned home's hash manifest, D17 of todo/PLAN_vibe_and_kimi_runtimes.md). It was
+// Shared by scripts/probe-vibe-confinement.mjs (the confinement cells) and
+// scripts/vibe-home-manifest.mjs (the owned home's hash manifest). It was
 // private to the probe until the manifest step needed the same flag set, the same minimal environment and the same
 // tree kill: two copies of the flag set would be two measurements of two different launches the day one of them moved.
 //
-// Linux (E1 of research/PLAN_kimi_and_vibe_on_linux.md, §5): every platform fact below takes the platform as an argument —
+// Linux: every platform fact below takes the platform as an argument —
 // defaulting to this process's — so both arms are tested on both operating systems, and an arm is never chosen by guessing.
 import { spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readdirSync, rmdirSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -171,7 +171,7 @@ export function run(file, args, options) {
 
 /**
  * Every file under `dir` (relative, forward slashes, sorted), not following links. With `folders`, every FOLDER too, as
- * `a/b/` — an empty one is invisible otherwise, and Vibe's turn 1 leaves two (PLAN_vibe_live_round_fixes.md §1(2)).
+ * `a/b/` — an empty one is invisible otherwise, and Vibe's turn 1 leaves two (the "vibe live round fixes" plan §1(2)).
  */
 export function files(dir, { folders = false } = {}) {
   if (!existsSync(dir)) return [];
@@ -266,7 +266,7 @@ export function vibeArgs({ workdir, exportDir, trust = false, timeLimit = 120, r
 // ------------------------------------------------------------------------------------------------------ M-V7's keyring arms (S-N17)
 
 /**
- * The backend coai's native-Linux Vibe launch forces (DN10 of todo/PLAN_kimi_and_vibe_on_native_linux.md): `keyring` 25.7.0 takes
+ * The backend coai's native-Linux Vibe launch forces: `keyring` 25.7.0 takes
  * `PYTHON_KEYRING_BACKEND` from the environment BEFORE its config file (core.py:96-115) and `fail.Keyring` raises on every call, which Vibe
  * catches (vibe/utils/keyring.py:165-170) — so no keyring is reachable and the sign-in can only come through the linked `.env`.
  */

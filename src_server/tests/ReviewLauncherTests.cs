@@ -141,7 +141,7 @@ public sealed class ReviewLauncherTests
     /// later edit sets one of them.
     /// </summary>
     /// <remarks>
-    /// <para>Story 2.2 of `PLAN_a_reviewer_on_the_team_server_is_confined_to_its_prompt.md`. The two
+    /// <para>Story 2.2 of the "a reviewer on the team server is confined to its prompt" plan. The two
     /// halves live on two types that never meet: <c>ReviewerSettings.Confined</c> is read by the
     /// adapter while it composes argv, before a request exists, and
     /// <c>ProcessRequest.InheritsEnvironment</c> is read by the launcher after it does. Nothing made
@@ -280,7 +280,7 @@ public sealed class ReviewLauncherTests
 
     /// <summary>
     /// The job's own directory, read off the request: the folder of the schema the CLI is pointed at — an agy reviewer
-    /// no longer RUNS from it (it runs from coai's read-only folder; research/PLAN_agy_cannot_write_its_roots.md) — else the
+    /// no longer RUNS from it (it runs from coai's read-only folder) — else the
     /// working directory, which it still is for every other vendor.
     /// </summary>
     internal static string JobDirectory(ProcessRequest request)
@@ -353,7 +353,7 @@ public sealed class ReviewLauncherTests
     [Fact]
     public async Task AFollowUpCancelled_IsTheAttemptsOwnEnding_KeepingTheFirstLaunch_AndTheDirectoryIsStillDeleted()
     {
-        // Changed with story 3.2 of research/PLAN_every_round_is_counted.md, on purpose: this test was
+        // Changed with story 3.2 of the "every round is counted" plan, on purpose: this test was
         // `AFollowUpCancelled_Propagates_AndTheDirectoryIsStillDeleted` and pinned the cancellation ESCAPING — which took
         // the denied, billed first launch's usage with it, so the runner's catch could write a line for the kill and
         // none for the launch that preceded it. The thrown shape now becomes the same `Cancelled` launch the real
@@ -415,7 +415,7 @@ public sealed class ReviewLauncherTests
 
     /// <summary>
     /// A continuation that ends in a terminal outcome is that outcome — and BOTH launches were billed, so the attempt
-    /// keeps the first launch's usage beside it (story 3.1 of research/PLAN_every_round_is_counted.md). The terminal arm
+    /// keeps the first launch's usage beside it. The terminal arm
     /// used to read the outcome alone, and the first launch's tokens were never recorded.
     /// </summary>
     [Fact]

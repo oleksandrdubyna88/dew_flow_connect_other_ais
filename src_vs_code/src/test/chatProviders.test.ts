@@ -556,7 +556,7 @@ test('a saved model that is not chosen is refused with where to choose it — Ch
 
 /**
  * A chat partner on somebody else's endpoint is offered its own saved model, never the Codex CLI cache —
- * the same decision the reviewer card takes (research/PLAN_custom_endpoint_model_list.md, 2026-10-01).
+ * the same decision the reviewer card takes (2026-10-01).
  */
 test('a codex row on another endpoint is not offered the Codex CLI cache in the chat', () => {
   const list = chatProvidersFrom(

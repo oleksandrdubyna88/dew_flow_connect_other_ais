@@ -19,7 +19,7 @@ namespace CoaiMcp.Tests;
 /// <remarks>
 /// <para><b>Why a stubbed handler when <c>BothHalvesTests</c> runs the real server.</b> The real
 /// server answers the way a healthy one does, which is the case least worth testing here: decision 3
-/// of <c>PLAN_a_comment_crosses_the_machine_boundary.md</c> is a TABLE of the ways it answers
+/// of the "a comment crosses the machine boundary" plan is a TABLE of the ways it answers
 /// otherwise — a server without the commented route, a key refused, a limit, a server unwell, a
 /// timeout, a 200 that does not state the contract — and each has its own answer, of which only the
 /// first may say the server is old. Collapsing them was the round's finding: a 503 reported as "too

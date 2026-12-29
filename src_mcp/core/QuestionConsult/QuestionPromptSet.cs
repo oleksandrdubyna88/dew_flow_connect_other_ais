@@ -5,7 +5,7 @@ namespace CoaiMcp.Core.QuestionConsult;
 
 /// <summary>
 /// One base prompt a question row may be paired with: what it is called, the capability it needs, and
-/// the shipped text (PLAN_question_consultant.md, §0 item 3 and A3).
+/// the shipped text.
 /// </summary>
 /// <param name="Id">The override file's name under <c>prompts/</c> — the role-prompt id rule.</param>
 /// <param name="Title">What the settings row and the log call it.</param>

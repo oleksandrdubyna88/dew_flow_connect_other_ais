@@ -135,7 +135,7 @@ public static class VendorProbe
         CancellationToken ct)
     {
         // The model too: a codex row on somebody else's endpoint with none is refused by the round, and `providers` must
-        // say so first (research/PLAN_refuse_an_endpoint_row_without_a_model.md).
+        // say so first.
         var (auth, authNote) = RuntimeResolution.ReadinessOf(vendor, hasVaultKey, hasServerToken: false, model);
         if (!enabled)
         {
@@ -179,7 +179,7 @@ public static class VendorProbe
     /// Team server's catalog, and a paid call per repaint is a bill nobody chose — and a probe that
     /// reaches the network is a probe that hangs when the network does. What CAN be known without
     /// asking is said, and the note says the endpoint was not asked, so nobody reads "vault key" as
-    /// "the key works". (PLAN_feature_review.md §4.10.)</para>
+    /// "the key works".</para>
     /// <para>The model is checked for the reason the local arm checks it: an api call with no model is
     /// a 400 on every review, and a health probe that said the vendor was fine would be the third time
     /// this product reported a reviewer as healthy while every round lost it.</para>
@@ -215,7 +215,7 @@ public static class VendorProbe
     /// <remarks>
     /// The CLI is started by its adapter (<see cref="IReviewerRuntime.ProbeVersionAsync"/>): as it always was for every
     /// runtime but one, and for Vibe in its built environment on a home of coai's own, so <c>providers</c> writes nothing
-    /// into the person's <c>~/.vibe</c> (D17 of todo/PLAN_vibe_and_kimi_runtimes.md).
+    /// into the person's <c>~/.vibe</c>.
     /// </remarks>
     private static async Task<VendorHealth> AskItsVersionAsync(
         IProcessLauncher launcher,

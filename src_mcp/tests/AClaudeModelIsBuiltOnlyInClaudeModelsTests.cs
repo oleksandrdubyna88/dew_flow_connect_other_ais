@@ -5,7 +5,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// No claude launch builds its own <c>--model</c>: the one place is <c>ClaudeModels</c>, because the CLI maps the bare alias
-/// <c>haiku</c> to Sonnet in plan mode and every claude launch here is in plan mode (research/RESULTS_haiku_alias_in_plan_mode.md).
+/// <c>haiku</c> to Sonnet in plan mode and every claude launch here is in plan mode.
 /// </summary>
 /// <remarks>
 /// <para><b>What the scan covers.</b> Every non-test <c>.cs</c> file under <c>src_mcp</c> (the reviewer, the stuck consultant, the question

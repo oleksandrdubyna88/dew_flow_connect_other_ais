@@ -10,7 +10,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// A Vibe row's ledger line names the release that ran it (research/RESULTS_vibe_confinement.md §26: the live round's line
+/// A Vibe row's ledger line names the release that ran it (the "vibe confinement" measurement §26: the live round's line
 /// had an empty <c>cliVersion</c>). The launch control ASKS <c>vibe --version</c> before every launch, so the version is one
 /// "already asked" in <c>LaunchOptions.CliVersion</c>'s sense — written as <c>vibe 2.26.1</c>, never Vibe's raw line, which
 /// starts with the interpreter's path under the person's profile.

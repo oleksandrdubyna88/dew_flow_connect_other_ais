@@ -85,7 +85,7 @@ test('the line under the dropdown says where the list actually came from', () =>
 });
 
 test('the curated fallback offers the 3.8 Flash ids agy 1.4.4 lists, not the 3.7 ones it refuses', () => {
-  // Found 2026-10-21 (research/PLAN_the_agy_default_is_a_model_agy_offers.md): agy 1.4.4 lists
+  // Found 2026-10-21: agy 1.4.4 lists
   // gemini-3.8-flash-{low,medium,high} and refuses gemini-3.7-flash-* ("not recognized") before any model call,
   // so a dropdown built from the fallback offered three ids that could never run.
   const fallback = modelsFor('antigravity', [], '', undefined, []).map((m) => m.id);

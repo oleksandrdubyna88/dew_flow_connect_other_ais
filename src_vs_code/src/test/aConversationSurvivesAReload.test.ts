@@ -355,7 +355,7 @@ test('the first question after a restore carries the whole transcript', () => {
   // And again in story A4, when a restored thread started sharing one transcript array with its
   // "already saved" mark so that a reload writes nothing.
   // And again in story C3, when a restored conversation could be bound to the tab it belongs to.
-  // And in E4.6 of PLAN_one_model_catalog.md, when a restored thread started marking the row it opens on as saved.
+  // And in E4.6 of the "one model catalog" plan, when a restored thread started marking the row it opens on as saved.
   assert.match(restore.slice(0, 6_800), /carry: carriedFrom\(saved\.messages,/,
     'a restored conversation hands the next model nothing, so it answers a follow-up it never heard');
 });
@@ -383,7 +383,7 @@ test('a push that changed nothing writes nothing', () => {
   // nor the model, and a guard blind to it would lose the choice at the next reload.
   assert.match(command, /thread\.savedAccess = thread\.access;/,
     'ticking agent mode alone is not written down');
-  // AND THE ROW (PLAN_one_model_catalog.md E4.6a): the record keeps the row a conversation is spoken to, and switching
+  // AND THE ROW (the "one model catalog" plan E4.6a): the record keeps the row a conversation is spoken to, and switching
   // between two rows that offer one model name moves neither the transcript nor `modelId` — a guard blind to it resumed
   // the conversation on the old row after a reload. (our own reviewer, E4.6.)
   assert.match(command, /&& thread\.savedProviderId === thread\.providerId/u, 'a switch of row alone is not compared');

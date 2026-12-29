@@ -1,6 +1,6 @@
 # Post-deploy checks — ConnectOtherAIs
 
-Per [`.agents/conventions/common/release-deploy.md`](.agents/conventions/common/release-deploy.md) (§ Post-deploy checks).
+Run after every release: `node scripts/post-deploy-check.mjs --target <version>`. At most twelve items; a new one enters only with the removal of a named weaker one.
 
 **Two of the three halves have no HTTP surface, and the third is nothing but one.** The MCP server
 speaks JSON-RPC over stdio and the extension speaks to it as a subprocess: neither is a request that
@@ -118,7 +118,7 @@ and the owner's smoke on 0.87.902 (b7173359, the merged fix) passed before the t
 scenario S3-H1 (the skip-list Add) can fail in CI because its single read-back sees the old value — it failed once on
 the release PR's head (run 44350882163) and passed on re-run; a person may see a false "not read back" warning. It is
 in the 0.88.0 changelog and tracked by
-[todo/PLAN_the_skip_list_add_reads_back_after_the_write.md](todo/PLAN_the_skip_list_add_reads_back_after_the_write.md).
+the "skip list add reads back after the write" plan.
 Completion question for E3: no new item — what E3 adds lives in each person's window and settings, and no check of the
 installed extension can see it. Manual items 3, 4, 5, 7, 8, 11 and 12 were not run.
 
@@ -132,7 +132,7 @@ slot answered `OK` to `claude -p` with its own environment (2026-11-17). The dep
 printed `PASS 1`, `PASS 2`, `PASS 6` (client-config 200, the catalog 401 without a session), `PASS 9 — all six RIDs
 present` and `PASS 10 — 200 {"ok":true,"version":"0.16.3"}`. In this release: #1006 (the agy read-only hook allows a
 reader only inside the folders it was given) and #1010 (its macOS test fixture). Beyond the table, the plan's own checks
-(research/PLAN_the_agy_hook_checks_the_path.md, "Release" steps 3 and 4), each run on the box with agy 1.5.9, two
+("Release" steps 3 and 4), each run on the box with agy 1.5.9, two
 `/tmp/coai-server-job-*` folders (one granted, one not) and one agy run per probe, the model's attempted `read_file`
 call and `Path` taken from agy's output:
 - **Before the deploy, the RELEASE binary** (2026-11-17, `coai-server-0.16.3-linux-x64.tar.gz`, sha256 checked; the
@@ -272,7 +272,7 @@ resets 2026-10-25 08:09 UTC, plan prolite — the reader marker cleared, the slo
 line carries `gaugeWindows`. **Server 0.13.0 was never deployed:** its deploy run 38969312993 failed at the release step
 on the expired canary token, after waiting two days for approval, and nothing was swapped — the box kept serving 0.12.0
 until 0.13.1. These releases carry #860 (the rounds-per-1 % figure keeps a plateau's rounds and is pooled, story 6.2b;
-plan promoted to `research/PLAN_every_round_is_counted.md`).
+plan promoted to the "every round is counted" plan).
 
 Previously verified: 2026-10-16 · mcp **0.58.0** and extension **0.78.0** (released) · server **0.12.0** deployed — the box
 serves 0.12.0 · automated items 1, 2, 6, 9 and 10 PASS as the checker printed them. Run locally:
@@ -298,7 +298,7 @@ after the Marketplace's known lag. Manual items 3, 4, 5, 7, 8, 11 and 12 were no
 `mcp-v0.57.0` and `extension-v0.77.0` release runs succeeded. They contain #817 (Kimi Code as a reviewer on the
 person's own sign-in, the extension row with install and update per OS, and the usage line naming the model that ran)
 and #834 (docs only). Live, on a build of #817's branch: a plan round and a code round with a Kimi row both reached
-`proceed`, and 4 of 4 launches answered (research/RESULTS_kimi_confinement.md §28). The install buttons were not run
+`proceed`, and 4 of 4 launches answered. The install buttons were not run
 live; the owner runs them.
 
 Previously verified: 2026-10-15 · mcp **0.56.0** and extension **0.76.0** (released) · server **0.12.0** deployed — the box
@@ -309,7 +309,7 @@ on the seventh minute, the Marketplace's known lag; manual items 3, 4, 5, 7, 8, 
 under the path limit, a conversation's second turn, `launch-refused`, a 20-turn cap on consultant launches, private
 `coai-vh`/`coai-vibe` folders, the Vibe homes folder setting), #829 (a code round records the size of its change) and
 #828 (measurement scripts and fixtures only). Live on the released binary: a Vibe review round, a two-turn consultation
-and a question row all answered (research/RESULTS_vibe_confinement.md §29).
+and a question row all answered.
 
 Previously verified: 2026-10-15 · mcp **0.54.0** and extension **0.74.0** (released) · server **0.12.0** deployed — the box
 serves 0.12.0 · automated items 1, 2, 7, 9 and 10 PASS as the checker printed them; manual items 3, 4, 5, 6 and 12 were
@@ -388,7 +388,7 @@ Previously verified: 2026-10-09 · mcp **0.45.0** (released) · server **0.10.0*
 longer write inside its roots (`coai-reader` agent + the `--agy-hook` allowlist, #716) and lists and searches through
 coai (#712). The `mcp-v0.45.0` run (37953979808) failed first on `coai-mcp (win-x64)` and `(osx-arm64)` — the same
 `SecuritySourcesCharacterizationTests.The_collection_deadline_ends_…` race as
-`todo/PLAN_two_equal_deadlines_race_on_macos.md` — and passed on a re-run of those jobs, which published the draft:
+the "two equal deadlines race on macos" plan — and passed on a re-run of those jobs, which published the draft:
 12 assets. By hand, outside the items: the `win-x64` zip's `.sha256` verified, `coai-mcp 0.45.0`, and `--agy-hook`
 answers `deny` for `write_to_file` and `allow` for `view_file`. **The server deploy was rolled back by its own
 canary** (run 37960306469, after a re-minted canary token): codex done; antigravity's slot out of quota (429,
@@ -537,7 +537,7 @@ Notifications), and never again.
 ## Why item 1 is first
 
 Because a partial publish is the worst of the three sibling failures
-[`development-workflow.md`](.agents/conventions/common/development-workflow.md) records: every signal
+a release can have: every signal
 is green **and** the artefact exists, so there is nothing to notice. The other two — an artefact never
 rebuilt, an artefact never deployed — at least leave something behind that looks wrong.
 
@@ -557,7 +557,7 @@ rebuilt, an artefact never deployed — at least leave something behind that loo
 gh auth status                                   # item 1 reads the release through gh
 export MCP_VERSION=0.18.17                       # the binary's own tag: mcp-v<version>
 export SERVER_VERSION=0.5.7                      # the Team server's own tag: server-v<version>
-node .agents/conventions/tools/post-deploy-check.mjs --target 0.33.1
+node scripts/post-deploy-check.mjs --target 0.33.1
 ```
 
 **These three are the versions of the last run, not decoration — replace them with the ones you are
@@ -579,7 +579,7 @@ and caught by running it: `gh release view v0.26.1` answered *release not found*
 
 Partial verification: extension **0.32.3**, MCP **0.18.16-sharedrules.20260910**.
 Item 4 passes: the installed globalStorage binary reports that version and its SHA matches
-`research/shared-rules-adoption-smoke.json`. Five real stdio contract cases pass against it.
+the "shared-rules-adoption-smoke" record. Five real stdio contract cases pass against it.
 The installed extension bundle matches the inspected VSIX, including all canonical gate-body
 bytes. The (since retired) shared-instructions item's manual panel scenario and an existing editor host reloading are still open;
 no existing agent/editor process was stopped. Marketplace and Team-server items are not

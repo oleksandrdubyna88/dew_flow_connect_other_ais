@@ -4,7 +4,7 @@ import { consultantListFrom } from './consultantList';
 
 /**
  * The further consultants of every caller — the ones whose health the Cons tab shows under their own key (E2.S4 of
- * todo/PLAN_cons_asks_several_consultants.md, D13).
+ * the "cons asks several consultants" plan, D13).
  *
  * <p>A caller's FIRST consultant keeps the files of today (`<kind>.*`) and the checks keyed by the kind, so it is not listed here: this
  * is the list of what is NEW — the watcher reads their check files, a Check press is decided against it, and a press names a consultant by

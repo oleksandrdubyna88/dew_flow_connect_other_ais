@@ -9,7 +9,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The two follow-ups story 3's S7 found, closed on EVERY road a vendor's line takes into the round summary, the ledger and the log
-/// (<c>todo/PLAN_a_spent_kimi_quota_is_not_a_lost_sign_in.md</c>, story 3, deviations 2 and 3): the cure is said exactly ONCE, and a vendor's line is
+/// (deviations 2 and 3): the cure is said exactly ONCE, and a vendor's line is
 /// redacted BEFORE any cut, so no head of an account id can show.
 /// </summary>
 /// <remarks>Every id below is made up. No real account data is in this file.</remarks>

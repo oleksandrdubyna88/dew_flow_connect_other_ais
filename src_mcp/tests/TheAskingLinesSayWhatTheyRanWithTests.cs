@@ -16,7 +16,7 @@ namespace CoaiMcp.Tests;
 /// <summary>
 /// The ledger lines a consultation, a consultant check and a question row write say what their launch RAN WITH — the CLI,
 /// the release when one was already asked, the effort and the tier each with its source — E3.S1 of
-/// <c>todo/PLAN_the_round_counter_tail_E3.md</c>. Story 3.4 of the promoted plan labelled the reviewers' lines and left these
+/// the "round counter tail E3" plan. Story 3.4 of the promoted plan labelled the reviewers' lines and left these
 /// blank, so a consult line could not say which CLI had answered or at which tier.
 /// </summary>
 /// <remarks>

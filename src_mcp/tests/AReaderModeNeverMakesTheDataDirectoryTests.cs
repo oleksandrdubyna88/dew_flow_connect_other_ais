@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// A mode the extension launches only to READ never makes the data directory (research/PLAN_paths_per_side.md E5.7, D3).
+/// A mode the extension launches only to READ never makes the data directory (the "paths per side" plan E5.7, D3).
 /// </summary>
 /// <remarks>
 /// <para><b>What the gate's risk consultation on story 5.7 found, and a run confirmed.</b> The extension refuses to create
@@ -47,7 +47,7 @@ public sealed class AReaderModeNeverMakesTheDataDirectoryTests : IDisposable
         new[] { "--round-counts-merged" },
         new[] { "--round-authors" },
         new[] { "--features" },
-        // The data folder backup's status (research/PLAN_data_folder_backup.md E1.S6): local files and one probe of the lease; a data folder that is not there is answered as `none` and made nowhere.
+        // The data folder backup's status (the "data folder backup" plan E1.S6): local files and one probe of the lease; a data folder that is not there is answered as `none` and made nowhere.
         new[] { "--backup-status" },
         // The data folder backup's restore points listed (E3 of the same plan): reads the backup home it is given and writes nothing; it never opens the data directory, so a root that is not there stays absent.
         new[] { "--backup-restore", "--list", "--from", Path.Combine(AppContext.BaseDirectory, "no-such-backup-home") },
@@ -67,7 +67,7 @@ public sealed class AReaderModeNeverMakesTheDataDirectoryTests : IDisposable
         // The checks a coder job would run in a repository (epoch 3 E4 s7): reads the objects of the repository through read-only git and never opens the data directory; a folder that is not there answers 65 and still makes nothing.
         new[] { "--validate-toolchain", Path.Combine(AppContext.BaseDirectory, "no-such-repository") },
         new[] { "--version" },
-        // Launched on a person's act, but it reads stdin and answers stdout only (research/PLAN_names_and_a_missing_root.md 3.3).
+        // Launched on a person's act, but it reads stdin and answers stdout only.
         new[] { "--check-security" },
         // Reads the Security lane's prompt texts from the data directory (`RolePrompts`) and prints them; writes nothing.
         new[] { "--security-prompt-text", "--ids", "redteam-authz" },
@@ -124,7 +124,7 @@ public sealed class AReaderModeNeverMakesTheDataDirectoryTests : IDisposable
     }
 
     /// <summary>
-    /// <c>--tree-remove</c> (research/PLAN_names_and_a_missing_root.md, the coordinator's follow-up): a person's act, but its
+    /// <c>--tree-remove</c> (the coordinator's follow-up): a person's act, but its
     /// trees live under the REVIEW root (<c>COAI_REVIEW_ROOT</c>, machine-local), never the data directory — measured here
     /// with the review root in this test's own folder, so nothing of this machine's is touched.
     /// </summary>

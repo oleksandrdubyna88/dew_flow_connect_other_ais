@@ -8,8 +8,7 @@ namespace CoaiMcp.Runners.Files;
 
 /// <summary>
 /// The directory junction from a coai-owned Kimi home to the person's own <c>credentials</c> folder (D19 of
-/// <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>): made, read back, and refused with a sentence before anything is made
-/// (E4.1 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>).
+/// the "vibe and kimi runtimes" plan): made, read back, and refused with a sentence before anything is made.
 /// </summary>
 /// <remarks>
 /// <para><b>Made by the kernel call, not by <c>cmd.exe</c>.</b> <c>cmd /d /c mklink /J "link" "target"</c> passes the person's
@@ -21,7 +20,7 @@ namespace CoaiMcp.Runners.Files;
 /// ordinary machine, so <see cref="Refusal(HostKind, string, string)"/> admits it, asks the kernel where the target really is
 /// (<c>HandleRead.FinalDirectory</c>) and refuses only a resolution that leaves the local drives. The junction keeps the SPELLING
 /// as its target — one level.</para>
-/// <para><b>The hosts that admit Kimi</b> (<see cref="HostKinds.HasKimiLockFamily(HostKind)"/> says which; D18 lifted for them by E5 of <c>research/PLAN_kimi_and_vibe_on_linux.md</c>): on a Linux or WSL host the link is a directory symbolic link (<c>JunctionsUnix</c>), and the filesystem that holds the real path
+/// <para><b>The hosts that admit Kimi</b> (<see cref="HostKinds.HasKimiLockFamily(HostKind)"/> says which; D18 lifted for them by E5 of the "kimi and vibe on linux" plan): on a Linux or WSL host the link is a directory symbolic link (<c>JunctionsUnix</c>), and the filesystem that holds the real path
 /// is judged by its mount type (<see cref="MountLocality"/>), never by a <c>/mnt</c> prefix; on any other host <see cref="Refusal"/> answers the D18 sentence and nothing is made.</para>
 /// <para>Nothing Kimi-specific lives here: no config, no launch — only the shape of a link into somebody else's folder.</para>
 /// </remarks>
@@ -206,7 +205,7 @@ public static partial class Junctions
 
     private static string HostAdmitted(HostKind host) => HostKinds.HasKimiLockFamily(host)
         ? string.Empty
-        : $"a sign-in link is made only on a host that admits Kimi; Kimi is refused on a {HostKinds.Word(host)} host until it is measured there (D18 of todo/PLAN_vibe_and_kimi_runtimes.md)";
+        : $"a sign-in link is made only on a host that admits Kimi; Kimi is refused on a {HostKinds.Word(host)} host until it is measured there (D18)";
 
     /// <summary>
     /// DL6: on a Linux or WSL host, the FILESYSTEM that holds the real path — read from <c>/proc/self/mountinfo</c> — is judged by its type (<see cref="MountLocality"/>); a Windows filesystem is refused wherever it is mounted,

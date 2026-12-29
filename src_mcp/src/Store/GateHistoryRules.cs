@@ -6,7 +6,7 @@ using CoaiMcp.Runners.Worktrees;
 namespace CoaiMcp.Store;
 
 /// <summary>
-/// The three rules that tie a round to a piece of work (<c>todo/PLAN_feature_review.md</c> §4.8) —
+/// The three rules that tie a round to a piece of work —
 /// each one evidence, none of them proof.
 /// </summary>
 /// <remarks>

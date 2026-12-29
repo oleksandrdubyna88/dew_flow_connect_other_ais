@@ -6,7 +6,7 @@ namespace CoaiMcp.Runners.Files;
 /// </summary>
 /// <remarks>
 /// <para>Extracted from <c>ReviewerExecutor.KeepIn</c> / <c>Bounded</c> / <c>Discard</c> when the
-/// consultation needed exactly the same thing (PLAN_the_consultant_works_on_every_vendor.md, E2.2). Its
+/// consultation needed exactly the same thing (E2.2). Its
 /// own copy was neither: <c>ConsultationService.KeepEvidence</c> wrote with <c>File.WriteAllText</c>
 /// straight onto the final name and kept whatever arrived, so a transcript could be a megabyte, and a
 /// process killed between the truncate and the write left a file that exists and holds nothing — which in

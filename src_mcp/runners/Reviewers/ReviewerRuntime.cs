@@ -22,7 +22,7 @@ public sealed record ReviewerSettings(string Provider)
 
     /// <summary>
     /// For a <c>remote</c> row only: the row's system prompt, sent to its Team server as the field the operator can refuse
-    /// (contract 2, PLAN_one_model_catalog.md E2.5). Every other runtime carries it in the prompt's body instead.
+    /// (contract 2, the "one model catalog" plan E2.5). Every other runtime carries it in the prompt's body instead.
     /// </summary>
     public string SystemPrompt { get; init; } = string.Empty;
 
@@ -41,7 +41,7 @@ public sealed record ReviewerSettings(string Provider)
     public string Dialect { get; init; } = string.Empty;
 
     /// <summary>
-    /// For an <c>api</c> vendor only: what its row charges per million tokens (PLAN_feature_review.md S3.7).
+    /// For an <c>api</c> vendor only: what its row charges per million tokens (the "feature review" plan S3.7).
     /// </summary>
     /// <remarks>
     /// Launch data like the dialect: <see cref="ApiRuntime"/> hands it to <c>--ask-api</c>, which prices each
@@ -70,13 +70,13 @@ public sealed record ReviewerSettings(string Provider)
     public bool ThinkingOn { get; init; } = true;
 
     /// <summary>
-    /// For an <c>api</c> vendor only: whether the answer is asked for as a stream (research/PLAN_api_streaming.md). Off by
+    /// For an <c>api</c> vendor only: whether the answer is asked for as a stream. Off by
     /// default — today's call — and on only when a row said so.
     /// </summary>
     public bool Stream { get; init; }
 
     /// <summary>
-    /// The row's fast mode (research/PLAN_fast_mode.md): <see cref="Core.Catalog.FastMode.Off"/> by default — the owner's
+    /// The row's fast mode: <see cref="Core.Catalog.FastMode.Off"/> by default — the owner's
     /// choice, so a fast tier switched on in the CLI's own configuration is not used for coai unasked. Every runtime that
     /// has a tier reads it; the others ignore it.
     /// </summary>
@@ -135,7 +135,7 @@ public sealed record ReviewerSettings(string Provider)
     /// <see cref="ClaudeRuntime"/> asks the CLI to deny every file, shell, web and sub-agent tool.
     /// Codex and antigravity take no new flag, because <c>-s read-only</c> and <c>--mode plan</c> are
     /// already the strongest sandboxes those CLIs offer; what they leave open — reads — is the
-    /// operating system's to bound, and <c>PLAN_team_server_unprivileged.md</c> owns that.</para>
+    /// operating system's to bound, and the "team server unprivileged" plan owns that.</para>
     /// </remarks>
     public bool Confined { get; init; }
 
@@ -147,7 +147,7 @@ public sealed record ReviewerSettings(string Provider)
     /// <para>Launch data, like <see cref="Dialect"/> and <see cref="Price"/>: it changes what is SENT, not
     /// what the vendor is. It sits here rather than on the consultant's launch so the claude REVIEWER can
     /// read the same fact when it moves to an allowlist
-    /// (todo/PLAN_the_claude_reviewer_is_confined_by_an_allowlist.md) — one field both builders read, not
+    /// — one field both builders read, not
     /// one each.</para>
     /// <para>Defaults to <see cref="ClaudeCapability.Unprobed"/>, which <c>ClaudeConsultant.Build</c> REFUSES with an
     /// <see cref="ArgumentException"/>. Neither real answer is a safe default: "declared" fails every launch on a claude
@@ -161,7 +161,7 @@ public sealed record ReviewerSettings(string Provider)
     /// <summary>
     /// For a <c>codex</c> vendor only: whether the INSTALLED CLI can be told the standard tier — read off its own
     /// <c>--version</c> by <see cref="CodexTierSupport.ProbeAsync(IProcessLauncher, string, string, CancellationToken)"/>
-    /// before the launch is built (research/PLAN_codex_tier_floor.md).
+    /// before the launch is built.
     /// </summary>
     /// <remarks>
     /// <para>Launch data beside <see cref="ClaudeCli"/>, for the same reason: it changes what is SENT, not what the vendor
@@ -179,14 +179,14 @@ public sealed record ReviewerSettings(string Provider)
     /// own <c>outputDir</c>, a <c>coai-answers-*</c> directory the six-hour scratch sweep removes.
     /// </summary>
     /// <remarks>
-    /// Only <c>VibeRuntime</c> reads it, for its coai-owned <c>VIBE_HOME</c> (D17 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>):
+    /// Only <c>VibeRuntime</c> reads it, for its coai-owned <c>VIBE_HOME</c>:
     /// one home per reviewer of the round, inside the round's own scratch folder, so it goes with the round. Launch data
     /// like <see cref="DataDir"/> — a directory, never anything in it.
     /// </remarks>
     public string OwnedScratch { get; init; } = string.Empty;
 
     /// <summary>
-    /// Only <c>KimiRuntime</c> reads it: whether a sign-in folder on network storage may be used (DL6 of <c>research/PLAN_kimi_and_vibe_on_linux.md</c>, the panel setting <c>coai.kimiAllowNetworkSignIn</c>). Default off — the refusal
+    /// Only <c>KimiRuntime</c> reads it: whether a sign-in folder on network storage may be used (the panel setting <c>coai.kimiAllowNetworkSignIn</c>). Default off — the refusal
     /// is the rule, the override a person turns on when they never run Kimi on another machine.
     /// </summary>
     public bool KimiAllowNetworkSignIn { get; init; }
@@ -244,7 +244,7 @@ public sealed record ReviewerInvocation(
 
     /// <summary>
     /// Files this launch wrote for its child to read — an api, local or Team server reviewer's <c>.prompt</c> — which the
-    /// scheduler deletes when the launch's turn ends, however it ended (research/PLAN_one_model_catalog.md, epic 2).
+    /// scheduler deletes when the launch's turn ends, however it ended (epic 2).
     /// </summary>
     /// <remarks>
     /// A prompt holds the change under review and, from epic 2, the person's system prompt for the row; left in the
@@ -254,7 +254,7 @@ public sealed record ReviewerInvocation(
 
     /// <summary>
     /// Texts this launch was given that must not come back out of it into a record — a catalog row's system prompt
-    /// (research/PLAN_one_model_catalog.md, epic 2, story 2). Replaced in the child's stdout and stderr the moment it exits,
+    /// (epic 2, story 2). Replaced in the child's stdout and stderr the moment it exits,
     /// before a tail, a transcript or a failure reason is cut from them.
     /// </summary>
     /// <remarks>A CLI echoes its input — <c>codex exec</c> prints the prompt on stderr — and a failing one quotes it in its
@@ -263,7 +263,7 @@ public sealed record ReviewerInvocation(
     public IReadOnlyList<string> Redact { get; init; } = [];
 
     /// <summary>The effort and the tier this launch put on its CLI's command line — set by the adapter's <c>Build</c>.</summary>
-    /// <remarks>Story 3.4 of research/PLAN_every_round_is_counted.md: the raw half of what a ledger line says the launch ran
+    /// <remarks>Story 3.4 of the "every round is counted" plan: the raw half of what a ledger line says the launch ran
     /// with. <see cref="SentOptions"/> says why it sits beside <see cref="Effort"/> rather than replacing it.</remarks>
     public SentOptions Sent { get; init; } = SentOptions.Nothing;
 
@@ -278,7 +278,7 @@ public sealed record ReviewerInvocation(
 
     /// <summary>
     /// The identity of the round this launch belongs to — 32 hex characters the round engine minted when the round
-    /// started (story 4.1 of research/PLAN_every_round_is_counted.md) — or empty on a launch outside a round: a consultation,
+    /// started — or empty on a launch outside a round: a consultation,
     /// a question row, a probe, a harness that builds work by hand.
     /// </summary>
     /// <remarks>
@@ -358,7 +358,7 @@ public interface IReviewerRuntime
     /// </summary>
     /// <remarks>
     /// An adapter overrides it when its CLI must not be started that way: Vibe writes <c>vibehistory</c> into whatever home
-    /// it is given — the person's own when given none (research/RESULTS_vibe_confinement.md §24) — so <c>VibeRuntime</c>
+    /// it is given — the person's own when given none — so <c>VibeRuntime</c>
     /// asks in its built environment on a coai-owned home made and deleted around the probe. A capability of the adapter,
     /// never an <c>if</c> on a vendor name in the probe.
     /// </remarks>
@@ -377,27 +377,27 @@ public interface IReviewerRuntime
     /// </summary>
     /// <remarks>
     /// An api row, a local model and a Team server get the change inside their prompt and nothing else; telling them a
-    /// checkout is there sends them looking for files they can never open (research/PLAN_one_model_catalog.md, epic 2,
+    /// checkout is there sends them looking for files they can never open (the "one model catalog" plan, epic 2,
     /// story 1). True by default, because every CLI adapter runs in the worktree; the three that cannot override it.
     /// </remarks>
     bool ReadsTheCheckout => true;
 
     /// <summary>
     /// Whether a catalog row's system prompt is delivered to this reviewer inside its prompt body
-    /// (research/PLAN_one_model_catalog.md, epic 2, story 2). True for every runtime but a Team server's, whose operator decides
+    /// (epic 2, story 2). True for every runtime but a Team server's, whose operator decides
     /// whether a client's prompt is taken (story 5): putting it in the body would go around that decision.
     /// </summary>
     bool CarriesTheRowsPrompt => true;
 
     /// <summary>
-    /// Whether a row's own <c>timeoutMinutes</c> becomes this launch's timeout (PLAN_one_model_catalog.md E2.2). Said by
+    /// Whether a row's own <c>timeoutMinutes</c> becomes this launch's timeout (the "one model catalog" plan E2.2). Said by
     /// the runtime, beside what it reads and what it carries, rather than by a type check in the roster.
     /// </summary>
     bool TakesItsOwnTimeout => true;
 
     /// <summary>
     /// Whether this runtime must run in a coai-owned SANITISED SNAPSHOT of the tree rather than in the tree itself
-    /// (D6 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>; the unit is <c>Snapshots/ReviewSnapshots</c>).
+    /// (the unit is <c>Snapshots/ReviewSnapshots</c>).
     /// </summary>
     /// <remarks>
     /// A CLI whose reads are bounded to its working folder, and which loads its hooks, agents and project instructions
@@ -411,7 +411,7 @@ public interface IReviewerRuntime
 
     /// <summary>
     /// Whether every launch of this adapter writes a session into a coai-owned home (Vibe's <c>VIBE_HOME</c>, D17) — so a round
-    /// reserves a short one-shot folder for its homes (<c>VibeHomes</c>, D1 of <c>research/PLAN_vibe_live_round_fixes.md</c>) when a
+    /// reserves a short one-shot folder for its homes (<c>VibeHomes</c>) when a
     /// runnable row uses it. False by default: every other runtime writes nothing of a home.
     /// </summary>
     bool KeepsAHome => false;
@@ -421,7 +421,7 @@ public interface IReviewerRuntime
     /// a consultation's turn, a question row: may it start now? <see cref="LaunchTurn.Free"/> by default.
     /// </summary>
     /// <remarks>
-    /// <para>The one launch control D8b and D17 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c> ask for: a check that must
+    /// <para>The one launch control D8b and D17 of the "vibe and kimi runtimes" plan ask for: a check that must
     /// look at the disk or the installed CLI cannot live in the pure <see cref="Build"/>, and a check made when the work
     /// was built is stale by the time a repair starts. <see cref="LaunchTurn.Refused"/> ends the launch as
     /// <c>NotStarted</c> with its sentence; a held turn is given back after the launch's answer, usage and reason have been
@@ -437,8 +437,8 @@ public interface IReviewerRuntime
     /// run keeps what it was billed.
     /// </summary>
     /// <remarks>
-    /// Vibe is the first to need it (D10): an alias it does not know exits 0 and answers on its routed default
-    /// (research/RESULTS_vibe_confinement.md §11), so the model that answered is checked AFTER the run against the one
+    /// Vibe is the first to need it (D10): an alias it does not know exits 0 and answers on its routed default,
+    /// so the model that answered is checked AFTER the run against the one
     /// the launch asked for. A default, so no other adapter changes.
     /// </remarks>
     string Disowned(ReviewerInvocation invocation, ProcessResult result) => string.Empty;
@@ -476,7 +476,7 @@ public interface IReviewerRuntime
     /// by the launcher's kill and repeats nothing. An adapter whose command line REPEATS any of those — the Team server
     /// shim, whose own waiting deadline is an argument fixed when the invocation was built — rebuilds it here, so the
     /// child is told what the parent will enforce (the risk consultation for epic 4 of
-    /// research/PLAN_every_round_is_counted.md: a repair with forty seconds left advertised the six hundred it was built
+    /// the "every round is counted" plan: a repair with forty seconds left advertised the six hundred it was built
     /// with). Pure; the executor calls it once per launch, immediately before the process starts.</para>
     /// </remarks>
     ReviewerInvocation ForLaunch(ReviewerInvocation invocation) => invocation;
@@ -534,7 +534,7 @@ public interface IReviewerRuntime
     /// stderr (<see cref="RateLimitVerdict.ByText"/>), with no usage. An adapter whose CLI reports its refusals in a
     /// STRUCTURED report overrides it and classifies from the report's fields: Kimi's shim prints the whole trace of a
     /// turn — file paths, tool titles — on stdout, and a path named <c>quota.cs</c> or a tool titled <c>check rate limit</c>
-    /// is not a rate limit (E4.4 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>, S4.6).</para>
+    /// is not a rate limit (S4.6).</para>
     /// <para>Must never throw: it runs on the failure path of a launch that has already gone wrong.</para>
     /// </remarks>
     RateLimitVerdict RateLimited(ReviewerInvocation invocation, ProcessResult result) => RateLimitVerdict.ByText(result);
@@ -544,7 +544,7 @@ public interface IReviewerRuntime
     /// </summary>
     /// <remarks>
     /// Kimi's refresh token ROTATES: two Kimis refreshing one sign-in at once is a race that signs the person out (M-K14, D19 of
-    /// <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>). The cross-process half is <c>KimiCredentialsLock</c>'s gate; this is the
+    /// the "vibe and kimi runtimes" plan). The cross-process half is <c>KimiCredentialsLock</c>'s gate; this is the
     /// in-process half, so a round does not even start the second reviewer it would then have to make wait. False by default.
     /// </remarks>
     bool LaunchesOneAtATime => false;
@@ -596,7 +596,7 @@ public class CodexRuntime(string id = "codex") : IReviewerRuntime
     /// <summary>The codex CLI — what a launch starts when no path is configured, and what the probe asks.</summary>
     /// <remarks>
     /// Not the row id, which the interface's default would have been: a second codex row (`codex-2`) made the probe start
-    /// a program of that name and report a working reviewer as missing (research/PLAN_one_model_catalog.md, epic 2, story 1).
+    /// a program of that name and report a working reviewer as missing (epic 2, story 1).
     /// </remarks>
     public string DefaultExecutable => "codex";
 
@@ -605,12 +605,12 @@ public class CodexRuntime(string id = "codex") : IReviewerRuntime
     private protected virtual IEnumerable<string> ProviderOverrides => [];
 
     /// <summary>
-    /// The row's fast mode as codex spells it (research/PLAN_fast_mode.md): <c>-c service_tier=default</c> for Off,
+    /// The row's fast mode as codex spells it: <c>-c service_tier=default</c> for Off,
     /// <c>=fast</c> for On, nothing for "As the CLI is set" — and nothing at all on somebody else's endpoint (a provider
     /// override), which has no codex service tier. Unquoted, as <c>sandbox_mode=read-only</c> is (CodexConsultant).
     /// Measured 2026-10-07 on codex-cli 0.160.0: the key is read and checked per model; a value the model does not
-    /// advertise is dropped with a warning, never a refusal (research/RESULTS_fast_mode_measured_2026-10-07.md).
-    /// <para>Except where the installed release cannot take it (research/PLAN_codex_tier_floor.md): codex 0.110.0–0.130.0
+    /// advertise is dropped with a warning, never a refusal.
+    /// <para>Except where the installed release cannot take it: codex 0.110.0–0.130.0
     /// refuse <c>default</c> at config load and fail the whole launch, so an Off row there is sent NOTHING — the release has
     /// no way to say "standard" (<see cref="ReviewerSettings.CodexTier"/>, probed per launch). A release nobody asked, or
     /// that could not say, is sent <c>default</c> as before: omitting it would hand a person's own
@@ -636,7 +636,7 @@ public class CodexRuntime(string id = "codex") : IReviewerRuntime
 
     /// <summary>
     /// The <c>-c</c> overrides that point the Codex CLI at this row's provider — empty for codex's own service — for a
-    /// launch built outside <see cref="Build"/>: the consultant's (PLAN_one_model_catalog.md E2.3).
+    /// launch built outside <see cref="Build"/>: the consultant's (the "one model catalog" plan E2.3).
     /// </summary>
     public IReadOnlyList<string> ProviderArgs => [.. ProviderOverrides];
 
@@ -832,7 +832,7 @@ public sealed class GeminiRuntime(string id = "gemini") : IReviewerRuntime
     /// <summary>The gemini CLI — what a launch starts when no path is configured, and what the probe asks.</summary>
     /// <remarks>
     /// Not the row id, which the interface's default would have been: a second gemini row (`gemini-2`) made the probe start
-    /// a program of that name and report a working reviewer as missing (research/PLAN_one_model_catalog.md, epic 2, story 1).
+    /// a program of that name and report a working reviewer as missing (epic 2, story 1).
     /// </remarks>
     public string DefaultExecutable => "gemini";
 
@@ -901,13 +901,13 @@ public sealed class ReviewerRuntimeSelector(IEnumerable<IReviewerRuntime> runtim
     /// </summary>
     /// <remarks>
     /// <para><c>local</c> reaches an engine on this machine's loopback; <c>api</c> reaches a hosted
-    /// endpoint with a key from THIS person's vault (PLAN_feature_review.md, D10: the Team server does
+    /// endpoint with a key from THIS person's vault (the "feature review" plan, D10: the Team server does
     /// not take part in v1). The Team server derives its own accepted set as
     /// <see cref="RuntimeNames"/> minus this one, so a runtime added on the client side is refused there
     /// by name until somebody decides otherwise — it used to subtract the literal <c>"local"</c>, and
     /// the next machine-only runtime would have been admitted because a set grew.</para>
     /// <para><c>vibe</c> runs on the person's own Mistral sign-in, kept in THIS machine's OS keyring (D12 of
-    /// <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>): a Team server has no such sign-in and no plan for one yet.</para>
+    /// the "vibe and kimi runtimes" plan): a Team server has no such sign-in and no plan for one yet.</para>
     /// <para><c>kimi</c> runs on the person's own Kimi Code sign-in, kept as files in THIS machine's <c>~/.kimi-code/credentials</c> and reached by a
     /// junction from a coai-owned home (D19): the same reason, and a stricter one — a rotating refresh token that two machines would race.</para>
     /// </remarks>

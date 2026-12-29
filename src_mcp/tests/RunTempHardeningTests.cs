@@ -6,7 +6,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// What the E2 code gate and the Opus judge (2026-10-20) found about <see cref="RunTemp"/> and <see cref="RunTempFolder"/>, and what E5 S3 changed: a taken name is
-/// never adopted (the claim is made exclusively, first), and a folder that cannot be removed keeps its claim (<c>todo/PLAN_test_leftovers_E5.md</c>, S3 scenario 3).
+/// never adopted (the claim is made exclusively, first), and a folder that cannot be removed keeps its claim (S3 scenario 3).
 /// </summary>
 /// <remarks>Every test uses a private root inside an owned scope and the seams; none writes a process-wide variable.</remarks>
 public sealed class RunTempHardeningTests : IDisposable

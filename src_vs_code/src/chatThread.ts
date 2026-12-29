@@ -39,7 +39,7 @@ export interface Thread extends ChatMemory {
    */
   session: ChatSession;
   /**
-   * The session that has heard the row's system prompt (PLAN_one_model_catalog.md E4.6c). A turn to any OTHER session —
+   * The session that has heard the row's system prompt (the "one model catalog" plan E4.6c). A turn to any OTHER session —
    * a new conversation, a model switch, a reload — carries it again; absent until the first turn is sent.
    */
   instructed?: ChatSession | undefined;
@@ -345,7 +345,7 @@ export function threadUnder(panels: Pick<ChatPanels, 'get'>, key: object): Threa
 }
 
 /**
- * Whether the next turn carries the row's system prompt (PLAN_one_model_catalog.md E4.6c): when the session sending it has
+ * Whether the next turn carries the row's system prompt (the "one model catalog" plan E4.6c): when the session sending it has
  * not heard it — a new conversation, a model switch, a reload, a reset — and on every turn of a session that forgets each.
  */
 export function hearsRowInstruction(thread: Pick<Thread, 'forgetful' | 'instructed' | 'session'>): boolean {

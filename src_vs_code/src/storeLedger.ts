@@ -4,7 +4,7 @@ import type { LedgerLine } from './roundMoney';
 
 /**
  * The ledger lines of both stores, as the Rounds block reads them (E6.S2, "Stores are not accounts" of
- * todo/PLAN_the_round_counter_tail_E6.md). Pure.
+ * the "round counter tail E6" plan). Pure.
  *
  * <p><b>Activity is summed; status is not.</b> Tokens, money and launches add up across stores. A status — a stated reset — is
  * per (provider, store), so one store's success never hides another's refusal.</p>

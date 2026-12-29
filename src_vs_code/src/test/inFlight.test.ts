@@ -7,7 +7,7 @@ import { askOf, InFlight, settleAfterWrite, settleEverything, tracked } from '..
 import { askPerson } from '../personWait';
 
 /**
- * What the pages posted and the host has not finished (research/PLAN_model_search_and_busy_marks.md §3.8–§3.10).
+ * What the pages posted and the host has not finished.
  *
  * <p>The page's busy mark is drawn from this: an entry per operation, removed in a `finally` however the work ended,
  * and every change announced to every page — so a mark can neither stick on finished work nor vanish from work still
@@ -165,7 +165,7 @@ test('only a positive whole seq with a document id is a numbered ask', () => {
   assert.equal(askOf({ seq: 3, doc: '' }), undefined);
 });
 
-// ---- Waiting on the person (research/PLAN_busy_mark_pauses_while_you_type.md §3.2–§3.3) ----
+// ---- Waiting on the person ----
 // Asked for on 2026-10-02: an action that opens an input box was counted as running while the person typed into it,
 // so the bar ran over their typing. Waiting on the person is not work: it leaves the count, and its time is not counted.
 

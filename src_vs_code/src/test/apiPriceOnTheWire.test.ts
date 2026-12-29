@@ -9,7 +9,7 @@ import { Vendor, vendorsFrom } from '../vendors';
 import { vendorsEnv, wirePrice } from '../vendorsWire';
 
 /**
- * S3.7 of PLAN_feature_review.md, the panel's half: an `api` row's price crosses to the server with the
+ * S3.7 of the "feature review" plan, the panel's half: an `api` row's price crosses to the server with the
  * row — a price is not a secret — so the server can put a cost on a turn whose response carries none.
  *
  * <p>The price is the one the panel already shows: a rate the person TYPED wins, field by field, over

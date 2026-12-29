@@ -14,7 +14,7 @@ import { Node, runPageHtml, type Page } from './pageScriptHarness';
 
 /**
  * Every ConnectOtherAIs page carries BOTH text controls — the size and the tone — and RUNS them: a press
- * posts, and what the host pushes lands on the page (`research/PLAN_every_page_reads_alike.md`, S1).
+ * posts, and what the host pushes lands on the page (S1).
  *
  * <p>Asked for by the operator on 2026-09-29: "we have them; you forgot to apply them". Three pages had
  * both, three had the size only, and five — the Settings tab among them — had neither, and nothing
@@ -23,7 +23,7 @@ import { Node, runPageHtml, type Page } from './pageScriptHarness';
  * nothing reads exactly like a working one in its source text.</p>
  *
  * <p>The Chat presets, Review roles and Gate commands tabs were three more, until E5.1 step 4 of
- * research/PLAN_one_model_catalog.md deleted them — their editors are places of the Settings page, whose controls are the
+ * the "one model catalog" plan deleted them — their editors are places of the Settings page, whose controls are the
  * page's own. The Chat page is the ninth; its state is large enough that its own tests
  * (`chatPage.test.ts`, `aQuestionCanWait.test.ts`) are where both of its controls are run.</p>
  */
@@ -50,7 +50,7 @@ const PAGES: readonly (readonly [name: string, render: () => string])[] = [
   ['Notifications', () => notificationsPageHtml({ rows: [], dataDir: 'd', older: false, loaded: 0, generation: 1 }, 'n')],
   ['Review rounds', () => roundsLogHtml([], 'n')],
   ['Who holds a key', () => usersPageHtml({ view: { kind: 'no-key', said: '' } }, 'n')],
-  // The Settings page (PLAN_one_model_catalog.md E3) — the only one in its tab since E5.1 step 5 removed the page it replaced.
+  // The Settings page (the "one model catalog" plan E3) — the only one in its tab since E5.1 step 5 removed the page it replaced.
   ['Settings page', () => catalogHtml(panelState(''), 'n', 'models')],
   ['Help', () => renderHelpHtml({ language: 'en' })],
   ['Review bugs', () => reviewPageHtml({ pairs: [], nonce: 'n' })],

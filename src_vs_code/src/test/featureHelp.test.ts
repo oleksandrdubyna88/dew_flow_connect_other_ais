@@ -5,7 +5,7 @@ import { HELP_ARTICLES, HELP_LANGUAGES, bodyFor } from '../helpContent';
 
 /**
  * The feature gate's person-facing half is in the help in all five languages (story S3.3 of
- * `todo/PLAN_feature_review.md`).
+ * the "feature review" plan).
  *
  * <p>`bodyFor` marks a translation that is MISSING and says nothing about one that is BEHIND — this
  * repository's own recorded trap — so each new thing is asked of every language by a string all five

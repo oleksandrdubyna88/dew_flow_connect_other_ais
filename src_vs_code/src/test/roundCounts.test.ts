@@ -6,7 +6,7 @@ import { COUNT_UNAVAILABLE, parseRoundCounts, roundCountsFrom, rowIn, totalRound
 import { ANSWER_JSON, KEY_A, KEY_B, MERGED_JSON, THIS_STORE, WSL_SNAPSHOT, WSL_SNAPSHOT_OLD_SPELLING, WSL_STORE } from './roundCountsFixtures';
 
 /**
- * Reading `coai-mcp --round-counts` (story 2.2 of research/PLAN_every_round_is_counted.md): an answer that parses is a
+ * Reading `coai-mcp --round-counts`: an answer that parses is a
  * count, nought included; exit 64 (an older binary), 65, 74, a timeout (-1) and an answer this build cannot read are
  * `unavailable` with their reason — never a zero.
  */

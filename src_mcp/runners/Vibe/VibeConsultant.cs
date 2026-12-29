@@ -9,7 +9,7 @@ namespace CoaiMcp.Runners.Vibe;
 
 /// <summary>
 /// Mistral Vibe as a consultant — the stuck consultant's conversation and a question row's one shot (S3 of
-/// <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>). Every launch is the reviewer's own shape (<see cref="VibeRuntime"/>) and goes
+/// the "vibe and kimi runtimes" plan). Every launch is the reviewer's own shape (<see cref="VibeRuntime"/>) and goes
 /// through the one launch control (<see cref="VibeLaunch"/>, asked by the executor before every launch): the host (D18),
 /// the built environment (D17), the curated model (D10), the owned home and its turn, the version.
 /// </summary>
@@ -17,13 +17,13 @@ namespace CoaiMcp.Runners.Vibe;
 /// <para><b>Never the checkout</b> (D6): Vibe reads only its working folder (M-V11, 6 of 6) and loads its configuration
 /// from it, so it stands in a coai-made sanitised snapshot (<see cref="ConsultantLaunch.Workdir"/>). A conversation keeps
 /// ONE snapshot path, refreshed in place before each turn — a resumed session is bound to the folder it was created in
-/// (research/RESULTS_vibe_confinement.md §22 B, E), and the same path re-filled was read afresh 3 of 3 (§22 D).</para>
+/// (the "vibe confinement" measurement §22 B, E), and the same path re-filled was read afresh 3 of 3 (§22 D).</para>
 /// <para><b>One home per conversation</b> (D17): the caller hands a coai-owned folder in
 /// <see cref="ReviewerSettings.OwnedScratch"/> — <c>coai-vibe/&lt;consultation id&gt;</c> for a conversation, the row's own
 /// scratch folder for a question row — and the home is <see cref="VibeRuntime.HomeFor"/> inside it, the same name every
 /// turn, so <c>--resume</c> finds the session it stored there.</para>
 /// <para><b>Memory is the vendor's</b> (D7): <c>--resume &lt;sessionId&gt;</c>, the id read off <c>--output json</c>, whose every
-/// element carries it (research/RESULTS_vibe_and_kimi_first_probe.md, Output). <b>Usage is per turn</b> (M-V5, 3 of 3: a
+/// element carries it (Output). <b>Usage is per turn</b> (M-V5, 3 of 3: a
 /// resumed export's input is turn one's plus the history, not the sum).</para>
 /// <para><b>Not known, and so not claimed:</b> what Vibe says when it is asked to resume a session it no longer holds — no
 /// cell measured it, so <see cref="DroppedTheConversation"/> recognises nothing and such a turn fails as the exit it is.</para>
@@ -43,7 +43,7 @@ public sealed class VibeConsultant(VibeRuntime inner, string vendor = "vibe") : 
     /// </summary>
     public string QuestionRowAdvice(string reason) =>
         VibeRuntime.IsACapStop(reason)
-            ? "if the question names files, name them exactly — Vibe cannot list a folder (research/RESULTS_vibe_confinement.md §28)"
+            ? "if the question names files, name them exactly — Vibe cannot list a folder"
             : string.Empty;
 
     /// <summary>D6: a copy of the live tree, never the checkout.</summary>

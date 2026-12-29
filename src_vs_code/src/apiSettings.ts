@@ -1,5 +1,5 @@
 /**
- * Per-model settings of an `api` row on the panel's side (story S3.8 of `todo/PLAN_feature_review.md`, the
+ * Per-model settings of an `api` row on the panel's side (story S3.8 of the "feature review" plan, the
  * extension half): what `coai-mcp` reports a row's vendor module can be told, and the three settings a
  * person may set over what calibration settled — the thinking switch, the reasoning effort, the whole-review
  * limit in minutes.

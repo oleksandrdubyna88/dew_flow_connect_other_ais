@@ -10,7 +10,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// Every ONE-SHOT Kimi home — a question row's, a consultant check's — is disposed junction-first by its owner, by the one-shot sweep
-/// after a crash, and by the root-less fallbacks (E5.3 decision g and judgement R4–R6 of <c>todo/PLAN_vibe_and_kimi_runtimes_E5.md</c>;
+/// after a crash, and by the root-less fallbacks (E5.3 decision g and judgement R4–R6 of the "vibe and kimi runtimes E5" plan;
 /// S5.3.7–S5.3.10, S5.3.20): <c>KimiHome.DisposeAllUnder</c> runs UNDER the folder's lock, a <c>Stopped</c> keeps the folder and its lock
 /// file, every other entry goes under the lock, and the lock file and the folder go last, after the release.
 /// </summary>

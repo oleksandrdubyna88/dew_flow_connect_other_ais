@@ -892,7 +892,7 @@ const UNKNOWN_KIND = 'a-kind-from-a-newer-build';
 
 test('a record whose source kind this build does not know is kept, hidden and never overwritten', async () => {
   // The downgrade case for a NEW kind of source: an older build meets a record a newer one wrote.
-  // Measured on 0.85.0 with the kind `terminal` (research/module_extension.md, the rollback table):
+  // Measured on 0.85.0 with the kind `terminal` (the rollback table):
   // the record is refused at the source reader, so every road that would change it answers
   // `incompatible` or `kept`, and both files stay as they were. The mechanism, on the real store.
   const dir = home();

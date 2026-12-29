@@ -207,7 +207,7 @@ test('a release that deletes an older note does not ship', () => {
 });
 
 test('a release the baseline does not name YET ships, because the baseline follows the tag', () => {
-  // Way out A of research/PLAN_the_release_guards_contradict.md. Demanding the row here was one half of a
+  // Way out A of the "release guards contradict" plan. Demanding the row here was one half of a
   // deadlock — the phantom test refuses a row with no tag — and the recovery it forced moved the tag
   // off the release commit, which is what made release-please open an empty mcp 0.39.0 three times on
   // 2026-09-26. The NOTE is still demanded; the row lands after the tag, as it did for 0.28.0.

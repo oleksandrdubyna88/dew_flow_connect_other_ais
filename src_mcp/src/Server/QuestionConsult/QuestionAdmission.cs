@@ -24,7 +24,7 @@ public abstract record RowAdmission
 }
 
 /// <summary>
-/// The admission of one row (PLAN_question_consultant.md, §4): its prompt, its vendor as a launchable row,
+/// The admission of one row: its prompt, its vendor as a launchable row,
 /// the runtime that answers for it, and the planner's verdict on runtime × capability — in that order, each
 /// refusal a sentence naming its cure, and NOTHING launched by this class.
 /// </summary>
@@ -184,7 +184,7 @@ public static class QuestionRowResolver
 
     /// <summary>
     /// Why a row with no runtime of its own names nothing that answers — in the extension's words
-    /// (<c>qconsultWrite.ts</c>, <c>noModel</c>; research/PLAN_names_and_a_missing_root.md story 2). An id that is no
+    /// (<c>qconsultWrite.ts</c>, <c>noModel</c>; the "names and a missing root" plan story 2). An id that is no
     /// runtime's name is a catalog pick the extension sent stranded — its row is gone or no longer ticked; a runtime's own
     /// name that does not answer questions keeps the list of those that do, which is its cure. Never <c>''</c>.
     /// </summary>

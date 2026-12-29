@@ -5,8 +5,7 @@ import { CatalogLayer, LayerWrite } from '../catalogMigration';
 import { migrateOne, unknownKeysOf, unregisteredKeyIn } from '../catalogMigrationRun';
 
 /**
- * The move into the catalog WAITS while this window does not know a key it is about to write
- * (research/PLAN_catalog_migration_waits_for_its_settings.md).
+ * The move into the catalog WAITS while this window does not know a key it is about to write.
  *
  * <p>Extension 0.65.0, 2026-10-09, on the operator's Windows machine: VS Code updated the extension in place before it
  * had activated, the move ran, and its first write was refused — `Unable to write to User Settings because

@@ -40,7 +40,7 @@ export interface ConsultantDefinition extends ConsultantChoice {
 export interface ConsultSettings {
   /**
    * Caller kind → what its consultants RESOLVE to, in the order they are asked: ONE entry for a caller with one consultant, up to
-   * {@link MAX_CONSULTANTS} for one with `also` (D1 of todo/PLAN_cons_asks_several_consultants.md). Every kind in
+   * {@link MAX_CONSULTANTS} for one with `also`. Every kind in
    * {@link CALLER_KINDS} is present and its list is never empty.
    *
    * <p>What the section draws and what a consultation will run on — the RESULT of
@@ -70,7 +70,7 @@ export interface ConsultSettings {
   readonly stored: Readonly<Record<string, readonly ConsultantChoice[]>>;
   /**
    * Caller kind → what was set aside, or cannot be read, in that caller's stored entry — a sentence each (`consultantList.ts`,
-   * D2 of todo/PLAN_cons_asks_several_consultants.md). The page says them under the caller. A caller with nothing to say has no key.
+   * D2 of the "cons asks several consultants" plan). The page says them under the caller. A caller with nothing to say has no key.
    */
   readonly complaints: Readonly<Record<string, readonly string[]>>;
   /** Turns one consultation may take before it closes. */
@@ -86,7 +86,7 @@ export interface ConsultSettings {
 /**
  * The runtimes that can hold a consultation — `shared/feature-availability.json`'s `consultant` list.
  *
- * <p>Read from the shared file (PLAN_one_model_catalog.md D4, E1.2), never typed here; coai-mcp's
+ * <p>Read from the shared file (the "one model catalog" plan D4, E1.2), never typed here; coai-mcp's
  * `ConsultantResolution.Consulting` is held to the same file by `FeatureAvailabilityTests` until E2.1 reads
  * it. The alternative was asking the server, which cannot answer before it is installed — and this list
  * decides which models may be ticked consultant on Models, which has to be drawable the first time the panel opens.</p>
@@ -119,7 +119,7 @@ export { type ConsultantChoice, consultantChoiceFrom, MAX_CONSULTANTS } from './
  * <p><b>Legacy-shaped, deliberately: byte-for-byte the pairs the server ships.</b> `runtime: ''` on
  * each is what makes them resolve on read — the shipped `codex → claude` reaches a Claude CLI with no
  * `claude` reviewer row and no write — and it is what keeps the sibling plan's VALUES
- * (`PLAN_consultant_defaults_from_phase_0.md`) untouched by the plan that changed the shape.</p>
+ * untouched by the plan that changed the shape.</p>
  */
 const SHIPPED_PAIRS: Readonly<Record<string, ConsultantChoice>> = {
   claude: { vendor: 'codex', runtime: '', model: '', baseUrl: '', executablePath: '' },
@@ -175,10 +175,10 @@ type Read = (section: string) => unknown;
  *
  * <p><b>A legacy entry is resolved HERE, on every read, and nothing is written back.</b> A migration
  * that runs when the section is edited never runs for the person who never edits it — and the
- * opening symptom of `PLAN_the_consultant_has_its_own_vendors` was a panel nobody had touched.
+ * opening symptom of the "consultant has its own vendors" plan was a panel nobody had touched.
  * Resolving on read fixes it with no write at all, and identically on both halves once the server
  * applies the same rule (story B3); a pick on the Consultant tab writes a reference to a catalog row
- * (research/PLAN_one_model_catalog.md E4.2). The rows it resolves against are the ones THIS reader sees through `vendorsFrom` — the
+ * (the "one model catalog" plan E4.2). The rows it resolves against are the ones THIS reader sees through `vendorsFrom` — the
  * same parse the Reviewers section draws — so a row a person can see is a row a legacy entry can
  * borrow from.</p>
  */
@@ -363,7 +363,7 @@ export function resolveConsultant(choice: ConsultantChoice, vendors: readonly Ve
 /**
  * Rule (a): the row's runtime, endpoint and CLI path; the row's model only where the entry names none. A
  * CATALOG row (one listing the consultant use) also gives back the name its key is filed under, so a
- * migrated definition resolves to exactly what it was (PLAN_one_model_catalog.md E1.3).
+ * migrated definition resolves to exactly what it was (the "one model catalog" plan E1.3).
  */
 function fromRow(choice: ConsultantChoice, row: Vendor): ResolvedConsultant {
   return {
@@ -433,14 +433,14 @@ export function isCallersOwnRuntime(callerKind: string, runtime: string): boolea
  *
  * <p>The same shape of skew as `ROLE_SWITCH_SINCE` in `prompts.ts`, and it fails the same way —
  * BACKWARDS — which is why it has to be said out loud. Measured 2026-09-15 (story B4 of
- * `PLAN_the_consultant_has_its_own_vendors`) against the last released server, mcp-v0.22.0
+ * the "consultant has its own vendors" plan) against the last released server, mcp-v0.22.0
  * (4fe3cb02), driven over stdio with a definition on the wire: its DTO is `(Vendor, Model)`,
  * `System.Text.Json` skips the three members it does not declare, and it consulted through the
  * REVIEWER ROW with the same id — that row's runtime, endpoint and CLI path — with the entry's model,
  * launch for launch what it did for the legacy pair; a definition whose id had no reviewer row was
  * refused "not configured". So a person who made the consultant's endpoint or CLI path its own sees it
  * in the section and gets the reviewer's, and one who defined a consultant with no reviewer row sees
- * a consultant and gets a refusal. The replies are verbatim in `research/module_server.md`.</p>
+ * a consultant and gets a refusal. The replies are verbatim in the server module notes.</p>
  *
  * <p>`0.23.0`: the last release is 0.22.0, a server's version is stamped from its `mcp-v*` tag at
  * release (`release.yml`), and the server half of this plan (story B3) is the first server change since
@@ -493,7 +493,7 @@ export function consultantSkewNote(
 
 /**
  * The sentence the Consultant section shows while some caller's consultant runs on a runtime the installed server cannot consult
- * on — one sentence per such runtime, each named once — or nothing (E5.7 of todo/PLAN_vibe_and_kimi_runtimes_E5.md, decision 2).
+ * on — one sentence per such runtime, each named once — or nothing (decision 2).
  *
  * <p>Read off the RESOLVED map, because that is what crosses and what the server is asked to run; the entry still crosses
  * (`consultantsEnv` withholds nothing) and the server refuses it by name, which this sentence explains before it happens.</p>

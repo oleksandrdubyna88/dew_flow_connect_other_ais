@@ -4,7 +4,7 @@ import { escapeHtml } from './webviewHtml';
 
 /**
  * What a person writes about a pair on the review page — the box, the sentence beside it, and the
- * little the panel needs to hold a draft (story 4.2 of `PLAN_a_comment_crosses_the_machine_boundary.md`).
+ * little the panel needs to hold a draft.
  *
  * <p><b>A module of its own</b> rather than more of `bugzReviewPage.ts` and `bugzReviewPanel.ts`,
  * which were 709 and 759 lines against the 800 the lint allows. Everything here is pure: markup

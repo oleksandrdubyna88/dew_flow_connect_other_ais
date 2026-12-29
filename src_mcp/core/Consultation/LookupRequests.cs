@@ -31,7 +31,7 @@ public sealed record LookupAsk
 
 /// <summary>
 /// Reads the <c>coai-lookup</c> block an antigravity consultant writes when it needs coai to list a folder or search
-/// for text (research/PLAN_agy_searches_through_coai.md §3) — agy answers in prose, not a schema, so a fenced block it can
+/// for text — agy answers in prose, not a schema, so a fenced block it can
 /// write anywhere in its answer.
 /// </summary>
 /// <remarks>
@@ -74,7 +74,7 @@ public static class LookupRequests
     /// <summary>
     /// A line of prose — or one that opens a block ANYWHERE in it: the text before the fence stays prose, anything after
     /// it on the same line is the block's first line. Live, agy glued the fence to the end of a sentence
-    /// (research/RESULTS_agy_searches_through_coai.md, Windows run 2), and the row's answer became the block itself.
+    /// (Windows run 2), and the row's answer became the block itself.
     /// </summary>
     private static (bool InBlock, bool HadBlock) OutOfBlock(string line, bool hadBlock, List<string> prose, List<string> asked)
     {

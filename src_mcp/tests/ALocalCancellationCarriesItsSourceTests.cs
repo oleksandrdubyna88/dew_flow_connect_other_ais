@@ -12,7 +12,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// A LOCAL review line that ends <c>Cancelled</c> says which token killed it — E3.S2 of
-/// <c>todo/PLAN_the_round_counter_tail_E3.md</c>. The cause is read from the tokens the engine holds (the host's stopping token, the
+/// the "round counter tail E3" plan. The cause is read from the tokens the engine holds (the host's stopping token, the
 /// caller's, the round's own clock), never from the failure's sentence, and it sits on the turn's LAST line only.
 /// </summary>
 /// <remarks>

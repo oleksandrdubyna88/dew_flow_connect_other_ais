@@ -12,7 +12,7 @@ import { type Control, type Page, click, panelState, runPanel, withoutSeq } from
 import { type PageNode, pageTree } from './pageTree';
 
 /**
- * The Question consultant tab, RUN (todo/PLAN_question_consultant.md, S4 acceptance 2): its own script over its
+ * The Question consultant tab, RUN (S4 acceptance 2): its own script over its
  * own markup, through the panel harness — what a person can switch on, pick and press, and what the page then
  * posts. No assertion here reads the page's source for a behaviour (`.agents/PROJECT.md`).
  */

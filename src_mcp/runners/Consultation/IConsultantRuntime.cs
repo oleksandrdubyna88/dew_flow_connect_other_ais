@@ -50,7 +50,7 @@ public sealed record ConsultantLaunch(
 
     /// <summary>
     /// Where a launch that must not stand in the checkout stands instead: the root of a coai-owned SANITISED SNAPSHOT (D6
-    /// of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>) — the conversation's one stable copy of the live tree for the stuck
+    /// of the "vibe and kimi runtimes" plan) — the conversation's one stable copy of the live tree for the stuck
     /// consultant, refreshed in place before each turn; a question row's copy of its granted roots for a plan that stands
     /// in <c>Snapshot</c>. Made by the caller, never by <c>Build</c>. Empty for every adapter that does not ask for one
     /// (<see cref="IConsultantRuntime.NeedsASanitisedSnapshot"/>), whose launch is unchanged.
@@ -108,7 +108,7 @@ public static class ConsultantRoles
     /// <summary>The stuck consultant: a conversation in the live checkout.</summary>
     public const string Consult = "consult";
 
-    /// <summary>A question row: one shot, confined by a plan (PLAN_question_consultant.md).</summary>
+    /// <summary>A question row: one shot, confined by a plan.</summary>
     public const string Question = "question";
 
     /// <summary>
@@ -169,7 +169,7 @@ public static class ConsultantArtefacts
 /// and it is a change to one seam rather than to the adapters. Named by the gate's architecture
 /// reviewer on story 1's code round, and deliberately not built ahead of the vendor that needs it.</para>
 /// </remarks>
-/// <para><b>Since the question consultant</b> (PLAN_question_consultant.md, S1) the launch half —
+/// <para><b>Since the question consultant</b> (S1) the launch half —
 /// <c>Vendor</c>, <c>Build</c>, <c>NeedsAnswerSchema</c>, <c>ReadAdvice</c> — is the base interface
 /// <see cref="IAnsweringRuntime"/>, which a one-shot question row is launched through; what stays
 /// here is about the CONVERSATION, and no existing adapter changed shape.</para>
@@ -184,7 +184,7 @@ public interface IConsultantRuntime : IAnsweringRuntime
     /// <remarks>
     /// <para>Exists so <see cref="IAnsweringRuntime.Build"/> can stay pure while the argv depends on the machine: claude 2.1.258
     /// accepts <c>--restricted</c> and 2.1.197 refuses the launch for it (measured 2026-10-02,
-    /// research/RESULTS_claude_consultant_confinement.md), so the claude adapter asks its CLI here and hands
+    /// the "claude consultant confinement" measurement), so the claude adapter asks its CLI here and hands
     /// the answer to <c>Build</c> as data. A defaulted member rather than a branch on the vendor in the
     /// service: the service calls it for every consultant, the vendor that has nothing to learn says
     /// nothing, and the next vendor whose flags depend on its version adds an override rather than an
@@ -219,11 +219,11 @@ public interface IConsultantRuntime : IAnsweringRuntime
 
     /// <summary>
     /// This vendor's cumulative counters can RESTART — a captured report below the last one is a new counter, billed whole rather than floored
-    /// to a flat zero (decision 12 of E5.4, <c>todo/PLAN_vibe_and_kimi_runtimes_E5.md</c>; <c>ConsultationUsage.IsAReset</c>).
+    /// to a flat zero (decision 12 of E5.4; <c>ConsultationUsage.IsAReset</c>).
     /// </summary>
     /// <remarks>
     /// Declared only by an adapter whose input AND output totals are both measured cumulative (Kimi: M-K5b, M-K16 (d)) — the rule judges the
-    /// pair. antigravity does not: only its input is measured cumulative (research/RESULTS_agy_consult_follow_up.md §3), so an output below the
+    /// pair. antigravity does not: only its input is measured cumulative, so an output below the
     /// last one is no restart. Meaningless unless <see cref="UsageIsCumulative"/>.
     /// </remarks>
     bool UsageCounterMayRestart => false;
@@ -237,13 +237,13 @@ public interface IConsultantRuntime : IAnsweringRuntime
     /// <summary>
     /// What a QUESTION ROW's failure report adds, beyond the launch's own reason, about `reason` — the vendor's sentence for why the launch
     /// stopped. Empty for every vendor but one: only a question has files it was meant to name, so a conversation turn or a check, which
-    /// reports the same stop, never carries this advice (D6 of <c>research/PLAN_vibe_live_round_fixes.md</c>).
+    /// reports the same stop, never carries this advice.
     /// </summary>
     string QuestionRowAdvice(string reason) => string.Empty;
 
     /// <summary>
     /// Whether this consultant must run in a coai-owned SANITISED SNAPSHOT of the live tree rather than in the checkout
-    /// (D6 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>; the unit is <c>Snapshots/ReviewSnapshots</c>).
+    /// (the unit is <c>Snapshots/ReviewSnapshots</c>).
     /// </summary>
     /// <remarks>
     /// The consultant's twin of <c>IReviewerRuntime.NeedsASanitisedSnapshot</c>: a CLI that reads only its working folder
@@ -275,7 +275,7 @@ public interface IConsultantRuntime : IAnsweringRuntime
     /// nobody can grant — a shell command, a read outside the checkout — has it auto-denied and ends its
     /// turn with nothing; asking the same question again meets the same denial, and only the SAME
     /// conversation can be told the permission will not come. Measured on agy 1.2.15, 2026-10-02: 6 of 6
-    /// such follow-ups answered in prose (research/RESULTS_agy_consult_follow_up.md).</para>
+    /// such follow-ups answered in prose.</para>
     /// <para>Pure — it reads the finished launch — and defaulted, so a vendor whose turns cannot end this
     /// way says nothing. <c>ConsultantTurn</c> decides WHETHER a follow-up runs — the launch answered
     /// nothing, there is time, the tree is clean — and asks this only once the first of those holds; this
@@ -286,7 +286,7 @@ public interface IConsultantRuntime : IAnsweringRuntime
     /// <summary>The permission words this vendor reported denying in a finished launch — empty when none.</summary>
     /// <remarks>
     /// The vendor's own vocabulary, kept as it is (<c>command</c>, <c>read_file</c>): the follow-up names it
-    /// back, and epic 2 of PLAN_the_consultant_works_on_every_vendor.md classifies a failed turn by it.
+    /// back, and epic 2 of the "consultant works on every vendor" plan classifies a failed turn by it.
     /// </remarks>
     IReadOnlyList<string> DeniedActions(ReviewerLaunch launched) => [];
 
@@ -304,7 +304,7 @@ public interface IConsultantRuntime : IAnsweringRuntime
     /// when it recorded none this adapter can name.
     /// </summary>
     /// <remarks>
-    /// The whole-branch review of PLAN_the_consultant_works_on_every_vendor.md (2026-10-03), finding F. The
+    /// The whole-branch review of the "consultant works on every vendor" plan (2026-10-03), finding F. The
     /// classification read agy's permission words (<c>command</c>, <c>read_file</c>, <c>read_url</c>) for EVERY vendor, so a
     /// claude turn whose <c>permission_denials</c> showed a refused <c>Read</c> was classified <c>empty</c>. Each adapter
     /// now maps its own vocabulary; one that maps nothing says nothing, and the empty answer stands.

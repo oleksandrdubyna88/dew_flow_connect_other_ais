@@ -477,7 +477,7 @@ test('an answer whose lists of errors and notes the server cut says so beside th
   assert.equal(whole.one('.coai-page__failed').hidden, true, 'an answer that was not cut says nothing');
 });
 
-// ----- the pressed chips survive a repaint of the Settings document (research/PLAN_settings_tabs.md, D5)
+// ----- the pressed chips survive a repaint of the Settings document (D5)
 
 test('the pressed chips are kept the moment they are pressed, and a repainted page presses them again: the filtered rows come back with the tree', async () => {
   const tree = load('plan-tree-v2.json');

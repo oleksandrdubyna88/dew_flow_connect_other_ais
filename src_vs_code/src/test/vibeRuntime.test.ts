@@ -24,7 +24,7 @@ import { panelState, runPanel } from './panelPageHarness';
 import { pageTree } from './pageTree';
 
 /**
- * The `vibe` runtime on the panel's side — S2 of todo/PLAN_vibe_and_kimi_runtimes.md: Mistral's own CLI on the person's
+ * The `vibe` runtime on the panel's side — S2 of the "vibe and kimi runtimes" plan: Mistral's own CLI on the person's
  * own subscription, signed in as itself.
  *
  * <p>Two ways it goes wrong silently, and both are older than this runtime: a runtime the parser does not know comes

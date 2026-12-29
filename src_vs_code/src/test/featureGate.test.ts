@@ -11,7 +11,7 @@ import { lastWrite, panelState, runPanel } from './panelPageHarness';
 
 /**
  * The person's side of the feature gate: which vendors review a whole FEATURE (story S3.3 of
- * `todo/PLAN_feature_review.md`, §4.14).
+ * the "feature review" plan, §4.14).
  *
  * <p><b>Absent is NO</b>, unlike the plan and code ticks, because the server reads it that way
  * (`ProviderSettings.Feature`, S2.1: only a written `true` is yes) — a settings file written before the

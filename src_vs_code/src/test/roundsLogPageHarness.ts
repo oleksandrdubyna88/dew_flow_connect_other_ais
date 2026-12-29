@@ -166,7 +166,7 @@ export function stub(): Stub {
     },
     getAttribute: () => null,
     setAttribute() { /* the page sets attributes it never reads back here */ },
-    // A real element has one, and the busy bar calls it as the page loads (research/PLAN_busy_marks_on_every_webview.md).
+    // A real element has one, and the busy bar calls it as the page loads.
     removeAttribute() { /* nor removes any it reads back */ },
     querySelectorAll: () => [],
   };

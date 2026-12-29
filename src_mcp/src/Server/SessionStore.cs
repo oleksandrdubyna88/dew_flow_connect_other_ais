@@ -24,7 +24,7 @@ namespace CoaiMcp.Server;
 /// <para><b>It is what was ASKED for, not necessarily what answered.</b> A Team server picks the
 /// model for the account it claims and reports none back, and an escalation can run a stronger one —
 /// so this is the client's side of the question until the server answers it too — the plan named
-/// `PLAN_the_log_names_the_model` records what step 2 needs. Naming that limit here rather than
+/// the "log names the model" plan records what step 2 needs. Naming that limit here rather than
 /// letting the log imply more than it knows.</para>
 /// </remarks>
 /// <param name="Effort">
@@ -124,7 +124,7 @@ public sealed record RoundRecord(
 
     /// <summary>
     /// The round's identity across the wire — 32 hex characters minted when it started
-    /// (<see cref="RoundKeys"/>, story 4.1 of research/PLAN_every_round_is_counted.md), which every launch of the round
+    /// (<see cref="RoundKeys"/>), which every launch of the round
     /// carries to a Team server. Empty for a round recorded before the field existed, and for a skipped round, which
     /// launched nothing.
     /// </summary>
@@ -236,7 +236,7 @@ public sealed record RoundRecord(
     /// <para><b>Nullable, and NOT normalised on the way in</b>, for <see cref="Caller"/>'s reason: a round written before this field,
     /// a skipped, interrupted or running round and every feature or document round say nothing about authors, and a getter that
     /// materialised an empty snapshot would turn "not recorded" into "recorded as nothing" the next time the session is saved — on
-    /// every progress tick (<c>research/PLAN_a_round_records_who_wrote_the_code_and_how_much_E5.md</c> §3).</para>
+    /// every progress tick.</para>
     /// <para>Text-free by construction (ids, closed words, counts, tokens). Kept in the file and in <c>coai.db</c>; the <c>open</c> and
     /// <c>status</c> answers strip it — the rows would cost the calling AI up to several KB of context per round.</para>
     /// </remarks>
@@ -688,7 +688,7 @@ public sealed class SessionStore(string dataDir, RoleCatalog? catalog = null)
         // an empty or half-written session, and a retry would only have repeated the risk. Measured 2026-10-20 (Windows 11 26300): one
         // in-place writer and one mover on one file for 4 s — the in-place writer was refused 273 times (sharing violation,
         // 0x80070020), the mover 337 times (`UnauthorizedAccessException`, 0x80070005). The move is now the only road, and its retry
-        // lives in `AtomicFile.MoveOver` alone (PLAN_the_suite_is_deterministic_and_leaves_no_temp.md, C25 / S5).
+        // lives in `AtomicFile.MoveOver` alone (C25 / S5).
         using var turn = SessionTurn.Take(file);
         FileWriter(file, json);
     }

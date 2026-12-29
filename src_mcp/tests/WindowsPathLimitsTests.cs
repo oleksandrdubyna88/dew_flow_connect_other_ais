@@ -8,7 +8,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// Windows' path limits are ONE named pair of constants, and every C# caller reads them
-/// (<c>.agents/conventions/common/platform-limits.md</c> §1 item 4; <c>research/PLAN_one_windows_path_limit.md</c>).
+/// (<c>.agents/conventions/common/platform-limits.md</c> §1 item 4).
 /// </summary>
 /// <remarks>
 /// The pins hold the probed numbers as literals on purpose: a pin that read the constant could not go red when the

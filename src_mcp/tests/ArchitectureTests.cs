@@ -62,7 +62,7 @@ public sealed class ArchitectureTests
     /// The round engine asks the MCP-facing service nothing: what it needs is handed to it.
     /// </summary>
     /// <remarks>
-    /// <para>The rule <c>todo/PLAN_the_round_engine_leaves_the_panel_service.md</c> names: a moved member
+    /// <para>The rule the "round engine leaves the panel service" plan names: a moved member
     /// that still reaches back into <c>PanelService</c> has not found its seam. Every unit the engine is
     /// made of is held to it, not only <c>RoundEngine</c> itself — a back-reference in the roster or the
     /// orders is the same road one hop away. The files are the ones under <c>Server/Rounds/</c>, found

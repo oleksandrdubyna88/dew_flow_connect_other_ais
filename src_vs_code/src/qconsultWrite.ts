@@ -8,7 +8,7 @@ import { RESERVED_FILE_NAMES } from './rolesPrompts';
 import { VENDOR_PRESETS, type Vendor, normaliseId } from './vendors';
 
 /**
- * The Question consultant section's DECISIONS and its WRITE path (todo/PLAN_question_consultant.md, S4) —
+ * The Question consultant section's DECISIONS and its WRITE path (S4) —
  * which pair a row may run, when its switch may be turned on, and what an edit stores.
  *
  * <p>Pure and `vscode`-free: the section draws what these answer and the
@@ -147,7 +147,7 @@ export function isQconsultCommand(value: string): value is QconsultCommand {
 /** The keys a row's controls carry, and which field each one edits. */
 export const ROW_KEYS = [
   'qconsultRowPrompt', 'qconsultRowEnabled',
-  // The row's pick of a catalog row ticked "question consultant" (PLAN_one_model_catalog.md E4.2).
+  // The row's pick of a catalog row ticked "question consultant" (the "one model catalog" plan E4.2).
   'qconsultRowPick',
 ] as const;
 
@@ -195,7 +195,7 @@ const EDITS: Readonly<Record<RowKey, Edit>> = {
 };
 
 /**
- * A catalog row picked (PLAN_one_model_catalog.md E4.2): the question row becomes a REFERENCE to it —
+ * A catalog row picked (the "one model catalog" plan E4.2): the question row becomes a REFERENCE to it —
  * its model is edited on Models — and keeps its id and prompt; it goes OFF, because the pair it was switched on as is
  * gone. A row not ticked "question consultant" is refused: it arrives in a webview message.
  */

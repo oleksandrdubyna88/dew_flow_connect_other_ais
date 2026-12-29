@@ -8,7 +8,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// A round's scratch holding a Kimi reviewer's home is disposed JUNCTION-FIRST (S4.15 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>, the plan round's
+/// A round's scratch holding a Kimi reviewer's home is disposed JUNCTION-FIRST (S4.15 of the "vibe and kimi runtimes E4" plan, the plan round's
 /// judge's edit): the round KNOWS it holds Kimi homes, so D19's order is done explicitly by <see cref="KimiHome.DisposeAllUnder"/> before the shared
 /// deleter — which is the second belt and meets no link any more. The person's folder keeps every file, bytes and read-only bit.
 /// </summary>

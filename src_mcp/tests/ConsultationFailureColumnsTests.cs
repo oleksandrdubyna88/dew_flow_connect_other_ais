@@ -9,7 +9,7 @@ namespace CoaiMcp.Tests;
 /// Why a consultation failed reaches the log page — and a database written before that column still draws.
 /// </summary>
 /// <remarks>
-/// <para>Step 19, <c>WhyAConsultationFailed</c> (17 on its own branch, renumbered when it was rebased onto <c>main</c>; PLAN_the_consultant_works_on_every_vendor.md, E2.4). Real
+/// <para>Step 19, <c>WhyAConsultationFailed</c> (17 on its own branch, renumbered when it was rebased onto <c>main</c>, E2.4). Real
 /// SQLite over a temp directory, as <see cref="ConsultationOutcomeSourceTests"/> does it: the point is that
 /// the SQL runs.</para>
 /// <para>The log reader opens READ-ONLY, so the steps never run for it: a data directory last written by the

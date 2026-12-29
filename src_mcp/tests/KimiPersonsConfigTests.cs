@@ -6,7 +6,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The person's OAuth slot, READ from their own <c>config.toml</c> and never copied (E4.2 of
-/// <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>, S2.1–S2.3): only the managed provider's own two tables are read — the
+/// the "vibe and kimi runtimes E4" plan, S2.1–S2.3): only the managed provider's own two tables are read — the
 /// <c>moonshot-ai</c> row's <c>api_key</c>, the hooks and the services never leave the file.
 /// </summary>
 public sealed class KimiPersonsConfigTests

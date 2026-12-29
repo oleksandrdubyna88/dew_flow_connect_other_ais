@@ -5,7 +5,7 @@ namespace CoaiMcp.Core.QuestionConsult;
 
 /// <summary>
 /// The shape an <c>api</c> question row answers in: the consultant's one-string answer, plus the
-/// <c>sourceRequests</c> a feature reviewer may make (PLAN_question_consultant.md, A9).
+/// <c>sourceRequests</c> a feature reviewer may make (A9).
 /// </summary>
 /// <remarks>
 /// <para>DERIVED from <see cref="ConsultAnswerSchema.Json"/> by the same step that derives the feature

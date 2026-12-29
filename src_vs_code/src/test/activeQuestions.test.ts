@@ -8,7 +8,7 @@ import { panelState, runPanel } from './panelPageHarness';
 import { textOf } from './renderedText';
 
 /**
- * **Active questions**, RUN (todo/PLAN_question_consultant.md, S4 acceptance 3): the sidebar page with its own
+ * **Active questions**, RUN (S4 acceptance 3): the sidebar page with its own
  * script, the region as it is drawn and as a live push replaces it — a consulting question one line per model,
  * advancing as rows settle. (The person's card with its Answer button, and every answer folded under it, went with the held gate: v2 E4, story
  * s6-dead-v1-out.)

@@ -22,7 +22,7 @@ import {
 } from '../consultantHealth';
 
 /**
- * The Consultant tab's source of truth, READ — epic 5 (E5.1) of PLAN_the_consultant_works_on_every_vendor.md.
+ * The Consultant tab's source of truth, READ — epic 5 (E5.1) of the "consultant works on every vendor" plan.
  *
  * <p>What the server answers (`--consultants`, `--check-consultant`) and what it leaves on disk for the other side
  * (`consultations/health/consultants.json`, `&lt;kind&gt;.check.json`) are parsed here, and the two halves ship

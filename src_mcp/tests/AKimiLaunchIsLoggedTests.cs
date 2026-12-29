@@ -12,7 +12,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// A Kimi launch leaves one Debug line with what the shim ended with (decision 75 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>): on SUCCESS the exit code and the
+/// A Kimi launch leaves one Debug line with what the shim ended with: on SUCCESS the exit code and the
 /// report's <c>end</c> were visible nowhere — not in the log, the ledger or the round record — so a live check could not confirm exit 0 and <c>answered</c>.
 /// </summary>
 public sealed class AKimiLaunchIsLoggedTests : IDisposable

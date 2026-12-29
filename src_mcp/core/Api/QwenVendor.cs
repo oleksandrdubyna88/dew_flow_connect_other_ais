@@ -13,7 +13,7 @@ namespace CoaiMcp.Core.Api;
 /// <para><b>Defaults</b> (calibrated under the twenty-minute limit): <c>medium</c>, thinking on. At the
 /// default tier and at <c>high</c> the mid-size task never answered inside the limit; at <c>medium</c> it
 /// answered in 5.4 minutes and the largest task in 7.7 and 11.5. Recorded in
-/// <c>RESULTS_feature_reviewer_models.md</c>.</para>
+/// the "feature reviewer models" measurement.</para>
 /// </remarks>
 public sealed class QwenVendor : IApiVendor
 {

@@ -145,7 +145,7 @@ export interface ConversationRecord {
    */
   readonly access?: 'agent';
   /**
-   * The catalog row the conversation was spoken to (PLAN_one_model_catalog.md E4.6a), so a resume opens on that row
+   * The catalog row the conversation was spoken to (the "one model catalog" plan E4.6a), so a resume opens on that row
    * and not on another row that offers the same `modelId`. ABSENT for a record written before it existed, which reads
    * as it did; a malformed value is dropped rather than the conversation — so, as with `access`, no version move.
    */

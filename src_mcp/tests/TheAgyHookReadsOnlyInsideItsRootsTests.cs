@@ -11,7 +11,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The agy hook allows a file reader only on a file inside a folder the launch was given — and never one inside the coai
-/// folder it runs from (research/PLAN_the_agy_hook_checks_the_path.md, story S1).
+/// folder it runs from.
 /// </summary>
 /// <remarks>
 /// <para>The fixture and its helpers are <see cref="AgyHookFixture"/>'s. The hook knows the coai folder (<c>W/home</c>) from where it runs

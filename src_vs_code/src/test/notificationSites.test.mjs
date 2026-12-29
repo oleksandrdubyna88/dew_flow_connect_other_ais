@@ -144,7 +144,7 @@ test('a `code` belongs to a notice, and an object that merely has a `code` prope
 // and it speaks four times — no server installed, a consultation swept out of the log, a server too
 // old for the mode, and the server's own refusal. Every one of them is a REASON a button a person
 // just pressed did nothing, which is the shape this funnel was bought for.
-// 115 → 117 on 2026-09-17, story 3 of PLAN_who_holds_a_key: the Users tab speaks twice. It ASKS
+// 115 → 117 on 2026-09-17, story 3 of the "who holds a key" plan: the Users tab speaks twice. It ASKS
 // before revoking a contributor key — naming the note and the last-use month rather than the id,
 // because hex ids look alike and the action is immediate and final — and it says so when an action
 // could not be finished at all. Both are new flows rather than routed ones.
@@ -152,7 +152,7 @@ test('a `code` belongs to a notice, and an object that merely has a `code` prope
 // one press from Copy and it revokes — the same irreversible act the table's Revoke button already
 // confirmed — so the two are confirmed the same way rather than one of them being a rule nobody can
 // rely on.
-// 118 → 121 on 2026-09-17, story 5 of PLAN_who_holds_a_key: the Bugz section can SEND. It speaks
+// 118 → 121 on 2026-09-17, story 5 of the "who holds a key" plan: the Bugz section can SEND. It speaks
 // three times — the server binary is not installed, the send was refused before anything left (an
 // address that must not carry a key, no key, nothing waiting, or a send already running), and what
 // the run came to. The last one is the story: uploading used to be a CLI invocation whose result
@@ -161,7 +161,7 @@ test('a `code` belongs to a notice, and an object that merely has a `code` prope
 // that fails outright — a binary deleted between the check and the run, a permission — would
 // otherwise leave the section exactly as it was, with a button somebody just pressed and nothing
 // anywhere saying why nothing happened.
-// 122 → 123 on 2026-09-17, stories 6 and 7 of PLAN_the_tail_of_the_command_split: FOLLOWING A
+// 122 → 123 on 2026-09-17, stories 6 and 7 of the "tail of the command split" plan: FOLLOWING A
 // RENAME now says something. Both of that path's failures were console-only — a conversation that
 // could not be refiled, and an `index.refresh()` that threw AFTER records had been refiled. The
 // second is the one that earns a place here: the data is then right and the screen is wrong, so the
@@ -169,7 +169,7 @@ test('a `code` belongs to a notice, and an object that merely has a `code` prope
 // one per conversation: a folder refactor moves many at once, so the counts are gathered and
 // `followReport` chooses a single sentence.
 // the ± zoom and ± tone controls, and a settings write that fails now says so. Every other page
-// 123 stays 123 on 2026-09-17, story 1.1 of PLAN_the_review_page_can_be_read, and the reason is
+// 123 stays 123 on 2026-09-17, story 1.1 of the "review page can be read" plan, and the reason is
 // worth more than the number. The review panel gained the zoom and tone controls, and a settings
 // write that fails now says so - one new place. But helpPanel.ts had the SAME helper privately over
 // showWarningMessage, and three reviewers across two providers called the duplication in one round.
@@ -212,30 +212,30 @@ test('a `code` belongs to a notice, and an object that merely has a `code` prope
 // 141 → 140 on 2026-09-25, issue #538: a prompt button adopts text the person wrote as the material under its
 // question, so its "the box holds something you wrote — so it was left alone" notice
 // (`preset-instruction-left-alone`) can no longer happen and went with the branch that raised it. The model button's own notice of the same kind stays.
-// 140 → 141 on 2026-09-26, PLAN_feature_review S3.6: Add a reviewer lists the vault's API keys as `!name`, and
+// 140 → 141 on 2026-09-26, the "feature review" plan S3.6: Add a reviewer lists the vault's API keys as `!name`, and
 // when it can list none it shows one row saying why; picking that row says the reason where a person reads it
 // (`vault-keys-not-listed`). One place, because it is one refusal.
-// 141 → 142 on 2026-10-02, PLAN_question_consultant S4: the Question consultant tab refuses a change it cannot
+// 141 → 142 on 2026-10-02, the "question consultant" plan S4: the Question consultant tab refuses a change it cannot
 // store — a prompt a row still runs, a title that makes no id, a folder that is a drive root or the data folder —
 // and says why (`question-consultant-change-refused`). One place, because every one of them is the same refusal.
-// 142 → 143 on 2026-10-03, PLAN_the_consultant_works_on_every_vendor epic 5: the Consultant tab's Check runs one real,
+// 142 → 143 on 2026-10-03, the "consultant works on every vendor" plan epic 5: the Consultant tab's Check runs one real,
 // PAID turn, so it asks first in a modal naming the vendor, the scratch folder and the session it leaves
 // (`paid-consultant-check`). One place, because it is one confirmation.
 // 143 → 144 on 2026-10-03, the whole-branch review of that plan (P): a landed Check is announced through the funnel
 // (`consultant-check-landed`, subject the caller kind) — the page's check lines are rebuilt with every repaint and so
 // can never be a live region a screen reader hears. One place, because it is one outcome.
-// 144 → 146 on 2026-10-04, PLAN_the_security_tab_reads_at_a_glance epic 3: the Security lane tab's buttons say why a
+// 144 → 146 on 2026-10-04, the "security tab reads at a glance" plan epic 3: the Security lane tab's buttons say why a
 // press did nothing or less than asked (`security-lane-command` — a pair that moved, a prompt that was not added, a file
 // that could not be deleted) and ask before they delete or drop anything (`security-lane-confirm` — Restore default over
 // a file holding text, Remove custom prompt). Two places: one refusal, one confirmation.
-// 146 → 150 on 2026-10-04, research/PLAN_bugz_keys_per_server.md: a key typed while this side names no Bugz server is
+// 146 → 150 on 2026-10-04, the "bugz keys per server" plan: a key typed while this side names no Bugz server is
 // refused before the box opens (`bugz-key-needs-a-server`); keys saved before they were filed per server are offered once
 // per window (`bugz-legacy-keys`, whose one button only OPENS the choice), settled in a modal that names the server
 // and what each answer costs (`bugz-settle-old-keys`), and every outcome is said (`bugz-old-keys-settled`).
-// 150 → 151 on 2026-10-04, PLAN_one_model_catalog.md E1.1: a model-bearing setting a workspace or folder tried to
+// 150 → 151 on 2026-10-04, the "one model catalog" plan E1.1: a model-bearing setting a workspace or folder tried to
 // set is no longer applied, and `model-setting-from-workspace` says so once per window, offering to copy it to the
 // person's own settings — so a team setup in `.vscode/settings.json` is not lost without a word. One refusal.
-// 151 → 155 on 2026-10-04, PLAN_one_model_catalog.md E1.3: the one-time move of consultant and question-consultant
+// 151 → 155 on 2026-10-04, the "one model catalog" plan E1.3: the one-time move of consultant and question-consultant
 // models into the catalog says what it LEFT (`catalog-migration-left` — a refusal past 64 models, a name that is not
 // a model id) and that a run stopped part way (`catalog-migration-failed`); its restore command asks first
 // (`catalog-restore-confirm`, modal) and says when there is nothing to restore (`catalog-restore-none`). A move that
@@ -243,49 +243,49 @@ test('a `code` belongs to a notice, and an object that merely has a `code` prope
 // 155 → 156 on 2026-10-04, PR #681 (CodeRabbit): a restore stopped part way has its own sentence
 // (`catalog-restore-failed`) — the migration's "the next start finishes it" is false for a restore. One failure.
 // (E1's three steps renumbered by +4 when PR #683 landed first.)
-// 156 → 160 on 2026-10-05, PLAN_one_model_catalog.md E3.2: the Models tab's edits say why one was refused
+// 156 → 160 on 2026-10-05, the "one model catalog" plan E3.2: the Models tab's edits say why one was refused
 // (`a-catalog-edit-refused` — a duplicate or an add past 64 models, a use the runtime cannot take, the last model of a
 // review stage removed; two sites), that ticking Bugz moved its one ranking model (`bugz-model-moved`), and the add
 // picker's Team server line says where to add a server when none is signed in (`no-team-server-to-add-from`).
 // 160 → 161 on 2026-10-05, epic 3's code round: the add is refused again AFTER its picker when another window filled
 // the catalog meanwhile (`a-catalog-edit-refused`, a third site of the same refusal).
-// 161 → 162 on 2026-10-08, PLAN_one_model_catalog.md E5.1 step 2: a Bugz collect with a stranded pick, or none, is
+// 161 → 162 on 2026-10-08, the "one model catalog" plan E5.1 step 2: a Bugz collect with a stranded pick, or none, is
 // refused by a sentence naming Models (`no-ranking-model`) instead of running with an empty or stale `--model`.
-// 162 → 163 on 2026-10-09, research/PLAN_catalog_migration_waits_for_its_settings.md: a window that will not load the
+// 162 → 163 on 2026-10-09, the "catalog migration waits for its settings" plan: a window that will not load the
 // updated extension's settings says once that the move waits for a reload (`catalog-migration-waits-for-reload`, a
 // warning with Reload Window) — instead of the ERROR an update in place used to show.
-// 163 → 164 on 2026-10-10, research/PLAN_paths_per_side.md E5.3: a path of THIS side that is not where the settings say it
+// 163 → 164 on 2026-10-10, the "paths per side" plan E5.3: a path of THIS side that is not where the settings say it
 // is — a question-consultant folder, a model's CLI, another installation's data folder, the named data folder itself —
 // is said at every window start and whenever it goes missing, once per path (`setting-path-missing`, a warning with
 // **Open in Settings**), through the new `notifyOnceThen` door. It replaces, for exactly those folders, the generic
 // "the server could not understand a setting" toast, which keeps every other sentence — never two toasts for one folder.
-// 164 → 166 on 2026-10-11, research/PLAN_paths_per_side.md, E3 as built: a model's per-side CLI path that is gone while a copy
+// 164 → 166 on 2026-10-11, the "paths per side" plan, E3 as built: a model's per-side CLI path that is gone while a copy
 // of it is kept — an older extension's save drops it from every row — is said once per run and per row, as "a previously
 // saved value", with **Restore** (`cli-path-value-dropped`, an offer); and a Restore that finds the row changed since the
 // offer writes nothing and says why (`cli-path-restore-refused`). Two places, because they are two kinds: an offer and a
 // refusal. The restore never runs on its own — a missing value looks the same whoever removed it.
-// 166 -> 167 on 2026-10-17 (E6 of research/PLAN_kimi_and_vibe_on_linux.md): the Kimi card's *Clear the stuck Kimi marker* says what its one-shot
+// 166 -> 167 on 2026-10-17: the Kimi card's *Clear the stuck Kimi marker* says what its one-shot
 // mode answered (`kimi-marker-cleared`, class outcome) — one outcome, routed through `notify`; the press is the only thing that speaks.
-// 167 -> 170 on 2026-11-10 (E1.S3 of research/PLAN_the_chat_opens_from_a_terminal_E1.md): the terminal door says three things, each a refusal or a
+// 167 -> 170 on 2026-11-10: the terminal door says three things, each a refusal or a
 // failure routed through `notify` — there is no terminal to read (`no-terminal-here`), nothing was selected or the copy failed
 // (`nothing-selected-in-terminal`), and the whole command failed (`terminal-door-failed`).
 // 170 -> 171 on 2026-11-10 (E1 review): a terminal whose name is not an identity — empty, over 500 units, or holding a control
 // character — is refused before its selection is captured (`terminal-name-unusable`), because the chat it would open is saved
 // with no source and so has no road back and no protection against a Claude tab taking it.
-// 171 -> 174 on 2026-11-11 (E2.S3 of research/PLAN_the_chat_opens_from_a_terminal_E2.md): the road to a terminal's remote Claude session asks the person
+// 171 -> 174 on 2026-11-11: the road to a terminal's remote Claude session asks the person
 // once for each host (`read-remote-session`, a modal confirmation), asks again from the panel's *hosts read over ssh* list
 // (`change-remote-host-answer`, a modal with **Forget**), and says that no host has been asked yet (`no-remote-host-asked`, an outcome) —
 // all three through `notifyAndAsk` / `notify`.
-// 174 -> 177 on 2026-11-11 (E2.S4 of research/PLAN_the_chat_opens_from_a_terminal_E2.md): the two terminal doors say what they found — a refusal when there is no
+// 174 -> 177 on 2026-11-11: the two terminal doors say what they found — a refusal when there is no
 // question to hand over (`no-question-from-terminal`, one site for both verbs) — and each fails with a fixed sentence and no error text
 // (`question-not-taken-from-terminal`, `question-not-added-from-terminal`).
-// 177 -> 182 on 2026-11-17 (E3.S2 and E3.S3 of research/PLAN_the_chat_opens_from_a_terminal_E3.md), five sites. S2: go-to pressed in a terminal says there is no
+// 177 -> 182 on 2026-11-17, five sites. S2: go-to pressed in a terminal says there is no
 // terminal to go from (`no-terminal-for-goto`, a refusal), and its command fails with the same fixed sentence as go-to's (`conversation-not-opened`). S3: the skip-list
 // check of the terminal keys offers **Add** for the person's own user list (`skip-list-hides-terminal-keys`, a `notifyAndAsk`), says once, with no button, that a workspace
 // or folder list hides them (`skip-list-hidden-by-workspace`), and says when the write did not take (`skip-list-not-written`).
 // 182 -> 183 on 2026-11-17 (E3.S2 review, m3): the offer to start a conversation from a terminal catches a rejection of the terminal door and says it as the
 // registered command does (`terminal-door-failed`, one more site, the same code).
-// 183 -> 185 on 2026-11-17 (E2.S2 of research/PLAN_auto_never_asks_a_person_E2.md), two sites: the one notification of the reset of When the rounds run out to
+// 183 -> 185 on 2026-11-17, two sites: the one notification of the reset of When the rounds run out to
 // Auto, in its two forms (`on-exhausted-migrated`, an `outcome`), and the warning for a settings file that refused the change (`on-exhausted-not-reset`).
 // 185 -> 180 on 2026-11-22 (v2 E3.S2): the commands page and the Security lane tab went, with their five notices
 // (`command-edit-refused`, `commands-page-failure`, `remove-command`, `security-lane-command`, `security-lane-confirm`).
@@ -294,14 +294,14 @@ test('a `code` belongs to a notice, and an object that merely has a `code` prope
 // 181 -> 176 on 2026-11-23 (v2 E4, story s6-dead-v1-out), five sites removed (E4) with the escalation watcher and its answer flow: the modal of a waiting review
 // (`a-review-is-waiting`), the answer that could not be written (`answer-not-written`), a question already answered elsewhere (`question-already-answered`),
 // an id that is not a file name (`question-id-is-not-a-filename`) and "no review is waiting" (`no-question-waiting`). The server has no held gate left to ask.
-// 176 -> 177 on 2026-11-24 (E1.S1 of research/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E1_S1_spec.md), one site: a "Not this host" or a stop that the refusals
+// 176 -> 177 on 2026-11-24, one site: a "Not this host" or a stop that the refusals
 // file did not take (`remote-host-refusal-not-kept`, a warning with the one action Save now). The two sites the first text of the spec added do not exist.
-// 177 -> 179 on 2026-11-24 (E1.S4 of research/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E1.md), two sites of the accounts list's window: the daily notice of the
+// 177 -> 179 on 2026-11-24, two sites of the accounts list's window: the daily notice of the
 // hosts the round allowed by itself (`accounts-hosts-allowed`, one action Open settings) and the first-round notice that the hosts a person allowed are now read every
 // 10 minutes (`accounts-read-every-ten-minutes`).
-// 179 -> 180 on 2026-11-26 (E2.S1 of research/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E2_S1_spec.md), three codes: the per-host question `read-remote-session` goes, the one
+// 179 -> 180 on 2026-11-26, three codes: the per-host question `read-remote-session` goes, the one
 // question `read-accounts-permission` (a modal) and the notice of an Allow that the file did not take `accounts-permission-not-kept` (a warning with the action Save now) come.
-// 180 -> 179 on 2026-11-26 (E2.S4 of research/PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E2.md), three codes: the two notices of E1.S4 go (`accounts-hosts-allowed`, `accounts-read-every-ten-minutes`) and
+// 180 -> 179 on 2026-11-26, three codes: the two notices of E1.S4 go (`accounts-hosts-allowed`, `accounts-read-every-ten-minutes`) and
 // the one notice of the tab comes (`accounts-can-be-shown`, one action Open).
 // 179 -> 184 on 2026-12-03 (epoch 4 E2 s3 t1, the saved sessions commands), five codes of the sessions module: `sessions-command-done`, `sessions-command-refused`, `sessions-no-host-entry`,
 // `sessions-no-session-row` and `sessions-reconnect-gave-up`. The words of creds are in the field `shown`, which the ledger does not keep.
@@ -312,9 +312,9 @@ test('a `code` belongs to a notice, and an object that merely has a `code` prope
 // 186 -> 190 on 2026-12-12 (epoch 4 E2, the re-review after ledger entry 3.2, findings 2, 4 and 5), three new codes of the sessions module: `sessions-reconnect-stopped` (an attach that no retry mends, one action
 // Attach again), `sessions-record-dropped` (a new session whose terminal ended with a failing code is not saved, and why) and `sessions-opened-late` (creds opened a terminal after coai stopped waiting). The
 // reconnect notice is now three calls (gave-up, ended, stopped) instead of one call with a ternary, so the count rises by four; every call goes through the funnel.
-// 179 -> 180 on 2026-12-13 (E4.S4 of research/PLAN_data_folder_backup.md), one code: the delete of the old data folder refuses while a backup is inside it (`delete-refused-a-backup-is-inside`, a warning, no action);
+// 179 -> 180 on 2026-12-13, one code: the delete of the old data folder refuses while a backup is inside it (`delete-refused-a-backup-is-inside`, a warning, no action);
 // the move's last notice (`data-directory-moved`) gains the action Back up to the old drive and stays one site.
-// 180 -> 182 on 2026-12-13 (the backup code gate of E4, research/PLAN_data_folder_backup.md), two codes: how a restore that runs detached ended, told once outside the Backup block
+// 180 -> 182 on 2026-12-13 (the backup code gate of E4), two codes: how a restore that runs detached ended, told once outside the Backup block
 // (`restore-finished`, information, and `restore-did-not-finish`, a warning; neither has an action).
 // 193 on 2026-12-15: the two lists above were counted on two branches from the same 179 (eleven sites of E2, three of the backup), and the merge has both.
 const PLACES_THIS_SPEAKS = 193;

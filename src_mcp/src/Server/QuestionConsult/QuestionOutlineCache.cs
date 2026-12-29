@@ -4,7 +4,7 @@ namespace CoaiMcp.Server;
 
 /// <summary>
 /// The outline of what exists at HEAD that an api <c>none</c> row is given (A9), built ONCE per repository and HEAD and
-/// kept for the last <see cref="Capacity"/> of them (<c>todo/PLAN_question_consultant.md</c>, S4b item 11).
+/// kept for the last <see cref="Capacity"/> of them (S4b item 11).
 /// </summary>
 /// <remarks>
 /// <para>The outline costs about six seconds on this checkout (S2 deviation 13: 1,997 files against the empty tree). It

@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// S1 of <c>research/PLAN_a_reviewer_is_not_sent_more_than_it_can_read.md</c> (D1, D6, D7): a vendor row may carry
+/// S1 of the "a reviewer is not sent more than it can read" plan (D1, D6, D7): a vendor row may carry
 /// <c>maxPromptKib</c> — an operator's number, whole KiB, 1 to 4096 — and reports it from <c>providers</c> when it is set.
 /// </summary>
 /// <remarks>

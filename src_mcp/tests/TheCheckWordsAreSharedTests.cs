@@ -11,7 +11,7 @@ namespace CoaiMcp.Tests;
 /// server by REFLECTION, so a state or a canary reading added on one side fails the build on the other.
 /// </summary>
 /// <remarks>
-/// The whole-branch review of PLAN_the_consultant_works_on_every_vendor.md (2026-10-03), finding J: the failure kinds had
+/// The whole-branch review of the "consultant works on every vendor" plan (2026-10-03), finding J: the failure kinds had
 /// a shared catalogue both halves were held to, and the check's states and canary readings — the same kind of vocabulary,
 /// crossing the same seam — had none; the panel kept its own list and a fourth reading reached it only by a person
 /// remembering. <c>consultantHealth.test.ts</c> holds the extension to the same file.

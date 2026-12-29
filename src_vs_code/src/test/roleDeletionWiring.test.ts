@@ -83,7 +83,7 @@ test('the roles page reaches the same deletions the host sweeps, from the same m
     /export function roleDeletions\(context: vscode\.ExtensionContext\): RoleDeletions \{\s*deletions \?\?=/u,
     'the coordinator is rebuilt per call, so its store, clock and reporter differ between the page '
     + 'and the host that drives it');
-  // Drawn by the Settings page's Roles & prompts since the Review roles tab went (PLAN_one_model_catalog.md E5.1 step 4):
+  // Drawn by the Settings page's Roles & prompts since the Review roles tab went (the "one model catalog" plan E5.1 step 4):
   // the roles' editing core reads the stranded deletions into the state the place is drawn from.
   assert.match(source('rolesHost.ts'), /stranded: await roleDeletions\(rolesSide\(\)\)\.stranded\(\)/u,
     'the page is drawn without the stranded deletions, so a tombstone that cannot clear is invisible');

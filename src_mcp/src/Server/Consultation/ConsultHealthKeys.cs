@@ -3,7 +3,7 @@ using CoaiMcp.Core.Rounds;
 namespace CoaiMcp.Server;
 
 /// <summary>
-/// The ONE function that builds a consultant's health key (E1.S5 of <c>todo/PLAN_cons_asks_several_consultants.md</c>, D13): <c>&lt;kind&gt;</c> for a
+/// The ONE function that builds a consultant's health key (D13): <c>&lt;kind&gt;</c> for a
 /// caller's first consultant — today's files, unchanged — and <c>also-&lt;kind&gt;-&lt;name&gt;</c> for each further one, beside the
 /// <c>model-&lt;row id&gt;</c> of a catalog row's own check. The key names the files <c>&lt;key&gt;.answer.json</c>, <c>.failure.json</c>,
 /// <c>.check.json</c> and <c>.check.lock</c>, and a row of <c>consultants.json</c>.

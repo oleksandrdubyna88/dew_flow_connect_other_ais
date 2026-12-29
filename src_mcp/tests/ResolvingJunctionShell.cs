@@ -3,7 +3,7 @@ using CoaiMcp.Runners.Files;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The operating system as a test needs it for decision j of E5.3 (<c>todo/PLAN_vibe_and_kimi_runtimes_E5.md</c>): every answer the
+/// The operating system as a test needs it for decision j of E5.3: every answer the
 /// real shell gives, except where the FINAL PATH of one folder leads — a network path is always this seam's answer, never a real target.
 /// Install it with <c>Junctions.StandIn</c> around the call under test and put the previous shell back after.
 /// </summary>

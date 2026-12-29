@@ -134,8 +134,8 @@ public sealed class LiveRoundTests : IDisposable
     /// <remarks>
     /// <para>The invocation has carried the model since the adapters were written; the round simply
     /// never wrote it down, so the log could say who reviewed and not with what. That is how a slow
-    /// claude reviewer came to be investigated by reading a spending ledger instead of the log
-    /// (`research/RESULTS_reviewer_input_sizes.md`).</para>
+    /// claude reviewer came to be investigated by reading a spending ledger instead of the log.
+    /// </para>
     /// <para>The field is trailing and defaulted, so every session file already on disk stays valid:
     /// an older round names no model, which is the truth about it rather than a gap.</para>
     /// </remarks>

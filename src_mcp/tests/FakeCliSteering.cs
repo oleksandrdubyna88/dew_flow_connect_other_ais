@@ -11,7 +11,7 @@ namespace CoaiMcp.Tests;
 /// <para><b>The file is beside the fake's binary</b> (<see cref="MinimalSteeringFile"/>), not in the user's temp folder: a child
 /// started on a minimal or a built environment carries no <c>FAKECLI_*</c> variable, so a file is the only way to steer it, and the
 /// temp folder is shared by every run of one Windows user — two worktrees' runs steered each other's fakes
-/// (<c>todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp.md</c>, C1/D1).</para>
+/// (C1/D1).</para>
 /// <para><b>Inside ONE run the file is safe only while every class that writes it is in the serial <c>fakecli-env</c> collection</b>,
 /// which runs alone. This helper being the only writer keeps that checkable: <c>EveryWriterOfTheSteeringFileTests</c> fails when
 /// a class that calls it is outside the collection, or when any other test source spells the file's name.</para>

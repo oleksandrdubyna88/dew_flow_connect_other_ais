@@ -12,9 +12,9 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// An agy launch cannot write inside its roots (research/PLAN_agy_cannot_write_its_roots.md): every launch runs from a folder
-/// coai owns, as an agent whose only tool is <c>view_file</c>, behind a hook that allows only the file readers (<c>view_file</c>, and <c>read_file</c>, its name on agy 1.5.9)
-/// (research/RESULTS_agy_write_block.md). What CI cannot prove — that agy honours them — is the live probe's job.
+/// An agy launch cannot write inside its roots: every launch runs from a folder
+/// coai owns, as an agent whose only tool is <c>view_file</c>, behind a hook that allows only the file readers (<c>view_file</c>, and <c>read_file</c>, its name on agy 1.5.9).
+/// What CI cannot prove — that agy honours them — is the live probe's job.
 /// </summary>
 public sealed class AntigravityReadOnlyTests : IDisposable
 {

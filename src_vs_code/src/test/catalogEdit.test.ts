@@ -10,7 +10,7 @@ import { envBlock, settingsFrom } from '../settingsShape';
 import { vendorsFrom } from '../vendors';
 
 /**
- * A write of `consultants` or `qconsultRows` goes through the catalog (PLAN_one_model_catalog.md E1.4).
+ * A write of `consultants` or `qconsultRows` goes through the catalog (the "one model catalog" plan E1.4).
  *
  * <p>The old Settings page edited a consultant as a DEFINITION — it resolved the reference, changed one field, and
  * wrote the whole entry back; the question tab still writes every row back resolved. Left alone, the migration would
@@ -82,7 +82,7 @@ test('editing a migrated consultant\'s model rewrites its row and keeps the refe
 });
 
 test('rewriting a row in place keeps its per-side CLI paths — a field the definition does not carry is not a field the edit drops', () => {
-  // research/PLAN_paths_per_side.md E3.1: the fold rewrites only the launch fields; `executablePathBySide` rides along.
+  // the "paths per side" plan E3.1: the fold rewrites only the launch fields; `executablePathBySide` rides along.
   const bySide = { windows: 'C:\\tools\\codex.cmd', posix: '/opt/codex', mirrored: 'C:\\tools\\codex.cmd' };
   const state = migrated({ vendors: REVIEWERS, consultants: { codex: GLM } });
   const withSides = withRowFields(state, 'consult-codex', { executablePathBySide: bySide });
@@ -93,7 +93,7 @@ test('rewriting a row in place keeps its per-side CLI paths — a field the defi
   assert.deepEqual(row?.executablePathBySide, bySide);
 });
 
-// research/PLAN_paths_per_side.md, E3 as built — the code round's own review: a definition comes back RESOLVED for the side
+// the "paths per side" plan, E3 as built — the code round's own review: a definition comes back RESOLVED for the side
 // that wrote it (`storedForThisSide`), so comparing or writing it as the LEGACY value let one side's edit of a switch
 // or a prompt take the other side's CLI path away, silently (the member stayed, so no keeper notice either).
 

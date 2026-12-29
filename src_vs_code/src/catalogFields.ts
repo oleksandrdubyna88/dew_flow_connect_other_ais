@@ -4,7 +4,7 @@ import { saidText } from './saidText';
 import { rowHasFastTier } from './fastTier';
 
 /**
- * The fields a reviewer row gains as it becomes a catalog row (PLAN_one_model_catalog.md D1, E1.1).
+ * The fields a reviewer row gains as it becomes a catalog row (the "one model catalog" plan D1, E1.1).
  *
  * <p>Parsed here rather than in `vendorsFrom` because `vendors.ts` was at the 800-line limit, and kept
  * free of `vendors.ts` so the import graph gains no cycle. Every field is ABSENT unless it was said, as
@@ -29,7 +29,7 @@ export interface CatalogFields {
   fast?: FastSetting;
 }
 
-/** A fast mode that is not the default (research/PLAN_fast_mode.md): On, or As the CLI is set. Off is stored as nothing. */
+/** A fast mode that is not the default: On, or As the CLI is set. Off is stored as nothing.*/
 export type FastSetting = 'on' | 'cli';
 
 /** The catalog fields off a stored row, each only when it holds a value somebody could have meant. */
@@ -65,7 +65,7 @@ function promptField(field: 'systemPrompt' | 'chatStartingPrompt', raw: unknown)
 }
 
 /**
- * A row's fast mode (research/PLAN_fast_mode.md) — `on` or `cli` kept only on a row that has a tier; Off, the default, is
+ * A row's fast mode — `on` or `cli` kept only on a row that has a tier; Off, the default, is
  * kept as nothing, so a row that never set it and one set to Off read alike.
  */
 function fastField(v: Record<string, unknown>): CatalogFields {
@@ -81,7 +81,7 @@ function launchOf(v: Record<string, unknown>): { readonly runtime: string; reado
   return { runtime: saidText(v['runtime']) ?? '', model: saidText(v['model']) ?? '', baseUrl: saidText(v['baseUrl']) ?? '' };
 }
 
-/** An api row's stream switch (research/PLAN_api_streaming.md) — kept only when ON, so a switched-off row reads as one that never had it. */
+/** An api row's stream switch — kept only when ON, so a switched-off row reads as one that never had it.*/
 function streamField(runtime: unknown, raw: unknown): CatalogFields {
   return runtime === 'api' && raw === true ? { stream: true } : {};
 }

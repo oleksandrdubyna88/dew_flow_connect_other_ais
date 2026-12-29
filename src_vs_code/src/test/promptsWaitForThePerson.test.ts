@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { blanked } from './blankedSource';
 
 /**
- * Every VS Code prompt goes through `askPerson` (research/PLAN_busy_mark_pauses_while_you_type.md §3.5).
+ * Every VS Code prompt goes through `askPerson`.
  *
  * <p>Structural, because a prompt is `vscode.window.*` and no unit test here has a VS Code. What `askPerson` DOES is run
  * in `personWait.test.ts` and `inFlight.test.ts`; what is read here is that nobody opens a box without it. One prompt
@@ -62,7 +62,7 @@ test('every input box, quick pick and file dialog is opened through askPerson', 
     'a prompt opened without askPerson counts the person’s typing as the panel working');
 });
 
-// 15 → 14 on 2026-10-04 (research/PLAN_bugz_keys_per_server.md): the contributor-key box moved to the keys host's
+// 15 → 14 on 2026-10-04: the contributor-key box moved to the keys host's
 // askForContributorKey, still through askPerson, so the sidebar button and the command share one flow.
 // 14 → 13 in v2 E3.S2: the split-order model picker's "another model…" box went with the command models.
 test('the panel provider’s own thirteen prompts are among them', () => {

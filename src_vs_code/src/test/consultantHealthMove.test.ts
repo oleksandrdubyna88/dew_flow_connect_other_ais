@@ -8,7 +8,7 @@ import { applyHealthPlan, healthKey, isEmpty, planHealthMoves } from '../consult
 import { ownedTemp } from './ownedTemp';
 
 /**
- * D14 of todo/PLAN_cons_asks_several_consultants.md: the server files a caller's first consultant's health under `<kind>` and each
+ * D14 of the "cons asks several consultants" plan: the server files a caller's first consultant's health under `<kind>` and each
  * further one's under `also-<kind>-<name>` (D13). The write that changes the FIRST consultant moves the files with it, so the page
  * never shows one consultant's check under another's name. The plan and the move are held DORMANT-SAFE: on a server older than
  * E1.S5 there are no `also-*` files, a missing file is passed over, and the plan then only deletes or renames nothing.

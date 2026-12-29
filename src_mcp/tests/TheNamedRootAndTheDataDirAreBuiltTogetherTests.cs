@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// <c>PanelSettings.NamedDataRoot</c> — what every writer checks before it writes (research/PLAN_names_and_a_missing_root.md)
+/// <c>PanelSettings.NamedDataRoot</c> — what every writer checks before it writes
 /// — and <c>PanelSettings.DataDir</c> — where it then writes — are two init properties, and they agree only because ONE
 /// place builds a settings object from the environment and fills both from it (<c>PanelSettings.WithCatalog</c>).
 /// </summary>

@@ -4,16 +4,13 @@ Every route this server has, as a request a client actually sends. The tier noth
 routing, the path grammar, the verb, model binding, the auth scheme, the status code and the
 serialized shape — none of which a test inside the process can see.
 
-The rule is [`.agents/conventions/common/http-contracts.md`](../.agents/conventions/common/http-contracts.md).
-
 ## Running the whole suite
 
 ```bash
 node http/run-contracts.mjs
 ```
 
-Exit code is the verdict: **0** pass · **1** a contract regression · **2** the shared conventions are not mounted
-(`git submodule update --init .agents/conventions`; nothing ran) · **3** environment (the build or
+Exit code is the verdict: **0** pass · **1** a contract regression · **3** environment (the build or
 the server would not start) · **4** configuration · **78** the run's own temp folder could not be made (nothing ran). httpyac's own status is mapped in
 [verdict.mjs](verdict.mjs): the pinned 6.16.7 exits **20** for a failed assertion, which is a contract regression —
 until 2026-10-11 the runner knew only 1, so every real regression read as exit 4 (`httpContractVerdict.test.mjs` in
@@ -78,8 +75,8 @@ the vendor would prove the mock works.
 
 ## What is deliberately not covered
 
-Each declaration lives beside the requests it belongs to, as `# @uncovered`, so
-`http-coverage.mjs` counts the route as *declared* rather than missing. Summarised here:
+Each declaration lives beside the requests it belongs to, as `# @uncovered`, so the
+route is *declared* rather than missing. Summarised here:
 
 - **`429` on the per-caller queue cap** — needs twenty-one queued reviews and a vendor that will not
   drain. Machinery, not a request.

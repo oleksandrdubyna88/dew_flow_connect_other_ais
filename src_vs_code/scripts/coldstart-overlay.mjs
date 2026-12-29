@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * `node scripts/coldstart-overlay.mjs <repoRoot>` — puts the cold-start measurement onto an OLDER checkout of this repository, so CI can measure a
- * ref that never had it (the v1 baseline, commit c24e5141: the last one before the thin shell). It is run BY HAND on a local branch made from that commit
- * (`research/RESULTS_v2_start.md` § 2): the branch is committed, pushed as `measure/v1-baseline`, and a draft pull request makes CI measure it.
+ * ref that never had it (the v1 baseline, commit c24e5141: the last one before the thin shell). It is run BY HAND on a local branch made from that commit:
+ * the branch is committed, pushed as `measure/v1-baseline`, and a draft pull request makes CI measure it.
  *
  * <p>The harness is copied over (`run-host.mjs` with its `measure` launch, `coldstart-lib.mjs`, `coldstart-output.mjs`, the scenario `measureScenario.ts`,
  * and the mark recorder `shell/measure.ts` as `src/measure.ts` with its hook file `src/measureMarks.ts`), and `scripts/measure-v1.patch` adds the
@@ -16,7 +16,7 @@
  * baseline branch then runs it and prints the numbers.</p>
  *
  * <p>The old extension activates itself at start-up (`onStartupFinished`), so it is measured with `--record-only`: no limits, and whether it was
- * already active when the clock started is recorded in the result (see `research/RESULTS_v2_start.md`).</p>
+ * already active when the clock started is recorded in the result.</p>
  */
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs';

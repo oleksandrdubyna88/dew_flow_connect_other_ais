@@ -13,7 +13,7 @@ import { DEFAULT_VENDORS, LOCAL_PRESET } from '../vendors';
  * The defects this product's own review gate found in it, one test each.
  *
  * <p>Five models reviewed commit `2b7d3ab` under the operator's settings on 2026-09-02 and named
- * eight real defects nobody knew about — `research/RESULTS_findings_that_are_worth_something.md`.
+ * eight real defects nobody knew about — the "findings that are worth something" measurement.
  * Four of them are on this side of the wire. Each test below was watched fail against the unfixed
  * code, and the failure message is recorded beside it.</p>
  */

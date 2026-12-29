@@ -9,7 +9,7 @@ namespace CoaiMcp.Store;
 /// </summary>
 /// <remarks>
 /// <para>The sibling of <see cref="SecurityPreviewFork"/>, for the same reason. The preview builds of
-/// PLAN_the_consultant_works_on_every_vendor.md (2026-10-02/03) were run against real data directories and
+/// the "consultant works on every vendor" plan (2026-10-02/03) were run against real data directories and
 /// stamped <c>user_version = 17</c> for <see cref="Schema.WhyAConsultationFailed"/>, while <c>main</c> gave 17
 /// to <see cref="Schema.TheQuestionsAsked"/> and 18 to <see cref="Schema.SecurityEvidence"/>. Merged, the failure
 /// columns are step 19 — so such a file would skip the question tables for ever and then fail step 19 with

@@ -10,7 +10,7 @@ using static CoaiMcp.Tests.RoundCountsSnapshotFixtures;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Two stores, ONE count (E6.S1 of <c>todo/PLAN_the_round_counter_tail_E6.md</c>): this side's <c>coai.db</c>, read live, and the snapshots
+/// Two stores, ONE count: this side's <c>coai.db</c>, read live, and the snapshots
 /// the other side's coai-mcp wrote, merged by <c>round_key</c> and cut at one instant.
 /// </summary>
 /// <remarks>

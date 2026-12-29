@@ -7,7 +7,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// Inside one run, the fake CLI's steering file is safe only while EVERY class that writes it is in the serial <c>fakecli-env</c>
-/// collection — and nothing else spells its name (<c>todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp.md</c>, C1/D1, gate finding
+/// collection — and nothing else spells its name (the "suite is deterministic and leaves no temp" plan, C1/D1, gate finding
 /// D1, scenario S2b).
 /// </summary>
 /// <remarks>

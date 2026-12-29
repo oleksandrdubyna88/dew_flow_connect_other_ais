@@ -2,13 +2,13 @@ import { ModelPrice } from './modelPrices';
 import { ModelUsage, VendorUsage } from './teamServerApi';
 import { Estimate, totalCost, UNKNOWN } from './usage';
 
-// The figure, its sum and its text moved to `usage.ts` with story 2.5 of research/PLAN_every_round_is_counted.md, where the
+// The figure, its sum and its text moved to `usage.ts` with story 2.5 of the "every round is counted" plan, where the
 // spending tab prices each ledger line by the same three states; re-exported so this tab's callers are unchanged.
 export { costText, totalCost, UNKNOWN } from './usage';
 export type { Estimate } from './usage';
 
 /**
- * What the team's spending would cost at public list prices (todo/PLAN_team_usage_by_person.md, story 3.2, D4).
+ * What the team's spending would cost at public list prices (D4).
  *
  * <p><b>Each model at ITS list price.</b> The Team server reports, under each vendor, a row per model that ran; the price
  * book (`PRICE_BOOK.priceOf`, OpenRouter then LiteLLM) answers per model. Never a vendor's CURRENT model — that is not

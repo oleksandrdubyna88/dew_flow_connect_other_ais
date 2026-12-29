@@ -29,8 +29,7 @@ import { ownedTemp } from './ownedTemp';
  * `Illegal option -o pipefail` before the script did anything. Green where written, red where
  * enforced, again.</p>
  *
- * <p>A checkout without bash skips rather than fails — the shape of
- * `StageRulesTests.RequireTheMount`, and for its reason. CI always has it.</p>
+ * <p>A checkout without bash skips rather than fails. CI always has it.</p>
  */
 
 const repoRoot = path.resolve(__dirname, '..', '..', '..');
@@ -298,16 +297,9 @@ test('the extension release line is deliberately NOT wired, and that is recorded
   const job = workflow.slice(start, nextAt === -1 ? undefined : start + 2 + nextAt);
 
   assert.ok(!job.includes('changelog-section.mjs'),
-    'if somebody wires it, this case should be the thing that makes them update the plan too');
+    'the extension release line is not wired to the changelog section script: wiring it is a change of this case too');
   assert.match(job, /gh release create/,
     'it drafts its own release inline rather than through draft-release.sh');
-
-  const plan = fs.readFileSync(
-    path.join(repoRoot, 'research', 'PLAN_a_release_says_what_it_shipped.md'), 'utf8');
-  assert.match(plan, /extension release line/i,
-    'the plan records which line is not covered');
-  assert.match(plan, /inline|fourth copy|own create-or-reuse/i,
-    'and that the job holds a duplicate of the create-or-reuse policy, which has already drifted');
 });
 
 test('no run block carries a literal backslash-n where a line break belongs', () => {

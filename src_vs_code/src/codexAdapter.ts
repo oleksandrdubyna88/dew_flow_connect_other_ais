@@ -41,7 +41,7 @@ import { ChatAdapter, NOTHING, answerOrEmpty, parsed, text, count, inside } from
  */
 const THREAD_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
 
-/** A row's tier as codex is told it, or nothing (research/PLAN_fast_mode.md). */
+/** A row's tier as codex is told it, or nothing.*/
 function tierArgs(fast: 'on' | 'off' | undefined): readonly string[] {
   return fast === undefined ? [] : ['-c', `service_tier=${fast === 'on' ? 'fast' : 'default'}`];
 }
@@ -53,7 +53,7 @@ export const CODEX_ARGS: readonly string[] = ['--json', '-', '--skip-git-repo-ch
  * Agent mode's flag (issue #289). Not `-s danger-full-access`: `exec resume` refuses `-s`
  * (CodexConsultant.cs), and a codex chat resumes on every turn after its first. This one is accepted
  * by both `codex exec --help` and `codex exec resume --help` (2026-09-23), and with no sandbox at all the
- * Windows sandbox failure `error 1920` (RESULTS_first_real_run.md) has nothing to fail in.
+ * Windows sandbox failure `error 1920` has nothing to fail in.
  */
 export const CODEX_AGENT_FLAG = '--dangerously-bypass-approvals-and-sandbox';
 
@@ -71,7 +71,7 @@ export const codexAdapter: ChatAdapter = {
   // the positional that makes codex read its instructions from stdin: an option after a positional
   // is still parsed as an option here, but writing it that way asks a reader to know that, and the
   // one place this product cannot afford a reader's benefit of the doubt is a command line.
-  // The row's tier (research/PLAN_fast_mode.md), as coai-mcp spells it for a reviewer (`CodexRuntime.TierArgs`): unquoted, and
+  // The row's tier, as coai-mcp spells it for a reviewer (`CodexRuntime.TierArgs`): unquoted, and
   // before `CODEX_ARGS`, whose bare `-` is the stdin positional.
   argv: ({ resume, model, access, fast }) => [
     'exec',

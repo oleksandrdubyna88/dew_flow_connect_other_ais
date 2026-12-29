@@ -298,19 +298,6 @@ test('flags: defaults, every flag, and an unknown or valueless flag is refused',
   assert.throws(() => parseMeasureArgs(['--samples', '0']), /whole number/);
 });
 
-test('research/RESULTS_v2_start.md ends with the table whose header is the one a row is written for, so an appended row lands in it', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { join } = await import('node:path');
-  const { fileURLToPath } = await import('node:url');
-  const file = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..', 'research', 'RESULTS_v2_start.md');
-  const lines = readFileSync(file, 'utf8').trimEnd().split('\n');
-  const headerAt = lines.lastIndexOf(TABLE_HEADER);
-
-  assert.ok(headerAt >= 0, 'the results file has no table with the header coldstart-lib.mjs writes rows for');
-  assert.match(lines[headerAt + 1], /^\|(---\|){9}$/, 'the separator follows the header');
-  assert.ok(lines.slice(headerAt + 2).every((line) => line.startsWith('| ')), 'only rows follow the table: it is the last thing in the file');
-});
-
 // ── E2 s4 t1 d2: the saved-sessions module is not loaded before the real menu works ──────────────────────────────────────────────────────────────────────────────
 
 test('E2 s4 t1 d2: a sample whose marks show moduleEval:sessions before menuReady is a sample with a problem that names the module; after menuReady, or never, it is clean', () => {

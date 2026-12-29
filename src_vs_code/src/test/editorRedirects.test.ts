@@ -6,7 +6,7 @@ import { EDITOR_PLACES, PAGE_IDS, editorRedirects, placeOfPage } from '../editor
 import { sourceOf } from './sourceReading';
 
 /**
- * E5.1 step 4 of research/PLAN_one_model_catalog.md: the Review roles, Gate commands and Chat presets tabs are deleted, and
+ * E5.1 step 4 of the "one model catalog" plan: the Review roles, Gate commands and Chat presets tabs are deleted, and
  * the commands that opened them stay (the Gate commands one went with the commands in v2 E3.S2) for one more release as REDIRECTS — each opens the Settings page at the
  * place that holds its editor now, so a keybinding or a habit of somebody's still lands somewhere useful (the plan
  * round's finding 0).

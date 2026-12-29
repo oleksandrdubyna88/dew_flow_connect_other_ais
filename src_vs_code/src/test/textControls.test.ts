@@ -18,7 +18,7 @@ import { Node, runPageHtml } from './pageScriptHarness';
 
 /**
  * The shared text-controls unit, and what the pages that took it must keep
- * (`research/PLAN_every_page_reads_alike.md`, S1). The census itself is `everyPageHasBothTextControls.test.ts`.
+ * (S1). The census itself is `everyPageHasBothTextControls.test.ts`.
  */
 
 test('a press is read as one step of one control, and anything else is not a press', () => {
@@ -64,7 +64,7 @@ function bodyRule(html: string): string {
 
 // These three pages replace their whole document after they open; the host's push reaches a page once,
 // so a page whose builder ignored the two values would lose them on its next draw. (Gate commands was a fourth, until
-// E5.1 step 4 of research/PLAN_one_model_catalog.md deleted it; its editor is a place of the Settings page, below.)
+// E5.1 step 4 of the "one model catalog" plan deleted it; its editor is a place of the Settings page, below.)
 const REDRAWN: readonly (readonly [string, (size: number, tone: number) => string])[] = [
   ['Notifications', (size, tone) => notificationsPageHtml({ rows: [], dataDir: 'd', older: false, loaded: 0, generation: 1, uiScale: size, textTone: tone }, 'n')],
   ['Review rounds', (size, tone) => roundsLogHtml([], 'n', '', '', undefined, { text: { size, tone } })],

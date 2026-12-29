@@ -139,14 +139,14 @@ public sealed class RemoteRuntime(string id, string serverUrl, string vendorOnSe
     }
 
     /// <summary>
-    /// Contract 2's fields (PLAN_one_model_catalog.md E2.5): the row's effort and its system prompt's file, each only when
+    /// Contract 2's fields (the "one model catalog" plan E2.5): the row's effort and its system prompt's file, each only when
     /// there is one — so a row with neither launches exactly as it did against a contract-1 server.
     /// </summary>
     private static string[] ContractTwo(string systemFile, string effort) =>
         [.. effort.Length > 0 ? ["--effort", effort] : (string[])[], .. systemFile.Length > 0 ? ["--system-prompt-file", systemFile] : (string[])[]];
 
     /// <summary>
-    /// The shim's command line for THIS launch (story 4.1 of research/PLAN_every_round_is_counted.md): its own waiting deadline
+    /// The shim's command line for THIS launch: its own waiting deadline
     /// and the vendor's budget re-derived from the launch's EFFECTIVE timeout, the attempt it is, and the round it belongs to.
     /// </summary>
     /// <remarks>

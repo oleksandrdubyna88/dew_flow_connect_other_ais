@@ -5,7 +5,7 @@ namespace CoaiMcp.Server;
 
 /// <summary>
 /// What a conversation's folder says about itself: WHICH store made it, and when its last turn started, may last until and
-/// ended — written beside its home and snapshot (D20 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>, R1 and R4 of the S3
+/// ended — written beside its home and snapshot (D20 of the "vibe and kimi runtimes" plan, R1 and R4 of the S3
 /// risk consultation).
 /// </summary>
 /// <param name="Store">The data directory whose record store owns the conversation (<see cref="ConversationFolder.StoreOf"/>); empty when nobody wrote one.</param>

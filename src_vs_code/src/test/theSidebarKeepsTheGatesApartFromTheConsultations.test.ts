@@ -9,7 +9,7 @@ import { panelState } from './panelPageHarness';
 /**
  * The sidebar's Active rounds is two sections: **Active gates** — the rounds running now, and where each
  * plan's gate stands — and **Active consultations** — the consultations being had
- * (`research/PLAN_every_page_reads_alike.md`, S4; the operator, 2026-09-29).
+ * (S4; the operator, 2026-09-29).
  */
 
 const HTML = panelHtml(panelState(''), 'n');
@@ -29,7 +29,7 @@ function sectionOf(html: string, id: string): string {
 }
 
 test('the sidebar is Notifications, Active gates, Active consultations, Phrases and Bugz, in that order', () => {
-  // Consultation cadence had a section of its own from 2026-09-29 (`research/PLAN_the_cadence_has_its_own_section.md`); the owner removed it for v2 on 2026-11-23.
+  // Consultation cadence had a section of its own from 2026-09-29; the owner removed it for v2 on 2026-11-23.
   assert.deepEqual(sections(HTML), [
     ['notifications', 'Notifications'],
     ['rounds', 'Active gates'],

@@ -5,7 +5,7 @@ import { escapeHtml } from './webviewHtml';
  * The two ways out of a row to its code — the file at the revision the reviewers read, and the file
  * as it is now — as the row renders them.
  *
- * <p>Two buttons, not one, because they answer two different questions (`PLAN_the_review_page_can_be_read.md`,
+ * <p>Two buttons, not one, because they answer two different questions (the "review page can be read" plan,
  * *The revision rule*). `head_sha` is orphaned 55.7 % of the time and 99.6 % of orphaned blobs still
  * read, so the revision a person wants is usually unreachable as a ref and almost always readable as
  * an object — that is *Open at &lt;sha&gt;*. The working-tree file is where a fix would be made, and

@@ -503,11 +503,11 @@ public sealed class ACoderInstructionStepRunTests
     // ---------- d5: this repository ----------
 
     [Fact]
-    public void D5_ThisRepositorysFile_DeclaresNoStep_BecauseTheResolversOutputIsOver64KiB_AndSaysSo()
+    public void D5_ThisRepositorysFile_DeclaresNoInstructionsStep_AndSaysSo()
     {
         var text = File.ReadAllText(Path.Combine(RepoPaths.Root(), ".coai", "toolchain.yaml"));
 
-        ((ToolchainFile.Read(new WorkFile.Text(text)) as ToolchainRead.Configured)?.Toolchain.Instructions.Declared).Should().BeFalse("the rule resolver's payload for the files of three past tasks is 334,362 bytes, over the 64 KiB a step may print, so the step is NOT declared with a cut text (the lead decides)");
+        ((ToolchainFile.Read(new WorkFile.Text(text)) as ToolchainRead.Configured)?.Toolchain.Instructions.Declared).Should().BeFalse("what a coder of this repository is told is the lead's decision, not yet made");
         text.Should().Contain("instructions: not declared", "the file says why, where the next person looks");
     }
 }

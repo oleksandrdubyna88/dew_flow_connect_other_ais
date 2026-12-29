@@ -293,7 +293,7 @@ test('a running total is money, not float noise', () => {
   assert.strictEqual(total.costUsd, 0.3);
 });
 
-// E3.S3 of todo/PLAN_the_round_counter_tail_E3.md — the chat line names the CLI that ran it, and the version already asked.
+// E3.S3 of the "round counter tail E3" plan — the chat line names the CLI that ran it, and the version already asked.
 
 const FINISHED = {
   utc: '2026-10-20T10:00:00.000Z', provider: 'work-codex', vendor: 'codex', model: 'gpt-6-luna', conversation: 'tab-1',

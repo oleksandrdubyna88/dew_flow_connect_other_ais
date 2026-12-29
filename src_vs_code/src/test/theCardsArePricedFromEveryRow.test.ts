@@ -5,9 +5,9 @@ import * as path from 'node:path';
 import { test } from 'node:test';
 
 /**
- * The Models cards are priced from EVERY catalog row, each row by its own id (research/PLAN_models_card_prices_every_row.md).
+ * The Models cards are priced from EVERY catalog row, each row by its own id.
  *
- * <p>Was (PLAN_one_model_catalog.md E1.4; PR #681's review): the page priced only the rows it showed as reviewers,
+ * <p>Was (the "one model catalog" plan E1.4; PR #681's review): the page priced only the rows it showed as reviewers,
  * because the map was keyed by MODEL and an `api` row's routed price was spread last — priced from every row, a hidden
  * `api` consultant with a reviewer's model put ITS endpoint's rate on the reviewer's card. Now the map is keyed by row
  * (`priceBook.cardPrices`), so pricing every row cannot move a price between cards, and a row that reviews nothing gets

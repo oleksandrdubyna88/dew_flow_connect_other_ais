@@ -12,7 +12,7 @@ import { DEFAULT_VENDORS, type Vendor } from '../vendors';
 import { panelState } from './panelPageHarness';
 
 /**
- * E2.S1.T3 of todo/PLAN_cons_asks_several_consultants.md: every site that read ONE consultant per caller, DECIDED. Each test
+ * E2.S1.T3 of the "cons asks several consultants" plan: every site that read ONE consultant per caller, DECIDED. Each test
  * below is the decision of one site, with the sentence that would be true if the site still read the first alone.
  */
 

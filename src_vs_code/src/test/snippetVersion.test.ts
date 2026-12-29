@@ -170,30 +170,30 @@ test('the caller half of a current paste is the current caller version', () => {
 });
 
 /**
- * The canonical body is delivered from the pinned neutral mount during build preparation.
+ * The canonical body is delivered from `shared/gate-rules/` during build preparation.
  * Missing sources fail before compile; this check independently compares the generated body
- * and the pinned source, while the version/hash guard above stays independent of generation.
+ * and the source file, while the version/hash guard above stays independent of generation.
  */
-test('the mounted shared rules are byte-identical to what the menu hands out', () => {
+test('the rule files are byte-identical to what the menu hands out', () => {
   // FIVE shared files: the gate rule, the document flow, the caller declaration, the consultant (shared
-  // since 2026-09-25, research/PLAN_consult_on_a_cadence.md story 5.2) and the feature gate (shared since
-  // conventions #58, S3.5 of todo/PLAN_feature_review.md). This is what proves all of them travel
+  // since 2026-09-25, the "consult on a cadence" plan story 5.2) and the feature gate (shared since
+  // conventions #58, S3.5 of the "feature review" plan). This is what proves all of them travel
   // verbatim. DERIVED from the table, so a row added there is compared here without a list to keep.
   const bodies = KNOWN_HALVES.map((half) => {
-    const mounted = path.resolve(__dirname, '../../..', '.agents/conventions/common', half.file);
-    assert.ok(fs.existsSync(mounted), `run git submodule update --init .agents/conventions (${mounted})`);
+    const mounted = path.resolve(__dirname, '../../..', 'shared/gate-rules', half.file);
+    assert.ok(fs.existsSync(mounted), `a half's rule file is missing: ${mounted}`);
     const source = fs.readFileSync(mounted, 'utf8').replace(/\r\n/g, '\n');
     assert.match(source, /^---\n/, 'the neutral canonical rule carries delivery metadata');
 
     return ruleBody(source);
   });
-  assert.equal(KNOWN_HALVES.length, 6, 'every half is a mounted shared rule');
+  assert.equal(KNOWN_HALVES.length, 6, 'every half is a rule file');
 
-  // And no local copy is left beside the mount: a second source for the same half is the drift these
+  // And no second local copy is left: a second source for the same half is the drift these
   // moves ended, so its absence is part of the guarantee.
   for (const local of ['consultantRule.md', 'featureRule.md']) {
     const own = path.resolve(__dirname, '../../..', 'src_vs_code/src', local);
-    assert.ok(!fs.existsSync(own), `${local}: the half has one source now — the mounted rule; delete the local copy`);
+    assert.ok(!fs.existsSync(own), `${local}: the half has one source — its rule file; delete the second copy`);
   }
 
   assert.equal(
@@ -335,13 +335,13 @@ function leadingMetadataGone(text: string): string {
 
 /** Source and compiled tests both live three directories below this checkout's root. */
 function mountedRuleFile(): string {
-  return path.resolve(__dirname, '../../..', '.agents/conventions/common/coai-review-gate.md');
+  return path.resolve(__dirname, '../../..', 'shared/gate-rules/coai-review-gate.md');
 }
 
 /**
  * The seventh reason reaches the paste: a review reply that ORDERS a consultation on a cadence.
  *
- * <p>Story 5.2 of research/PLAN_consult_on_a_cadence.md. The server orders it and, in `require`, refuses
+ * <p>Story 5.2 of the "consult on a cadence" plan. The server orders it and, in `require`, refuses
  * the group's code round until it is taken — but an AI obeying a paste without this trigger has never
  * been told what the order is, and meets a refusal nothing in its instructions explains.</p>
  */
@@ -580,7 +580,7 @@ test('every row names the mounted rule file that carries its marker', () => {
   // `file` is what discovery reads beside a mounted gate rule, so a row pointing at the wrong file
   // would report a mounting repository as missing a half it has. Every half is a shared rule since S3.5.
   for (const half of KNOWN_HALVES) {
-    const file = path.resolve(__dirname, '../../..', '.agents/conventions/common', half.file);
+    const file = path.resolve(__dirname, '../../..', 'shared/gate-rules', half.file);
     assert.ok(fs.existsSync(file), `${half.id}: ${half.file} is not where its row says (${file})`);
     assert.deepEqual(halvesIn(fs.readFileSync(file, 'utf8')).map((one) => one.id), [half.id],
       `${half.file} does not carry ${half.id}'s marker`);

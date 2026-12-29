@@ -7,7 +7,7 @@ import { clientFilesFor, ClientReader } from '../mcpClientsRead';
 import { ownedTemp } from './ownedTemp';
 
 /**
- * E4.5 of research/PLAN_one_model_catalog.md: whether each MCP client registers coai is READ from its real config file —
+ * E4.5 of the "one model catalog" plan: whether each MCP client registers coai is READ from its real config file —
  * never written — and only that answer comes back. Over real files in a temporary folder.
  */
 

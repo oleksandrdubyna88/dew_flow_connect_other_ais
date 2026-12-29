@@ -5,7 +5,7 @@ import type { Vendor } from './vendors';
 
 /**
  * What a person's presses on the Cons tab write — choose, add, remove and promote one of a caller's consultants — as PURE functions
- * of the stored `coai.consultants` map (E2.S3 of todo/PLAN_cons_asks_several_consultants.md, D14). The host saves what they return;
+ * of the stored `coai.consultants` map (D14). The host saves what they return;
  * the page never decides what is stored.
  *
  * <p>The stored value is rebuilt from RAW entries ({@link rawEntriesOf}), so an entry a person wrote by hand — a definition, a

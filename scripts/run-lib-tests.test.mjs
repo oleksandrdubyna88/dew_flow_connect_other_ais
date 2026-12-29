@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import * as mount from '../.agents/conventions/tools/lib/owned.mjs';
+import * as mount from '../src_vs_code/scripts/leftovers/owned.mjs';
 import * as ownedModule from '../src_vs_code/scripts/owned.mjs';
 import { nodeTestArgs } from '../src_vs_code/scripts/run-tests.mjs';
 import { capOf } from '../src_vs_code/scripts/testHeapCap.mjs';
@@ -31,7 +31,7 @@ async function restoringEnv(fn) {
 const begin = (options) => ownedModule.beginOwnedRun({ ...options, onExit: () => {}, selfTest: '' });
 
 /**
- * The runner in front of the bare `node --test "scripts/**\/*.test.mjs"` (E5 S2-B, `todo/PLAN_test_leftovers_E5_S2_spec.md` B.1 § 7, B.4 L1-L4): the
+ * The runner in front of the bare `node --test "scripts/**\/*.test.mjs"` (E5 S2-B, the "test leftovers E5 S2 spec" plan B.1 § 7, B.4 L1-L4): the
  * start-of-run sweep over the real temp root FIRST, then node's own glob. Every case goes through the injected seams: the real spawn is never made here.
  */
 
@@ -121,7 +121,7 @@ test('L4 the mount missing is one line and exit 2, nothing spawned', async (t) =
   assert.equal(status, 2);
   assert.equal(spawned, 0, 'nothing is spawned');
   assert.equal(errors.length, 1);
-  assert.match(errors[0], /^run-lib-tests: the shared conventions are not mounted \(Cannot find module .*\) — run: git submodule update --init \.agents\/conventions$/);
+  assert.match(errors[0], /^run-lib-tests: the temp-folder helper could not be loaded \(Cannot find module .*\) — nothing ran$/);
 });
 
 test('L6 [S2-B code1 5] the coai-* count follows the sweep and comes before node --test, as in run-tests.mjs', async (t) => {

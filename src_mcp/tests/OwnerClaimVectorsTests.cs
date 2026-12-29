@@ -13,7 +13,7 @@ namespace CoaiMcp.Tests;
 /// </summary>
 /// <remarks>
 /// <c>shared/owner-claim-vectors.json</c> is deleted (E5 S4): its one reader, the Node <c>runTemp.test.mjs</c>, went with the legacy writer. This file stopped reading it in S3.
-/// The Node reader is asked ONCE, by one <c>node --input-type=module -e</c> that imports the conventions' own <c>owned.mjs</c>.
+/// The Node reader is asked ONCE, by one <c>node --input-type=module -e</c> that imports the repository's <c>src_vs_code/scripts/leftovers/owned.mjs</c>.
 /// </remarks>
 public sealed class OwnerClaimVectorsTests
 {
@@ -46,7 +46,7 @@ public sealed class OwnerClaimVectorsTests
 
     private static async Task<Dictionary<string, (string Node, string Legacy, string State)>> NodeVerdictsAsync(IEnumerable<string> texts)
     {
-        var owned = new Uri(Path.Combine(RepoPaths.Root(), ".agents", "conventions", "tools", "lib", "owned.mjs")).AbsoluteUri;
+        var owned = new Uri(Path.Combine(RepoPaths.Root(), "src_vs_code", "scripts", "leftovers", "owned.mjs")).AbsoluteUri;
         var script = AskNode.Replace("process.argv[1]", $"\"{owned}\"", StringComparison.Ordinal).Replace("process.argv[2]", "process.argv[1]", StringComparison.Ordinal);
         var node = await new ProcessLauncher().RunAsync(
             new ProcessRequest("node", ["--input-type=module", "-e", script, "--", JsonSerializer.Serialize(texts)], AppContext.BaseDirectory) { Timeout = TimeSpan.FromSeconds(60) },
@@ -74,7 +74,7 @@ public sealed class OwnerClaimVectorsTests
 
         CSharpVerdict(live).Should().Be("owner", $"the live claim '{live}' is in the contract's grammar");
         asked[live].Node.Should().Be("owner", "and Node reads it too");
-        // Reading it is not judging it: Node's liveness (the conventions' ownerState: same owner, same host spelling, same pid namespace, this pid alive, the
+        // Reading it is not judging it: Node's liveness (ownerState: same owner, same host spelling, same pid namespace, this pid alive, the
         // START within two seconds of the process's own) must call this run's claim LIVE. A start field computed by another formula than the one both writers share
         // would read "unknown" here — the guarantee the removed TheLinuxStart_IsComputedByTheFormulaBothWritersShare gave.
         asked[live].State.Should().Be("live", "the claim of a running process, in the C# writer's own spelling, is live to the Node judge");
@@ -83,7 +83,7 @@ public sealed class OwnerClaimVectorsTests
     [Fact]
     public async Task ThisMachinesHost_IsSpelledAsNodeSpellsIt()
     {
-        var owned = new Uri(Path.Combine(RepoPaths.Root(), ".agents", "conventions", "tools", "lib", "owned.mjs")).AbsoluteUri;
+        var owned = new Uri(Path.Combine(RepoPaths.Root(), "src_vs_code", "scripts", "leftovers", "owned.mjs")).AbsoluteUri;
         var node = await new ProcessLauncher().RunAsync(
             new ProcessRequest("node", ["--input-type=module", "-e", $"import {{ thisOwner }} from \"{owned}\"; process.stdout.write(thisOwner().host);"], AppContext.BaseDirectory)
             {

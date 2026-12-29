@@ -1,7 +1,7 @@
 import { UsageWant } from './teamUsageCache';
 
 /**
- * What the Team server tab is looking at, held by the extension host (todo/PLAN_team_usage_by_person.md, story 1.3).
+ * What the Team server tab is looking at, held by the extension host.
  *
  * <p>Host-side because the host decides what to ASK: each company answer makes the server parse its whole ledger, so
  * company figures are asked only for the server the tab is showing, over its window, and only while the tab is the

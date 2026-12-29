@@ -1,3 +1,4 @@
+using CoaiMcp.Tests;
 using FluentAssertions;
 using Xunit;
 
@@ -17,11 +18,10 @@ namespace CoaiBugs.Tests;
 /// ban: the phrase is refused only while the column exists. Remove <c>last_seen_month</c> and the old
 /// sentence becomes true again, and this test stops objecting to it, which is what makes it a
 /// statement about the SYSTEM rather than a banned word list.</para>
-/// <para><b>What it does not scan, and why.</b> `research/PLAN_*.md` are records of what shipped when
-/// they shipped: a plan that said "a counter without a clock" in July was right in July, and a test
-/// that rewrote it would be a test that deleted the reason the column was controversial. `todo/`
-/// holds work not yet done, including the plan that ordered this test. Both are history or intent;
-/// the live surfaces are the claim.</para>
+/// <para><b>What it does not scan, and why.</b> A file named <c>PLAN_*</c> or <c>RESULTS*</c> is a record of
+/// what shipped when it shipped: a text that said "a counter without a clock" in July was right in July, and a
+/// test that rewrote it would delete the reason the column was controversial. History is not a claim; the live
+/// surfaces are.</para>
 /// </remarks>
 public sealed class ThePromiseMatchesTheSchemaTests
 {
@@ -37,26 +37,29 @@ public sealed class ThePromiseMatchesTheSchemaTests
             .Contains($"ADD COLUMN {TheClock}", StringComparison.Ordinal);
 
     /// <summary>
-    /// The scan still FINDS the sentence where it legitimately survives.
+    /// The scan still FINDS the sentence where it is written.
     /// </summary>
     /// <remarks>
     /// The repository's rule for a structural scan: the prohibition, and one assertion that the
     /// pattern still matches a known instance. Without it, a reformatting or a typo in
     /// <see cref="TheOldPromise"/> makes the prohibition vacuously green for ever, which is the
     /// failure mode of every "assert this text is absent" test ever written. The known instance is a
-    /// plan in `research/`, where the sentence is a RECORD of what shipped and is meant to stay.
-    /// (Code round, codex.)
+    /// planted file, spelled out here and not taken from the constant. (Code round, codex.)
     /// </remarks>
     [Fact]
-    public void TheScanStillFindsTheSentenceWhereItIsSupposedToSurvive()
+    public void TheScanStillFindsTheSentenceWhereItIsWritten()
     {
-        var record = Path.Combine(Root(), "research", "PLAN_the_bugs_release_line.md");
+        using var scratch = TempDir.For("coai-promise-");
+        var planted = Path.Combine(scratch.Path, "README.md");
+        var clean = Path.Combine(scratch.Path, "other.md");
+        File.WriteAllText(planted, "submissions is a counter without a clock.");
+        File.WriteAllText(clean, "submissions is a lifetime count.");
 
-        File.Exists(record).Should().BeTrue("the known instance has to exist for this to prove anything");
-        File.ReadAllText(record).Should().Contain(
-            TheOldPromise,
-            "if the pattern no longer matches here, the prohibition above is matching nothing anywhere");
+        Saying([planted, clean]).Should().Equal(planted);
     }
+
+    private static IEnumerable<string> Saying(IEnumerable<string> files) =>
+        files.Where(file => File.ReadAllText(file).Contains(TheOldPromise, StringComparison.Ordinal));
 
     /// <summary>
     /// And so nothing that describes this server may still say there is none.
@@ -78,8 +81,7 @@ public sealed class ThePromiseMatchesTheSchemaTests
             return;
         }
 
-        var saying = LiveFiles()
-            .Where(file => File.ReadAllText(file).Contains(TheOldPromise, StringComparison.Ordinal))
+        var saying = Saying(LiveFiles())
             .Select(file => Path.GetRelativePath(Root(), file))
             .ToArray();
 
@@ -98,7 +100,7 @@ public sealed class ThePromiseMatchesTheSchemaTests
         files.Should().HaveCountGreaterThan(20, "a scan of nothing proves nothing");
         files.Should().Contain(file => Path.GetFileName(file) == "coai-bugs", "the vhost carries most of the promise");
         files.Should().Contain(file => Path.GetFileName(file) == "Ingest.cs");
-        files.Should().Contain(file => Path.GetFileName(file).StartsWith("module_", StringComparison.Ordinal));
+        files.Should().Contain(file => Path.GetFileName(file) == "README.md", "the deploy notes describe this server too");
         files.Should().NotContain(file => file.Contains("PLAN_", StringComparison.Ordinal), "history is not a claim");
     }
 
@@ -111,7 +113,6 @@ public sealed class ThePromiseMatchesTheSchemaTests
             [root, "src_bugs", "src"],
             [root, "src_bugs", "tests"],
             [root, "deploy"],
-            [root, "research"],
         ];
 
         return
@@ -131,8 +132,8 @@ public sealed class ThePromiseMatchesTheSchemaTests
     /// </summary>
     /// <remarks>
     /// The vhost has no extension, which is why this is a list of names as well as suffixes. Reading
-    /// every byte under four directories worked and does not scale: a fixture or an image dropped
-    /// into `research/` would be loaded into memory on every run. (Code round, gemini.)
+    /// every byte under these directories worked and does not scale: a fixture or an image dropped
+    /// into one of them would be loaded into memory on every run. (Code round, gemini.)
     /// </remarks>
     private static bool Prose(string file) =>
         Path.GetExtension(file) is ".cs" or ".md" or ".sh" or ".yml" or ".json" or ".sql"

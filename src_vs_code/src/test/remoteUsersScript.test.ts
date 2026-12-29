@@ -2,45 +2,29 @@ import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import test from 'node:test';
 import { USERS_SCRIPT, USERS_UNREADABLE_SAID, UsersRead, usersOf } from '../remoteUsersScript';
 import { ownedTemp } from './ownedTemp';
 
 /**
- * The users script and its reader (E3.S1, spec § W6; E3S1-T10 to T13). The pin, the script's own rules run by `sh -s` with the two `/etc/passwd`
+ * The users script and its reader (E3.S1; E3S1-T10 to T13). The pin, the script's own rules run by `sh -s` with the two `/etc/passwd`
  * words replaced by a file of the test, and the reader of the reply.
  */
 
-const SPEC = join(__dirname, '..', '..', '..', 'research', 'PLAN_the_terminal_panel_shows_the_accounts_and_their_usage_E3_S1_spec.md');
 const PINNED = 'f3dc140c82526d128f5881def682a17fe074dfb336585230507a7471329e7d30';
 const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex');
 const SH = (process.env['PATH'] ?? '').split(delimiter).map((dir) => join(dir, 'sh')).find((path) => existsSync(path));
 const NO_SH = SH === undefined ? 'no POSIX sh on this machine' : false;
 
-/** The first `sh` block after the heading `## W6`, with its last line end. */
-function specBlock(spec: string): string {
-  const heading = spec.indexOf('\n## W6');
-  assert.ok(heading >= 0, 'the spec has no heading that starts "## W6"');
-  const open = spec.indexOf('```sh\n', heading);
-  assert.ok(open >= 0, 'no sh block after the heading');
-  const start = open + '```sh\n'.length;
-
-  return spec.slice(start, spec.indexOf('\n```', start) + 1);
-}
-
-test('E3S1-T10: the sha256 of USERS_SCRIPT is the pin, the pin line of the spec says the same, and the spec\'s block IS the constant', () => {
+test('E3S1-T10: the sha256 of USERS_SCRIPT is the pin, and the text is ASCII ending with a line end', () => {
   assert.equal(sha256(USERS_SCRIPT), PINNED, 'the text of USERS_SCRIPT changed without the pin');
   assert.equal(USERS_SCRIPT.split('\n').length - 1, 39, 'the text is 39 lines');
   assert.equal(Buffer.byteLength(USERS_SCRIPT), 1106);
   assert.ok(USERS_SCRIPT.endsWith('\n'));
   assert.equal([...USERS_SCRIPT].every((char) => char.charCodeAt(0) < 128), true, 'ASCII only');
   assert.equal(USERS_SCRIPT.includes('`'), false, 'no backtick');
-  const spec = readFileSync(SPEC, 'utf8');
-  const pin = /^Pinned sha256: `([0-9a-f]{64})`/mu.exec(spec);
-  assert.equal(pin?.[1], PINNED, 'the spec and the test pin different values');
-  assert.equal(specBlock(spec) === USERS_SCRIPT, true, 'the spec\'s block and the constant differ');
   assert.notEqual(sha256(`${USERS_SCRIPT} `), PINNED);
 });
 

@@ -13,7 +13,7 @@ import { pageTree, type PageNode } from './pageTree';
 
 /**
  * The Consultant tab's health block, RUN — the Settings page's own script over the markup the panel really renders
- * (E5.2/E5.3 of PLAN_the_consultant_works_on_every_vendor.md) — on BOTH pages that draw it, from one table.
+ * (E5.2/E5.3 of the "consultant works on every vendor" plan) — on BOTH pages that draw it, from one table.
  *
  * <p>`.agents/PROJECT.md` refuses a new behavioural assertion over page source text: a template literal contains every
  * button it was meant to contain, wired or not. So the buttons below are PARSED out of the page and clicked through the
@@ -22,7 +22,7 @@ import { pageTree, type PageNode } from './pageTree';
  * is not disabled, a button where there must be none.</p>
  *
  * <p><b>Why every case runs twice.</b> The current page draws the block under each caller's own definition; the new
- * page's Consultants › Consultant tab (research/PLAN_one_model_catalog.md E4.2) drew picks only, so a person on the new page
+ * page's Consultants › Consultant tab (the "one model catalog" plan E4.2) drew picks only, so a person on the new page
  * had no Check, no health and no allow rule — and E5.1 step 5, which deletes the current page, would have deleted the
  * feature with it. E5.1b put the same block under each pick. Run against one page only, a case is a promise about that
  * page; run from {@link PAGES}, it is a promise about the block, wherever a person meets it.</p>

@@ -20,7 +20,7 @@ import { DEFAULT_VENDORS, Vendor, vendorsFrom } from '../vendors';
 import { vendorsEnv } from '../vendorsWire';
 
 /**
- * Per-model settings on an `api` row (story S3.8 of `todo/PLAN_feature_review.md`, the extension half):
+ * Per-model settings on an `api` row (the extension half):
  * what the row stores, what crosses to the server, what an older server is spared, and what a write does
  * to a value equal to the calibrated default.
  *

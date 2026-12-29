@@ -7,7 +7,7 @@ import * as path from 'node:path';
 import { test } from 'node:test';
 
 /**
- * Three guarantees about the workflows themselves, each of which had stopped being true.
+ * Two guarantees about the workflows themselves, each of which had stopped being true.
  *
  * <p>These are readings of YAML, and a reading is the weakest kind of test — so each one pins the
  * WHOLE condition rather than a fragment, because a fragment match survives its own break. The
@@ -19,22 +19,6 @@ const repoRoot = path.resolve(__dirname, '..', '..', '..');
 const workflows = path.join(repoRoot, '.github', 'workflows');
 
 const read = (name: string): string => fs.readFileSync(path.join(workflows, name), 'utf8');
-
-// --------------------------------------------------------------------------------------------
-// The submodule is another repository, and Sonar stops judging it as ours.
-// --------------------------------------------------------------------------------------------
-
-test('Sonar does not ANALYSE the conventions submodule, and the exclusion is in the analysis list', () => {
-  // Measured 2026-09-21: main's gate was ERROR from 32 new-code findings, 17 of them in this
-  // submodule — another repository's code, unfixable from here, keeping the gate permanently red so
-  // that a real regression on main would arrive invisible.
-  const yaml = read('sonarcloud.yml');
-  const analysis = /\/d:sonar\.exclusions="([^"]*)"/u.exec(yaml);
-
-  assert.ok(analysis !== null, 'sonarcloud.yml declares no sonar.exclusions at all');
-  assert.ok(analysis[1]!.split(',').includes('.agents/conventions/**'),
-    'the submodule must be in the ANALYSIS exclusions; coverage-only would still judge its code');
-});
 
 // --------------------------------------------------------------------------------------------
 // The actionlint download survives an outage longer than six seconds.

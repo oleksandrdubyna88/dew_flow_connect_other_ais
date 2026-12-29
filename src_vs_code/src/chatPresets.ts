@@ -95,12 +95,12 @@ export interface ModelPreset {
   /** For a `remote` preset: the vendor name THAT SERVER knows — `codex`, not the preset's own id. */
   readonly remoteVendor?: string | undefined;
   /**
-   * The vault key a model read from a catalog row is filed under (PLAN_one_model_catalog.md E4.6a): a moved preset's row
+   * The vault key a model read from a catalog row is filed under (the "one model catalog" plan E4.6a): a moved preset's row
    * keeps its key under the preset's old id. Absent = the id, as a preset always was.
    */
   readonly vaultKeyName?: string | undefined;
   /**
-   * A catalog row's effort and system prompt (PLAN_one_model_catalog.md E4.6c, D8): a row chats as it reviews. Absent for
+   * A catalog row's effort and system prompt (the "one model catalog" plan E4.6c, D8): a row chats as it reviews. Absent for
    * a preset, which never had either, and for a row that says neither.
    */
   readonly effort?: string | undefined;

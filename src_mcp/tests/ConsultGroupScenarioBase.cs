@@ -10,7 +10,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The harness of the scenarios that ask SEVERAL consultants in one <c>cons</c> call (E1.S3 of <c>todo/PLAN_cons_asks_several_consultants.md</c>):
+/// The harness of the scenarios that ask SEVERAL consultants in one <c>cons</c> call:
 /// every consultant is the fake codex on its own model name, so one steering file says what each one answers, and a launcher that can HOLD a
 /// consultant's launch until the test lets it go says which one ends when.
 /// </summary>

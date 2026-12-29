@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Which runtime and model has a fast tier is DATA in <c>shared/feature-availability.json</c> (research/PLAN_fast_mode.md,
+/// Which runtime and model has a fast tier is DATA in <c>shared/feature-availability.json</c> (the "fast mode" plan,
 /// decision 2) — one row per runtime, read by this server and by the extension's generator alike, so the card never
 /// offers a state the launch does not send.
 /// </summary>
@@ -69,7 +69,7 @@ public sealed class FastModeIsDataTests
     }
 
     /// <summary>
-    /// codex 0.110.0–0.130.0 refuse <c>service_tier=default</c> at config load (research/PLAN_codex_tier_floor.md, change 2) —
+    /// codex 0.110.0–0.130.0 refuse <c>service_tier=default</c> at config load (change 2) —
     /// and the range is the file's, beside the measurement, compared as numbers: <c>0.12.0</c> is NOT in it, which a
     /// string comparison ("0.110" &lt; "0.12" &lt; "0.130") would say it is.
     /// </summary>

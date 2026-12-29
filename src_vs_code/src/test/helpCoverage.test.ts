@@ -158,7 +158,7 @@ test('every language describes the sides seen and the path-fields switch, by the
 });
 
 test('every language says a CLI path is kept per side, and names the older-extension limit (paths per side E3)', () => {
-  // Design (c) of research/PLAN_paths_per_side.md: "Said in the help and in the CHANGELOG when E3 ships." The two example
+  // Design (c) of the "paths per side" plan: "Said in the help and in the CHANGELOG when E3 ships." The two example
   // paths are the same in every language, so they are what all five are asked for; `PATH` is the lookup an emptied
   // field — and a side whose own value an older extension's save dropped — falls back to.
   const article = HELP_ARTICLES.find((one) => one.id === 'settings-and-the-server');
@@ -200,7 +200,7 @@ test('every language says why the other side\'s boxes are gone while each side k
 });
 
 test('every language says the MCP server does not create a missing named data folder either (names and a missing root, story 3)', () => {
-  // research/PLAN_names_and_a_missing_root.md: the paid **Check** is not started, the server's own modes stop, and a client
+  // the "names and a missing root" plan: the paid **Check** is not started, the server's own modes stop, and a client
   // that starts the server gets one that refuses every tool naming the folder. `COAI_DATA_DIR` and **Check** are English
   // in every language — a variable and a control — so they are what all five are asked for.
   const article = HELP_ARTICLES.find((one) => one.id === 'where-your-data-lives');
@@ -215,7 +215,7 @@ test('every language says the MCP server does not create a missing named data fo
 
 test('every language names the Team server tab where the help lists the tabs of the log and the spending tab points at it', () => {
   // The same blind spot as the chat test above: bodyFor marks a MISSING translation, not a stale one, and the old
-  // help promised a "Show the whole company" button that no longer exists (todo/PLAN_team_usage_by_person.md, D6).
+  // help promised a "Show the whole company" button that no longer exists (D6).
   // The tab's label is English in every language, as every control name here is, so it is the string all five carry.
   const named = `**${TEAM_TAB_LABEL}**`;
   for (const id of ['the-rounds-log', 'what-each-ai-has-used', 'team-servers']) {
@@ -230,7 +230,7 @@ test('every language names the Team server tab where the help lists the tabs of 
 });
 
 test('every language says what the Team server tab shows from a newer server — names, last seen, ~$, the chart — and what an older one says', () => {
-  // Epic 3 of todo/PLAN_team_usage_by_person.md. The control names are English in every language, as everywhere here,
+  // Epic 3 of the "team usage by person" plan. The control names are English in every language, as everywhere here,
   // and the version is read from the one constant the tab prints, so a release that moves it moves the help's check too.
   const article = HELP_ARTICLES.find((one) => one.id === 'the-rounds-log');
   assert.ok(article !== undefined, 'the rounds-log article has been renamed, and this test is now asserting nothing');
@@ -243,7 +243,7 @@ test('every language says what the Team server tab shows from a newer server —
 });
 
 test('every language says the Team server tab shows the server\'s own rounds, the runs without a round apart, and count unavailable for an older server', () => {
-  // Story 5.2 of research/PLAN_every_round_is_counted.md: the tab's Vendors column gains a Rounds block counted by the SERVER
+  // Story 5.2 of the "every round is counted" plan: the tab's Vendors column gains a Rounds block counted by the SERVER
   // over 5 h / 24 h / 7 d. The block's words are English in every language, as every control name here is.
   const article = HELP_ARTICLES.find((one) => one.id === 'the-rounds-log');
   assert.ok(article !== undefined, 'the rounds-log article has been renamed, and this test is now asserting nothing');
@@ -256,7 +256,7 @@ test('every language says the Team server tab shows the server\'s own rounds, th
 });
 
 test('every language says the spending tab prices each line at its own model and marks a floor ≥', () => {
-  // Story 2.5 of research/PLAN_every_round_is_counted.md: the tab now prices line by line and shows `≥` when a line could not
+  // Story 2.5 of the "every round is counted" plan: the tab now prices line by line and shows `≥` when a line could not
   // be priced. Same blind spot as above — a translation a release out of date is not a MISSING one — so the one string
   // every language carries, the mark and its example figure, is asked for in all five.
   const article = HELP_ARTICLES.find((one) => one.id === 'what-each-ai-has-used');
@@ -270,7 +270,7 @@ test('every language says the spending tab prices each line at its own model and
 });
 
 test('every language says the Rounds block comes first on the spending tab, and that a count nobody has is words, never 0', () => {
-  // Stories 2.2–2.4 of research/PLAN_every_round_is_counted.md: the tab's FIRST block counts rounds per vendor row over
+  // Stories 2.2–2.4 of the "every round is counted" plan: the tab's FIRST block counts rounds per vendor row over
   // 5 h / 24 h / 7 d, and a read that failed (an older coai-mcp, a database that would not open) says *count unavailable*
   // rather than drawing a zero. The block's own words are English in every language, as every control name here is.
   const article = HELP_ARTICLES.find((one) => one.id === 'what-each-ai-has-used');
@@ -286,7 +286,7 @@ test('every language says the Rounds block comes first on the spending tab, and 
 });
 
 test('every language says the stores are counted together, names launches per round, and no longer says the other side is never counted', () => {
-  // E6.S4 of todo/PLAN_the_round_counter_tail_E6.md: the Rounds block counts this side and the other side (Windows / WSL)
+  // E6.S4 of the "round counter tail E6" plan: the Rounds block counts this side and the other side (Windows / WSL)
   // TOGETHER, from a snapshot the other side's coai-mcp writes after every round; a side that could not be counted is *not
   // included* with the reason; and a new column, launches per round. The block's words are English in every language, as every
   // control name here is. The stale sentence is a different sentence in each language, so each is named.
@@ -308,7 +308,7 @@ test('every language says the stores are counted together, names launches per ro
 });
 
 test('every language says a probe sits beside the rounds as its own kind, and that every paid launch is its own ledger line', () => {
-  // Story 3.3 of research/PLAN_every_round_is_counted.md: `coai-mcp --probe-api --model` writes a line per paid completion,
+  // Story 3.3 of the "every round is counted" plan: `coai-mcp --probe-api --model` writes a line per paid completion,
   // shown on the Rounds block as **probe** and never as a round; and a repair, a follow-up, a retry and a rotated
   // Team-server attempt each write a line of their own, so a vendor's runs count them. The command and the kind's name
   // are English in every language, as every control name here is.
@@ -323,7 +323,7 @@ test('every language says a probe sits beside the rounds as its own kind, and th
 });
 
 test('no language still says the product ships no price table — every one names the list the default price comes from', () => {
-  // Untrue since the list prices (research/PLAN_models_card_prices_every_row.md): a model is priced at its public list
+  // Untrue since the list prices: a model is priced at its public list
   // price unless a rate is typed, so "leave it empty and it stays a dash" sent a reader to type a rate the tab no
   // longer needs. The stale sentence is a different sentence in each language, so each is named; the list's own name is
   // the one word all five share.
@@ -462,7 +462,7 @@ const SETTING_ALIAS: Record<string, string> = {
   // per kind of assistant — the key keeps its historical name.
   // Issue #131: the article names both choices and says what neither of them is.
   'coai.perSideSettings': 'separate settings for each side',
-  // research/PLAN_paths_per_side.md E2.3: the switch, by the label Setup › This side gives it.
+  // the "paths per side" plan E2.3: the switch, by the label Setup › This side gives it.
   'coai.pathFieldsPerSide': 'path fields per side',
   // The consultant's five. The caller map and each cap is a setting of its own, so each one is
   // covered by the words the article actually uses for it.
@@ -471,16 +471,16 @@ const SETTING_ALIAS: Record<string, string> = {
   'coai.consultCallsPerSession': 'calls per session',
   'coai.consultIdleMinutes': 'close an idle consultation after, minutes',
   'coai.consultEnabled': 'let an ai use cons',
-  // The question consultant's eight (todo/PLAN_question_consultant.md, S4), by the tab's own labels.
+  // The question consultant's eight (S4), by the tab's own labels.
   'coai.qconsultEnabled': 'let an ai ask consask first',
   'coai.qconsultRows': 'who answers',
   'coai.qconsultPrompts': 'base prompts',
   'coai.qconsultRoots': 'folders a disk row may read',
   'coai.vibeHomesDirectory': 'vibe and kimi homes folder',
-  // E4.S1 of research/PLAN_data_folder_backup.md: the two backup settings, by the words the backup article uses for them.
+  // E4.S1 of the "data folder backup" plan: the two backup settings, by the words the backup article uses for them.
   'coai.backupDirectory': 'choose the backup folder',
   'coai.backupSchedule': 'every 12 hours',
-  // E6 of PLAN_kimi_and_vibe_on_linux.md (DL6): the Kimi card's tick-box, by its own label, said in the choose-reviewers article.
+  // E6 of the "kimi and vibe on linux" plan (DL6): the Kimi card's tick-box, by its own label, said in the choose-reviewers article.
   'coai.kimiAllowNetworkSignIn': 'allow a kimi sign-in on network storage',
   'coai.qconsultRowMinutes': 'minutes one row may run',
   'coai.qconsultQuestionsPerSession': 'questions per session',
@@ -491,7 +491,7 @@ const SETTING_ALIAS: Record<string, string> = {
   // The one that only bites when two installations share a person: the other side's consultants and rounds are in a folder this window
   // does not read unless it is named.
   'coai.alsoWatchDataDirectories': 'data folders of other installations',
-  // The model catalog's one-time move (PLAN_one_model_catalog.md E1.3): the marker and the backup, both written by
+  // The model catalog's one-time move (the "one model catalog" plan E1.3): the marker and the backup, both written by
   // the extension, by the words the article uses for them.
   'coai.catalogMigration': 'moved into the catalog',
   'coai.migratedFrom': 'a copy of them as they were',
@@ -621,7 +621,7 @@ test('every language says the logs move, not only English', () => {
   }
 });
 
-test('every language says what a Vibe question row reads, that its web prompt is refused, and that it runs on Windows and WSL2 (S3 of PLAN_vibe_and_kimi_runtimes.md, E3 of PLAN_kimi_and_vibe_on_linux.md)', () => {
+test('every language says what a Vibe question row reads, that its web prompt is refused, and that it runs on Windows and WSL2', () => {
   // Vibe reads only its working folder (M-V11): none is an empty folder, disk a COPY of the folders, web unmeasured and so
   // refused, and every Vibe cell is Windows or WSL2 (D18, lifted for WSL2 by DL1). bodyFor marks a MISSING translation, not a stale one, so each language
   // is asked for the names a person meets on the page — English in every language, as every control name here is.
@@ -800,7 +800,7 @@ const ID_LESS_REASONS: Record<string, readonly string[]> = {
 };
 
 test('every language says consultation money is per consultation, and what the label says for older lines', () => {
-  // E3.S4 of todo/PLAN_the_round_counter_tail_E3.md: the Rounds block divides a consult line's money by CONSULTATIONS
+  // E3.S4 of the "round counter tail E3" plan: the Rounds block divides a consult line's money by CONSULTATIONS
   // (the new `consultation` field), and a window holding a line without one says *per consultation (some lines per turn)*.
   // The label's words are English in every language, as every control name here is.
   const article = HELP_ARTICLES.find((one) => one.id === 'what-each-ai-has-used');

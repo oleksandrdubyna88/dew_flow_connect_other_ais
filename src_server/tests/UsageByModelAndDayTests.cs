@@ -8,7 +8,7 @@ namespace CoaiServer.Tests;
 
 /// <summary>
 /// The thirty-day launches-per-day chart under the company answer — its own UTC calendar range,
-/// whatever window the summary was asked for. Story 2.2 of <c>PLAN_team_usage_by_person.md</c>.
+/// whatever window the summary was asked for. Story 2.2 of the "team usage by person" plan.
 /// </summary>
 public sealed class UsageDailyTests
 {

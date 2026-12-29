@@ -81,7 +81,7 @@ export interface EmbeddedDoor {
 }
 
 /**
- * What the pages module exports. The pages are tabs of the Settings page (v2 epoch 4 E4 and E5, moved by research/PLAN_settings_tabs.md): `embedded` gives the Settings page the door to their hosts, and
+ * What the pages module exports. The pages are tabs of the Settings page (v2 epoch 4 E4 and E5, moved by the "settings tabs" plan): `embedded` gives the Settings page the door to their hosts, and
  * `restorePanel` takes a `coaiPage` editor tab that an older window left behind, closes it and opens Settings on its tab. There is no `command` and no `start`: nothing of the pages runs until a tab is shown.
  */
 export interface PagesModule extends Pick<ShellModule, 'deactivate'> {

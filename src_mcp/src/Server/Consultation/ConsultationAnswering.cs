@@ -2,7 +2,7 @@ namespace CoaiMcp.Server;
 
 /// <summary>The record an ANSWERED turn leaves behind — the success half of what <see cref="ConsultationFailing"/> builds for a failure.</summary>
 /// <remarks>
-/// Moved out of <c>ConsultationService</c> with the failure builders (PLAN_the_consultant_works_on_every_vendor.md,
+/// Moved out of <c>ConsultationService</c> with the failure builders (the "consultant works on every vendor" plan,
 /// E2.2): a pure record transition has no business in a file past the 800-line ceiling, and the two halves of
 /// "what a turn writes" now sit side by side, where the rule that an answer clears the failure it followed
 /// is visible next to the rule that writes one.

@@ -41,10 +41,10 @@ public sealed class ApiDialectsTests
     [Fact]
     public void OnlyMeasuredVendorRowsShipBesideLocalAndTheGenericOne()
     {
-        // PLAN_feature_review.md §4.10: a vendor row is written FROM measured answers, never from
+        // the "feature review" plan §4.10: a vendor row is written FROM measured answers, never from
         // documentation, and this assertion is edited in the same commit as the §6 table — which is the
         // point of pinning the list rather than its size. `xai` landed on 2026-09-26 from the S0.5 probe
-        // and the first live feature review (RESULTS_feature_reviewer_models.md, phase 1); `dashscope` the
+        // and the first live feature review (phase 1); `dashscope` the
         // same day from the probe and the first trial's raw answers on the Alibaba route.
         ApiDialects.Names.Should().BeEquivalentTo(["local", "openai", "xai", "dashscope"]);
     }

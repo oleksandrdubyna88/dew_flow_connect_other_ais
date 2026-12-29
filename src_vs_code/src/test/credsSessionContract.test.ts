@@ -8,7 +8,7 @@ import {
 } from '../credsSessionContract';
 
 /**
- * The contract of `creds_open_terminal` with a tmux session (creds repository, `todo/PLAN_open_terminal_attaches_a_session.md` sections 5, 6 and 15; epoch 4 E2, s2 t2).
+ * The contract of `creds_open_terminal` with a tmux session (creds repository, 6 and 15; epoch 4 E2, s2 t2).
  * Every value here is read from that document: the arguments, the answer `{opened, session, sessionMode, reused, terminal, window:{pid, remote}}`, the sentence of a
  * window that is older than the argument. Nothing here starts a process.
  */

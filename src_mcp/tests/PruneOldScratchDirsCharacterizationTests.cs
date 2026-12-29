@@ -5,8 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// What <c>PanelService.PruneOldScratchDirs</c> DOES, recorded before E5 S2-A touches anything around it
-/// (<c>todo/PLAN_test_leftovers_E5_S2_spec.md</c> § A.4).
+/// What <c>PanelService.PruneOldScratchDirs</c> DOES, recorded before E5 S2-A touches anything around it.
 /// </summary>
 /// <remarks>
 /// <para>A characterization test states the function's observed behaviour, not what somebody wishes it did: if a result here ever

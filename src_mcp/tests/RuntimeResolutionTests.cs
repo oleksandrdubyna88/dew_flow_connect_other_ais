@@ -67,7 +67,7 @@ public sealed class RuntimeResolutionTests
     /// "ride the Codex CLI". Decided before that arm, as <c>local</c> and <c>remote</c> are.
     /// </summary>
     /// <remarks>
-    /// Story S1.2 of <c>PLAN_feature_review.md</c>: falling through would send a Grok or a Qwen review
+    /// Story S1.2 of the "feature review" plan: falling through would send a Grok or a Qwen review
     /// through the Codex CLI against xAI's endpoint, under the row's own name, with codex's 21k-token
     /// system prompt in front of it — the exact split the local runtime was extracted to end.
     /// </remarks>
@@ -181,7 +181,7 @@ public sealed class RuntimeResolutionTests
         RuntimeResolution.AuthOf(Vendor("codex"), hasVaultKey: false).Auth.Should().Be("own auth");
     }
 
-    // ---------- an endpoint row with no model (research/PLAN_refuse_an_endpoint_row_without_a_model.md) ----------
+    // ---------- an endpoint row with no model ----------
     // With no `-m`, the Codex CLI sends ITS OWN default model id to somebody else's endpoint, which does not serve it, and
     // every review on the row fails there — a failure that reads as the endpoint's, not as the empty choice it is.
 

@@ -100,7 +100,7 @@ test('every ending of a send is reported through the funnel', () => {
 
 /** The contributor key is stored where settings cannot sync it. */
 test('the contributor key goes to secret storage, never to a setting', () => {
-  // One flow for the sidebar button and the command since research/PLAN_bugz_keys_per_server.md: bugzKeyFlows'
+  // One flow for the sidebar button and the command since the "bugz keys per server" plan: bugzKeyFlows'
   // askForContributorKey. Both halves pinned — the sidebar delegates, and the flow stores the key in secret storage.
   const sidebar = code(between(source('panelProvider.ts'), 'private async setBugsKey(', 'private async setBugsServer('));
   const asking = code(between(source('bugzKeyFlows.ts'), 'export async function askForContributorKey(', '/** The keys page'));

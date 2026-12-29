@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The code gate of 2026-12-10 on E1.S3 of <c>todo/PLAN_cons_asks_several_consultants.md</c> (D7, D10): the call is counted before its setup — the head, the
+/// The code gate of 2026-12-10 on E1.S3 of the "cons asks several consultants" plan (D7, D10): the call is counted before its setup — the head, the
 /// snapshot, the shaped tree, the group index and every member's record — and a setup that fails must return the take once, leave no member <c>asking</c> and
 /// answer an <c>{"error"}</c> naming the step. A cap of ONE makes a take that was kept visible: the next call is refused by the cap.
 /// </summary>

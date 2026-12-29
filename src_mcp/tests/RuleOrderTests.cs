@@ -121,17 +121,9 @@ public sealed class RuleOrderTests : IDisposable
     /// Two branches read different parts of the corpus — the MECHANISM, on a fixture with room for it.
     /// </summary>
     /// <remarks>
-    /// <para>The cost of a FIXED order, measured in
-    /// <c>research/RESULTS_rules_selection_budget.md</c>: the tier fills the budget, so the other 24
-    /// rules would never be shown to any code round. Ordering the tail by the branch answers that
-    /// without the draw's instability, because a branch is what a round is about and it does not change
-    /// between the rounds of one fix.</para>
-    /// <para><b>What this does NOT say.</b> The fixture below writes twenty 10 KB rules under a
-    /// 41 000-byte budget, so its tail has room. The real corpus has less: measured 2026-10-16 at the
-    /// 90 000-byte budget, the base and the tier leave 9 976 bytes (re-baselined 2026-10-21; 9 992 before) against a smallest non-tier rule of
-    /// 2 197, so the rotation reaches one to three rules (it reached none at 80 000, with 56 bytes
-    /// left). This test asserts the mechanism; <c>StageRulesTests.AtTheDefaultBudget_TheRotatedTail_IsExactlyTheMeasuredRules</c> asserts
-    /// the fact.</para>
+    /// <para>The cost of a FIXED order: a tier that fills the budget leaves every other rule shown to nobody. Ordering the tail by the branch
+    /// answers that without the draw's instability, because a branch is what a round is about and it does not change between the rounds of one
+    /// fix. This fixture writes twenty 10 KB rules under a 41 000-byte budget, so its tail has room: it asserts the mechanism.</para>
     /// </remarks>
     [Fact]
     public void TwoBranches_SeeDifferentTails_OnAFixtureWithRoomForThem()

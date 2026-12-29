@@ -5,7 +5,7 @@ import { dataRootKnown, missingRootRefusal, refusedDataRoot, refusedDataRootOnce
 
 /**
  * `coai-mcp --consultants`, asked by a render and NEVER awaited by one — E5.4 of
- * `research/PLAN_the_consultant_works_on_every_vendor.md`.
+ * the "consultant works on every vendor" plan.
  *
  * <p>The `providerHealth` shape (and the cadence probe it was copied from, since removed), and for their reason: the mode asks each consultant's CLI for its
  * version (and a claude for its `--help`), up to the server's own sixty-second ceiling, and a render that waited on
@@ -98,7 +98,7 @@ export class ConsultantsProbe {
   /**
    * The spawn's answer as something to draw — a rejected spawn is an unanswered probe, with the last answer kept.
    *
-   * <p>Never while the NAMED data root is missing (E5.0 of research/PLAN_paths_per_side.md): the survey is a writer by proxy —
+   * <p>Never while the NAMED data root is missing: the survey is a writer by proxy —
    * `--consultants` writes `consultations/health/consultants.json` with a CreateDirectory, which is the folder the policy
    * says nothing creates. Asked of the board synchronously once it has its first answer — a render's spawn starts in the
    * same turn, which this probe's own tests pin — and waited for (bounded) only while the disk has not answered yet.</p>

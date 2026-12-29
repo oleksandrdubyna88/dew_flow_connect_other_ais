@@ -8,7 +8,7 @@ import { parseCliVersion } from '../cliVersions';
 import { cachedCliVersion, rememberCliStatus } from '../cliVersionMemory';
 
 /**
- * E3.S3 of todo/PLAN_the_round_counter_tail_E3.md: a chat line's `cli` is the row's RUNTIME, and its `cliVersion` is the
+ * E3.S3 of the "round counter tail E3" plan: a chat line's `cli` is the row's RUNTIME, and its `cliVersion` is the
  * catalog probe's LAST answer — read from memory, never a spawn on the turn's road (D7).
  *
  * <p>`chatTurn.ts` imports `vscode`, so the turn itself cannot run here (the house pattern: pin the source, as

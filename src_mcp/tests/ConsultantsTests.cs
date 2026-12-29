@@ -307,7 +307,7 @@ public sealed class ConsultantsTests : IDisposable
         }
 
         // agy runs from coai's read-only folder — its reader agent and hook are found from the cwd — and reaches the
-        // checkout through --add-dir (research/PLAN_agy_cannot_write_its_roots.md: plan mode alone let it write there).
+        // checkout through --add-dir (the "agy cannot write its roots" plan: plan mode alone let it write there).
         var agy = Agy().Build(Launch()).Request;
         agy.WorkingDirectory.Should().Be(AntigravityReadOnly.Home());
         agy.Arguments.Should().ContainInConsecutiveOrder("--add-dir", Repo);
@@ -354,7 +354,7 @@ public sealed class ConsultantResolutionAfterStoryTwoTests : IDisposable
 
     [Theory]
     [InlineData("remsoftdev-codex", "remote", "https://coai.remsoft.dev")]
-    // A codex row on a custom endpoint consults since PLAN_one_model_catalog.md E2.3; a Team server row still does not.
+    // A codex row on a custom endpoint consults since the "one model catalog" plan E2.3; a Team server row still does not.
     public void ATeamServerRowAndACustomEndpointAreStillRefusedByName(string provider, string runtime, string baseUrl)
     {
         var identity = new VendorIdentity(provider, runtime, baseUrl);
@@ -364,8 +364,8 @@ public sealed class ConsultantResolutionAfterStoryTwoTests : IDisposable
     }
 
     /// <summary>
-    /// An <c>api</c> vendor consults under its OWN name (PLAN_one_model_catalog.md D9, E2.3) — it was refused by name in
-    /// v1 (PLAN_feature_review.md §4.10). Resolved as an api consultant, never through the base-URL arm as a codex
+    /// An <c>api</c> vendor consults under its OWN name (the "one model catalog" plan D9, E2.3) — it was refused by name in
+    /// v1. Resolved as an api consultant, never through the base-URL arm as a codex
     /// endpoint, which would have sent a hosted model's review through the Codex CLI.
     /// </summary>
     [Fact]

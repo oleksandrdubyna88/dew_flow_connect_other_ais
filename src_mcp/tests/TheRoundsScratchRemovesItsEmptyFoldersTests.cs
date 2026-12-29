@@ -7,7 +7,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// A round's scratch removes the always-empty folders its round made — <c>coai-repair-</c> and <c>coai-noworkspace-</c> — when it is disposed (D4 of
-/// <c>todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp.md</c>). By the PATH it was given, never a name pattern; NON-recursive, so only an
+/// the "suite is deterministic and leaves no temp" plan). By the PATH it was given, never a name pattern; NON-recursive, so only an
 /// EMPTY folder goes; a folder that cannot go is said once and left to the six-hour sweep; nothing is ever thrown.
 /// </summary>
 /// <remarks>The round-level twins (a real code round, the repair launch, a surviving descendant) are in <c>PanelServiceTests.EmptyFolders.cs</c> (S7).</remarks>

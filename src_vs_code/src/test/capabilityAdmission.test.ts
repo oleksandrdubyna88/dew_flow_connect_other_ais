@@ -9,7 +9,7 @@ import { RUNTIME_CAPABILITIES, RUNTIMES } from '../runtimeCapabilities.generated
 
 /**
  * The TS half of `shared/capability-matrix-vectors.json` — the extension's admission over the same
- * table the server embeds (PLAN_question_consultant.md, D3; S1 acceptance 1).
+ * table the server embeds (D3; S1 acceptance 1).
  *
  * <p>A3 says an incompatible model + prompt pair is blocked in the UI AND refused by the server. That is
  * one rule only while both halves answer one set of vectors: two self-consistent loaders cannot notice
@@ -151,21 +151,19 @@ test('the words are the file’s words, and a word outside them is refused rathe
   }
 });
 
-test('an unmeasured pair names the record its row cites: the Vibe probe for vibe, the first run for the rest, unchanged', () => {
-  const vibe = admit('vibe', 'web').reason;
-  assert.ok(vibe.includes('a measured cell in research/RESULTS_vibe_confinement.md is what admits it'), vibe);
-  assert.ok(!vibe.includes('RESULTS_question_consultant_capabilities.md'), 'no cell of that run could admit a Vibe pair');
+test('an unmeasured pair says a measured cell is what admits it, and names no file', () => {
+  assert.ok(admit('vibe', 'web').reason.includes('a measured cell is what admits it'), admit('vibe', 'web').reason);
   assert.equal(admit('api', 'web').reason,
-    "'api' has not been measured for 'web' (not measured; vendor-specific (a tails-plan item)) — a measured cell in "
-    + 'research/RESULTS_question_consultant_capabilities.md is what admits it; until then give this row a prompt of another capability');
+    "'api' has not been measured for 'web' (not measured; vendor-specific (a tails-plan item)) — a measured cell "
+    + 'is what admits it; until then give this row a prompt of another capability');
 });
 
 test('a refusal says what cures it: a measurement for an unmeasured pair, another prompt for an unsupported one', () => {
   assert.match(admit('api', 'web').reason, /not been measured/u);
-  assert.match(admit('api', 'web').reason, /RESULTS_question_consultant_capabilities\.md/u);
+  assert.match(admit('api', 'web').reason, /a measured cell is what admits it/u);
   assert.match(admit('antigravity', 'web').reason, /cannot fetch a page headless/u);
   assert.match(admit('gemini', 'none').reason, /claude, codex, antigravity, local, api, vibe/u);
-  assert.match(admit('vibe', 'web').reason, /not been measured/u, 'no Vibe cell exercises the web (S3 of PLAN_vibe_and_kimi_runtimes.md)');
+  assert.match(admit('vibe', 'web').reason, /not been measured/u, 'no Vibe cell exercises the web ');
   assert.match(admit('claude', 'shell').reason, /none, disk, web/u);
 });
 
@@ -176,9 +174,9 @@ test('a flagged admission carries the caveat a person must acknowledge (D13)', (
   assert.equal(admit('vibe', 'disk').caveat, '', 'vibe reads its working folder only — a snapshot of the roots (M-V6)');
 });
 
-// S5.6.8 (E5.6 of todo/PLAN_vibe_and_kimi_runtimes_E5.md, decision 2): Kimi's none and disk rows run FLAGGED — Grep and Glob read the disk
-// directly (M-K6), so even an empty folder confines nothing — and its web is refused, naming the record a measurement would land in.
-test('kimi rows admit flagged, web refuses naming its record', () => {
+// S5.6.8 (decision 2): Kimi's none and disk rows run FLAGGED — Grep and Glob read the disk
+// directly (M-K6), so even an empty folder confines nothing — and its web is refused until it is measured.
+test('kimi rows admit flagged, web refuses until it is measured', () => {
   for (const capability of ['none', 'disk'] as const) {
     const admission = admit('kimi', capability);
     assert.equal(admission.admitted, true, `kimi × ${capability}: ${admission.reason}`);
@@ -189,5 +187,5 @@ test('kimi rows admit flagged, web refuses naming its record', () => {
   const web = admit('kimi', 'web');
   assert.equal(web.admitted, false);
   assert.match(web.reason, /not been measured/u, 'no Kimi cell exercises WebSearch or FetchURL');
-  assert.ok(web.reason.includes('a measured cell in research/RESULTS_kimi_confinement.md is what admits it'), web.reason);
+  assert.ok(web.reason.includes('a measured cell is what admits it'), web.reason);
 });

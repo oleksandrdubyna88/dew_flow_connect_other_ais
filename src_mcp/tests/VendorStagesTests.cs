@@ -10,8 +10,8 @@ namespace CoaiMcp.Tests;
 /// A vendor reviews the stages it is set to review, and a stage with nobody left is refused.
 /// </summary>
 /// <remarks>
-/// <para>Asked for by a measurement rather than by taste. Fourteen judged runs over two cases
-/// (<c>research/RESULTS_vendor_overlap_2026-09-06.md</c>): the local model was <b>19 % useful on a
+/// <para>Asked for by a measurement rather than by taste. Fourteen judged runs over two cases:
+/// the local model was <b>19 % useful on a
 /// plan and 3 % on code</b>, while writing more findings than codex and gemini together. So the
 /// setting somebody wants is not "local on or off" — it is on for the plan and off for the code, and
 /// until these flags existed there was nowhere to say it.</para>
@@ -188,7 +188,7 @@ public sealed class VendorStagesTests
         await Git(path, "checkout", "-b", "feature");
         // A REAL change on the branch. Without one the code round had nothing to review, and since an
         // empty diff is refused before any reviewer is looked for, the refusal this file is about —
-        // no vendor serves code — would never be reached (research/PLAN_a_failed_round_can_be_retried.md, S1).
+        // no vendor serves code — would never be reached (S1).
         await File.WriteAllTextAsync(Path.Combine(path, "app.cs"), "v2" + Environment.NewLine);
         await Git(path, "add", ".");
         await Git(path, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "the change");

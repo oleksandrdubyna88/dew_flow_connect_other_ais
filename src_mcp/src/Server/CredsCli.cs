@@ -2,7 +2,7 @@ namespace CoaiMcp.Server;
 
 /// <summary>
 /// Where the <c>creds</c> CLI can be, beyond PATH: the folder the CredsForDevs VS Code extension
-/// installs it into (PLAN_feature_review.md §9.10).
+/// installs it into.
 /// </summary>
 /// <remarks>
 /// <para><b>Why this exists.</b> CredsForDevs does not put its CLI on PATH. It downloads it into its

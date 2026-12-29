@@ -82,7 +82,7 @@ public sealed class UsageTotalsTests
     [Fact]
     public void EachVendorIsBrokenDownByModel_WithTheSameArithmeticAsItsOwnRow()
     {
-        // Story 2.2 of PLAN_team_usage_by_person.md: the client prices each MODEL at its list price,
+        // Story 2.2 of the "team usage by person" plan: the client prices each MODEL at its list price,
         // because a vendor's current model is not what ran. Every model row carries the cost trio its
         // vendor row carries, folded by the same function, so the two cannot disagree about a failed
         // or an unpriced run.

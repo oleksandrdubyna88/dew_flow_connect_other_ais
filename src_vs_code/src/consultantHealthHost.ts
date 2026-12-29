@@ -7,7 +7,7 @@ import type { CopyReport, TextCopier } from './copyText';
 
 /**
  * The Check button and the snippet's Copy, on ports — the host half of E5.3 of
- * `research/PLAN_the_consultant_works_on_every_vendor.md`.
+ * the "consultant works on every vendor" plan.
  *
  * <p>Pure of `vscode`, for the reason `phraseCopy.ts` is: the paths worth a test are the ones that must NOT happen. A
  * Check is one real, paid turn, so it runs only after a modal confirmation that says so — naming the vendor and model,
@@ -26,7 +26,7 @@ export interface CheckAbout {
   readonly vendor: string;
   readonly model: string;
   /**
-   * Set for a caller's FURTHER consultant (E2.S4 of todo/PLAN_cons_asks_several_consultants.md): its caller and its name. The press's key must be
+   * Set for a caller's FURTHER consultant: its caller and its name. The press's key must be
    * the one built from them — the id of a press comes from a webview message and ends up in an argv, so a key that is not some consultant's
    * is nobody's to pay for.
    */
@@ -89,7 +89,7 @@ function endedAs(record: LandedRecord): string {
   return `ended as ${record.state}${record.reason.length > 0 ? ` — ${record.reason}` : ''}`;
 }
 
-/** A row that asked to stream is told whether it did (research/PLAN_api_streaming.md, Story C); every other row, nothing. */
+/** A row that asked to stream is told whether it did (Story C); every other row, nothing.*/
 function streamClause(streamed: string): string {
   return streamed === 'streamed' ? '; the answer was streamed'
     : streamed === 'not-streamed' ? '; the answer was NOT streamed — the endpoint or this coai-mcp ignored the switch'
@@ -180,7 +180,7 @@ export class ConsultantHealthHost {
 
   /** A caller kind this build knows, with no confirmation open and no check running. */
   private pressable(kind: string, about: CheckAbout): boolean {
-    // A caller kind's consultant, a catalog row (`model-<id>`, the Models tab's ✓ Check — PLAN_one_model_catalog.md D10), or a caller's further
+    // A caller kind's consultant, a catalog row (`model-<id>`, the Models tab's ✓ Check — the "one model catalog" plan D10), or a caller's further
     // consultant whose key is the one its caller and name make.
     return isKnownCheck(kind, about) && !this.asking.has(kind) && !this.running.has(kind);
   }

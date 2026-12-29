@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { EmbeddedPages, NOT_LOADED, type EmbeddedDoor, type EmbeddedPorts } from '../embeddedPages';
 
 /**
- * The Settings host's side of the embedded pages (research/PLAN_settings_tabs.md, D3 and D4), RUN with a fake of each editor piece: when the pages module loads, what a tab's message and the module's answer look like, what
+ * The Settings host's side of the embedded pages (D3 and D4), RUN with a fake of each editor piece: when the pages module loads, what a tab's message and the module's answer look like, what
  * the Plans host is told and when, and what happens when the Settings panel closes while the module loads, or the module cannot be loaded at all.
  */
 

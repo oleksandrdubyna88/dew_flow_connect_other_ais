@@ -13,7 +13,7 @@ namespace CoaiMcp.Server;
 /// for a vendor that reports the conversation's running total, a second turn's reply carried turn 1's cost
 /// as well. The defect could not be seen through any shipped vendor — antigravity, the one cumulative vendor,
 /// reports no money — so the decision was moved here, where a test can hand it the case.</para>
-/// <para>Epic 2 closed the two gaps it still had (PLAN_the_consultant_works_on_every_vendor.md, E2.3): the
+/// <para>Epic 2 closed the two gaps it still had (E2.3): the
 /// share was rebuilt as <c>new Usage(in, out, cost)</c>, dropping the cached and reasoning counts and the
 /// "no price set" / "not captured" flags the ledger keeps; and it subtracted only the ANSWERED turns, so a
 /// failed or interrupted turn on a cumulative vendor was billed again inside the next answer. It now

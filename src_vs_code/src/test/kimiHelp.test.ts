@@ -6,7 +6,7 @@ import { HELP_ARTICLES, HELP_LANGUAGES, bodyFor } from '../helpContent';
 import { KIMI_RUNTIME_SINCE } from '../runtimeSince';
 
 /**
- * The help for the Kimi Code row, in five languages (E4.5 of todo/PLAN_vibe_and_kimi_runtimes_E4.md; brief item 11) — the
+ * The help for the Kimi Code row, in five languages (brief item 11) — the
  * Vibe row's shape: what the row is, Windows-only, the sign-in, the update, the version warning. It claims NOTHING about the
  * owned home never receiving code: M-K12 (c) is unrecorded (parent D19).
  */

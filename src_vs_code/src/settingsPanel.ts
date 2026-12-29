@@ -8,14 +8,14 @@ import { pushTextControlsTo } from './textControlsHost';
  * The Settings editor tab — a thin host. Everything it SHOWS is the panel's (`panelProvider.ts` paints
  * it as a second surface beside the sidebar, from the same state and through the same write path); what
  * is left here is only what a host must do: create the tab or bring it back, and hold which tab of it is
- * open (`research/PLAN_settings_page.md`).
+ * open.
  */
 
 /** What the panel offers this host — its own surface to attach, and a way to move the open tab. */
 export interface SettingsHost {
   attachSettings(panel: vscode.WebviewPanel): void;
   showSettingsTab(tab: string): void;
-  /** The one folder of the extension the Settings webview may read files from: `dist/pages`, where the pages of its Prompts & Commands and Plans tabs are (research/PLAN_settings_tabs.md, D2). */
+  /** The one folder of the extension the Settings webview may read files from: `dist/pages`, where the pages of its Prompts & Commands and Plans tabs are (D2).*/
   settingsResourceRoot(): vscode.Uri;
 }
 
@@ -26,7 +26,7 @@ let panel: vscode.WebviewPanel | undefined;
  * document; a module variable, not a setting, so closing and reopening the tab in this window keeps it and nothing on
  * disk needs validating. Empty means the first tab.
  *
- * <p>One place, since E5.1 step 5 of research/PLAN_one_model_catalog.md removed the old page and the preview switch that
+ * <p>One place, since E5.1 step 5 of the "one model catalog" plan removed the old page and the preview switch that
  * chose between the two: an old tab id (`coai.openSettings('gate')`, a keybinding, a notification's link) is taken to its
  * place by `placeOf` through `OLD_TAB_PLACES`.</p>
  */

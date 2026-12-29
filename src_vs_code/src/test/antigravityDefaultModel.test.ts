@@ -7,8 +7,7 @@ import { ANTIGRAVITY_MODELS } from '../models';
 import { ANTIGRAVITY_DEFAULT_MODEL, DEFAULT_VENDORS } from '../vendors';
 
 /**
- * The model an Antigravity row starts on is one agy offers, and the panel and the server agree on it
- * (research/PLAN_the_agy_default_is_a_model_agy_offers.md).
+ * The model an Antigravity row starts on is one agy offers, and the panel and the server agree on it.
  *
  * <p>agy 1.4.4 refuses `gemini-3.7-flash-high` before any model call. The server's fallback for a row
  * with no model (C# `AntigravityRuntime.DefaultModel`) and the panel's starting row

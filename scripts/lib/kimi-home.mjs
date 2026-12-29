@@ -1,4 +1,4 @@
-// lib/kimi-home.mjs — the OWNED Kimi home of D19 (todo/PLAN_vibe_and_kimi_runtimes.md), as the measurement script makes,
+// lib/kimi-home.mjs — the OWNED Kimi home of D19, as the measurement script makes,
 // watches and disposes of it: a folder holding the person's sign-in by JUNCTION and nothing copied, a built environment,
 // a junction-first disposal, and the before/after comparison of the person's own ~/.kimi-code that M-K11 (b) is.
 //
@@ -9,7 +9,7 @@
 // junction (the token refresh, RESULTS §11). A junction is removed by its OWN name (rmdirSync on the link), never through it;
 // after every disposal the target folder must still hold the files it held.
 //
-// Linux (E1 of research/PLAN_kimi_and_vibe_on_linux.md): the "junction" is a directory SYMLINK there (DL6), removed by `unlink` of its
+// Linux: the "junction" is a directory SYMLINK there (DL6), removed by `unlink` of its
 // own name (rmdir refuses a symlink, ENOTDIR — measured red on WSL first); the built environment is MinimalUnix and the OS-home
 // redirect is HOME alone (DL11). Every platform fact takes the platform as an argument.
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
@@ -185,7 +185,7 @@ export function builtEnv({ home, pin = true, profile = '', personsBin = '', cach
 }
 
 /**
- * The Linux arm (DL11 of research/PLAN_kimi_and_vibe_on_linux.md): MinimalUnix plus the same two variables; the OS-home redirect is
+ * The Linux arm: MinimalUnix plus the same two variables; the OS-home redirect is
  * `HOME` alone (Kimi derives its XDG folders from it — the Unix minimal set carries no XDG_*); the person's bin first on a
  * `:`-separated PATH. No Windows name, and no NoDefaultCurrentDirectoryInExePath (a Windows-only variable).
  */

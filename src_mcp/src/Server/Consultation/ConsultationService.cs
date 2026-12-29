@@ -78,7 +78,7 @@ public sealed class ConsultationService(
     private ConsultationCloser Closer => field ??= new(settings, _store, HomeSweep, repo => CallerOf(repo), Error, log, clock ?? TimeProvider.System);
 
     /// <summary>
-    /// A call that asks SEVERAL consultants at once (<see cref="ConsultationFanOut"/>, E1.S3 of <c>todo/PLAN_cons_asks_several_consultants.md</c>) —
+    /// A call that asks SEVERAL consultants at once (<see cref="ConsultationFanOut"/>) —
     /// the same turn run for each, in its own unit so this file does not grow. Its refusals go through <see cref="Error"/>, the one boundary.
     /// </summary>
     private ConsultationFanOut FanOut => field ??= new(
@@ -90,7 +90,7 @@ public sealed class ConsultationService(
     /// <remarks>
     /// <para>Its own directory, never <c>consultations/</c>: that one holds a file per consultation keyed
     /// by id, and story 2's live check found this schema being read back as a record with no id.</para>
-    /// <para><b>Provisioned when first asked, not when this service is built</b> (research/PLAN_paths_per_side.md E5.7, D3):
+    /// <para><b>Provisioned when first asked, not when this service is built</b> (the "paths per side" plan E5.7, D3):
     /// <c>--providers</c> builds this service only to READ the providers' health, and a field initialiser that wrote
     /// <c>schemas/</c> made a NAMED data directory that was missing — the one condition the extension reports.</para>
     /// </remarks>
@@ -207,7 +207,7 @@ public sealed class ConsultationService(
             log.Information("consultations: removed {Count} file(s) past their retention", expired);
         }
 
-        // A conversation's coai-owned home (D20 of todo/PLAN_vibe_and_kimi_runtimes.md): after the records, so a record the
+        // A conversation's coai-owned home: after the records, so a record the
         // pass above just lapsed takes its home with it on this same beat.
         var homes = ConsultantHomeSweep.Sweep(HomeSweep(), problem => log.Warning("{Problem}", problem));
         if (homes > 0)

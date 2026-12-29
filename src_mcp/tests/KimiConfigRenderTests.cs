@@ -7,7 +7,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The <c>config.toml</c> coai WRITES into an owned Kimi home (E4.2 brief section 7, S2.5–S2.6): rendered from values, byte for
-/// byte the probe's rung-3 text (research/RESULTS_kimi_confinement.md section 17), no BOM, one trailing LF — and a value that
+/// byte the probe's rung-3 text, no BOM, one trailing LF — and a value that
 /// would need escaping is a refusal, never an escape coai did not measure.
 /// </summary>
 public sealed class KimiConfigRenderTests

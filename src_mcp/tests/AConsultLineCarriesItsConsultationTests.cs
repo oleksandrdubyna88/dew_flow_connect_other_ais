@@ -10,7 +10,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// A consult line names the CONSULTATION its turn belongs to — E3.S4 of <c>todo/PLAN_the_round_counter_tail_E3.md</c>, the
+/// A consult line names the CONSULTATION its turn belongs to — E3.S4 of the "round counter tail E3" plan, the
 /// <c>coai-mcp</c> half: the extension divides consultation money by consultations, and a line that cannot say which
 /// consultation it is part of can only be counted as a turn of its own.
 /// </summary>

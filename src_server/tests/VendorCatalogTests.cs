@@ -53,13 +53,13 @@ public sealed class VendorCatalogTests : IDisposable
     [InlineData("""[{ "id": "x", "runtime": "codex", "models": ["m"], "slots": [] }]""", "slots")]
     [InlineData("""[{ "id": "x", "runtime": "codex", "models": ["m"], "slots": ["../etc"] }]""", "../etc")]
     [InlineData("""[{ "id": "x", "runtime": "local", "models": ["m"], "slots": ["a"] }]""", "local")]
-    // `api` is the second machine-only runtime (PLAN_feature_review.md, D10): the Team server does not
+    // `api` is the second machine-only runtime (D10): the Team server does not
     // take part in v1, and a vendor it accepted would need a vault key on the shared box. It is
     // refused HERE rather than by a missing account: `KnownRuntimes` is derived from the library's
     // set minus the machine-only ones, so a runtime added on the client side is refused by name
     // until somebody decides otherwise — not admitted because a set grew.
     [InlineData("""[{ "id": "x", "runtime": "api", "models": ["m"], "slots": ["a"] }]""", "api")]
-    // `vibe` runs on the person's own Mistral sign-in in THIS machine's keyring (D12 of todo/PLAN_vibe_and_kimi_runtimes.md):
+    // `vibe` runs on the person's own Mistral sign-in in THIS machine's keyring:
     // machine-only, so refused here by name.
     [InlineData("""[{ "id": "x", "runtime": "vibe", "models": ["m"], "slots": ["a"] }]""", "vibe")]
     // An id becomes a directory under <DataDir>/accounts, so an id that can climb out of it is the

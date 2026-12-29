@@ -13,7 +13,7 @@ export type { Capability, CapabilityStanding, RuntimeCapabilityRow };
 
 /**
  * Whether a model + prompt pair may run on the question consultant, and with which caveat — the
- * extension's half of one rule (PLAN_question_consultant.md, A3, D3, D13).
+ * extension's half of one rule (A3, D3, D13).
  *
  * <p>The server decides the same question with `CapabilityMatrix.Admit` over the same table; this is
  * what the settings tab DISABLES an incompatible pair with, before it can be saved. Both halves answer
@@ -37,22 +37,6 @@ export interface Admission {
   readonly reason: string;
   /** The sentence a flagged row is shown beside — in the settings, the sidebar and the log. */
   readonly caveat: string;
-}
-
-/** The record a pair's measurement belongs in when its row cites none — the first run's. */
-const FIRST_RUN_RECORD = 'research/RESULTS_question_consultant_capabilities.md';
-
-/**
- * The record a row's `resultRef` cites — the file a measurement of that pair would land in (the Vibe rows cite
- * research/RESULTS_vibe_confinement.md, S3 of PLAN_vibe_and_kimi_runtimes.md) — read off the row, never a second sentence
- * per runtime; the first run's record when the row names none. The twin of `CapabilityMatrix.RecordOf`.
- */
-function recordOf(row: RuntimeCapabilityRow): string {
-  const cited = row.measuredWith.resultRef;
-  const at = cited.indexOf('research/RESULTS_');
-  const end = at < 0 ? -1 : cited.indexOf('.md', at);
-
-  return end < 0 ? FIRST_RUN_RECORD : cited.slice(at, end + 3);
 }
 
 const CAVEATS: Readonly<Record<AdmissionFlag, string>> = {
@@ -93,7 +77,7 @@ const DECISIONS: Readonly<Record<CapabilityStanding, (row: RuntimeCapabilityRow)
   unsupported: (row) => refused(row.standing, `'${row.runtime}' cannot do '${row.capability}': ${row.measuredWith.note} — `
     + 'give this row a prompt of another capability, or this prompt another runtime'),
   unmeasured: (row) => refused(row.standing, `'${row.runtime}' has not been measured for '${row.capability}' `
-    + `(${row.measuredWith.note}) — a measured cell in ${recordOf(row)} is what admits it; until then give this row a prompt of another capability`),
+    + `(${row.measuredWith.note}) — a measured cell is what admits it; until then give this row a prompt of another capability`),
 };
 
 function admitted(row: RuntimeCapabilityRow, flag: AdmissionFlag): Admission {

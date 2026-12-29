@@ -10,13 +10,13 @@ import { roleBlockIn, roleEditsOf, rolesPlaceHtml, runRolesPlace, type RolesPlac
 
 /**
  * A role of one's own can be put in the FEATURE stage from the roles' editor (story S3.3 of
- * `todo/PLAN_feature_review.md`: "the roles page offers the stage").
+ * the "feature review" plan: "the roles page offers the stage").
  *
  * <p>S2.1 gave the feature stage a tab and a bucket, and the server composes a person's feature-stage role
  * (`RoleStages.All`) — but the Stage select offered Plan review and Code review only, so a feature-stage
  * row was drawn with the first option showing and could never be put there from the page at all.</p>
  *
- * <p>These held the Review roles tab until E5.1 step 4 of research/PLAN_one_model_catalog.md deleted it; they ask the same
+ * <p>These held the Review roles tab until E5.1 step 4 of the "one model catalog" plan deleted it; they ask the same
  * of Reviews › Roles & prompts on the Settings page, which draws the same blocks. Choosing is run through the page's
  * own script and the host's own edit, and the place re-drawn from what the host stored.</p>
  */

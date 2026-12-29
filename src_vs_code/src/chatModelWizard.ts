@@ -9,7 +9,7 @@ import { VENDOR_PRESETS } from './vendors';
 
 /**
  * *Add a model* on the chat presets page: the four questions a chat model is made of, asked one at a time. Moved from
- * `chatPresetsPanel.ts` (research/PLAN_one_model_catalog.md E4.6b) so the presets' editing core (`chatPresetsHost.ts`)
+ * `chatPresetsPanel.ts` (the "one model catalog" plan E4.6b) so the presets' editing core (`chatPresetsHost.ts`)
  * can ask them without importing the page that draws them.
  */
 
@@ -138,7 +138,7 @@ Promise<{ id: string; label: string } | undefined> {
     undefined,
     '',
     // A vendor on somebody else's endpoint offers nothing here rather than the Codex CLI's cache, so the
-    // step answers "whatever that vendor is set to" (PLAN_custom_endpoint_model_list).
+    // step answers "whatever that vendor is set to".
     { baseUrl: vendor.baseUrl ?? '', keyName: '' },
   );
   if (offered.length === 0) {

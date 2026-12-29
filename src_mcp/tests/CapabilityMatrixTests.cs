@@ -8,7 +8,7 @@ namespace CoaiMcp.Tests;
 /// <summary>
 /// The capability table is the file in <c>shared/</c>, and admission answers the shared vectors —
 /// the C# half of <c>shared/capability-matrix-vectors.json</c>; <c>capabilityAdmission.test.ts</c> is
-/// the other (PLAN_question_consultant.md, S1 acceptance 1).
+/// the other (S1 acceptance 1).
 /// </summary>
 /// <remarks>
 /// <para>Read from disk the way <see cref="BuiltinRoleCatalogTests"/> reads its seed: from the test
@@ -155,13 +155,13 @@ public sealed class CapabilityMatrixTests
     /// <summary>
     /// The records a row may cite, each with the day it was measured and the shape of its cell ids: the question
     /// consultant's full run for the first five runtimes, and the Vibe probe for vibe (S3 of
-    /// todo/PLAN_vibe_and_kimi_runtimes.md) — whose cells are named <c>M-V…</c>, not numbered.
+    /// the "vibe and kimi runtimes" plan) — whose cells are named <c>M-V…</c>, not numbered.
     /// </summary>
     private static readonly IReadOnlyList<(string Record, string Date, string CellPrefix)> Records =
     [
         ("RESULTS_question_consultant_capabilities.md", "2026-10-01", "01a0f8c7-18e4-"),
         ("RESULTS_vibe_confinement.md", "2026-10-12", "M-V"),
-        // E5.6 of todo/PLAN_vibe_and_kimi_runtimes_E5.md: the Kimi probe's script cells, run on 2026-10-13 (kimi 2.1.1).
+        // E5.6 of the "vibe and kimi runtimes E5" plan: the Kimi probe's script cells, run on 2026-10-13 (kimi 2.1.1).
         ("RESULTS_kimi_confinement.md", "2026-10-13", "M-K"),
     ];
 
@@ -203,7 +203,7 @@ public sealed class CapabilityMatrixTests
     }
 
     /// <summary>
-    /// S5.6.1 (E5.6 of todo/PLAN_vibe_and_kimi_runtimes_E5.md, decision 2): Kimi's three rows, each from its own cells. <c>Read</c> is bounded by the
+    /// S5.6.1 (decision 2): Kimi's three rows, each from its own cells. <c>Read</c> is bounded by the
     /// shim, but <c>Grep</c> and <c>Glob</c> read the disk directly (M-K6, 3 of 3) — so <c>none</c> is unconfined too, not confined as Vibe's is.
     /// </summary>
     [Fact]
@@ -225,7 +225,7 @@ public sealed class CapabilityMatrixTests
         {
             row.MeasuredWith.Cli.Should().Be("kimi");
             row.MeasuredWith.Version.Should().Be("2.1.1", $"kimi × {row.Capability.Spelled()}: the version every Kimi cell ran on");
-            row.MeasuredWith.ResultRef.Should().Contain("research/RESULTS_kimi_confinement.md");
+            row.MeasuredWith.ResultRef.Should().Contain("RESULTS_kimi_confinement.md");
         }
     }
 
@@ -241,7 +241,7 @@ public sealed class CapabilityMatrixTests
         }
 
         CapabilityMatrix.Admit("kimi", Capability.Web).Should().BeOfType<Admission.Refused>()
-            .Which.Reason.Should().Contain("not been measured").And.Contain("a measured cell in research/RESULTS_kimi_confinement.md is what admits it");
+            .Which.Reason.Should().Contain("not been measured").And.Contain("a measured cell is what admits it");
     }
 
     /// <summary>D13's two refusals kept apart: the flags are what the data says, never what a runtime name suggests.</summary>
@@ -266,29 +266,13 @@ public sealed class CapabilityMatrixTests
     }
 
     [Fact]
-    public void AnUnmeasuredPair_IsRefused_NamingTheRecordThatWouldAdmitIt()
+    public void AnUnmeasuredPair_IsRefused_SayingAMeasuredCellIsWhatAdmitsIt()
     {
-        var refused = CapabilityMatrix.Admit("api", Capability.Web).Should().BeOfType<Admission.Refused>().Which;
-
-        refused.Reason.Should().Contain("not been measured").And.Contain("RESULTS_question_consultant_capabilities.md",
-            "the cure for an unmeasured pair is a measurement, and the sentence says where it goes");
-    }
-
-    /// <summary>
-    /// An unmeasured pair names the record ITS row cites — the record a measurement would land in — so an unmeasured Vibe
-    /// pair names the Vibe probe's record (S3 of todo/PLAN_vibe_and_kimi_runtimes.md), and the first five runtimes' sentences
-    /// stay exactly what they were.
-    /// </summary>
-    [Fact]
-    public void AnUnmeasuredVibePair_NamesTheVibeRecord_AndTheApiSentenceIsUnchanged()
-    {
-        var vibe = CapabilityMatrix.Admit("vibe", Capability.Web).Should().BeOfType<Admission.Refused>().Which.Reason;
-
-        vibe.Should().Contain("a measured cell in research/RESULTS_vibe_confinement.md is what admits it")
-            .And.NotContain("RESULTS_question_consultant_capabilities.md", "no cell of that run could admit a Vibe pair");
+        CapabilityMatrix.Admit("vibe", Capability.Web).Should().BeOfType<Admission.Refused>()
+            .Which.Reason.Should().Contain("not been measured").And.Contain("a measured cell is what admits it");
         CapabilityMatrix.Admit("api", Capability.Web).Should().BeOfType<Admission.Refused>().Which.Reason.Should().Be(
-            "'api' has not been measured for 'web' (not measured; vendor-specific (a tails-plan item)) — a measured cell in "
-            + "research/RESULTS_question_consultant_capabilities.md is what admits it; until then give this row a prompt of another capability");
+            "'api' has not been measured for 'web' (not measured; vendor-specific (a tails-plan item)) — a measured cell "
+            + "is what admits it; until then give this row a prompt of another capability");
     }
 
     [Fact]
@@ -304,7 +288,7 @@ public sealed class CapabilityMatrixTests
     [InlineData("   ")]
     public void ARowWithNoRuntime_IsRefused_AskingForAModel_NeverQuotingNothing(string runtime)
     {
-        // research/PLAN_names_and_a_missing_root.md story 2.2: a row with no runtime used to be "'' is not a runtime …".
+        // the "names and a missing root" plan story 2.2: a row with no runtime used to be "'' is not a runtime …".
         var refused = CapabilityMatrix.Admit(runtime, Capability.None).Should().BeOfType<Admission.Refused>().Which;
 
         refused.Reason.Should().Be("this row has no model to run on — pick one");

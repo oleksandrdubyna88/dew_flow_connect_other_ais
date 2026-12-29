@@ -182,7 +182,7 @@ public sealed class RemoteShimScenarioTests : IAsyncLifetime
     /// <param name="shaped">
     /// What the executor decides after <c>Build</c> and before the launch — the round, the attempt, a shortened
     /// timeout — applied to the built invocation; the adapter's <c>ForLaunch</c> then rebuilds the argv as the
-    /// executor would (story 4.1 of research/PLAN_every_round_is_counted.md). Null runs the invocation as built.
+    /// executor would. Null runs the invocation as built.
     /// </param>
     private async Task<(int Exit, string StdOut, string StdErr, ReviewerInvocation Invocation)> RunAsync(
         TimeSpan timeout, ReviewerSettings? row = null, Func<ReviewerInvocation, ReviewerInvocation>? shaped = null)
@@ -241,7 +241,7 @@ public sealed class RemoteShimScenarioTests : IAsyncLifetime
     [Fact]
     public async Task ContractTwosFields_GoOut_AndWhatTheServerDidNotApply_ComesBackForTheReviewersNote()
     {
-        // PLAN_one_model_catalog.md E2.5, through the real binary: the row's effort and its system prompt (read from its
+        // the "one model catalog" plan E2.5, through the real binary: the row's effort and its system prompt (read from its
         // file) are in the POST body, and the server's dropped field reaches the adapter off the usage line.
         SignIn();
         var posted = string.Empty;
@@ -271,7 +271,7 @@ public sealed class RemoteShimScenarioTests : IAsyncLifetime
     [Fact]
     public async Task TheRoundTheAttemptAndTheSecondsLeft_GoOut_WithTheRealBinary()
     {
-        // Story 4.1 of research/PLAN_every_round_is_counted.md, through the real binary: a repair of a round, launched with
+        // Story 4.1 of the "every round is counted" plan, through the real binary: a repair of a round, launched with
         // forty seconds of its reviewer's six hundred left, tells the server its round, what it is, and the seconds left on
         // the shim's OWN deadline — thirty less the start-up, never the five hundred and ninety it was built with.
         SignIn();
@@ -913,7 +913,7 @@ public sealed class RemoteShimScenarioTests : IAsyncLifetime
     }
 
     /// <remarks>
-    /// Found by epic 3 of PLAN_the_server_says_what_it_did.md, in the operator's own data directory: a
+    /// Found by epic 3 of the "server says what it did" plan, in the operator's own data directory: a
     /// living shim SERVES, and with no <c>COAI_DATA_DIR</c> it served the machine's real store — its
     /// settings, its logs, and since epic 3 its run markers, which the next real start would have
     /// recorded as seven deaths on the person's page. One of them had already swept that store and

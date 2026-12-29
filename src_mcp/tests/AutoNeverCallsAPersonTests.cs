@@ -9,8 +9,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The round machine never calls a person: nobody answering is <c>not_reviewed</c>, a feature review at its cap
-/// is <c>good_enough</c> (or <c>not_reviewed</c> when nobody answered), and the rounds running out is <c>good_enough</c> with its reason
-/// (<c>research/PLAN_auto_never_asks_a_person_E1.md</c>, § 8.2).
+/// is <c>good_enough</c> (or <c>not_reviewed</c> when nobody answered), and the rounds running out is <c>good_enough</c> with its reason.
 /// </summary>
 /// <remarks>
 /// Pure machine: every state is built in code (<see cref="PanelConfig.Uniform"/>).

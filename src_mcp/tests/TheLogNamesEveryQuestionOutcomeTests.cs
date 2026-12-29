@@ -13,7 +13,7 @@ namespace CoaiMcp.Tests;
 /// <remarks>
 /// <para>A contract with two implementations is checked from the side that EMITS, by enumerating the type rather than
 /// retyping it (testing.md): a TypeScript test against a list copied from here could never notice an outcome it was
-/// never told about. Two outcomes arrived on 2026-10-03 (<c>research/PLAN_ask_human_is_for_the_gate.md</c>) and would have
+/// never told about. Two outcomes arrived on 2026-10-03 and would have
 /// rendered as raw words in the log.</para>
 /// <para>The map is read as text because the TypeScript is not this test's to run; the companion test proves the scan
 /// still finds a key it knows, so a reformatted map cannot turn this into a test that matches nothing.</para>

@@ -8,7 +8,7 @@ import * as path from 'node:path';
  * The one coverage exclusion that is a LIST rather than a rule, kept honest.
  *
  * <p>A module that imports `vscode` cannot be loaded outside an extension host, and this repository
- * has no harness that provides one — `research/module_tests.md` records that as its largest single
+ * has no harness that provides one — the tests module notes records that as its largest single
  * gap. Node's runner therefore never executes a line of them, and they reach the quality gate as
  * 0 % of whatever they contributed: a number about the analysis rather than about the change. So
  * they are excluded from coverage, by name, because no glob can express "imports `vscode`".</p>

@@ -5,8 +5,8 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The model an Antigravity row launches with when it names none must be one agy offers
-/// (research/PLAN_the_agy_default_is_a_model_agy_offers.md): agy 1.4.4 refuses <c>gemini-3.7-flash-high</c> before any
+/// The model an Antigravity row launches with when it names none must be one agy offers:
+/// agy 1.4.4 refuses <c>gemini-3.7-flash-high</c> before any
 /// model call ("invalid model selection ... not recognized"), so a row with no model of its own never ran. The default
 /// assumes agy 1.4.4 or later, where <c>agy models</c> lists the 3.8 Flash ids.
 /// </summary>

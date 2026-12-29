@@ -11,7 +11,7 @@ namespace CoaiMcp.Core.Api;
 /// no lever here. The thinking switch is documented, not measured: no calibration run sent it.</para>
 /// <para><b>Defaults</b> (calibrated under the twenty-minute limit): <c>high</c> sent explicitly — the
 /// documented default — thinking on; 5.6 / 4.3 minutes on the mid-size task, 8.8 on the largest, at
-/// 1.4–8.1K reasoning tokens a turn. Recorded in <c>RESULTS_feature_reviewer_models.md</c>.</para>
+/// 1.4–8.1K reasoning tokens a turn. Recorded in the "feature reviewer models" measurement.</para>
 /// </remarks>
 public sealed class DeepSeekVendor : IApiVendor
 {

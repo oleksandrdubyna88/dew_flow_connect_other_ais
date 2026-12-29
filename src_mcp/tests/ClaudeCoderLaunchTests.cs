@@ -81,7 +81,7 @@ public sealed class ClaudeCoderLaunchTests
     [Fact]
     public void TheBareHaikuAlias_IsSentAsTheFullId_ForACoderToo()
     {
-        // The CLI runs the bare alias as Sonnet in plan mode (research/RESULTS_haiku_alias_in_plan_mode.md): every claude launch builds its --model through ClaudeModels.
+        // The CLI runs the bare alias as Sonnet in plan mode: every claude launch builds its --model through ClaudeModels.
         Claude().Build(Launch(Coder(), "haiku")).Request.Arguments
             .Should().Equal([.. Measured(Tree(Job)), "--model", ClaudeModels.HaikuId]);
     }

@@ -1,5 +1,5 @@
 // lib/kimi-schedule.mjs — the pure half of N-K2's abrupt-death arms in scripts/probe-kimi-tree-hold.mjs (DN5 item 4 of
-// todo/PLAN_kimi_and_vibe_on_native_linux.md; cadence consult e9a9b20e, decision 2). Things the probe must get right, each testable without a
+// the "kimi and vibe on native linux" plan; cadence consult e9a9b20e, decision 2). Things the probe must get right, each testable without a
 // shim, a kimi or a process:
 //   * the SIGNAL a killed arm sends — the `--ask-acp` shim handles SIGTERM (Program.cs:442-451 through StopSignals.Into) and its `finally` ends the agent's
 //     tree, so a clean next launch after a TERM proves nothing about an ABANDONED survivor marker; only SIGKILL (`killed-hard`) is abrupt;

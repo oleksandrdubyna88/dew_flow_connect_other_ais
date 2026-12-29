@@ -13,7 +13,7 @@ import { ownedTemp } from './ownedTemp';
 
 /**
  * Which runtime serves which feature, and which efforts each accepts — one file both halves read
- * (`shared/feature-availability.json`, PLAN_one_model_catalog.md D4, E1.2).
+ * (`shared/feature-availability.json`, the "one model catalog" plan D4, E1.2).
  *
  * <p>Frozen to today's lists in E1: coai-mcp keeps its own copy until E2.1 reads the file, and
  * `FeatureAvailabilityTests` in `src_mcp` holds its copy to this file meanwhile.</p>
@@ -62,7 +62,7 @@ test('the seed names exactly the runtimes a row can be set to', () => {
 
 test('the extension\'s two lists ARE the file\'s, frozen to what they were', () => {
   // `api` joined when coai-mcp gained the api consultant (E2.3), `vibe` with the Vibe consultant (S3 of
-  // PLAN_vibe_and_kimi_runtimes.md), `kimi` with the Kimi consultant (E5.4 of PLAN_vibe_and_kimi_runtimes_E5.md) — added
+  // the "vibe and kimi runtimes" plan), `kimi` with the Kimi consultant — added
   // with the product, never ahead of it.
   assert.deepEqual([...CONSULTING_RUNTIMES], ['codex', 'claude', 'antigravity', 'local', 'api', 'vibe', 'kimi']);
   assert.deepEqual([...CHAT_RUNTIMES].sort(), ['antigravity', 'claude', 'codex']);
@@ -156,7 +156,7 @@ test('a listed source needs levels and a measurement; another source holds none'
   assert.equal(generate({ ...s, effort: codexListed }).status, 1);
 });
 
-// The codex releases that refuse `service_tier=default` (research/PLAN_codex_tier_floor.md, change 2): coai-mcp reads the
+// The codex releases that refuse `service_tier=default` (change 2): coai-mcp reads the
 // range, the extension does not use it yet — but both halves accept and check the same file, so a range one half would
 // refuse can never reach the other. The C# twin is `FastModeIsDataTests.AMalformedRange_RefusesTheSeed_*`.
 /** The seed with one fast-mode row's `refusesStandard` replaced — or removed, when `range` is undefined. */

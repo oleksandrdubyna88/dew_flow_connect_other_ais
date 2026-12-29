@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The base prompts a row may name (PLAN_question_consultant.md, §0 item 3): three shipped, one per
+/// The base prompts a row may name: three shipped, one per
 /// capability, embedded from <c>shared/question-prompts.json</c>; a person's own beside them; edited through
 /// the prompt override layer and restored by deleting the override.
 /// </summary>

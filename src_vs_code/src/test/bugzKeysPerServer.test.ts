@@ -18,7 +18,7 @@ import {
 } from '../bugsAdminKey';
 
 /**
- * A Bugz key is filed under the server that issued it (research/PLAN_bugz_keys_per_server.md).
+ * A Bugz key is filed under the server that issued it.
  *
  * <p>`coai.bugzServer` is a per-side setting, and the keys were stored under two fixed names — so with two sides
  * naming two servers, the one admin key was sent to whichever server a side named, and the host that received a key

@@ -11,8 +11,8 @@ namespace CoaiMcp.Tests;
 /// it to complexity 4 cannot move a reviewer from "unverified" to "incomplete" or back.
 /// </summary>
 /// <remarks>
-/// Written against the code BEFORE the split and observed green there
-/// (research/PLAN_security_lane_methods_within_complexity_4.md). <see cref="SecurityCoverageTests"/> asserts the
+/// Written against the code BEFORE the split and observed green there.
+/// <see cref="SecurityCoverageTests"/> asserts the
 /// guarantee (usage never proves coverage); this file asserts the exact texts and the half-estimate edge.
 /// </remarks>
 public sealed class InputCoverageCharacterizationTests

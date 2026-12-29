@@ -3,7 +3,7 @@ import { jsonForScript } from './webviewHtml';
 
 /**
  * The busy mark: a thin progress bar at the top of a page, and `aria-busy` on the control that started the work,
- * for anything the host takes longer than {@link BUSY_AFTER_MS} to finish (research/PLAN_model_search_and_busy_marks.md,
+ * for anything the host takes longer than {@link BUSY_AFTER_MS} to finish (the "model search and busy marks" plan,
  * Epic 3).
  *
  * <p>Asked for on 2026-10-02: a setting change froze the panel for seconds with nothing on screen, and the operator
@@ -50,7 +50,7 @@ export const BUSY_CSS = `
 /**
  * The page fragment. Defines `send(message, control)`, which every post that makes the host work goes through; any
  * other message passes through it unnumbered. Runs in a page script and uses `vscode` alone — the panel's two pages and,
- * since research/PLAN_busy_marks_on_every_webview.md, the other webviews that do slow work, each with its own list.
+ * since the "busy marks on every webview" plan, the other webviews that do slow work, each with its own list.
  *
  * @param painted what the host had in flight when this document was built
  * @param tracked the message types this page numbers. A page that must post one of them unnumbered — a typed field,
@@ -60,9 +60,9 @@ export function busyMarkScript(painted: BusySnapshot, tracked: readonly string[]
   return [busyStateScript(painted), busyPendingScript(), busySendScript(tracked), busyWaitScript(), busyHostScript()].join('');
 }
 
-/** What the panel's two pages number (research/PLAN_model_search_and_busy_marks.md §3.7). */
+/** What the panel's two pages number.*/
 // `roles` and `commands`: an edit of the review roles or the gate's commands on the Settings page
-// (PLAN_one_model_catalog.md E4.3, E4.4), numbered like a setting.
+// (the "one model catalog" plan E4.3, E4.4), numbered like a setting.
 export const PANEL_TRACKED: readonly string[] = ['setting', 'prompt', 'command', 'roles', 'commands', 'chatPresets'];
 
 /** The constants, the two halves of the mark, and drawing the bar from them. */
@@ -183,7 +183,7 @@ function busySendScript(tracked: readonly string[]): string {
 }
 
 /**
- * The person has a VS Code prompt of this work open, then answers it (research/PLAN_busy_mark_pauses_while_you_type.md §3.4).
+ * The person has a VS Code prompt of this work open, then answers it.
  * Waiting on the person is not the host working: the entry stops its timer and drops its mark, and on the answer starts
  * again from the time the host says the work has taken — the page keeps no clock of its own for the pause.
  */

@@ -5,7 +5,7 @@ import * as path from 'node:path';
 /**
  * Reading this extension's own source, for the wiring tests that have no other way in.
  *
- * <p>There is no extension-host harness here — `research/module_tests.md` records that as the
+ * <p>There is no extension-host harness here — the tests module notes records that as the
  * largest gap — so the half of this product that imports `vscode` is pinned by reading it. These are
  * the two things every such test needs, in one place.</p>
  *

@@ -61,7 +61,7 @@ one is an advertisement:
 **A second vendor is not a second opinion — it is different findings.** Fourteen judged runs, three
 vendors, two cases: the overlap between vendors is **5–9 %**. Three reviewers reading the same diff
 almost never name the same defect
-([RESULTS_vendor_overlap_2026-09-06.md](research/RESULTS_vendor_overlap_2026-09-06.md)).
+(the "vendor overlap 2026-09-06" measurement).
 
 | provider | findings written | distinct | found by it alone (% of distinct) | of those, worth having |
 |---|---|---|---|---|
@@ -70,7 +70,7 @@ almost never name the same defect
 | local | 118 | 59 | 56 (95 %) | 5 |
 
 **The diff alone beats the whole checkout.** Useful findings, and input tokens, on one commit with
-three hosted models ([RESULTS_findings_that_are_worth_something.md](research/RESULTS_findings_that_are_worth_something.md)):
+three hosted models (the "findings that are worth something" measurement):
 
 | model | with the checkout | diff only |
 |---|---|---|
@@ -273,8 +273,7 @@ prompt injection and XSS — run when changed code matches their conditions. A s
 changed is orange with **Restore default**, and **+ New custom prompt** adds a purple one of your own.
 Prompts are versioned under `src_mcp/src/prompts/redteam-*.md`; settings select when each runs
 and how much committed source it receives. Findings keep reproduction evidence and their reviewer
-identity in history. Missing lane answers are recorded explicitly. See
-[the security lane module](research/module_security_lane.md) for configuration and limits.
+identity in history. Missing lane answers are recorded explicitly.
 
 ## When the rounds run out
 
@@ -294,24 +293,15 @@ reviewer re-raises it with a genuinely new argument.
 **Want the protocol as it is enforced, the prompt-shape measurements, the local-model path and the
 token accounting? → [ARCHITECTURE.md](ARCHITECTURE.md).**
 
-- [research/architecture.md](research/architecture.md) — the system as it is, module by module
-- [research/module_tests.md](research/module_tests.md) — the harness, the flows it covers, and the
-  gaps it does not
-- [research/](research/) — every measurement campaign, with its raw data under `research/data/`
-- [todo/](todo/) — what is planned and not yet built
+- [Issues](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues) — what is planned and not yet built
 
 ## License
 
 MIT.
 
-## Developing with shared instructions
-
-Initialize the committed rules version before building:
+## Developing the extension
 
 ```sh
-git submodule update --init .agents/conventions
-npm ci --ignore-scripts --prefix .agents/conventions
-node .agents/conventions/tools/rules.mjs check --repo .
 NODE_AUTH_TOKEN="$(gh auth token)" npm ci --prefix src_vs_code
 npm test --prefix src_vs_code
 ```

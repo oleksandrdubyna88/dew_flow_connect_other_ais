@@ -55,7 +55,7 @@ internal static class BackupReasons
 }
 
 /// <summary>
-/// Copy one file and PROVE it (E1.S3.T4 of <c>research/PLAN_data_folder_backup.md</c>, D9): stamp the source, read it once with the sharing a live writer allows
+/// Copy one file and PROVE it (D9): stamp the source, read it once with the sharing a live writer allows
 /// while hashing and writing, stamp it again — any difference reads it again, at most <see cref="MaxReads"/> times — then read the written file back and hash it.
 /// A different hash deletes the file and writes it again, at most <see cref="MaxWrites"/> times.
 /// </summary>
@@ -64,7 +64,7 @@ internal static class BackupReasons
 /// modification time, and one that also puts the modification time back changes the change time, which a program cannot set. A rewrite within one clock tick of the
 /// first stamp is not seen: that is the residual.</para>
 /// <para><b>What the read-back proves.</b> That the bytes the operating system returns for the written file are the bytes that were sent. A read-back answered from
-/// the cache proves the bytes that were sent, not the bytes on the NAS's disk (known limit, <c>module_server.md</c>).</para>
+/// the cache proves the bytes that were sent, not the bytes on the NAS's disk (known limit).</para>
 /// <para><b>A file that may be torn is never marked verified.</b> An append-only file (a ledger, a log) that grew through every read is stored as the last
 /// read saw it, from the start of the file to the size it had when that read began, and says so (<see cref="FileCopyOutcome.Stored.ChangedWhileRead"/>). Any other file that
 /// never settles is not stored.</para>

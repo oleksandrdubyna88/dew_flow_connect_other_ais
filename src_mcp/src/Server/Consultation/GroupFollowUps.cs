@@ -6,7 +6,7 @@ namespace CoaiMcp.Server;
 internal sealed record GroupSeat(string Name, ConsultationRecord? Record);
 
 /// <summary>
-/// The pure rules of a follow-up on a consultation's own id (E1.S4 of <c>todo/PLAN_cons_asks_several_consultants.md</c>, D7 and D8): who is in the
+/// The pure rules of a follow-up on a consultation's own id (D7 and D8): who is in the
 /// group, which of them is missing, and why a member cannot take the follow-up. The fan-out does only the IO, so each rule is a table test.
 /// </summary>
 internal static class GroupFollowUps

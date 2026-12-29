@@ -16,7 +16,7 @@ namespace CoaiMcp.Tests;
 /// <remarks>
 /// <para>In the serial <c>fakecli-env</c> collection: it calls <c>PanelService.ForgetTheLastSweep</c>, which resets a static of the PROCESS, and the next
 /// <c>BuildWork</c> anywhere then walks the real temp folder — inside whatever round deadline that call runs under (C6 of
-/// <c>todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp.md</c>).</para>
+/// the "suite is deterministic and leaves no temp" plan).</para>
 /// </remarks>
 [Collection("fakecli-env")]
 public sealed class AScratchSweepRunsOnTheConsultationBeatTests : IDisposable
@@ -80,7 +80,7 @@ public sealed class AScratchSweepRunsOnTheConsultationBeatTests : IDisposable
     }
 
     /// <summary>
-    /// A question row's scratch as a killed server leaves it (D8 of <c>research/PLAN_vibe_reads_a_folder_of_repositories.md</c>): a copy
+    /// A question row's scratch as a killed server leaves it: a copy
     /// of a repository in a numbered sub-folder, the row's lock file with nobody holding it, and a folder time of <paramref name="age"/> ago.
     /// Made in the REAL temp root under the row's own prefix, which is what the product's sweep walks.
     /// </summary>

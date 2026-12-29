@@ -12,7 +12,7 @@ namespace CoaiServer.Tests;
 /// nothing else.
 /// </summary>
 /// <remarks>
-/// Story 2.1 of <c>PLAN_team_usage_by_person.md</c>. The risk this endpoint carries is the one its
+/// Story 2.1 of the "team usage by person" plan. The risk this endpoint carries is the one its
 /// plan names first: a wrong admin check hands every colleague's email and activity to any caller.
 /// So the first test is the refusal, and the shape test pins that nothing beyond the three fields
 /// — no token, no session id, no creation or expiry — is on the wire.

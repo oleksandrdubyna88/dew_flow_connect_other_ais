@@ -10,7 +10,7 @@ namespace CoaiMcp.Tests;
 /// server, in the files that reader reads — never a number the extension keeps for itself.
 /// </summary>
 /// <remarks>
-/// Epic 5's plan round of PLAN_the_consultant_works_on_every_vendor.md: a plain Windows window reads a WSL store's
+/// Epic 5's plan round of the "consultant works on every vendor" plan: a plain Windows window reads a WSL store's
 /// <c>&lt;kind&gt;.check.json</c> and <c>consultants.json</c> through <c>coai.alsoWatchDataDirectories</c>, cannot see the
 /// lock across 9P, and must judge a <c>checking</c> by its <c>heartbeatUtc</c>. The margin it uses is
 /// <see cref="ConsultCheckState.HeartbeatStaleAfter"/> — the one the server's own <see cref="ConsultCheckState.SettledAcross"/>

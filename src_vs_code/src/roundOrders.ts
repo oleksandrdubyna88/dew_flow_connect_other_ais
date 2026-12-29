@@ -1,6 +1,6 @@
 /**
  * What a round ordered its caller to do, read off a `--findings` answer (issue #131) — moved out of
- * `roundsDb.ts` unchanged when that file reached the 800 lines the lint allows (todo/PLAN_question_consultant.md,
+ * `roundsDb.ts` unchanged when that file reached the 800 lines the lint allows (the "question consultant" plan,
  * S4); `roundsDb.ts` re-exports it, so no importer changed.
  */
 

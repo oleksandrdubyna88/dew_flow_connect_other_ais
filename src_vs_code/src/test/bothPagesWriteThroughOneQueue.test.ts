@@ -7,7 +7,7 @@ import { blanked } from './blankedSource';
 
 /**
  * A control on the Settings tab stores exactly what the same control stored in the sidebar, because
- * both pages are heard by ONE dispatcher and written through ONE queue (`research/PLAN_settings_page.md`,
+ * both pages are heard by ONE dispatcher and written through ONE queue (the "settings page" plan,
  * constraint "one implementation of every section"; plan-round finding 14).
  *
  * <p>Structural, because `PanelProvider` imports `vscode` and no unit test here can construct it, and a

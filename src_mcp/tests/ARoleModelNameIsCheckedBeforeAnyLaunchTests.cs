@@ -188,7 +188,7 @@ public sealed class ARoleModelNameIsCheckedBeforeAnyLaunchTests
     [Fact]
     public async Task AnExplicitRequestForTheHaikuFullId_IsAdmitted_NotRefused()
     {
-        // The code gate of PR #1037 (2026-11-30): the real v2 job r20261126012559-2183e184 ran with `claude-haiku-5-5`, and research/RESULTS_haiku_alias_in_plan_mode.md measured it answered by that id.
+        // The code gate of PR #1037 (2026-11-30): the real v2 job r20261126012559-2183e184 ran with `claude-haiku-5-5`, and the "haiku alias in plan mode" measurement measured it answered by that id.
         using var world = new RoleJobWorld();
         var service = ServiceFor(world, []);
 

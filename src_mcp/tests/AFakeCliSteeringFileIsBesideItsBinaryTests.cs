@@ -8,7 +8,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The fake CLI reads its minimal-environment steering file from BESIDE ITS BINARY, never from the user's temp folder
-/// (<c>todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp.md</c>, C1/D1, scenarios S1 and S2).
+/// (C1/D1, scenarios S1 and S2).
 /// </summary>
 /// <remarks>
 /// <para>The temp folder is one folder per Windows user, so a second run from another worktree wrote and deleted the file the first

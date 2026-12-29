@@ -211,12 +211,12 @@ public sealed class GateReportingTests
             ["daily"] = "TerminalQuotaError: You have exhausted your daily quota on this model.",
             ["exhausted"] = "TerminalQuotaError: You have exhausted your daily quota on this model.",
             ["hit your usage limit"] = SpentAllowance,
-            // Kimi Code 0.41.0 on a spent API-key account, 2026-10-11 (research/RESULTS_vibe_and_kimi_first_probe.md §5),
+            // Kimi Code 0.41.0 on a spent API-key account, 2026-10-11,
             // the account ids redacted.
             ["insufficient balance"] = "error: failed to run prompt: provider.api_error: 429 Your account org-REDACTED "
                 + "<ak-REDACTED> is suspended due to insufficient balance, please recharge your account or check your plan "
                 + "and billing details",
-            // The owner's kimi 2.2.0 CLI, 2026-10-19 (§1 of PLAN_a_spent_kimi_quota_is_not_a_lost_sign_in.md); the ellipsis is the owner's —
+            // The owner's kimi 2.2.0 CLI, 2026-10-19 (§1 of the "a spent kimi quota is not a lost sign in" plan); the ellipsis is the owner's —
             // the capture step replaces this line.
             ["reached your 5-hour usage limit"] = "Error: [provider.api_error] 429 You've reached your 5-hour usage limit. Your quota will reset …",
             // Kimi 2.3.0 in PROMPT mode, three of three launches on a spent MONTHLY quota, 2026-10-21 (story 5 of the same plan); the ACP form is still unmeasured.

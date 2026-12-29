@@ -73,7 +73,7 @@ public static class FeatureBudget
 
     /// <summary>The most one changed member's hunk may take of the outline budget: 8 KB, the rest named.</summary>
     /// <remarks>
-    /// <para><b>From the feature-pack trial's arm F</b> (2026-09-26, <c>research/RESULTS_feature_pack_trial.md</c>):
+    /// <para><b>From the feature-pack trial's arm F</b> (2026-09-26):
     /// uncapped, a few enormous members starved the rest — on tsx2 six units filled all 62 KB of hunk room
     /// (the largest alone 26 KB, so about 10 KB each) while 735 were cut, 664 of them with 20 changed lines
     /// or fewer; and the reviewer found 0 of the 4 planted defects whose member was cut against 6 of the 9
@@ -91,7 +91,7 @@ public static class FeatureBudget
     /// <para>The plan reserved 4 KB; the notices' not-outlined list alone measured 4.2 KB (56 files), so 4 KB
     /// would have had to truncate the one section the plan says is never truncated. S1.3 set 8 KB from that.</para>
     /// <para><b>Raised to 12 KB by the feature-pack trial</b> (2026-09-26,
-    /// <c>research/RESULTS_feature_pack_trial.md</c>): once D22's hybrid names every member hunk it cut for
+    /// the "feature pack trial" measurement): once D22's hybrid names every member hunk it cut for
     /// the outline budget, the omissions of the trial's cs1 feature exceeded 8 KB. A list longer still is
     /// said more briefly by <c>OmissionsRenderer</c>, never cut.</para>
     /// </remarks>

@@ -58,7 +58,7 @@ public sealed class LocalConsultant(IReviewerRuntime inner, string vendor) : ICo
             ConsultantLaunches.RoleOf(launch),
             launch.Prompt,
             // A question row stands in the plan's directory — a completion reads no directory, so
-            // this is where its shim runs and nothing more (PLAN_question_consultant.md, S1).
+            // this is where its shim runs and nothing more (S1).
             launch.Confinement is LaunchConfinement.Planned planned ? ConsultantLaunches.Cwd(launch, planned.Plan) : launch.RepoPath,
             // Already on disk, put there when the service was built. Provisioning it HERE made this
             // method impure, put a filesystem write in the core, and forced the data directory into

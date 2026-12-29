@@ -6,7 +6,7 @@ import { WebviewDriver } from './webviewDriver';
 import { activated } from './hostHelpers';
 
 /**
- * TYPING IN THE REAL SETTINGS WEBVIEW (research/PLAN_typing_keeps_the_text.md): the report that started it — text typed into a prompt preset vanishes and
+ * TYPING IN THE REAL SETTINGS WEBVIEW: the report that started it — text typed into a prompt preset vanishes and
  * returns — played out with real key events in the real page.
  *
  * <p><b>How a webview is reached.</b> The extension-host API cannot press a key in a webview; the editor is Electron, and its remote-debugging port can.

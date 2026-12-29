@@ -9,7 +9,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// Every consult flag asserted literally. These argvs were verified against the real CLI
-/// (codex-cli 0.153.4) on 2026-09-12 — see PLAN_consultant.md, phase 0b.
+/// (codex-cli 0.153.4) on 2026-09-12, phase 0b.
 /// </summary>
 public sealed class ConsultantArgvTests
 {
@@ -216,7 +216,7 @@ public sealed class ConsultantResolutionTests
     public void ARowThisBuildCannotConsultWith_IsRefusedByNameRatherThanSubstituted(string provider, string runtime, string baseUrl)
     {
         // A Team server row. `claude`, `antigravity` and `local` were here until story 2 gave each of them an adapter;
-        // a codex row on a custom endpoint was here until PLAN_one_model_catalog.md E2.3 carried its provider on every
+        // a codex row on a custom endpoint was here until the "one model catalog" plan E2.3 carried its provider on every
         // turn (AnEndpointConsultantKeepsItsProviderTests).
         var identity = new VendorIdentity(provider, runtime, baseUrl);
 

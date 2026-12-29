@@ -12,7 +12,7 @@ namespace CoaiMcp.Tests;
 /// consultant check can tell a read the CLI REFUSED from one the model never tried.
 /// </summary>
 /// <remarks>
-/// E4.2 of PLAN_the_consultant_works_on_every_vendor.md (cadence consultation 435b1b25): a model that declines on
+/// E4.2 of the "consultant works on every vendor" plan (cadence consultation 435b1b25): a model that declines on
 /// its own proves compliance, not confinement; only the CLI's own record of a refusal is observed confinement. The
 /// antigravity adapter already read its stream's <c>denied_actions</c>; this is claude's twin, read from the one
 /// field the CLI writes for it — never from the answer text, which is the model speaking.

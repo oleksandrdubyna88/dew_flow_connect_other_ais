@@ -8,7 +8,7 @@ import { owned } from '../../scripts/owned.mjs';
 import { homeEnvironment, sessionsFor } from '../../scripts/seam-session.mjs';
 
 /**
- * The ledger-fields leg of the seam, held to what it claims (E3 of todo/PLAN_the_round_counter_tail_E3.md).
+ * The ledger-fields leg of the seam, held to what it claims.
  *
  * <p>The leg runs the real `coai-mcp`; these run its VERDICT over lines written the way the real writer writes them (every
  * key present, an unlabelled one spelled as an empty string), so a leg that went blind — comparing only what is present, or

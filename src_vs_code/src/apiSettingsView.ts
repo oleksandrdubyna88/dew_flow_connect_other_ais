@@ -4,7 +4,7 @@ import { help } from './panelControls';
 import type { ProviderHealth } from './providers';
 
 /**
- * The per-model settings on an `api` card (story S3.8 of `todo/PLAN_feature_review.md`, the extension half):
+ * The per-model settings on an `api` card (the extension half):
  * the thinking switch, the effort dropdown and the review time limit, each with its `?` and — while the row
  * sets a value of its own — a "reset to calibrated default".
  *

@@ -1,5 +1,5 @@
 // lib/proc.mjs — the process halves of the Kimi probes (scripts/probe-kimi-tree-hold.mjs, scripts/probe-kimi-confinement.mjs; plan §5 of
-// research/PLAN_kimi_and_vibe_on_linux.md and DN5 of todo/PLAN_kimi_and_vibe_on_native_linux.md): who is running, read from /proc (or from
+// the "kimi and vibe on linux" plan and DN5 of the "kimi and vibe on native linux" plan): who is running, read from /proc (or from
 // Windows PowerShell), whether one of them is a Kimi, and whether a lock file is held, asked of flock(1).
 // All of it is a READ-ONLY question: nothing here ends a process or keeps a lock.
 import { spawnSync } from 'node:child_process';

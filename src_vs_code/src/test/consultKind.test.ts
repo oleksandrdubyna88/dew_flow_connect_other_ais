@@ -21,7 +21,7 @@ test('a consultation gone from the log, or with no checkout on its row, is said 
   assert.deepEqual(closeTarget(row({ repoPath: '' }), 'c1'), { kind: 'gone' });
 });
 
-// A consultation's kind, worded once for every surface (research/PLAN_consult_limits_kinds_and_help.md, story 2).
+// A consultation's kind, worded once for every surface.
 
 test('a record from before the kinds existed was a stuck consultation', () => {
   assert.equal(kindOf(''), 'stuck');

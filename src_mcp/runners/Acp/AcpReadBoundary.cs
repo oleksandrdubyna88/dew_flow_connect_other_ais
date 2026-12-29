@@ -8,7 +8,7 @@ namespace CoaiMcp.Runners.Acp;
 /// <remarks>
 /// <para>An interface because the rule changes under the client without the client changing: today
 /// <see cref="FolderReadBoundary"/> serves a folder lexically; the sanitised snapshot's manifest-based resolve
-/// (D6 of <c>PLAN_vibe_and_kimi_runtimes.md</c>) replaces it behind the same seam, and the tests of the client
+/// replaces it behind the same seam, and the tests of the client
 /// stay as they are.</para>
 /// <para>The client never inspects the path itself and never reads a file itself — every read the agent makes
 /// goes through here, which is what makes "served only inside the working folder" one decision in one place.</para>

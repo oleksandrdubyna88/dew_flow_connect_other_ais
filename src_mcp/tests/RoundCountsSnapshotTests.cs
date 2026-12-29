@@ -15,7 +15,7 @@ using static CoaiMcp.Tests.RoundCountsSnapshotFixtures;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The snapshot a store leaves for the OTHER side's counter (E6.S1 of <c>todo/PLAN_the_round_counter_tail_E6.md</c>): the last seven days
+/// The snapshot a store leaves for the OTHER side's counter: the last seven days
 /// of rounds as a plain JSON file beside <c>coai.db</c>, written after a round and never half-written.
 /// </summary>
 /// <remarks>

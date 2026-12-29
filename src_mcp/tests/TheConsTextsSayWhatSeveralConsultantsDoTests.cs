@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S6 of <c>todo/PLAN_cons_asks_several_consultants.md</c> (D15): the text the calling AI reads says what several consultants do — what the reply adds,
+/// E1.S6 of the "cons asks several consultants" plan (D15): the text the calling AI reads says what several consultants do — what the reply adds,
 /// what a follow-up and a close reach with each of the two ids, that the call counts once — and says that ONE consultant behaves as before.
 /// </summary>
 /// <remarks>

@@ -9,7 +9,7 @@ import { owned, TEMP_VARIABLES } from '../src_vs_code/scripts/owned.mjs';
 
 // testsToDelete-baseline-proof: scripts/
 /**
- * The PROOF FILE of the scope `scripts/` (E5 S4, `todo/PLAN_test_leftovers_E5_S4_brief.md` § 5; the rule's baseline names it as the scope's proof): `TEMP` names the
+ * The PROOF FILE of the scope `scripts/` (E5 S4; the rule's baseline names it as the scope's proof): `TEMP` names the
  * run folder `scripts/run-lib-tests.mjs` made, and a run that cannot make or claim it, or whose temp variables disagree with it, fails BEFORE any test.
  *
  * P-T asserts what a test sees; P-1..P-5 start the scope's RUNNER (never `node --test`) with ONE file argument — a fixture test with no guard that writes a sentinel when

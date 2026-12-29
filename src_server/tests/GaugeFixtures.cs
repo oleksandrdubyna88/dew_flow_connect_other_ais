@@ -6,7 +6,7 @@ namespace CoaiServer.Tests;
 
 /// <summary>
 /// What the gauge tests share: a DISPOSABLE codex token set (every value fake — a JWT whose only claim is its expiry,
-/// signed by nobody), the measured app-server answer (research/RESULTS_vendor_quota_gauges.md §2.2, the account id and
+/// signed by nobody), the measured app-server answer (the "vendor quota gauges" measurement §2.2, the account id and
 /// the reset credit's id replaced by markers the tests look for), and the fake launchers that stand in for a reader.
 /// </summary>
 internal static class GaugeFixtures

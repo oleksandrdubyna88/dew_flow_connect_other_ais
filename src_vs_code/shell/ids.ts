@@ -81,7 +81,7 @@ export const INSTALL_COMMANDS: readonly string[] = [
 
 /**
  * `coai.openPage`, `coai.openPromptsPage` and `coai.showPlans` are registered by the shell like every command, but the legacy module runs them: each opens the Settings page on the
- * tab that holds the page (`src/editorRedirects.ts`; research/PLAN_settings_tabs.md, D6). The pages module has no command; it serves the tabs' messages (`shell/modules/pages/index.ts`).
+ * tab that holds the page (`src/editorRedirects.ts`, D6). The pages module has no command; it serves the tabs' messages (`shell/modules/pages/index.ts`).
  */
 
 /** The commands that belong to the sessions module: the refresh of the saved-sessions view, and the cancel of a wait for creds. `COMMANDS` holds them too, in `package.json` order. */

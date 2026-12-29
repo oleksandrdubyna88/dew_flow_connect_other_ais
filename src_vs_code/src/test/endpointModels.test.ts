@@ -12,8 +12,8 @@ import { modelsFor, modelsProvenance } from '../models';
  * <p>Reported from a screenshot on 2026-10-01: a `codex` row with base URL `https://openrouter.ai/api/v1`
  * listed "10 models the Codex CLI has cached for this machine" — OpenAI's own slugs, none of which
  * OpenRouter accepts — because `modelsFor` chose the list by runtime alone. The `api` runtime already had
- * the right decision; this pins it as ONE decision for every endpoint row
- * (research/PLAN_custom_endpoint_model_list.md).</p>
+ * the right decision; this pins it as ONE decision for every endpoint row.
+ * </p>
  */
 
 const CODEX_CACHE = [{ id: 'gpt-6-luna', label: 'GPT-6 Luna' }, { id: 'gpt-6-astra', label: 'GPT-6 Astra' }];

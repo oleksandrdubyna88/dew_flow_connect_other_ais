@@ -159,7 +159,7 @@ test('the shipped consultant for every caller kind is the one the server would c
 
 test('the runtimes the picker offers are the runtimes the server can resolve', () => {
   // The extension cannot ask the server which they are — the picker has to be drawable before the
-  // server is installed. Since PLAN_one_model_catalog.md E2.1 neither half holds a copy: the server's
+  // server is installed. Since the "one model catalog" plan E2.1 neither half holds a copy: the server's
   // list IS shared/feature-availability.json's (pinned to the instance by FeatureAvailabilityTests),
   // and the panel's is generated from the same file. So the server must still read the file, and the
   // panel must still equal it.
@@ -366,7 +366,7 @@ test('an unavailable entry on the wire names only DTO properties too, and never 
 });
 
 /**
- * Several consultants per caller (E2.S1.T5 of todo/PLAN_cons_asks_several_consultants.md, D2): the most one caller has is ONE
+ * Several consultants per caller (D2): the most one caller has is ONE
  * constant on the server, and the extension's is held level with it by reading the C# — a person who put a fourth model in
  * `also` would see four pickers while the server asked three.
  */

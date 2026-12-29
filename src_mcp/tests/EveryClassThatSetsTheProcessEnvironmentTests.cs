@@ -6,7 +6,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// A test class that writes the process-wide environment, or resets the product's process-wide sweep throttle, runs in a serial collection
-/// (<c>todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp.md</c>, C11 and C6, scenario S4).
+/// (C11 and C6, scenario S4).
 /// </summary>
 /// <remarks>
 /// <para><b>Rule 1 — the environment.</b> An environment variable belongs to the PROCESS, and xUnit runs classes without a collection in

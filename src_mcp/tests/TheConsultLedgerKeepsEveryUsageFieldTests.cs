@@ -13,7 +13,7 @@ namespace CoaiMcp.Tests;
 /// and above all a usage the vendor never reported — exactly as a reviewer's row does.
 /// </summary>
 /// <remarks>
-/// The whole-branch review of PLAN_the_consultant_works_on_every_vendor.md (2026-10-03), finding C: the consult path
+/// The whole-branch review of the "consultant works on every vendor" plan (2026-10-03), finding C: the consult path
 /// wrote its row through <c>RecordJob</c>'s bare token counts, so a turn killed before its vendor reported anything was
 /// filed as a free 0/0 — the one thing <see cref="UsageEntry.UsageNote"/> exists to prevent.
 /// </remarks>

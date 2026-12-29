@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Kimi's failures in coai's words (S4.12 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>): the SHIM's three failure names and its one end word
+/// Kimi's failures in coai's words: the SHIM's three failure names and its one end word
 /// become cures — never a phrase match on Kimi's own trace text — and the install cure per OS is Moonshot's own (D16, read 2026-10-14).
 /// </summary>
 public sealed class KimiIsDiagnosedInItsOwnWordsTests

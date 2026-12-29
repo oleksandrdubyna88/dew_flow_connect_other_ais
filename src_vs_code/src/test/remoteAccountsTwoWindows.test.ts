@@ -13,7 +13,7 @@ import { Backing, FakeDisk, Window, instant, windowOver } from './hostsFakes';
 import { claudeFound, terminal } from './roundFakes';
 
 /**
- * F1: the tab of another window follows (todo/PLAN_accounts_tab_follow_ups_after_r12.md, section 5, layer 2). Two windows over ONE `Backing` and
+ * F1: the tab of another window follows (layer 2). Two windows over ONE `Backing` and
  * ONE `FakeDisk`; each has an `AccountsDriver` over its own keeper, bound as `remoteAccountsHost.ts` binds it, and the real `lookSoon`, which the disk's
  * `onChange` nudges as the watch of the folder does. The fake clock is shared. A window's view of `globalState` is stale until the test calls its
  * `sync()`: that is the row's copy arriving.

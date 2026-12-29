@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { CatalogTurns } from '../catalogTurns';
 
 /**
- * Who may touch the catalog's three keys, and when (PLAN_one_model_catalog.md E1.3/E1.4; PR #681's code round).
+ * Who may touch the catalog's three keys, and when (the "one model catalog" plan E1.3/E1.4; PR #681's code round).
  *
  * <p>The migration reads a layer, then writes it. The old page's save reads it, then writes `vendors` and then the
  * entry. Interleaved, the migration read the save's new rows beside its OLD definition — `vendors` is written first

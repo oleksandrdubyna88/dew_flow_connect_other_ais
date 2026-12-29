@@ -8,7 +8,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S5 of <c>todo/PLAN_cons_asks_several_consultants.md</c> (D13): <c>--consultants</c> has one row per consultant — a caller's first row keeps its
+/// E1.S5 of the "cons asks several consultants" plan (D13): <c>--consultants</c> has one row per consultant — a caller's first row keeps its
 /// place and shape, so an older page still finds it — <c>--check-consultant</c> checks one consultant under its own key, and the consultation beat
 /// removes the health of a further consultant that is no longer configured after seven days.
 /// </summary>

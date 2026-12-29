@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// S2 of <c>research/PLAN_a_reviewer_is_not_sent_more_than_it_can_read.md</c>, as a real <c>review_plan</c> / <c>review_code</c>
+/// S2 of the "a reviewer is not sent more than it can read" plan, as a real <c>review_plan</c> / <c>review_code</c>
 /// round against FakeCli: a reviewer whose first prompt is over its row's <c>maxPromptKib</c> is never launched, writes no
 /// ledger line, is named in the reply, and — when every reviewer is over — the stage refuses before it records a round.
 /// </summary>

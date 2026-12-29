@@ -6,11 +6,10 @@ import { test } from 'node:test';
 import { ARTEFACT_VERSION, claudeSnippet, HALF_IDS, KNOWN_HALVES, readSnippetStatus, snippetNote, snippetStatus } from '../claudeSnippet';
 
 /**
- * The feature gate's half of the pasted snippet (stories S3.3 and S3.5 of `todo/PLAN_feature_review.md`).
+ * The feature gate's half of the pasted snippet (the feature review stories S3.3 and S3.5).
  *
- * <p><b>A shared rule since conventions #58 (S3.5, D24).</b> Until then it was this product's own file,
- * `src_vs_code/src/featureRule.md` (D11), and no mount carried it. v3 lives in
- * `.agents/conventions/common/coai-feature-gate.md`, so a paste and a mount carry the same text — and the
+ * <p>The half is the rule file `shared/gate-rules/coai-feature-gate.md`, so a paste and a repository that carries the
+ * rule file hold the same text — and the
  * verdict section v2 had wrong (a one-round budget, three grounds for a second) is gone from both.</p>
  */
 
@@ -27,7 +26,7 @@ function featureHalf(): (typeof KNOWN_HALVES)[number] {
 
 /** A shared rule's body as the paste carries it: from its marker on, line endings settled. */
 function mountedBody(file: string): string {
-  const source = fs.readFileSync(repo('.agents', 'conventions', 'common', file), 'utf8').replace(/\r\n/g, '\n');
+  const source = fs.readFileSync(repo('shared', 'gate-rules', file), 'utf8').replace(/\r\n/g, '\n');
   const marker = source.indexOf('<!-- coai-');
   assert.ok(marker > 0, `${file} carries no marker after its metadata`);
 
@@ -104,11 +103,11 @@ test('it says what each verdict means — and that a skip does NOT block', () =>
 });
 
 /**
- * §9.30 of `todo/PLAN_feature_review.md`, found by the D26 live run: this half told the caller to pass a
+ * §9.30 of the "feature review" plan, found by the D26 live run: this half told the caller to pass a
  * `head` — `origin/main` included — and to call again "with the new `head`", while the tool declared no
  * such argument. The SDK drops an undeclared argument without an error, so a caller following the paste
  * from another checkout got a clean review of the WRONG tree. The head reviewed is the checkout's HEAD, as
- * the conventions' feature-gate rule says; the paste must say that, and never offer `head` as a choice.
+ * the feature-gate rule says; the paste must say that, and never offer `head` as a choice.
  */
 test('it never offers `head` as a choice — the head reviewed is the checkout’s HEAD, so run it from the checkout that holds the feature', () => {
   const text = featureHalf().text;
@@ -116,7 +115,7 @@ test('it never offers `head` as a choice — the head reviewed is the checkout�
   // `\s+` between words: prose wraps wherever it wraps, and a test pinned to one line break would go red
   // on a re-flow that changed no word.
   assert.match(text, /run\s+it\s+from\s+the\s+checkout\s+that\s+holds\s+the\s+finished\s+feature/i, 'where the caller must be');
-  assert.match(text, /the\s+head\s+reviewed\s+is\s+that\s+checkout's\s+HEAD/, 'what is reviewed, in the conventions rule’s words');
+  assert.match(text, /the\s+head\s+reviewed\s+is\s+that\s+checkout's\s+HEAD/, 'what is reviewed, in the feature-gate rule’s words');
   assert.match(text, /only\s+committed\s+work\s+is\s+read/);
   assert.doesNotMatch(text, /^- `head` —/m, '`head` is not a thing to pass: it chooses nothing');
   assert.doesNotMatch(text, /origin\/main/, 'naming a ref to review is the instruction that reviewed the wrong tree');
@@ -170,7 +169,7 @@ function readerOver(entries: readonly (readonly [string, string])[]): (name: str
 
 /** The real shared rules, as a mount at `folder` holds them. */
 function mountAt(folder: string, rules: readonly string[] = MOUNTED_RULES): readonly (readonly [string, string])[] {
-  return rules.map((name) => [`${folder}${name}`, fs.readFileSync(repo('.agents', 'conventions', 'common', name), 'utf8')] as const);
+  return rules.map((name) => [`${folder}${name}`, fs.readFileSync(repo('shared', 'gate-rules', name), 'utf8')] as const);
 }
 
 test('a mount is judged on all five halves — current with the feature rule, older on a pin from before it', async () => {

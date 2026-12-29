@@ -1,6 +1,6 @@
 namespace CoaiMcp.Runners.Reviewers;
 
-/// <summary>One ledger line as the rounds-per-1 % derivation reads it (story 6.2 of research/PLAN_every_round_is_counted.md).</summary>
+/// <summary>One ledger line as the rounds-per-1 % derivation reads it.</summary>
 /// <param name="AtUtc">When the line was written.</param>
 /// <param name="Vendor">The vendor row the launch belonged to.</param>
 /// <param name="Account">The account (the Team server's slot) the launch ran on — readings of two accounts are never paired.</param>
@@ -70,7 +70,7 @@ public static class GaugeReasons
     public const string LocalCaptureDeferred = "local-capture-deferred";
 }
 
-/// <summary>The consumers of an account that coai knows of and cannot count, per vendor (RESULTS_vendor_quota_gauges.md §2.4, §6.3).</summary>
+/// <summary>The consumers of an account that coai knows of and cannot count, per vendor.</summary>
 public static class GaugeConsumers
 {
     /// <summary>The account's owner using codex directly, outside coai — it spends the same limit and writes no ledger line.</summary>

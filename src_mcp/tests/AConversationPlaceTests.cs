@@ -13,7 +13,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The conversation's place (<see cref="ConsultantPlaces.ForConversationAsync"/>) and its folder's stamp, as the epic-3 code
-/// round of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c> found them: a runtime that declares a homes folder gets an owned,
+/// round of the "vibe and kimi runtimes" plan found them: a runtime that declares a homes folder gets an owned,
 /// stamped, locked home whether or not it asks for a copy; a turn cancelled while it waits for the folder's lock gives its
 /// in-process turn back; and a stamp nobody can read is no owner — never an exception out of the sweep.
 /// </summary>

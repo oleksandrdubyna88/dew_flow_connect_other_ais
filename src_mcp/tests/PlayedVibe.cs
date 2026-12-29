@@ -11,8 +11,8 @@ namespace CoaiMcp.Tests;
 /// other process (git) runs for real. What each turn was given, and what its working folder held, is kept.
 /// </summary>
 /// <remarks>
-/// Shared by the consult and the question-row scenarios of S3 (<c>todo/PLAN_vibe_and_kimi_runtimes.md</c>), so no turn is
-/// paid for and both read the same shapes the reviewer's fake reads (research/RESULTS_vibe_confinement.md: the stdout array,
+/// Shared by the consult and the question-row scenarios of S3, so no turn is
+/// paid for and both read the same shapes the reviewer's fake reads (the "vibe confinement" measurement: the stdout array,
 /// the export's <c>outcome</c>, <c>usage</c> and <c>config.active_model</c>).
 /// </remarks>
 internal sealed class PlayedVibe(IProcessLauncher inner, string answer) : IProcessLauncher

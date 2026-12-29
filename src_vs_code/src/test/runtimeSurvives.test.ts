@@ -86,8 +86,8 @@ test('the runtime list and the runtime type are one declaration', () => {
   const asType: readonly Runtime[] = RUNTIMES;
 
   assert.ok(asType.includes('local'));
-  // `api` since S1.2 of PLAN_feature_review.md: a hosted OpenAI-compatible endpoint reached directly.
-  // `vibe` since S2 of todo/PLAN_vibe_and_kimi_runtimes.md: Mistral's own CLI on the person's own subscription.
-  // `kimi` since E4.4 of todo/PLAN_vibe_and_kimi_runtimes_E4.md: the seed (shared/feature-availability.json) names it as soon as coai-mcp runs it.
+  // `api` since S1.2 of the "feature review" plan: a hosted OpenAI-compatible endpoint reached directly.
+  // `vibe` since S2 of the "vibe and kimi runtimes" plan: Mistral's own CLI on the person's own subscription.
+  // `kimi` since E4.4 of the "vibe and kimi runtimes E4" plan: the seed (shared/feature-availability.json) names it as soon as coai-mcp runs it.
   assert.deepEqual([...RUNTIMES].sort(), ['antigravity', 'api', 'claude', 'codex', 'gemini', 'kimi', 'local', 'remote', 'vibe']);
 });

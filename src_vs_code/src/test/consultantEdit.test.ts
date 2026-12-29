@@ -5,7 +5,7 @@ import { chooseConsultant, promoteConsultant, removeConsultant } from '../consul
 import { DEFAULT_VENDORS, type Vendor } from '../vendors';
 
 /**
- * E2.S3.T1 of todo/PLAN_cons_asks_several_consultants.md (D14): what the presses of the Cons tab write — choose, add, remove and
+ * E2.S3.T1 of the "cons asks several consultants" plan (D14): what the presses of the Cons tab write — choose, add, remove and
  * promote one of a caller's consultants — as pure functions of the stored map, and each refusal. A refused press writes nothing.
  */
 

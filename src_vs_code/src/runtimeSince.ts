@@ -4,7 +4,7 @@ import type { HostKind } from './hostSide';
 
 /**
  * Which `coai-mcp` first knows each runtime that NOT every released server knows — and the gate that keeps a row of
- * such a runtime out of an older server's settings file (todo/PLAN_vibe_and_kimi_runtimes.md D13, path 1).
+ * such a runtime out of an older server's settings file (the "vibe and kimi runtimes" plan D13, path 1).
  *
  * <p><b>What an older server does with such a row.</b> Before mcp 0.44.0 its `RuntimeOf` turned a runtime it did not
  * know into `codex` — a Grok row rode the Codex CLI against xAI's endpoint (§4.13 of the feature-review plan). Since
@@ -30,7 +30,7 @@ export const VIBE_RUNTIME_SINCE = '0.53.0';
 
 /**
  * The first `coai-mcp` that knows `runtime: "kimi"`: the release that carries E4.1–E4.5 of
- * todo/PLAN_vibe_and_kimi_runtimes_E4.md (the junction-safe home, the shim's flags, `KimiRuntime`, this story).
+ * the "vibe and kimi runtimes E4" plan (the junction-safe home, the shim's flags, `KimiRuntime`, this story).
  *
  * <p><b>Which version, and why.</b> release-please bumps the minor for a `feat` below 1.0. The newest RELEASED `src_mcp` when this was
  * written (2026-10-15) is 0.55.0 (tag `mcp-v0.55.0`; `.release-please-manifest.json`), but `main` already holds two `feat` commits after it
@@ -45,7 +45,7 @@ export const KIMI_RUNTIME_SINCE = '0.57.0';
 
 /**
  * The first `coai-mcp` that RUNS a Vibe row on a Linux host — on WSL2 only, in that release (DL1 of
- * research/PLAN_kimi_and_vibe_on_linux.md). `RUNTIME_SINCE` answers "does this server know the runtime"; this answers "does it
+ * the "kimi and vibe on linux" plan). `RUNTIME_SINCE` answers "does this server know the runtime"; this answers "does it
  * run it on THIS host", and they are different questions: a 0.57.0 server on WSL knows `vibe` and still refuses the row at
  * launch with the D18 sentence (DL14). The release that carries E2 and E3 is the next `src_mcp` minor after the newest
  * released one (0.58.0 when this was written, `.release-please-manifest.json`), so 0.59.0. <b>Whoever cuts the release keeps
@@ -55,7 +55,7 @@ export const VIBE_ON_LINUX_SINCE = '0.59.0';
 
 /**
  * The first `coai-mcp` that RUNS a Kimi row on a Linux host — on WSL2 only, in that release (DL1 of
- * research/PLAN_kimi_and_vibe_on_linux.md, E6). Kimi follows Vibe (DL14): 0.58.0 was released from main without either, Vibe-on-Linux shipped
+ * the "kimi and vibe on linux" plan, E6). Kimi follows Vibe (DL14): 0.58.0 was released from main without either, Vibe-on-Linux shipped
  * in 0.59.0, and main then released 0.60.0 without Kimi, so Kimi-on-Linux ships in <b>0.61.0</b> at the earliest. Whoever cuts the release keeps it level with the
  * tag, and whichever of the two merges SECOND bumps its constant to the next minor (DL14). `runtimeSinceIsAhead.test.ts` holds this
  * table to the same guard as `RUNTIME_SINCE`.
@@ -72,8 +72,8 @@ export const ON_LINUX_SINCE: Readonly<Record<string, string>> = {
 };
 
 /**
- * The first `coai-mcp` that CONSULTS on `runtime: "kimi"` — the release that carries S5 of todo/PLAN_vibe_and_kimi_runtimes.md
- * (`KimiConsultant` and its question row, E5.4–E5.6 of todo/PLAN_vibe_and_kimi_runtimes_E5.md).
+ * The first `coai-mcp` that CONSULTS on `runtime: "kimi"` — the release that carries S5 of the "vibe and kimi runtimes" plan
+ * (`KimiConsultant` and its question row, E5.4–E5.6 of the "vibe and kimi runtimes E5" plan).
  *
  * <p><b>Which version, and why.</b> The newest RELEASED `src_mcp` when S5 merged with main (2026-10-27) is 0.63.0
  * (`.release-please-manifest.json`) — 0.58.0, named when this was first written (2026-10-16), shipped without S5, and so did every
@@ -167,7 +167,7 @@ export function runtimeSkewNote(installedServerVersion: string, vendors: readonl
 }
 
 /**
- * What a card says about the HOST its row runs on (DL1, DL14 of research/PLAN_kimi_and_vibe_on_linux.md) — one arm per host
+ * What a card says about the HOST its row runs on (DL1) — one arm per host
  * kind, and the arm is what a person is told to DO, so it must be something that works:
  * <ul>
  *   <li><b>wsl2</b>: runs the row from `ON_LINUX_SINCE`, so a server older than that is told to update;</li>

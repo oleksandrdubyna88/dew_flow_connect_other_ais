@@ -16,7 +16,7 @@ namespace CoaiMcp.Tests;
 /// consultation is — through <see cref="ConsultantTurn"/>, not a second copy of its rule.
 /// </summary>
 /// <remarks>
-/// <para>The defect, as the operator met it on 2026-10-07 (research/PLAN_a_question_row_on_agy_is_continued_once.md): a
+/// <para>The defect, as the operator met it on 2026-10-07: a
 /// <c>question-disk</c> row on <c>antigravity · gemini-3.8-flash-low</c> ended <c>failed</c> in 18.6 s, "the consultant
 /// exited cleanly but answered nothing". The model's first act is <c>run_command</c>, which headless agy auto-denies;
 /// the stuck consultant was cured of exactly this by E1.3, and the question row never reached that cure.</para>

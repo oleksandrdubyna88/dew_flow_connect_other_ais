@@ -12,7 +12,7 @@ namespace CoaiMcp.Tests;
 /// A role job that names the claude alias <c>haiku</c> never launches the CLI with it, on any road a role job has, and what the CLI says answered is kept (epoch 3 E3, the port of PR #1065).
 /// </summary>
 /// <remarks>
-/// <para><b>Measured 2026-11-27</b> (research/RESULTS_haiku_alias_in_plan_mode.md; the v2 paid proof s8 t3): claude CLI 2.1.332 in <c>--permission-mode plan</c> runs Sonnet for <c>--model haiku</c> and bills it; a full id is not
+/// <para><b>Measured 2026-11-27</b> (the v2 paid proof s8 t3): claude CLI 2.1.332 in <c>--permission-mode plan</c> runs Sonnet for <c>--model haiku</c> and bills it; a full id is not
 /// mapped. The scout, the judge, the BA and the consultants are plan-mode launches. The coder is an <c>acceptEdits</c> launch, where the alias was not measured to be mapped: it is sent as the full id all the same, for ONE rule —
 /// the one place that builds a claude <c>--model</c> is <c>ClaudeModels</c>.</para>
 /// <para>The second half is what ANSWERED: the CLI's own <c>modelUsage</c> keys are kept as <c>answeredModel</c> in the attempt record (<c>job.json</c>) and on the usage ledger line, and a family that is not the asked one is a

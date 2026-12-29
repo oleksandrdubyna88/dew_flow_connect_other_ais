@@ -13,7 +13,7 @@ import { click, panelState, runPanel, work, type Page } from './panelPageHarness
  *
  * <p>Reported from a screenshot on 2026-10-01: an `openrouter` card (runtime codex, base URL
  * `https://openrouter.ai/api/v1`) offered the Codex CLI's ten cached OpenAI slugs and no way to learn the
- * ids OpenRouter accepts (research/PLAN_custom_endpoint_model_list.md).</p>
+ * ids OpenRouter accepts.</p>
  */
 
 const OPENROUTER = 'https://openrouter.ai/api/v1';
@@ -84,7 +84,7 @@ function labels(page: Page, vendor: string): readonly string[] {
 
 test('an endpoint card with no model says so, rather than offering the CLI’s default', () => {
   // The empty choice stores no model, and a codex row with no model passes no -m: the Codex CLI then sends ITS
-  // default id to the endpoint, which OpenRouter does not serve (research/PLAN_model_search_and_busy_marks.md, symptom 3).
+  // default id to the endpoint, which OpenRouter does not serve (symptom 3).
   const page = card([openrouter(), { ...openrouter(), id: 'codex', baseUrl: '' }]);
 
   assert.equal(labels(page, 'openrouter')[0], 'no model yet — press ≡ and pick one this endpoint lists');

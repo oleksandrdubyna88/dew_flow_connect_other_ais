@@ -2,7 +2,7 @@ namespace CoaiMcp.Runners.Reviewers;
 
 /// <summary>
 /// WHY a launch the caller's token killed was killed — the ledger's <c>endCause</c> column, as the Team server spells
-/// it (story 3.2 of research/PLAN_every_round_is_counted.md).
+/// it.
 /// </summary>
 /// <remarks>
 /// <para>A <see cref="ReviewerOutcome.Cancelled"/> launch cannot say why its token fired: the token does not carry a
@@ -13,7 +13,7 @@ namespace CoaiMcp.Runners.Reviewers;
 /// sentence; a measurement over the ledger could not count withdrawals against backstops at all.</para>
 /// <para>Here, in the library both halves compile against, for <see cref="UsageKinds"/>' and
 /// <see cref="LaunchAttempts"/>' reason: one spelling of a ledger column, so a writer and a reader cannot disagree
-/// about it. A LOCAL review line carries one too since E3.S2 of todo/PLAN_the_round_counter_tail_E3.md: the executor sees only
+/// about it. A LOCAL review line carries one too since E3.S2 of the "round counter tail E3" plan: the executor sees only
 /// the round's one token, so the cause is decided ABOVE it, where the three tokens are held: the server's <c>RoundCancellation</c> owns the
 /// cancellation — callbacks on the caller's token and the round's clock record the FIRST cause to fire and only then cancel the round's own
 /// token — and the cause is written on the cancelled turn's last line. Empty is "not said",

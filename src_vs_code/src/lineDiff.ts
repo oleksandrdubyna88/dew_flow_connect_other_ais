@@ -25,7 +25,7 @@
  * where the author genuinely switched to a different variable, because the skeleton no longer
  * carries the information that would distinguish them. The mask chooses the lesser error and this
  * paragraph is the place that says so out loud. (Measured on a constructed pair: no real corpus was
- * present on the machine, and `research/module_tests.md` records that.)</p>
+ * present on the machine, and the tests module notes records that.)</p>
  */
 
 /** What happened to one line. `changed` is a removal and an addition the diff paired up. */

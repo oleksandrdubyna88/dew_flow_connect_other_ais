@@ -6,7 +6,7 @@ import { presetEdit } from '../../chatPresetsMessages';
 import { activated, until } from './hostHelpers';
 
 /**
- * What a paint waits for before it reads the settings (research/PLAN_typing_keeps_the_text.md, point 4), in a REAL editor: a prompt
+ * What a paint waits for before it reads the settings (point 4), in a REAL editor: a prompt
  * preset typed into the Chat tab is written to the real user settings, and a paint that asks `settleChatPresetEdits` first
  * finds the typed text there — however little time passed since the last key.
  *

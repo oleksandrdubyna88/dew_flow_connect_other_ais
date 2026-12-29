@@ -22,7 +22,7 @@ export const REQUEST_TIMEOUT_MS = 10_000;
 /** The header the server judges BEFORE the token, answering 426 when this client is too old. */
 export const CONTRACT_HEADER = 'X-Coai-Contract';
 
-/** What this client speaks. Must match `RemoteAsk.ContractVersion` in C# — both halves pin 2 in a test (contract 2: a review may carry effort and a system prompt, PLAN_one_model_catalog.md E2.5). */
+/** What this client speaks. Must match `RemoteAsk.ContractVersion` in C# — both halves pin 2 in a test (contract 2: a review may carry effort and a system prompt, the "one model catalog" plan E2.5).*/
 export const CONTRACT_VERSION = 2;
 
 /**
@@ -95,12 +95,12 @@ export interface SlotSummary {
   readonly needsSignIn: number;
   /**
    * When the first parked account comes back, in UTC — empty when none is parked (story 5.3b of
-   * research/PLAN_every_round_is_counted.md). Absent from a server older than the field; an instant, never an account name.
+   * the "every round is counted" plan). Absent from a server older than the field; an instant, never an account name.
    */
   readonly resetsUtc?: string;
   /**
    * The latest reading of the vendor's own gauge among this vendor's accounts (story 6.1a of
-   * research/PLAN_every_round_is_counted.md) — absent from a server older than the field AND from one that never captured
+   * the "every round is counted" plan) — absent from a server older than the field AND from one that never captured
    * a reading: the same absence, which story 6.2 renders as unavailable, never 0 %. Numbers, the vendor's own words and
    * instants only; never an account name.
    */
@@ -178,12 +178,12 @@ export interface VendorUsage {
   readonly costIsFloor?: boolean;
   readonly unpricedRuns?: number;
   /**
-   * What ran, per model — a newer server only (todo/PLAN_team_usage_by_person.md, E2 story 2.2). Absent is an OLDER
+   * What ran, per model — a newer server only (E2 story 2.2). Absent is an OLDER
    * server, never "no models": a new server answers it, empty, too.
    */
   readonly models?: readonly ModelUsage[];
   /**
-   * The server's own round counts (story 5.1 of research/PLAN_every_round_is_counted.md) — a newer server only. Absent is an
+   * The server's own round counts — a newer server only. Absent is an
    * OLDER server, never a count of none: read them through {@link serverRounds}, which says "unavailable" for that.
    */
   readonly rounds?: number;
@@ -502,7 +502,7 @@ export function fetchUsage(
  * The usage route for a window and a scope.
  *
  * <p>A company request — the Team server tab's — also asks for the round windows (story 5.2 of
- * research/PLAN_every_round_is_counted.md), so the rounds come from the same request, the same scan and the same answer as the
+ * the "every round is counted" plan), so the rounds come from the same request, the same scan and the same answer as the
  * figures they sit beside, whatever window the admin chose. A server older than round counting ignores the parameter and
  * answers its own range; {@link serverRounds} tells that by the shape. Nothing personal shows server rounds, so a `me`
  * request asks for none.</p>
@@ -663,7 +663,7 @@ function personRounds(value: unknown): PersonRounds | undefined {
 }
 
 /**
- * Who is signed in to a server — `GET /api/people`, admin-only (todo/PLAN_team_usage_by_person.md, 2.1 and 3.1).
+ * Who is signed in to a server — `GET /api/people`, admin-only (2.1 and 3.1).
  *
  * <p>A stranger's answer, so it is believed only as far as its shape: a row without a string email is dropped, a missing
  * name or stamp is empty. Anything else the server adds is not kept — the listing is three fields by contract.</p>

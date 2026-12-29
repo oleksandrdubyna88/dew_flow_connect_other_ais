@@ -468,7 +468,7 @@ test('the hold is not renewed by moving between controls, and disposal forgets i
     'a sidebar closed mid-sentence leaves the host believing a control is still being edited');
   // The wait itself moved into `WriteQueue` and is RUN in `snapBackQueue.test.ts` — a write appended while
   // it waited is waited for too. What stays read here is only that render is the one that waits — in `renderNow`, the
-  // body every counted `render()` call runs (renderTracker.ts, research/PLAN_model_search_and_busy_marks.md §3.14).
+  // body every counted `render()` call runs (renderTracker.ts).
   assert.match(source, /async renderNow\(number: number\): Promise<void> \{[\s\S]{0,600}waits: \[\(\) => this\.writes\.settled\(\)/,
     'render no longer waits for the write queue, so it paints a configuration it has not finished writing');
 });

@@ -19,7 +19,7 @@ import {
   setContributorKey,
 } from '../bugsAdminKey';
 
-/** The server every key in this file belongs to — keys are filed per server (research/PLAN_bugz_keys_per_server.md). */
+/** The server every key in this file belongs to — keys are filed per server.*/
 const SERVER = 'https://bugs.example.com';
 
 /**

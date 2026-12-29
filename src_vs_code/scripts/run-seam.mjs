@@ -7,8 +7,7 @@
  * because each compares its own list against itself, and that is not a hypothetical here: for the
  * whole life of the `remote` runtime the extension never wrote `remoteVendor` into `COAI_VENDORS`
  * while the server parsed it faithfully, so every Team-server reviewer was dropped from every round
- * and 1600 tests said nothing. `.agents/conventions/common/testing.md` names exactly that failure
- * and asks for exactly this: one check that exercises the two implementations against each other.</p>
+ * and 1600 tests said nothing. That failure asks for exactly this: one check that exercises the two implementations against each other.</p>
  *
  * <p>So this produces the file with the EXTENSION's own `serverSettingsJson` — no fixture, no
  * hand-written JSON, no second copy of the shape — and hands it to the REAL binary through
@@ -302,8 +301,8 @@ async function sideSeam() {
   const seen = (answer.providers ?? []).map((p) => p.provider);
   if (!seen.includes(row.id)) {
     fail(`the extension wrote ${written} and the server did not read it. It saw: ${seen.join(', ') || '(nothing)'}.
-This is the two halves disagreeing about where a side's settings live - the defect
-PLAN_the_settings_file_ignores_the_side.md exists for, caught live rather than by a fixture.`);
+This is the two halves disagreeing about where a side's settings live - the settings file
+ignoring the side, caught live rather than by a fixture.`);
   }
 
   // And the other direction, which is what makes the first half mean something: the ROOT file must
@@ -398,7 +397,7 @@ async function apiSettingsSeam() {
 await apiSettingsSeam();
 console.log('  ok  an api row\'s effort, thinking switch and review limit reach the server and come back as what it runs with');
 
-// The stream switch (research/PLAN_api_streaming.md): written by the extension's own settings writer to a binary that lists
+// The stream switch: written by the extension's own settings writer to a binary that lists
 // `apiStream`, the server must run the row streamed — and held back from one that does not, it must run it as always.
 // Read off the server's effective settings for the row, which it can only report if the field reached it.
 async function apiStreamSeam() {
@@ -434,7 +433,7 @@ async function apiStreamSeam() {
 await apiStreamSeam();
 console.log('  ok  an api row\'s stream switch reaches a server that lists apiStream, and never one that does not');
 
-// A row's fast mode (research/PLAN_fast_mode.md): written by the extension's own writer, read back as the binary's own word
+// A row's fast mode: written by the extension's own writer, read back as the binary's own word
 // for the state it applies — `on` to a binary that lists fastMode; held back from one that does not, which then runs Off.
 async function fastModeSeam() {
   const { serverSettingsJsonWith } = await import('../out/serverSettingsFile.js');
@@ -511,7 +510,7 @@ async function fastTierSeam() {
 const tier = await fastTierSeam();
 console.log(`  ok  ${tier.compared} rows asked of the extension and the server alike: the same ${tier.withTier} have a fast tier`);
 
-// The TENTH leg: the model catalog's migration (PLAN_one_model_catalog.md E1.4) — the settings file is the same,
+// The TENTH leg: the model catalog's migration (the "one model catalog" plan E1.4) — the settings file is the same,
 // byte for byte, before and after, and the binary lists the same reviewers from a multi-instance catalog.
 const catalog = await catalogSeam({ providersIn, fail });
 console.log(`  ok  a migrated catalog writes the same settings file, and the server's reviewers are still ${catalog.ids.join(', ')}`);
@@ -545,7 +544,7 @@ console.log(`  ok  ${ledgerFields.lines} ledger lines the real writer left carry
 const roundCounts = await roundCountsMergedSeam({ binary, fakeCli: fakeCli(), fail, timeoutMs: TIMEOUT_MS });
 console.log(`  ok  ${roundCounts.stores} stores and ${roundCounts.rounds} rounds (one integer id, two keys) cross from --round-counts-merged to parseRoundCounts, the missing snapshot not included`);
 
-// The ELEVENTH leg: the binary lists every capability the extension knows (PLAN_one_model_catalog.md E2) — a field
+// The ELEVENTH leg: the binary lists every capability the extension knows (the "one model catalog" plan E2) — a field
 // is sent only when `--features` lists it, so the two lists must agree on the real binary.
 const olderForFeatures = (process.env['COAI_MCP_DLL'] ?? '').length > 0 && process.env['COAI_SEAM_OLDER_SERVER'] === '1';
 const capabilities = await featuresSeam({ binary, olderExpected: olderForFeatures, fail, timeoutMs: TIMEOUT_MS });
@@ -795,7 +794,7 @@ console.log(`  ok  two consultants of one caller asked by the real server: their
 // ----------------------------------------------------------------------------------------------
 // The FOURTH leg: the DEFINITION crosses — a consultant with NO reviewer row answers.
 //
-// Story B4 of PLAN_the_consultant_has_its_own_vendors. Before it `COAI_CONSULTANTS` carried
+// Story B4 of the "consultant has its own vendors" plan. Before it `COAI_CONSULTANTS` carried
 // `{vendor, model}` and the server looked the vendor up among the REVIEWER rows, so a consultant
 // nobody had a row for was refused "not configured" — the second leg above leans on exactly that
 // refusal. A DEFINITION carries its own runtime and CLI path, and a server that reads them needs no
@@ -850,7 +849,7 @@ if (!String(throughDefinition.advice).includes('The definition crossed')) {
   await consultFail(`the consultation opened, but not through the definition's own CLI path: ${JSON.stringify(throughDefinition).slice(0, 400)}`);
 }
 
-// The question consultant's roots (research/PLAN_qconsult_roots_of_the_other_os.md): a root of the OTHER OS is skipped by
+// The question consultant's roots: a root of the OTHER OS is skipped by
 // the server without a complaint, this machine's root is kept qualified, and the page decides every root as the server did.
 const qroots = await qconsultRootsSeam({
   providersIn, sessionsFor, answerOf, binary, fakeCli: cli, repoPath, timeoutMs: TIMEOUT_MS,
@@ -858,7 +857,7 @@ const qroots = await qconsultRootsSeam({
 });
 console.log('  ok  a question-consultant root of the other OS is skipped without a complaint, and the page agrees with the server on every root');
 
-// A reviewer's CLI path of the OTHER OS (research/PLAN_paths_per_side.md E1.2): the extension sends nothing for it, and the
+// A reviewer's CLI path of the OTHER OS (the "paths per side" plan E1.2): the extension sends nothing for it, and the
 // server skips it in a file an older extension wrote — the CLI is looked up instead, never probed as the other side's file.
 const clipath = await cliPathOtherSideSeam({
   providersIn, fakeCli: cli,
@@ -866,7 +865,7 @@ const clipath = await cliPathOtherSideSeam({
 });
 console.log('  ok  a reviewer\'s CLI path of the other OS is skipped by both halves: the server looks the CLI up instead of probing the path');
 
-// A missing root of THIS OS (research/PLAN_paths_per_side.md E5.6): the server names it in `settingProblems` by key, value
+// A missing root of THIS OS (the "paths per side" plan E5.6): the server names it in `settingProblems` by key, value
 // and kind, the page's own probe finds the same set, and the generic toast drops the sentence the problem covers.
 const missing = await pathMissingSeam({
   providersIn,
@@ -874,7 +873,7 @@ const missing = await pathMissingSeam({
 });
 console.log('  ok  a missing question-consultant root is named by the server as a settingProblem, and the page agrees on the same (key, value, kind) set');
 
-// A missing NAMED data folder (research/PLAN_names_and_a_missing_root.md, the plan round's finding 1): the extension and the
+// A missing NAMED data folder (the plan round's finding 1): the extension and the
 // real binary — `--check-model` and a served tool call — refuse it together, and neither refuses a side folder or the default.
 const namedRoot = await missingNamedRootSeam({
   binary, sessionsFor, timeoutMs: TIMEOUT_MS,

@@ -22,7 +22,7 @@ import { test } from 'node:test';
  *
  * <p><b>What it does not prove.</b> Not that a row reopens after a decision — only that the three
  * links in that chain are still written. The behaviour itself needs an extension host, which this
- * suite does not have, and `research/module_tests.md` records the gap rather than leaving a reader
+ * suite does not have, and the tests module notes records the gap rather than leaving a reader
  * to assume it is covered.</p>
  */
 

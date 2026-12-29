@@ -14,7 +14,7 @@ import { blanked } from './blankedSource';
  * reloaded. That froze the panel from PR #561 on and was fixed with `afterTheWrite`, which STARTS the
  * repaint instead of awaiting it. On 2026-09-28 the same shape was found at one more site the fix never
  * reached — a refused setting on an `api` reviewer's card (`writeApiSetting`, plan F9) — by a
- * consultation, not by a test (`research/PLAN_settings_page.md`).</p>
+ * consultation, not by a test.</p>
  *
  * <p>So the guard follows CALL CHAINS, because a scan of `write()` alone would have missed that very
  * site: it starts at every method the dispatcher hands to `enqueue`, follows every call that method

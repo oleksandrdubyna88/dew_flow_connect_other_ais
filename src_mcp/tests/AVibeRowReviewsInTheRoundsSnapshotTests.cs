@@ -12,7 +12,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The round's launch directory gives a runtime that asks for one the round's sanitised SNAPSHOT of the tree — never the
-/// checkout — and maps its citations back through the snapshot (D6 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>, S2's first
+/// checkout — and maps its citations back through the snapshot (D6 of the "vibe and kimi runtimes" plan, S2's first
 /// bullet). Every other runtime keeps the directory it always had, byte for byte.
 /// </summary>
 /// <remarks>

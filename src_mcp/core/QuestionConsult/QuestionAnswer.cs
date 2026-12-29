@@ -6,7 +6,7 @@ namespace CoaiMcp.Core.QuestionConsult;
 
 /// <summary>
 /// What a consultant's raw answer came to: the advice, and — for a route bound to
-/// <see cref="QuestionAnswerSchema"/> — the source it asked for (PLAN_question_consultant.md, A9).
+/// <see cref="QuestionAnswerSchema"/> — the source it asked for (A9).
 /// </summary>
 /// <param name="Answer">The advice: the envelope's <c>answer</c>, or the raw text when the vendor answered prose.</param>
 /// <param name="Requests">Requests the parser accepted — validated as a feature reviewer's are, by the same rule.</param>

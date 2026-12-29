@@ -5,7 +5,7 @@ import * as vscode from 'vscode';
 import { activated as startedOldCode } from './hostHelpers';
 
 /**
- * A NAMED data directory that is missing is always red, and nothing creates it (research/PLAN_paths_per_side.md E5.7, D3)
+ * A NAMED data directory that is missing is always red, and nothing creates it (the "paths per side" plan E5.7, D3)
  * — the two halves a real editor can answer, each in the launch that can reach it (`scripts/run-host.mjs` runs two).
  *
  * <p><b>The first-start guarantee</b>, in the ordinary launch: the launcher names an existing data directory, the

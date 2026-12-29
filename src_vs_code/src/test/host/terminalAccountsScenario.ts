@@ -219,7 +219,7 @@ async function watchedAndQuiet(sessions: Doors['sessions']): Promise<number> {
 }
 
 /**
- * F1-H1 of `todo/PLAN_accounts_tab_follow_ups_after_r12.md`: the tab of this window follows a withdrawal written by ANOTHER window, with the real watch of
+ * F1-H1 of the "accounts tab follow ups after r12" plan: the tab of this window follows a withdrawal written by ANOTHER window, with the real watch of
  * the editor. The permission is given, a round ran, the tab is open and the watch is on (it is off in test mode until a scenario asks). Then another window
  * (a second keeper over the same folder, whose change signal goes to nobody here) withdraws: within 3 s the model of the tab says `none` and the timer
  * would no longer be armed. The watch is turned off before the profile is put back. Red without the watch: nothing in this window tells it of the write.

@@ -13,8 +13,8 @@ namespace CoaiMcp.Tests;
 /// </summary>
 /// <remarks>
 /// <para>Five models reviewed commit <c>2b7d3ab</c> under the operator's settings on 2026-09-02 and
-/// between them named eight real defects nobody knew about
-/// (<c>research/RESULTS_findings_that_are_worth_something.md</c>). Three of them are on this side of
+/// between them named eight real defects nobody knew about.
+/// Three of them are on this side of
 /// the wire; a fourth arrived from CI the next morning, which is the same class of thing found by a
 /// different reviewer.</para>
 /// <para>Each test here was watched fail against the unfixed code, and the failure message is

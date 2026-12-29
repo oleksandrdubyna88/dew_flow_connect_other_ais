@@ -7,7 +7,7 @@ import { healthKey } from '../consultantHealthKey';
 
 /**
  * The further consultants the health watcher, a Check press and the page decide against (E2.S4 of
- * todo/PLAN_cons_asks_several_consultants.md): the stored map, read through the list reader of E2.S1, as a flat list with each one's key.
+ * the "cons asks several consultants" plan): the stored map, read through the list reader of E2.S1, as a flat list with each one's key.
  */
 
 test('a caller on its shipped pair, or with one consultant, has no further consultant — the health of today is unchanged', () => {

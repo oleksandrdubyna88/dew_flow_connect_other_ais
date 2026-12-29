@@ -15,7 +15,7 @@ import { stylesheet } from './cssRules';
 import { panelState } from './panelPageHarness';
 
 /**
- * What the code review beside the gate found the first cut of `research/PLAN_every_page_reads_alike.md` still
+ * What the code review beside the gate found the first cut of the "every page reads alike" plan still
  * missing: parsers nobody asked about the tone, pages that pinned the size on a variant with no script,
  * boxes that did not grow, and hosts that sent a press through their own write queue.
  */
@@ -64,7 +64,7 @@ const code = (file: string): string => blanked(fs.readFileSync(path.join(SRC, fi
 test('a host whose page posts into a queue of its own takes a text press out of it first', () => {
   // Structural, because these hosts import vscode. Otherwise a press flushed a half-typed edit, and a
   // failed tone write surfaced as the page's own "your text was not saved".
-  // The roles' and the commands' editors are places of the Settings page since their tabs went (PLAN_one_model_catalog.md
+  // The roles' and the commands' editors are places of the Settings page since their tabs went (the "one model catalog" plan
   // E5.1 step 4); its presses are taken out of the dispatcher first — the test below.
   for (const [file, queue] of [['phrasesPanel.ts', 'writes.queue(']] as const) {
     const source = code(file);

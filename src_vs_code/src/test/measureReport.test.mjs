@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { owned } from '../../scripts/owned.mjs';
 import { report } from '../../scripts/coldstart-report.mjs';
 import { writeResult } from '../../scripts/coldstart-output.mjs';
-import { summarize } from '../../scripts/coldstart-lib.mjs';
+import { summarize, TABLE_HEADER } from '../../scripts/coldstart-lib.mjs';
 
 /**
  * `coldstart-report.mjs` (the verdict of samples a driver other than `run-host.mjs` wrote — the Remote-WSL script's) and `coldstart-output.mjs` (the JSON
@@ -111,6 +111,16 @@ test('R5 writeResult takes the commit from an asynchronous source', async (t) =>
   fs.writeFileSync(results, '| h |\n');
   await writeResult(summarize([sample(1), sample(2), sample(3)]), { json: undefined, row: true, label: 'x' }, { resultsFile: results, now: () => new Date('2026-11-22T00:00:00Z'), commit: () => Promise.resolve('feedbeef') });
   assert.match(fs.readFileSync(results, 'utf8'), /\| 2026-11-22 \| feedbeef \| x \|/);
+});
+
+test('R5b the first row of a results file that does not exist creates it, under the header the rows are written for', async (t) => {
+  const results = path.join(owned.ownedDir(t, 'mr-new'), 'deeper', 'RESULTS.md');
+  await writeResult(summarize([sample(1), sample(2), sample(3)]), { json: undefined, row: true, label: 'x' }, { resultsFile: results, now: () => new Date('2026-11-22T00:00:00Z'), commit: () => Promise.resolve('feedbeef') });
+  const lines = fs.readFileSync(results, 'utf8').trimEnd().split('\n');
+  assert.equal(lines.length, 3);
+  assert.equal(lines[0], TABLE_HEADER);
+  assert.match(lines[1], /^\|(---\|){9}$/);
+  assert.match(lines[2], /\| 2026-11-22 \| feedbeef \| x \|/);
 });
 
 test('R6 the Remote-WSL script never touches the person\'s extensions: no uninstall, an isolated remote folder, and the three guards are in it', () => {

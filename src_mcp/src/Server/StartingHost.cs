@@ -20,7 +20,7 @@ public sealed class ServerStartFailed(Exception cause) : Exception($"the server'
 
 /// <summary>
 /// The stdio server's first service, built in the background while the transport already answers <c>initialize</c>
-/// (<c>todo/PLAN_an_idle_server_is_idle_and_starts_at_once.md</c>, D2).
+/// (D2).
 /// </summary>
 /// <remarks>
 /// <para><b>Why.</b> A client gives a server about thirty seconds to answer <c>initialize</c>. This server used to read

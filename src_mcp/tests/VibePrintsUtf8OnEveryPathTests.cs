@@ -12,7 +12,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Vibe prints in UTF-8 on every path (research/RESULTS_vibe_confinement.md §26, the first live plan round through
+/// Vibe prints in UTF-8 on every path (the "vibe confinement" measurement §26, the first live plan round through
 /// coai-mcp 0.53.0): under D17's built environment CPython 3.14 on Windows writes the console code page to a pipe, so a
 /// review whose text held a <c>→</c> exited 2 — <c>'charmap' codec can't encode character '\u2192'</c> — after it was paid
 /// for. Measured: <c>PYTHONUTF8=1</c> in the same environment, exit 0 and the answer <c>a → b</c>. The ONE builder

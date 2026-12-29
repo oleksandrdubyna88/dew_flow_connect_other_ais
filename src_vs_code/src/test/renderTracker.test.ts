@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { RenderTracker } from '../renderTracker';
 
 /**
- * The panel's renders, numbered (research/PLAN_model_search_and_busy_marks.md §3.14, as shipped).
+ * The panel's renders, numbered (as shipped).
  *
  * <p>A write's busy mark settles once a render that STARTED after the write was queued has finished — that render read
  * the written value. The renders themselves run side by side: the first version ran them one at a time, and the E3

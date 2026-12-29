@@ -14,7 +14,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// A hosted API as a QUESTION consultant (PLAN_question_consultant.md, S1 acceptance 4): it composes
+/// A hosted API as a QUESTION consultant (S1 acceptance 4): it composes
 /// <c>ApiRuntime</c> the way <c>LocalConsultant</c> composes <c>LocalRuntime</c>, answers one shot on a
 /// <c>none</c> grant only, is given the context after the secret check plus the outline of what exists
 /// at HEAD, and serves a symbol request from the committed HEAD — never from the working tree (A9).
@@ -117,7 +117,7 @@ public sealed class ApiConsultantTests : IAsyncLifetime
             QuestionResolution.For(identity).Should().NotBeNull(runtime);
         }
 
-        // The stuck consultant's list was held narrower than this one until PLAN_one_model_catalog.md E2.3, which gave it
+        // The stuck consultant's list was held narrower than this one until the "one model catalog" plan E2.3, which gave it
         // the api runtime: the two now name the same runtimes, read from shared/feature-availability.json.
         ConsultantResolution.Consulting.Should().Equal("codex", "claude", "antigravity", "local", "api", "vibe", "kimi");
         ConsultantResolution.For(OpenRouterGrok).Should().BeOfType<ApiConsultant>("an api row consults since E2.3");

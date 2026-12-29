@@ -10,7 +10,7 @@ import { pageTree, selectorsOf } from './pageTree';
 import { runPageHtml } from './pageScriptHarness';
 
 /**
- * Every Models card shows the catalog price of ITS OWN row (research/PLAN_models_card_prices_every_row.md).
+ * Every Models card shows the catalog price of ITS OWN row.
  *
  * <p>Found during catalog E5.3, 2026-10-09: the map the cards read was built from the reviewers only and keyed by model,
  * so a consultant-only row on a model no reviewer uses showed a dash where the published list prices it, and an `api`

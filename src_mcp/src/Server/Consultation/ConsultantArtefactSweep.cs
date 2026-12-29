@@ -15,7 +15,7 @@ namespace CoaiMcp.Server;
 /// definition. But age is not ownership: <see cref="Runners.Consultation.ConsultantArtefacts.Ours"/> is
 /// what keeps a note somebody left in this directory out of it. (codex, code round.)</para>
 /// <para>Extracted out of <see cref="ConsultationStore"/> the day the question consultant's store
-/// needed the same sweep over its own directory (PLAN_question_consultant.md, S2) rather than copied
+/// needed the same sweep over its own directory (S2) rather than copied
 /// into it: the rule lives with the adapters that NAME these files, and two sweeps over one naming
 /// rule would drift the day one of them was taught a new extension.</para>
 /// </remarks>

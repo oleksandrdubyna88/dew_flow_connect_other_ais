@@ -209,7 +209,7 @@ test('a language that is not a string renders that pair plainly rather than cras
  *
  * <p>What this covers is that a block survives other blocks being rendered after it. What it does
  * NOT cover is the eviction order once the byte ceiling is actually reached, which would take four
- * megabytes of markup to reach and is recorded in `research/module_tests.md` rather than asserted.</p>
+ * megabytes of markup to reach and is recorded in the tests module notes rather than asserted.</p>
  */
 test('a block stays cached while other blocks are rendered around it', () => {
   const salt = Math.random();

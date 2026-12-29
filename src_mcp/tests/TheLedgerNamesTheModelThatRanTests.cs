@@ -12,7 +12,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The ledger names the model that RAN, not the one the row said (decision 75 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>): the first live round with a Kimi row
+/// The ledger names the model that RAN, not the one the row said: the first live round with a Kimi row
 /// wrote an empty <c>model</c> on every line while the reviewer states carried <c>kimi-code/k3-256k</c> — the row's model was empty, the adapter resolved its default
 /// into the invocation, and the engine handed the ledger the ROW's. Vibe resolves a default the same way and had the same gap; every other adapter puts the row's own
 /// model into the invocation, so the two were never different for them.

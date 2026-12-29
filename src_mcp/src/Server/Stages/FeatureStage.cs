@@ -240,8 +240,7 @@ internal sealed class FeatureStage(
         var source = settings.FeatureSourceFollowUps > 0
             ? new SourceTurns.On(new SourceResolver(new GitHistory(launcher), outliner, repoPath, sha), settings.FeatureSourceFollowUps)
             : SourceTurns.None;
-        // As every review stage does before it builds: an Off codex row on 0.110–0.130 is sent no tier
-        // (research/PLAN_codex_tier_floor.md).
+        // As every review stage does before it builds: an Off codex row on 0.110–0.130 is sent no tier.
         var tiers = await roster.CodexTiersAsync(launcher, workingDir, ct);
         var work = roster.BuildWork(
             settings.Rounds.RolesForRound(Stage.FeatureReview, round), workingDir, context, round,

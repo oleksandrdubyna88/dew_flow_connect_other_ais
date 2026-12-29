@@ -16,7 +16,7 @@ import { pageTree, type PageNode } from './pageTree';
 import { ownedTemp } from './ownedTemp';
 
 /**
- * E2.S3 of todo/PLAN_cons_asks_several_consultants.md, as a person meets it: the Consultant tab as it SHIPS (the page bundled and
+ * E2.S3 of the "cons asks several consultants" plan, as a person meets it: the Consultant tab as it SHIPS (the page bundled and
  * minified, rendered, its own script run), a press on a control, the host's half acting on what the page posted, and the page drawn
  * again from what was then stored. Nothing here reads the page's source: every assertion is about what the RUN page draws or posts.
  *

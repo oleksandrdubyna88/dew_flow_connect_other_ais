@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 /**
- * No workflow and no package script starts a test file with a bare `node --test` (E5 S4, `todo/PLAN_test_leftovers_E5_S4_brief.md` § 4.5, F1-F3; the plan's
+ * No workflow and no package script starts a test file with a bare `node --test` (E5 S4, the "test leftovers E5 S4 brief" plan § 4.5, F1-F3; the plan's
  * `sonarcloudRunsThroughTheRunner` is F1's first case). A bare start has no run folder: a test file refuses it (the guard of its first import), so a step that
  * kept one would fail, and the one before the guard would leave its files in the machine's temp. Every start goes through `scripts/run-tests.mjs` or
  * `scripts/run-lib-tests.mjs`, which make the folder, move TEMP, TMP and TMPDIR and fail closed.

@@ -10,7 +10,7 @@ namespace CoaiMcp.Tests;
 /// written there once; a second launch path keeps a copy of some of them and drifts from the rest.
 /// </summary>
 /// <remarks>
-/// The code gate of epic 4 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c> (2026-10-12, codex, Conventions and
+/// The code gate of epic 4 of the "vibe and kimi runtimes" plan (2026-10-12, codex, Conventions and
 /// Architecture): <c>AcpTransport.Start</c> built its own <c>ProcessStartInfo</c> — the encodings and the resolver copied,
 /// the environment rule left out — because it needs a long-lived duplex pipe the one-shot <c>RunAsync</c> does not give.
 /// </remarks>

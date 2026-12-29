@@ -22,7 +22,7 @@ public abstract record GaugeAnswer
 
 /// <summary>
 /// The three lines a gauge read sends to <c>codex app-server</c>, and the reading of what comes back — numbers out, the
-/// envelope dropped, never a message kept (research/RESULTS_vendor_quota_gauges.md §1 procedure A, §2.2, §2.6).
+/// envelope dropped, never a message kept (the "vendor quota gauges" measurement §1 procedure A, §2.2, §2.6).
 /// </summary>
 /// <remarks>
 /// <para>The request lines are the measured ones: <c>initialize</c> with a client name, the <c>initialized</c>

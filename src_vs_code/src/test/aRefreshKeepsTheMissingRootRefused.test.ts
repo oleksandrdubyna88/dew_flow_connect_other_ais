@@ -14,7 +14,7 @@ import { PathWatch } from '../pathWatch';
 import { ownedTemp } from './ownedTemp';
 
 /**
- * A settings change must not switch the storage guard off (research/PLAN_paths_per_side.md E5.0/E5.7, the risk consultation
+ * A settings change must not switch the storage guard off (the "paths per side" plan E5.0/E5.7, the risk consultation
  * of story 5.7, item D).
  *
  * <p><b>What the consultation suspected and this measured.</b> Every change to a `coai` setting calls `PathWatch.forget`:

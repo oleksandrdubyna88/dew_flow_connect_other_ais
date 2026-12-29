@@ -12,7 +12,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// S3.6 and S3.7 of PLAN_feature_review.md on the server's side: a vault key is a vendor the panel can
+/// S3.6 and S3.7 of the "feature review" plan on the server's side: a vault key is a vendor the panel can
 /// offer by NAME, a row may read a key filed under another name, and an <c>api</c> turn is priced from
 /// the rates its row carried — at the cached rate for cached tokens, at the tier past the threshold, and
 /// "no price set" rather than $0 when the row has none.

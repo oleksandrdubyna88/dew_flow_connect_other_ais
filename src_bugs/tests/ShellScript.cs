@@ -173,8 +173,7 @@ internal static class ShellScript
     /// <remarks>
     /// CI runs this suite on `ubuntu-latest`, where `sh` is always there — so on CI a missing shell
     /// is a broken job and says so. A Windows checkout without git's `sh` on PATH skips instead,
-    /// because the alternative is a suite nobody can run locally. The shape is
-    /// `StageRulesTests.RequireTheMount`'s, and for its reason: a skip that also applies to CI is a
+    /// because the alternative is a suite nobody can run locally. A skip that also applies to CI is a
     /// test that can quietly stop testing.
     /// </remarks>
     private static Process StartOrExplain(ProcessStartInfo start, string name)

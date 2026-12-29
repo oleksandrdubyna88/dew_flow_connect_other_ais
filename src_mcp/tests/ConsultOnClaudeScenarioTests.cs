@@ -12,8 +12,8 @@ namespace CoaiMcp.Tests;
 /// turn's argv follows the answer — and a claude that refuses the flag anyway is told to update.
 /// </summary>
 /// <remarks>
-/// <para>E3.2 of PLAN_the_consultant_works_on_every_vendor.md. Measured 2026-10-02
-/// (research/RESULTS_claude_consultant_confinement.md): claude 2.1.258 is confined by <c>--restricted</c> 9 of 9, and
+/// <para>E3.2 of the "consultant works on every vendor" plan. Measured 2026-10-02:
+/// claude 2.1.258 is confined by <c>--restricted</c> 9 of 9, and
 /// claude 2.1.197 refuses any launch that carries it (<c>error: unknown option '--restricted'</c>, exit 1). A server
 /// that always sent it would lose every consultation on the older CLI; one that never sent it would leave the newer
 /// one unconfined.</para>

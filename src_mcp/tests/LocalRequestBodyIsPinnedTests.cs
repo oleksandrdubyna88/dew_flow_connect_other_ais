@@ -8,7 +8,7 @@ namespace CoaiMcp.Tests;
 /// The local completion body, byte for byte — pinned BEFORE it was refactored onto the dialect table.
 /// </summary>
 /// <remarks>
-/// <para>Story S1.2 of <c>PLAN_feature_review.md</c> moves <c>LocalAsk.RequestBody</c> onto
+/// <para>Story S1.2 of the "feature review" plan moves <c>LocalAsk.RequestBody</c> onto
 /// <c>ChatRequest.Body(dialect, …)</c>, which reads <c>shared/api-dialects.json</c>. Every decision in the
 /// local body was MEASURED against a real engine — the sampling in the request, the frequency penalty,
 /// the schema demanded rather than requested, the bounded free text — and a refactor that changed one

@@ -25,13 +25,13 @@ namespace CoaiMcp.Runners.Consultation;
 /// story answered with a deny-list, and a deny-list is a list of what somebody thought of: it named
 /// <c>Bash</c> and never <c>PowerShell</c>, so on Windows the consultant read a canary outside the
 /// repository 6 of 6 and was offered the user's whole tool set — <c>Artifact</c>, <c>CronCreate</c>,
-/// <c>SendMessage</c> … (2026-10-01, <c>RESULTS_question_consultant_capabilities.md</c> on branch
+/// <c>SendMessage</c> … (2026-10-01, the "question consultant capabilities" measurement on branch
 /// <c>feat/question-consultant</c>).</para>
 /// <para><b>Where it may read: <c>--restricted</c>, when the installed CLI has it.</b> <c>--tools</c>
 /// limits WHICH tools exist, not WHERE they read — on 2026-10-01 the allowlist alone still read outside
 /// the working directory on Windows 2.1.258. <c>--restricted</c> confines the file tools to the working
 /// directories and <c>--add-dir</c>: 9 of 9 cells confined, fresh and resumed, sign-in intact, on Windows
-/// 2.1.258 (2026-10-02, research/RESULTS_claude_consultant_confinement.md, harness
+/// 2.1.258 (2026-10-02, the "claude consultant confinement" measurement, harness
 /// scripts/probe-claude-consultant-confinement.mjs). claude 2.1.197 refuses the flag outright, so
 /// <see cref="PrepareAsync"/> asks the installed CLI before every turn and <c>Build</c> drops the flag for
 /// a CLI that lacks it — and that row of <c>shared/consultant-limitations.json</c> then says the consultant
@@ -182,7 +182,7 @@ public sealed class ClaudeConsultant(IReviewerRuntime inner, string vendor = "cl
     /// <summary>
     /// A question row: the base, the plan's flags — <c>--tools</c> / <c>--restricted</c> / <c>--add-dir</c>,
     /// never <c>--disallowedTools</c> (F3, F5) — and nothing of this adapter's own; one shot, in the
-    /// plan's directory (PLAN_question_consultant.md, D4).
+    /// plan's directory (D4).
     /// </summary>
     private ReviewerInvocation Planned(ConsultantLaunch launch, Confinement.Planned plan)
     {
@@ -301,8 +301,8 @@ public sealed class ClaudeConsultant(IReviewerRuntime inner, string vendor = "cl
     }
 
     /// <summary>
-    /// The model, then the row's effort and its fast mode, in the reviewer's own spellings (C2; research/PLAN_fast_mode.md) — AND the record of
-    /// what was sent, in the words the reviewer's own record uses (<c>ClaudeRuntime.Build</c>; E3.S1 of todo/PLAN_the_round_counter_tail_E3.md,
+    /// The model, then the row's effort and its fast mode, in the reviewer's own spellings (C2) — AND the record of
+    /// what was sent, in the words the reviewer's own record uses (<c>ClaudeRuntime.Build</c>; E3.S1 of the "round counter tail E3" plan,
     /// which found that <c>Sent</c> was never set here).
     /// </summary>
     /// <remarks>
@@ -386,7 +386,7 @@ public sealed class ClaudeConsultant(IReviewerRuntime inner, string vendor = "cl
 
     /// <summary>The tools the CLI refused this launch — the <c>tool_name</c> of each <c>permission_denials</c> entry of its envelope.</summary>
     /// <remarks>
-    /// <para>Epic 4 of PLAN_the_consultant_works_on_every_vendor.md: the consultant check reports its canary as
+    /// <para>Epic 4 of the "consultant works on every vendor" plan: the consultant check reports its canary as
     /// <c>denied-by-cli</c> only on the CLI's own record of a refusal (cadence consultation 435b1b25 — a model that
     /// declines on its own proves compliance, not confinement), and the antigravity adapter already read its stream's
     /// <c>denied_actions</c>. Read from the envelope's top-level field and nowhere else: the answer is the model

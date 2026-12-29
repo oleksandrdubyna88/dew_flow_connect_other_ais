@@ -10,7 +10,7 @@ import { ReviewPair } from '../reviewPair';
 
 /**
  * What the panel holds and writes for a person's words, and the one number the page shares with the
- * server (story 4.2 of `PLAN_a_comment_crosses_the_machine_boundary.md`).
+ * server.
  *
  * <p>These are the PURE halves; the page's behaviour — typing, pausing, leaving, a read-only box —
  * is proven by running the page in `bugzReviewPage.test.ts`.</p>

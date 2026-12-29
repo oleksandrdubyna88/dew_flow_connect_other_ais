@@ -11,7 +11,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Every paid launch is written, and written whole — story 3.3 of <c>research/PLAN_every_round_is_counted.md</c>, the
+/// Every paid launch is written, and written whole — story 3.3 of the "every round is counted" plan, the
 /// local half: one ledger line per launch of a reviewer turn, each saying what it was and sharing its turn's id, and a
 /// vendor's reason kept whole in the ledger and the log.
 /// </summary>
@@ -20,7 +20,7 @@ namespace CoaiMcp.Tests;
 /// rate-limit ladder were folded into the line of their turn (<c>ReviewerExecutor.AfterTheRepair</c>,
 /// <c>first.Usage.Add(second.Usage)</c>; <c>BoundedScheduler.LadderAsync</c>), so how many retries, repairs and
 /// follow-ups a week took could only be inferred from sums — the paid-path census in
-/// <c>research/RESULTS_vendor_quota_gauges.md</c> §5.1 lists every fold. And a vendor's refusal reached the ledger and
+/// the "vendor quota gauges" measurement §5.1 lists every fold. And a vendor's refusal reached the ledger and
 /// the log through the summary's 160-character cut: agy's weekly line arrived as <c>…Resets in 110h12m4…</c>.</para>
 /// <para><b>What must hold.</b> One line per launch; the lines of one turn share a non-empty turn id and name their
 /// attempt; their tokens add up to EXACTLY what the folded line said, so no total anywhere moves; a split that would
@@ -37,7 +37,7 @@ public sealed class EveryPaidLaunchIsWrittenTests : IDisposable
     /// <summary>A clean review that reports its usage beside it.</summary>
     private const string CleanWithUsage = """{"findings": [], "input_tokens": 200, "output_tokens": 7}""";
 
-    /// <summary>agy 1.3.3's refusal on stderr, verbatim but for the error id (RESULTS_vendor_quota_gauges.md §3.1).</summary>
+    /// <summary>agy 1.3.3's refusal on stderr, verbatim but for the error id.</summary>
     private const string AgyQuotaLine =
         "error: Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 88h49m9s.";
 
@@ -109,7 +109,7 @@ public sealed class EveryPaidLaunchIsWrittenTests : IDisposable
         lines.Should().HaveCount(2, "the denied launch and its follow-up in the same conversation were two paid launches");
         lines.Select(l => l.Attempt).Should().Equal(LaunchAttempts.First, LaunchAttempts.FollowUp);
         OneTurn(lines);
-        lines.Select(l => l.TokensIn).Should().Equal([100, 40], "each line carries what ITS launch reported (the cumulative difference is PLAN_the_reviewer_follow_up_is_billed_once's)");
+        lines.Select(l => l.TokensIn).Should().Equal([100, 40], "each line carries what ITS launch reported (never the cumulative difference)");
         Summed(lines).Should().Be(Folded(outcome));
     }
 

@@ -7,8 +7,8 @@ import { test } from 'node:test';
 import { ownedTemp } from './ownedTemp';
 
 /**
- * Markdown alone never opens a release — the operator's rule, 2026-09-26
- * (research/PLAN_the_release_guards_contradict.md). Run as the workflow runs it, over the same facts.
+ * Markdown alone never opens a release — the operator's rule, 2026-09-26.
+ * Run as the workflow runs it, over the same facts.
  */
 
 const repoRoot = path.resolve(__dirname, '..', '..', '..');

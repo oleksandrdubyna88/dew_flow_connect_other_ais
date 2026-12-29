@@ -6,7 +6,7 @@ import { HELP_ARTICLES, HELP_LANGUAGES, bodyFor } from '../helpContent';
 
 /**
  * The help calls the sidebar's sections what they are called now, in every language
- * (`research/PLAN_every_page_reads_alike.md`, S4): **Active rounds** became **Active gates** and **Active
+ * (S4): **Active rounds** became **Active gates** and **Active
  * consultations** on 2026-09-29. A test that only forbade the old name would pass on a translation that
  * simply deleted the sentences, so each language must also NAME both new sections — in English, as every
  * UI name is in every translation here. **Consultation cadence** was a third section until v2 (E4, story s6-dead-v1-out): it is gone, and so is every

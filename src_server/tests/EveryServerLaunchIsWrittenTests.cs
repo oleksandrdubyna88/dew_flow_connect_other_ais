@@ -9,12 +9,12 @@ using Xunit;
 namespace CoaiServer.Tests;
 
 /// <summary>
-/// Every paid launch is written — story 3.3 of <c>research/PLAN_every_round_is_counted.md</c>, the Team server's half: an
+/// Every paid launch is written — story 3.3 of the "every round is counted" plan, the Team server's half: an
 /// attempt a rate-limited account handed back to the queue writes its own line, a follow-up in the same conversation
 /// writes its own, and every line of one job carries the job's id as its turn and says which attempt it was.
 /// </summary>
 /// <remarks>
-/// <para><b>What was wrong</b> (the paid-path census, <c>research/RESULTS_vendor_quota_gauges.md</c> §5.1, row 10): a
+/// <para><b>What was wrong</b> (the paid-path census, row 10): a
 /// follow-up folded into the first launch's line (<c>ReviewLauncher.Continued</c>), and a requeued attempt after one
 /// slot's <c>RateLimited</c> wrote NOTHING — <c>JobRunner.RateLimited</c> returned null and <c>Record</c> returned
 /// before the ledger. Moot while every vendor has one slot; live the moment a second is added.</para>

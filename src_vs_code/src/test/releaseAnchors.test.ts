@@ -8,7 +8,7 @@ import { ownedTemp } from './ownedTemp';
 
 /**
  * Every release line's tag sits on a commit release-please can count from
- * (research/PLAN_the_release_guards_contradict.md, 2026-09-26).
+ * (2026-09-26).
  *
  * <p>release-please looks for a line's release commit inside the commits that touch the line's
  * package. `mcp-v0.38.0` had been moved to a commit touching only `.github/`, so it was not there, and

@@ -6,7 +6,7 @@ import { SETTLE, foundQuiet, putBackUntilHeld } from '../storeSettle';
 /**
  * What a real-editor scenario uses to put the profile back and to find it quiet (`storeSettle.ts`): pure, over a fake clock that only a pause moves.
  * The fact behind it is the editor's, not ours: it keeps one `globalState` value for each extension and replaces the window's copy with the news of an
- * older write, so a write made a moment later can be taken away (`research/PLAN_auto_never_asks_a_person_E2_S2_spec.md`, V1 to V3).
+ * older write, so a write made a moment later can be taken away (V1 to V3).
  */
 
 const LIMITS = { stepMs: 100, quietMs: 500, maxMs: 5_000 };

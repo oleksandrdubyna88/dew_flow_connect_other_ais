@@ -6,7 +6,7 @@ namespace CoaiMcp.Server;
 
 /// <summary>
 /// The paths of the folders a one-shot place copies, and the link rule that guards them (D5 of
-/// <c>research/PLAN_vibe_reads_a_folder_of_repositories.md</c>): a copy made through a link would be a copy of whatever the link points at.
+/// the "vibe reads a folder of repositories" plan): a copy made through a link would be a copy of whatever the link points at.
 /// </summary>
 internal static class GrantedPaths
 {
@@ -20,7 +20,7 @@ internal static class GrantedPaths
         $"{link} is a link, and the granted folder {granted} is reached through it — grant the folder it points at instead";
 
     public static string NotAWorkTree(string source) =>
-        $"the folder {source} is not inside a Git work tree — this runtime reads a copy coai makes through Git (D6 of todo/PLAN_vibe_and_kimi_runtimes.md)";
+        $"the folder {source} is not inside a Git work tree — this runtime reads a copy coai makes through Git (D6)";
 
     /// <summary>
     /// The first link on the way from <paramref name="source"/> to its granted root — or, for a work-tree root granted directly

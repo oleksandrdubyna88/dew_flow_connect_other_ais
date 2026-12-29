@@ -7,9 +7,9 @@ using CoaiMcp.Runners.Reviewers;
 namespace CoaiMcp.Runners.Vibe;
 
 /// <summary>
-/// The models coai launches Vibe on (D10 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>): a curated list, checked BEFORE the
+/// The models coai launches Vibe on: a curated list, checked BEFORE the
 /// launch, because Vibe does not refuse an alias it does not know — it exits 0 and answers on its routed default
-/// (research/RESULTS_vibe_confinement.md §11, 3 of 3).
+/// (3 of 3).
 /// </summary>
 public static class VibeModels
 {
@@ -48,7 +48,7 @@ public static class VibeLaunch
     public const string ModelVariable = "VIBE_ACTIVE_MODEL";
 
     /// <summary>
-    /// Python's UTF-8 mode, on (research/RESULTS_vibe_confinement.md §26, 2026-10-13). Under the built environment CPython
+    /// Python's UTF-8 mode, on (2026-10-13). Under the built environment CPython
     /// 3.14 on Windows writes the console code page (cp1252) to a pipe, and <c>--output json</c> echoes the whole
     /// conversation — so any character outside cp1252 in the prompt, the plan, the diff or the answer (<c>→</c>, <c>≤</c>,
     /// CJK, an emoji) killed the run with exit 2 AFTER the paid review. Measured: <c>PYTHONUTF8=1</c>, exit 0 and the answer
@@ -70,7 +70,7 @@ public static class VibeLaunch
     public static readonly TimeSpan VersionTimeout = TimeSpan.FromSeconds(60);
 
     /// <summary>
-    /// D18, lifted for WSL2 by DL1 of <c>research/PLAN_kimi_and_vibe_on_linux.md</c>: Vibe only where it was measured — a Windows host starting a
+    /// D18, lifted for WSL2 by DL1 of the "kimi and vibe on linux" plan: Vibe only where it was measured — a Windows host starting a
     /// Windows <c>vibe</c>, or a WSL2 host. Every number is Windows' or WSL2's. <b>WSL1 is not WSL2</b> (a syscall translation layer),
     /// and a native Linux host is not measured at all (a desktop keyring Vibe may use instead of <c>.env</c>, other filesystems, other
     /// packaging) — each is refused with its own sentence. A WSL bridge named as the executable of a WINDOWS host is the Linux side by
@@ -343,7 +343,7 @@ public static class VibeLaunch
     private static string Unmeasured(VibeHomeManifest manifest, string version) =>
         VersionWarnings.Unmeasured(
             "Vibe", version, manifest.Known,
-            $"its confinement (research/RESULTS_vibe_confinement.md) and its home's plugin hashes belong to {manifest.Known}; this version's plugin files are admitted by name only",
+            $"its confinement and its home's plugin hashes belong to {manifest.Known}; this version's plugin files are admitted by name only",
             "re-run `node scripts/vibe-home-manifest.mjs --write` and `node scripts/probe-vibe-confinement.mjs` with this Vibe to measure it");
 
     /// <summary>
@@ -383,10 +383,10 @@ public static class VibeLimits
 {
     /// <summary>
     /// The most assistant turns — one model request each — a Vibe CONSULTANT launch (a question row, a conversation turn, a
-    /// consultant check) may take: <c>--max-turns 20</c> (D6 of <c>research/PLAN_vibe_live_round_fixes.md</c>).
+    /// consultant check) may take: <c>--max-turns 20</c>.
     /// </summary>
     /// <remarks>
-    /// Measured in research/RESULTS_vibe_confinement.md §28: a question row that cannot list its folder guesses file names, one
+    /// Measured in the "vibe confinement" measurement §28: a question row that cannot list its folder guesses file names, one
     /// request each, and one run spent 2 233 164 input tokens in 299 s. <c>--max-turns</c> counts exactly that request (§28.3),
     /// ended every capped run 3 of 3 with exit 3, an export and <c>outcome: turn_limit</c>; arm B (the answer in one named
     /// file) took 2 requests and arm C at 10 cut every looping run at 79–84 k tokens. 20 leaves room for ~15 named files and a

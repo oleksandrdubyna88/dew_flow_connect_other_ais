@@ -13,7 +13,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// A Kimi consultation through the whole <c>consult</c> flow (E5.4 of <c>todo/PLAN_vibe_and_kimi_runtimes_E5.md</c>, S5.4.7–S5.4.10 and
+/// A Kimi consultation through the whole <c>consult</c> flow (E5.4 of the "vibe and kimi runtimes E5" plan, S5.4.7–S5.4.10 and
 /// S5.4.14–S5.4.20): the real service, the real snapshot (git runs for real), the real launch control over a fake person's sign-in
 /// (<see cref="KimiFixture"/>, a real junction on Windows, a symbolic link elsewhere through <see cref="WindowsStandIn"/>) and a real gate file —
 /// only the shim is played (<see cref="PlayedKimi"/>), so no turn is paid for and the real <c>kimi</c> is never started.

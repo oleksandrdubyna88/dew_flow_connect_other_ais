@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import * as mount from '../../../.agents/conventions/tools/lib/owned.mjs';
+import * as mount from '../../scripts/leftovers/owned.mjs';
 import * as ownedModule from '../../scripts/owned.mjs';
 import { readSweepSwitch } from '../../scripts/startOfRun.mjs';
 import * as runner from '../../scripts/run-tests.mjs';
@@ -13,7 +13,7 @@ import * as runner from '../../scripts/run-tests.mjs';
 const { startOfRunSweep, loadOwned } = runner;
 
 /**
- * The extension runner's start-of-run sweep (E5 S2-B, `todo/PLAN_test_leftovers_E5_S2_spec.md` B.4 N-S1..N-S9, L5): the MOUNTED reference with this
+ * The extension runner's start-of-run sweep (E5 S2-B, the "test leftovers E5 S2 spec" plan B.4 N-S1..N-S9, L5): the MOUNTED reference with this
  * repository's token bound LAST, behind the ONE switch `shared/leftovers-sweep.json`, over the REAL temp root, before the runner makes anything.
  *
  * The private roots here are owned folders of the wrap (`ownedDir`, claimed first), inside the run folder (this file is outside `src_mcp/tests/Leftovers`).
@@ -145,14 +145,14 @@ test('N-S4 the mount missing is one line and exit 2 before anything is made', as
   const exits = [];
 
   await loadOwned({
-    importOwned: async () => { throw new Error('Cannot find module \'/x/.agents/conventions/tools/lib/owned.mjs\'\n    at somewhere'); },
+    importOwned: async () => { throw new Error('Cannot find module \'/x/scripts/leftovers/owned.mjs\'\n    at somewhere'); },
     error: (line) => errors.push(line),
     exit: (code) => exits.push(code),
   });
 
   assert.deepEqual(exits, [2]);
   assert.equal(errors.length, 1, 'ONE line');
-  assert.match(errors[0], /^run-tests: the shared conventions are not mounted \(Cannot find module .*\) — run: git submodule update --init \.agents\/conventions$/);
+  assert.match(errors[0], /^run-tests: the temp-folder helper could not be loaded \(Cannot find module .*\) — nothing ran$/);
   assert.ok(!errors[0].includes('\n'), 'only the first line of the error');
   const text = fs.readFileSync(path.join(here, '..', '..', 'scripts', 'run-tests.mjs'), 'utf8');
   // E5 S4: the file arguments are validated first (a typo makes nothing, not even the sweep — R5); the mount is the first thing after that.
@@ -332,7 +332,7 @@ test('L5 the Windows sweep step needs no npm package: the sweep test\'s import g
     ...['runFolder', 'owned', 'runTests'].map((name) => path.join(here, `${name}.test.mjs`)),
     path.join(repoRoot, 'scripts', 'runFolder.test.mjs'),
     path.join(repoRoot, 'scripts', 'run-lib-tests.mjs'),
-    ...['leftovers-sweep.mjs', 'owned.mjs', 'owned-token.mjs', 'git.mjs'].map((name) => path.join(repoRoot, '.agents', 'conventions', 'tools', 'lib', name)),
+    ...['leftovers-sweep.mjs', 'owned.mjs', 'owned-token.mjs', 'git.mjs'].map((name) => path.join(here, '..', '..', 'scripts', 'leftovers', name)),
   ];
   const seen = new Set();
   const queue = [...entry];

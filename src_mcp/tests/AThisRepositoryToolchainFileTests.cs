@@ -178,13 +178,9 @@ public sealed class AThisRepositoryToolchainFileTests
         var main = Path.Combine(folder, "m");
         Directory.CreateDirectory(folder);
         await GitInAsync(launcher, folder, "clone", "--no-hardlinks", "--quiet", RepoPaths.Root(), main);
-        await GitInAsync(launcher, main, "submodule", "update", "--init", "--depth", "1", ".agents/conventions");
         var baseSha = (await launcher.RunAsync(new ProcessRequest("git", ["rev-parse", "HEAD"], main))).StdOut.Trim();
         var started = await new CoderWorktree(launcher, Path.Combine(folder, "c")).StartAsync(main, "m1", baseSha);
         var tree = started.Should().BeOfType<CoderWorktreeOutcome.Started>(started.ToString()).Subject;
-        await GitInAsync(launcher, tree.Path, "submodule", "update", "--init", "--depth", "1", ".agents/conventions");
-        var npm = await launcher.RunAsync(new ProcessRequest("npm", ["ci", "--ignore-scripts", "--prefix", ".agents/conventions"], tree.Path) { Timeout = TimeSpan.FromMinutes(5) });
-        npm.ExitCode.Should().Be(0, npm.StdErr);
         var opened = CoderTree.Open(tree.Path, main).Should().BeOfType<CoderTreeOpening.Opened>().Subject.Tree;
         var checks = new ChecksAtBase(new GitHistory(launcher), new CheckRunner(launcher, new CheckBoundary(launcher, BoundaryHost.Current())));
         var lines = new List<string> { $"recorded selected run of .coai/toolchain.yaml, base {baseSha}, worktree {tree.Path}" };
@@ -231,10 +227,6 @@ public sealed class AThisRepositoryToolchainFileTests
         Assert.SkipWhen(logs.Length == 0, $"set {RecordVariable} to a folder to record the run of the toolchain on a clean checkout (it builds and runs the whole suite)");
         var launcher = new ProcessLauncher();
         await using var clone = await TempGitRepo.CloneAsync(launcher, RepoPaths.Root(), "coai-clean-checkout-");
-        // What CI does before it builds (ci.yml): the rules mount, and the node packages the tests that read it need. A checkout is "clean" the way a fresh clone of this repository is, not less.
-        await clone.GitAsync("submodule", "update", "--init", "--depth", "1", ".agents/conventions");
-        var npm = await launcher.RunAsync(new ProcessRequest("npm", ["ci", "--ignore-scripts", "--prefix", ".agents/conventions"], clone.Path) { Timeout = TimeSpan.FromMinutes(5) });
-        npm.ExitCode.Should().Be(0, npm.StdErr);
         var head = await clone.HeadAsync();
         var checks = new ChecksAtBase(new GitHistory(launcher), new CheckRunner(launcher));
         var clock = Stopwatch.StartNew();

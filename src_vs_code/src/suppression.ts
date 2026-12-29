@@ -27,7 +27,7 @@ import { NotificationRecord } from './notifications';
  * claimed a reader could see exactly how far it went. 1000 records is 400 KB — the whole cost of not
  * lying.</p>
  *
- * <p>Plan: `todo/PLAN_every_message_is_written_down.md`, section E.</p>
+ * <p>Plan: the "every message is written down" plan, section E.</p>
  */
 
 /** When the meta-alert fires: a fault that has repeated this many times is news in itself. */

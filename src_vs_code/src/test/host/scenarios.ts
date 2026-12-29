@@ -35,7 +35,7 @@ import { TYPING_LAUNCH, typingInTheRealSettingsPage } from './typingScenario';
 /**
  * The scenarios that run INSIDE a real extension host, against the extension as it ships.
  *
- * <p><b>The gap this begins to close.</b> `research/module_tests.md` mentions an extension host
+ * <p><b>The gap this begins to close.</b> the tests module notes mentions an extension host
  * fourteen times, and twelve of those are table rows ending <i>"NOT covered … which is the row
  * below"</i>. That row says there is no harness here, calls it the largest single gap in the
  * repository, and names `@vscode/test-electron` as what would close it. This is that.</p>
@@ -239,7 +239,7 @@ function workspaceRoot(): string {
 
 const SCENARIOS: readonly Scenario[] = [
   {
-    // research/PLAN_paths_per_side.md E5.7, the first-start guarantee: an existing named data directory raises no
+    // the "paths per side" plan E5.7, the first-start guarantee: an existing named data directory raises no
     // missing-path notice. FIRST, before any scenario below names a path that is not there — the revision scenario's
     // `D:\old\claude.exe` is rightly said as missing, and a ledger read after it would blame the first start for that.
     // What it does and does not drive is in `missingDataRootScenario.ts`.
@@ -259,7 +259,7 @@ const SCENARIOS: readonly Scenario[] = [
       // WHAT THE MANIFEST PROMISES, against what the host actually has. A command declared and never
       // registered is a menu item that does nothing, and no test outside a host can see the
       // difference: the manifest parses, the source contains a `registerCommand`, and the two can
-      // still be about different names. `module_tests.md` has carried "the command through a real
+      // still be about different names. the tests module notes has carried "the command through a real
       // extension host — NOT covered" on row after row for exactly this.
       const manifest = JSON.parse(
         fs.readFileSync(path.join(extension.extensionPath, 'package.json'), 'utf8'),
@@ -292,7 +292,7 @@ const SCENARIOS: readonly Scenario[] = [
       // shell/ids.ts, read from the extension under test, never a copy here.
       const sessionsModuleCommands = ids(extension.extensionPath).SESSIONS_COMMANDS;
       assert.ok(sessionsModuleCommands.includes('coai.createSession'), `SESSIONS_COMMANDS was not read from ${extension.extensionPath}/shell/ids.ts`);
-      // The three page commands (coai.openPage, coai.openPromptsPage, coai.showPlans) are redirects to the Settings page since research/PLAN_settings_tabs.md: the old activation owns Settings, so it hands
+      // The three page commands (coai.openPage, coai.openPromptsPage, coai.showPlans) are redirects to the Settings page since the "settings tabs" plan: the old activation owns Settings, so it hands
       // the shell a handler for them like for every other command, and only the sessions commands are left out.
       const declared = manifest.contributes.commands.map((one) => one.command).filter((one) => !sessionsModuleCommands.includes(one)).sort((a, b) => a.localeCompare(b));
       for (const command of ['coai.openPage', 'coai.openPromptsPage', 'coai.showPlans']) {
@@ -304,7 +304,7 @@ const SCENARIOS: readonly Scenario[] = [
     },
   },
   {
-    // The gear, pressed for real (research/PLAN_settings_page.md, S3). Twice without waiting, because "one tab
+    // The gear, pressed for real (S3). Twice without waiting, because "one tab
     // per window" is a claim about the SECOND press; then closed and pressed again, because a host that
     // kept a disposed panel would reveal nothing. What is on the tab is the page tests' business — a host
     // cannot read a webview's DOM — so this asserts only what the host owns: how many tabs, and which.
@@ -332,7 +332,7 @@ const SCENARIOS: readonly Scenario[] = [
     },
   },
   {
-    // The two pages that became Settings tabs (research/PLAN_settings_tabs.md, S-A..S-D), pressed for real. A host cannot read a webview's DOM, so what is asserted is what a host owns: which tabs exist, which
+    // The two pages that became Settings tabs (S-A..S-D), pressed for real. A host cannot read a webview's DOM, so what is asserted is what a host owns: which tabs exist, which
     // commands the manifest puts in the panel's title bar, and that the old commands still run. What a tab DRAWS and does is the page tests' (embeddedPageScript, promptsPage, plansPage).
     name: 'the old Prompts and Plans commands open the ONE Settings tab, never a coaiPage panel; the panel title bar has neither button; the three commands stay declared',
     run: async (): Promise<void> => {
@@ -363,7 +363,7 @@ const SCENARIOS: readonly Scenario[] = [
     },
   },
   {
-    // The Question consultant, in a real editor (todo/PLAN_question_consultant.md, S4 acceptance 6). A host
+    // The Question consultant, in a real editor (S4 acceptance 6). A host
     // cannot read a webview's DOM — what the tab DRAWS is the page tests' (qconsultSection, activeQuestions,
     // the bundled Questions tab) — so this drives what only a host can: the gear opening the Settings tab ON
     // the Question consultant section, a row written in this editor reaching the file the server reads, and
@@ -999,58 +999,58 @@ const SCENARIOS: readonly Scenario[] = [
     run: aBugzCollectIsRefusedInARealEditor,
   },
   {
-    // research/PLAN_default_phrases.md, its plan round's finding 1: the seven defaults read with nothing saved, an emptied
+    // the "default phrases" plan, its plan round's finding 1: the seven defaults read with nothing saved, an emptied
     // list read back EMPTY, and a person's own list left alone — through the real configuration layers.
     name: 'the default phrases appear with nothing saved, and an emptied or own list is left alone',
     run: theDefaultPhrasesInARealEditor,
   },
   {
-    // research/PLAN_catalog_migration_waits_for_its_settings.md, its plan round's findings 1 and 2: the registry signal the
+    // the "catalog migration waits for its settings" plan, its plan round's findings 1 and 2: the registry signal the
     // migration waits on, read from the real editor. What it does and does not drive is in `migrationKeysScenario.ts`.
     name: 'every key the catalog migration writes is known to the real settings registry, and an undeclared one is not',
     run: theMigrationKeysAreKnownInARealEditor,
   },
   {
-    // research/PLAN_auto_never_asks_a_person_E2_S2_spec.md T31 (D16): the one-time reset of When the rounds run out completes in the real
+    // the "auto never asks a person E2 S2 spec" plan T31 (D16): the one-time reset of When the rounds run out completes in the real
     // editor — the witness setting known to the registry, the record complete and told, the settings file holding the witness.
     // What it does and does not drive is in `onExhaustedMigrationScenario.ts`.
     name: 'the one-time reset of When the rounds run out completes, and a real settings file takes its witness',
     run: theOnExhaustedMigrationCompletesInARealEditor,
   },
   {
-    // research/PLAN_paths_per_side.md E2.4 (E0.2's release requirement): activation stamps this window's side into the shared
+    // the "paths per side" plan E2.4 (E0.2's release requirement): activation stamps this window's side into the shared
     // globalState, read back through what activation returns. What it does and does not drive is in `sideSeenScenario.ts`.
     name: 'activation leaves a coai.sideSeen record for this window\'s side, fresh, with its family and its name',
     run: activationStampsThisSideInARealEditor,
   },
   {
-    // research/PLAN_paths_per_side.md E4.5: two CLI-path fields switched on, Settings › Models open, the other side's value saved
+    // the "paths per side" plan E4.5: two CLI-path fields switched on, Settings › Models open, the other side's value saved
     // through the one vendor write — and this side's server still handed this side's. What it does and does not drive is in
     // `twoPathFieldsScenario.ts`.
     name: 'with two CLI-path fields, saving the other side\'s value leaves this side\'s server with this side\'s own',
     run: twoCliPathFieldsKeepThisSidesValueInARealEditor,
   },
   {
-    // E4.S3 of research/PLAN_data_folder_backup.md: the two backup settings reach the file the server reads, and the defaults write nothing.
+    // E4.S3 of the "data folder backup" plan: the two backup settings reach the file the server reads, and the defaults write nothing.
     // What it does and does not drive is in `backupSettingsScenario.ts`.
     name: 'the backup schedule and folder reach the server\'s settings file, and the defaults write nothing',
     run: theBackupSettingsReachTheServerInARealEditor,
   },
   {
-    // research/PLAN_typing_keeps_the_text.md point 4: what a person typed into a prompt is written before a paint reads the settings. What it
+    // the "typing keeps the text" plan point 4: what a person typed into a prompt is written before a paint reads the settings. What it
     // drives and why it cannot type into the webview is in `typedPromptScenario.ts`. It cannot run on a machine without libnss3; CI runs it.
     name: 'a prompt typed into the Chat tab is written to the real settings before a paint reads them',
     run: aTypedPromptIsWrittenBeforeAPaintReadsIt,
   },
   {
-    // R7 of research/PLAN_one_model_catalog.md (epic 5 prerequisite (a)), its code round's finding 0: the shipped migration
+    // R7 of the "one model catalog" plan (epic 5 prerequisite (a)), its code round's finding 0: the shipped migration
     // moving a preset and NOT moving an older build's edit of it, and each choice on the conflict landing in the real
     // settings. What it does and does not drive is in `revisionScenario.ts`. Last, because it rewrites the catalog's keys.
     name: 'an older build\'s edit after the move is raised once, and each choice on it lands in the real settings',
     run: aRevisionInARealEditor,
   },
   {
-    // research/PLAN_paths_per_side.md E5.3 in a real editor: the storm the first host run of E5 showed — sixteen ledger rows
+    // the "paths per side" plan E5.3 in a real editor: the storm the first host run of E5 showed — sixteen ledger rows
     // for one CLI path, one per settings change. What it drives is in `missingPathSaidOnceScenario.ts`.
     name: 'a path still missing is said once per window run, however many settings changes follow',
     run: aStillMissingPathIsSaidOnceAcrossSettingsChanges,
@@ -1132,7 +1132,7 @@ const SCENARIOS: readonly Scenario[] = [
 ];
 
 /**
- * The SECOND launch's one scenario (research/PLAN_paths_per_side.md E5.7): its `COAI_DATA_DIR` names a folder that is not
+ * The SECOND launch's one scenario (the "paths per side" plan E5.7): its `COAI_DATA_DIR` names a folder that is not
  * there, so none of the ordinary scenarios — which read and write that directory — can run in it, and this one cannot
  * run in theirs. The launcher sets `MISSING_ROOT_LAUNCH` for it.
  */
@@ -1144,7 +1144,7 @@ const MISSING_ROOT_SCENARIOS: readonly Scenario[] = [
 ];
 
 /**
- * The THIRD launch's one scenario (research/PLAN_typing_keeps_the_text.md): the editor is started with a remote-debugging port, which is how a key is pressed in a
+ * The THIRD launch's one scenario: the editor is started with a remote-debugging port, which is how a key is pressed in a
  * webview. It runs alone because it takes minutes and owns the Settings tab. The launcher sets `TYPING_LAUNCH` for it.
  */
 const TYPING_SCENARIOS: readonly Scenario[] = [

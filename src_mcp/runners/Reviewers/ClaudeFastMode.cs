@@ -3,7 +3,7 @@ using CoaiMcp.Core.Catalog;
 namespace CoaiMcp.Runners.Reviewers;
 
 /// <summary>
-/// A claude row's fast mode, as the CLI is told it (research/PLAN_fast_mode.md): <c>--settings &lt;file&gt;</c>, the file
+/// A claude row's fast mode, as the CLI is told it: <c>--settings &lt;file&gt;</c>, the file
 /// holding exactly ONE key, <c>fastMode</c>. The documented headless spelling (code.claude.com/docs/en/fast-mode.md:
 /// "<c>claude -p --settings '{"fastMode": true}'</c>", v2.1.205+), given as a PATH: an inline JSON argument carries double
 /// quotes, which an npm <c>.cmd</c> shim re-tokenises. <c>--settings</c> loads ADDITIONAL settings merged over the
@@ -13,7 +13,7 @@ namespace CoaiMcp.Runners.Reviewers;
 /// Only the models <c>shared/feature-availability.json</c> lists have a fast tier (the Opus family, alias and <c>[1m]</c>
 /// suffix included). Any other model, and an empty
 /// one (the CLI picks its own default, which may not have the tier), is sent nothing in EITHER state. Measured
-/// 2026-10-07 (research/RESULTS_fast_mode_measured_2026-10-07.md): Off reports <c>fast_mode_state: off</c>; On is held
+/// 2026-10-07: Off reports <c>fast_mode_state: off</c>; On is held
 /// off on an account whose own preference does not allow it, which the run reports, not this code.
 /// </remarks>
 public static class ClaudeFastMode
@@ -30,7 +30,7 @@ public static class ClaudeFastMode
 
     /// <summary>
     /// The tier the arguments <see cref="Args"/> built tell the CLI, in codex's words so one ledger column compares across
-    /// vendors (story 3.4 of research/PLAN_every_round_is_counted.md): <c>fast</c> for the On file, <c>default</c> — the standard
+    /// vendors: <c>fast</c> for the On file, <c>default</c> — the standard
     /// tier — for the Off one, empty when no file was sent.
     /// </summary>
     public static string TierOf(IReadOnlyList<string> args, FastMode fast) =>

@@ -9,7 +9,7 @@ import { redactPrivateKeyBlocks } from './privateKeyBlocks';
  * is a message that never happened, and on 2026-09-16 that cost ninety minutes — a settings-mirror
  * stand-down warned once, nobody saw it, and eleven code rounds ran against a role deleted
  * thirty-eight minutes earlier. Design record:
- * `todo/PLAN_every_message_is_written_down.md`.</p>
+ * the "every message is written down" plan.</p>
  *
  * <p>This module holds what a RECORD means: its shape, the one line it becomes, and the line read
  * back. It knows nothing about a disk — that is `notificationsFile.ts`, the same split

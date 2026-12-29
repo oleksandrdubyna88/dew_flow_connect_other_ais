@@ -16,12 +16,12 @@ public sealed class VersionWarningsTests
 {
     /// <summary>
     /// The sentence <c>VibeLaunch</c> produces for 3.0.0 (a major it never measured) against a manifest that knows 2.26.1 — pinned as a string. Since the manifest is per
-    /// platform (DL3 of <c>research/PLAN_kimi_and_vibe_on_linux.md</c>) it names each measured version with the platform it was measured on, so a
+    /// platform it names each measured version with the platform it was measured on, so a
     /// version measured on another platform only says where.
     /// </summary>
     private const string VibeBefore =
         "Vibe 3.0.0 is not a version coai has measured (it measured 2.26.1 (win32)); it is run anyway, but its confinement "
-        + "(research/RESULTS_vibe_confinement.md) and its home's plugin hashes belong to 2.26.1 (win32); this version's plugin files are "
+        + "and its home's plugin hashes belong to 2.26.1 (win32); this version's plugin files are "
         + "admitted by name only — re-run `node scripts/vibe-home-manifest.mjs --write` and `node scripts/probe-vibe-confinement.mjs` "
         + "with this Vibe to measure it";
 
@@ -33,7 +33,7 @@ public sealed class VersionWarningsTests
         VibeLaunch.VersionWarning(manifest, "3.0.0", "win32").Should().Be(VibeBefore);
         VersionWarnings.Unmeasured(
             "Vibe", "3.0.0", "2.26.1 (win32)",
-            "its confinement (research/RESULTS_vibe_confinement.md) and its home's plugin hashes belong to 2.26.1 (win32); this version's plugin files are admitted by name only",
+            "its confinement and its home's plugin hashes belong to 2.26.1 (win32); this version's plugin files are admitted by name only",
             "re-run `node scripts/vibe-home-manifest.mjs --write` and `node scripts/probe-vibe-confinement.mjs` with this Vibe to measure it")
             .Should().Be(VibeBefore, "the builder IS the sentence");
     }
@@ -99,7 +99,7 @@ public sealed class VersionWarningsTests
 
         KimiLaunch.VersionWarning("kimi 3.0.0").Should()
             .StartWith("Kimi 3.0.0 is not a version coai has measured (it measured 2.1.1); it is run anyway, but ")
-            .And.Contain("the write refusals, the owned home's inventory, the OS-home redirect (research/RESULTS_kimi_confinement.md)")
+            .And.Contain("the write refusals, the owned home's inventory, the OS-home redirect")
             .And.Contain("is 2.1.1's")
             .And.EndWith("re-run `node scripts/probe-kimi-confinement.mjs` (the confinement probe, a paid run) and `node scripts/probe-kimi-tree-hold.mjs` (the sign-in hold) on it");
     }

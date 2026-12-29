@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// S2 of <c>research/PLAN_a_reviewer_is_not_sent_more_than_it_can_read.md</c> (D3, D4, D5), at the roster: a reviewer whose first
+/// S2 of the "a reviewer is not sent more than it can read" plan (D3, D4, D5), at the roster: a reviewer whose first
 /// prompt is larger than its row's <c>maxPromptKib</c> is not built, a dealt lens goes only to a row whose cap fits it, and the
 /// roster says which row was left out, with the size, the cap and the cure.
 /// </summary>

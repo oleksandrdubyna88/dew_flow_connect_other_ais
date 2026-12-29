@@ -9,7 +9,7 @@ namespace CoaiMcp.Tests;
 /// </summary>
 /// <remarks>
 /// Moved here from <c>src_server/tests/SlotTests.cs</c> with the type itself (story 5.3b of
-/// research/PLAN_every_round_is_counted.md): <see cref="CooldownParser"/> lives in the shared runners library now, and its
+/// the "every round is counted" plan): <see cref="CooldownParser"/> lives in the shared runners library now, and its
 /// tests live beside its other readers' — the ladder's and the ledger's. The Team server's own use of it (a slot parked
 /// until the stated instant) stays tested where the server is, in <c>AStatedResetParksTheSlotTests</c>.
 /// </remarks>
@@ -81,14 +81,14 @@ public sealed class CooldownParserTests
     public void AWeeklyLimitWithNoDateWaitsADay() =>
         CooldownParser.Fallback("you have reached your weekly limit", 0).Should().Be(CooldownParser.WeeklyWithoutDate);
 
-    // ── a stated DURATION (story 5.3a of research/PLAN_every_round_is_counted.md) ───────────────────────────────────────
+    // ── a stated DURATION ───────────────────────────────────────
     // agy states how long, not when. Until this was read, the server parked an exhausted Gemini slot on its doubling
     // 30-minute guess and asked again into the refusal for the whole ~110 h of a stated reset.
 
     [Fact]
     public void CooldownParser_ReadsResetsIn88h49m9s()
     {
-        // Captured verbatim 2026-10-10 (research/RESULTS_vendor_quota_gauges.md §3.1), the error id redacted there.
+        // Captured verbatim 2026-10-10, the error id redacted there.
         const string Said = """AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 88h49m9s.","status":"RESOURCE_EXHAUSTED","error_code":429,"code_kind":"http","retryable":true,"error_id":"<redacted>"}""";
 
         CooldownParser.Until(Said, Now).Should().Be(Now + new TimeSpan(88, 49, 9),
@@ -160,7 +160,7 @@ public sealed class CooldownParserTests
         CooldownParser.Until("weekly limit reached. Resets in 9999h", Now).Should().Be(Now + CooldownParser.WeeklyWithoutDate);
     }
 
-    // ── the STATED reset alone (story 5.3b of research/PLAN_every_round_is_counted.md) ──────────────────────────────────
+    // ── the STATED reset alone ──────────────────────────────────
     // What the local half reads: the instant a vendor named, and nothing when it named none — never the guess `Until`
     // parks a slot on, because a guess written into the ledger or shown on a card would be a claim the vendor never made.
 

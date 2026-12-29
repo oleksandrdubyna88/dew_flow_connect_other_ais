@@ -12,7 +12,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The one type that enters <c>&lt;homes root&gt;\coai-*</c> (D7 of <c>research/PLAN_vibe_live_round_fixes.md</c>, per the security
+/// The one type that enters <c>&lt;homes root&gt;\coai-*</c> (D7 of the "vibe live round fixes" plan, per the security
 /// review of 2026-10-15): the folder is made with a protected DACL of the person, SYSTEM and Administrators — or an existing one
 /// is verified BY HANDLE (its path, its owner, its DACL), re-ACLed when only its DACL is wrong, and refused when its owner is
 /// another — and the handle is held for the reservation's life.
@@ -437,7 +437,7 @@ public sealed class PrivateFolderWindowsTests : IDisposable
     }
 
     /// <summary>
-    /// E5.3 S5.3.17 (judgement R9 of <c>todo/PLAN_vibe_and_kimi_runtimes_E5.md</c>): a re-ACL of <c>coai-kimi</c> — its inheritable entries
+    /// E5.3 S5.3.17: a re-ACL of <c>coai-kimi</c> — its inheritable entries
     /// propagated by Windows — never crosses the <c>kh-x\home\credentials</c> junction into the person's sign-in: the target folder's and
     /// its file's descriptors are byte-equal before and after, no walk call names a path under <c>credentials</c>, and the junction itself is skipped.
     /// The code's claim at <c>PrivateFolderWindows.MadePrivateBelow</c> ("propagation does not follow one either"), pinned.

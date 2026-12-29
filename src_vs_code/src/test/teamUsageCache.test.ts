@@ -6,7 +6,7 @@ import { ServerResult, Usage } from '../teamServerApi';
 import { Prepared, TeamUsageCache, UsageScope, UsageTarget, UsageWant } from '../teamUsageCache';
 
 /**
- * The Team-server usage cache, run (todo/PLAN_team_usage_by_person.md, story 1.1).
+ * The Team-server usage cache, run.
  *
  * <p>Every test here drives the cache the way the panel does — `refresh` with the servers and what the surfaces want of
  * them — over a stubbed request whose answers land when the TEST says so. That is the only way to put two answers out

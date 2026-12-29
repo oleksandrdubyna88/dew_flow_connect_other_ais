@@ -5,8 +5,8 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Every mode of <c>coai-mcp</c> says what it does with a NAMED data folder that is missing
-/// (research/PLAN_names_and_a_missing_root.md): it is a writer the dispatch refuses (<c>Program.WriterModes</c>), a mode the
+/// Every mode of <c>coai-mcp</c> says what it does with a NAMED data folder that is missing:
+/// it is a writer the dispatch refuses (<c>Program.WriterModes</c>), a mode the
 /// reader test runs against a missing root, serve (<c>Program.ServeRefusal</c>), a mode whose code never reaches the data
 /// directory, named below with why, or a mode with a rule of its own for it (<c>--ask-hook</c>).
 /// </summary>
@@ -24,7 +24,7 @@ public sealed class EveryModeIsClassifiedForAMissingNamedRootTests
         [Program.Startup.AskLocal] = "a reviewer shim the server launches: reads --prompt-file, writes --out (Program.AskLocalAsync)",
         [Program.Startup.AskRemote] = "a reviewer shim the server launches: talks to a Team server, writes --out (AskRemote.cs)",
         [Program.Startup.AskApi] = "a reviewer shim the server launches: calls an endpoint, writes --out (AskApiMode.cs)",
-        // When the Kimi session ownership record of PLAN_vibe_and_kimi_runtimes.md §7 lands, this shim WRITES under the data
+        // When the Kimi session ownership record of the "vibe and kimi runtimes" plan §7 lands, this shim WRITES under the data
         // directory (kimi-sessions.jsonl) and moves to Program.WriterModes.
         [Program.Startup.AskAcp] = "the Kimi ACP shim: prompt on stdin, its child runs in --cwd, the report on stdout (AskAcpMode.cs)",
         [Program.Startup.KimiClearMarker] = "deletes ONE survivor marker under the Kimi lock root and nothing else; it never opens the data directory (KimiClearMarkerMode.cs)",

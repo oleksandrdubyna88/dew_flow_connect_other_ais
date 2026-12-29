@@ -407,7 +407,7 @@ public sealed class TheRefusalsAreWrittenDownTests : IDisposable
     {
         // A defect in story 2.3.3, found while reading for 2.4. That story put the reviewer and the
         // startup roads through `ServerNotice.Shortened` and wrote, in its doc comment and in
-        // module_server.md, that there were two producers and now one helper. There were THREE: this
+        // the server module notes, that there were two producers and now one helper. There were THREE: this
         // road kept its own plain cut, so an over-long refusal was truncated with no sign while an
         // over-long startup note said it was cut. Refusals are the records a person most needs to
         // read to the end, because the sentence is the only thing the helper knows.

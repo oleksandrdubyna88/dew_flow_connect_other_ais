@@ -36,7 +36,7 @@ export interface ProviderHealth {
   readonly warning?: string | undefined;
   /**
    * A Kimi row's STANDING survivor marker — the file coai-mcp keeps when a Kimi it started may still be running, which makes every
-   * Kimi turn on that sign-in Busy (DL9 of research/PLAN_kimi_and_vibe_on_linux.md). Absent for every other row, when no marker
+   * Kimi turn on that sign-in Busy. Absent for every other row, when no marker
    * stands, and from a server older than the field, so the card draws no button for them (E6).
    */
   readonly survivorMarker?: SurvivorMarker | undefined;
@@ -100,7 +100,7 @@ export interface ProviderNotes {
   readonly unrecognised: readonly string[];
   readonly vaultNote: string;
   /**
-   * The NAMES of the keys in the vault's config entry — never a value (PLAN_feature_review.md S3.6).
+   * The NAMES of the keys in the vault's config entry — never a value (the "feature review" plan S3.6).
    *
    * <p>What "Add a model" offers as `!name`. Only a string shaped like a name survives the parse:
    * the server sends names and nothing else, and a body that sent anything else — a map of names to
@@ -114,7 +114,7 @@ export interface ProviderNotes {
   readonly vault: VaultState;
   /**
    * The refused settings the server could name by KIND — which key, which stored value, and the same sentence
-   * `unrecognised` carries (research/PLAN_paths_per_side.md E5.2). Empty from a server that predates the field, which is
+   * `unrecognised` carries (the "paths per side" plan E5.2). Empty from a server that predates the field, which is
    * how the generic toast knows it is still the only surface for those sentences.
    */
   readonly settingProblems: readonly SettingProblem[];
@@ -159,7 +159,7 @@ export function parseProviderNotes(output: string): ProviderNotes {
 
 /**
  * The sentences the generic "the server could not understand a setting" toast still has to carry: every one of
- * `unrecognised` that no structured problem covers (research/PLAN_paths_per_side.md E5.3). A sentence a problem names is
+ * `unrecognised` that no structured problem covers (the "paths per side" plan E5.3). A sentence a problem names is
  * the missing-path notice's to say, with its place and its button — never two toasts for one folder. From a server
  * before the field the list is empty, so every sentence stays the toast's, as before.
  */

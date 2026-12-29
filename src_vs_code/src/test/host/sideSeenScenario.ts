@@ -7,7 +7,7 @@ import { STAMP_EVERY_MS, type SeenSide } from '../../sidesSeen';
 import { activated } from './hostHelpers';
 
 /**
- * Activation stamps this window's side, in a REAL editor (research/PLAN_paths_per_side.md E2.4 — the release requirement of
+ * Activation stamps this window's side, in a REAL editor (the "paths per side" plan E2.4 — the release requirement of
  * E0.2: the "both sides known" signal is proven by a `test:host` scenario).
  *
  * <p><b>What it drives for real.</b> The shipped extension, activated by the editor, writing into ITS OWN `globalState` —
@@ -18,7 +18,7 @@ import { activated } from './hostHelpers';
  * activation, so it is waited for, with a deadline.</p>
  *
  * <p><b>What it does NOT drive.</b> A second window on the other side — the cross-window half was measured by hand
- * (`research/RESULTS_side_registry_reaches_the_other_window.md`) and cannot run in CI; the 90-day window, the pruning
+ * and cannot run in CI; the 90-day window, the pruning
  * and Forget are `sidesSeen.test.ts` / `sidesSeenStore.test.ts`; what the page draws is `sidesSeenOnThisSide.test.ts`.
  * The editor's user-data directory outlives a run, so a stamp from an earlier run the same day satisfies this too — what
  * is proved is that a window of this profile has a fresh record for this side, which is the guarantee.</p>

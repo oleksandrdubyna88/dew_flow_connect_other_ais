@@ -3,7 +3,7 @@ import { usableDirs, watchedDirs } from './escalationDirs';
 
 /**
  * Which sides of this machine the Consultant tab shows, and what each one is called (E5.1 of
- * `research/PLAN_the_consultant_works_on_every_vendor.md`).
+ * the "consultant works on every vendor" plan).
  *
  * <p><b>Why there is more than one.</b> A Claude Code or Codex session inside WSL spawns its own Linux `coai-mcp`,
  * with its own data directory and its own vendor CLIs — so a consultant can work on one side and not the other, and a

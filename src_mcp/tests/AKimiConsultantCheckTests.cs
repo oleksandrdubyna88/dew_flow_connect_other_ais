@@ -13,7 +13,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// <c>coai-mcp --check-consultant</c> for a Kimi row (E5.5 of <c>todo/PLAN_vibe_and_kimi_runtimes_E5.md</c>, S5.5.1–S5.5.4): one turn made as a
+/// <c>coai-mcp --check-consultant</c> for a Kimi row (S5.5.1–S5.5.4): one turn made as a
 /// consultation makes it — in a COPY of the check's scratch repository, on a ONE-SHOT owned home (junction and all) under
 /// <c>&lt;root&gt;\coai-vh\&lt;8&gt;</c> — and that home disposed junction-first whatever ended the check: an answer, a failed turn, a
 /// cancellation; with no homes root (settings built by hand), the home lives at <c>&lt;scratch&gt;\own\kh-*</c> and the scratch's own removal

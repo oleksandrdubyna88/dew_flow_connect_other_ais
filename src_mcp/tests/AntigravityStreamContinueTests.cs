@@ -84,7 +84,7 @@ public sealed class AntigravityStreamContinueTests
     [Fact]
     public void ADeniedCommand_WhenCoaiMayLook_IsAlsoToldToAskCoai_AndTheMeasuredTextStaysWordForWord()
     {
-        // research/PLAN_agy_searches_through_coai.md §3: a model refused the shell is the one that needs a listing.
+        // the "agy searches through coai" plan §3: a model refused the shell is the one that needs a listing.
         var launched = Launched(Fixture("consult-denied.ndjson"), Fixture("consult-denied.stderr.txt"));
         var plain = new AntigravityConsultant(new AntigravityRuntime());
         var looking = plain.With(new CoaiMcp.Server.WorkspaceLookup([Repo]));
@@ -192,7 +192,7 @@ public sealed class AntigravityStreamContinueTests
     [Fact]
     public void TheCommandFollowUp_IsTheTextMeasuredSixTimesOfSix_WordForWord()
     {
-        // research/RESULTS_agy_consult_follow_up.md §2 — the measured text, retyped here ON PURPOSE: this
+        // the "agy consult follow up" measurement §2 — the measured text, retyped here ON PURPOSE: this
         // is the one string whose every word is evidence, and an edit to it is a new measurement.
         AntigravityFollowUps.NoCommands.Should().Be(
             "Shell commands are not available in this consultation: run_command was denied and will stay denied. "

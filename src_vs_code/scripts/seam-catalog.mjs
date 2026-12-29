@@ -1,5 +1,5 @@
 /**
- * The catalog leg of the settings seam (PLAN_one_model_catalog.md E1.4).
+ * The catalog leg of the settings seam (the "one model catalog" plan E1.4).
  *
  * <p>The migration moves consultant and question-consultant definitions into `coai.vendors` and promises that
  * coai-mcp is handed exactly what it was handed before. The unit suite proves the env block is the same string;

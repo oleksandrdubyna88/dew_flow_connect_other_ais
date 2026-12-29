@@ -9,7 +9,7 @@ namespace CoaiMcp.Tests;
 /// <summary>
 /// The agy hook takes the coai folder from where it runs — the parent of its own <c>.agents</c> working folder — and never from the
 /// payload's <c>cwd</c>, which agy sets to the first of its SORTED <c>workspacePaths</c>: a granted root whenever one sorts before the coai
-/// folder (research/PLAN_the_agy_hook_on_windows_folds_dot_dot_as_text_E1_S1_spec.md, W3).
+/// folder (W3).
 /// </summary>
 /// <remarks>The tests set <c>cwd</c> and the order of the entries themselves; none of them sorts.</remarks>
 public sealed class TheAgyHookKnowsItsOwnFolderTests : AgyHookFixture

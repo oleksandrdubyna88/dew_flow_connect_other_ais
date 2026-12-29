@@ -34,8 +34,8 @@ export type AdapterEvent =
    *
    * <p>`usage` is optional because a vendor may say nothing, and because it is only ever read for a
    * ledger line — a turn whose numbers are missing is still an answer. What each vendor reports and
-   * where was MEASURED rather than read out of a manual
-   * (`research/PLAN_an_answer_as_it_arrives.md`), and the three differ enough that the numbers are
+   * where was MEASURED rather than read out of a manual,
+   * and the three differ enough that the numbers are
    * not comparable: `claude` bills a real `total_cost_usd` and counts cache reads, `agy` reports
    * tokens and no money at all, and `codex` reports a CUMULATIVE total for the thread rather than
    * the cost of one turn. Normalising that is `chatUsage.turnTokens`'s job, not an adapter's — an
@@ -115,13 +115,13 @@ export interface ChatLaunch {
    */
   readonly access: ChatAccess;
   /**
-   * The row's effort, when the server would send this runtime one (PLAN_one_model_catalog.md E4.6c) — see
+   * The row's effort, when the server would send this runtime one (the "one model catalog" plan E4.6c) — see
    * `cliChatLaunch.chatLaunchFor`. Optional because only claude's adapter uses it; codex and agy are handed none, by
    * the server's own rule (`RosterBuilder.EffortFor`), and absent or empty sends no flag.
    */
   readonly effort?: string;
   /**
-   * The tier to force, when the row has one (research/PLAN_fast_mode.md): `off` — the default — or `on`; absent sends nothing
+   * The tier to force, when the row has one: `off` — the default — or `on`; absent sends nothing
    * ("As the CLI is set", or a runtime and model with no tier). codex reads it as `-c service_tier`.
    */
   readonly fast?: 'on' | 'off';

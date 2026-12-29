@@ -50,7 +50,7 @@ public sealed record ConsultantTurnResult(
 /// consultation does not have. A consultation called <c>LaunchAsync</c> once, so the 2026-10-02
 /// antigravity consultations whose <c>run_command</c> was auto-denied came back empty and the caller was
 /// told to sharpen a problem statement that was never the problem
-/// (PLAN_the_consultant_works_on_every_vendor.md, E1.3). This is the consultation's own one-or-two, built
+/// (E1.3). This is the consultation's own one-or-two, built
 /// from the same pieces — <see cref="ReviewerExecutor.LaunchAsync"/> for each launch,
 /// <see cref="RetryLadder.Remaining"/> and <see cref="RetryLadder.Lesser"/> for the budget — rather than a
 /// second copy of the reviewer's.</para>

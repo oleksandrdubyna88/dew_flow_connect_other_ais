@@ -9,7 +9,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The Kimi shim as it actually runs (S3.2, S3.14, S3.15 and carries (a)/(b) of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>): the REAL
+/// The Kimi shim as it actually runs (S3.2, S3.14, S3.15 and carries (a)/(b) of the "vibe and kimi runtimes E4" plan): the REAL
 /// <c>coai-mcp --ask-acp --profile kimi</c> in its own process, its agent the fake CLI, on an owned home in the test's own folder whose
 /// <c>credentials</c> is a junction to a fake person's.
 /// </summary>
@@ -135,7 +135,7 @@ public sealed class AKimiShimScenarioTests : IDisposable
             .Should().BeTrue("a normal turn ends with the agent gone and the shim exited, so both files are free");
     }
 
-    // ---------- S5.2.10 (E5.2 of todo/PLAN_vibe_and_kimi_runtimes_E5.md) ----------
+    // ---------- S5.2.10 ----------
 
     [Fact]
     public async Task TheTreeHold_IsTakenForALoadTurnToo()

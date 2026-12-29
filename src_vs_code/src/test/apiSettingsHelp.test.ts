@@ -7,7 +7,7 @@ import { HELP_ARTICLES, HELP_LANGUAGES, bodyFor } from '../helpContent';
 
 /**
  * An api card's per-model settings are in the help in all five languages (story S3.8 of
- * `todo/PLAN_feature_review.md`).
+ * the "feature review" plan).
  *
  * <p>`bodyFor` marks a translation that is MISSING and says nothing about one that is BEHIND, so each new
  * thing is asked of every language by a string all five must carry: the controls' English labels (every

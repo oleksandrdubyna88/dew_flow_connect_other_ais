@@ -2,7 +2,7 @@ namespace CoaiMcp.Store;
 
 /// <summary>
 /// One question as the database holds it — the record file's head, flattened and totalled over its
-/// rows (<c>todo/PLAN_question_consultant.md</c>, S2; schema step 17).
+/// rows (S2; schema step 17).
 /// </summary>
 /// <remarks>
 /// A type of its own rather than the server's <c>QuestionConsultRecord</c>, so this project keeps

@@ -11,13 +11,13 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// A spent Kimi plan quota is not a lost sign-in (story 1 of <c>todo/PLAN_a_spent_kimi_quota_is_not_a_lost_sign_in.md</c>): Kimi wraps its 429 quota answer
+/// A spent Kimi plan quota is not a lost sign-in: Kimi wraps its 429 quota answer
 /// in the same <c>Authentication required:</c> prefix as a 401, and the first matching row of the profile's table used to file it as <c>not_signed_in</c> —
 /// the person was told to run <c>kimi login</c> for a quota that no login clears. The table, the shim's exit, the one sentence and the reviewer's verdict.
 /// </summary>
 /// <remarks>
 /// The envelope is CONSTRUCTED: <c>AcpClient</c> wraps a JSON-RPC error as <c>the agent answered with an error ({code}): {message}</c>, and the one measured
-/// provider error carries the prefix <c>Authentication required: 401 …</c> (<c>research/RESULTS_kimi_confinement.md</c>). The quota line is the owner's own
+/// provider error carries the prefix <c>Authentication required: 401 …</c>. The quota line is the owner's own
 /// kimi 2.2.0 CLI, 2026-10-19; its ellipsis is the owner's — the rest of the line was not copied.
 /// </remarks>
 public sealed class KimiQuotaIsNotASignInTests

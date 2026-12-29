@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S3 of <c>todo/PLAN_cons_asks_several_consultants.md</c> (D4 to D7, D10): a caller with several consultants gets them all asked in ONE
+/// E1.S3 of the "cons asks several consultants" plan (D4 to D7, D10): a caller with several consultants gets them all asked in ONE
 /// <c>cons</c> call, in parallel, and the reply has a status and a row per consultant.
 /// </summary>
 /// <remarks>

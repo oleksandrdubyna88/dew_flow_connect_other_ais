@@ -1,7 +1,7 @@
 /**
  * The contract of `creds_open_terminal` with a tmux session (epoch 4 E2, story s2 task t2 and story s3).
  *
- * <p>Read from the plan of the creds repository (`dew_flow_creds_for_devs` · `todo/PLAN_open_terminal_attaches_a_session.md`, sections 5, 6 and 15) and from its tool
+ * <p>Read from the plan of the creds repository (`dew_flow_creds_for_devs` · the "open terminal attaches a session" plan, sections 5, 6 and 15) and from its tool
  * contract (`contract/mcp-tools-v1.json`), which the owner's decision of 2026-12-05 ("creds change first") asked for. It replaces the facts that the spike had to guess
  * (`attachTool`, `dropSignal`): a call with `session` opens a terminal whose process IS ssh (`tmux new-session -A -s <name>`, or
  * `tmux attach-session -t '=<name>'` with `attach-only`), so the tab closes when ssh ends and the editor reports ssh's exit code:

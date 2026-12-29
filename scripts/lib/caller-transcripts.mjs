@@ -1,5 +1,5 @@
-// What the caller's Claude Code transcripts look like, as COUNTS (E1.S2 of PLAN_a_round_records_who_wrote_the_code_and_how_much_E1.md;
-// predictions in research/RESULTS_caller_transcripts_on_both_sides.md). Pure functions over parsed lines and directory listings,
+// What the caller's Claude Code transcripts look like, as COUNTS (E1.S2 of the "a round records who wrote the code and how much E1" plan;
+// predictions in the "caller transcripts on both sides" measurement). Pure functions over parsed lines and directory listings,
 // plus the one read-only line reader. Node 20 APIs only: the same file runs inside WSL, where `node:sqlite` does not exist.
 //
 // THE RULE THIS FILE LIVES UNDER: nothing it returns can carry text. A value reaches the report only as a count, a boolean, a

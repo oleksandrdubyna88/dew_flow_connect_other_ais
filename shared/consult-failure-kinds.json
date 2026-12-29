@@ -8,7 +8,7 @@
     "",
     "Neither half owns this file. The server's test reads its own catalogue by REFLECTION over the",
     "ConsultFailure cases and ConsultFailureKinds and compares both with this list; the extension asserts",
-    "its labels against it from its own side (epic 5 of PLAN_the_consultant_works_on_every_vendor.md).",
+    "its labels against it from its own side.",
     "",
     "`givesTheCallBack` is the plan round's rule: every failure that was not the caller's doing hands its",
     "consult call back — bounded per window — except `cancelled` (the caller's own choice) and",

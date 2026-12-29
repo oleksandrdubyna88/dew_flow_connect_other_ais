@@ -12,7 +12,7 @@ import * as path from 'node:path';
  * <p>`chatGoto.test.ts` drives the decision over its whole matrix without a host. What it cannot see
  * is whether the command carries any of those answers out: a build where every arm revealed the
  * wrong thing, bound a cross-root record, or started a duplicate when the re-read refused would pass
- * every one of those tests. This repository has no extension-host harness — `research/module_tests.md`
+ * every one of those tests. This repository has no extension-host harness — the tests module notes
  * records that as its largest gap — so what can be pinned is which function each arm calls, and that
  * the dispatch is exhaustive. (codex, the plan round, asked for exactly this.)</p>
  */

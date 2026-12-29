@@ -9,7 +9,7 @@ namespace CoaiMcp.Runners.Acp;
 /// </summary>
 /// <remarks>
 /// <para>One module per vendor behind one interface (the owner's rule, D1 of
-/// <c>PLAN_vibe_and_kimi_runtimes.md</c>): the client (<see cref="AcpClient"/>) speaks the Agent Client
+/// the "vibe and kimi runtimes" plan): the client (<see cref="AcpClient"/>) speaks the Agent Client
 /// Protocol and knows no vendor; everything a vendor decides is a member here, so a second ACP agent is a
 /// second class and never an <c>if</c> on a name. Today the only profile is <see cref="KimiAcpProfile"/>
 /// (D15).</para>

@@ -9,9 +9,9 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// A Vibe consultation through the whole <c>consult</c> flow (S3 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>): every turn
+/// A Vibe consultation through the whole <c>consult</c> flow: every turn
 /// stands in the conversation's ONE snapshot of the live tree — never the checkout, the same path every turn, re-filled in
-/// place before each (D6; research/RESULTS_vibe_confinement.md §22 B/D/E) — on the conversation's own home under
+/// place before each (D6; the "vibe confinement" measurement §22 B/D/E) — on the conversation's own home under
 /// <c>coai-vibe/&lt;id&gt;</c> in the built environment (D17), resumed by its session id (D7), each turn billed its own usage
 /// (M-V5); and closing the conversation takes its folder.
 /// </summary>
@@ -44,7 +44,7 @@ public sealed class AVibeConsultationKeepsOneSnapshotTests : ConsultScenarioBase
     private JsonElement RecordFile() =>
         JsonDocument.Parse(File.ReadAllText(Directory.EnumerateFiles(Path.Combine(_data, "consultations"), "*.json").Single())).RootElement;
 
-    /// <summary>The consult flow, as a Windows host and as a WSL2 host (E2 of <c>research/PLAN_kimi_and_vibe_on_linux.md</c>): on WSL2 each turn's home holds the one admitted .env link, and the close takes it with the folder.</summary>
+    /// <summary>The consult flow, as a Windows host and as a WSL2 host: on WSL2 each turn's home holds the one admitted .env link, and the close takes it with the folder.</summary>
     [Theory]
     [InlineData(VibeFlowHost.Windows)]
     [InlineData(VibeFlowHost.Wsl2)]
@@ -93,7 +93,7 @@ public sealed class AVibeConsultationKeepsOneSnapshotTests : ConsultScenarioBase
     }
 
     /// <summary>
-    /// A Vibe row that names no model runs on Vibe's default, and the ledger line says so (decision 75 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>): the consult
+    /// A Vibe row that names no model runs on Vibe's default, and the ledger line says so: the consult
     /// turn's ledger row took the ROW's model, which is empty, while the adapter had resolved <see cref="VibeModels.Default"/> into the launch.
     /// </summary>
     [Fact]
@@ -230,7 +230,7 @@ public sealed class AVibeConsultationKeepsOneSnapshotTests : ConsultScenarioBase
         vibe.Turns.Last().Request.Arguments.Should().ContainInConsecutiveOrder("--resume", Session);
     }
 
-    /// <summary>D6 of PLAN_vibe_live_round_fixes.md: a home the launch control refuses is `launch-refused` with its whole cure, never a missing CLI.</summary>
+    /// <summary>D6 of the "vibe live round fixes" plan: a home the launch control refuses is `launch-refused` with its whole cure, never a missing CLI.</summary>
     [Fact]
     public async Task AHomeTheLaunchControlRefuses_IsLaunchRefused_AndTheAnswerQuotesTheWholeCure()
     {

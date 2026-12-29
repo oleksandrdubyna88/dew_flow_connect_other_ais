@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { snapBackAfter, typedControlOf, TypedWrites, type TypedPage } from '../typedWrite';
 
-/** What a refused write of typed words does (`research/PLAN_typing_keeps_the_text.md`, point 5): which writes are typed, and whose refusal is whose. */
+/** What a refused write of typed words does (point 5): which writes are typed, and whose refusal is whose.*/
 
 const page = (): TypedPage & { readonly seen: string[] } => {
   const seen: string[] = [];

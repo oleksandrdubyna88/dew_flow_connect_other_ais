@@ -12,7 +12,7 @@ namespace CoaiMcp.Tests;
 /// key in the child's environment and nowhere else, no engine to wait for.
 /// </summary>
 /// <remarks>
-/// Story S1.2 of <c>PLAN_feature_review.md</c>. The three things this adapter must get right are the
+/// Story S1.2 of the "feature review" plan. The three things this adapter must get right are the
 /// three things a wrong adapter gets silently wrong: a key on a command line is in every process
 /// listing; a shared resource would queue Grok behind a local GPU; and a dialect that is not passed
 /// spells the request the way a local engine wants it, which a hosted reasoning model refuses.
@@ -153,7 +153,7 @@ public sealed class ApiRuntimeTests
     {
         ReviewerRuntimeSelector.RuntimeNames.Should().Contain("api");
         // Contain, not BeEquivalentTo: a second copy of the set went red the day `vibe` joined it (S2 of
-        // todo/PLAN_vibe_and_kimi_runtimes.md) for a change that did not touch what this test is about.
+        // the "vibe and kimi runtimes" plan) for a change that did not touch what this test is about.
         ReviewerRuntimeSelector.MachineOnlyRuntimes.Should().Contain(["local", "api"]);
         ReviewerRuntimeSelector.MachineOnlyRuntimes.Should().BeSubsetOf(ReviewerRuntimeSelector.RuntimeNames);
     }

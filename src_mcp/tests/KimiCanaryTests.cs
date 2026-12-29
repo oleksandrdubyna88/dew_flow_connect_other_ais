@@ -16,7 +16,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The canary (E4.2 decision 12 and S2.45 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>): a token in the person's sign-in, and an
+/// The canary (E4.2 decision 12 and S2.45 of the "vibe and kimi runtimes E4" plan): a token in the person's sign-in, and an
 /// <c>api_key</c> in their config, never appear in anything coai WRITES — every sentence it composes (refusals, a stopped disposal, a lost
 /// target, the version warning), the lock file names, the rendered <c>config.toml</c>, the shim's report and its stderr — through every ending.
 /// </summary>

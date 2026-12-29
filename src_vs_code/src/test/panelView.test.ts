@@ -65,7 +65,7 @@ test('the MCP server section is titled for coai-mcp and describes nothing else',
   });
   const html = everyPageHtml(fixture, 'n0nce');
 
-  // A tab of the Settings page since 2026-09-28 (`research/PLAN_settings_page.md`), named as the section was — on the
+  // A tab of the Settings page since 2026-09-28, named as the section was — on the
   // new page, Setup's sub-tab (E5.1 step 3).
   assert.match(html, /data-tab="setup\/mcp"[^>]*>MCP server<\/button>/, 'the section says what it is about');
   assert.ok(!html.includes('>Server</button>') && !html.includes('<summary>Server</summary>'), 'and no longer says it vaguely');
@@ -327,7 +327,7 @@ test('a disabled vendor with an endpoint does not demand a key', () => {
     'n',
   );
   // It is not asked for a key NOW — but it is not "nothing to fill in" either: the operator ruled on 2026-10-02 that a
-  // switched-off endpoint row is named, because it cannot run without its key (PLAN_model_search_and_busy_marks.md, §3.16).
+  // switched-off endpoint row is named, because it cannot run without its key.
   assert.ok(!html.includes('so it needs an API key.'), 'a reviewer that does not run is not asked for a key now');
   assert.ok(html.includes('it needs an API key once it is switched on'), 'and is named as needing one when it runs');
   assert.ok(!html.includes('Nothing to fill in yet'));
@@ -638,7 +638,7 @@ test('the panel names the side it is about to keep settings for', () => {
 test('with the switch off the panel says the settings are shared, and does not tick the box', () => {
   const page = everyPageHtml(state({ side: '', perSide: false }), 'nonce');
 
-  // Reversed by research/PLAN_paths_per_side.md E2.4: a local window is one side among those the profile is used on, so it
+  // Reversed by the "paths per side" plan E2.4: a local window is one side among those the profile is used on, so it
   // names itself by its operating system (thisSideLabel) — "this machine" says nothing once a WSL side is listed beside it.
   assert.ok(page.includes(`This side is <b>${thisSideLabel(undefined, '', process.platform)}</b>`), 'a local window does not name its side');
   assert.doesNotMatch(page, /This side is <b>this machine<\/b>/, 'a local window still calls itself "this machine"');
@@ -888,7 +888,7 @@ test('an older server that would consult through the reviewer row anyway is call
 });
 
 test('S5.7.2 a consultant on a runtime the installed server cannot consult on is named in the Consultant section', () => {
-  // E5.7 of todo/PLAN_vibe_and_kimi_runtimes_E5.md, decision 2: the sentence is `consultantRuntimeSkewNote`'s, tested where it lives;
+  // E5.7 of the "vibe and kimi runtimes E5" plan, decision 2: the sentence is `consultantRuntimeSkewNote`'s, tested where it lives;
   // this is that it reaches the page, in the section it is about, only when it is due.
   const stored: Record<string, unknown> = { consultants: { claude: { vendor: 'my-kimi', runtime: 'kimi', model: '' } } };
   const onKimi = settingsFrom((section) => stored[section]);

@@ -116,7 +116,7 @@ async function contractTests() {
 }
 
 /**
- * Spending for the Team server tab's contract to read (todo/PLAN_team_usage_by_person.md, 3.4).
+ * Spending for the Team server tab's contract to read (3.4).
  *
  * <p>A fresh server's ledger is empty, so a company answer has no vendors, no models and thirty empty days, and every
  * assertion about them would pass vacuously. Three lines, in the shape the server's own ledger writer uses: two people,

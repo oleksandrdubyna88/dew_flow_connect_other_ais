@@ -16,7 +16,7 @@ namespace CoaiMcp.Runners.Reviewers;
 /// </param>
 /// <param name="KeyName">
 /// The name this vendor's key is filed under in the vault, when it is not <paramref name="Provider"/> —
-/// a second model on one key (PLAN_feature_review.md S3.6). Here because the auth answer is the one
+/// a second model on one key (the "feature review" plan S3.6). Here because the auth answer is the one
 /// that NAMES it: a row keyed to <c>qwen</c> whose key is missing must send a person to <c>qwen</c>,
 /// not to its own id. Empty falls back to the id, as every row written before it did.
 /// </param>
@@ -100,7 +100,7 @@ public static class RuntimeResolution
         : vendor.Runtime == "remote" ? "remote"
         // `api` too, and for the same reason a third time: an api row HAS a base URL — that is the
         // whole point of it — so the base-URL arm would send a Grok or a Qwen review through the
-        // Codex CLI against xAI's endpoint, under the row's own name. (PLAN_feature_review.md §4.10.)
+        // Codex CLI against xAI's endpoint, under the row's own name.
         : vendor.Runtime == "api" ? "api"
         // And a runtime this build does not run, before the base-URL arm for the same reason once more: an endpoint does
         // not make a row the Codex CLI's. Named as itself, it finds no adapter and is refused by that name.
@@ -139,7 +139,7 @@ public static class RuntimeResolution
         // same runtime, different name — silently ran the Codex CLI. The vendor's own id travels
         // with the runtime; see ReviewerRuntimeSelector.Named for what happened when it did not.
         // The id answers only when the row names no runtime: a row that NAMES one this build lacks is refused, never run
-        // as whatever its id happens to spell (research/PLAN_one_model_catalog.md, epic 2, story 1).
+        // as whatever its id happens to spell (epic 2, story 1).
         var name => ReviewerRuntimeSelector.Named(name, vendor.Provider)
                     ?? (vendor.Runtime.Length == 0 ? ReviewerRuntimeSelector.Default.Find(vendor.Provider) : null),
     };
@@ -223,7 +223,7 @@ public static class RuntimeResolution
 
     /// <summary>
     /// Whether a CONFIGURED ROW can run: how it authenticates, and then — for a codex row on somebody else's endpoint —
-    /// whether it names a model (research/PLAN_refuse_an_endpoint_row_without_a_model.md).
+    /// whether it names a model.
     /// </summary>
     /// <remarks>
     /// <para>Its own answer rather than a parameter on <see cref="AuthOf"/>: credentials and a launch's readiness are two

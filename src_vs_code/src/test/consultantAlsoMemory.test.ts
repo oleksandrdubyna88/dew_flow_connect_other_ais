@@ -5,7 +5,7 @@ import { lostAlso, memoryFrom, rememberedAfter, rememberedFrom, restoreAlso } fr
 import { consultantListFrom } from '../consultantList';
 
 /**
- * D14 of todo/PLAN_cons_asks_several_consultants.md: an older extension saves a pick by writing `{ vendor }` over the caller's whole
+ * D14 of the "cons asks several consultants" plan: an older extension saves a pick by writing `{ vendor }` over the caller's whole
  * entry, so the `also` is gone with nothing saying so. The extension remembers the last `also` it wrote for each caller; when it reads
  * a caller whose `also` is gone and whose FIRST consultant is the same, it says so and offers the models back. It restores nothing
  * on its own.

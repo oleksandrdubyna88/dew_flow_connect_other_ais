@@ -10,8 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { nodeTestArgs } from '../../scripts/run-tests.mjs';
 
 /**
- * Local test runs here take at most 8 workers and run at lowered CPU priority — the family rule
- * `common.local-cpu-budget` (.agents/conventions/common/local-cpu-budget.md).
+ * Local test runs here take at most 8 workers and run at lowered CPU priority (the local CPU budget).
  *
  * <p>Measured 2026-10-10 on the owner's 24-thread workstation: a plain `node --test` started 23
  * test-file processes and held the CPU at 100 % while several agent sessions and the editor lagged.
@@ -50,22 +49,11 @@ test('both runner scripts build their node --test command through nodeTestArgs a
   assert.match(read(path.join(scripts, 'run-contract.mjs')), /nodeTestArgs\(/);
 });
 
-test('the scripts runner caps its workers and starts lowered too (common.local-cpu-budget §1, §2) — S4 closed the only capped recipe, so it carries both itself', () => {
+test('the scripts runner caps its workers and starts lowered too — S4 closed the only capped recipe, so it carries both itself', () => {
   const source = read(path.join(root, 'scripts', 'run-lib-tests.mjs'));
   assert.equal((source.match(/\[\s*'--test'\s*,/g) ?? []).length, 0, 'run-lib-tests.mjs builds a node --test argument list of its own');
   assert.match(source, /nodeTestArgs\(/);
   assert.match(source, /import\(\s*'\.\.\/src_vs_code\/scripts\/lower-priority\.mjs'\s*\)|import\s+'\.\.\/src_vs_code\/scripts\/lower-priority\.mjs'/, 'run-lib-tests.mjs never loads the priority preload');
-});
-
-test('the preload is the family template, verbatim but for its MOUNT line', () => {
-  const template = read(path.join(root, '.agents/conventions/tools/templates/lower-priority-preload.mjs'));
-  const copy = read(path.join(scripts, 'lower-priority.mjs'));
-  const mountLine = /^const MOUNT = new URL\("([^"]+)", import\.meta\.url\);$/m;
-  assert.match(copy, mountLine);
-  assert.equal(copy.replace(mountLine, 'MOUNT'), template.replace(mountLine, 'MOUNT'),
-    'scripts/lower-priority.mjs drifted from .agents/conventions/tools/templates/lower-priority-preload.mjs');
-  const mount = new URL(copy.match(mountLine)[1], new URL('file:' + path.join(scripts, 'lower-priority.mjs').replace(/\\/g, '/')));
-  assert.equal(path.resolve(fileURLToPath(mount)), path.resolve(root, '.agents/conventions'));
 });
 
 test('the preload really lowers the runner and every process it starts', () => {

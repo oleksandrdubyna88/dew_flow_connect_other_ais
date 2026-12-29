@@ -1,5 +1,5 @@
 /**
- * The question consultant's roots across the seam — a root of the OTHER operating system (research/PLAN_qconsult_roots_of_the_other_os.md).
+ * The question consultant's roots across the seam — a root of the OTHER operating system.
  *
  * <p>VS Code shares its settings between a WSL window and a Windows window, so the roots list carries both sides' folders.
  * Which roots are the other side's is decided TWICE: the server skips them (`QuestionRoots.OtherSideHere`, after

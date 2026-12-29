@@ -22,13 +22,13 @@ namespace CoaiMcp.Tests;
 /// <para>The DENIED stream is real: <c>fixtures/antigravity/consult-denied.ndjson</c> (+ its stderr) is the
 /// 2026-10-02 consultation that came back empty, its paths redacted and its conversation id replaced by a
 /// synthetic one. <c>consult-advice.ndjson</c> is a real follow-up that answered, from the WSL side of the
-/// E1.1 measurement (research/RESULTS_agy_consult_follow_up.md) — a different conversation, RE-KEYED to the
+/// E1.1 measurement — a different conversation, RE-KEYED to the
 /// same synthetic id so the two read as one thread. The fake CLI tells the follow-up apart by
 /// <see cref="AntigravityFollowUps.StaysDenied"/> on its stdin — the phrase the shipped follow-up carries
 /// and the turn's own prompt must not (its own test,
 /// <c>AntigravityStreamContinueTests.TheToolbox_NamesOnlyTheObservedTool_AndNeverTheFollowUpMarker</c>).</para>
 /// <para>What these do NOT prove: the wording of a failed turn. Classifying a failure (<c>command-denied</c>
-/// and the rest) is epic 2 of PLAN_the_consultant_works_on_every_vendor.md; here a twice-denied turn still
+/// and the rest) is epic 2 of the "consultant works on every vendor" plan; here a twice-denied turn still
 /// ends in today's sentence, and only the NUMBER of launches is asserted about it.</para>
 /// </remarks>
 [Collection("fakecli-env")]
@@ -235,7 +235,7 @@ public sealed class ConsultAntigravityDenialScenarioTests : ConsultScenarioBase
     [Fact]
     public async Task TheAgyQuotaStream_IsQuota_WithItsCure_AndGivesTheCallBack()
     {
-        // The P0 stream of 2026-10-02 (research/RESULTS_agy_allow_rule.md): `AGY_ERROR … RESOURCE_EXHAUSTED
+        // The P0 stream of 2026-10-02: `AGY_ERROR … RESOURCE_EXHAUSTED
         // (code 429): Individual quota reached … Resets in 33m52s`, exit 3. The fixture is that line with
         // its elisions filled in — the words the classification reads are the recorded ones.
         using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
@@ -252,14 +252,14 @@ public sealed class ConsultAntigravityDenialScenarioTests : ConsultScenarioBase
     }
 
     /// <summary>
-    /// Epic 5's code round (gating finding) of research/PLAN_every_round_is_counted.md: a CONSULTATION refused with a stated
+    /// Epic 5's code round (gating finding) of the "every round is counted" plan: a CONSULTATION refused with a stated
     /// reset wrote its ledger row without <c>resetsUtc</c> — only the reviewer path read the reset — so the extension
     /// could not say when the vendor comes back after a consultation met the quota.
     /// </summary>
     [Fact]
     public async Task AConsultationRefusedWithAStatedReset_WritesTheResetOnItsLedgerRow()
     {
-        // agy 1.3.3's verbatim refusal (research/RESULTS_vendor_quota_gauges.md §3.1).
+        // agy 1.3.3's verbatim refusal.
         const string AgyQuotaLine =
             "error: Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 88h49m9s.";
         using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");

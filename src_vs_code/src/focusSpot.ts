@@ -32,7 +32,7 @@ export interface PanelFocus {
  * <p>And a list's search box holds the caret under its select's identity behind a literal `search|`
  * (`selectSearch.ts`); a prompt picker's identity is `prompt|role|round|`, the same four parts. The
  * search box's caret was forgotten here the same way a third time, and its page test went red with
- * "the caret is back in the box" before this prefix existed (research/PLAN_model_search_and_busy_marks.md).</p>
+ * "the caret is back in the box" before this prefix existed.</p>
  *
  * <p>The preset, role and command fields use the same four parts (`chatPresets|row|list|field`, `roles|role|prompt|field`,
  * `ctl|id||`): every list item is named by its stable id, never by its place in the list, so a removed or reordered row

@@ -16,7 +16,7 @@ const API = 'api' as const;
 import { VENDOR_PRESETS, vendorsFrom } from '../vendors';
 
 /**
- * The `api` runtime on the panel's side (PLAN_feature_review.md, story S1.2 part iv): a hosted
+ * The `api` runtime on the panel's side (story S1.2 part iv): a hosted
  * OpenAI-compatible endpoint reached directly with a key from the vault — a reviewer, never a chat
  * partner or a consultant in v1.
  *
@@ -51,13 +51,13 @@ test('the manifest lets a person write runtime: api in coai.vendors', () => {
 
 test('api is no chat partner, and is a consultant since the catalog', () => {
   assert.ok(!(CHAT_RUNTIMES as readonly string[]).includes('api'), 'the chat speaks to CLIs; an API has no conversation to resume');
-  // coai-mcp refused an api consultant by name in v1; PLAN_one_model_catalog.md D9 (E2.3) gave it one.
+  // coai-mcp refused an api consultant by name in v1; the "one model catalog" plan D9 (E2.3) gave it one.
   assert.ok((CONSULTING_RUNTIMES as readonly string[]).includes('api'));
 });
 
 test('the catalogue offers the generic api preset and the two MEASURED vendor presets, each with its dialect', () => {
   // S1.2 part (iii): a vendor preset arrives only with a dialect row measured on the wire
-  // (shared/api-dialects.json, RESULTS_feature_reviewer_models.md, 2026-09-26) — xAI and the Alibaba
+  // (shared/api-dialects.json, 2026-09-26) — xAI and the Alibaba
   // Model Studio compatible-mode endpoint landed that day; the generic entry stays for any other /v1.
   const api = VENDOR_PRESETS.filter((preset) => preset.runtime === API);
 
@@ -82,8 +82,8 @@ test('an api row’s model list is what the person typed until the endpoint is a
   assert.deepEqual(modelsFor(API, [{ id: 'gpt-5', label: 'GPT-5' }], 'grok-4').map((m) => m.id), ['grok-4'],
     'the Codex cache is not an API vendor’s list');
   assert.deepEqual(modelsFor(API, [{ id: 'gpt-5', label: 'GPT-5' }], ''), []);
-  // It used to say "run coai-mcp --probe-api in a terminal"; the card's ≡ asks the endpoint now
-  // (research/PLAN_custom_endpoint_model_list.md), and the caption still says how to learn the ids.
+  // It used to say "run coai-mcp --probe-api in a terminal"; the card's ≡ asks the endpoint now,
+  // and the caption still says how to learn the ids.
   assert.match(modelsProvenance(API, [{ id: 'gpt-5', label: 'GPT-5' }]), /press ≡/u,
     'the caption tells a person how to learn the ids the key can call');
 });

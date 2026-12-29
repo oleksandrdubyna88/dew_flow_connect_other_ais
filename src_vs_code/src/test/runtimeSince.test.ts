@@ -13,7 +13,7 @@ import {
 } from '../runtimeSince';
 
 /**
- * The consultant-runtime gate (E5.7 of todo/PLAN_vibe_and_kimi_runtimes_E5.md, decision 1): which `coai-mcp` first CONSULTS on a
+ * The consultant-runtime gate (decision 1): which `coai-mcp` first CONSULTS on a
  * runtime, beside the table of which one first KNOWS it. A server may review with a runtime for releases before it can hold a
  * consultation on it — Vibe reviewed from 0.53.0 and consulted from 0.54.0, Kimi reviews from 0.57.0 — so the two tables are two
  * facts, read by one rule.

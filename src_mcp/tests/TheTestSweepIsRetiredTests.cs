@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The test run's start touches NO <c>coai-*</c> folder, at any age, whatever the shared list holds (E5 S2-A, <c>todo/PLAN_test_leftovers_E5_S2_spec.md</c> § A.3).
+/// The test run's start touches NO <c>coai-*</c> folder, at any age, whatever the shared list holds (E5 S2-A).
 /// </summary>
 /// <remarks>
 /// <para>Both cases go through the ENTRY POINT the assembly fixture calls — <see cref="StartOfRun.Run"/> — never through a selector function, so a
@@ -115,6 +115,6 @@ public sealed class TheTestSweepIsRetiredTests
         var root = "/t~mp".Replace("~", string.Empty, StringComparison.Ordinal);
 
         StartOfRun.Sentence(0, root).Should().Be($"run: no old coai-* leftovers in {root}");
-        StartOfRun.Sentence(1, root).Should().Contain($"1 old coai-* directory in {root}").And.Contain("The one-off clean-up");
+        StartOfRun.Sentence(1, root).Should().Contain($"1 old coai-* directory in {root}").And.Contain("scripts/old-coai-leftovers.mjs list");
     }
 }

@@ -189,7 +189,7 @@ test('a state read that throws is a tick that tightens nothing — never the rea
 });
 
 test('a check under a missing NAMED data root spawns nothing and says why — the server would make the folder (names and a missing root, 3.3)', async () => {
-  // research/PLAN_names_and_a_missing_root.md story 3.3: the Consultant tab's Check and the Models tab's ✓ Check launched
+  // the "names and a missing root" plan story 3.3: the Consultant tab's Check and the Models tab's ✓ Check launched
   // `--check-consultant` / `--check-model` with no guard, and the server's lock made `<root>/consultations/health` —
   // the named root with it. The survey (`consultantsProbe.asked`) was already held; the checks are held the same way.
   const root = resolve('/srv/coai-missing-for-a-check');

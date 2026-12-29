@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { settingMessageFrom, settingWrite } from '../settingRoute';
 
 /**
- * The place of a caller's consultant (E2.S3 of todo/PLAN_cons_asks_several_consultants.md): a picker of the Consultant tab says which of the
+ * The place of a caller's consultant: a picker of the Consultant tab says which of the
  * caller's consultants it is about, and the route carries it to the host without changing any other control's message.
  */
 

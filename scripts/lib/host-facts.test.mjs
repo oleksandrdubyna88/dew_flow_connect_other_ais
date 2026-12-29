@@ -1,5 +1,5 @@
 // node --test scripts/lib/*.test.mjs — the pure core of scripts/probe-native-linux-host.mjs (E1.S1, N-H1 / N-V0 / N-K0 of
-// todo/PLAN_kimi_and_vibe_on_native_linux.md §5; scenario S-N19). The probe runs on import and cannot be imported by a test, so
+// the "kimi and vibe on native linux" plan §5; scenario S-N19). The probe runs on import and cannot be imported by a test, so
 // everything it decides lives in lib/host-facts.mjs and takes its world INJECTED: a file system, a process lister, a runner. Runs
 // on every platform over fakes; it opens no real file, starts no process, and never sees a real sign-in.
 import '../../src_vs_code/scripts/inRunFolder.cjs';

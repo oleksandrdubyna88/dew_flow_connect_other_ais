@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The line <c>/usage</c> answers with after a turn (S3.13 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>, RESULTS §5): the session's input
+/// The line <c>/usage</c> answers with after a turn (RESULTS §5): the session's input
 /// and output tokens, or — for anything else Kimi says — unknown, never a zero standing for a number.
 /// </summary>
 public sealed class AcpUsageLineTests

@@ -11,7 +11,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// A Vibe question-consultant row (S3 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>): a <c>disk</c> row reads its operator's
+/// A Vibe question-consultant row: a <c>disk</c> row reads its operator's
 /// GRANTED ROOTS — each copied, limited to that root, into a sub-folder of the row's own snapshot — and is told the
 /// COPIES' paths, never the originals (Vibe reads only its working folder, M-V11); a root that is no work tree and holds no repository is
 /// refused; and the row's home and copies are gone once the row ends — on an answer, a refusal and a cancellation alike.
@@ -69,7 +69,7 @@ public sealed class AVibeQuestionRowReadsACopyOfItsRootsTests : IAsyncLifetime
     private static string RowFolderOf(ProcessRequest request) =>
         Path.GetDirectoryName(request.Environment[VibeLaunch.HomeVariable])!;
 
-    /// <summary>The question-row flow, as a Windows host and as a WSL2 host (E2 of <c>research/PLAN_kimi_and_vibe_on_linux.md</c>).</summary>
+    /// <summary>The question-row flow, as a Windows host and as a WSL2 host.</summary>
     [Theory]
     [InlineData(VibeFlowHost.Windows)]
     [InlineData(VibeFlowHost.Wsl2)]
@@ -227,7 +227,7 @@ public sealed class AVibeQuestionRowReadsACopyOfItsRootsTests : IAsyncLifetime
         billed.GetProperty("model").GetString().Should().Be(VibeModels.Default);
     }
 
-    // ---------- the home is short and owned (D1 of research/PLAN_vibe_live_round_fixes.md, A9) ----------
+    // ---------- the home is short and owned (A9) ----------
 
     private string Homes => Directory.CreateDirectory(_dir.At("homes")).FullName;
 

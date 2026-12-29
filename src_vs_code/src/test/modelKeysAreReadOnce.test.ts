@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { USER_LAYER_KEYS } from '../modelKeys';
 
 /**
- * The model-bearing settings are read through ONE door (PLAN_one_model_catalog.md, E1.1).
+ * The model-bearing settings are read through ONE door (E1.1).
  *
  * <p>The rule in `modelKeys.ts` holds only while nothing goes around it: a single
  * `getConfiguration('coai').get('vendors')` somewhere else reads the workspace value again, and the

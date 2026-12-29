@@ -9,7 +9,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// What the shim says about the lock's answer (decision 10 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>): a tree held, another tree still alive, or a hold that cannot
+/// What the shim says about the lock's answer: a tree held, another tree still alive, or a hold that cannot
 /// be taken at all — the last two are refusals, because the alternative to a refused turn is two refreshers on a rotating token.
 /// </summary>
 public sealed class KimiShimHoldTests : IDisposable

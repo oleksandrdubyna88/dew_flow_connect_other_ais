@@ -53,8 +53,8 @@ export type TurnResult =
      * decision, so re-sending the conversation is finishing what they asked for. A process that FELL
      * OVER is nobody's decision, and silently re-sending a whole transcript because a third-party CLI
      * crashed bills somebody for an accident — which is why that case is a separate plan of its own,
-     * gated on measuring how often it actually happens
-     * (`todo/PLAN_a_dead_process_could_carry_the_conversation_too.md`). A crashed turn still SAYS the
+     * gated on measuring how often it actually happens.
+     * A crashed turn still SAYS the
      * conversation restarted, as it always has; what it does not do is spend money on it unasked.</p>
      */
     readonly contextLost?: true;

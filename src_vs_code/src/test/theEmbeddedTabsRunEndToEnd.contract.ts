@@ -16,7 +16,7 @@ import { pageBundleMapped } from './runPage';
 import type { DomElement } from './pageDom';
 
 /**
- * Both Settings tabs that were pages, against the REAL host and the REAL server (research/PLAN_settings_tabs.md, §5.9). Everything between the person and the disk is the shipped code: the shipped Prompts and
+ * Both Settings tabs that were pages, against the REAL host and the REAL server. Everything between the person and the disk is the shipped code: the shipped Prompts and
  * Plans page bundles run in the DOM of `pageDom.ts`, mounted by the Settings page's own embedded-tab script (`embeddedPageScript.ts`); what they post goes through `EmbeddedPages` — the module
  * `panelProvider.receive` uses — into the shipped `pages` module (real registry, real `PromptsHost` and `PlansHost`, real ports), which starts the coai-mcp this repository just built, over a temporary data
  * folder and a temporary workspace holding a fixture plan. What the module answers goes back through the same envelope. It lives with the other legs that need the built server (`npm run test:contract`,

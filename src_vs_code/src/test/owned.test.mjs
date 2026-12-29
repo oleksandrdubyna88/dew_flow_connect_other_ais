@@ -12,7 +12,7 @@ import {
 import { startOwnedRun } from '../../scripts/ownedRun.mjs';
 
 /**
- * The wrap (E5 S4, `todo/PLAN_test_leftovers_E5_S4_brief.md` § 4.2, W1-W12): the ONE Node module that binds this repository's token and that makes
+ * The wrap (E5 S4, W1-W12): the ONE Node module that binds this repository's token and that makes
  * the owned RUN FOLDER of a runner or an entry script. The reference's own behaviour is the reference's tests (decision 11); these cases pin what the wrap adds:
  * the claim first and exclusive, naming THIS process, the withheld inherited record, the variables and the marker, the removal at exit.
  *
@@ -43,12 +43,9 @@ function withFs(replacements, fn) {
   }
 }
 
-test('W1 the token and the row are the coai row of the Tokens table', () => {
+test('W1 the token is coai, the one the C# helper writes too', () => {
   assert.equal(REPO_TOKEN, 'coai');
-  const detail = fs.readFileSync(path.join(repoRoot, '.agents', 'conventions', 'common', 'test-leftovers-detail.md'), 'utf8');
-  const row = detail.split('\n').find((line) => /^\|\s*`coai`\s*\|/.test(line));
-  assert.ok(row, 'the coai row is in the Tokens table (found by content, not by line number)');
-  assert.equal(REPO_ROW, row.split('|')[3].trim());
+  assert.equal(REPO_ROW, 'the multi-model review extension and server');
 });
 
 function sourcesUnder(dir, out = []) {
@@ -66,8 +63,10 @@ test('W2 no Node file but owned.mjs calls ownedFor', () => {
     .flatMap((dir) => sourcesUnder(dir))
     .filter((file) => /\bownedFor\s*\(/.test(fs.readFileSync(file, 'utf8')))
     .map((file) => path.relative(repoRoot, file).split(path.sep).join('/'));
-  // This file names the call in its own title and in this scan's pattern; the wrap is the only caller.
-  assert.deepEqual(callers.filter((file) => !file.endsWith('src/test/owned.test.mjs')), ['src_vs_code/scripts/owned.mjs']);
+  // This file names the call in its own title and in this scan's pattern, and the helper's own file declares it; the wrap is
+  // the only caller.
+  const notCallers = ['src/test/owned.test.mjs', 'scripts/leftovers/owned.mjs'];
+  assert.deepEqual(callers.filter((file) => !notCallers.some((one) => file.endsWith(one))), ['src_vs_code/scripts/owned.mjs']);
 });
 
 test('W3 beginOwnedRun claims first, exclusively, then makes the folder', (t) => {
@@ -246,7 +245,7 @@ test('W11 ownedScratch claims for this process, leaves TEMP alone, and is remove
   assert.doesNotThrow(() => scratch.end());
 });
 
-test('W12 startOwnedRun with no mount is one line and exit 2, and nothing is made', async (t) => {
+test('W12 startOwnedRun with no helper is one line and exit 2, and nothing is made', async (t) => {
   const root = privateRoot(t, 'w12');
   const errors = [];
   const exits = [];
@@ -256,7 +255,7 @@ test('W12 startOwnedRun with no mount is one line and exit 2, and nothing is mad
 
   assert.deepEqual(exits, [2]);
   assert.equal(errors.length, 1);
-  assert.match(errors[0], /git submodule update --init \.agents\/conventions/);
+  assert.match(errors[0], /the temp-folder helper could not be loaded/);
   assert.deepEqual(fs.readdirSync(root), []);
 });
 

@@ -74,7 +74,7 @@ public static class ProcessEnvironment
     public static IReadOnlySet<string> Passthrough { get; } = ForPlatform(OperatingSystem.IsWindows());
 
     /// <summary>
-    /// The MINIMAL list a question consultant's child starts from (PLAN_question_consultant.md, §4,
+    /// The MINIMAL list a question consultant's child starts from (the "question consultant" plan, §4,
     /// S2c): what the benchmark's probe children were started with on 2026-10-01, every CLI starting
     /// and answering on it — no proxy, no certificate, no locale, nothing of this product's own.
     /// </summary>

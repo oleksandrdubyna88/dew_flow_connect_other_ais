@@ -93,7 +93,7 @@ public sealed class EveryAdapterRecordsWhatItLaunchedTests : IDisposable
 
     /// <summary>
     /// The hosted adapters that put no effort on their command line — every one but claude, which since
-    /// PLAN_one_model_catalog.md E2.2 passes a row's level as <c>--effort</c> and records it (below).
+    /// the "one model catalog" plan E2.2 passes a row's level as <c>--effort</c> and records it (below).
     /// </summary>
     public static TheoryData<string, IReviewerRuntime, ReviewerSettings> HostedWithoutEffort() => Table(name => name != "claude");
 

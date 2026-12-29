@@ -1,7 +1,7 @@
 // GENERATED FILE — do not edit by hand.
 //
 // Written by `node scripts/generate-question-prompts.mjs` from `shared/question-prompts.json`, the
-// prompts coai-mcp embeds (todo/PLAN_question_consultant.md, S2). Edit the seed and run the script;
+// prompts coai-mcp embeds. Edit the seed and run the script;
 // `questionPrompts.test.ts` fails if this file and the seed disagree, and
 // `generatedFilesAreCurrent.test.ts` fails if this file and the generator do.
 

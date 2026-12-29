@@ -7,13 +7,13 @@ import { SKIP_SHELL_IDS } from '../skipShell';
 import { bodyOf, sourceOf } from './sourceReading';
 
 /**
- * The terminal door, as the manifest declares it and as the command is written (research/PLAN_the_chat_opens_from_a_terminal_E1.md, S3).
+ * The terminal door, as the manifest declares it and as the command is written (S3).
  *
  * <p>Two halves, and neither runs the door. The manifest half parses `package.json` and asks structural questions of it: it
  * is a data file, so nothing here reads page source. The source half reads `chatCommand.ts`, a host module whose function
  * bodies cannot be called without a window: it cuts out the functions that make up the terminal door and asserts what they
  * must never call. What neither can show is the keystroke itself, the button click and the palette's view of `terminalFocus`;
- * those are the owner's checks on the VSIX (R1, R3, R9), and `research/module_tests.md` says so.</p>
+ * those are the owner's checks on the VSIX (R1, R3, R9), and the tests module notes says so.</p>
  */
 
 const ROOT = process.cwd();

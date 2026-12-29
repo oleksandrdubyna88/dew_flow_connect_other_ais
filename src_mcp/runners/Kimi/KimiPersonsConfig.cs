@@ -19,7 +19,7 @@ public abstract record SlotRead
 }
 
 /// <summary>
-/// The person's OAuth slot, READ from their <c>config.toml</c> and never copied (D19 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>;
+/// The person's OAuth slot, READ from their <c>config.toml</c> and never copied (D19 of the "vibe and kimi runtimes" plan;
 /// E4.2 brief section 5).
 /// </summary>
 /// <remarks>

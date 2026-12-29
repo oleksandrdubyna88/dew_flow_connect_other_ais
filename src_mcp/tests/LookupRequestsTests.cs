@@ -6,8 +6,8 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The <c>coai-lookup</c> block an antigravity consultant writes to ask coai to list a folder or search for text
-/// (research/PLAN_agy_searches_through_coai.md §3): read from prose, never a regex, at most
+/// The <c>coai-lookup</c> block an antigravity consultant writes to ask coai to list a folder or search for text:
+/// read from prose, never a regex, at most
 /// <see cref="LookupBudget.RequestsPerTurn"/> lines, every other line named as refused.
 /// </summary>
 public sealed class LookupRequestsTests
@@ -95,7 +95,7 @@ public sealed class LookupRequestsTests
     [Fact]
     public void AFenceGluedToTheProse_IsStillABlock_AsTheRealModelWroteIt()
     {
-        // Live, 2026-10-08, Windows run 2 (research/RESULTS_agy_searches_through_coai.md): agy wrote the fence at the end
+        // Live, 2026-10-08, Windows run 2: agy wrote the fence at the end
         // of a sentence, and the row's ANSWER was the block itself.
         var ask = LookupRequests.Read(
             "We have 1 lookup left. Let's do a lookup to see what exists.```" + LookupRequests.Fence + "\n"

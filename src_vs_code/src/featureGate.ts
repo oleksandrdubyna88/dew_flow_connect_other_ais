@@ -1,5 +1,5 @@
 /**
- * The feature gate on the panel's side (story S3.3 of `todo/PLAN_feature_review.md`, §4.14): which
+ * The feature gate on the panel's side: which
  * vendors review a whole FEATURE, and whether the installed server can run the stage at all.
  *
  * <p>Pure and `vscode`-free, so the rules are unit tests rather than a paint. `vendors.ts` imports from

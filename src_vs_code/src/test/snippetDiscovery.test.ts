@@ -63,7 +63,7 @@ test('all candidate reads start together but a slower older root copy still wins
 
 /**
  * A repository that MOUNTS the rules and has pasted nothing is current — its halves are the mount's
- * sibling files, not one file (research/PLAN_consult_on_a_cadence.md, story 5.2; the epics 4–6
+ * sibling files, not one file (the "consult on a cadence" plan, story 5.2; the epics 4–6
  * consultation, point 5).
  *
  * <p>The reader found the first file carrying the gate marker and read every half from it. A mount
@@ -87,7 +87,7 @@ test('a mount is read with its sibling rules, and an actual paste still takes pr
       throw error;
     }
   };
-  const real = path.resolve(__dirname, '../../..', '.agents/conventions/common');
+  const real = path.resolve(__dirname, '../../..', 'shared/gate-rules');
   const rules = KNOWN_HALVES.map((half) => half.file);
   const mount = async (at: string, which: readonly string[] = rules): Promise<void> => {
     for (const name of which) {
@@ -114,7 +114,7 @@ test('the legacy mount location is read with its siblings too', async t => {
   // (Story 5.2's plan round, codex.)
   const root = ownedTemp('coai-snippet-legacy-mount');
   t.after(() => fs.rm(root, { recursive: true, force: true }));
-  const real = path.resolve(__dirname, '../../..', '.agents/conventions/common');
+  const real = path.resolve(__dirname, '../../..', 'shared/gate-rules');
   const rules = KNOWN_HALVES.map((half) => half.file);
   const files = new Map<string, string>(await Promise.all(rules.map(async (name): Promise<[string, string]> =>
     [`.claude/rules/shared/common/${name}`, await fs.readFile(path.join(real, name), 'utf8')])));
@@ -125,7 +125,7 @@ test('the legacy mount location is read with its siblings too', async t => {
 test('a missing half is never filled from ANOTHER mount', async t => {
   const root = ownedTemp('coai-snippet-two-mounts');
   t.after(() => fs.rm(root, { recursive: true, force: true }));
-  const real = path.resolve(__dirname, '../../..', '.agents/conventions/common');
+  const real = path.resolve(__dirname, '../../..', 'shared/gate-rules');
   const text = async (name: string): Promise<string> => fs.readFile(path.join(real, name), 'utf8');
   // The neutral mount carries only its gate rule; a legacy mount beside it carries the siblings.
   const siblings = KNOWN_HALVES.filter((half) => half.id !== 'coai-snippet').map((half) => half.file);

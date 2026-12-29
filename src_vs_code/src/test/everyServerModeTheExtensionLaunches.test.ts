@@ -8,7 +8,7 @@ import { codeOf, shippedSources } from './dataDirWriters';
 
 /**
  * Every `coai-mcp` mode this extension launches, classified — and every one launched to READ is held by the server's own
- * test to leave a missing NAMED data directory absent (research/PLAN_paths_per_side.md E5.7; the risk consultation of story
+ * test to leave a missing NAMED data directory absent (the "paths per side" plan E5.7; the risk consultation of story
  * 5.7, item C, measured: `--bugs-json`, `--pairs-json`, the three pair reads and `--providers` made the folder the
  * extension refuses to make).
  *
@@ -22,7 +22,7 @@ type Launch =
   | 'reader'
   /**
    * Launched on a person's own act, and it WRITES under the data directory: the server refuses it while the named root is
-   * missing (exit 74, `Program.WriterModes`) and its test runs it against one (research/PLAN_names_and_a_missing_root.md).
+   * missing (exit 74, `Program.WriterModes`) and its test runs it against one.
    */
   | 'a person acts, refused by the server'
   /**
@@ -32,7 +32,7 @@ type Launch =
   | 'a person acts, makes no missing root'
   /**
    * A person's paid check, which writes its state under the data directory: not started while the named root is missing
-   * (`consultantCheckRun.runConsultantCheck`), and refused by the server too (research/PLAN_names_and_a_missing_root.md 3.3).
+   * (`consultantCheckRun.runConsultantCheck`), and refused by the server too.
    */
   | 'a person acts, held by the extension'
   /**
@@ -42,7 +42,7 @@ type Launch =
   | 'survey, held by the extension'
   /**
    * Launched on a person's act, and it never reads or writes the DATA directory at all: it deletes one survivor marker under the Kimi lock
-   * root (`--kimi-clear-marker`, DL9 of research/PLAN_kimi_and_vibe_on_linux.md) and nothing else. It is not a `WriterModes` member, so
+   * root (`--kimi-clear-marker`) and nothing else. It is not a `WriterModes` member, so
    * neither generic server test runs it against a missing named root; `KimiClearMarkerModeTests.cs` holds it, and a test below checks that.
    */
   | 'a person acts, outside the data directory'
@@ -85,7 +85,7 @@ const LAUNCHES: Readonly<Record<string, Launch>> = {
   '--setup-clients': 'by the install module, outside the data directory',
   '--probe-api': 'a person acts, refused by the server',
   '--consultants': 'survey, held by the extension',
-  // The data folder backup (D13 of research/PLAN_data_folder_backup.md): the status reads local files only and never makes a folder; `--backup` acts on a person's press (or the install module's `--if-due`) and is a WriterModes member of the server; `--backup-restore` writes only into the empty folder it is given and never opens the data directory.
+  // The data folder backup: the status reads local files only and never makes a folder; `--backup` acts on a person's press (or the install module's `--if-due`) and is a WriterModes member of the server; `--backup-restore` writes only into the empty folder it is given and never opens the data directory.
   '--backup-status': 'reader',
   '--backup': 'a person acts, refused by the server',
   '--backup-restore': 'a person acts, makes no missing root',
@@ -140,7 +140,7 @@ const HELD_BY_THE_READER_TEST: ReadonlySet<Launch> = new Set<Launch>(['reader', 
 const HELD_BY_THE_WRITER_TEST: ReadonlySet<Launch> = new Set<Launch>(['a person acts, held by the extension', 'a person acts, refused by the server', 'survey, held by the extension']);
 
 test('every writer a person starts is refused by the server under a missing root — the two halves agree', () => {
-  // reads-another-program: research/PLAN_names_and_a_missing_root.md — the extension does not start the checks while the
+  // reads-another-program: the "names and a missing root" plan — the extension does not start the checks while the
   // named root is missing, and the server's own test runs every writer against one (exit 74, nothing made), so a mode
   // started another way — a terminal, an older extension — still makes nothing.
   const held = fs.readFileSync(path.join(REPO, 'src_mcp', 'tests', 'AWriterModeRefusesAMissingNamedRootTests.cs'), 'utf8');

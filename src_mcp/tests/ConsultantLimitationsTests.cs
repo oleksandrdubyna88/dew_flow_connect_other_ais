@@ -13,7 +13,7 @@ namespace CoaiMcp.Tests;
 /// that it was not.
 /// </summary>
 /// <remarks>
-/// <para>E3.3 and requirements 12–13 of PLAN_the_consultant_works_on_every_vendor.md. The rows are
+/// <para>E3.3 and requirements 12–13 of the "consultant works on every vendor" plan. The rows are
 /// <c>shared/consultant-limitations.json</c>, embedded in the server; these tests read the repository's copy as the
 /// source of truth and hold the embedded one to it.</para>
 /// <para>The lists these iterate — the consulting runtimes, the platforms — are read from the code
@@ -247,25 +247,6 @@ public sealed class ConsultantLimitationsTests
         rows[HostKind.Linux].SettingsPath.Should().Be("~/.gemini/antigravity-cli/settings.json");
         rows[HostKind.Wsl].SettingsPath.Should().Be("~/.gemini/antigravity-cli/settings.json");
         rows[HostKind.Windows].Text.Should().Contain("only exact command lines");
-    }
-
-    // ---------- the evidence is real ----------
-
-    [Fact]
-    public void EveryMeasuredDocumentOnThisBranch_Exists()
-    {
-        // A citation is only evidence if it can be opened. A document on another branch says so in the row
-        // ("… on branch feat/question-consultant") and is exempt here; everything else must be in this tree.
-        var root = Path.GetDirectoryName(Path.GetDirectoryName(SharedFixtures.PathOf("consultant-limitations.json")))!;
-        var cited = Repository()
-            .Select(row => row.Evidence).OfType<LimitationEvidence.Measured>()
-            .SelectMany(measured => measured.Document.Split(", "))
-            .Where(document => !document.Contains(" on branch ", StringComparison.Ordinal))
-            .Distinct()
-            .ToList();
-
-        cited.Should().NotBeEmpty("the measured rows cite documents in this repository");
-        cited.Should().OnlyContain(document => File.Exists(Path.Combine(root, document)), "a cited document must exist");
     }
 }
 
