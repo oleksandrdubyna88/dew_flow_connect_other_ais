@@ -8,6 +8,13 @@ name: daily full run
 # (.github/scripts/release-waiting.mjs); nothing waits — the run ends green and near-empty; something waits — `suites` calls
 # ci.yml, which runs FULL when called (every suite, macOS, Windows, the real editor, the cold starts) and publishes nothing.
 # A red run opens one issue "Daily full run failed", and the next daily run that passes FULL closes it (`notice`).
+#
+# A COMMIT THAT ALREADY PASSED EVERY SUITE IS NOT RUN AGAIN (#1191). Server and bugs are released rarely, so something waits
+# on almost every night. The skip is safe because the proof is narrow: ci.yml's own verdict from a FULL run, success, on
+# exactly this commit, from an earlier daily run or a release (.github/scripts/full-run-passed.mjs). A green run whose suites
+# were skipped leaves no such verdict, so a skip can never prove the next one. A failed, cancelled, missing or unreadable
+# proof runs the suites, and so does an error of the API. What it gives up: a change outside the commit, such as a new runner
+# image, is seen with the next merged commit. A run by hand never skips. A skipped night leaves the issue as it is.
 on:
   schedule:
     # 02:17 UTC: night in Europe, off the hour when GitHub's scheduler is busiest.
@@ -15,15 +22,15 @@ on:
   workflow_dispatch:
     inputs:
       full_run:
-        description: 'when-waiting: run every suite if a change waits for a release; never: only say what waits'
+        description: 'always: run every suite; never: only say what waits'
         type: choice
-        options: [when-waiting, never]
-        default: when-waiting
+        options: [always, never]
+        default: always
 
 # One run at a time and none cancelled. The input is in the group, so a dry run never queues against a real run nor
 # replaces one that is pending (GitHub keeps one pending run per group).
 concurrency:
-  group: daily-full-${{ github.ref }}-${{ inputs.full_run || 'when-waiting' }}
+  group: daily-full-${{ github.ref }}-${{ inputs.full_run || 'always' }}
   cancel-in-progress: false
 
 permissions:
@@ -34,8 +41,12 @@ jobs:
     name: waiting for a release
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
     outputs:
       waiting: ${{ steps.count.outputs.waiting }}
+      passed: ${{ steps.passed.outputs.passed }}
     steps:
       # Every commit and every tag, no old file contents: the count is `<tag>..HEAD` per package, which reads commits and trees.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,11 +64,29 @@ jobs:
         name: Count the commits each release line has not released
         run: node .github/scripts/release-waiting.mjs
 
+      # A failure here is not red and leaves `passed` empty, which runs the suites. The answer goes through a file, so the
+      # script never sees one that `gh` ended with an error.
+      - id: passed
+        name: Did every suite already pass on this commit
+        if: github.event_name == 'schedule' && steps.count.outputs.waiting == 'true'
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh api --method GET --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" \
+            -f filter=all -f per_page=100 > "$RUNNER_TEMP/check-runs.json"
+          node .github/scripts/full-run-passed.mjs "$RUNNER_TEMP/check-runs.json"
+
   # The same call release.yml's `suites` makes at a tag: ci.yml whole, FULL (its `full` input defaults to true).
   suites:
     name: suites
     needs: [waiting]
-    if: needs.waiting.outputs.waiting == 'true' && inputs.full_run != 'never'
+    if: >-
+      ${{ inputs.full_run != 'never'
+          && (github.event_name == 'workflow_dispatch'
+              || (needs.waiting.outputs.waiting == 'true' && needs.waiting.outputs.passed != 'true')) }}
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
@@ -65,7 +94,7 @@ jobs:
 
   # Only on main (a schedule always runs there; a dispatch on a feature branch never touches the issue), never for a dry
   # run, never on a cancelled run, which proves nothing either way, and only when something was decided: the count failed
-  # (red), or the suites ran. When nothing waits no runner starts for it and the issue stays as it is. `main` is spelled
+  # (red), or the suites ran. When the suites were skipped no runner starts for it and the issue stays as it is. `main` is spelled
   # out: GitHub documents no event payload for a schedule, so nothing here reads `github.event`.
   notice:
     name: notice · the failure issue
