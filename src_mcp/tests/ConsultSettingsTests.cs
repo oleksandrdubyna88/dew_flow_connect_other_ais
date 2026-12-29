@@ -40,7 +40,7 @@ public sealed class ConsultSettingsTests
             ("COAI_CONS_IDLE_MINUTES", "half an hour"));
 
         silly.ConsultTurns.Should().Be(5);
-        silly.ConsultCallsPerSession.Should().Be(10);
+        silly.ConsultCallsPerSession.Should().Be(100);
         silly.ConsultIdle.Should().Be(TimeSpan.FromMinutes(15));
     }
 

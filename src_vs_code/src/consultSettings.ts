@@ -150,7 +150,7 @@ export const DEFAULT_CONSULT: ConsultSettings = {
   stored: SHIPPED_STORED,
   complaints: {},
   turns: 5,
-  callsPerSession: 10,
+  callsPerSession: 100,
   idleMinutes: 15,
   enabled: true,
 };
