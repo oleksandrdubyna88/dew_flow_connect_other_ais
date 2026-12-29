@@ -3,6 +3,17 @@
 > The next release of the extension is 2.0.0, requested by hand with a `Release-As: 2.0.0` footer: the v1 data migration runs only from major version 2 (v2 epoch 1, E5).
 > What changes for a person is in `RELEASE_NOTES_2.0.md` at the repository root.
 
+## [2.7.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/extension-v2.6.0...extension-v2.7.0) (2026-12-29)
+
+
+### Features
+
+* **consult:** a session may make 100 cons calls a day by default (was 10) ([#1151](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1151)) ([d0411f5](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/d0411f569d4f8294b0dc6981169a7174188c31da))
+* **gates:** new conventions and architecture reviewer prompts — measured better on 8 past changes ([#1152](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1152)) ([dea1283](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/dea1283ec3abeae3c05997225f3ee7ef769689af))
+* **gates:** review_tests — the tests gate after the code stage, the count rule checked by the server ([#1137](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1137)) ([5c28d12](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/5c28d12dbdf9e1756f0490d7320e2b6c4d9d6991))
+* **sessions:** epoch 4 E2 — tmux sessions through creds, saved records in coai ([#1116](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1116)) ([b2e6edd](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/b2e6edd7a2571b65be53f7537835ab60426b39be))
+* **sessions:** resume all, exclude from resume all, end tmux, remove ends tmux, several at once, named Claude start ([#1143](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1143)) ([0235ccf](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/0235ccf2a81d7388603e3c8294bdf1514ea4afc9))
+
 ## [2.6.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/extension-v2.5.0...extension-v2.6.0) (2026-12-25)
 
 
