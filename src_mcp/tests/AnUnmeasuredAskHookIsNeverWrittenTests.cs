@@ -31,8 +31,10 @@ public sealed class AnUnmeasuredAskHookIsNeverWrittenTests
         await world.RunAsync(deps, "setup-clients", "--binary", world.Binary);
         await world.RunAsync(deps, "setup-clients", "--binary", world.AnotherBinary("opt", "second"));
 
-        var preToolUse = (JsonNode.Parse(world.ClaudeSettingsText)!["hooks"] as JsonObject)?["PreToolUse"]?.ToJsonString();
+        // No settings.json at all is a right answer too: on Windows the mod target is skipped, so with no file before and no hook wanted nothing writes one.
+        var settings = File.Exists(world.ClaudeSettings) ? File.ReadAllText(world.ClaudeSettings) : string.Empty;
+        var preToolUse = settings.Trim().Length == 0 ? null : (JsonNode.Parse(settings)!["hooks"] as JsonObject)?["PreToolUse"]?.ToJsonString();
         preToolUse.Should().Be(before, "a guard that was there is as it was, and none was made");
-        world.ClaudeSettingsText.Should().NotContain("AskUserQuestion");
+        settings.Should().NotContain("AskUserQuestion");
     }
 }
