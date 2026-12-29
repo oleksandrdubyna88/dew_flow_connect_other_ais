@@ -12,12 +12,16 @@ descriptions say how.
 - **Shared conventions.** Once per task, call coai's `conventions` tool and read the file it names
   (coai's local copy of {{source}}; works offline). Without coai, read {{source}}. Apply the rules
   that fit this project; this repository's own instruction files win.
-- **Gates.** Plan, then code, then tests, then the pull request. A document that is itself the
-  deliverable goes to `review_document`; a plan of three or more epics gets `review_feature` once,
-  before release.
-- **The person** is asked only what `consask` did not settle, and always about: an action outside
-  this working copy (release, publish, another owner's repository), a change to their machine or
-  accounts, a pure preference.
+- **Gates.** Plan, then code, then tests, then the pull request. A coai gate is IN ADDITION to your
+  own review, never instead of it: run your own review and start the coai round AT ONCE. A document
+  that is itself the deliverable goes to `review_document`; a plan of three or more epics gets
+  `review_feature` once, before release.
+- **Commands.** When a round's reply carries `commands`, they outrank your own defaults: follow them
+  and say which ones you applied.
+- **Questions.** Before you ask the person anything, ask `cons` or `consask`, whichever fits the
+  situation. Ask the person only when they give no answer.
+- **Shell.** tmux only with a private socket (`tmux -S <socket>`) and `env -u TMUX`; never a tmux
+  kill without that socket. `set -o pipefail` before piping a check into `tail` or `head`.
 - **Report** each verdict with its reviewer count, what was not reviewed, the findings you declined
   and why, and — with a gate round — the conventions you applied or skipped.
 <!-- /coai-snippet -->

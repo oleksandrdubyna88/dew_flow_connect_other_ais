@@ -39,7 +39,7 @@ export const ARTEFACT_VERSION = SNIPPET_VERSION;
  * The template's hash (first 16 hex of SHA-256 over the generated text, `{{source}}` unfilled), so a change to the text
  * without a new version is visible in review. Taken over the TEMPLATE: the fill-in never makes a paste look changed.
  */
-export const SNIPPET_BODY_SHA = '6140e0eeae85642b';
+export const SNIPPET_BODY_SHA = '0b6d02c80770eec0';
 
 /**
  * Where a repository may keep the block, in the order a reader should believe them. `AGENTS.md` is its home; every
