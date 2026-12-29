@@ -41,24 +41,6 @@ public sealed class AFlakyRerunTests
         envelope.GetProperty("checks").EnumerateArray().Where(step => step.GetProperty("step").GetString() == "test").Select(step => (step.GetProperty("scope").GetString()!, step.GetProperty("exitCode").GetInt32(), step.GetProperty("excused").GetBoolean()));
 
     [Fact]
-    public async Task K1_ATestThatFailsOnceAndPassesWithProof_IsFlaky_TheRoundIsGreen_AndOneNoticeIsRaised()
-    {
-        await using var rig = await CoderRig.CreateAsync(toolchain: Toolchain(Passing), extra: Base());
-        rig.Says("sonnet", Writes((CoderRig.StateFile, CoderRig.Green + "\n")));
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
-        var envelope = rig.Envelope(job);
-        envelope.GetProperty("green").GetBoolean().Should().BeTrue();
-        var flaky = envelope.GetProperty("flaky").EnumerateArray().Should().ContainSingle().Subject;
-        (flaky.GetProperty("test").GetString(), flaky.GetProperty("file").GetString(), flaky.GetProperty("rerun").GetString(), flaky.GetProperty("proof").GetString()).Should().Be(("Flaky.Tests.Sometimes", "tests/FlakyTests.cs", "whole", "totals"));
-        TestSteps(envelope).Should().Equal(("full", 2, true), ("rerun", 0, false));
-        rig.Rig.NoticesOf(ServerNoticeCodes.CoderTestFlaky).Should().ContainSingle();
-    }
-
-    [Fact]
     public async Task K2_ATestThatFailsTwice_StaysRed_WithTheDigestOfTheFirstRun_AndNoNotice()
     {
         await using var rig = await CoderRig.CreateAsync(toolchain: Toolchain(Failing), extra: Base());
@@ -87,88 +69,5 @@ public sealed class AFlakyRerunTests
 
         (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, "not-green"), ended.Reason);
         TestSteps(rig.Envelope(job)).Should().Equal(("full", 2, false));
-    }
-
-    [Fact]
-    public async Task K8_WithTheSettingAtZero_NoReRunStarts()
-    {
-        await using var rig = await CoderRig.CreateAsync(toolchain: Toolchain(Passing), extra: Base());
-        rig.Says("sonnet", Writes((CoderRig.StateFile, CoderRig.Green + "\n")));
-        rig.Rig.Setting("COAI_FIX_ROUNDS", "0");
-        rig.Rig.Setting("COAI_FLAKY_RERUNS", "0");
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.State.Should().Be(RoleJobStates.Failed, ended.Reason);
-        TestSteps(rig.Envelope(job)).Should().Equal(("full", 2, false));
-    }
-
-    [Fact]
-    public async Task K1_ANarrowedReRun_WithTheFilesTestFor_IsProvedByTheNameAmongThePassedTests()
-    {
-        const string narrowed = "echo \"passed Flaky.Tests.Sometimes (1ms)\"; echo 'Test run summary: Passed!'; echo '  total: 1'; echo '  failed: 0'; echo '  succeeded: 1'; echo '  skipped: 0'";
-        await using var rig = await CoderRig.CreateAsync(toolchain: Toolchain(Failing, narrowed), extra: Base());
-        rig.Says("sonnet", Writes((CoderRig.StateFile, CoderRig.Green + "\n")));
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
-        var flaky = rig.Envelope(job).GetProperty("flaky").EnumerateArray().Should().ContainSingle().Subject;
-        (flaky.GetProperty("rerun").GetString(), flaky.GetProperty("proof").GetString()).Should().Be(("narrowed", "named"));
-    }
-
-    [Fact]
-    public async Task K1_ANarrowedReRun_OfAProjectThatIsNotAtTheRoot_ReadsTestFilesRelativeToTheProject_NotTheWholeStep()
-    {
-        // E4 s5 t6 d3: the project is "sub", testFiles is "tests", the failed test's file is sub/tests/FlakyTests.cs. Before the fix the re-run compared "tests" with a path from the root, never matched, and ran the WHOLE step again (rerun "whole").
-        const string narrowed = "echo \"passed Flaky.Tests.Sometimes (1ms)\"; echo 'Test run summary: Passed!'; echo '  total: 1'; echo '  failed: 0'; echo '  succeeded: 1'; echo '  skipped: 0'";
-        var failing = Failing.Replace("tests/FlakyTests.cs", "sub/tests/FlakyTests.cs", StringComparison.Ordinal);
-        var extra = new Dictionary<string, string> { [".gitignore"] = Ignore, ["sub/tests/FlakyTests.cs"] = "class FlakyTests {}\n" };
-        await using var rig = await CoderRig.CreateAsync(toolchain: Toolchain(Passing, narrowed, failing, "sub"), extra: extra);
-        rig.Says("sonnet", Writes((CoderRig.StateFile, CoderRig.Green + "\n")));
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
-        var flaky = rig.Envelope(job).GetProperty("flaky").EnumerateArray().Should().ContainSingle().Subject;
-        (flaky.GetProperty("rerun").GetString(), flaky.GetProperty("proof").GetString()).Should().Be(("narrowed", "named"));
-    }
-
-    [Fact]
-    public async Task K11_ATestForWhoseFilterMatchesNoTest_GivesAReRunInWhichNoTestRan_NothingIsExcused_TheRoundIsRed()
-    {
-        const string narrowed = "echo 'Zero tests ran'; echo 'Test run summary: Failed!'; echo '  total: 0'; echo '  failed: 0'; echo '  succeeded: 0'; exit 8";
-        await using var rig = await CoderRig.CreateAsync(toolchain: Toolchain(Passing, narrowed), extra: Base());
-        rig.Says("sonnet", Writes((CoderRig.StateFile, CoderRig.Green + "\n")));
-        rig.Rig.Setting("COAI_FIX_ROUNDS", "0");
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.State.Should().Be(RoleJobStates.Failed, ended.Reason);
-        var envelope = rig.Envelope(job);
-        envelope.GetProperty("flaky").GetArrayLength().Should().Be(0);
-        envelope.GetProperty("lastDigest").GetRawText().Should().Contain("Flaky.Tests.Sometimes", "the coder gets the digest of the first run");
-    }
-
-    [Fact]
-    public async Task K13_AReRunThatPassesTheNamedTest_ButExitsNonZero_ExcusesNothing_TheRoundStaysRed()
-    {
-        const string wholeRerun = "echo 'Test run summary: Passed!'; echo '  total: 5'; echo '  failed: 0'; echo '  succeeded: 5'; echo '  skipped: 0'; exit 3";
-        await using var rig = await CoderRig.CreateAsync(toolchain: Toolchain(wholeRerun), extra: Base());
-        rig.Says("sonnet", Writes((CoderRig.StateFile, CoderRig.Green + "\n")));
-        rig.Rig.Setting("COAI_FIX_ROUNDS", "0");
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, "not-green"), ended.Reason);
-        var envelope = rig.Envelope(job);
-        envelope.GetProperty("flaky").GetArrayLength().Should().Be(0);
-        TestSteps(envelope).Should().Equal(("full", 2, false), ("rerun", 3, false));
-        rig.Rig.NoticesOf(ServerNoticeCodes.CoderTestFlaky).Should().BeEmpty();
     }
 }

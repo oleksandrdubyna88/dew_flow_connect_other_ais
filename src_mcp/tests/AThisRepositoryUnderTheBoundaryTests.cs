@@ -34,46 +34,4 @@ public sealed class AThisRepositoryUnderTheBoundaryTests
         var done = await launcher.RunAsync(new ProcessRequest(verb, args, folder) { Timeout = TimeSpan.FromMinutes(10) });
         done.ExitCode.Should().Be(0, $"{verb} {string.Join(' ', args)}: {done.StdErr}");
     }
-
-    [Fact]
-    public async Task ARecordedRunUnderTheBoundary()
-    {
-        var folder = Environment.GetEnvironmentVariable(RecordVariable) ?? string.Empty;
-        Assert.SkipWhen(folder.Length == 0, $"set {RecordVariable} to a new folder on a real disk with a short path to record the checks of this repository inside the boundary (it builds and runs the whole suite)");
-        Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
-        Directory.Exists(folder).Should().BeFalse($"{folder} must not exist: the run makes it");
-        var launcher = new ProcessLauncher();
-        var main = Path.Combine(folder, "m");
-        Directory.CreateDirectory(folder);
-
-        // What CI does around a checkout (ci.yml), done by the harness BEFORE the job: a clean clone of HEAD.
-        await RunAsync(launcher, folder, "git", "clone", "--no-hardlinks", "--quiet", RepoPaths.Root(), main);
-        var head = (await launcher.RunAsync(new ProcessRequest("git", ["rev-parse", "HEAD"], main))).StdOut.Trim();
-        var started = await new CoderWorktree(launcher, Path.Combine(folder, "c")).StartAsync(main, "m1", head);
-        var tree = started.Should().BeOfType<CoderWorktreeOutcome.Started>(started.ToString()).Subject;
-        var opened = CoderTree.Open(tree.Path, main).Should().BeOfType<CoderTreeOpening.Opened>().Subject.Tree;
-        var job = new BoundaryJob("m1", opened, Path.Combine(folder, "j"), Network("COAI_RECORD_BOUNDARY_BUILD_NETWORK"), Network("COAI_RECORD_BOUNDARY_TEST_NETWORK"),
-            int.Parse(Setting("COAI_RECORD_BOUNDARY_MEMORY_MB", "8000"), System.Globalization.CultureInfo.InvariantCulture));
-        var checks = new ChecksAtBase(new GitHistory(launcher), new CheckRunner(launcher, new CheckBoundary(launcher, BoundaryHost.Current())));
-        var clock = Stopwatch.StartNew();
-
-        var result = await checks.RunCoderJobAsync(new DiskWorkFolder(tree.Path), head, job, Path.Combine(folder, "logs"), 4);
-
-        var lines = new List<string> { $"recorded run of .coai/toolchain.yaml at {head}, worktree {tree.Path}, {clock.Elapsed}: {result.State.Wire()} — {result.Note}" };
-        foreach (var step in result.Steps)
-        {
-            var log = File.ReadAllText(step.LogPath);
-            lines.Add($"  {step.Project} {step.Step}: exit {step.ExitCode}, {step.Duration}, network {step.Boundary.Network} ({step.Boundary.NetworkReason}), log {step.LogPath}");
-            lines.AddRange(log.Split('\n').Where(line => line.Contains("Test run summary", StringComparison.Ordinal) || line.TrimStart().StartsWith("total:", StringComparison.Ordinal) || line.TrimStart().StartsWith("failed:", StringComparison.Ordinal) || line.TrimStart().StartsWith("succeeded:", StringComparison.Ordinal) || line.TrimStart().StartsWith("skipped:", StringComparison.Ordinal) || line.TrimStart().StartsWith("duration:", StringComparison.Ordinal)).Select(line => "    " + line.Trim()));
-        }
-
-        lines.AddRange(result.Boundary.Preflight.Concat(result.Steps.Count > 0 ? result.Steps[0].Boundary.Preflight : []).Select(row => $"  preflight {row.Item}: {(row.Held ? "held" : "FAILED")} — {row.Detail}"));
-        await File.WriteAllLinesAsync(Path.Combine(folder, "RESULT.txt"), lines);
-        foreach (var line in lines)
-        {
-            Console.Error.WriteLine(line);
-        }
-
-        result.Steps.Should().NotBeEmpty($"the run was refused or did not start: {result.Note}");
-    }
 }

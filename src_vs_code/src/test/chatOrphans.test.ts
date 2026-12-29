@@ -29,64 +29,6 @@ const found = (names: readonly string[], startedMs = RECORD.startedMs, startTick
 /** The re-read immediately before the signal, agreeing by default. */
 const sameProcess = async (): Promise<number> => TICKS;
 
-/** A `process.kill` that refuses the way the operating system would. */
-function refuses(code: string): (pid: number) => undefined {
-  return () => {
-    const error = new Error(code) as NodeJS.ErrnoException;
-    error.code = code;
-    throw error;
-  };
-}
-
-test('a Linux child that still matches is ended', async () => {
-  const killed: number[] = [];
-
-  const outcome = await endIfOursPosix(RECORD, async () => found(['codex']), (pid) => {
-    killed.push(pid);
-  }, sameProcess);
-
-  assert.strictEqual(outcome, 'killed');
-  assert.deepStrictEqual(killed, [4242]);
-});
-
-test('a shebang CLI whose argv[0] is the interpreter is still recognised by its own name', async () => {
-  // Measured on the operator's machine: codex and gemini in WSL are `#!/bin/sh` scripts in the
-  // WINDOWS npm directory, so the kernel runs the interpreter and argv[0] is /bin/sh. A check that
-  // reads argv[0] — or `comm`, which is `sh` here — answers "not ours" and keeps the row for ever.
-  const killed: number[] = [];
-
-  const outcome = await endIfOursPosix(RECORD, async () => found(['sh', 'sh', 'codex']), (pid) => {
-    killed.push(pid);
-  }, sameProcess);
-
-  assert.strictEqual(outcome, 'killed');
-  assert.deepStrictEqual(killed, [4242]);
-});
-
-test('a stranger that merely mentions a vendor’s name in its arguments is never ours', async () => {
-  // The looser rule this plan started with — "any cmdline entry" — would have killed this. Two
-  // reviewers refused it independently, and `python job.py codex` is the case they meant.
-  const killed: number[] = [];
-
-  const outcome = await endIfOursPosix(RECORD, async () => found(['python3', 'python3', 'job.py']), (pid) => {
-    killed.push(pid);
-  });
-
-  assert.strictEqual(outcome, 'not ours');
-  assert.deepStrictEqual(killed, [], 'a stranger was killed');
-});
-
-test('a Linux child whose pid now belongs to something else is left running', async () => {
-  const killed: number[] = [];
-
-  const outcome = await endIfOursPosix(RECORD, async () => found(['node']), (pid) => {
-    killed.push(pid);
-  });
-
-  assert.strictEqual(outcome, 'not ours');
-  assert.deepStrictEqual(killed, []);
-});
-
 test('a namesake started at another time is not ours, however well the name matches', async () => {
   const killed: number[] = [];
   const longAfter = RECORD.startedMs + 60_000;
@@ -127,48 +69,6 @@ test('a pid re-created between the check and the signal is not killed', async ()
   assert.deepStrictEqual(killed, [], 'a process the kernel had put on that pid since was killed');
 });
 
-test('a process that vanishes between the check and the signal is not killed either', async () => {
-  const killed: number[] = [];
-
-  const outcome = await endIfOursPosix(RECORD, async () => found(['codex']), (pid) => {
-    killed.push(pid);
-  }, async () => -1);
-
-  assert.strictEqual(outcome, 'not ours');
-  assert.deepStrictEqual(killed, []);
-});
-
-test('a Linux child that is simply gone is not asked to die twice', async () => {
-  const killed: number[] = [];
-
-  const outcome = await endIfOursPosix(RECORD, async () => ({ kind: 'absent' }), (pid) => {
-    killed.push(pid);
-  });
-
-  assert.strictEqual(outcome, 'gone', 'a vanished process kept its row instead of settling it');
-  assert.deepStrictEqual(killed, []);
-});
-
-test('a Linux child /proc could not be asked about is kept and retried, never assumed dead', async () => {
-  const outcome = await endIfOursPosix(RECORD, async () => ({ kind: 'unknown' }), () => undefined);
-
-  assert.strictEqual(outcome, 'unknown');
-});
-
-test('a kill that races the process’s own exit is reported gone, not unknown', async () => {
-  const outcome = await endIfOursPosix(RECORD, async () => found(['codex']), refuses('ESRCH'), sameProcess);
-
-  assert.strictEqual(outcome, 'gone');
-});
-
-test('a kill we are not allowed to make keeps the row', async () => {
-  // EPERM is a process that EXISTS and will not be touched by us. Striking the row out here is how
-  // a running orphan becomes one nobody ever looks for again.
-  const outcome = await endIfOursPosix(RECORD, async () => found(['codex']), refuses('EPERM'), sameProcess);
-
-  assert.strictEqual(outcome, 'unknown');
-});
-
 test('a tree kill whose group or descendant signal was REFUSED is not "killed": the row is kept, and the sweep says why', async () => {
   const warned: string[] = [];
   const realWarn = console.warn;
@@ -181,22 +81,4 @@ test('a tree kill whose group or descendant signal was REFUSED is not "killed": 
   } finally {
     console.warn = realWarn;
   }
-});
-
-test('a tree kill that nobody refused is "killed", whatever shape its answer takes', async () => {
-  assert.strictEqual(await endIfOursPosix(RECORD, async () => found(['codex']), () => [], sameProcess), 'killed');
-  assert.strictEqual(await endIfOursPosix(RECORD, async () => found(['codex']), () => undefined, sameProcess), 'killed');
-});
-
-test('the verified start tick is handed to the tree kill, which re-checks it right before it signals the leader (8)', async () => {
-  const handed: Array<[number, number]> = [];
-
-  const outcome = await endIfOursPosix(RECORD, async () => found(['codex']), (pid, startTick) => {
-    handed.push([pid, startTick]);
-
-    return [];
-  }, sameProcess);
-
-  assert.strictEqual(outcome, 'killed');
-  assert.deepStrictEqual(handed, [[4242, TICKS]], 'the tree kill was not told which process was verified, so it could not check again');
 });

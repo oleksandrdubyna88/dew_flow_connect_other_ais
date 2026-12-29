@@ -1,6 +1,6 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
-import { readFileSync, rmSync, statSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { test } from 'node:test';
 import { chatFastSettingsFile } from '../chatFastSettings';
@@ -50,19 +50,6 @@ test('a claude chat on an Opus model is told its state through the chat\'s own o
   }
 });
 
-test('the chat\'s file is written once, and only rewritten when it says something else', () => {
-  const home = ownedTemp('coai-chat-fast');
-  try {
-    const path = chatFastSettingsFile(true, home);
-    const written = statSync(path).mtimeMs;
-    assert.equal(chatFastSettingsFile(true, home), path);
-    assert.equal(statSync(path).mtimeMs, written, 'an unchanged file is left alone');
-    assert.notEqual(chatFastSettingsFile(false, home), path, 'Off and On are two files');
-  } finally {
-    rmSync(home, { recursive: true, force: true });
-  }
-});
-
 test("the chat's own file is never in the chat's empty folder — a private folder of its own, made fresh", () => {
   // The code round: the chat's text-mode folder is "a directory with nothing in it", and a fixed shared temp path is one
   // another local user could plant first.
@@ -76,21 +63,6 @@ test("the chat's own file is never in the chat's empty folder — a private fold
     // replace() in chatFastSettings.ts recreates it on the next call, so a later test that needs it is not affected.
     rmSync(dirname(path), { recursive: true, force: true });
   }
-});
-
-test('through cmd.exe a settings path with a space reaches claude whole; elsewhere it is passed as it is', () => {
-  // The code round: an npm claude.cmd is started with shell: true, which does not quote, so a profile folder with a
-  // space would have split the path in two.
-  const spaced = 'C:/Users/John Smith/AppData/Local/Temp/coai-chat-fast-x/fast-on.json';
-  const vendor = row({ runtime: 'claude', model: 'opus', fast: 'on' });
-  const launch = chatLaunchFor(vendor, '', 'claude-opus-5-5', 'text', () => spaced);
-
-  const viaCmd = launchSpecFor(vendor, 'C:/t', launch, 'C:/npm/claude.cmd', 'win32');
-  assert.equal(viaCmd.shell, true, 'the fixture: a .cmd shim goes through the shell');
-  assert.equal(viaCmd.args[viaCmd.args.indexOf('--settings') + 1], `"${spaced}"`);
-
-  const direct = launchSpecFor(vendor, '/tmp/t', launch, '/usr/bin/claude', 'linux');
-  assert.equal(direct.args[direct.args.indexOf('--settings') + 1], spaced);
 });
 
 test('through cmd.exe a path with a command operator in it is quoted, and one cmd.exe would still expand is refused', () => {

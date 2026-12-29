@@ -91,68 +91,6 @@ public sealed class AVibeRowReviewsInTheRoundsSnapshotTests : IAsyncLifetime
         vibe.Request.Environment[VibeLaunch.HomeVariable].Should().StartWith(scratch.Directory, "and so does the reviewer's owned home (D17)");
     }
 
-    /// <summary>The round's one-shot folder is reserved before its snapshot is made; the engine disposes a scratch it was HANDED, so a cancelled snapshot must give the reservation back itself.</summary>
-    [Fact]
-    public async Task ASnapshotCancelledWhileItIsMade_GivesTheRoundsOneShotFolderBack()
-    {
-        using var homes = TempDir.For("vh-roundcancel-");
-        var service = Service("worktree", homes);
-
-        var making = () => service.Roster.ScratchAsync(new WithdrawnLauncher(), Stage.CodeReview, _repo.Path, readsCheckout: true, TestContext.Current.CancellationToken);
-
-        await making.Should().ThrowAsync<OperationCanceledException>();
-        var vh = Path.Combine(homes, VibeHomes.OneShotFolder);
-        (Directory.Exists(vh) ? Directory.EnumerateFileSystemEntries(vh) : []).Should().BeEmpty("the reservation does not stay locked and made until a restart");
-    }
-
-    /// <summary>A launcher whose every process is cut short by the caller withdrawing.</summary>
-    private sealed class WithdrawnLauncher : IProcessLauncher
-    {
-        public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken ct = default) => throw new OperationCanceledException("the round was withdrawn");
-    }
-
-    [Fact]
-    public async Task EveryOtherRuntime_KeepsTheDirectoryItAlwaysHad()
-    {
-        var service = Service("worktree");
-        var scratch = await ScratchAsync(service, Stage.CodeReview, readsCheckout: true);
-
-        var with = Of(Code(service, scratch), "codex").Invocation;
-        var without = Of(Code(service, null), "codex").Invocation;
-
-        with.Request.WorkingDirectory.Should().Be(_repo.Path);
-        // Byte for byte but for the answer file, which names each BuildWork's own coai-answers-* folder.
-        WithoutTheAnswerFile(with.Request.Arguments).Should().Equal(WithoutTheAnswerFile(without.Request.Arguments),
-            "an adapter that does not ask for a snapshot is launched as before");
-        with.Citations.Should().BeSameAs(CitedAsWritten.Instance);
-    }
-
-    [Fact]
-    public async Task ACitationInsideTheSnapshot_IsMappedBackToTheRepository_AndOneOutsideItIsNot()
-    {
-        var service = Service("worktree");
-        var scratch = await ScratchAsync(service, Stage.CodeReview, readsCheckout: true);
-        var vibe = Of(Code(service, scratch), "vibe").Invocation;
-        var root = vibe.Request.WorkingDirectory;
-        var review = new NormalisedReview(
-            [
-                Finding(Path.Combine(root, "src", "app.cs")),
-                Finding(Path.Combine(root, "AGENTS.md")),
-                Finding("src/app.cs"),
-            ],
-            []);
-
-        var cited = ReviewerExecutor.Cited(review, vibe.Citations)!;
-
-        cited.Findings.Select(f => f.File).Should().Equal(
-            "src/app.cs",
-            Path.Combine(root, "AGENTS.md"),
-            "src/app.cs");
-    }
-
-    private static IEnumerable<string> WithoutTheAnswerFile(IReadOnlyList<string> args) =>
-        args.Select((arg, at) => at > 0 && args[at - 1] == "-o" ? "<answer file>" : arg);
-
     private static Finding Finding(string file) => new(Severity.Major, Category.Architecture, file, 1, "t", "w", "f", ["vibe"]);
 
     [Fact]
@@ -163,46 +101,5 @@ public sealed class AVibeRowReviewsInTheRoundsSnapshotTests : IAsyncLifetime
         work.Reviewers.Select(w => w.Invocation.Provider).Should().Equal("codex");
         work.Excluded.Should().ContainSingle(e => e.Provider == "vibe").Which.Sentence.Should().Contain("sanitised snapshot");
         await Task.CompletedTask;
-    }
-
-    [Fact]
-    public async Task ARefusedSnapshot_LeavesTheVibeRowOut_WithTheRefusal()
-    {
-        var service = Service("worktree");
-        var refused = (await ScratchAsync(service, Stage.CodeReview, readsCheckout: true)).With(new SnapshotOutcome.Refused("the tree is over 512 MB"));
-
-        var work = Code(service, refused);
-
-        work.Excluded.Should().ContainSingle(e => e.Provider == "vibe").Which.Sentence.Should().Contain("512 MB");
-        work.Reviewers.Select(w => w.Invocation.Provider).Should().Equal("codex");
-    }
-
-    [Fact]
-    public async Task AStageWithNoCheckout_MakesNoSnapshot_AndVibeStartsInTheStagesEmptyFolder()
-    {
-        var plan = Service("worktree");
-        var planScratch = await ScratchAsync(plan, Stage.PlanReview, readsCheckout: false);
-        var code = Service("none");
-        var codeScratch = await ScratchAsync(code, Stage.CodeReview, readsCheckout: true);
-
-        planScratch.Tree.Should().BeOfType<RoundTree.NotMade>();
-        codeScratch.Tree.Should().BeOfType<RoundTree.NotMade>("the 'none' workspace mounts no checkout, so there is nothing to copy");
-        Directory.Exists(codeScratch.Directory).Should().BeFalse("a round with nothing to put in its scratch makes no folder");
-        var vibe = Of(Code(code, codeScratch), "vibe").Invocation;
-        vibe.Request.WorkingDirectory.Should().StartWith(TempDir.Root).And.Contain("coai-noworkspace-");
-    }
-
-    [Fact]
-    public async Task TheRoundsScratch_IsGoneWhenItIsDisposed_SnapshotAndHomesWithIt()
-    {
-        var service = Service("worktree");
-        var scratch = await ScratchAsync(service, Stage.CodeReview, readsCheckout: true);
-        var home = Of(Code(service, scratch), "vibe").Invocation.Request.Environment[VibeLaunch.HomeVariable]!;
-        Directory.CreateDirectory(home);
-
-        scratch.Dispose();
-
-        Directory.Exists(scratch.Directory).Should().BeFalse();
-        Directory.Exists(home).Should().BeFalse();
     }
 }

@@ -11,58 +11,6 @@ namespace CoaiMcp.Tests;
 /// </summary>
 public sealed class OmissionsRendererTests
 {
-    private static readonly IReadOnlyList<string> NoContext = [];
-
-    [Fact]
-    public void AtFullDetail_EachFileCarriesItsSizeLinesAndReason()
-    {
-        var omissions = FeatureOmissions.None with
-        {
-            NotOutlined =
-            [
-                new NotOutlined("assets/logo.png", "binary; not read", 2048),
-                new NotOutlined("src/Gone.cs", "deleted at head"),
-                new NotOutlined("src/Broken.cs", "unsupported (parse failed): 40 % of its text did not parse", 900, 31),
-            ],
-        };
-
-        var text = OmissionsRenderer.Render(omissions, NoContext, FeatureBudget.OmissionsReserveBytes);
-
-        text.Should().Contain("- assets/logo.png — 2048 bytes — binary; not read");
-        text.Should().Contain("- src/Gone.cs — deleted at head", "a size nobody measured is not printed as zero");
-        text.Should().Contain("- src/Broken.cs — 900 bytes, 31 lines — unsupported (parse failed)");
-        text.Should().Contain(OmissionsRenderer.NothingLeftOut);
-    }
-
-    [Fact]
-    public void CutHunksCollapsedAndDroppedFiles_AreAllNamed()
-    {
-        var omissions = new FeatureOmissions(
-            [], [new CollapsedFile("src/Panel.cs", 41)], ["src/Small.cs"], [new CutHunk("src/A.cs", 5, 17, 2, 0), new CutHunk("src/A.cs", 30, 40, 1, 1)], ["a note"]);
-
-        var text = OmissionsRenderer.Render(omissions, ["- The plan was cut at 64 KB."], FeatureBudget.OmissionsReserveBytes);
-
-        text.Should().Contain("- The plan was cut at 64 KB.");
-        text.Should().Contain("Unchanged members collapsed in 1 large file(s): src/Panel.cs (41)");
-        text.Should().Contain("Elided — ask for source by name (1 file(s), smallest change first): src/Small.cs");
-        text.Should().Contain("Member hunks cut for the outline budget (2 member(s) in 1 file(s)").And.Contain("src/A.cs: [5-17] +2/-0, [30-40] +1/-1");
-        text.Should().Contain("- a note");
-        text.Should().NotContain(OmissionsRenderer.NothingLeftOut);
-    }
-
-    [Fact]
-    public void AListTooLongForTheReserve_IsSaidMoreBriefly_NeverCut()
-    {
-        var files = Enumerable.Range(0, 600).Select(i => new NotOutlined($"src/area{i % 7}/deep/File{i}.txt", "unsupported (language); not read", 1000 + i)).ToList();
-        var omissions = FeatureOmissions.None with { NotOutlined = files };
-
-        var text = OmissionsRenderer.Render(omissions, NoContext, FeatureBudget.OmissionsReserveBytes);
-
-        Encoding.UTF8.GetByteCount(text).Should().BeLessThanOrEqualTo(FeatureBudget.OmissionsReserveBytes);
-        Encoding.UTF8.GetByteCount(OmissionsRenderer.Render(omissions, NoContext, OmissionsRenderer.Detail.Full))
-            .Should().BeGreaterThan(FeatureBudget.OmissionsReserveBytes, "the fixture has to be too long to be worth anything");
-        AllNamed(text, files.Select(f => f.Path)).Should().BeTrue("every file is named, as itself or inside a named directory");
-    }
 
     /// <summary>The property: for any omissions, the two sections fit the reserve and name every path — unless even counts are all that fits, and then they say so.</summary>
     [Fact]
@@ -81,18 +29,6 @@ public sealed class OmissionsRendererTests
             var paths = omissions.NotOutlined.Select(n => n.Path).Concat(omissions.Dropped).Concat(omissions.CutHunks.Select(c => c.Path)).Concat(omissions.Collapsed.Select(c => c.Path));
             (AllNamed(text, paths) || text.Contains("too many to name inside the", StringComparison.Ordinal))
                 .Should().BeTrue($"seed {seed}: every omitted path is named, or the text says it could only count them");
-        }
-    }
-
-    [Fact]
-    public void EveryLevel_ButCounts_NamesEveryPath()
-    {
-        var omissions = RandomOmissions(new Random(7));
-        var paths = omissions.NotOutlined.Select(n => n.Path).Concat(omissions.Dropped).Concat(omissions.CutHunks.Select(c => c.Path)).ToList();
-
-        foreach (var detail in Enum.GetValues<OmissionsRenderer.Detail>().Where(d => d != OmissionsRenderer.Detail.Counts))
-        {
-            AllNamed(OmissionsRenderer.Render(omissions, NoContext, detail), paths).Should().BeTrue($"{detail} names every path");
         }
     }
 

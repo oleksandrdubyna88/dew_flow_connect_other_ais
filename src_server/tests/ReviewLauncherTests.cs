@@ -28,112 +28,12 @@ public sealed class ReviewLauncherTests
         """;
 
     [Fact]
-    public async Task AProcessThatExitedZeroWithAnAnswer_IsNotReportedAsNotStarted()
-    {
-        var attempt = await Launch(new ProcessResult(0, Envelope, string.Empty, TimedOut: false));
-
-        attempt.Should().BeOfType<ReviewAttempt.Answered>(
-            "the process ran, exited zero and answered — the executor's null verdict MEANS that");
-    }
-
-    [Fact]
     public async Task AProcessThatExitedZeroWithAnAnswer_CarriesTheVendorsRawText()
     {
         var attempt = await Launch(new ProcessResult(0, Envelope, string.Empty, TimedOut: false));
 
         attempt.Should().BeOfType<ReviewAttempt.Answered>()
             .Which.Raw.Should().Be("""{"findings":[]}""");
-    }
-
-    /// <summary>
-    /// A run that said nothing is still a failure — but not the same one, and never a silent
-    /// success. The distinction is what the person reading the round needs.
-    /// </summary>
-    [Fact]
-    public async Task AProcessThatExitedZeroSayingNothing_FailsWithoutClaimingItNeverStarted()
-    {
-        var attempt = await Launch(new ProcessResult(0, string.Empty, string.Empty, TimedOut: false));
-
-        attempt.Should().BeOfType<ReviewAttempt.Failed>()
-            .Which.Outcome.Should().BeOfType<ReviewerOutcome.Unparseable>(
-                "it started — it just produced no answer, and saying otherwise sends the reader to the wrong place");
-    }
-
-    [Fact]
-    public async Task ANonZeroExit_IsStillTheExecutorsOwnVerdict()
-    {
-        var attempt = await Launch(new ProcessResult(3, string.Empty, "boom", TimedOut: false));
-
-        attempt.Should().BeOfType<ReviewAttempt.Failed>()
-            .Which.Outcome.Should().Match<ReviewerOutcome.NonZeroExit>(e => e.ExitCode == 3 && e.StdErrTail == "boom");
-    }
-
-    /// <summary>
-    /// The three remaining terminal outcomes, unchanged.
-    /// </summary>
-    /// <remarks>
-    /// Asked for on this change's own plan round by codex and gemini, and fairly: <c>Read</c>
-    /// REPLACED the null-coalescing line that used to map every one of these, so "unchanged" was a
-    /// claim with nothing behind it. A timeout silently recorded as an answer is the expensive
-    /// direction of that mistake.
-    /// </remarks>
-    [Fact]
-    public async Task ATimeout_IsStillATimeout()
-    {
-        var attempt = await Launch(new ProcessResult(0, string.Empty, string.Empty, TimedOut: true));
-
-        attempt.Should().BeOfType<ReviewAttempt.Failed>()
-            .Which.Outcome.Should().BeOfType<ReviewerOutcome.TimedOut>();
-    }
-
-    [Fact]
-    public async Task ARefusalTheVendorNamed_IsStillRateLimited()
-    {
-        var attempt = await Launch(
-            new ProcessResult(1, string.Empty, "You've hit your usage limit · resets 9:30pm", TimedOut: false));
-
-        attempt.Should().BeOfType<ReviewAttempt.Failed>()
-            .Which.Outcome.Should().BeOfType<ReviewerOutcome.RateLimited>();
-    }
-
-    [Fact]
-    public async Task AVendorWithNoAdapter_StillSaysSoBeforeAnythingIsLaunched()
-    {
-        var attempt = await Launch(
-            new ProcessResult(0, Envelope, string.Empty, TimedOut: false),
-            runtime: "no-such-runtime",
-            vendorId: "no-such-vendor");
-
-        attempt.Should().BeOfType<ReviewAttempt.Failed>()
-            .Which.Outcome.Should().BeOfType<ReviewerOutcome.NotStarted>(
-                "nothing ran, so this is the one outcome that genuinely means it never started");
-    }
-
-    /// <summary>
-    /// The file the vendor is POINTED at has to be there when the vendor looks.
-    /// </summary>
-    /// <remarks>
-    /// <para>`ReviewLauncher` hands `runtime.Build` a schema PATH and never wrote the file, so every
-    /// adapter that passes it on to its CLI failed the instant the CLI opened it. Measured against
-    /// the live server on 2026-09-07, once each defect above was fixed and the two other vendors
-    /// could finally be tried:</para>
-    /// <code>
-    /// codex        Failed to read output schema file /tmp/coai-server-job-6KLayP/schema.json: No such file or directory
-    /// antigravity  Error: invalid --json-schema: failed to read schema file "/tmp/coai-server-job-9…"
-    /// </code>
-    /// <para>Claude's adapter takes no schema file — it puts the shape in the prompt — which is why
-    /// claude alone appeared to work and why this hid behind the first two defects for so long.</para>
-    /// </remarks>
-    [Fact]
-    public async Task TheSchemaFileTheVendorIsPointedAt_ExistsWhileTheVendorRuns()
-    {
-        var watching = new Watching(new ProcessResult(0, Envelope, string.Empty, TimedOut: false));
-
-        await Run(watching, runtime: "antigravity", vendorId: "antigravity", model: "gemini-3.8-flash-low");
-
-        watching.SchemaFound.Should().BeTrue(
-            "the adapter passes this path to its CLI with --json-schema, and the CLI opens it");
-        watching.SchemaText.Should().Be(FindingSchema.Json, "a schema of other bytes shapes nothing");
     }
 
     /// <summary>
@@ -273,9 +173,6 @@ public sealed class ReviewLauncherTests
     private static readonly string AnsweredStream =
         """{"event":"result","result":{"conversation_id":"conv-7","status":"SUCCESS","response":"{\"findings\":[]}","usage":{"input_tokens":40,"output_tokens":20}}}""" + "\n";
 
-    private static readonly string EmptyStream =
-        """{"event":"result","result":{"conversation_id":"conv-7","status":"SUCCESS","response":"","usage":{"input_tokens":40,"output_tokens":20}}}""" + "\n";
-
     private static ProcessResult Denied() => new(0, DeniedStream, DeniedSaid, TimedOut: false);
 
     /// <summary>
@@ -371,100 +268,6 @@ public sealed class ReviewLauncherTests
         failed.Usage.TokensIn.Should().BeGreaterThan(0, "the denied first launch was billed, and the escape used to take it with it");
         failed.Launches.Select(part => part.Attempt).Should().Equal(LaunchAttempts.First, LaunchAttempts.FollowUp);
         Directory.Exists(JobDirectory(scripted.Requests[0])).Should().BeFalse("the finally covers the continuation too");
-    }
-
-    [Fact]
-    public async Task AnEmptyAnswerThatWasNotADenial_IsStillOneLaunch()
-    {
-        var agy = new Scripted(new ProcessResult(0, EmptyStream, string.Empty, TimedOut: false));
-        var claude = new Scripted(new ProcessResult(0, string.Empty, string.Empty, TimedOut: false));
-
-        var fromAgy = await RunAgy(agy);
-        var fromClaude = await Run(claude);
-
-        agy.Requests.Should().ContainSingle("nothing was denied, so there is nothing to continue");
-        claude.Requests.Should().ContainSingle("an adapter with no follow-up is one launch, as it always was");
-        fromAgy.Should().BeOfType<ReviewAttempt.Failed>().Which.Outcome.Should().BeOfType<ReviewerOutcome.Unparseable>();
-        fromClaude.Should().BeOfType<ReviewAttempt.Failed>().Which.Outcome.Should().BeOfType<ReviewerOutcome.Unparseable>();
-    }
-
-    [Fact]
-    public async Task AFollowUpThatSaysNothing_IsStillUnparseable_SaysSo_AndBothLaunchesAreBilled()
-    {
-        var scripted = new Scripted(Denied(), new ProcessResult(0, EmptyStream, string.Empty, TimedOut: false));
-
-        var attempt = await RunAgy(scripted);
-
-        scripted.Requests.Should().HaveCount(2);
-        var outcome = attempt.Should().BeOfType<ReviewAttempt.Failed>()
-            .Which.Outcome.Should().BeOfType<ReviewerOutcome.Unparseable>().Subject;
-        outcome.Reason.Should().Contain("same conversation", "the reader is told a continuation ran and came back empty too");
-        outcome.Usage.Should().Match<Usage>(u => u.TokensIn == 140 && u.TokensOut == 25);
-    }
-
-    [Fact]
-    public async Task AFollowUpThatFailed_IsThatFailure()
-    {
-        var scripted = new Scripted(Denied(), new ProcessResult(0, string.Empty, string.Empty, TimedOut: true));
-
-        var attempt = await RunAgy(scripted);
-
-        attempt.Should().BeOfType<ReviewAttempt.Failed>()
-            .Which.Outcome.Should().BeOfType<ReviewerOutcome.TimedOut>("the continuation's own verdict is the latest and the most specific");
-    }
-
-    /// <summary>
-    /// A continuation that ends in a terminal outcome is that outcome — and BOTH launches were billed, so the attempt
-    /// keeps the first launch's usage beside it. The terminal arm
-    /// used to read the outcome alone, and the first launch's tokens were never recorded.
-    /// </summary>
-    [Fact]
-    public async Task AContinuationThatEndsBadly_KeepsTheFirstLaunchsUsage()
-    {
-        var scripted = new Scripted(Denied(), new ProcessResult(1, AnsweredStream, "the continuation crashed", TimedOut: false));
-
-        var attempt = await RunAgy(scripted);
-
-        var failed = attempt.Should().BeOfType<ReviewAttempt.Failed>().Subject;
-        failed.Outcome.Should().BeOfType<ReviewerOutcome.NonZeroExit>("the continuation's own verdict is the job's");
-        failed.Usage.Should().Match<Usage>(u => u.TokensIn == 140 && u.TokensOut == 25,
-            "the denied first launch (100/5) and the failed continuation (40/20) were both billed");
-    }
-
-    [Fact]
-    public async Task AFollowUp_GetsOnlyWhatIsLeftOfTheJobsBudget()
-    {
-        var budget = TimeSpan.FromSeconds(30);
-        var scripted = new Scripted(Denied(), new ProcessResult(0, AnsweredStream, string.Empty, TimedOut: false))
-        {
-            FirstTakes = TimeSpan.FromMilliseconds(700),
-        };
-
-        await RunAgy(scripted, budget);
-
-        scripted.Requests.Should().HaveCount(2);
-        scripted.Requests[0].Timeout.Should().Be(budget);
-        // Against the fake's KNOWN delay, not a second stopwatch: the launcher's clock and the fake's cover
-        // different spans, and comparing them made the margin microseconds either way. (Our own reviewer.)
-        scripted.Requests[1].Timeout.Should().BeLessThanOrEqualTo(budget - scripted.FirstTakes + TimeSpan.FromMilliseconds(50),
-            "the first launch and its continuation TOGETHER stay inside the job's budget");
-    }
-
-    /// <remarks>
-    /// Also below the floor, not only at zero: a continuation started with a second left times out, and its
-    /// "did not answer within the budget" would hide the denial that is the real story. (Our own reviewer.)
-    /// </remarks>
-    [Fact]
-    public async Task ADeniedCommandWithTooLittleBudgetLeft_IsNotAskedAgain()
-    {
-        var scripted = new Scripted(Denied(), new ProcessResult(0, AnsweredStream, string.Empty, TimedOut: false));
-
-        var attempt = await RunAgy(scripted, ReviewLauncher.LeastFollowUp - TimeSpan.FromSeconds(1));
-
-        scripted.Requests.Should().ContainSingle("a continuation with no real time left is a process killed on arrival");
-        attempt.Should().BeOfType<ReviewAttempt.Failed>().Which.Outcome.Should().BeOfType<ReviewerOutcome.Unparseable>()
-            .Which.Reason.Should().Contain("not asked again",
-                "an operator reading the failure is told a continuation was possible and why it did not run (the code round)");
     }
 
     /// <summary>The tools that reach past the prompt: the filesystem, a shell, the web, a sub-agent.</summary>

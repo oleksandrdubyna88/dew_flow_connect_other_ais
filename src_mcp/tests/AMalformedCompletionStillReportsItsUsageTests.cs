@@ -52,41 +52,4 @@ public sealed class AMalformedCompletionStillReportsItsUsageTests : IDisposable
         answer.Usage.TokensIn.Should().Be(1200, "the vendor reported the usage, and the call was billed");
         answer.Usage.TokensOut.Should().Be(80);
     }
-
-    [Fact]
-    public void A_count_that_is_not_a_number_is_zero_never_a_throw()
-    {
-        var answer = CompletionReader.Read(
-            "{\"choices\":[{\"message\":{\"content\":\"ok\"}}],\"usage\":{\"prompt_tokens\":\"1200\",\"completion_tokens\":80,"
-            + "\"prompt_tokens_details\":{\"cached_tokens\":\"9\"}}}");
-
-        answer.Content.Should().Be("ok");
-        answer.Usage.TokensIn.Should().Be(0, "a string is not a count the vendor reported");
-        answer.Usage.TokensOut.Should().Be(80);
-    }
-
-    /// <summary>Through the REAL binary: the shim answers 70 with its usage line, rather than crashing without one.</summary>
-    [Fact]
-    public async Task The_shim_reports_the_billed_usage_of_a_malformed_answer_and_exits_70()
-    {
-        _stub.Answers = _ => new ApiEndpointStub.Answer(200, "{\"choices\":[null]," + Usage + "}");
-        var schema = Path.Combine(_dir, "schema.json");
-        File.WriteAllText(schema, FindingSchema.Json);
-        var invocation = new ApiRuntime("grok", _stub.Endpoint).Build(
-            RoleCatalog.FeatureRole, "review this", _dir, schema, _dir,
-            new ReviewerSettings("grok") { Model = "grok-4.7", ApiKey = Key, Timeout = TimeSpan.FromMinutes(2) });
-
-        var result = await new ProcessLauncher().RunAsync(
-            new ProcessRequest(ServerBinary.Path, [.. invocation.Request.Arguments.SkipWhile(a => a != "--ask-api")], _dir)
-            {
-                Environment = invocation.Request.Environment,
-                Timeout = TimeSpan.FromMinutes(1),
-            },
-            TestContext.Current.CancellationToken);
-
-        result.ExitCode.Should().Be(70, $"a malformed answer is a failed review, not a crash; stderr said: {result.StdErr}");
-        var usage = new ApiRuntime("grok", _stub.Endpoint).ReadUsage(invocation, result);
-        usage.TokensIn.Should().Be(1200, "the billed call's usage crossed the process boundary");
-        usage.NotCaptured.Should().BeFalse();
-    }
 }

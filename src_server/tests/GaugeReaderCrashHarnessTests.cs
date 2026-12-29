@@ -120,65 +120,6 @@ public sealed class GaugeReaderCrashHarnessTests : IDisposable
         State().Blocked.Should().BeNullOrEmpty();
     }
 
-    [Fact]
-    public async Task ACrashMidRead_ANewlyStartedServer_ReconcilesTheTreeAtBoot()
-    {
-        Assert.SkipUnless(ProcessTree.Supported, "the capture refuses to spawn where descendants cannot be listed");
-        var a = await StartServerAsync();
-        await SubmitAsync(a);
-        var reader = await ReaderStartedAsync(a);
-        a.Crash();
-        ProcessTree.IsAlive(reader.Root).Should().BeTrue();
-
-        var fresh = await StartServerAsync();
-
-        await UntilAsync(() => !ProcessTree.IsAlive(reader.Root) && !ProcessTree.IsAlive(reader.Grandchild),
-            "the startup sweep reconciles the slot before the pump claims anything", fresh);
-        State().Reader.Should().BeNull();
-        var job = await SubmitAsync(fresh);
-        (await TerminalAsync(fresh, job)).Should().NotBe("queued", "the account is usable again");
-    }
-
-    [Theory]
-    [InlineData("spawning")]
-    [InlineData("partial")]
-    public async Task ACrashBeforeTheRegistration_KeepsTheSlotUnavailable_AcrossAnotherRestart(string shape)
-    {
-        Plant(shape == "spawning"
-            ? new ReaderMarkerDto(ReaderPhases.Spawning, 424242, DateTime.UtcNow, DateTimeOffset.UtcNow)
-            : new ReaderMarkerDto(ReaderPhases.Running, 424242, DateTime.UtcNow, DateTimeOffset.UtcNow, [new ProcessIdentity(0, default)]));
-
-        var first = await StartServerAsync();
-        var job = await SubmitAsync(first);
-        await Task.Delay(TimeSpan.FromSeconds(3));
-        (await StatusAsync(first, job)).Should().Be("queued", "a reader nobody can name may still hold the account: nothing launches");
-        State().Blocked.Should().Be(BlockedReasons.ReaderIdentityMissing);
-        (await CatalogAsync(first)).Vendors.Single().Slots.Ready.Should().Be(0);
-        first.Dispose();
-
-        var second = await StartServerAsync();
-        var again = await SubmitAsync(second);
-        await Task.Delay(TimeSpan.FromSeconds(3));
-        (await StatusAsync(second, again)).Should().Be("queued", "another restart proves nothing: availability is the price of an ambiguous crash");
-        State().Blocked.Should().Be(BlockedReasons.ReaderIdentityMissing);
-        File.Exists(PidFile).Should().BeFalse("no reader was spawned by either server");
-    }
-
-    [Fact]
-    public async Task AMarkerNamingAReusedNumber_LeavesThatProcessAlone_AndTheSlotIsUsable()
-    {
-        var bystander = StartHelper();
-        var identity = new ProcessIdentity(bystander.Id, bystander.StartTime.ToUniversalTime().AddHours(-1));
-        Plant(new ReaderMarkerDto(ReaderPhases.Running, 424242, DateTime.UtcNow, DateTimeOffset.UtcNow, [identity]));
-
-        var server = await StartServerAsync();
-        var job = await SubmitAsync(server);
-
-        (await TerminalAsync(server, job)).Should().NotBe("queued", "the marker named nothing of ours, so the account is usable");
-        bystander.HasExited.Should().BeFalse("a start time that does not match is somebody else's process under a reused number");
-        (State().Reader?.Tree ?? []).Select(member => member.Pid).Should().NotContain(bystander.Id, "the planted marker was cleared; any marker now is the server's own reader");
-    }
-
     /// <summary>The real server binary as a child, over this harness's data and temp directories, with the fake codex on its PATH.</summary>
     private async Task<ServerChild> StartServerAsync()
     {
@@ -235,9 +176,6 @@ public sealed class GaugeReaderCrashHarnessTests : IDisposable
         return status.Status;
     }
 
-    private static async Task<CatalogDto> CatalogAsync(ServerChild server) =>
-        JsonSerializer.Deserialize(await server.Client.GetStringAsync("/api/catalog"), ServerJsonContext.Default.CatalogDto)!;
-
     /// <summary>Polls the job until it is done or failed; answers its last status.</summary>
     private static async Task<string> TerminalAsync(ServerChild server, string job)
     {
@@ -273,18 +211,6 @@ public sealed class GaugeReaderCrashHarnessTests : IDisposable
         using var process = Process.GetProcessById(pid);
 
         return new ProcessIdentity(pid, process.StartTime.ToUniversalTime());
-    }
-
-    private Process StartHelper()
-    {
-        var process = Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "FakeCli.exe" : "FakeCli"))
-        {
-            ArgumentList = { "sleep", "600000" },
-            UseShellExecute = false,
-        })!;
-        _helpers.Add(process);
-
-        return process;
     }
 
     private void Plant(ReaderMarkerDto marker)

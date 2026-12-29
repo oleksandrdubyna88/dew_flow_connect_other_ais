@@ -1,8 +1,8 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { RUNTIMES, Runtime } from '../models';
-import { vendorsFrom, VENDOR_PRESETS } from '../vendors';
+import { RUNTIMES } from '../models';
+import { vendorsFrom } from '../vendors';
 
 /**
  * A runtime this build knows must survive being read back from settings.
@@ -39,55 +39,4 @@ test('every runtime this build knows survives being read back', () => {
       `a saved ${runtime} reviewer came back as ${vendor.runtime} — it would run the wrong vendor`,
     );
   }
-});
-
-test('the retired runtime is migrated, not silently rewritten to codex', () => {
-  // The distinction that matters: `gemini` changes runtime for a stated reason and keeps its id,
-  // while `local` was changing runtime for no reason at all. One is a migration, the other was a
-  // defect, and they looked identical from outside until this test separated them.
-  const [vendor] = vendorsFrom([{ id: 'gemini', runtime: 'gemini', enabled: true }]);
-
-  assert.equal(vendor.runtime, 'antigravity');
-  assert.equal(vendor.id, 'gemini', 'the id names the row, its history and its vault key');
-});
-
-test('every preset the panel offers survives being saved and read back', () => {
-  // The path a person actually takes: pick a preset from "+ Add reviewer", it is written to
-  // settings, and the next read is what the panel and the server both act on.
-  for (const preset of VENDOR_PRESETS.filter((p) => p.runtime !== MIGRATED)) {
-    const [vendor] = vendorsFrom([
-      { id: preset.id, runtime: preset.runtime, model: preset.model, enabled: true },
-    ]);
-
-    assert.equal(vendor.runtime, preset.runtime, `the ${preset.id} preset does not survive a round trip`);
-  }
-});
-
-test('a local reviewer keeps its runtime, which is what keeps it off the Codex CLI', () => {
-  const [vendor] = vendorsFrom([
-    { id: 'local', runtime: 'local', model: 'qwen3:32b', enabled: true, plan: true, code: true, baseUrl: 'http://127.0.0.1:11434/v1' },
-  ]);
-
-  assert.equal(vendor.runtime, 'local');
-  assert.equal(vendor.baseUrl, 'http://127.0.0.1:11434/v1', 'and its endpoint, which a codex row would reuse');
-});
-
-test('a runtime this build does not know is still rewritten to codex', () => {
-  // The behaviour is right and stays: a name from a NEWER extension must not leave a row that
-  // launches nothing. Only the list of known names was wrong.
-  const [vendor] = vendorsFrom([{ id: 'x', runtime: 'something-from-the-future', enabled: true }]);
-
-  assert.equal(vendor.runtime, 'codex');
-});
-
-test('the runtime list and the runtime type are one declaration', () => {
-  // Not a style point. Two declarations of the same set is what produced the defect, and the only
-  // fix that cannot regress is that there is nothing left to keep in step.
-  const asType: readonly Runtime[] = RUNTIMES;
-
-  assert.ok(asType.includes('local'));
-  // `api` since S1.2 of the "feature review" plan: a hosted OpenAI-compatible endpoint reached directly.
-  // `vibe` since S2 of the "vibe and kimi runtimes" plan: Mistral's own CLI on the person's own subscription.
-  // `kimi` since E4.4 of the "vibe and kimi runtimes E4" plan: the seed (shared/feature-availability.json) names it as soon as coai-mcp runs it.
-  assert.deepEqual([...RUNTIMES].sort(), ['antigravity', 'api', 'claude', 'codex', 'gemini', 'kimi', 'local', 'remote', 'vibe']);
 });

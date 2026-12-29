@@ -42,17 +42,6 @@ public sealed class ARoundsNumberComesFromTheJournalTests : IAsyncLifetime
 
     private const string Clean = """{"findings": []}""";
 
-    private const string ThreeMajors = """
-        {"findings": [
-          {"severity": "major", "category": "security", "file": "app.cs", "line": 10,
-           "title": "token compared with ==", "why": "timing side channel", "fix": "FixedTimeEquals"},
-          {"severity": "major", "category": "reliability", "file": "app.cs", "line": 40,
-           "title": "no timeout on the outbound call", "why": "a hung peer hangs the request", "fix": "add a timeout"},
-          {"severity": "major", "category": "architecture", "file": "app.cs", "line": 70,
-           "title": "the parser reaches into the transport", "why": "layers cross", "fix": "invert it"}
-        ]}
-        """;
-
     private readonly ProcessLauncher _launcher = new();
     private string _repo = string.Empty;
     private string _data = string.Empty;

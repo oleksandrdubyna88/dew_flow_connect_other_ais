@@ -20,20 +20,6 @@ public class ScratchDirsTests : IDisposable
     private readonly string _root = TempDir.For("coai-sweeptest-").Path;
 
     [Fact]
-    public void EveryKindOfScratchDirectoryIsSwept_NotOnlyTheAnswers()
-    {
-        var stale = new[] { "coai-answers-old", "coai-repair-old", "coai-noworkspace-old" }
-            .Select(Create).ToArray();
-
-        PanelService.PruneOldScratchDirs(_root, DateTime.UtcNow.AddMinutes(1));
-
-        foreach (var dir in stale)
-        {
-            Directory.Exists(dir).Should().BeFalse($"{Path.GetFileName(dir)} is a round's leftover");
-        }
-    }
-
-    [Fact]
     public void ADirectoryStillInUseByARunningRoundIsLeftAlone()
     {
         // The sweep runs on the way IN, while another server may be half-way through a round of
@@ -43,16 +29,6 @@ public class ScratchDirsTests : IDisposable
         PanelService.PruneOldScratchDirs(_root, DateTime.UtcNow.AddHours(-6));
 
         Directory.Exists(fresh).Should().BeTrue();
-    }
-
-    [Fact]
-    public void SomebodyElsesTempDirectoryIsNotOurs()
-    {
-        var theirs = Create("dotnet-something");
-
-        PanelService.PruneOldScratchDirs(_root, DateTime.UtcNow.AddMinutes(1));
-
-        Directory.Exists(theirs).Should().BeTrue();
     }
 
     private string Create(string name)

@@ -113,15 +113,6 @@ internal static class GaugeFixtures
         }
     }
 
-    /// <summary>A launcher whose every start throws — the infrastructure failing under the capture.</summary>
-    public sealed class Throwing : IProcessLauncher
-    {
-        public IProcessLauncher For(IProcessTracker tracker) => this;
-
-        public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken ct = default) =>
-            throw new IOException("the reader could not be started");
-    }
-
     /// <summary>
     /// A launcher that records the root through the slot's REAL tracker — a pid that is no longer that process — and then
     /// fails as the launcher does when a descendant would not record: the tree ended, the identity on disk partial

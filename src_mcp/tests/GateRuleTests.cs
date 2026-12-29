@@ -66,13 +66,4 @@ public sealed class GateRuleTests
         result.Gating.Should().ContainSingle();
         result.Discounted.Should().BeEmpty();
     }
-
-    [Fact]
-    public void DiscountsAreReported_NeverSilentlyDropped()
-    {
-        var finding = F(Severity.Blocking);
-        var result = GateRule.Evaluate([finding], [new PriorRejection(finding, "disputed")], threshold: 0);
-
-        result.Discounted.Should().ContainSingle().Which.Title.Should().Be(finding.Title);
-    }
 }

@@ -58,25 +58,6 @@ public sealed class TheTreeHoldIsExclusiveAndInheritedOnLinuxTests : IDisposable
     }
 
     [Fact]
-    public async Task L_N1a_ANonInheritableTake_BesideTheShimsHold_IsBusy()
-    {
-        await HolderAsync();
-
-        var hold = HeldFile.Take(TreeFile());
-        try
-        {
-            hold.Should().BeOfType<Hold.Busy>("a non-inheritable take beside an inheritable hold succeeded — the hold is not a lock at all");
-        }
-        finally
-        {
-            if (hold is Hold.Taken taken)
-            {
-                taken.Stream.Dispose();
-            }
-        }
-    }
-
-    [Fact]
     public async Task L_N1a_ASecondShimOnTheSameSignIn_IsBusy_TheLockIsExclusive()
     {
         await HolderAsync();

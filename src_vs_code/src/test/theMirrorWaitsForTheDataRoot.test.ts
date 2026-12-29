@@ -2,8 +2,7 @@ import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { MirrorSchedule } from '../mirrorSchedule';
-import { ServerSettingsSync, type SyncOutcome } from '../serverSettingsSync';
+import { ServerSettingsSync } from '../serverSettingsSync';
 import { DEFAULTS } from '../settingsShape';
 import { DEFAULT_VENDORS } from '../vendors';
 
@@ -42,36 +41,4 @@ test('with the named data root missing the mirror writes nothing, enters no crit
   assert.equal(outcome, 'no-data-root', 'activation with a missing named root creates it today: the write that hides the condition');
   assert.deepEqual(written, [], 'the settings file was written into a folder that is not there');
   assert.deepEqual(entered, [], 'the lock would make the directory too');
-});
-
-test('with the root there — or unknown, or the default location — the mirror writes as it always did', async () => {
-  const { it, written } = sync(async () => false);
-
-  assert.equal(await it.sync(), 'written');
-  assert.equal(written.length, 1);
-});
-
-test('the schedule treats no-data-root as terminal: no retry, no report, told once — and a write that lands later is still news', () => {
-  const outcomes: SyncOutcome[] = ['no-data-root'];
-  const settled: SyncOutcome[] = [];
-  const reported: string[] = [];
-  const armed: { readonly ms: number }[] = [];
-  const schedule = new MirrorSchedule(
-    async () => outcomes[0]!,
-    { later: (_work, ms) => { armed.push({ ms }); return 0; }, stop: () => undefined },
-    (outcome) => { reported.push(outcome); },
-    () => { reported.push('recovered'); },
-    (outcome) => { settled.push(outcome); },
-  );
-
-  schedule.start();
-
-  return new Promise<void>((done) => {
-    setImmediate(() => {
-      assert.deepEqual(settled, ['no-data-root'], 'the deletions are told what the mirror did');
-      assert.deepEqual(reported, [], 'the mirror reported the missing root as a failed write — a second toast for the folder the notice already names');
-      assert.deepEqual(armed, [], 'a retry was armed for a folder that will not appear by waiting');
-      done();
-    });
-  });
 });

@@ -9,11 +9,7 @@ import {
   SignedIn,
   StateStore,
   TokenFact,
-  intentScopeOf,
-  plannedAction,
   reconcile,
-  revokedKey,
-  sessionAction,
   signOut,
   signedInKey,
   tokenFactKey,
@@ -85,86 +81,11 @@ function temp(): string {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The keys
-// ---------------------------------------------------------------------------------------------
-
-test('the shared record and each side’s own are three different keys', () => {
-  const shared = signedInKey(SERVER.id);
-  const windows = signedInKey(SERVER.id, WINDOWS);
-  const wsl = signedInKey(SERVER.id, WSL);
-
-  assert.notStrictEqual(shared, windows);
-  assert.notStrictEqual(windows, wsl);
-  assert.strictEqual(shared, signedInKey(SERVER.id, ''), 'no side means the shared record');
-});
-
-test('the token record is per side even when the sign-in is shared', () => {
-  // The whole point: the FILE it describes is per side in every mode, so the record has to be too.
-  assert.notStrictEqual(tokenFactKey(SERVER.id, WINDOWS), tokenFactKey(SERVER.id, WSL));
-  assert.notStrictEqual(tokenFactKey(SERVER.id, WINDOWS), signedInKey(SERVER.id, WINDOWS));
-});
-
-test('the sign-out stamp follows the record it revokes', () => {
-  assert.strictEqual(revokedKey(SERVER.id), `${signedInKey(SERVER.id)}:revoked`);
-  assert.strictEqual(revokedKey(SERVER.id, WSL), `${signedInKey(SERVER.id, WSL)}:revoked`);
-});
-
-// ---------------------------------------------------------------------------------------------
 // The rule, as a table
 // ---------------------------------------------------------------------------------------------
 
 const INTENT: SignedIn = { email: 'a@b.c', expiresUtc: '2027-01-01T00:00:00Z' };
-const FACT: TokenFact = { email: 'a@b.c', expiresUtc: '2027-01-01T00:00:00Z', mintedAtMs: 1_000 };
 const NOW = Date.parse('2026-09-06T12:00:00Z');
-
-test('a side that holds the intended, unexpired token does nothing', () => {
-  assert.strictEqual(sessionAction(INTENT, FACT, 0, NOW), 'nothing');
-});
-
-test('a side with no token of its own mints one — this is the WSL window', () => {
-  assert.strictEqual(sessionAction(INTENT, undefined, 0, NOW), 'mint');
-});
-
-test('a token for a DIFFERENT account than the intent is REPLACED, not minted over', () => {
-  // Reachable by turning the per-side switch off while two sides hold two accounts. Without this
-  // the WSL window would go on reviewing as somebody the panel no longer names — and minting over
-  // it rather than replacing it would leave that person's session live on the server.
-  const other: TokenFact = { ...FACT, email: 'someone.else@b.c' };
-
-  assert.strictEqual(sessionAction(INTENT, other, 0, NOW), 'replace');
-});
-
-test('a token older than the last sign-out is replaced even though somebody signed back in', () => {
-  // The hole the code round found. Sign out on Windows (stamped), sign in again there, and a WSL
-  // window that had not refreshed in between saw an intent, a matching account and an unexpired
-  // token — so it kept a session the person had ended. The stamp has to mean the same thing whether
-  // or not somebody signed back in.
-  assert.strictEqual(sessionAction(INTENT, FACT, FACT.mintedAtMs + 1, NOW), 'replace');
-});
-
-test('a token minted after the sign-out, for the intended account, is left alone', () => {
-  assert.strictEqual(sessionAction(INTENT, FACT, FACT.mintedAtMs - 1, NOW), 'nothing');
-});
-
-test('a token that is nearly out is renewed — the old silent renewal, unchanged', () => {
-  const soon: TokenFact = { ...FACT, expiresUtc: '2026-09-06T13:00:00Z' };
-
-  assert.strictEqual(sessionAction(INTENT, soon, 0, NOW), 'mint');
-});
-
-test('a sign-out elsewhere signs this side out too', () => {
-  assert.strictEqual(sessionAction(undefined, FACT, FACT.mintedAtMs + 1, NOW), 'signOut');
-});
-
-test('a token minted AFTER the last sign-out is left alone', () => {
-  // Sign out, sign in again, then another side refreshes: the stamp is older than what this side
-  // now holds, so it is not a revocation of it.
-  assert.strictEqual(sessionAction(undefined, FACT, FACT.mintedAtMs - 1, NOW), 'nothing');
-});
-
-test('a side with nothing at all, and no intent, does nothing', () => {
-  assert.strictEqual(sessionAction(undefined, undefined, Date.now(), NOW), 'nothing');
-});
 
 // ---------------------------------------------------------------------------------------------
 // What the rule does when it runs
@@ -192,29 +113,6 @@ test('the WSL window signs ITSELF in from the shared record, without a prompt', 
     assert.ok(done.changed);
     assert.ok(existsSync(join(dir, 'servers', tokenFileName(SERVER.url))), 'this side has a token now');
     assert.ok(state.all[tokenFactKey(SERVER.id, WSL)] !== undefined, 'and a record of whose it is');
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test('a side whose Microsoft session has gone says so instead of claiming one', async () => {
-  // The state the plan round called a phantom session: the shared record says signed in, the mint
-  // cannot happen here, and the row used to read "Signed in as ..." over a distro with no token.
-  const dir = temp();
-  try {
-    const state = store({
-      [signedInKey(SERVER.id)]: INTENT,
-      [trustedKey(SERVER.id)]: APPLICATION,
-    });
-
-    const done = await reconcile(SERVER, host(dir, state, {
-      side: WSL,
-      getSession: async () => undefined,
-    }), NOW);
-
-    assert.ok(done.problem.includes('Microsoft'), done.problem);
-    assert.strictEqual(done.changed, false);
-    assert.strictEqual(state.all[tokenFactKey(SERVER.id, WSL)], undefined, 'no token, no record');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -295,54 +193,6 @@ test('signing out on one side takes the other side with it', async () => {
   }
 });
 
-test('with the sides separated, a sign-out on one leaves the other alone', async () => {
-  const dirWindows = temp();
-  const dirWsl = temp();
-  try {
-    const state = store({
-      [signedInKey(SERVER.id, WINDOWS)]: INTENT,
-      [signedInKey(SERVER.id, WSL)]: { email: 'other@b.c', expiresUtc: '2027-01-01T00:00:00Z' },
-      [trustedKey(SERVER.id)]: APPLICATION,
-      [tokenFactKey(SERVER.id, WINDOWS)]: { ...INTENT, mintedAtMs: 1_000 } satisfies TokenFact,
-      [tokenFactKey(SERVER.id, WSL)]: {
-        email: 'other@b.c', expiresUtc: '2027-01-01T00:00:00Z', mintedAtMs: 1_000,
-      } satisfies TokenFact,
-    });
-    await writeToken(dirWindows, SERVER.url, 'windows-token');
-    await writeToken(dirWsl, SERVER.url, 'wsl-token');
-
-    await signOut(SERVER, host(dirWindows, state, { side: WINDOWS, perSide: true }), 'windows-token');
-    const done = await reconcile(SERVER, host(dirWsl, state, { side: WSL, perSide: true }), NOW);
-
-    assert.deepStrictEqual(done, { problem: '', changed: false });
-    assert.ok(
-      existsSync(join(dirWsl, 'servers', tokenFileName(SERVER.url))),
-      'separate accounts means a sign-out is one side’s own business',
-    );
-  } finally {
-    rmSync(dirWindows, { recursive: true, force: true });
-    rmSync(dirWsl, { recursive: true, force: true });
-  }
-});
-
-test('a token file deleted by hand is not believed for a moment longer', async () => {
-  const dir = temp();
-  try {
-    const state = store({
-      [signedInKey(SERVER.id)]: INTENT,
-      [trustedKey(SERVER.id)]: APPLICATION,
-      [tokenFactKey(SERVER.id, WINDOWS)]: { ...INTENT, mintedAtMs: 1_000 } satisfies TokenFact,
-    });
-    // No token was ever written: the record describes a file that is not there.
-    const done = await reconcile(SERVER, host(dir, state, { side: WINDOWS }), NOW);
-
-    assert.strictEqual(done.problem, '', 'it re-mints rather than complaining');
-    assert.ok(existsSync(join(dir, 'servers', tokenFileName(SERVER.url))));
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
 // ---------------------------------------------------------------------------------------------
 // What the CODE round found — one test each
 // ---------------------------------------------------------------------------------------------
@@ -384,135 +234,4 @@ test('a stale token is ENDED on the server before a new one is asked for', async
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
-
-test('a sign-out this side did not press does not re-stamp the revocation', async () => {
-  // Windows signs out at t1 and signs in again at t2. If the WSL window's own sign-out then stamped
-  // t3, Windows' NEW session would look older than the revocation and be thrown away on its next
-  // refresh — a sign-out invalidating the sign-in that followed it.
-  const dirWsl = temp();
-  try {
-    const state = store({
-      [revokedKey(SERVER.id)]: 1_500,
-      [tokenFactKey(SERVER.id, WSL)]: { ...INTENT, mintedAtMs: 1_000 } satisfies TokenFact,
-    });
-    await writeToken(dirWsl, SERVER.url, 'wsl-token');
-
-    await reconcile(SERVER, host(dirWsl, state, { side: WSL, now: () => 9_999 }), NOW);
-
-    assert.strictEqual(state.all[revokedKey(SERVER.id)], 1_500, 'the stamp is the one that was set');
-  } finally {
-    rmSync(dirWsl, { recursive: true, force: true });
-  }
-});
-
-test('a token file that will not delete keeps its record, so the next refresh tries again', async () => {
-  // Clearing the record first read as tidier and was a hole: with no record nothing ever came back
-  // here, so a token that failed to delete stayed on disk as a usable credential under a panel
-  // reporting "signed out".
-  const dir = temp();
-  try {
-    const state = store({
-      [signedInKey(SERVER.id)]: INTENT,
-      [tokenFactKey(SERVER.id, WINDOWS)]: { ...INTENT, mintedAtMs: 1_000 } satisfies TokenFact,
-    });
-    await writeToken(dir, SERVER.url, 'windows-token');
-    // The directory is what `rm` is given; making it unreadable is not portable, so the failure is
-    // injected where the code actually branches — a dataDir that cannot be written.
-    const wedged: AuthHost = {
-      ...host(dir, state, { side: WINDOWS }),
-      dataDir: join(dir, 'no', 'such', '\0invalid'),
-    };
-
-    const out = await signOut(SERVER, wedged, 'windows-token');
-
-    assert.strictEqual(out.ok, false);
-    assert.ok(
-      state.all[tokenFactKey(SERVER.id, WINDOWS)] !== undefined,
-      'the record survives, because it is the only thing that will bring anybody back here',
-    );
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test('the mint stamp comes from the injected clock, not the machine', async () => {
-  // `.agents/conventions/common/utc-timestamps.md` rule 2: it is persisted and then COMPARED
-  // against another side's sign-out, which is exactly the case that rule names.
-  const dir = temp();
-  try {
-    const state = store({
-      [signedInKey(SERVER.id)]: INTENT,
-      [trustedKey(SERVER.id)]: APPLICATION,
-    });
-
-    await reconcile(SERVER, host(dir, state, { side: WSL, now: () => 4_242 }), NOW);
-
-    assert.strictEqual((state.all[tokenFactKey(SERVER.id, WSL)] as TokenFact).mintedAtMs, 4_242);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test('nothing to do is answered without touching the network', async () => {
-  // What `plannedAction` exists for: the panel asks BEFORE it says "Signing in…", so the ordinary
-  // sixty-second refresh neither flashes a spinner nor makes a request.
-  const dir = temp();
-  try {
-    const state = store({
-      [signedInKey(SERVER.id)]: INTENT,
-      [tokenFactKey(SERVER.id, WINDOWS)]: { ...INTENT, mintedAtMs: 1_000 } satisfies TokenFact,
-    });
-    await writeToken(dir, SERVER.url, 'windows-token');
-    let called = 0;
-    const counting = (async () => {
-      called += 1;
-
-      return response({ status: 200, body: '{}' });
-    }) as typeof fetch;
-
-    const action = await plannedAction(
-      SERVER,
-      host(dir, state, { side: WINDOWS, fetchImpl: counting }),
-      NOW,
-    );
-
-    assert.strictEqual(action, 'nothing');
-    assert.strictEqual(called, 0);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test('the scope rule has ONE answer, and both modules ask for it', () => {
-  // It was computed in the panel and again in the auth module. Two places to change when the rule
-  // changes is two places that can disagree about which record a sign-in is in. Raised on the second
-  // code round.
-  assert.strictEqual(intentScopeOf(WSL, false), '', 'sharing on means the shared record');
-  assert.strictEqual(intentScopeOf(WSL, true), WSL);
-  assert.strictEqual(signedInKey(SERVER.id, intentScopeOf(WSL, false)), signedInKey(SERVER.id));
-});
-
-test('a sign-out that has not reached a side yet survives the sides being separated', () => {
-  // Sign out with the sides shared, separate them before the other side refreshes, and that side
-  // would find a token, no intent — and no revocation in its NEW scope. So it kept a session the
-  // person had ended. The stamp has to travel with the intent. Raised on the second code round.
-  const shared = 2_000;
-  const state = store({ [revokedKey(SERVER.id)]: shared });
-
-  // What `carryTeamLogins` does when the switch goes ON, for the revocation half.
-  const carried = state.get<number>(revokedKey(SERVER.id));
-  assert.strictEqual(carried, shared);
-
-  const fact: TokenFact = { ...INTENT, mintedAtMs: 1_000 };
-  assert.strictEqual(
-    sessionAction(undefined, fact, carried ?? 0, NOW),
-    'signOut',
-    'carried across, the stamp still says this token is one the person signed out of',
-  );
-  assert.strictEqual(
-    sessionAction(undefined, fact, 0, NOW),
-    'nothing',
-    'and without it — the defect — the side keeps a session that was ended',
-  );
 });

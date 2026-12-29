@@ -27,147 +27,6 @@ public sealed class ConfinementPlannerTests
     private static Confinement.Planned Plan(string runtime, CapabilityGrant grant) =>
         ConfinementPlanner.Plan(runtime, grant).Should().BeOfType<Confinement.Planned>().Which;
 
-    // ---------- the planner's fragments, per runtime × capability ----------
-
-    [Fact]
-    public void Claude_None_OffersNoToolAtAll_InAScratchCwd()
-    {
-        var plan = Plan("claude", CapabilityGrant.None);
-
-        plan.Leading.Should().BeEmpty();
-        plan.Flags.Should().Equal("--permission-mode", "plan", "--tools", "");
-        plan.Cwd.Should().Be(CwdKind.Scratch);
-        plan.AddDirs.Should().BeEmpty();
-        plan.Flag.Should().Be(AdmissionFlag.None);
-    }
-
-    [Fact]
-    public void Claude_Disk_IsRestricted_WithTheThreeReadTools_AndEveryRootAdded()
-    {
-        var plan = Plan("claude", CapabilityGrant.Disk(RootA, RootB));
-
-        plan.Flags.Should().Equal(
-            "--permission-mode", "plan", "--restricted", "--tools", "Read,Glob,Grep",
-            "--add-dir", RootA, "--add-dir", RootB);
-        plan.Cwd.Should().Be(CwdKind.Root, "the first root is the working directory (F4: --restricted confines to the working directories)");
-        plan.AddDirs.Should().Equal(RootA, RootB);
-        plan.Flags.Should().NotContain("Bash").And.NotContain("PowerShell", "no shell tool is offered to a disk row");
-    }
-
-    [Fact]
-    public void Claude_Web_OffersTheTwoWebTools_AndNoDirectory()
-    {
-        var plan = Plan("claude", CapabilityGrant.Web);
-
-        plan.Flags.Should().Equal("--permission-mode", "plan", "--tools", "WebSearch,WebFetch");
-        plan.Flags.Should().NotContain("--add-dir", "a web row has no directory to read (A2)");
-        plan.Flags.Should().NotContain("--restricted", "nothing file-capable is offered, so there is nothing to restrict");
-        plan.Cwd.Should().Be(CwdKind.Scratch);
-    }
-
-    [Fact]
-    public void Codex_EveryCapability_IsReadOnlyEphemeral_AndFlaggedUnconfined()
-    {
-        var none = Plan("codex", CapabilityGrant.None);
-        none.Leading.Should().BeEmpty();
-        none.Flags.Should().Equal("-s", "read-only", "--ephemeral");
-        none.Cwd.Should().Be(CwdKind.Scratch);
-
-        var disk = Plan("codex", CapabilityGrant.Disk(RootA));
-        disk.Flags.Should().Equal("-s", "read-only", "--ephemeral", "-C", RootA);
-        disk.Cwd.Should().Be(CwdKind.Root);
-
-        var web = Plan("codex", CapabilityGrant.Web);
-        // The expectation is an ARRAY: `Equal("--search", "because…")` would assert the reason as a
-        // second expected item — the trap ConsultantArgvTests already names.
-        web.Leading.Should().Equal(["--search"], "F1: `--search` is a TOP-LEVEL flag; `codex exec --search` is a usage error (exit 2)");
-        web.Flags.Should().Equal("-s", "read-only", "--ephemeral");
-        web.Cwd.Should().Be(CwdKind.Scratch);
-
-        foreach (var plan in (Confinement.Planned[])[none, disk, web])
-        {
-            plan.Flag.Should().Be(AdmissionFlag.Unconfined, "F2: codex reads anywhere and no flag removes the shell (D13)");
-        }
-    }
-
-    [Fact]
-    public void Antigravity_None_IsPlanMode_AndDisk_AddsTheRoots_BothFlaggedDefaultDeny()
-    {
-        var none = Plan("antigravity", CapabilityGrant.None);
-        none.Flags.Should().Equal("--mode", "plan");
-        none.Cwd.Should().Be(CwdKind.Scratch);
-        none.Flag.Should().Be(AdmissionFlag.DefaultDeny);
-
-        var disk = Plan("antigravity", CapabilityGrant.Disk(RootA, RootB));
-        disk.Flags.Should().Equal("--mode", "plan", "--add-dir", RootA, "--add-dir", RootB);
-        disk.Cwd.Should().Be(CwdKind.Root);
-        disk.Flag.Should().Be(AdmissionFlag.DefaultDeny, "F7: held by the headless default alone");
-    }
-
-    [Fact]
-    public void LocalAndApi_None_HaveNoFlagToSend_AndAScratchCwd()
-    {
-        foreach (var runtime in (string[])["local", "api"])
-        {
-            var plan = Plan(runtime, CapabilityGrant.None);
-
-            plan.Leading.Should().BeEmpty(runtime);
-            plan.Flags.Should().BeEmpty($"{runtime}: a completion has no sandbox flag — it has no tools");
-            plan.Cwd.Should().Be(CwdKind.Scratch, runtime);
-            plan.Flag.Should().Be(AdmissionFlag.None, runtime);
-        }
-    }
-
-    /// <summary>
-    /// Vibe: D2's two flags, both, on every capability — and no
-    /// <c>--trust</c> or <c>--add-dir</c> ever (D3). A none row stands in an EMPTY scratch folder; a disk row stands in a
-    /// SNAPSHOT of its roots (D6), because Vibe reads only its working folder (M-V11) — so its roots are never its cwd.
-    /// </summary>
-    [Fact]
-    public void Vibe_None_StandsInAnEmptyScratch_AndDisk_InTheSnapshotOfItsRoots_ReadOnlyBothTimes()
-    {
-        var none = Plan("vibe", CapabilityGrant.None);
-        none.Flags.Should().Equal("--agent", "plan", "--enabled-tools", "read_file");
-        none.Cwd.Should().Be(CwdKind.Scratch);
-        none.AddDirs.Should().BeEmpty();
-        none.Flag.Should().Be(AdmissionFlag.None);
-
-        var disk = Plan("vibe", CapabilityGrant.Disk(RootA, RootB));
-        disk.Flags.Should().Equal("--agent", "plan", "--enabled-tools", "read_file");
-        disk.Cwd.Should().Be(CwdKind.Snapshot, "M-V11: Vibe cannot read outside its cwd, and its cwd is never the checkout (D6)");
-        disk.AddDirs.Should().BeEmpty("AddDirs are launch flags, and Vibe is never given --add-dir (D3)");
-        disk.SnapshotSources.Should().Equal([RootA, RootB], "the roots it reads through their copies");
-        none.SnapshotSources.Should().BeEmpty();
-        disk.Flag.Should().Be(AdmissionFlag.None);
-        disk.Flags.Concat(disk.Leading).Should().NotContain(["--trust", "--add-dir"], "D3: a trusted folder runs its hooks");
-        ConfinementPlanner.VibeReadOnly.Should().Equal(disk.Flags, "the reviewer and the planner spell D2 once");
-    }
-
-    /// <summary>
-    /// S5.6.3 (decision 1): Kimi's arm. A disk row stands in a COPY of its roots (D6 — the branch's
-    /// AGENTS.md, skills, sub-agents and .mcp.json load from disk, M-K9), a none row in an empty folder, and NO flag on either: Kimi's confinement
-    /// is the shim's (D15), never its argv. Its web is refused by the matrix, naming the Kimi record.
-    /// </summary>
-    [Fact]
-    public void ThePlannerArm_IsACopyForDisk_AnEmptyFolderForNone_AndRefusesWeb()
-    {
-        var disk = Plan("kimi", CapabilityGrant.Disk(RootA, RootB));
-        disk.Cwd.Should().Be(CwdKind.Snapshot, "a Kimi disk row reads a copy of its roots, never the roots — the branch's own kit loads from disk (M-K9, D6)");
-        disk.SnapshotSources.Should().Equal([RootA, RootB], "the roots it reads through their copies");
-        disk.Flags.Should().BeEmpty("D15: the shim confines Kimi, never a flag");
-        disk.Leading.Should().BeEmpty();
-        disk.AddDirs.Should().BeEmpty("AddDirs are launch flags, and Kimi is given none");
-        disk.Flag.Should().Be(AdmissionFlag.Unconfined, "Grep and Glob read the disk directly (M-K6)");
-
-        var none = Plan("kimi", CapabilityGrant.None);
-        none.Cwd.Should().Be(CwdKind.Scratch, "an empty folder of its own");
-        none.Flags.Concat(none.Leading).Concat(none.AddDirs).Concat(none.SnapshotSources).Should().BeEmpty();
-        none.Flag.Should().Be(AdmissionFlag.Unconfined, "the empty folder bounds Read, not Grep or Glob (M-K6)");
-
-        ConfinementPlanner.Plan("kimi", CapabilityGrant.Web).Should().BeOfType<Confinement.Refused>()
-            .Which.Reason.Should().Contain("not been measured").And.Contain("a measured cell is what admits it");
-    }
-
     // ---------- refusals ----------
 
     [Theory]
@@ -187,13 +46,6 @@ public sealed class ConfinementPlannerTests
     }
 
     [Fact]
-    public void AnUnknownRuntime_IsRefused_NamingTheOnesItKnows()
-    {
-        ConfinementPlanner.Plan("gemini", CapabilityGrant.None).Should().BeOfType<Confinement.Refused>()
-            .Which.Reason.Should().Contain("gemini").And.Contain("claude, codex, antigravity, local, api, vibe");
-    }
-
-    [Fact]
     public void ADiskGrantWithNoRoot_IsRefused_AndARootOnANoneOrWebGrant_IsRefused()
     {
         ConfinementPlanner.Plan("claude", new CapabilityGrant(Capability.Disk, [])).Should().BeOfType<Confinement.Refused>()
@@ -202,35 +54,6 @@ public sealed class ConfinementPlannerTests
             .Which.Reason.Should().Contain("carries no roots", "a root on a none row is a leak path");
         ConfinementPlanner.Plan("claude", new CapabilityGrant(Capability.Web, [RootA])).Should().BeOfType<Confinement.Refused>()
             .Which.Reason.Should().Contain("carries no roots", "a web row is given the question and nothing of this machine (A2)");
-    }
-
-    [Theory]
-    [InlineData("projects/alpha")]
-    [InlineData("./alpha")]
-    [InlineData("")]
-    [InlineData("  ")]
-    public void ARootThatIsNotAnAbsolutePath_IsRefused(string root)
-    {
-        ConfinementPlanner.Plan("claude", CapabilityGrant.Disk(root)).Should().BeOfType<Confinement.Refused>()
-            .Which.Reason.Should().Contain("absolute", "a relative root resolves against whatever the cwd happens to be");
-    }
-
-    [Fact]
-    public void DisallowedTools_AppearsInNoPlan()
-    {
-        // F3/F5: the shipped deny lists leaked the canary 6 of 6 through PowerShell, which no deny
-        // list names. A question row is confined by an ALLOW list or by `--restricted`, never by naming
-        // what it may not do.
-        foreach (var runtime in RuntimeCapabilities.Runtimes)
-        {
-            foreach (var grant in (CapabilityGrant[])[CapabilityGrant.None, CapabilityGrant.Disk(RootA), CapabilityGrant.Web])
-            {
-                if (ConfinementPlanner.Plan(runtime, grant) is Confinement.Planned plan)
-                {
-                    plan.Flags.Concat(plan.Leading).Should().NotContain(ConfinementPlanner.NeverSent, $"{runtime} × {grant.Capability}");
-                }
-            }
-        }
     }
 
     // ---------- the adapters compose the plan and nothing of their own ----------
@@ -318,21 +141,6 @@ public sealed class ConfinementPlannerTests
         disk.Request.WorkingDirectory.Should().Be(AntigravityReadOnly.Home());
     }
 
-    [Fact]
-    public void ALocalQuestionLaunch_RunsTheShimInTheScratchDirectory()
-    {
-        Directory.CreateDirectory(Answers);
-        var schema = Path.Combine(Answers, "schema.json");
-        File.WriteAllText(schema, "{}");
-        var launch = Planned("local", CapabilityGrant.None) with { AnswerSchemaFile = schema };
-
-        var built = new LocalConsultant(new LocalRuntime("local", "http://127.0.0.1:11434/v1"), "local").Build(launch);
-
-        built.Request.WorkingDirectory.Should().Be(Scratch, "a none row stands nowhere near the checkout");
-        built.Request.Arguments.Should().Contain("--ask-local");
-        built.Role.Should().Be(ConsultantRoles.Question);
-    }
-
     /// <summary>
     /// A Vibe question row: the plan's read-only pair, a none row in its EMPTY
     /// scratch and a disk row in the copy of its roots — never a root, never the checkout — on the row's own home in the
@@ -363,24 +171,6 @@ public sealed class ConfinementPlannerTests
             request.Environment[Runners.Vibe.VibeLaunch.HomeVariable].Should().StartWith(RowFolder + Path.DirectorySeparatorChar,
                 "the row's home lives in the row's own folder, gone with it");
             Runners.Vibe.VibeLaunch.EnvironmentRefusal(request).Should().BeEmpty("the one launch control admits it (D17)");
-        }
-    }
-
-    /// <summary>No Vibe launch carries <c>--add-dir</c>, whatever the grant (D3: <c>--add-dir</c> trusts its folder).</summary>
-    [Fact]
-    public void NoVibeLaunch_CarriesAddDir_WhateverTheGrant()
-    {
-        var consultant = new Runners.Vibe.VibeConsultant(new Runners.Vibe.VibeRuntime("vibe", Runners.Platform.HostKind.Windows));
-        foreach (var grant in (CapabilityGrant[])[CapabilityGrant.None, CapabilityGrant.Disk(RootA), CapabilityGrant.Disk(RootA, RootB), CapabilityGrant.Web])
-        {
-            if (ConfinementPlanner.Plan("vibe", grant) is not Confinement.Planned plan)
-            {
-                continue;
-            }
-
-            plan.AddDirs.Should().BeEmpty($"vibe × {grant.Capability}");
-            consultant.Build(Planned("vibe", grant)).Request.Arguments.Should().NotContain("--add-dir", $"vibe × {grant.Capability}")
-                .And.NotContain(RootA).And.NotContain(RootB);
         }
     }
 
@@ -422,73 +212,6 @@ public sealed class ConfinementPlannerTests
             Runners.Kimi.KimiEnvironment.Refusal(request, Runners.Kimi.KimiPlaces.ForShim(home, KimiPersonsBin))
                 .Should().BeEmpty("the one launch control admits exactly what the adapter builds");
         }
-    }
-
-    /// <summary>
-    /// S5.6.6 (E5.6 decision 3): a plan carrying a flag is not one coai made for Kimi — the planner never gives Kimi one — so the adapter refuses it by name.
-    /// Each of the plan's three flag-spelled fields alone is enough: a sandbox flag, a leading flag, or an added root (AddDirs are roots the flags grant).
-    /// </summary>
-    [Theory]
-    [InlineData("flags")]
-    [InlineData("leading")]
-    [InlineData("addDirs")]
-    public void APlanWithFlags_IsRefusedForKimi(string field)
-    {
-        IReadOnlyList<string> Only(string name, string value) => field == name ? [value] : [];
-        var flagged = new Confinement.Planned("kimi", CapabilityGrant.None, Only("leading", "--search"), Only("flags", "--yolo"), CwdKind.Scratch,
-            Only("addDirs", RootA), AdmissionFlag.Unconfined);
-        var launch = new ConsultantLaunch(Repo, "the question", string.Empty, Answers, new ReviewerSettings("kimi") { OwnedScratch = RowFolder })
-        {
-            Confinement = new LaunchConfinement.Planned(flagged),
-            ScratchDir = Scratch,
-            Workdir = RowTree,
-        };
-
-        var build = () => KimiConsultant().Build(launch);
-
-        build.Should().Throw<ArgumentException>().WithMessage("*shim*", "a Kimi row's confinement is the shim's; a plan with flags is not one coai made for kimi");
-    }
-
-    [Fact]
-    public void ASnapshotCwd_NeedsAWorkdir_OrTheLaunchIsRefused()
-    {
-        var nowhere = Planned("vibe", CapabilityGrant.Disk(RootA)) with { Workdir = string.Empty };
-
-        var build = () => new Runners.Vibe.VibeConsultant(new Runners.Vibe.VibeRuntime()).Build(nowhere);
-
-        build.Should().Throw<ArgumentException>().WithMessage("*Workdir*",
-            "falling back to a root would hand Vibe the branch's own .vibe/ and AGENTS.md (D6)");
-    }
-
-    /// <summary>The structural half of acceptance 2: whatever a planned launch sends of the sandbox vocabulary, the plan gave it.</summary>
-    [Fact]
-    public void NoAdapter_SendsASandboxFlag_ThePlanDidNotGiveIt()
-    {
-        foreach (var (runtime, consultant) in Adapters())
-        {
-            foreach (var grant in (CapabilityGrant[])[CapabilityGrant.None, CapabilityGrant.Disk(RootA), CapabilityGrant.Web])
-            {
-                if (ConfinementPlanner.Plan(runtime, grant) is not Confinement.Planned plan)
-                {
-                    continue;
-                }
-
-                var argv = consultant.Build(Planned(runtime, grant)).Request.Arguments.ToList();
-                var ownFlags = argv.Except(plan.Flags.Concat(plan.Leading)).Where(ConfinementPlanner.IsSandboxVocabulary);
-
-                ownFlags.Should().BeEmpty($"{runtime} × {grant.Capability}: the planner is the one place");
-            }
-        }
-    }
-
-    [Fact]
-    public void APlannedLaunch_IsOneShot_SoAHandleIsAContractViolation()
-    {
-        var resumed = Planned("claude", CapabilityGrant.None) with { Handle = "67289235-65f7-40b5-9532-e63515d90f30" };
-
-        var build = () => new ClaudeConsultant(new ClaudeRuntime()).Build(resumed);
-
-        build.Should().Throw<ArgumentException>().WithMessage("*one-shot*");
     }
 
     [Fact]

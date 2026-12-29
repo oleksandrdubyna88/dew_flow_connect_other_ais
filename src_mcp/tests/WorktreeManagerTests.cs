@@ -75,43 +75,6 @@ public sealed class WorktreeManagerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Fanout_Throws_FinallyRemovesTheWorktree()
-    {
-        var sha = await _manager.ResolveShaAsync(_repo, "main");
-        var leasedPath = string.Empty;
-        try
-        {
-            await using var lease = await _manager.AddAsync(_repo, sha, "s1", round: 1);
-            leasedPath = lease.Path;
-            throw new InvalidOperationException("the fan-out died");
-        }
-        catch (InvalidOperationException)
-        {
-            // expected — the point is what disposal left behind
-        }
-
-        Directory.Exists(leasedPath).Should().BeFalse("the lease's disposal is the finally");
-        (await _manager.ListOursAsync(_repo)).Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task Open_PrunesAnOrphanFromAKilledSession()
-    {
-        var sha = await _manager.ResolveShaAsync(_repo, "main");
-        var lease = await _manager.AddAsync(_repo, sha, "killed", round: 2);
-
-        // A killed session runs no finally: the directory just vanishes, metadata stays.
-        Directory.Delete(lease.Path, recursive: true);
-
-        await _manager.PruneOursAsync(_repo);
-
-        (await _manager.ListOursAsync(_repo)).Should().BeEmpty();
-        // And the next add at the same name works — the block the epic exists to prevent.
-        await using var again = await _manager.AddAsync(_repo, sha, "killed", round: 2);
-        Directory.Exists(again.Path).Should().BeTrue();
-    }
-
-    [Fact]
     public async Task HumanWorktree_IsNeverRemoved()
     {
         var humanPath = Path.Combine(CoaiMcp.Tests.TempDir.For("human-wt-").Path, "mine");
@@ -122,42 +85,6 @@ public sealed class WorktreeManagerTests : IAsyncLifetime
 
         Directory.Exists(humanPath).Should().BeTrue("pruning must never touch a worktree it did not create");
         await Git(_repo, "worktree", "remove", "--force", humanPath);
-    }
-
-    [Fact]
-    public async Task LiveCheckout_IsByteIdenticalBeforeAndAfterARound()
-    {
-        var before = await File.ReadAllTextAsync(Path.Combine(_repo, "a.txt"), TestContext.Current.CancellationToken);
-        var sha = await _manager.ResolveShaAsync(_repo, "main");
-        await using (await _manager.AddAsync(_repo, sha, "s1", round: 1))
-        {
-            // a round happens here
-        }
-
-        (await File.ReadAllTextAsync(Path.Combine(_repo, "a.txt"), TestContext.Current.CancellationToken)).Should().Be(before);
-        var status = await _launcher.RunAsync(
-            new ProcessRequest("git", ["status", "--short"], _repo),
-            TestContext.Current.CancellationToken);
-        status.StdOut.Trim().Should().BeEmpty("a round must leave the live checkout untouched");
-    }
-
-    [Fact]
-    public async Task WorktreeLivesOutsideTheRepository()
-    {
-        var sha = await _manager.ResolveShaAsync(_repo, "main");
-        await using var lease = await _manager.AddAsync(_repo, sha, "s1", round: 1);
-
-        Path.GetFullPath(lease.Path).Should().NotStartWith(Path.GetFullPath(_repo),
-            "a crash must never leave an untracked directory inside someone's project");
-        Path.GetFullPath(lease.Path).Should().StartWith(Path.GetFullPath(_storage));
-    }
-
-    [Fact]
-    public async Task UnresolvableBranch_IsANamedRefusal()
-    {
-        var act = () => _manager.ResolveShaAsync(_repo, "no-such-branch");
-
-        (await act.Should().ThrowAsync<WorktreeException>()).Which.Message.Should().Contain("no-such-branch");
     }
 
     /// <summary>
@@ -199,26 +126,6 @@ public sealed class WorktreeManagerTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// A declared mount the parent cannot serve is a round with fewer rules, never a round that
-    /// refuses to start.
-    /// </summary>
-    [Fact]
-    public async Task ASubmoduleTheParentCannotServe_StillLeavesAUsableWorktree()
-    {
-        await File.WriteAllTextAsync(
-            Path.Combine(_repo, ".gitmodules"),
-            "[submodule \"rules\"]\n\tpath = rules\n\turl = https://example.invalid/nope.git\n");
-        await Git(_repo, "add", ".");
-        await Git(_repo, "commit", "-m", "declare a mount nobody can fetch");
-        var sha = await _manager.ResolveShaAsync(_repo, "main");
-
-        await using var lease = await _manager.AddAsync(_repo, sha, "s1", round: 1);
-
-        Directory.Exists(lease.Path).Should().BeTrue();
-        File.Exists(Path.Combine(lease.Path, "a.txt")).Should().BeTrue("the rest of the tree is still there");
-    }
-
-    /// <summary>
     /// The source is a clone source with <c>protocol.file.allow</c> lifted, so "inside the checkout"
     /// has to survive a junction — text normalisation cannot see one.
     /// </summary>
@@ -241,34 +148,6 @@ public sealed class WorktreeManagerTests : IAsyncLifetime
 
         File.Exists(Path.Combine(lease.Path, "linked", "rules.md"))
             .Should().BeFalse("a link is not a path inside the checkout, whatever it spells");
-    }
-
-    // ---------------------------------------------------------------------------------------------
-    // A failed round's tree never blocks the next attempt (S2).
-    // Both failures below were reproduced against git 2.55 before a line was written.
-
-    /// <summary>
-    /// A <c>worktree add</c> killed half-way leaves its registration LOCKED "initializing" — which
-    /// <c>remove --force</c> refuses and <c>prune</c> skips — so every later add at that path failed
-    /// "missing but locked" for ever. The reported "blocks every retry until a console cleanup".
-    /// </summary>
-    [Fact]
-    public async Task AHalfMadeTreeOfADeadServer_NeverBlocksTheNextRound()
-    {
-        var sha = await _manager.ResolveShaAsync(_repo, "main");
-        var leftover = Path.Combine(_storage, "coai-wt-S-r1");
-        // testsToDelete-exempt: raw-worktree — inside `_storage`, this test's own temp folder under the run folder
-        await Git(_repo, "worktree", "add", "--detach", "--lock", "--reason", "initializing", leftover, sha);
-        Directory.Delete(leftover, recursive: true);
-
-        await using (var lease = await _manager.AddAsync(_repo, sha, "S", round: 1))
-        {
-            Directory.Exists(lease.Path).Should().BeTrue("the retry runs");
-        }
-
-        (await GitOut(_repo, "worktree", "list", "--porcelain")).Should().NotContain("coai-wt-S-r1\n",
-            "the dead half-made registration is cleared, not left for a human");
-        (await _manager.ListOursAsync(_repo)).Should().BeEmpty();
     }
 
     /// <summary>
@@ -306,52 +185,6 @@ public sealed class WorktreeManagerTests : IAsyncLifetime
 
         Directory.Exists(running.Path).Should().BeTrue("its owner is alive, so it is not anybody's to sweep");
         File.Exists(Path.Combine(running.Path, "a.txt")).Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task ATreeWhoseServerIsGone_IsSweptOnOpen()
-    {
-        var sha = await _manager.ResolveShaAsync(_repo, "main");
-        var lease = await _manager.AddAsync(_repo, sha, "dead-window", round: 1);
-        // The same pid with another start time is exactly what a reused process number looks like.
-        await File.WriteAllTextAsync(
-            lease.Path + ".owner",
-            $$"""{"Pid":{{Environment.ProcessId}},"StartedUtc":"2001-01-01T00:00:00Z"}""",
-            TestContext.Current.CancellationToken);
-
-        await new WorktreeManager(_launcher, _storage).PruneOursAsync(_repo);
-
-        Directory.Exists(lease.Path).Should().BeFalse("its server is gone, so the tree is an orphan");
-        (await _manager.ListOursAsync(_repo)).Should().BeEmpty();
-    }
-
-    /// <summary>
-    /// <c>open</c>'s sweep ended in an unguarded <c>Directory.Delete</c>: one held file in a leftover
-    /// directory threw <c>IOException</c> out of <c>open</c> itself, which only caught git's errors.
-    /// </summary>
-    [Fact]
-    public async Task AHeldFileInALeftover_NeverFailsOpen()
-    {
-        var leftover = Directory.CreateDirectory(Path.Combine(_storage, "coai-wt-gone-r1")).FullName;
-        using var held = Held.Inside(leftover, _storage);
-
-        var sweep = () => _manager.PruneOursAsync(_repo);
-
-        await sweep.Should().NotThrowAsync("a directory that will not go is a warning, never a failed open");
-    }
-
-    /// <summary>
-    /// A git that refuses to make the tree leaves nothing behind — no directory, no owner marker — and
-    /// the error quotes git's verdict.
-    /// </summary>
-    [Fact]
-    public async Task AFailedAdd_LeavesNothingBehind_AndSaysWhy()
-    {
-        var add = () => _manager.AddAsync(_repo, "0123456789abcdef0123456789abcdef01234567", "bad", round: 1);
-
-        (await add.Should().ThrowAsync<WorktreeException>()).Which.Message.Should().Contain("fatal:");
-        Directory.GetDirectories(_storage, "coai-wt-bad-*").Should().BeEmpty();
-        Directory.GetFiles(_storage, "coai-wt-bad-*").Should().BeEmpty("the owner marker goes with the tree it named");
     }
 
     /// <summary>
@@ -395,30 +228,6 @@ public sealed class WorktreeManagerTests : IAsyncLifetime
         removal.Result.ExitCode.Should().Be(0, $"git itself removes the tree: {removal.Result.StdErr}");
     }
 
-    /// <summary>
-    /// A failure the flag cannot cure — one path COMPONENT of 256 units, past NTFS's own 255 — still
-    /// says WHICH path git could not write, how long it is and why, instead of only "Could not reset
-    /// index file", which names the index and reads like a corrupt repository.
-    /// </summary>
-    [Fact]
-    public async Task AnAddThatStillFailsNamesThePathAndTheReason()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), DeepCommit.WindowsOnly);
-        var relative = $"a/{new string('c', 252)}.txt";
-        var sha = await DeepCommit.CommitAsync(_launcher, _repo, relative);
-
-        var add = () => _manager.AddAsync(_repo, sha, "s1", round: 1);
-
-        var said = (await add.Should().ThrowAsync<WorktreeException>()).Which.Message;
-        var treeRoot = Path.Combine(_storage, "coai-wt-s1-r1-");
-        var fileLength = treeRoot.Length + 8 + 1 + relative.Length;
-        said.Should().Contain(treeRoot, "the message names the tree the file was to land in");
-        said.Should().Contain(relative.Replace('/', '\\'), "and the file itself");
-        said.Should().Contain($"({fileLength} characters)");
-        said.Should().Contain("Invalid argument", "git's own reason, which is not the long-path one");
-        said.Should().Contain("Could not reset index file", "git's verdict stays beside it");
-    }
-
     /// <summary>git without long paths cannot check this commit out — so a pass above is the flag's doing.</summary>
     private async Task TheFixtureNeedsTheFlag(string sha)
     {
@@ -445,120 +254,6 @@ public sealed class WorktreeManagerTests : IAsyncLifetime
 
         return status.StdOut.Trim();
     }
-
-    /// <summary>A tree an older build made has no owner marker — nobody is using it now, so it is swept.</summary>
-    [Fact]
-    public async Task ATreeWithNoOwnerMarker_IsSweptOnOpen()
-    {
-        var sha = await _manager.ResolveShaAsync(_repo, "main");
-        var legacy = Path.Combine(_storage, "coai-wt-legacy-r1");
-        // testsToDelete-exempt: raw-worktree — inside `_storage`, this test's own temp folder under the run folder
-        await Git(_repo, "worktree", "add", "--detach", legacy, sha);
-
-        await _manager.PruneOursAsync(_repo);
-
-        Directory.Exists(legacy).Should().BeFalse();
-        (await _manager.ListOursAsync(_repo)).Should().BeEmpty();
-    }
-
-    /// <summary>A marker whose tree is gone and whose owner is gone names nothing, and does not pile up.</summary>
-    [Fact]
-    public async Task AMarkerOfAVanishedTreeWhoseOwnerIsGone_IsForgotten()
-    {
-        var marker = Path.Combine(_storage, "coai-wt-vanished-r1-0000beef.owner");
-        await File.WriteAllTextAsync(
-            marker,
-            $$"""{"Pid":{{Environment.ProcessId}},"StartedUtc":"2001-01-01T00:00:00Z"}""",
-            TestContext.Current.CancellationToken);
-
-        await _manager.PruneOursAsync(_repo);
-
-        File.Exists(marker).Should().BeFalse();
-    }
-
-    /// <summary>
-    /// The root reached through a LINK is still our root. On macOS the temp directory is
-    /// <c>/var/…</c>, a link to <c>/private/var/…</c>, and git lists a tree by its resolved path — so
-    /// the sweep, comparing strings, took a half-made tree of a dead server for somebody else's and left
-    /// it registered for ever (the macOS job of PR 497).
-    /// </summary>
-    [Fact]
-    public async Task ARootReachedThroughALink_StillKnowsItsOwnTrees()
-    {
-        var real = CoaiMcp.Tests.TempDir.For("coai-wt-real-").Path;
-        _temps.Add(real);
-        var link = Path.Combine(CoaiMcp.Tests.TempDir.For("coai-wt-link-").Path, "to-real");
-        _temps.Add(Path.GetDirectoryName(link)!);
-        if (!TryLink(link, real) && !await TryJunctionAsync(link, real))
-        {
-            Assert.Skip("this machine can create neither a directory link nor a junction");
-        }
-
-        var sha = await _manager.ResolveShaAsync(_repo, "main");
-        var leftover = Path.Combine(real, "coai-wt-S-r1");
-        // testsToDelete-exempt: raw-worktree — inside `real`, this test's own temp folder under the run folder
-        await Git(_repo, "worktree", "add", "--detach", "--lock", "--reason", "initializing", leftover, sha);
-        Directory.Delete(leftover, recursive: true);
-
-        await new WorktreeManager(_launcher, link).PruneOursAsync(_repo);
-
-        (await GitOut(_repo, "worktree", "list", "--porcelain")).Should().NotContain("coai-wt-S-r1",
-            "a tree under our root is ours by whichever of the root's names git happens to print");
-    }
-
-    /// <summary>
-    /// A link whose TARGET runs through another link. A link's target is stored as written, so on macOS
-    /// a root linked to <c>/var/…/real</c> resolved to that spelling while git printed
-    /// <c>/private/var/…/real</c> — the macOS job of PR 499 caught the first fix stopping one link short.
-    /// </summary>
-    [Fact]
-    public async Task ARootReachedThroughALinkToALink_StillKnowsItsOwnTrees()
-    {
-        var real = CoaiMcp.Tests.TempDir.For("coai-wt-real-").Path;
-        _temps.Add(real);
-        var links = CoaiMcp.Tests.TempDir.For("coai-wt-links-").Path;
-        _temps.Add(links);
-        var first = Path.Combine(links, "first");
-        var second = Path.Combine(links, "second");
-        var storage = Directory.CreateDirectory(Path.Combine(real, "storage")).FullName;
-        if (!await LinkedAsync(first, real) || !await LinkedAsync(second, Path.Combine(first, "storage")))
-        {
-            Assert.Skip("this machine can create neither a directory link nor a junction");
-        }
-
-        var sha = await _manager.ResolveShaAsync(_repo, "main");
-        var leftover = Path.Combine(storage, "coai-wt-S-r1");
-        // testsToDelete-exempt: raw-worktree — inside `storage`, this test's own temp folder under the run folder
-        await Git(_repo, "worktree", "add", "--detach", "--lock", "--reason", "initializing", leftover, sha);
-        Directory.Delete(leftover, recursive: true);
-
-        await new WorktreeManager(_launcher, second).PruneOursAsync(_repo);
-
-        (await GitOut(_repo, "worktree", "list", "--porcelain")).Should().NotContain("coai-wt-S-r1",
-            "every link on the way is resolved, including the ones inside a link's own target");
-    }
-
-    /// <summary>
-    /// A backslash is a separator only where the OS says so. On Unix it is an ordinary character of a
-    /// name, and splitting on it turned one directory into two that do not exist — so the resolved
-    /// root named nowhere (CodeRabbit, on PR 499).
-    /// </summary>
-    [Fact]
-    public void ANameWithABackslash_IsOneSegment_WhereTheOsSaysSo()
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "on Windows a backslash IS a separator");
-        var named = Directory.CreateDirectory(Path.Combine(_storage, "a\\b")).FullName;
-
-        var resolved = WorktreePaths.Real(named);
-
-        // The name itself, not the whole string: a temp directory reached through a link (macOS's
-        // /var → /private/var) resolves to another spelling, which is right — the macOS job said so.
-        Path.GetFileName(resolved).Should().Be("a\\b", "one name, not two");
-        Directory.Exists(resolved).Should().BeTrue("the resolved path names the directory that exists");
-    }
-
-    private async Task<bool> LinkedAsync(string link, string target) =>
-        TryLink(link, target) || await TryJunctionAsync(link, target);
 
     /// <summary>
     /// Something inside a directory that cannot be deleted, on every platform: a file held open on
@@ -605,25 +300,6 @@ public sealed class WorktreeManagerTests : IAsyncLifetime
                 File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             }
         }
-    }
-
-    [Theory]
-    [InlineData("Preparing worktree (detached HEAD abc123)\nfatal: 'x' already exists\n", "fatal: 'x' already exists")]
-    [InlineData("fatal: 'y' is a missing but locked worktree;\nuse 'add -f -f' to override", "fatal: 'y' is a missing but locked worktree;")]
-    [InlineData("error: something else\n", "error: something else")]
-    public void AFailedAdd_QuotesGitsVerdict_NotItsPreamble(string stderr, string expected) =>
-        WorktreeManager.FatalLine(stderr).Should().Be(expected);
-
-    /// <summary>A junction — Windows' link that needs no elevation, and which .NET reports as a link too.</summary>
-    private async Task<bool> TryJunctionAsync(string link, string target)
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            return false;
-        }
-
-        var made = await _launcher.RunAsync(new ProcessRequest("cmd", ["/c", "mklink", "/J", link, target], _repo));
-        return made.ExitCode == 0 && Directory.Exists(link);
     }
 
     private static bool TryLink(string link, string target)

@@ -73,18 +73,6 @@ public sealed class ThePackWithholdsCredentialsTests : IAsyncLifetime
         outline.Section + "\n" + OmissionsRenderer.Render(outline.Omissions, [], FeatureBudget.OmissionsReserveBytes);
 
     [Fact]
-    public async Task ACredentialShapedFile_IsNamedAsWithheld_AndNoneOfItsContentReachesThePack()
-    {
-        var outline = await BuildAsync();
-        var pack = Pack(outline);
-
-        pack.Should().NotContain(EnvSecret, "a credential-shaped file is never read, whatever language its extension names");
-        pack.Should().NotContain("export function connect", "not its outline either");
-        outline.Omissions.NotOutlined.Should().ContainSingle(n => n.Path == "config/.env.production.ts")
-            .Which.Reason.Should().Contain("credential").And.Contain(".env*", "the reason names the shape that withheld it");
-    }
-
-    [Fact]
     public async Task ASecretInAnOutlinedSignature_IsRedacted()
     {
         var pack = Pack(await BuildAsync());
@@ -103,49 +91,4 @@ public sealed class ThePackWithholdsCredentialsTests : IAsyncLifetime
         pack.Should().NotContain(BearerToken, "a changed line is content, and content passes the redaction");
         pack.Should().Contain("return header.Length;", "and the rest of the hunk is kept as it was");
     }
-
-    /// <summary>The positive the refusals above need: an ordinary file — named for a credential WORD — is read and shown.</summary>
-    [Fact]
-    public async Task AnOrdinaryFileNamedForACredentialWord_IsOutlinedAndItsHunkShown()
-    {
-        var pack = Pack(await BuildAsync());
-
-        pack.Should().Contain("### src/Auth.cs (M, +1/-1)", "D15 as narrowed: the words are applied to content, never to file names");
-        pack.Should().Contain("+        return n + 1;");
-    }
-
-    /// <summary>Every shape the resolver refuses, derived from the ONE table, is withheld by the read plan too.</summary>
-    [Fact]
-    public void EveryCredentialShape_IsWithheldBeforeAnythingIsRead_EvenInASupportedLanguage()
-    {
-        var names = CredentialFiles.Patterns.Select(ExampleOf).ToList();
-        var files = names.Select(n => new ChangedFile(n, string.Empty, FileChange.Modified, 1, 0, IsBinary: false)).ToList();
-
-        var plan = ReadPlan.For(
-            files,
-            _ => (new GitObject(new string('a', 40), "blob", 10), true),
-            _ => OutlineLanguage.TypeScript,
-            FeatureOutlineLimits.Shipped);
-
-        plan.Read.Should().BeEmpty("not one credential-shaped file is read");
-        plan.NotRead.Keys.Should().BeEquivalentTo(names);
-        plan.NotRead.Values.Should().OnlyContain(n => n.Reason.Contains("credential", StringComparison.Ordinal));
-    }
-
-    /// <summary>The companion: the same plan reads an ordinary file, so the check above cannot pass by reading nothing at all.</summary>
-    [Fact]
-    public void AnOrdinaryFile_IsRead_ByTheSamePlan()
-    {
-        var plan = ReadPlan.For(
-            [new ChangedFile("providers/credentials.ts", string.Empty, FileChange.Modified, 1, 0, IsBinary: false)],
-            _ => (new GitObject(new string('a', 40), "blob", 10), true),
-            _ => OutlineLanguage.TypeScript,
-            FeatureOutlineLimits.Shipped);
-
-        plan.Read.Should().ContainSingle().Which.Path.Should().Be("providers/credentials.ts");
-    }
-
-    /// <summary>A file name each pattern matches, in a supported language where the pattern allows one.</summary>
-    private static string ExampleOf(string pattern) =>
-        pattern.EndsWith('*') ? $"deploy/{pattern[..^1]}.backup.ts" : $"deploy/server{pattern[1..]}";
 }

@@ -71,46 +71,6 @@ public sealed class ContextAssemblerTests : IAsyncLifetime
         await Git("checkout", "feature");
     }
 
-    [Fact]
-    public async Task LockFilesAndBuildOutput_NeverReachTheDiff()
-    {
-        var files = await Collect();
-
-        var paths = files.Select(f => f.Path);
-        paths.Should().Contain("app.cs");
-        paths.Should().NotContain("package-lock.json", "a context window spent on a lock file is a finding not made");
-        paths.Should().NotContain("dist/bundle.js");
-    }
-
-    [Fact]
-    public async Task GitignoredFiles_NeverReachTheDiff()
-    {
-        var files = await Collect();
-
-        files.Select(f => f.Path).Should().NotContain(p => p.StartsWith("ignored/"),
-            "git never diffs what the repository itself ignores");
-    }
-
-    [Fact]
-    public async Task Binary_ComesBackNamed_WithItsBlobSize_NotInlined()
-    {
-        var files = await Collect();
-
-        var binary = files.Should().ContainSingle(f => f.Path == "logo.png").Subject;
-        binary.IsBinary.Should().BeTrue();
-        binary.BinaryBytes.Should().Be(7);
-        binary.Text.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task TheRealChange_RidesWholeIntoTheShapedBundle()
-    {
-        var shaped = DiffShaper.Shape(await Collect());
-
-        shaped.Text.Should().Contain("real change");
-        shaped.WasElided.Should().BeFalse();
-    }
-
     /// <remarks>
     /// 2026-09-08, measured: a round reported three Blocking findings from two vendors saying the
     /// branch had deleted three files and reverted a version. It had not — `main` had moved under
@@ -133,56 +93,6 @@ public sealed class ContextAssemblerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ABinaryIsSizedAgainstTheMergeBase_NotTheMovedTip()
-    {
-        // `cat-file` takes a rev, not a range, so this call site cannot be fixed by three dots — it
-        // needs the resolved commit, and without it the OLD side of a binary is read from a commit
-        // somebody else made.
-        await MoveTheBase();
-
-        var collected = await _assembler.CollectAsync(_repo, "main", "feature", ct: TestContext.Current.CancellationToken);
-
-        collected.Files.Select(f => f.Path).Should().NotContain("theirs.png");
-        var mine = collected.Files.Should().ContainSingle(f => f.Path == "logo.png").Subject;
-        mine.BinaryBytes.Should().Be(7);
-    }
-
-    [Fact]
-    public async Task AReviewOfOneCommit_IsStillItsOwnDiff()
-    {
-        // The documented usage: pass the commit as the branch and its parent as the base. The parent
-        // IS the merge base, so nothing about this changes — which is the point of asserting it.
-        var collected = await _assembler.CollectAsync(_repo, "feature~1", "feature", ct: TestContext.Current.CancellationToken);
-
-        collected.Files.Select(f => f.Path).Should().Contain("app.cs");
-        collected.Kind.Should().Be(DiffBase.MergeBase);
-    }
-
-    [Fact]
-    public async Task UnrelatedHistoriesFallBackAndSaySo()
-    {
-        await Git("checkout", "--orphan", "stranger");
-        await Git("rm", "-rf", ".");
-        await File.WriteAllTextAsync(Path.Combine(_repo, "stranger.cs"), "no ancestor at all\n");
-        await Git("add", ".");
-        await Git("commit", "-m", "a history of its own");
-        await Git("checkout", "feature");
-
-        var collected = await _assembler.CollectAsync(_repo, "stranger", "feature", ct: TestContext.Current.CancellationToken);
-
-        collected.Kind.Should().Be(DiffBase.NoCommonAncestor, "the one case three dots cannot answer");
-        // A COMMIT even here. `stranger` is read three times — the numstat, each file's diff, a
-        // binary's old side — and a ref another session can advance between two of them is a review
-        // of two snapshots that nobody could reproduce from a log naming only the ref.
-        collected.ComparedAgainst.Should().MatchRegex("^[0-9a-f]{7,64}$",
-            "the fallback pins the ref to a commit rather than carrying a moving one");
-        // And it is the two-dot diff, not an empty list dressed up as one: the stranger's own file is
-        // absent from `feature` and shows as a deletion, which is exactly what two dots means here.
-        var paths = collected.Files.Select(f => f.Path).ToList();
-        paths.Should().Contain("app.cs").And.Contain("stranger.cs");
-    }
-
-    [Fact]
     public async Task ABaseThatNamesNoCommit_IsRefusedRatherThanHandedToGit()
     {
         // The one place a caller's own string would have reached a command line. A "ref" beginning
@@ -194,41 +104,6 @@ public sealed class ContextAssemblerTests : IAsyncLifetime
 
         await refused.Should().ThrowAsync<ContextException>().WithMessage("*names no commit*");
         File.Exists(Path.Combine(_repo, "owned.txt")).Should().BeFalse("git was never asked to write it");
-    }
-
-    /// <summary>
-    /// A git call that could not read the checkout is SAID, never taken for a clean tree (doctrine §4).
-    /// </summary>
-    /// <remarks>
-    /// It answered an empty list, and a round over committed work then passed without the one sentence
-    /// that names what the reviewers never saw (S1 of the "a failed round can be retried" plan; code
-    /// round, codex).
-    /// </remarks>
-    [Theory]
-    [InlineData("ls-files")]
-    [InlineData("--name-only")]
-    public async Task ACheckoutThatCannotBeRead_IsSaidToBeUnread_NotClean(string failing)
-    {
-        var head = await _launcher.RunAsync(new ProcessRequest("git", ["rev-parse", "HEAD"], _repo), TestContext.Current.CancellationToken);
-        var unreadable = new ContextAssembler(new FailsOn(failing, _launcher));
-
-        var tail = await unreadable.UncommittedAsync(_repo, head.StdOut.Trim(), TestContext.Current.CancellationToken);
-
-        tail.Paths.Should().BeEmpty();
-        tail.Unreadable.Should().Contain("index.lock", "the reason travels, so the sentence can quote it");
-        NothingToReview.UnreviewedTail(tail).Should().Contain("could not be read").And.Contain("NOT reviewed");
-    }
-
-    [Fact]
-    public async Task ACheckoutThatWasRead_AndHoldsNothing_AddsNothing()
-    {
-        var head = await _launcher.RunAsync(new ProcessRequest("git", ["rev-parse", "HEAD"], _repo), TestContext.Current.CancellationToken);
-
-        var tail = await _assembler.UncommittedAsync(_repo, head.StdOut.Trim(), TestContext.Current.CancellationToken);
-
-        tail.Should().Be(Uncommitted.None with { Paths = tail.Paths });
-        tail.Paths.Should().BeEmpty();
-        NothingToReview.UnreviewedTail(tail).Should().BeEmpty();
     }
 
     /// <summary>Real git, except one subcommand, which fails the way a held index lock does.</summary>

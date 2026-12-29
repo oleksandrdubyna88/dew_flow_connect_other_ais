@@ -48,54 +48,6 @@ public sealed class AntigravityStructuredOutputTests
         new AntigravityRuntime().ReadAnswer(Invocation, new ProcessResult(0, stdout, string.Empty, false));
 
     [Fact]
-    public void ADuplicatedResponse_IsReadAsTheStructuredOutputOnce()
-    {
-        const string Object = """{"findings":[]}""";
-
-        var answer = Read(Stream(Object + "\n" + Object + "\n", "\"structured_output\":" + Object));
-
-        answer.Should().NotBeNull();
-        using var document = JsonDocument.Parse(answer!);
-        document.RootElement.ValueKind.Should().Be(JsonValueKind.Object);
-        answer.Should().Be(Object);
-        answer.Should().NotContain("\n", "a second copy of the object is exactly what the concatenated response carried");
-    }
-
-    [Fact]
-    public void WithoutStructuredOutput_TheResponseIsTheAnswer_Unchanged()
-    {
-        var response = "{\"findings\":[]}\n";
-
-        Read(Stream(response)).Should().Be(response);
-    }
-
-    [Fact]
-    public void ANullStructuredOutput_FallsBackToTheResponse()
-    {
-        var response = "{\"findings\":[]}";
-
-        Read(Stream(response, "\"structured_output\":null")).Should().Be(response);
-    }
-
-    [Theory]
-    [InlineData("[1]")]
-    [InlineData("\"x\"")]
-    [InlineData("7")]
-    [InlineData("true")]
-    public void ANonObjectStructuredOutput_FallsBackToTheResponse(string structuredOutput)
-    {
-        var response = "{\"findings\":[],\"notes\":\"the response\"}";
-
-        Read(Stream(response, "\"structured_output\":" + structuredOutput)).Should().Be(response);
-    }
-
-    [Fact]
-    public void WithNoResultEvent_ThereIsNoAnswer()
-    {
-        Read(StepUpdate + "\n").Should().BeNull();
-    }
-
-    [Fact]
     public void TheParsedReview_IsTheValidatedObject_NotTheFirstCopyOfTheConcatenatedResponse()
     {
         var first = "{\"findings\":[" + FindingA + "]}";

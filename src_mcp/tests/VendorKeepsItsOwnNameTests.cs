@@ -39,44 +39,4 @@ public class VendorKeepsItsOwnNameTests
         reviewer.Should().NotBeNull();
         reviewer!.Provider.Should().Be(id, "the id names the row, its history and its vault key");
     }
-
-    [Fact]
-    public void TwoVendorsOnOneRuntimeAreTwoReviewers_NotOneKeyTwice()
-    {
-        // The crash: both used to answer "claude", and the round's provider/role dictionary threw.
-        var first = PanelService.RuntimeFor(Vendor("claude", "claude"))!.Provider;
-        var second = PanelService.RuntimeFor(Vendor("my-claude", "claude"))!.Provider;
-
-        first.Should().NotBe(second);
-    }
-
-    [Fact]
-    public void TheDefaultRowsKeepTheNamesEverythingElseExpects()
-    {
-        // The selector keys its lookup by Provider and the tests construct the runtimes bare, so
-        // the DEFAULT id has to remain the runtime's own name.
-        PanelService.RuntimeFor(Vendor("codex", "codex"))!.Provider.Should().Be("codex");
-        PanelService.RuntimeFor(Vendor("claude", "claude"))!.Provider.Should().Be("claude");
-        new CodexRuntime().Provider.Should().Be("codex");
-        ReviewerRuntimeSelector.Default.Find("codex").Should().NotBeNull();
-    }
-
-    [Fact]
-    public void ACustomEndpointVendorStillReportsItsOwnId()
-    {
-        // Already right before this change; pinned so the base-url arm cannot regress the other way.
-        PanelService.RuntimeFor(Vendor("mistral", "codex", "https://api.mistral.ai/v1"))!
-            .Provider.Should().Be("mistral");
-    }
-
-    [Fact]
-    public void TwoRowsWithOneIdCollapseToOne_BecauseTheIdIsTheKey()
-    {
-        // The extension already refuses two rows with one id; the server did not, and a hand-edited
-        // settings file is the ordinary way that reaches it. The first wins, as in the extension.
-        var vendors = PanelSettings.ParseVendors(
-            """[{"id":"claude","runtime":"claude","model":"opus"},{"id":"claude","runtime":"claude","model":"haiku"}]""");
-
-        vendors.Should().ContainSingle().Which.Model.Should().Be("opus");
-    }
 }

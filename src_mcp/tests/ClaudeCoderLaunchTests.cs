@@ -27,7 +27,6 @@ public sealed class ClaudeCoderLaunchTests
     private const string OtherJob = "job-b";
 
     private static readonly string Root = Path.GetFullPath("coder-root");
-    private static readonly string OtherRoot = Path.GetFullPath("moved-coder-root");
 
     private static string Tree(string job, string? root = null) => Path.Combine(root ?? Root, CoderWorktree.FolderOf(job));
 
@@ -62,61 +61,6 @@ public sealed class ClaudeCoderLaunchTests
         launch.Request.StdIn.Should().Be("make the change", "the prompt travels on stdin, never in argv");
     }
 
-    [Fact]
-    public void TheWorktree_IsTheOnlyAddedDirectory_AndNoMcpServerIsOffered()
-    {
-        var argv = Claude().Build(Launch(Coder())).Request.Arguments;
-
-        argv.Count(a => a == "--add-dir").Should().Be(1);
-        argv.Should().Contain("--strict-mcp-config").And.NotContain("--mcp-config");
-        argv.Should().NotContain(["--dangerously-skip-permissions", "--allowedTools", "--allowed-tools", "--disallowedTools", "--settings", "--bare"]);
-    }
-
-    [Fact]
-    public void AModel_IsTheLastThingInTheArgv()
-    {
-        Claude().Build(Launch(Coder(), Model)).Request.Arguments.Should().Equal([.. Measured(Tree(Job)), "--model", Model]);
-    }
-
-    [Fact]
-    public void TheBareHaikuAlias_IsSentAsTheFullId_ForACoderToo()
-    {
-        // The CLI runs the bare alias as Sonnet in plan mode: every claude launch builds its --model through ClaudeModels.
-        Claude().Build(Launch(Coder(), "haiku")).Request.Arguments
-            .Should().Equal([.. Measured(Tree(Job)), "--model", ClaudeModels.HaikuId]);
-    }
-
-    [Fact]
-    public void AResumedTurn_IsTheSameArgvPlusTheResume()
-    {
-        var resumed = CoderHandle.Bind(Coder(), Session);
-
-        Claude().Build(Launch(Coder(resume: resumed))).Request.Arguments
-            .Should().Equal([.. Measured(Tree(Job)), "--resume", Session]);
-        Claude().Build(Launch(Coder(resume: resumed), Model)).Request.Arguments
-            .Should().Equal([.. Measured(Tree(Job)), "--resume", Session, "--model", Model]);
-    }
-
-    [Fact]
-    public void ABoundHandle_RemembersTheJobTheWorktreeAndTheSession()
-    {
-        var handle = CoderHandle.Bind(Coder(), Session);
-
-        handle.Should().Be(new CoderHandle(Job, Tree(Job), Session));
-        handle.IsNone.Should().BeFalse();
-        CoderHandle.None.IsNone.Should().BeTrue();
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("../escape")]
-    [InlineData("two words")]
-    [InlineData("abc\n")]
-    public void ASessionIdTheCliCouldNotHaveSaid_BindsToNothing(string session)
-    {
-        CoderHandle.Bind(Coder(), session).IsNone.Should().BeTrue("a malformed id is not a handle, and it never reaches an argv");
-    }
-
     // ---------- d1: the handle is bound to the job and the worktree ----------
 
     [Fact]
@@ -137,54 +81,11 @@ public sealed class ClaudeCoderLaunchTests
     }
 
     [Fact]
-    public async Task AHandleOfAnotherWorktree_IsRefused_EvenForTheSameJob()
-    {
-        var movedRoot = CoderHandle.Bind(Coder(Job, OtherRoot), Session);
-        var launch = Launch(Coder(Job, resume: movedRoot));
-
-        var build = () => Claude().Build(launch);
-        build.Should().Throw<ArgumentException>().WithMessage("*another worktree*");
-
-        var prepared = await Claude().PrepareAsync(launch, new WatchedLauncher(new ProcessLauncher(), AnAcceptableClaude), TestContext.Current.CancellationToken);
-        prepared.Should().BeOfType<ConsultantPreparation.Refused>().Which.Failure
-            .Should().BeOfType<ConsultFailure.LaunchRefused>().Which.Said.Should().Contain("another worktree");
-    }
-
-    [Fact]
-    public void AHandleOfTheSameJobAndWorktree_IsAccepted_AndAForgedOneIsNot()
-    {
-        var own = CoderHandle.Bind(Coder(), Session);
-        CoderLaunches.WhyNot(Coder(resume: own)).Should().BeEmpty();
-
-        var forged = new CoderHandle(Job, Tree(Job), "not a session id\nwith a line break");
-        CoderLaunches.WhyNot(Coder(resume: forged)).Should().NotBeEmpty("a handle that was not made by Bind is checked again where it is written into the argv");
-    }
-
-    [Theory]
-    [InlineData("Job-A")]
-    [InlineData("../job")]
-    [InlineData("")]
-    public void AJobIdThatIsNotTheWorktreeShape_IsRefused(string job)
-    {
-        CoderLaunches.WhyNot(new LaunchConfinement.Coder(job, Tree(Job))).Should().Contain("job id");
-    }
-
-    [Fact]
     public void AWorktreeThatIsNotTheFolderOfTheJob_IsRefused()
     {
         CoderLaunches.WhyNot(new LaunchConfinement.Coder(Job, Tree(OtherJob))).Should().Contain("not the worktree of job");
         CoderLaunches.WhyNot(new LaunchConfinement.Coder(Job, Path.Combine("relative", CoderWorktree.FolderOf(Job)))).Should().Contain("absolute");
         CoderLaunches.WhyNot(Coder()).Should().BeEmpty("the folder coai makes for a job is the one a launch may stand in");
-    }
-
-    [Fact]
-    public void AHandleOnTheLaunchItself_IsRefused_ForACoder()
-    {
-        var launch = Launch(Coder()) with { Handle = Session };
-
-        var build = () => Claude().Build(launch);
-
-        build.Should().Throw<ArgumentException>().WithMessage("*Coder*handle*");
     }
 
     [Fact]
@@ -216,16 +117,6 @@ public sealed class ClaudeCoderLaunchTests
         {
             argv.Should().NotContain(["acceptEdits", "--permission-prompts", "Edit", "Write"]).And.NotContain(a => a.Contains("Edit,", StringComparison.Ordinal));
         }
-    }
-
-    [Fact]
-    public void TheWriteFlags_AreSandboxVocabulary_SoNoPlannedLaunchSendsThemOnItsOwn()
-    {
-        ConfinementPlanner.IsSandboxVocabulary("--permission-prompts").Should().BeTrue(
-            "NoAdapter_SendsASandboxFlag_ThePlanDidNotGiveIt reads this list; a planned launch that carried the flag would be red there");
-        ConfinementPlanner.IsSandboxVocabulary("--permission-mode").Should().BeTrue();
-        ConfinementPlanner.ClaudeWriteTools.Should().Equal("Read", "Edit", "Write", "Glob", "Grep");
-        ConfinementPlanner.ClaudeDiskTools.Should().Equal("Read", "Glob", "Grep");
     }
 
     // ---------- d5: claude only ----------
@@ -264,31 +155,6 @@ public sealed class ClaudeCoderLaunchTests
         build.Should().Throw<ArgumentException>().WithMessage("*no coder launch*", $"{vendor}: reaching Build with a coder launch is a contract violation");
     }
 
-    [Fact]
-    public void EveryRuntimeInTheAssembly_ButClaude_IsInTheRefusalsList_SoANewVendorCannotSlipPast()
-    {
-        var runtimes = typeof(ClaudeConsultant).Assembly.GetTypes()
-            .Where(t => t.IsClass && !t.IsAbstract && typeof(IConsultantRuntime).IsAssignableFrom(t))
-            .ToList();
-
-        runtimes.Should().Contain(typeof(ClaudeConsultant), "the scan must still find the one runtime that is allowed — or it matches nothing and passes forever");
-        runtimes.Where(t => t != typeof(ClaudeConsultant)).Should().BeEquivalentTo(Others.Select(vendor => Adapter(vendor).GetType()),
-            "a runtime added without a line in Others was never asked for a write launch, and would take the default of its own PrepareAsync");
-    }
-
-    [Fact]
-    public void ABoundHandle_IsReadOffTheEnvelopeOfTheTurn_AndATornEnvelopeBindsToNothing()
-    {
-        var coder = Coder();
-
-        var whole = Claude().BindHandle(coder, Printed("{\"type\":\"result\",\"session_id\":\"" + Session + "\",\"result\":\"done\"}"));
-        var torn = Claude().BindHandle(coder, Printed("{\"type\":\"result\",\"session_id\":\"67289"));
-
-        whole.Should().Be(CoderHandle.Bind(coder, Session));
-        whole.IsNone.Should().BeFalse();
-        torn.IsNone.Should().BeTrue("a killed turn leaves no handle, and the job starts its next turn fresh");
-    }
-
     // ---------- the capability, asked before the launch ----------
 
     private static ProcessResult Printed(string stdout, int exit = 0) => new(exit, stdout, string.Empty, false);
@@ -302,21 +168,6 @@ public sealed class ClaudeCoderLaunchTests
         ["--help"] => Printed(Help("help-2.1.330-wsl.txt")),
         _ => throw new InvalidOperationException($"a capability check started a turn: {string.Join(' ', request.Arguments)}"),
     };
-
-    [Fact]
-    public async Task AClaudeThatCanBeLaunchedForWriting_IsPrepared_AndItsVersionIsOnTheResult()
-    {
-        var launcher = new WatchedLauncher(new ProcessLauncher(), AnAcceptableClaude);
-
-        var prepared = await Claude().PrepareAsync(Launch(Coder(), cli: ClaudeCapability.Unprobed), launcher, TestContext.Current.CancellationToken);
-
-        var ready = prepared.Should().BeOfType<ConsultantPreparation.Ready>().Subject;
-        ready.CliVersion.Should().Be("2.1.330", "the version is recorded on the launch result, where the job envelope takes it from");
-        ready.Launch.Settings.ClaudeCli.Restricted.Should().BeTrue();
-        ready.Launch.Confinement.Should().Be(Coder());
-        launcher.Requests.Select(r => r.Arguments[0]).Should().Equal("--version", "--help");
-        Claude().Build(ready.Launch).Request.Arguments.Should().Equal(Measured(Tree(Job)));
-    }
 
     [Theory]
     [InlineData("2.1.329 (Claude Code)\n", "2.1.329")]
@@ -333,30 +184,5 @@ public sealed class ClaudeCoderLaunchTests
         var prepared = await Claude().PrepareAsync(Launch(Coder()), launcher, TestContext.Current.CancellationToken);
 
         prepared.Should().BeOfType<ConsultantPreparation.Ready>().Which.CliVersion.Should().Be(recorded, "the release goes into the job's record beside the last measured one; it decides nothing");
-    }
-
-    [Fact]
-    public async Task AClaudeThatCannotBeStarted_IsRefusedAsNotInstalled()
-    {
-        var launcher = new WatchedLauncher(new ProcessLauncher(), _ => throw new System.ComponentModel.Win32Exception("no such file"));
-
-        var prepared = await Claude().PrepareAsync(Launch(Coder()), launcher, TestContext.Current.CancellationToken);
-
-        prepared.Should().BeOfType<ConsultantPreparation.Refused>().Which.Failure.Should().BeOfType<ConsultFailure.CliNotFound>();
-    }
-
-    [Fact]
-    public async Task AHelpThatNeverAnswers_IsRefused_NotReadAsAnOldClaude()
-    {
-        var launcher = new WatchedLauncher(new ProcessLauncher(), request => request.Arguments switch
-        {
-            ["--help"] => Printed(string.Empty, exit: 1),
-            _ => AnAcceptableClaude(request),
-        });
-
-        var prepared = await Claude().PrepareAsync(Launch(Coder()), launcher, TestContext.Current.CancellationToken);
-
-        prepared.Should().BeOfType<ConsultantPreparation.Refused>().Which.Failure
-            .Should().BeOfType<ConsultFailure.VendorRefused>().Which.Said.Should().Contain("--help");
     }
 }

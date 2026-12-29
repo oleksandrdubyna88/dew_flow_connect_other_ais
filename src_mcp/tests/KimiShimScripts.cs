@@ -129,14 +129,3 @@ internal sealed class KimiReadSide(KimiRuntime inner) : IReviewerRuntime
 
     public bool LaunchesOneAtATime => Inner.LaunchesOneAtATime;
 }
-
-/// <summary>An adapter with nothing of its own: the default of every member (a vendor that may run two at a time).</summary>
-internal sealed class PlainAdapter(string provider) : IReviewerRuntime
-{
-    public string Provider => provider;
-
-    public ReviewerInvocation Build(string role, string prompt, string worktreePath, string schemaFilePath, string outputDir, ReviewerSettings settings) =>
-        new(provider, role, new ProcessRequest(provider, [], worktreePath), string.Empty, this);
-
-    public string? ReadAnswer(ReviewerInvocation invocation, ProcessResult result) => result.StdOut;
-}

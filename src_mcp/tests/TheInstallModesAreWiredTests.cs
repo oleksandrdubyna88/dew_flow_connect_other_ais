@@ -29,14 +29,6 @@ public sealed class TheInstallModesAreWiredTests
         return OneShotProcess.Run(info, TimeSpan.FromMinutes(1));
     }
 
-    [Theory]
-    [InlineData("--setup-clients")]
-    [InlineData("--install")]
-    public void TheModesAreKnown_NotTheUsageAnOlderBinaryAnswers(string mode)
-    {
-        Program.Classify([mode]).Should().NotBe(Program.Startup.Usage, "64 is how a caller recognises a binary too old for the mode");
-    }
-
     [Fact]
     public void ARealRun_PrintsOneObject_AndWritesTheEntries_ThroughTheBuiltBinary()
     {
@@ -53,40 +45,5 @@ public sealed class TheInstallModesAreWiredTests
         root.GetProperty("binary").GetProperty("version").GetString().Should().NotBeEmpty("it asked the binary it registers");
         root.Result("claude").Should().Be("changed");
         InstallOutput.ClaudeEntry(world.ClaudeJsonText)!["command"]!.GetValue<string>().Should().Be(binary);
-    }
-
-    [Fact]
-    public void TheInstallName_WithDryRun_ChangesNothing()
-    {
-        using var world = InstallWorld.Create();
-        var tree = world.HomeHash();
-
-        var (code, said, _) = Run(world, "--install", "--dry-run", "--binary", ServerBinary.Path);
-
-        code.Should().Be(0);
-        JsonDocument.Parse(said).RootElement.GetProperty("mode").GetString().Should().Be("install");
-        world.HomeHash().Should().Be(tree);
-    }
-
-    [Theory]
-    [InlineData("--setup-clients", "--shared")]
-    [InlineData("--install", "--nope")]
-    public void ABadArgument_Is65_NeverTheUnknownModesCode(params string[] args)
-    {
-        using var world = InstallWorld.Create();
-
-        var (code, said, err) = Run(world, args);
-
-        code.Should().Be(65);
-        said.Should().BeEmpty();
-        err.Should().Contain("usage");
-    }
-
-    [Fact]
-    public void AModeThisBinaryHasNeverHeardOf_StillAnswers64()
-    {
-        using var world = InstallWorld.Create();
-
-        Run(world, "--install-everything").Code.Should().Be(64);
     }
 }

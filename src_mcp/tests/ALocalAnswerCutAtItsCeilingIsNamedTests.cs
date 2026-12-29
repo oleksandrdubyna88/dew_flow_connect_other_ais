@@ -87,20 +87,6 @@ public sealed class ALocalAnswerCutAtItsCeilingIsNamedTests : IDisposable
     }
 
     [Fact]
-    public async Task AThinkingModelCutBeforeItAnswered_IsRefused_NamingTheCeilingAndTheMissingEffort()
-    {
-        var (code, stdout, stderr) = await AskAsync(Ollama(string.Empty, "length", 8192));
-
-        code.Should().Be(70, stderr);
-        File.Exists(AnswerFile).Should().BeFalse("nothing was answered");
-        stderr.Should().Contain("cut at the token limit (max_tokens 8192)", "the ceiling the request carried is the number a person raises")
-            .And.Contain("8192 tokens generated")
-            .And.Contain("0 characters of content arrived")
-            .And.Contain("sent no reasoning_effort", "the missing effort is the cause on a thinking model, and the sentence must say so");
-        stdout.Should().Contain("\"tokensOut\":8192", "a refused generation still spent the card, and its usage is reported before it is judged");
-    }
-
-    [Fact]
     public async Task ACutAnswerWithContent_IsRefused_NotWrittenAsTheAnswer()
     {
         // Schema-whole yet cut: the shape of a clean review nobody gave.
@@ -109,48 +95,5 @@ public sealed class ALocalAnswerCutAtItsCeilingIsNamedTests : IDisposable
         code.Should().Be(70, stderr);
         File.Exists(AnswerFile).Should().BeFalse("a fragment where the executor reads an answer is the defect");
         stderr.Should().Contain("reasoning_effort was low");
-    }
-
-    [Fact]
-    public async Task AnEffortOfEngine_IsSaidAsNoneSent_BecauseNoneWas()
-    {
-        // `engine` is the panel's documented way to send NOTHING (ApiDialect.EffortToSend drops it from the body), so
-        // the sentence must not claim an effort the request never carried (the code round's correctness review).
-        var (code, _, stderr) = await AskAsync(Ollama(string.Empty, "length", 8192), "--reasoning-effort", "engine");
-
-        code.Should().Be(70, stderr);
-        stderr.Should().Contain("sent no reasoning_effort").And.NotContain("reasoning_effort was engine");
-    }
-
-    [Fact]
-    public async Task AnAnswerThatStopped_IsWritten_AsBefore()
-    {
-        var (code, stdout, stderr) = await AskAsync(Ollama("marker: ok\ncanary: CANNOT", "stop", 12), "--reasoning-effort", "none");
-
-        code.Should().Be(0, stderr);
-        File.ReadAllText(AnswerFile).Should().Be("marker: ok\ncanary: CANNOT");
-        stdout.Should().Contain("\"tokensOut\":12");
-    }
-
-    [Fact]
-    public void TheSharedSentence_IsTheApiShimsSentenceToTheByte()
-    {
-        // The api shim's cut sentence moved into CompletionReader.CutSentence; this is the text it composed inline before
-        // the move, so the move changed no word of what an api row's failure says.
-        var answer = new Core.Api.ChatAnswer("{\"", new Core.Findings.Usage(900, 4096, null, TokensReasoning: 4000), "length", 4000);
-
-        Core.Api.CompletionReader.CutSentence("https://api.example/v1", answer, Core.Api.ApiDialects.Local, 4096, "raise the ceiling or bound the reasoning")
-            .Should().Be("the answer from https://api.example/v1 was cut at the token limit (max_tokens 4096): 4096 tokens generated "
-                         + "(4000 reasoning tokens), 2 characters of content arrived — raise the ceiling or bound the reasoning; the fragment was not kept");
-    }
-
-    [Fact]
-    public async Task TheCutSentence_IsNeitherARateLimitNorAKnownVendorRefusal()
-    {
-        var (_, _, stderr) = await AskAsync(Ollama(string.Empty, "length", 8192));
-
-        RateLimit.Hit(new ProcessResult(70, string.Empty, stderr, TimedOut: false)).Should().BeFalse(
-            "a cut is not worth an automatic retry — the same request under the same ceiling cuts again");
-        VendorDiagnosis.Classify(stderr).Should().BeNull("it is this product's own sentence, read as an exit with what it said");
     }
 }

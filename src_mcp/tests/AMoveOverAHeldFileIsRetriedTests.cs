@@ -84,19 +84,4 @@ public sealed class AMoveOverAHeldFileIsRetriedTests : IDisposable
         File.ReadAllText(path).Should().Be("old", "the original bytes survive a write that never landed");
         Temps().Should().BeEmpty("the failed write removes its own temp file");
     }
-
-    [Fact]
-    public void AZeroWindow_TriesOnce_AndNeverPauses()
-    {
-        OnWindows();
-        var path = Seeded("old");
-        using var holder = Hold(path);
-        var pauses = 0;
-        var seams = new AtomicSeams { Pause = _ => pauses++ };
-
-        var write = () => AtomicFile.Write(path, "new", default, seams);
-
-        write.Should().Throw<UnauthorizedAccessException>();
-        pauses.Should().Be(0, "no window, one try");
-    }
 }

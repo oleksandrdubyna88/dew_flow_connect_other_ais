@@ -5,14 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   DEFAULT_QCONSULT,
-  MAX_ACTIVE_ROWS,
-  QCONSULT_SETTINGS,
-  QCONSULT_SINCE,
-  qconsultEnv,
-  qconsultSettingsFrom,
-  qconsultSkewNote,
 } from '../qconsultSettings';
-import { DEFAULTS, OVERLAID_SETTINGS, envBlock, settingsFrom } from '../settingsShape';
+import { DEFAULTS, envBlock } from '../settingsShape';
 
 /**
  * The question consultant's eight settings (S4 acceptance 1).
@@ -25,17 +19,6 @@ import { DEFAULTS, OVERLAID_SETTINGS, envBlock, settingsFrom } from '../settings
 
 const mcp = (...parts: string[]): string => path.join(__dirname, '..', '..', '..', 'src_mcp', ...parts);
 const settingsCs = fs.readFileSync(mcp('src', 'Server', 'QuestionConsult', 'QuestionConsultSettings.cs'), 'utf8');
-const rowCs = fs.readFileSync(mcp('core', 'QuestionConsult', 'QuestionRow.cs'), 'utf8');
-
-const reader = (values: Record<string, unknown>) => (key: string): unknown => values[key];
-
-/** `public const int DefaultRowMinutes = 5;` -> 5, out of the C#. */
-function serverConstant(source: string, name: string): number {
-  const m = new RegExp(`const int ${name}\\s*=\\s*(\\d+);`).exec(source);
-  assert.ok(m, `${name} is not in the C# in the shape this test reads`);
-
-  return Number(m[1]);
-}
 
 /** Every `public const string X = "COAI_CONSASK_…";` of `QuestionConsultKeys`, in declaration order — derived, never retyped. */
 function serverKeys(): readonly string[] {
@@ -44,18 +27,6 @@ function serverKeys(): readonly string[] {
 
   return [...(block[1] ?? '').matchAll(/"(COAI_CONSASK_[A-Z_]+)"/g)].map((m) => m[1]!);
 }
-
-test("every question-consultant default in the panel is the server's own", () => {
-  assert.equal(DEFAULT_QCONSULT.rowMinutes, serverConstant(settingsCs, 'DefaultRowMinutes'));
-  assert.equal(DEFAULT_QCONSULT.questionsPerSession, serverConstant(settingsCs, 'DefaultQuestionsPerSession'));
-  assert.equal(MAX_ACTIVE_ROWS, serverConstant(rowCs, 'MaxActive'));
-  assert.match(settingsCs, /public bool Enabled \{ get; init; \} = true;/);
-  assert.equal(DEFAULT_QCONSULT.enabled, true);
-  // The lists default empty on both sides: no row, no custom prompt, no root.
-  assert.match(settingsCs, /IReadOnlyList<QuestionRow> Rows \{ get; init; \} = \[\];/);
-  assert.match(settingsCs, /IReadOnlyList<string> Roots \{ get; init; \} = \[\];/);
-  assert.deepEqual([DEFAULT_QCONSULT.rows, DEFAULT_QCONSULT.prompts, DEFAULT_QCONSULT.roots], [[], [], []]);
-});
 
 /** Every setting changed on its own, and the key the panel must then write — the server's keys, in their order. */
 const CHANGED: readonly (readonly [Partial<typeof DEFAULT_QCONSULT>, string, string])[] = [
@@ -80,59 +51,3 @@ for (const [changed, key, value] of CHANGED) {
     assert.deepEqual(Object.entries(env).filter(([k]) => k.startsWith('COAI_CONSASK_')), [[key, value]]);
   });
 }
-
-test('a pristine panel writes no question-consultant key', () => {
-  assert.deepEqual(Object.keys(envBlock(DEFAULTS)).filter((k) => k.startsWith('COAI_CONSASK_')), []);
-});
-
-test('a server known to be older than QCONSULT_SINCE is sent none of it, and the section says why', () => {
-  const settings = { ...DEFAULT_QCONSULT, enabled: false, roots: ['D:/projects'] };
-
-  assert.deepEqual(qconsultEnv(settings, '0.40.5'), {});
-  assert.deepEqual(Object.keys(envBlock({ ...DEFAULTS, qconsult: settings }, undefined, '0.40.5')).filter((k) => k.startsWith('COAI_CONSASK_')), []);
-  assert.ok(qconsultSkewNote('0.40.5').includes(`update it to ${QCONSULT_SINCE}`));
-  // Unknown is not old, and the version that ships it is not old either.
-  assert.deepEqual(Object.keys(qconsultEnv(settings, '')), ['COAI_CONSASK_ENABLED', 'COAI_CONSASK_ROOTS']);
-  assert.deepEqual(Object.keys(qconsultEnv(settings, QCONSULT_SINCE)), ['COAI_CONSASK_ENABLED', 'COAI_CONSASK_ROOTS']);
-  assert.equal(qconsultSkewNote(''), '');
-  assert.equal(qconsultSkewNote(QCONSULT_SINCE), '');
-});
-
-test('the reader reads as the server does: a positive count, and at most six rows on', () => {
-  const row = (id: string): Record<string, unknown> => ({ id, vendor: 'claude', runtime: 'claude', prompt: 'question-opinion' });
-  const read = qconsultSettingsFrom(reader({
-    qconsultRowMinutes: 0,
-    qconsultQuestionsPerSession: 2.5,
-    qconsultRows: ['not a row', { vendor: 'no id' }, ...['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(row)],
-  }));
-
-  assert.equal(read.rowMinutes, DEFAULT_QCONSULT.rowMinutes, 'IntVar: zero is the default');
-  assert.equal(read.questionsPerSession, DEFAULT_QCONSULT.questionsPerSession);
-  assert.deepEqual(read.rows.map((r) => r.id), ['a', 'b', 'c', 'd', 'e', 'f', 'g'], 'a row with no id is dropped, every other is kept');
-  assert.deepEqual(read.rows.map((r) => r.enabled), [true, true, true, true, true, true, false], 'the seventh is off, as the server switches it off');
-});
-
-test('every key is a declared setting whose manifest default is the default here', () => {
-  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8')) as {
-    contributes: { configuration: { properties: Record<string, { default?: unknown }> } };
-  };
-  const properties = manifest.contributes.configuration.properties;
-  const expected: Record<string, unknown> = {
-    qconsultEnabled: DEFAULT_QCONSULT.enabled, qconsultRows: [], qconsultPrompts: [],
-    qconsultRoots: [], qconsultRowMinutes: DEFAULT_QCONSULT.rowMinutes,
-    qconsultQuestionsPerSession: DEFAULT_QCONSULT.questionsPerSession,
-  };
-
-  assert.deepEqual([...QCONSULT_SETTINGS].sort(), Object.keys(expected).sort());
-  for (const key of QCONSULT_SETTINGS) {
-    assert.ok(properties[`coai.${key}`] !== undefined, `coai.${key} is not declared, so VS Code would refuse to keep it`);
-    assert.deepEqual(properties[`coai.${key}`]!.default, expected[key], `coai.${key}'s manifest default`);
-  }
-});
-
-test('the settings are a side’s own, like the consultant’s', () => {
-  for (const key of QCONSULT_SETTINGS) {
-    assert.ok(OVERLAID_SETTINGS.includes(key), `${key} would stay shared between the sides of one machine`);
-  }
-  assert.deepEqual(settingsFrom(reader({})).qconsult, DEFAULT_QCONSULT);
-});

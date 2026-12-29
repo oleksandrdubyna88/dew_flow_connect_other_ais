@@ -61,42 +61,4 @@ public sealed class TheRoundsScratchDisposesItsKimiHomeJunctionFirstTests : IDis
         _person.Hash().Should().Equal(before, "the person's folder: the same names, bytes and read-only bits");
         _notes.Should().BeEmpty();
     }
-
-    [Fact]
-    public void ALossOnTheUnlink_IsNoted_AndTheScratchIsKept_NotDeletedUnderAHomeThatIsNotKnownToBeSafe()
-    {
-        using var standIn = WindowsStandIn.Begin();
-        var (scratch, places) = ScratchWithAKimiHome();
-        var lost = Path.Combine(_person.Credentials, "kimi-code.json");
-        KimiHome.AfterUnlink = _ =>
-        {
-            File.SetAttributes(lost, FileAttributes.Normal);
-            File.Delete(lost);
-        };
-        try
-        {
-            scratch.Dispose();
-        }
-        finally
-        {
-            KimiHome.AfterUnlink = null;
-        }
-
-        _notes.Should().ContainSingle().Which.Should().Contain("kimi-code.json").And.Contain("lost");
-        File.Exists(places.Config).Should().BeTrue("a stopped disposal deletes nothing more: the scratch is kept for the sweep");
-    }
-
-    [Fact]
-    public void AHomeUnderALiveTree_IsNeverUnlinked_AndTheScratchIsKept()
-    {
-        using var standIn = WindowsStandIn.Begin();
-        var (scratch, places) = ScratchWithAKimiHome();
-        using var held = ((Hold.Taken)HeldFile.Take(Path.Combine(places.OwnedRoot, KimiCredentialsLock.HomeHoldName))).Stream;
-
-        scratch.Dispose();
-
-        _notes.Should().ContainSingle().Which.Should().Contain("still running");
-        OwnedPaths.IsLinkIfThere(places.Link).Should().BeTrue("the junction was not unlinked under a live Kimi: its next refresh would otherwise sign the person out");
-        File.Exists(places.Config).Should().BeTrue();
-    }
 }

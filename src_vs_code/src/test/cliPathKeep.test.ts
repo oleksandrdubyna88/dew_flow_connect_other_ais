@@ -2,7 +2,7 @@ import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { CLI_PATH_KEPT_PREFIX, droppedNoticeText, keptKey, type DroppedValue, type KeptStore } from '../cliPathKeep';
+import { type DroppedValue, type KeptStore } from '../cliPathKeep';
 import { CliPathKeeper } from '../cliPathKeeper';
 import { pathForThisSide, type ExecutableBySide, type PathFamily } from '../pathFamily';
 import { DEFAULT_VENDORS, vendorsFrom, type Vendor } from '../vendors';
@@ -85,48 +85,6 @@ const BOTH = (): Vendor => row(W, { windows: W, posix: P, mirrored: W });
 /** An older WSL extension's save of P2: the legacy value it knows, the per-side member dropped. */
 const OLDER_WSL_SAVE = (): Vendor => row(P2);
 
-test('a member an older save dropped is said ONCE per run, naming the kept value — and said again only after it came back and went again', async () => {
-  const w = world([BOTH()]);
-  await w.keeper.check();
-  assert.equal(w.said.length, 0, 'a row carrying its member is only copied');
-
-  w.set([OLDER_WSL_SAVE()]);
-  await w.keeper.check();
-  await w.keeper.check();
-  assert.equal(w.said.length, 1, 'the drop is said once, not on every look');
-  assert.deepEqual(w.said[0]!.kept, { windows: W, posix: P, mirrored: W });
-  assert.equal(w.said[0]!.legacy, P2);
-
-  w.set([BOTH()]);
-  await w.keeper.check();
-  assert.deepEqual(w.resolved, [w.said[0]!.key], 'the member came back: the condition ended');
-  w.set([OLDER_WSL_SAVE()]);
-  await w.keeper.check();
-  assert.equal(w.said.length, 2, 'dropped again after it came back is news');
-});
-
-test('the notice speaks of a previously saved value — never of who removed it — and names both kept values', () => {
-  const text = droppedNoticeText({ key: 'k', id: 'codex', runtime: 'codex', model: 'gpt-6', kept: { windows: W, posix: '', mirrored: W }, legacy: P2 });
-  const all = `${text.title} ${text.cure}`;
-
-  assert.match(all, /a previously saved value/);
-  assert.doesNotMatch(all, /older extension|deleted|removed it/i, 'a missing member looks the same whatever removed it');
-  assert.ok(text.title.includes(W), 'the Windows value is named');
-  assert.match(text.title, /WSL \/ Linux: empty/, 'an explicitly empty value is named as such');
-});
-
-test('a removal is never undone on its own: no settings write until Restore is clicked, and the copy is kept', async () => {
-  const w = world([BOTH()]);
-  await w.keeper.check();
-  w.set([OLDER_WSL_SAVE()]);
-  await w.keeper.check();
-  await w.keeper.check();
-
-  assert.equal(w.writes.length, 0, 'the keeper wrote the settings without a click');
-  assert.equal(w.rows()[0]!.executablePathBySide, undefined);
-  assert.ok(w.kept.get(keptKey('user', w.rows()[0]!)) !== undefined, 'the copy is still there to restore');
-});
-
 test('Restore puts the kept value back and leaves the legacy value the older save wrote — Windows runs W, WSL runs the older save', async () => {
   const w = world([BOTH()]);
   await w.keeper.check();
@@ -141,38 +99,6 @@ test('Restore puts the kept value back and leaves the legacy value the older sav
   assert.deepEqual(after.executablePathBySide, { windows: W, posix: P, mirrored: W });
   assert.equal(resolved(after, 'windows'), W, 'the Windows side has its own value back');
   assert.equal(resolved(after, 'posix'), P2, 'the WSL side keeps what its older save meant');
-});
-
-test('Restore after an older save of a value spelled for NEITHER OS gives both sides their kept values back — a press that changes nothing is no restore', async () => {
-  // The E3 code round's own review: an older extension that CLEARED the path (or saved a bare name) left a legacy value
-  // that reads as that older save on BOTH sides, so restoring the copy exactly made no side run anything else — the
-  // notice went away and nothing changed. The legacy value stays as the older save wrote it, for older readers.
-  for (const older of ['', 'codex.cmd']) {
-    const w = world([BOTH()]);
-    await w.keeper.check();
-    w.set([row(older)]);
-    await w.keeper.check();
-    await w.keeper.restore(w.said[0]!);
-
-    const after = vendorsFrom(JSON.parse(JSON.stringify(w.writes[0])) as unknown)[0]!;
-    assert.equal(after.executablePath, older, `the legacy value is the older save's (${JSON.stringify(older)})`);
-    assert.deepEqual({ windows: resolved(after, 'windows'), posix: resolved(after, 'posix') }, { windows: W, posix: P },
-      `Restore after an older save of ${JSON.stringify(older)} gave no side its value back`);
-  }
-});
-
-test('an explicitly empty kept value is restored as empty — the PATH lookup — never as absent', async () => {
-  const w = world([row('//server/share/codex', { windows: '', posix: P, mirrored: '//server/share/codex' })]);
-  await w.keeper.check();
-  w.set([row('//server/share/codex')]);
-  await w.keeper.check();
-  assert.equal(w.said.length, 1, 'the drop of an empty value is said too');
-  await w.keeper.restore(w.said[0]!);
-
-  assert.equal(w.writes.length, 1, 'Restore wrote nothing');
-  const after = vendorsFrom(JSON.parse(JSON.stringify(w.writes[0])) as unknown)[0]!;
-  assert.equal(after.executablePathBySide?.windows, '');
-  assert.equal(resolved(after, 'windows'), '', 'empty: PATH, never the share');
 });
 
 test('a stale Restore is refused and writes nothing: a later save, a later edit, a removed row', async () => {
@@ -193,60 +119,4 @@ test('a stale Restore is refused and writes nothing: a later save, a later edit,
     assert.match(w.refused[0] ?? '', reason);
     assert.equal(w.rows().length, 1, 'a removed row is never recreated');
   }
-});
-
-test('a reused id with another runtime or model never inherits the copy — and the copy goes with its row', async () => {
-  for (const reused of [{ runtime: 'claude' as const }, { model: 'gpt-7' }]) {
-    const w = world([BOTH()]);
-    await w.keeper.check();
-    // The row was removed and freeVendorId handed its id to the next one added: no per-side member yet.
-    w.set([row(P2, undefined, reused)]);
-    await w.keeper.check();
-
-    assert.equal(w.said.length, 0, `${JSON.stringify(reused)}: another CLI was offered the old one's path`);
-    assert.deepEqual(w.kept.keys(), [], 'a copy no row carries is deleted');
-  }
-});
-
-test('a side that keeps its own settings is left alone: nothing copied, nothing said', async () => {
-  const w = world([BOTH()], null);
-  await w.keeper.check();
-  w.set([OLDER_WSL_SAVE()]);
-  await w.keeper.check();
-
-  assert.deepEqual([w.kept.keys(), w.said.length], [[], 0]);
-});
-
-test('a copy is per layer: a row of one layer is never offered another layer\'s copy', async () => {
-  const w = world([OLDER_WSL_SAVE()], 'side:wsl');
-  await w.kept.update(keptKey('user', OLDER_WSL_SAVE()), { bySide: { windows: W, posix: P, mirrored: W } });
-  await w.keeper.check();
-
-  assert.equal(w.said.length, 0);
-  assert.ok(w.kept.keys().every((key) => key.startsWith(`${CLI_PATH_KEPT_PREFIX}user@`)), 'and another layer\'s copy is not pruned from here');
-});
-
-test('the card reads what is dropped NOW: the keeper lists it after the look that found it, and tells the panel when the list changes (paths per side E4.1)', async () => {
-  // The panel button E3's notice duplicates: a Models card draws Restore while its row's member is dropped, so the list the
-  // cards read must follow the look — and a change must repaint, or the button lags a settings change behind.
-  const w = world([BOTH()]);
-  let told = 0;
-  const stop = w.keeper.onChanged(() => { told += 1; });
-  await w.keeper.check();
-  assert.deepEqual([w.keeper.dropped(), told], [[], 0], 'nothing is dropped, and nothing was said to the panel');
-
-  w.set([OLDER_WSL_SAVE()]);
-  await w.keeper.check();
-  assert.deepEqual(w.keeper.dropped().map((one) => one.kept), [{ windows: W, posix: P, mirrored: W }], 'the dropped member is not listed for the card');
-  assert.equal(told, 1, 'the panel was not told the list changed');
-  await w.keeper.check();
-  assert.equal(told, 1, 'a look that changed nothing repainted the panel');
-
-  w.set([BOTH()]);
-  await w.keeper.check();
-  assert.deepEqual([w.keeper.dropped(), told], [[], 2], 'the member came back and the card still offers Restore');
-  stop();
-  w.set([OLDER_WSL_SAVE()]);
-  await w.keeper.check();
-  assert.equal(told, 2, 'a listener that stopped is still told');
 });

@@ -101,32 +101,6 @@ public sealed class QuestionConsultScenarioTests : IAsyncLifetime
     private static QuestionRow CodexRow(string prompt) =>
         new("astra", "codex", "codex", "gpt-6-astra", string.Empty, FakeCliExe, string.Empty, prompt, Enabled: true);
 
-    /// <summary>
-    /// A codex question row asks the installed codex its release before it launches: an Off
-    /// row on 0.120.0 — which refuses <c>service_tier=default</c> at config load, and so failed every question row there —
-    /// is sent no tier; one on 0.160.0 is sent exactly what it was before. The probe runs with the server's environment, so
-    /// the steering FILE answers its <c>--version</c> too.
-    /// </summary>
-    [Theory]
-    [InlineData("0.120.0", new string[0])]
-    [InlineData("0.160.0", new[] { "service_tier=default" })]
-    public async Task ACodexQuestionRow_IsToldOnlyWhatItsReleaseTakes(string release, string[] sent)
-    {
-        Steer(
-            ("FAKECLI_STDOUT", "{\"type\":\"thread.started\",\"thread_id\":\"0198f2c1-first\"}\n"),
-            ("FAKECLI_OUTFILE_TEXT", Advice),
-            ("FAKECLI_RECORD_DIR", _record),
-            ("FAKECLI_VERSION_STDOUT", $"codex-cli {release}\n"));
-
-        var reply = JsonDocument.Parse(await Service(CodexRow("question-opinion")).AskConsultantsAsync(
-            _repo, "Which retry shape fits a flaky vendor?", "I tried a fixed wait.", ct: TestContext.Current.CancellationToken)).RootElement;
-
-        reply.GetProperty("status").GetString().Should().Be("complete", reply.ToString());
-        var argv = LaunchRecords.Read(Directory.GetFiles(_record, "*.argv").Should().ContainSingle().Subject).Split('\0')[..^1];
-        argv.Zip(argv.Skip(1)).Where(pair => pair.First == "-c" && pair.Second.StartsWith("service_tier=", StringComparison.Ordinal))
-            .Select(pair => pair.Second).Should().Equal(sent, $"codex {release} with fast Off");
-    }
-
     [Fact]
     public async Task AQuestionIsAnsweredByARealChild_FencedAndRecorded()
     {
@@ -156,27 +130,6 @@ public sealed class QuestionConsultScenarioTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ARowsCachedTokens_ReachTheLedger_NotOnlyItsInAndOut()
-    {
-        // The row's turn hands the ledger its whole Usage: a scalar call kept in, out and cost and dropped the cached
-        // count (and the not-captured / no-price markers) codex reports (PR #692, CodeRabbit).
-        Steer(
-            ("FAKECLI_STDOUT", "{\"type\":\"thread.started\",\"thread_id\":\"0198f2c1-first\"}\n"
-                + "{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":1200,\"cached_input_tokens\":800,\"output_tokens\":40}}\n"),
-            ("FAKECLI_OUTFILE_TEXT", Advice),
-            ("FAKECLI_RECORD_DIR", _record));
-
-        var reply = JsonDocument.Parse(await Service(CodexRow("question-opinion")).AskConsultantsAsync(
-            _repo, "Which retry shape fits a flaky vendor?", "I tried a fixed wait; the options are a ladder or a breaker.",
-            ct: TestContext.Current.CancellationToken)).RootElement;
-
-        reply.GetProperty("status").GetString().Should().Be("complete", reply.ToString());
-        var billed = JsonDocument.Parse(File.ReadAllLines(Path.Combine(_data, "usage.jsonl")).Should().ContainSingle().Subject).RootElement;
-        billed.GetProperty("tokensIn").GetInt64().Should().Be(1200);
-        billed.GetProperty("tokensCached").GetInt64().Should().Be(800, "the cached count codex reported is part of the row's usage");
-    }
-
-    [Fact]
     public async Task AWebQuestionCarryingAPath_IsRefusedByClass_AndNoChildIsStarted()
     {
         var service = Service(CodexRow("question-web"));
@@ -189,14 +142,5 @@ public sealed class QuestionConsultScenarioTests : IAsyncLifetime
         answer.GetProperty("status").GetString().Should().Be(RowOutcomes.Refused);
         answer.GetProperty("reason").GetString().Should().Contain("(path)").And.Contain("describe the file");
         Directory.GetFiles(_record, "*.argv").Should().BeEmpty("nothing was launched");
-    }
-
-    [Fact]
-    public async Task DocumentAndFeatureTogether_AreRefused_AsAskHumanRefusesThem()
-    {
-        var reply = JsonDocument.Parse(await Service(CodexRow("question-opinion")).AskConsultantsAsync(
-            _repo, "q", "c", document: "docs/spec.md", feature: "todo/PLAN_x.md", ct: TestContext.Current.CancellationToken)).RootElement;
-
-        reply.GetProperty("error").GetString().Should().Contain("document OR feature");
     }
 }

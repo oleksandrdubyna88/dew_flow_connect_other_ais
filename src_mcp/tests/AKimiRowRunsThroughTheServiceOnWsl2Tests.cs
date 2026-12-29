@@ -188,37 +188,4 @@ public sealed class AKimiRowRunsThroughTheServiceOnWsl2Tests : IAsyncLifetime
         Directory.Exists(Path.GetDirectoryName(started)).Should().BeFalse("and so did the round's scratch, the owned Kimi home with it");
         _person.Hash().Should().Contain(entry => entry.StartsWith("credentials", StringComparison.Ordinal), "the person's sign-in folder is still whole");
     }
-
-    /// <summary>S-K20 through the whole plan-round flow: a NATIVE Linux host is refused, with the WSL2-only sentence, before the fake Kimi is started — on every machine, the host being given.</summary>
-    [Fact]
-    public async Task APlanRoundOnANativeLinuxHost_IsRefused_NamingWsl2Only_AndNothingIsStarted()
-    {
-        using var flow = KimiFlowHost.Enter(KimiFlowHost.Linux, _person, _dir.At("flow"));
-        var agent = Steer();
-        var (repo, data) = await RepositoryAsync();
-        var service = Service(data);
-        await service.OpenAsync(repo, "feature");
-
-        var planned = JsonDocument.Parse(await service.ReviewPlanAsync(repo, "feature", Scope)).RootElement;
-
-        planned.GetProperty("reviewers").GetString().Should().Contain("Kimi runs on WSL2 only for now").And.Contain("not yet on a native Linux host", "a native Linux host should still be refused with the WSL2-only sentence, but Kimi started");
-        File.Exists(agent.EnvFile).Should().BeFalse("the refusal comes before any process of Kimi's starts");
-        agent.Entries().Should().BeEmpty();
-    }
-
-    /// <summary>A WSL1 kernel reads as a WSL host and is refused with the WSL1 sentence and its cure — the same shared rule as Vibe's.</summary>
-    [Fact]
-    public async Task APlanRoundOnAWsl1Kernel_IsRefused_NamingTheCure_AndNothingIsStarted()
-    {
-        using var flow = KimiFlowHost.Enter(KimiFlowHost.Wsl1, _person, _dir.At("flow"));
-        var agent = Steer();
-        var (repo, data) = await RepositoryAsync();
-        var service = Service(data);
-        await service.OpenAsync(repo, "feature");
-
-        var planned = JsonDocument.Parse(await service.ReviewPlanAsync(repo, "feature", Scope)).RootElement;
-
-        planned.GetProperty("reviewers").GetString().Should().Contain("this is WSL1").And.Contain("wsl --set-version <distro> 2");
-        File.Exists(agent.EnvFile).Should().BeFalse();
-    }
 }

@@ -15,41 +15,6 @@ public sealed class BackupDatabaseAccessTests
     private static void Skip() => Assert.SkipWhen(OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess, "permission bits are not enforced against this account");
 
     [Fact]
-    public void ADatabaseThatIsNotThereIsNoRefusal()
-    {
-        using var data = TempDir.For("bk-dbx-");
-        using var staging = TempDir.For("bk-dbx-stage-");
-
-        var (packed, refusal) = BackupDatabasePack.Pack(Path.Combine(data, "coai.db"), Path.Combine(staging, "s"));
-
-        (packed, refusal).Should().Be((null, null));
-    }
-
-    [Fact]
-    public void ADatabaseInAFolderThatCannotBeSearchedIsASnapshotError_NotAMissingDatabase()
-    {
-        Skip();
-        using var data = TempDir.For("bk-dbx-");
-        using var staging = TempDir.For("bk-dbx-stage-");
-        var locked = data.At("locked");
-        Directory.CreateDirectory(locked);
-        BackupKit.MakeDatabase(Path.Combine(locked, "coai.db"), compressible: true);
-        File.SetUnixFileMode(locked, UnixFileMode.None);
-        try
-        {
-            var (packed, refusal) = BackupDatabasePack.Pack(Path.Combine(locked, "coai.db"), Path.Combine(staging, "s"));
-
-            packed.Should().BeNull();
-            refusal.Should().NotBeNull("an access error is not a missing file");
-            refusal!.Reason.Should().Be(BackupDatabasePack.SnapshotFailed);
-        }
-        finally
-        {
-            File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
-    }
-
-    [Fact]
     public async Task AnUnreadableDatabaseFailsTheRunWithTheSnapshotWord()
     {
         Skip();

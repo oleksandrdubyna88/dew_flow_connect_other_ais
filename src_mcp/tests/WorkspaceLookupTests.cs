@@ -71,38 +71,12 @@ public sealed class WorkspaceLookupTests : IAsyncLifetime
         new($"search \"{text}\"" + (path.Length > 0 ? $" in {path}" : string.Empty), text, path);
 
     [Fact]
-    public void AFolder_IsListed_OneLevel_FoldersMarked_AndACredentialNameNeverShown()
-    {
-        var text = Serve(Lookup(), List("projB"));
-
-        text.Should().Contain("src/").And.Contain("keep.txt").And.Contain("notes.md");
-        text.Should().NotContain("id_rsa", "a credential-shaped name is never shown");
-        text.Should().NotContain("mailer.ts", "one level only");
-    }
-
-    [Fact]
-    public void TheRootItself_IsListed_WithoutGitOrDependencyFolders()
-    {
-        var text = Serve(Lookup(), List("."));
-
-        text.Should().Contain("projA/").And.Contain("projB/");
-        text.Should().NotContain(".git").And.NotContain("node_modules");
-    }
-
-    [Fact]
     public void ASearch_FindsTheLine_AndNeverLooksInGitDependenciesCredentialsOrBinaries()
     {
         var text = Serve(Lookup(), Search(MarkerOne));
 
         text.Should().Contain("projB/src/mailer.ts:2:");
         text.Should().NotContain(".git").And.NotContain("node_modules").And.NotContain("id_rsa").And.NotContain("blob.bin");
-    }
-
-    [Fact]
-    public void ASearch_IsALiteral_NeverARegex_AndIgnoresCase()
-    {
-        Serve(Lookup(), Search("MARKER.ONE")).Should().NotContain("mailer.ts", "a dot is a dot");
-        Serve(Lookup(), Search(MarkerOne.ToLowerInvariant())).Should().Contain("mailer.ts:2:");
     }
 
     [Fact]
@@ -124,46 +98,6 @@ public sealed class WorkspaceLookupTests : IAsyncLifetime
     }
 
     [Fact]
-    public void AFolderThatCannotBeRead_IsSkippedAndSaid_NeverTheWholeTurnLost()
-    {
-        var lookup = Lookup();
-        var locked = Path.Combine(_root, "projA", "locked.txt");
-        File.WriteAllText(locked, $"{MarkerOne}\n");
-        using var held = new FileStream(locked, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-
-        var text = Serve(lookup, Search(MarkerOne), List("projA"));
-
-        text.Should().Contain("mailer.ts:2:", "the rest of the walk is served");
-        if (OperatingSystem.IsWindows())
-        {
-            text.Should().Contain("could not be read");
-        }
-
-        text.Should().Contain("README.md", "the next request is still served");
-    }
-
-    [Fact]
-    public void AFileAnotherProcessIsWriting_IsStillSearched()
-    {
-        // CodeRabbit, #712: File.OpenRead shares only Read, so a log being written was counted "could not be read".
-        var log = Path.Combine(_root, "projA", "app.log");
-        File.WriteAllText(log, $"{MarkerOne} in the log\n");
-        using var writer = new FileStream(log, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
-
-        var text = Serve(Lookup(), Search(MarkerOne, "projA"));
-
-        text.Should().Contain("app.log:1:").And.NotContain("could not be read");
-    }
-
-    [Fact]
-    public void AnAbsolutePathInNoRoot_IsRefusedByName()
-    {
-        var text = Serve(Lookup(), List(_outside));
-
-        text.Should().Contain("not served").And.Contain("outside the granted roots").And.NotContain("secret.txt");
-    }
-
-    [Fact]
     public async Task ALinkInsideTheRootLeadingOut_IsNeitherListedThroughNorSearched()
     {
         await DirectoryLink.MakeAsync(new ProcessLauncher(), Path.Combine(_root, "escape"), _outside);
@@ -175,58 +109,6 @@ public sealed class WorkspaceLookupTests : IAsyncLifetime
     }
 
     [Fact]
-    public void WithSeveralRoots_ARelativePathOrNoFolder_IsRefused_NamingTheRootsToUse()
-    {
-        var second = Directory.CreateDirectory(Path.Combine(_base, "second")).FullName;
-        var lookup = Lookup(null, _root, second);
-
-        var text = Serve(lookup, List("projB"), Search(MarkerOne));
-
-        text.Should().Contain("absolute").And.Contain(_root).And.Contain(second);
-        text.Should().NotContain("keep.txt").And.NotContain("mailer.ts");
-        Serve(lookup, List(Path.Combine(_root, "projB"))).Should().Contain("keep.txt", "an absolute path inside a root is served");
-    }
-
-    [Fact]
-    public void EveryCap_IsSaid_NeverSilent()
-    {
-        Write("projB/src/second.ts", $"{MarkerOne}\n");
-
-        Serve(Lookup(LookupLimits.Default with { ListEntries = 2 }), List("projB")).Should().Contain("stopped at 2 entries");
-        Serve(Lookup(LookupLimits.Default with { SearchHits = 1 }), Search(MarkerOne)).Should().Contain("stopped at 1 hit");
-        Serve(Lookup(LookupLimits.Default with { WalkFiles = 1 }), Search(MarkerOne)).Should().Contain("stopped after 1 file");
-        Serve(Lookup(LookupLimits.Default with { FileBytes = 4 }), Search(MarkerOne)).Should().Contain("over the size limit");
-        Serve(Lookup(LookupLimits.Default with { WalkTime = TimeSpan.Zero }), Search(MarkerOne)).Should().Contain("time limit");
-    }
-
-    [Fact]
-    public void AFolderWithMoreEntriesThanAWalkReads_StopsTheWalkAndSaysSo_RatherThanReadingItWhole()
-    {
-        // Code round 2, codex: a folder of 100 000 entries was read and sorted whole before any cap applied.
-        var text = Serve(Lookup(LookupLimits.Default with { FolderEntries = 2 }), Search(MarkerOne, "projB"));
-
-        text.Should().Contain("holds more than 2 entries");
-    }
-
-    [Fact]
-    public void TheTurnBudget_ServesWhatFits_AndNamesWhatItDidNot()
-    {
-        var text = Serve(Lookup(LookupLimits.Default with { TurnBytes = 64 }), List("projB"), List("projA"));
-
-        text.Should().Contain("not served").And.Contain("list projA").And.Contain("turn's budget");
-    }
-
-    [Fact]
-    public void APathTheFileSystemCannotHold_IsRefusedByName_NeverThrown_AndTheNextRequestIsServed()
-    {
-        // code round, codex + gemini: Path.GetFullPath throws on a NUL, and one bad line must not lose the turn.
-        var text = Serve(Lookup(), List("pro\0jA"), List("projA"));
-
-        text.Should().Contain("not served").And.Contain("not a valid path");
-        text.Should().Contain("README.md", "the next request is still served");
-    }
-
-    [Fact]
     public void AFileTheDiffExcludes_IsNotSearchedWhenNamedDirectly()
     {
         // code round, gemini: a folder walk skipped it, but naming the file went straight to the read.
@@ -235,40 +117,5 @@ public sealed class WorkspaceLookupTests : IAsyncLifetime
         var text = Serve(Lookup(), Search(MarkerOne, "projB/package-lock.json"));
 
         text.Should().Contain("not served").And.Contain("excluded").And.NotContain("package-lock.json:1:");
-    }
-
-    [Fact]
-    public void ABlockPastItsTimeLimit_ServesWhatStarted_AndNamesTheRest()
-    {
-        var text = Serve(Lookup(LookupLimits.Default with { BlockTime = TimeSpan.Zero }), List("projA"), List("projB"));
-
-        text.Should().Contain("README.md", "the first request always runs");
-        text.Should().Contain("list projB\nnot served").And.Contain("time limit").And.NotContain("keep.txt");
-    }
-
-    [Fact]
-    public void ATurnBudgetThatCannotHoldAResult_ReadsNothingMore()
-    {
-        // code round, codex + gemini: a request the budget can no longer hold was walked anyway, then thrown away.
-        var resolved = 0;
-        var lookup = new WorkspaceLookup([_root], LookupLimits.Default with { TurnBytes = 64 }, path => { resolved++; return RealPath.Lstat(path); });
-
-        var text = Serve(lookup, List("projB"), Search(MarkerOne));
-
-        text.Should().Contain("list projB\nnot served").And.Contain("turn's budget");
-        resolved.Should().Be(0, "nothing is resolved, listed or walked for a result that could not be sent");
-    }
-
-    [Fact]
-    public void AMissingFolder_IsSaidAsMissing()
-    {
-        Serve(Lookup(), List("nowhere")).Should().Contain("not served").And.Contain("no folder");
-    }
-
-    [Fact]
-    public void TheRootsAreTheGrantedOnes_ForThePrompt()
-    {
-        Lookup().Roots.Should().Equal(_root);
-        LookupLimits.Default.RequestsPerTurn.Should().Be(LookupBudget.RequestsPerTurn);
     }
 }

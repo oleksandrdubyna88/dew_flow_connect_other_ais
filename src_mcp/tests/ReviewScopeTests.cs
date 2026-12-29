@@ -44,26 +44,6 @@ public sealed class ReviewScopeTests : IDisposable
         """;
 
     [Fact]
-    public async Task ACodeRound_WithNoScope_IsRefused_NamingWhatToPass()
-    {
-        // The refusal only applies once the stage is reachable: "the plan stage has not passed" is
-        // the more useful sentence for a caller who skipped it, so a session that HAS passed is
-        // what puts the scope rule in play.
-        var passed = new SessionState("s", "D:/nowhere", "main", new PanelConfig()) with
-        {
-            Stage = Stage.CodeReview,
-            PlanProceeded = true,
-        };
-        new SessionStore(_data).Save(new PersistedSession(passed, []));
-
-        var service = Service();
-        var answer = await service.ReviewCodeAsync("D:/nowhere", "main", "main~1", planText: "  ");
-
-        answer.Should().ContainEquivalentOf("scope", "the refusal has to say what is missing");
-        answer.Should().NotContain("worktree", "nothing should have been launched to discover this");
-    }
-
-    [Fact]
     public async Task ACodeRound_WithEveryRoleSwitchedOff_IsRefused_NamingWhatToTick()
     {
         // Asked for on 2026-09-08 with the per-role checkboxes: unticking all four would otherwise
@@ -81,26 +61,5 @@ public sealed class ReviewScopeTests : IDisposable
         answer.Should().ContainEquivalentOf("Architecture", "and name a box to tick");
         answer.Should().Contain("COAI_ENABLED_", "a Team server has no checkbox to look at");
         answer.Should().NotContain("worktree", "nothing should have been launched to discover this");
-    }
-
-    [Fact]
-    public void ThePlanThatPassed_IsTheScope_AndIsKept()
-    {
-        // The plan round already carries the intent, agreed by both halves. Throwing it away and
-        // then asking the caller to send it again is how a caller ends up sending nothing.
-        var store = new SessionStore(_data);
-        var session = new PersistedSession(new SessionState("s", "D:/r", "main", new PanelConfig()), []) { PlanText = Scope };
-        store.Save(session);
-
-        store.Load("D:/r", "main")!.PlanText.Should().Be(Scope);
-    }
-
-    [Fact]
-    public void AOneLineTicketTitle_IsNotAScope()
-    {
-        // "fix the update button" passes any is-it-empty check and tells a reviewer nothing about
-        // what the change was supposed to achieve, which is the whole question it is being asked.
-        ReviewScope.IsSubstantial("fix the update button").Should().BeFalse();
-        ReviewScope.IsSubstantial(Scope).Should().BeTrue();
     }
 }

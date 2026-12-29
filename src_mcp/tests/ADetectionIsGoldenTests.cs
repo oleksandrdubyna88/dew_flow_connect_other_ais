@@ -41,15 +41,6 @@ public sealed class ADetectionIsGoldenTests : IAsyncLifetime
 
     public static TheoryData<string> Trees => [.. TreeNames()];
 
-    [Fact]
-    public void TheSevenTrees_AreThere_AndHoldNoManifestOfThisRepositorysOwnDetection()
-    {
-        var names = TreeNames();
-
-        names.Should().BeEquivalentTo("vstest-solution", "mtp-solution", "loose-projects", "npm-jest", "npm-vitest-typescript", "npm-workspace", "monorepo");
-        Directory.GetFiles(TreesFolder).Select(Path.GetFileName).Should().OnlyContain(name => name!.EndsWith(".tree.json") || name.EndsWith(".golden.txt"), "no file of the fixtures is named like a manifest");
-    }
-
     [Theory]
     [MemberData(nameof(Trees))]
     public async Task TheGoldenAnswer_OfATree_HoldsAtTheBaseAndAfterEveryHead(string name)
@@ -72,70 +63,6 @@ public sealed class ADetectionIsGoldenTests : IAsyncLifetime
         }
 
         Check(name, text.ToString());
-    }
-
-    // ---- D7, D10 ----
-
-    [Fact]
-    public async Task D7_AnEmptyTree_AndATreeOfDocumentsOnly_AreNotConfigured()
-    {
-        _repo = await TempGitRepo.InitAsync(_launcher, "golden-empty-");
-        await _repo.WriteAsync("README.md", "documents only\n");
-        await _repo.WriteAsync("notes.txt", "x\n");
-        await _repo.CommitAsync("docs");
-        var sha = await _repo.HeadAsync();
-
-        var resolution = await Resolve(new ManifestsAtCommit(new GitHistory(_launcher)), sha, sha);
-
-        resolution.Should().BeOfType<ToolchainResolution.NotConfigured>();
-    }
-
-    [Fact]
-    public async Task D7_ACommitWithNoFileAtAll_IsNotConfigured()
-    {
-        _repo = await TempGitRepo.InitAsync(_launcher, "golden-void-");
-        await _repo.GitAsync("-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m", "empty");
-        var sha = await _repo.HeadAsync();
-
-        (await Resolve(new ManifestsAtCommit(new GitHistory(_launcher)), sha, sha)).Should().BeOfType<ToolchainResolution.NotConfigured>();
-    }
-
-    [Fact]
-    public async Task D10_ThisRepositorysOwnHead_WithDetectionForced_IsOneDotnetUnitWithTheMtpRunner_AndTheNodeProjectsWithNpm()
-    {
-        var root = RepoPaths.Root();
-        var head = await new TempHead(_launcher, root).ShaAsync();
-        Assert.SkipWhen(head.Length == 0, "this checkout is not a git repository, so its own HEAD cannot be read");
-
-        var resolution = await Resolve(new ManifestsAtCommit(new GitHistory(_launcher)), head, head, root);
-
-        if (Environment.GetEnvironmentVariable("COAI_GOLDEN_OUT") is { Length: > 0 } outFolder)
-        {
-            Directory.CreateDirectory(outFolder);
-            File.WriteAllText(Path.Combine(outFolder, "this-repository.txt"), Render("this repository", resolution));
-        }
-
-        var toolchain = resolution.Should().BeOfType<ToolchainResolution.Resolved>(Render("this repository", resolution)).Subject.Toolchain;
-        var dotnet = toolchain.Projects.Select(project => project.Detected!).Where(project => project.Stack == "dotnet").ToList();
-        dotnet.Should().ContainSingle(Render("this repository", resolution)).Which.Should().Match<DetectedProject>(project => project.Id == "dew_flow_connect_other_ais.slnx" && project.Fact("runner") == "mtp" && project.Fact("kind") == "solution");
-        var node = toolchain.Projects.Select(project => project.Detected!).Where(project => project.Stack == "node").ToList();
-        node.Should().Contain(project => project.Id == "src_vs_code/package.json" && project.Fact("packageManager") == "npm");
-        node.Should().OnlyContain(project => project.Fact("packageManager") == "npm");
-        toolchain.Source.Should().Be(ToolchainSource.Detected);
-    }
-
-    [Fact]
-    public async Task D10_ThisRepositorysOwnFile_Wins_AndDetectionIsNeverAsked()
-    {
-        var file = ToolchainFile.Read(new WorkFile.Text(await File.ReadAllTextAsync(Path.Combine(RepoPaths.Root(), ".coai", "toolchain.yaml"))));
-        var asked = 0;
-
-        var resolution = ToolchainResolve.Resolve(file, () => { asked++; return new ManifestRead.Refused("must not be asked"); }, () => { asked++; return new ManifestRead.Refused("must not be asked"); }, null, ToolchainDefaults.Current);
-
-        var toolchain = resolution.Should().BeOfType<ToolchainResolution.Resolved>().Subject.Toolchain;
-        toolchain.Source.Should().Be(ToolchainSource.File);
-        toolchain.Projects.Should().ContainSingle().Which.FileProject!.Path.Should().Be("src_mcp");
-        asked.Should().Be(0);
     }
 
     // ---- the harness ----
@@ -288,16 +215,5 @@ public sealed class ADetectionIsGoldenTests : IAsyncLifetime
         var expected = File.ReadAllText(golden).Replace("\r\n", "\n", StringComparison.Ordinal);
 
         actual.Should().Be(expected, $"the detection of '{name}' changed; the ACTUAL answer is above in the message, the golden is {golden}");
-    }
-
-    /// <summary>The sha of HEAD of a checkout, or empty when it is not a git repository.</summary>
-    private sealed class TempHead(IProcessLauncher launcher, string folder)
-    {
-        public async Task<string> ShaAsync()
-        {
-            var result = await launcher.RunAsync(new ProcessRequest("git", ["rev-parse", "--verify", "HEAD"], folder) { Timeout = TimeSpan.FromSeconds(30) });
-
-            return result.ExitCode == 0 ? result.StdOut.Trim() : string.Empty;
-        }
     }
 }

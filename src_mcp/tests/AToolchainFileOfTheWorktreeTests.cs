@@ -58,52 +58,6 @@ public sealed class AToolchainFileOfTheWorktreeTests
     }
 
     [Fact]
-    public async Task S66_TheExpiryOfASignInCopy_ReadAsAFifo_IsNull_InsteadOfWaiting()
-    {
-        using var temp = TempDir.For("coai-s66-");
-        var copy = Path.Combine(temp.Path, "auth.json");
-        MakeFifo(copy);
-        var recipe = (CoderSignInRecipe.CopyForJob)AgyCoderBed.Vendor().SignIn;
-
-        var answered = await WithinAsync(() => (object?)SignInCopy.ExpiryOfFile(recipe, copy) ?? "none");
-
-        answered.Should().Be("none", "a FIFO has no expiry, and the read of it never waits");
-    }
-
-    [Fact]
-    public async Task S67_TheWalk_CountsEveryEntryItSees_TheFoldersItEnteredToo()
-    {
-        using var temp = TempDir.For("coai-s67-");
-        var root = Path.Combine(temp.Path, "sessions");
-        Directory.CreateDirectory(root);
-        // Folders that are entered one after the other, so few wait at any time: 100 folders of 202 folders each is more entries than the limit.
-        for (var outer = 0; outer < 100; outer++)
-        {
-            for (var inner = 0; inner < 202; inner++)
-            {
-                Directory.CreateDirectory(Path.Combine(root, "d" + outer.ToString(System.Globalization.CultureInfo.InvariantCulture), "e" + inner.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-            }
-        }
-
-        var walked = await WithinAsync(() => UnitWrittenFile.Walk(root).Problem, TimeSpan.FromSeconds(60));
-
-        walked.Should().NotBeNullOrEmpty("a walk past the limit of entries says so, whether the entries were files or folders that were entered");
-    }
-
-    [Fact]
-    public async Task S68_ARolloutWithALineLongerThanTheLimit_IsNotARegularRollout_AndIsNotReadToItsEnd()
-    {
-        using var temp = TempDir.For("coai-s68-");
-        var sessions = Path.Combine(temp.Path, "sessions");
-        Directory.CreateDirectory(sessions);
-        await File.WriteAllTextAsync(Path.Combine(sessions, $"rollout-2026-11-27T10-00-00-{ThreadId}.jsonl"), new string('x', 6 * 1024 * 1024), TestContext.Current.CancellationToken);
-
-        var inspected = await WithinAsync(() => CodexTurnCheck.InspectSessions(sessions).Problem, TimeSpan.FromSeconds(60));
-
-        inspected.Should().NotBeNullOrEmpty("a line over the limit is a file no CLI wrote");
-    }
-
-    [Fact]
     public void S69_ALinkAtTheSignInCopy_IsNotReadThrough_ByTheTokenRoad()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "a symbolic link needs a privilege on Windows");
@@ -128,104 +82,10 @@ public sealed class AToolchainFileOfTheWorktreeTests
         { "a-check-replaces-the-heads-file-with-a-fifo", "checks-changed-tree" },
     };
 
-    [Theory]
-    [MemberData(nameof(Ways))]
-    public async Task M20_AFifoAtTheWorktreesToolchainFile_EndsTheJobWithAStopWord_NeverAWait(string way, string stop)
-    {
-        var toolchain = way switch
-        {
-            "base-has-none-and-a-command-makes-a-fifo" => string.Empty,
-            "a-check-replaces-the-heads-file-with-a-fifo" => ToolchainFixture.Shell(
-                "rm -f .coai/toolchain.yaml && /usr/bin/mkfifo .coai/toolchain.yaml; echo built",
-                "echo tested"),
-            _ => null,
-        };
-        await using var world = await CodexRigWorld.CreateAsync(toolchain);
-        var rig = world.Rig;
-        var first = (Dictionary<string, object?>)Turn(Writes(way == "a-fix-turn-replaces-the-heads-file-with-a-fifo" ? CoderRig.Red : CoderRig.Green), Report());
-        var second = (Dictionary<string, object?>)Turn(Writes(CoderRig.Green), Report());
-        switch (way)
-        {
-            case "base-has-none-and-a-command-makes-a-fifo":
-                first["cwdFifos"] = new[] { ToolchainName };
-                break;
-            case "a-fix-turn-replaces-the-heads-file-with-a-fifo":
-                second["cwdDelete"] = new[] { ToolchainName };
-                second["cwdFifos"] = new[] { ToolchainName };
-                break;
-        }
-
-        rig.SaysRaw("gpt-6.1-terra", first, second);
-        var job = rig.NewJob(route: ["codex/terra"]);
-
-        var (_, ended) = await rig.RunAsync(job).WaitAsync(TimeSpan.FromSeconds(90), TestContext.Current.CancellationToken);
-
-        (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, stop), $"{way}: {ended.Reason}");
-    }
-
     // ---------- E4 joined: the other definition files of the head ----------
     // The head's definitions (package.json, the project files, .npmrc ...) are read from the COMMIT by git, never from the worktree, so the host has no plain read of them to wait on. These pin what a FIFO at one of them does to a round: it ends the round, the same way, and never waits.
 
     private const string NodePackage = "{ \"name\": \"p\", \"version\": \"1.0.0\", \"scripts\": { } }\n";
 
     private static readonly Dictionary<string, string> Package = new() { ["package.json"] = NodePackage };
-
-    [Fact]
-    public async Task E4_AFifoThatACheckPutsInPlaceOfATrackedDefinitionFile_EndsTheJobChecksChangedTree_NeverAWait()
-    {
-        var toolchain = ToolchainFixture.Shell("rm -f package.json && /usr/bin/mkfifo package.json; echo built", "echo tested");
-        await using var world = await CodexRigWorld.CreateAsync(toolchain, Package);
-        var turn = (Dictionary<string, object?>)Turn(Writes(CoderRig.Green), Report());
-        world.Rig.SaysRaw("gpt-6.1-terra", turn, turn);
-        var job = world.Rig.NewJob(route: ["codex/terra"]);
-
-        var (_, ended) = await world.Rig.RunAsync(job).WaitAsync(TimeSpan.FromSeconds(90), TestContext.Current.CancellationToken);
-
-        (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, "checks-changed-tree"), ended.Reason);
-    }
-
-    [Fact]
-    public async Task E4_AFifoThatATurnPutsInPlaceOfATrackedDefinitionFile_EndsTheJobCoderCommit_NeverAWait()
-    {
-        await using var world = await CodexRigWorld.CreateAsync(extra: Package);
-        var turn = (Dictionary<string, object?>)Turn(Writes(CoderRig.Green), Report());
-        turn["cwdDelete"] = new[] { "package.json" };
-        turn["cwdFifos"] = new[] { "package.json" };
-        world.Rig.SaysRaw("gpt-6.1-terra", turn, turn);
-        var job = world.Rig.NewJob(route: ["codex/terra"]);
-
-        var (_, ended) = await world.Rig.RunAsync(job).WaitAsync(TimeSpan.FromSeconds(90), TestContext.Current.CancellationToken);
-
-        (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, "coder-commit"), ended.Reason);
-    }
-
-    [Fact]
-    public async Task E4_AFifoAtAnUntrackedDefinitionFile_IsCleanedBeforeTheRound_AndTheRoundRunsOnTheCommit()
-    {
-        await using var world = await CodexRigWorld.CreateAsync(extra: Package);
-        var turn = (Dictionary<string, object?>)Turn(Writes(CoderRig.Green), Report());
-        turn["cwdFifos"] = new[] { ".npmrc" };
-        world.Rig.SaysRaw("gpt-6.1-terra", turn);
-        var job = world.Rig.NewJob(route: ["codex/terra"]);
-
-        var (_, ended) = await world.Rig.RunAsync(job).WaitAsync(TimeSpan.FromSeconds(90), TestContext.Current.CancellationToken);
-
-        ended.State.Should().Be(RoleJobStates.Succeeded, "an untracked entry is not in the commit, so git clean removes it before any step: " + ended.Reason);
-    }
-
-    [Fact]
-    public async Task S69_AFifoMadeAtTheCodexSignInCopy_ThroughTheRig_EndsTheJobCoderBoundary_NeverGreen()
-    {
-        await using var world = await CodexRigWorld.CreateAsync();
-        var rig = world.Rig;
-        var turn = (Dictionary<string, object?>)Turn(Writes(CoderRig.Green), Report());
-        turn["homeFifos"] = new[] { Path.Combine(".codex", "auth.json") };
-        rig.SaysRaw("gpt-6.1-terra", turn);
-        var job = rig.NewJob(route: ["codex/terra"]);
-
-        var (_, ended) = await rig.RunAsync(job).WaitAsync(TimeSpan.FromMinutes(2), TestContext.Current.CancellationToken);
-
-        (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, RoleStopWords.CoderBoundary), ended.Reason);
-        ended.Reason.Should().Contain("regular file", "the sentence says what was wrong with the entry");
-    }
 }

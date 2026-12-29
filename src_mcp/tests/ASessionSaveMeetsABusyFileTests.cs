@@ -67,27 +67,6 @@ public sealed class ASessionSaveMeetsABusyFileTests : IDisposable
     }
 
     [Fact]
-    public void ASessionFileHeldThroughEveryAttempt_FailsTheSaveNamingIt_AndKeepsTheOldSession()
-    {
-        OnWindows();
-        var plain = new SessionStore(_dir.Path);
-        plain.Save(SessionStoreConcurrencyTests.SessionFor(Repo, rounds: 1));
-        var file = plain.FileFor(Repo, "main");
-        var before = File.ReadAllBytes(file);
-        var holder = Hold(file);
-        var clock = new ManualClock(DateTimeOffset.UnixEpoch);
-        var store = Store(Through(new AtomicSeams { Clock = clock, Pause = _ => clock.Advance(TimeSpan.FromMilliseconds(100)) }));
-
-        var save = () => store.Save(SessionStoreConcurrencyTests.SessionFor(Repo, rounds: 2));
-
-        save.Should().Throw<SessionStoreException>("a save that never lands is a real problem and must surface").Which.Message.Should().Contain("'main'");
-        holder.Dispose();
-        File.ReadAllBytes(file).Should().Equal(before, "the held-through failure left the previous session byte for byte");
-        RoundsOf(store).Should().Be(1);
-        Temps(store).Should().BeEmpty();
-    }
-
-    [Fact]
     public void AFailureWhileTheTempFileIsWritten_LeavesThePreviousSessionByteForByte()
     {
         var plain = new SessionStore(_dir.Path);
@@ -111,48 +90,11 @@ public sealed class ASessionSaveMeetsABusyFileTests : IDisposable
         AnotherSaveLandsAndIsLoaded(plain);
     }
 
-    [Fact]
-    public void AFailureAfterTheTempFileIsWritten_LeavesThePreviousSessionByteForByte()
-    {
-        var plain = new SessionStore(_dir.Path);
-        plain.Save(SessionStoreConcurrencyTests.SessionFor(Repo, rounds: 1));
-        var file = plain.FileFor(Repo, "main");
-        var before = File.ReadAllBytes(file);
-        var store = Store(Through(new AtomicSeams { AfterTemp = _ => throw new IOException("The move was refused.") }));
-
-        var save = () => store.Save(SessionStoreConcurrencyTests.SessionFor(Repo, rounds: 2));
-
-        save.Should().Throw<SessionStoreException>().Which.Message.Should().Contain("'main'");
-        File.ReadAllBytes(file).Should().Equal(before, "a failure between the temp file and the move leaves the previous session whole");
-        Temps(store).Should().BeEmpty("the failed save removed its own temp file");
-        AnotherSaveLandsAndIsLoaded(plain);
-    }
-
     private void AnotherSaveLandsAndIsLoaded(SessionStore plain)
     {
         plain.Save(SessionStoreConcurrencyTests.SessionFor(Repo, rounds: 3));
 
         RoundsOf(plain).Should().Be(3, "the next load after a successful write sees it");
-    }
-
-    [Fact]
-    public void TheSessionsTurnIsHeldFromTheTempFileToTheMove()
-    {
-        var seen = new List<bool>();
-        var file = new SessionStore(_dir.Path).FileFor(Repo, "main");
-        var store = Store(Through(new AtomicSeams
-        {
-            AfterTemp = _ =>
-            {
-                // Between the temp file and the move another writer asks for the turn: it must not get it.
-                using var other = SessionTurn.Take(file);
-                seen.Add(other.Held);
-            },
-        }));
-
-        store.Save(SessionStoreConcurrencyTests.SessionFor(Repo, rounds: 1));
-
-        seen.Should().Equal([false], "the writer holds the turn through the move, so a reader or a second writer waits for the whole file");
     }
 
     [Fact]

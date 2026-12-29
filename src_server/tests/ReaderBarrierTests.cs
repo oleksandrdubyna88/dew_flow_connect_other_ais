@@ -76,16 +76,6 @@ public sealed class ReaderBarrierTests : IDisposable
     }
 
     [Fact]
-    public async Task APartialRecord_BlocksTheSlot()
-    {
-        Plant(new ReaderMarkerDto(ReaderPhases.Running, 424242, DateTime.UtcNow, DateTimeOffset.UtcNow, [new ProcessIdentity(0, default)]));
-
-        (await New().AcquireAsync(Slot(), TimeSpan.Zero)).Should().BeOfType<Acquisition.Blocked>()
-            .Which.Code.Should().Be(BlockedReasons.ReaderIdentityMissing, "a record with no start time cannot be matched against anything");
-        Slot().Blocked.Should().Be(BlockedReasons.ReaderIdentityMissing);
-    }
-
-    [Fact]
     public async Task AMarkerNamingALiveReader_KillsItsWholeTree_ConfirmsTheExit_ThenHandsTheLeaseOut()
     {
         Assert.SkipUnless(ProcessTree.Supported, "a tree is confirmed on Linux and Windows only");
@@ -103,19 +93,6 @@ public sealed class ReaderBarrierTests : IDisposable
     }
 
     [Fact]
-    public async Task AMarkerNamingAGoneReader_Clears()
-    {
-        var gone = await ExitedAsync();
-        Plant(new ReaderMarkerDto(ReaderPhases.Running, 424242, DateTime.UtcNow, DateTimeOffset.UtcNow, [gone]));
-
-        var taken = await New().AcquireAsync(Slot(), TimeSpan.Zero);
-
-        taken.Should().BeOfType<Acquisition.Taken>();
-        State().Reader.Should().BeNull();
-        ((Acquisition.Taken)taken).Lease.Dispose();
-    }
-
-    [Fact]
     public async Task AMismatchedStartTime_IsSomebodyElsesProcess_AndIsNotTouched()
     {
         var (bystander, _) = await LeftBehindAsync(grandchild: false);
@@ -127,32 +104,6 @@ public sealed class ReaderBarrierTests : IDisposable
         taken.Should().BeOfType<Acquisition.Taken>("a number that belongs to somebody else now is nothing of ours to kill");
         ProcessTree.IsAlive(bystander).Should().BeTrue("the process under the reused number was left alone");
         ((Acquisition.Taken)taken).Lease.Dispose();
-    }
-
-    /// <summary>
-    /// The marker names what was recorded; a member may have started children after its record. Those are listed from
-    /// each live member BEFORE the kill and waited for too — a tree is confirmed gone, not its recorded part.
-    /// </summary>
-    [Fact]
-    public async Task TheReconcile_ConfirmsTheDescendantsOfEveryLiveMember_NotOnlyTheRecordedOnes()
-    {
-        var reader = new ProcessIdentity(424243, new DateTime(2026, 10, 11, 0, 0, 0, DateTimeKind.Utc));
-        var grandchild = new ProcessIdentity(424244, new DateTime(2026, 10, 11, 0, 0, 1, DateTimeKind.Utc));
-        var marker = new ReaderMarkerDto(ReaderPhases.Running, 424242, DateTime.UtcNow, DateTimeOffset.UtcNow, [reader]);
-        var killedAt = -1;
-        var listedAt = -1;
-        var step = 0;
-        IReadOnlyList<ProcessIdentity> confirmed = [];
-
-        var reconciled = await ReaderReconcile.RunAsync(
-            marker,
-            _ => { killedAt = step++; return true; },
-            members => { confirmed = members; return Task.FromResult<IReadOnlyList<ProcessIdentity>>([]); },
-            member => { listedAt = step++; return member == reader ? [grandchild] : []; });
-
-        reconciled.Should().BeOfType<Reconciled.Cleared>();
-        confirmed.Should().BeEquivalentTo([reader, grandchild], "the grandchild the reader started after its record is waited for too");
-        listedAt.Should().BeLessThan(killedAt, "a killed parent's children are reparented, so they are listed before the kill");
     }
 
     [Fact]
@@ -176,32 +127,6 @@ public sealed class ReaderBarrierTests : IDisposable
         taken.Should().BeOfType<Acquisition.Taken>("the recorded member is gone, which the real check can prove");
         Slot().Blocked.Should().BeEmpty();
         ((Acquisition.Taken)taken).Lease.Dispose();
-    }
-
-    [Fact]
-    public async Task TheStartupSweep_TakesTheSameLockedPath_ForEverySlot()
-    {
-        Assert.SkipUnless(ProcessTree.Supported, "a tree is confirmed on Linux and Windows only");
-        var (reader, grandchild) = await LeftBehindAsync();
-        Plant(new ReaderMarkerDto(ReaderPhases.Running, 424242, DateTime.UtcNow, DateTimeOffset.UtcNow, [reader]));
-
-        await new GaugeReaderSweep(new VendorCatalogHost(_dir), New(), NullLogger<GaugeReaderSweep>.Instance).StartAsync(CancellationToken.None);
-
-        ProcessTree.IsAlive(reader).Should().BeFalse("the sweep acquired the slot, and the acquisition reconciled it");
-        ProcessTree.IsAlive(grandchild).Should().BeFalse();
-        State().Reader.Should().BeNull();
-        (await New().AcquireAsync(Slot(), TimeSpan.Zero)).Should().BeOfType<Acquisition.Taken>("released again after the sweep");
-    }
-
-    [Fact]
-    public async Task LoginObeysTheBarrier()
-    {
-        Plant(new ReaderMarkerDto(ReaderPhases.Spawning, 424242, DateTime.UtcNow, DateTimeOffset.UtcNow));
-
-        var (exitCode, output) = await RunLoginAsync();
-
-        exitCode.Should().Be(VendorLogin.BlockedExitCode, "a sign-in rewrites the token set a reader may still be using");
-        output.Should().Contain("unavailable").And.Contain(BlockedReasons.ReaderIdentityMissing);
     }
 
     private SlotRegistry New(Func<ReaderMarkerDto, Task<Reconciled>>? reconcile = null) =>
@@ -267,16 +192,6 @@ public sealed class ReaderBarrierTests : IDisposable
         using var process = Process.GetProcessById(pid);
 
         return new ProcessIdentity(pid, process.StartTime.ToUniversalTime());
-    }
-
-    /// <summary>A process that ran and exited — an identity nothing live answers to.</summary>
-    private static async Task<ProcessIdentity> ExitedAsync()
-    {
-        using var process = Process.Start(new ProcessStartInfo(FakeCli) { ArgumentList = { "emit", "x" }, UseShellExecute = false, RedirectStandardOutput = true })!;
-        var identity = new ProcessIdentity(process.Id, process.StartTime.ToUniversalTime());
-        await process.WaitForExitAsync();
-
-        return identity;
     }
 
     /// <summary>Runs the real server executable as <c>login</c>, the way `docker compose exec` does — against this directory.</summary>

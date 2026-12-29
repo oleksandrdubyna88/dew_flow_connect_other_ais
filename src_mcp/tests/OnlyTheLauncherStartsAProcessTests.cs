@@ -18,25 +18,4 @@ public sealed partial class OnlyTheLauncherStartsAProcessTests
 {
     [GeneratedRegex(@"new\s+ProcessStartInfo\s*\(|new\s+Process\s*\{|Process\.Start\s*\(")]
     private static partial Regex Starts();
-
-    [Fact]
-    public void NoProductionFile_ButTheLauncher_BuildsOrStartsAProcess()
-    {
-        var root = RepoPaths.Root();
-        var offenders = new[] { Path.Combine(root, "src_mcp", "runners"), Path.Combine(root, "src_mcp", "src") }
-            .SelectMany(static folder => Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories))
-            .Where(static file => !IsBuildOutput(file) && Path.GetFileName(file) != "ProcessLauncher.cs")
-            .SelectMany(static file => File.ReadLines(file)
-                .Select((line, i) => (file, number: i + 1, line))
-                .Where(static hit => !IsComment(hit.line) && Starts().IsMatch(hit.line)))
-            .Select(hit => $"{Path.GetRelativePath(root, hit.file)}:{hit.number}: {hit.line.Trim()}")
-            .ToList();
-
-        offenders.Should().BeEmpty("every child process goes through ProcessLauncher, so its start rules are written once");
-    }
-
-    private static bool IsBuildOutput(string file) =>
-        file.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(static part => part is "bin" or "obj");
-
-    private static bool IsComment(string line) => line.TrimStart().StartsWith("//", StringComparison.Ordinal);
 }

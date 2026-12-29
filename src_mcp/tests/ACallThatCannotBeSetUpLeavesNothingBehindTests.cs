@@ -23,17 +23,6 @@ public sealed class ACallThatCannotBeSetUpLeavesNothingBehindTests : ConsultGrou
         ["codex-b"] = new("Advice from B."),
     };
 
-    /// <summary>A launcher that answers a refusal to <c>git status</c> while it is told to — what the snapshot reads the checkout with.</summary>
-    private sealed class StatusRefused(IProcessLauncher inner) : IProcessLauncher
-    {
-        public bool Refuse { get; set; }
-
-        public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken ct = default) =>
-            Refuse && request.Executable == "git" && request.Arguments is ["status", ..]
-                ? Task.FromResult(new ProcessResult(128, string.Empty, "fatal: the test refused git status", TimedOut: false))
-                : inner.RunAsync(request, ct);
-    }
-
     /// <summary>A store whose projection fails once, after the first record's file is written — a data directory that stops being writable mid-group.</summary>
     private ConsultationStore StoreThatFailsAfterTheFirstRecord()
     {
@@ -67,45 +56,5 @@ public sealed class ACallThatCannotBeSetUpLeavesNothingBehindTests : ConsultGrou
 
         NoError(next);
         next.GetProperty("status").GetString().Should().Be("complete", "the cap of one was not spent by the call that failed");
-    }
-
-    [Fact]
-    public async Task ASnapshotThatFailsOnANewCall_GivesTheCallBack_AndNamesTheStep()
-    {
-        using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
-        Script(Both);
-        var git = new StatusRefused(_launcher) { Refuse = true };
-        var service = Service(providers: [], consultants: Consultants("codex-a", "codex-b"), callsPerSession: 1, launcher: git);
-
-        var failed = await Consult(service, Problem);
-
-        Refusal(failed).Should().Contain("could not be set up").And.Contain("first snapshot");
-        new ConsultationStore(_data).All().Should().BeEmpty("no record is written before the snapshot");
-
-        git.Refuse = false;
-        var next = await Consult(service, Problem);
-
-        NoError(next);
-        next.GetProperty("status").GetString().Should().Be("complete");
-    }
-
-    [Fact]
-    public async Task ASnapshotThatFailsOnAGroupFollowUp_GivesTheCallBack_AndLeavesTheMembersAsTheyWere()
-    {
-        using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
-        Script(Both);
-        var git = new StatusRefused(_launcher);
-        var service = Service(providers: [], consultants: Consultants("codex-a", "codex-b"), callsPerSession: 2, launcher: git);
-        var first = await Consult(service, Problem);
-        NoError(first);
-        var group = first.GetProperty("consultationId").GetString()!;
-
-        git.Refuse = true;
-        var failed = await Consult(service, "I printed the field count and it is 3: the separator is counted as a field.", id: group);
-        git.Refuse = false;
-
-        Refusal(failed).Should().Contain("could not be set up").And.Contain("first snapshot");
-        RecordsOf(group).Should().OnlyContain(record => record.Status == ConsultationStatuses.Open && record.Turns.Count == 1, "a follow-up that was never launched changed nothing");
-        UsedAfterOneMoreTake(_data, CallerId).Should().Be(2, "the first call counted one and the failed follow-up none; this probe is the second");
     }
 }

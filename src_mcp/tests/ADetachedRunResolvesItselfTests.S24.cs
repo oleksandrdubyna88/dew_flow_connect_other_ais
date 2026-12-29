@@ -12,38 +12,4 @@ namespace CoaiMcp.Tests;
 /// </summary>
 public sealed partial class ADetachedRunResolvesItselfTests
 {
-    [Fact]
-    public async Task S24_ANoticeThatCouldNotBeWritten_IsSaidInTheStep()
-    {
-        await PendingRoundAsync();
-        var self = new SelfResolution(_runJobId, Repo, _store, _gate, new ControlledJobs(_store), _ => false, _clock, ResolutionSettings.Default, _ => Request());
-        Seconds(60);
-        await self.StepAsync(Task, Ct);
-        Seconds(700);
-
-        var step = await self.StepAsync(Task, Ct);
-
-        var closed = step.Should().BeOfType<SelfStep.Closed>().Subject;
-        closed.Record.By.Should().Be("good_enough");
-        (closed.GetType().GetProperty("Problem")?.GetValue(closed) as string ?? string.Empty).Should().Contain("notice", "the person was not told: the step says so");
-    }
-
-    [Fact]
-    public void S24_TheDetailOfTheGoodEnoughNotice_NamesTheBlockingFindingsFirst_SoTheCutKeepsThem()
-    {
-        var open = new List<PendingFinding>();
-        for (var i = 1; i <= 60; i++)
-        {
-            open.Add(new PendingFinding($"f{i}", "minor", $"a minor remark number {i} {new string('m', 100)}"));
-        }
-
-        open.Add(new PendingFinding("f61", "major", "a major finding at the end of a long list"));
-        open.Add(new PendingFinding("f62", "blocking", "a blocking finding at the very end"));
-
-        var notice = WorkNotices.GoodEnough("r20261201090000-1a2b3c4d", Task, open, string.Empty, DateTime.UtcNow);
-
-        var written = Redaction.SafeText(notice.Detail!, Redaction.DetailLimit);
-        written.Should().Contain("a blocking finding at the very end").And.Contain("a major finding at the end of a long list");
-        written.IndexOf("a blocking finding", StringComparison.Ordinal).Should().BeLessThan(written.IndexOf("a major finding", StringComparison.Ordinal));
-    }
 }

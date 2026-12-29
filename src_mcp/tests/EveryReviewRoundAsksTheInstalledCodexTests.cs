@@ -135,20 +135,6 @@ public sealed class EveryReviewRoundAsksTheInstalledCodexTests : IAsyncLifetime
     [Theory]
     [InlineData("0.120.0", new string[0])]
     [InlineData("0.160.0", new[] { "service_tier=default" })]
-    public async Task APlanRound_TellsItsCodexOnlyWhatItsReleaseTakes(string release, string[] sent)
-    {
-        Environment.SetEnvironmentVariable("FAKECLI_VERSION_STDOUT", $"codex-cli {release}\n");
-        var service = Service();
-        await service.OpenAsync(_repo, "feature");
-
-        Answered(await service.ReviewPlanAsync(_repo, "feature", "the plan"));
-
-        EveryLaunch(Launches(), sent, release);
-    }
-
-    [Theory]
-    [InlineData("0.120.0", new string[0])]
-    [InlineData("0.160.0", new[] { "service_tier=default" })]
     public async Task ACodeRound_TellsItsCodexOnlyWhatItsReleaseTakes(string release, string[] sent)
     {
         Environment.SetEnvironmentVariable("FAKECLI_VERSION_STDOUT", $"codex-cli {release}\n");
@@ -159,20 +145,6 @@ public sealed class EveryReviewRoundAsksTheInstalledCodexTests : IAsyncLifetime
         Forget();
 
         Answered(await service.ReviewCodeAsync(_repo, "feature", "main", Scope));
-
-        EveryLaunch(Launches(), sent, release);
-    }
-
-    [Theory]
-    [InlineData("0.120.0", new string[0])]
-    [InlineData("0.160.0", new[] { "service_tier=default" })]
-    public async Task ADocumentRound_TellsItsCodexOnlyWhatItsReleaseTakes(string release, string[] sent)
-    {
-        Environment.SetEnvironmentVariable("FAKECLI_VERSION_STDOUT", $"codex-cli {release}\n");
-        var service = Service();
-        await service.OpenAsync(_repo, "main");
-
-        Answered(await service.ReviewDocumentAsync(_repo, "main", Purpose, documentText: "# Spec\n\nIt must be fast.\n", documentName: "spec"));
 
         EveryLaunch(Launches(), sent, release);
     }

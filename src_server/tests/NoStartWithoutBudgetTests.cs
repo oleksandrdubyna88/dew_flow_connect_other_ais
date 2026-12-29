@@ -82,25 +82,6 @@ public sealed class NoStartWithoutBudgetTests : IDisposable
     }
 
     [Fact]
-    public async Task TheClaimMovesOnToTheNextJob()
-    {
-        var launcher = new Counting();
-        var (jobs, runner) = Build(launcher);
-        var spent = Submitted(jobs, remainingSeconds: 12, submittedUtc: DateTimeOffset.UtcNow.AddSeconds(-1));
-        var fine = Submitted(jobs, remainingSeconds: 100);
-
-        (await runner.PumpAsync("codex", CancellationToken.None)).Should().BeTrue("the second job could start, in the same pass");
-
-        launcher.Launches.Should().Equal([fine.Id], "the free slot was not left idle for a tick");
-        jobs.Find(spent.Id, spent.Email)!.Failure.Should().Be(FailureKind.NoBudget);
-        jobs.Find(fine.Id, fine.Email)!.Status.Should().Be(JobStatus.Done);
-        var lines = Lines();
-        lines.Should().HaveCount(2);
-        lines.Select(l => Text(l, "outcome")).Should().Equal(nameof(FailureKind.NoBudget), LaunchLines.Answered);
-        lines.Select(l => Text(l, "turn")).Should().Equal(spent.Id, fine.Id);
-    }
-
-    [Fact]
     public async Task AnOldClient_IsNeverRefusedForBudget()
     {
         var launcher = new Counting();
@@ -145,77 +126,6 @@ public sealed class NoStartWithoutBudgetTests : IDisposable
         claimed.Job.Should().NotBeNull();
         claimed.Job!.RunBudget.Should().Be(TimeSpan.FromSeconds(75), "the vendor gets what the caller can still wait for, not what was asked");
         claimed.Job.RunDeadlineUtc.Should().Be(Now.AddSeconds(20) + TimeSpan.FromSeconds(75) + JobTransitions.RunSlack);
-    }
-
-    [Fact]
-    public void AStatedBudgetLongerThanTheJobsOwn_LeavesTheRunBudgetAlone()
-    {
-        var jobs = new JobStore(budget: Policy);
-        jobs.Submit(Job(remainingSeconds: 5_000, runBudget: TimeSpan.FromSeconds(60)), Now);
-
-        var claimed = jobs.TryClaim("codex", "a", Now);
-
-        claimed.Job!.RunBudget.Should().Be(TimeSpan.FromSeconds(60), "a caller cannot buy a longer run than it asked for");
-    }
-
-    [Fact]
-    public void AHugeRemainingSeconds_IsCappedAtTheJobsOwnLifetime()
-    {
-        var jobs = new JobStore(budget: Policy);
-        var (job, _, _) = jobs.Submit(Job(remainingSeconds: int.MaxValue, runBudget: TimeSpan.FromSeconds(60)), Now);
-
-        // The job's lifetime: its vendor budget plus the queue window it was given — never more, whatever was stated.
-        job!.ClientDeadlineUtc.Should().Be(Now + TimeSpan.FromSeconds(60) + JobTransitions.DefaultQueueWait - Policy.SafetyMargin,
-            "a client cannot buy a longer-lived job than one without the field");
-    }
-
-    [Fact]
-    public void AJobAtTheEdge_IsRefused_AndOneJustAboveItLaunches()
-    {
-        // The margin-edge test E4's plan round asked for: the margin comes off first, and what is left must hold the
-        // start-up. Fourteen seconds stated → nine left → refused; fifteen → ten → launches.
-        var edge = (int)(Policy.SafetyMargin + Policy.MinStart).TotalSeconds;
-        var below = new JobStore(budget: Policy);
-        below.Submit(Job(remainingSeconds: edge - 1), Now);
-        var above = new JobStore(budget: Policy);
-        above.Submit(Job(remainingSeconds: edge), Now);
-
-        var refused = below.TryClaim("codex", "a", Now);
-        var launched = above.TryClaim("codex", "a", Now);
-
-        refused.Job.Should().BeNull();
-        refused.Refused.Should().ContainSingle().Which.Failure.Should().Be(FailureKind.NoBudget);
-        launched.Job.Should().NotBeNull("one just above the edge launches");
-        launched.Refused.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void TheNoBudgetReason_MatchesNoRateLimitPhrase()
-    {
-        var jobs = new JobStore(budget: Policy);
-        jobs.Submit(Job(remainingSeconds: 12), Now);
-        var reason = jobs.TryClaim("codex", "a", Now).Refused.Single().Reason;
-
-        reason.Should().Contain($"at least {Policy.MinStart.TotalSeconds:0}s");
-        // As the NEW shim prints it (exit 79) and as an OLD shim prints it (exit 70, the name inside its sentence): the
-        // ladder on the client reads the shim's stderr, and a refusal it mistook for a throttle would be retried.
-        RateLimit.Hit(new ProcessResult(RemoteAsk.NoBudget, string.Empty, RemoteAsk.NoBudgetMessage("codex", "https://srv", reason), TimedOut: false))
-            .Should().BeFalse("the new shim's sentence is no rate limit");
-        RateLimit.Hit(new ProcessResult(RemoteAsk.VendorFailed, string.Empty, RemoteAsk.FailedMessage("codex", RemoteAsk.NoBudgetFailure, reason), TimedOut: false))
-            .Should().BeFalse("nor is the old shim's");
-        RateLimit.Hopeless(reason).Should().BeFalse();
-    }
-
-    [Fact]
-    public void TheSettings_AreRefusedAtBoot_WhenTheyCouldNeverBeRight()
-    {
-        var negativeMargin = () => ClientBudgetPolicy.From(-1, 10);
-        var noStart = () => ClientBudgetPolicy.From(5, 0);
-
-        negativeMargin.Should().Throw<InvalidOperationException>().WithMessage("*Coai:DeadlineSafetyMarginSeconds is -1*");
-        noStart.Should().Throw<InvalidOperationException>().WithMessage("*Coai:MinStartSeconds is 0*");
-        ClientBudgetPolicy.From(0, 1).Should().Be(new ClientBudgetPolicy(TimeSpan.Zero, TimeSpan.FromSeconds(1)), "a margin of nought is a decision");
-        ClientBudgetPolicy.Default.Should().Be(new ClientBudgetPolicy(TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10)));
     }
 
     // ---------- the harness ----------

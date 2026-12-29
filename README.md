@@ -326,8 +326,8 @@ with a session that holds the read right for packages (`gh auth login`, or `gh a
 `permissions: packages: read` and gives `NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}` to its install step only; a job that cannot read the package is red, never skipped.
 If the package refuses the repository's own job, the owner grants this repository read access in the package's "Manage Actions access".
 
-Node 22 is used in CI. Claude Code and Codex enter through AGENTS and the shared ENTRY;
-project policy is in `.agents/PROJECT.md` and local rules in `.agents/rules`. Edit shared
-policy in the conventions repository, then review and pin its commit here. The extension
-prepares its gate text from that canonical source before compile/typecheck/bundle; missing,
-dirty or mismatched sources stop the build. Generated delivery is ignored and never edited.
+Node 22 is used in CI. Claude Code and Codex enter through AGENTS.md; project policy is in
+`.agents/PROJECT.md` and local rules in `.agents/rules`. The gate text the extension hands to other
+repositories is `shared/gate-rules/`; its delivery is generated from those files before
+compile/typecheck/bundle, and a missing or malformed source stops the build. Generated delivery is
+ignored and never edited.

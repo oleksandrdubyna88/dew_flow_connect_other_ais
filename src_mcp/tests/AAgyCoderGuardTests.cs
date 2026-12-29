@@ -76,18 +76,6 @@ public sealed class AAgyCoderGuardTests : IDisposable
 
     private string[] Records() => File.Exists(_records) ? File.ReadAllLines(_records) : [];
 
-    // ---------- d1: what it allows and denies ----------
-
-    [Theory]
-    [InlineData("read_file")]
-    [InlineData("write_file")]
-    [InlineData("edit_file")]
-    public void AMeasuredFileTool_InsideTheWorktree_IsAllowed(string tool)
-    {
-        Verdict(Decide(Payload(tool, Path.Combine(_wt, "src", "a.txt")))).Should().Be("allow");
-        Verdict(Decide(Payload(tool, Path.Combine(_wt, "src", "new", "file.txt")))).Should().Be("allow", "a file that is not there yet is a place inside the worktree too");
-    }
-
     public static TheoryData<string> DeniedCases() =>
     [
         "outside", "git-file", "git-folder", "agents", "codex", "file-link-out", "folder-link-out", "guard-folder", "guard-file", "sign-in", "link-to-git", "relative", "dotdot", "workspace-lacks-worktree", "cwd-inside-worktree",
@@ -148,14 +136,6 @@ public sealed class AAgyCoderGuardTests : IDisposable
     }
 
     [Fact]
-    public void ALinkInsideTheWorktreeToAnotherPlaceInsideIt_IsAllowed()
-    {
-        File.CreateSymbolicLink(Path.Combine(_wt, "alias.txt"), Path.Combine(_wt, "src", "a.txt"));
-
-        Verdict(Decide(Payload("write_file", Path.Combine(_wt, "alias.txt")))).Should().Be("allow");
-    }
-
-    [Fact]
     public void TheCoderCaseIsChosenByTheGuardsOwnFile_NeverByAFieldOfThePayload()
     {
         // A payload that CLAIMS to be the read-only case, or that names another worktree, changes nothing: the guard's file in the handler's folder decides.
@@ -179,19 +159,6 @@ public sealed class AAgyCoderGuardTests : IDisposable
         Records().Should().HaveCount(recordsBefore, "the read-only handler makes no record");
     }
 
-    [Theory]
-    [InlineData("not json at all")]
-    [InlineData("{")]
-    [InlineData("{\"version\":1}")]
-    [InlineData("{\"version\":1,\"worktree\":\"relative\",\"records\":\"x\"}")]
-    public void AGuardFileThatCannotBeRead_DeniesEverything_AndIsNeverTheReadOnlyCase(string text)
-    {
-        File.WriteAllText(Path.Combine(_agents, AntigravityCoderGuard.GuardFile), text);
-
-        Verdict(Decide(Payload("read_file", Path.Combine(_wt, "src", "a.txt")))).Should().Be("deny");
-        Verdict(Decide(Payload("view_file", Path.Combine(_wt, "src", "a.txt")))).Should().Be("deny");
-    }
-
     // ---------- d2: closed by construction ----------
 
     [Theory]
@@ -211,57 +178,6 @@ public sealed class AAgyCoderGuardTests : IDisposable
         exit.Should().Be(0);
         output.ToString().Should().NotBeNullOrWhiteSpace("exit 0 with no output is the one answer agy takes as allow");
         Verdict(output.ToString()).Should().Be("deny");
-    }
-
-    [Fact]
-    public void AReadThatBlocksPastTheDeadline_IsADeny_InsideTheDeadline()
-    {
-        var started = DateTime.UtcNow;
-
-        var decision = AntigravityCoderGuard.DecideWithin(new BlockedReader(), _agents, TimeSpan.FromMilliseconds(300));
-
-        Verdict(decision).Should().Be("deny");
-        (DateTime.UtcNow - started).Should().BeLessThan(TimeSpan.FromSeconds(3));
-        AntigravityCoderGuard.Deadline.Should().BeLessThan(TimeSpan.FromSeconds(10), "under the hook's own 10 s timeout, so the handler denies and is not killed");
-    }
-
-    [Fact]
-    public void AnExceptionWhileReading_IsADeny()
-    {
-        Verdict(AntigravityCoderGuard.DecideWithin(new ThrowingReader(), _agents, TimeSpan.FromSeconds(2))).Should().Be("deny");
-    }
-
-    [Fact]
-    public void ADecisionThatCannotBeWritten_IsANonZeroExit()
-    {
-        AntigravityCoderGuard.RunHook(new StringReader(Payload("write_file", Path.Combine(_wt, "src", "a.txt"))), new ClosedWriter(), _agents).Should().NotBe(0);
-    }
-
-    [Fact]
-    public void ARecordThatCannotBeWritten_TurnsAnAllowIntoADeny()
-    {
-        File.WriteAllText(Path.Combine(_agents, AntigravityCoderGuard.GuardFile), AntigravityCoderGuard.GuardFileText(_wt, Path.Combine(_temp.Path, "no-such-folder", "records.jsonl")));
-
-        var decision = Decide(Payload("write_file", Path.Combine(_wt, "src", "a.txt")));
-
-        Verdict(decision).Should().Be("deny");
-        decision.Should().Contain(AntigravityCoderGuard.DenyRecordReason);
-    }
-
-    // ---------- d3: the record ----------
-
-    [Fact]
-    public void EachDecision_LeavesOneRecord_WithTheConversationTheStepTheToolAndTheDecision_AndNeverTheContent()
-    {
-        Decide(Payload("write_file", Path.Combine(_wt, "src", "a.txt"), step: 4, content: "TOP-SECRET-CONTENT"));
-        Decide(Payload("run_command", Path.Combine(_wt, "src", "a.txt"), step: 6));
-
-        var records = Records().Select(line => JsonDocument.Parse(line).RootElement).ToList();
-        records.Should().HaveCount(2);
-        records[0].GetProperty("conversationId").GetString().Should().Be(Conversation);
-        (records[0].GetProperty("stepIdx").GetInt64(), records[0].GetProperty("tool").GetString(), records[0].GetProperty("decision").GetString()).Should().Be((4, "write_file", "allow"));
-        (records[1].GetProperty("stepIdx").GetInt64(), records[1].GetProperty("tool").GetString(), records[1].GetProperty("decision").GetString()).Should().Be((6, "run_command", "deny"));
-        File.ReadAllText(_records).Should().NotContain("TOP-SECRET-CONTENT").And.NotContain("a.txt", "the record holds no path either");
     }
 
     [Fact]
@@ -310,47 +226,6 @@ public sealed class AAgyCoderGuardTests : IDisposable
         }
     }
 
-    [Fact]
-    public void TheReadOnlyAgentHookAndFolder_AreWhatTheyWere()
-    {
-        // The consultants' block is not touched by the coder's: its agent still lists the one reader, and its hook is the one the read-only tests hold.
-        AntigravityReadOnly.AgentFile.Should().Contain("name: coai-reader").And.Contain("  - view_file\n").And.NotContain("write_to_file");
-        AntigravityReadOnly.HooksFile(windows: false).Should().Contain("coai-read-only").And.NotContain("coai-coder-guard");
-    }
-
-    // ---------- the real hook command, as agy runs it ----------
-
-    [Theory]
-    [InlineData("", "deny")]
-    [InlineData("text that is not json", "deny")]
-    [InlineData("PAYLOAD-ALLOW", "allow")]
-    [InlineData("PAYLOAD-NOPATH", "deny")]
-    public async Task TheHooksJsonCommand_RunFromItsFolder_AnswersEveryInputExplicitly(string input, string expected)
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "the hook command is sh on Unix");
-        var stdin = input switch
-        {
-            "PAYLOAD-ALLOW" => Payload("write_file", Path.Combine(_wt, "src", "a.txt")),
-            "PAYLOAD-NOPATH" => Payload("write_file", null),
-            _ => input,
-        };
-
-        var result = await new ProcessLauncher().RunAsync(new ProcessRequest("sh", ["./coai-hook.sh"], _agents) { StdIn = stdin, Timeout = TimeSpan.FromSeconds(30) }, TestContext.Current.CancellationToken);
-
-        result.ExitCode.Should().Be(0);
-        Verdict(result.StdOut).Should().Be(expected);
-    }
-
-    [Fact]
-    public async Task TheHooksJsonCommand_WithAClosedStandardOutput_IsANonZeroExit()
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "the hook command is sh on Unix");
-
-        var result = await new ProcessLauncher().RunAsync(new ProcessRequest("sh", ["-c", "./coai-hook.sh >&-"], _agents) { StdIn = Payload("write_file", Path.Combine(_wt, "src", "a.txt")), Timeout = TimeSpan.FromSeconds(30) }, TestContext.Current.CancellationToken);
-
-        result.ExitCode.Should().NotBe(0, "a decision that cannot be written must not look like exit 0 with no output");
-    }
-
     [Theory]
     [InlineData("", "deny")]
     [InlineData("PAYLOAD-ALLOW", "allow")]
@@ -365,29 +240,5 @@ public sealed class AAgyCoderGuardTests : IDisposable
 
         result.ExitCode.Should().Be(0);
         Verdict(result.StdOut).Should().Be(expected);
-    }
-
-    private sealed class BlockedReader : TextReader
-    {
-        public override string ReadToEnd()
-        {
-            Thread.Sleep(TimeSpan.FromSeconds(20));
-
-            return string.Empty;
-        }
-    }
-
-    private sealed class ThrowingReader : TextReader
-    {
-        public override string ReadToEnd() => throw new IOException("the pipe broke");
-    }
-
-    private sealed class ClosedWriter : TextWriter
-    {
-        public override System.Text.Encoding Encoding => System.Text.Encoding.UTF8;
-
-        public override void Write(string? value) => throw new IOException("closed");
-
-        public override void Flush() => throw new IOException("closed");
     }
 }

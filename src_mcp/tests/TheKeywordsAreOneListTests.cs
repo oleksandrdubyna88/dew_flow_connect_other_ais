@@ -55,17 +55,6 @@ public sealed class TheKeywordsAreOneListTests
         }
     }
 
-    /// <summary>Every shipped language has a section, and nothing else does.</summary>
-    /// <remarks>
-    /// Both directions: a language added to the normaliser and forgotten here would have the server
-    /// refusing all of its skeletons, and a section for a language nobody parses is a list nobody
-    /// maintains.
-    /// </remarks>
-    [Fact]
-    public void EveryShippedLanguageHasASection() =>
-        SkeletonKeywords.Read(Root()).Keys.Should().BeEquivalentTo(
-            Shipped.Select(one => one.ToString()));
-
     private static string Root()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)

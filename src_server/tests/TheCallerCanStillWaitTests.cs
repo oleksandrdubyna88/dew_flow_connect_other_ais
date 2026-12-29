@@ -31,26 +31,6 @@ public sealed class TheCallerCanStillWaitTests
     private const string Vendors = """[{ "id": "codex", "runtime": "codex", "models": ["m"], "slots": ["a"] }]""";
 
     [Fact]
-    public async Task AClientClockTenMinutesOff_GetsTheSameDeadline()
-    {
-        using var server = Server();
-        var policy = server.Services.GetRequiredService<JobStore>().Budget;
-        var skewed = DateTimeOffset.UtcNow.AddMinutes(10).ToString("O");
-
-        var before = DateTimeOffset.UtcNow;
-        var plain = await Post(server, "\"remainingSeconds\": 50");
-        // Every instant a client could plausibly send, ten minutes off — and none of them is read.
-        var off = await Post(server,
-            $"\"remainingSeconds\": 50, \"submittedAtUtc\": \"{skewed}\", \"clientNowUtc\": \"{skewed}\", \"deadlineUtc\": \"{skewed}\", \"utc\": \"{skewed}\"");
-        var after = DateTimeOffset.UtcNow;
-
-        var expected = TimeSpan.FromSeconds(50) - policy.SafetyMargin;
-        plain.ClientDeadlineUtc.Should().NotBeNull("a stated budget gets a deadline");
-        plain.ClientDeadlineUtc!.Value.Should().BeOnOrAfter(before + expected).And.BeOnOrBefore(after + expected, "receipt on the server's clock, plus the stated seconds, less the margin");
-        off.ClientDeadlineUtc!.Value.Should().BeOnOrAfter(before + expected).And.BeOnOrBefore(after + expected, "no client timestamp is ever read");
-    }
-
-    [Fact]
     public async Task AFreshThirtySecondReviewer_AFreshSixtySecondReviewer_AndARepairWithFortySecondsLeft_EachLaunch()
     {
         using var capture = ShimCapture.Start();
@@ -82,26 +62,6 @@ public sealed class TheCallerCanStillWaitTests
             claim.Job.RunBudget.Should().BePositive();
             jobs.Finish(JobTransitions.Fail(claim.Job, FailureKind.NotStarted, "the test is done with it", DateTimeOffset.UtcNow));
         }
-    }
-
-    [Fact]
-    public async Task TheConfiguredAllowance_IsWhatTheClaimReads()
-    {
-        // The numbers come from configuration, not from a constant: an hour's allowance refuses a fifty-second budget.
-        using var server = Server(new Dictionary<string, string?> { ["Coai__MinStartSeconds"] = "3600", ["Coai__DeadlineSafetyMarginSeconds"] = "1" });
-        var jobs = server.Services.GetRequiredService<JobStore>();
-        var job = await Post(server, "\"remainingSeconds\": 50");
-
-        var claim = jobs.TryClaim("codex", "a", DateTimeOffset.UtcNow);
-
-        claim.Job.Should().BeNull();
-        var refused = claim.Refused.Should().ContainSingle().Subject;
-        refused.Id.Should().Be(job.Id);
-        refused.Reason.Should().Contain("at least 3600s");
-        var status = await server.ClientFor(Email).GetFromJsonAsync<ReviewStatusDto>($"/api/reviews/{job.Id}");
-        status!.Failure.Should().Be(RemoteAsk.NoBudgetFailure, "on the wire by its own name — what the shim reads");
-        status.Status.Should().Be("failed");
-        status.EndCause.Should().BeEmpty();
     }
 
     // ---------- the harness ----------

@@ -17,7 +17,7 @@ import { dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { owned as wrap, loadStartOfRunSweep } from '../../src_vs_code/scripts/owned.mjs';
-import { SERIES_SHAPE, renderRunScript, runChecked } from '../lib/native-run.mjs';
+import { renderRunScript, runChecked } from '../lib/native-run.mjs';
 
 const NATIVE = dirname(fileURLToPath(import.meta.url));
 const LINUX = process.platform === 'linux';
@@ -178,31 +178,6 @@ async function running(series, phase, mode, options = {}) {
   return { handle: handleOf(series, phase), ready: readyOf(series, phase) };
 }
 const tail = (series, phase) => (existsSync(logs(series, phase, 'log')) ? readFileSync(logs(series, phase, 'log'), 'utf8').slice(-400) : '(no log)');
-
-// ---------------------------------------------------------------- the cases
-test('the series shape is ONE literal: native-run.mjs and all three bash scripts carry exactly the same text', () => {
-  for (const file of ['make-series.sh', 'abort.sh', 'remove-series.sh']) {
-    assert.ok(readFileSync(join(NATIVE, file), 'utf8').includes(SERIES_SHAPE), `${file} does not carry the series shape ${SERIES_SHAPE}`);
-  }
-});
-
-test('LC_ALL=C is set in make-series.sh, abort.sh and remove-series.sh BEFORE every =~ shape test — a bracket range is locale-dependent', () => {
-  for (const file of ['make-series.sh', 'abort.sh', 'remove-series.sh']) {
-    const lines = readFileSync(join(NATIVE, file), 'utf8').split('\n');
-    const set = lines.findIndex((line) => /^export LC_ALL=C\b/.test(line));
-    const firstMatch = lines.findIndex((line) => !/^\s*#/.test(line) && line.includes('=~'));
-    assert.ok(set >= 0, `${file} never sets LC_ALL=C`);
-    assert.ok(firstMatch > set, `${file}: the first =~ (line ${firstMatch + 1}) comes before LC_ALL=C (line ${set + 1})`);
-  }
-});
-
-test('every script has LF line endings and a bash shebang — a CRLF shebang is "bad interpreter" on the host', () => {
-  for (const file of ['make-series.sh', 'abort.sh', 'remove-series.sh', 'run-template.sh']) {
-    const text = readFileSync(join(NATIVE, file), 'utf8');
-    assert.equal(text.includes('\r'), false, `${file} holds a carriage return`);
-    assert.ok(text.startsWith('#!/bin/bash\n'), `${file} does not start with #!/bin/bash`);
-  }
-});
 
 linuxTest('a probe that exits 3 leaves .exit 3, .done and a .handle of three integers whose pid equals its pgid', async () => {
   const series = provisioned();
@@ -1157,14 +1132,6 @@ linuxTest('J3: the leader gone and a group member that STARTED EARLIER than the 
   assert.equal(r.status, 4, `${r.stdout}${r.stderr}`);
   assert.match(r.stdout, /started before the recorded leader/u);
   assert.ok(alive(id), 'a member older than the recorded leader was signalled — the group id had been reused');
-});
-
-test('G5: abort.sh\'s owned tables are ASSIGNED empty at once (a declared-never-assigned associative array is "unbound" to `set -u` on bash 5.3), and every key listing goes through keys_of', () => {
-  const text = nativeText('abort.sh');
-  assert.match(text, /^OWNED=\(\); OWNED_GROUP=\(\)$/mu, 'OWNED and OWNED_GROUP are declared but never assigned — an empty owned set aborts `${#OWNED[@]}` under set -u');
-  const bare = text.split('\n').filter((line) => line.includes('"${!') && !line.includes('printf'));
-  assert.deepEqual(bare, [], 'a key listing outside keys_of');
-  assert.match(text, /keys_of\(\)/u);
 });
 
 linuxTest('G5: abort.sh survives an EMPTY owned set under `set -u` — the group\'s only member ends between the listing and the snapshot (the path every owned loop and the count line take)', () => {

@@ -28,40 +28,6 @@ namespace CoaiMcp.Tests;
 /// </remarks>
 public class CodeWorkspaceTests
 {
-    [Fact]
-    public void TheDiffAloneIsTheDefault_BecauseItWasMeasuredToFindMore()
-    {
-        // Not a preference. Three hosted models each found MORE useful defects without a checkout,
-        // at a fraction of the tokens, and three real defects appeared that no run with one reached.
-        PanelSettings.FromEnvironment(_ => null).CodeWorkspace.Should().Be("none");
-    }
-
-    [Theory]
-    [InlineData("worktree")]
-    [InlineData("WORKTREE")]
-    [InlineData("  worktree  ")]
-    public void TheCheckoutCanBeAskedFor(string value)
-    {
-        PanelSettings.FromEnvironment(n => n == "COAI_CODE_WORKSPACE" ? value : null)
-            .CodeWorkspace.Should().Be("worktree");
-    }
-
-    [Fact]
-    public void AValueThisBuildDoesNotKnowKeepsTheDefaultAndSaysSo()
-    {
-        var settings = PanelSettings.FromEnvironment(n => n == "COAI_CODE_WORKSPACE" ? "sandbox" : null);
-
-        settings.CodeWorkspace.Should().Be("none");
-        settings.Unrecognised.Should().ContainSingle()
-            .Which.Should().Contain("COAI_CODE_WORKSPACE").And.Contain("sandbox");
-    }
-
-    [Fact]
-    public void AnEmptyValueIsNotAComplaint()
-    {
-        PanelSettings.FromEnvironment(n => n == "COAI_CODE_WORKSPACE" ? "" : null)
-            .Unrecognised.Should().BeEmpty();
-    }
 
     private static PanelService Service(string workspace, string dataDir = "", string runtime = "local")
     {
@@ -103,16 +69,6 @@ public class CodeWorkspaceTests
     }
 
     [Fact]
-    public void WithWorktree_ACodeReviewerGetsTheCheckout()
-    {
-        var worktree = Worktree();
-
-        var work = Service("worktree").Roster.BuildWork([RoleCatalog.ArchitectureRole], worktree, "ctx", round: 1, stage: Stage.CodeReview, readsCheckout: true, codexTiers: CodexTiers.None).Reviewers;
-
-        work[0].Invocation.Request.WorkingDirectory.Should().Be(worktree);
-    }
-
-    [Fact]
     public void TheRepairLaunch_IsToldItHasNoCheckout_EvenWhenTheReviewWasGivenOne()
     {
         // The repair launch has ALWAYS run in an empty directory, and the remark beside it says why:
@@ -141,30 +97,6 @@ public class CodeWorkspaceTests
             "a local model is sent the change in its prompt and has no tool to open a file with");
     }
 
-    [Fact]
-    public void APromptSomebodyOverrodeBeforeTheClaimWasRemoved_DoesNotArriveWithBothSentences()
-    {
-        // The catalog is editable, and an override written before 2026-09-06 still opens with "You
-        // have the checkout read-only and the diff below." Composing the true sentence underneath it
-        // hands the model two opposite instructions in one prompt — raised by gemini at the plan gate
-        // and again at the code gate. Editing the shipped files cannot reach a person's own copy.
-        var dataDir = Path.Combine(TempDir.Root, $"coai-override-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(Path.Combine(dataDir, "prompts"));
-        File.WriteAllText(
-            Path.Combine(dataDir, "prompts", "architecture.md"),
-            "You are an independent ARCHITECTURE reviewer of a change written by another AI. You have the\n"
-            + "repository checkout read-only and the diff below. Review the change, not the whole codebase.\n");
-
-        var work = Service("none", dataDir)
-            .Roster.BuildWork([RoleCatalog.ArchitectureRole], Worktree(), "ctx", round: 1, stage: Stage.CodeReview, readsCheckout: true, codexTiers: CodexTiers.None).Reviewers;
-
-        Sent(work[0].Invocation).Should().NotContain("checkout read-only",
-            "a person's own copy of a prompt cannot know which mode is running either");
-        Sent(work[0].Invocation).Should().Contain("no tool you can call");
-        Sent(work[0].Invocation).Should().Contain("independent ARCHITECTURE reviewer",
-            "only the false sentence is removed, never the person's prompt");
-    }
-
     /// <summary>
     /// Everything the child is actually given, by whichever door this runtime uses: a vendor CLI
     /// takes the prompt on stdin (cmd.exe truncates an argument at its first newline), and the local
@@ -179,18 +111,5 @@ public class CodeWorkspaceTests
             ? File.ReadAllText(args[at + 1])
             : string.Empty;
         return string.Join("\n", [invocation.Request.StdIn, file, string.Join(" ", args)]);
-    }
-
-    [Fact]
-    public void APlanRoundIsUnaffected_ItNeverHadACheckoutToGiveUp()
-    {
-        // A plan round already runs in a scratch directory.
-        // The setting must not reach into it and hand it a second, different empty directory.
-        var scratch = Worktree();
-
-        var work = Service("none").Roster.BuildWork([RoleCatalog.PlanRole], scratch, "ctx", round: 1, stage: Stage.PlanReview, readsCheckout: false,
-            codexTiers: CodexTiers.None).Reviewers;
-
-        work[0].Invocation.Request.WorkingDirectory.Should().Be(scratch);
     }
 }

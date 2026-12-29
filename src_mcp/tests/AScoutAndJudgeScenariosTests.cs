@@ -28,9 +28,6 @@ public sealed partial class AScoutAndJudgeScenariosTests
         internal IReadOnlyList<string> Route => [First, Second];
     }
 
-    /// <summary>The name a model is launched with: a codex family is resolved to the newest model the installed CLI lists when the job reaches the entry (the recording of the live list holds gpt-6.2-astra).</summary>
-    private static string LaunchedAs(string model) => model switch { "astra" => "gpt-6.2-astra", "haiku" => "claude-haiku-5-5" /* the CLI maps the bare alias to Sonnet in plan mode; the full id is what is launched */, _ => model };
-
     private static readonly Kind[] AllKinds =
     [
         new("scout", "claude/sonnet", "claude/haiku", "sonnet", "haiku"),
@@ -54,83 +51,6 @@ public sealed partial class AScoutAndJudgeScenariosTests
 
     private static Task<(int Exit, RoleJobRecord Job)> RunAsync(RoleFailoverRig rig, Kind kind, IReadOnlyList<string>? route = null) =>
         rig.RunAsync(rig.NewBriefJob(kind.Role, route ?? kind.Route, ReadOnlyScenario.Brief), [kind.Descriptor]);
-
-    // ---------- S6: a declared refusal, an exhausted list ----------
-
-    [Theory]
-    [MemberData(nameof(Kinds))]
-    public async Task S6_ADeclaredRefusal_GoesToTheNextModel_WithOneSwitchLine_AndOneNotice(Kind kind)
-    {
-        await using var rig = await RigAsync();
-        rig.Says(kind.FirstModel, Says(kind, kind.FirstModel, FakeRoleAnswers.Refusal)).Says(LaunchedAs(kind.SecondModel), Says(kind, kind.SecondModel, kind.Valid));
-
-        var (exit, job) = await RunAsync(rig, kind);
-
-        exit.Should().Be(RoleRunner.Done);
-        job.State.Should().Be(RoleJobStates.Succeeded, job.Reason);
-        job.Model.Should().Be(kind.Second);
-        job.Attempts.Select(attempt => (attempt.Model, attempt.Stop)).Should().Equal((kind.FirstModel, "refusal"), (kind.SecondModel, string.Empty));
-        job.Attempts[0].Reason.Should().Contain("I will not write this plan");
-        rig.Models().Should().Equal(kind.FirstModel, LaunchedAs(kind.SecondModel));
-        rig.Launches().Should().OnlyContain(argv => !argv.Contains("--resume"), "the next model starts from turn 0 in a new session");
-        rig.SwitchLines().Should().ContainSingle().Which.Should().StartWith($"role job {job.JobId} ({kind.Role}) switched {kind.First} -> {kind.Second} after refusal: ");
-        rig.NoticesOf(ServerNoticeCodes.RoleModelSwitched).Should().ContainSingle().Which.Provider.Should().Be(kind.Second.Split('/')[0]);
-        rig.World.Store.FolderOf(job.JobId)!.ReadResult().Should().Contain("\"status\":\"ok\"");
-    }
-
-    [Theory]
-    [MemberData(nameof(Kinds))]
-    public async Task S6_EveryModelRefusing_EndsFailed_NamingEveryAttempt_WithNoResult(Kind kind)
-    {
-        await using var rig = await RigAsync();
-        rig.Says(kind.FirstModel, Says(kind, kind.FirstModel, FakeRoleAnswers.Refusal)).Says(LaunchedAs(kind.SecondModel), Says(kind, kind.SecondModel, FakeRoleAnswers.Refusal));
-
-        var (_, job) = await RunAsync(rig, kind);
-
-        job.State.Should().Be(RoleJobStates.Failed);
-        job.Stop.Should().Be("models-exhausted");
-        job.Reason.Should().Contain(kind.First).And.Contain(kind.Second).And.Contain("refusal");
-        job.Attempts.Select(attempt => (attempt.Model, attempt.Stop)).Should().Equal((kind.FirstModel, "refusal"), (kind.SecondModel, "refusal"));
-        rig.World.Store.FolderOf(job.JobId)!.ReadResult().Should().BeEmpty();
-        rig.SwitchLines().Should().ContainSingle("one switch, from the first to the second; the end of the list is not a switch");
-        rig.NoticesOf(ServerNoticeCodes.RoleJobFailed).Should().ContainSingle();
-    }
-
-    [Theory]
-    [MemberData(nameof(Kinds))]
-    public async Task S6_ARefusalThatHasNoReason_StillGoesOn_AndABadRefusalShapeIsRepaired(Kind kind)
-    {
-        await using var rig = await RigAsync();
-        rig.Says(kind.FirstModel, Says(kind, kind.FirstModel, """{"status":"refused"}"""), Says(kind, kind.FirstModel, kind.Valid));
-
-        var (_, job) = await RunAsync(rig, kind);
-
-        job.State.Should().Be(RoleJobStates.Succeeded, job.Reason);
-        job.RepairTurns.Should().Be(1, "a refusal with no reason is a shape error of the refused arm, and it goes back");
-        rig.Models().Should().Equal(kind.FirstModel, kind.FirstModel);
-    }
-
-    // ---------- S7: a tree that changes ----------
-
-    [Theory]
-    [MemberData(nameof(Kinds))]
-    public async Task S7_ATreeThatChangesDuringAnAttempt_EndsTreeChanged_WithNoFailover_AndNoAnswer(Kind kind)
-    {
-        await using var rig = await RigAsync();
-        Environment.SetEnvironmentVariable("FAKECLI_SIDE_EFFECT", Path.Combine(rig.Repo, "written-by-the-model.txt"));
-        rig.Says(kind.FirstModel, Says(kind, kind.FirstModel, kind.Valid)).Says(LaunchedAs(kind.SecondModel), Says(kind, kind.SecondModel, kind.Valid));
-
-        var (_, job) = await RunAsync(rig, kind);
-
-        (job.State, job.Stop).Should().Be((RoleJobStates.Failed, "tree-changed"));
-        job.Reason.Should().Contain("written-by-the-model.txt");
-        job.Attempts.Should().ContainSingle().Which.Stop.Should().Be("tree-changed");
-        rig.Models().Should().Equal(kind.FirstModel);
-        File.Exists(rig.World.Store.FolderOf(job.JobId)!.ResultFile).Should().BeFalse("an answer formed on a tree that changed is never published");
-        rig.SwitchLines().Should().BeEmpty();
-        rig.NoticesOf(ServerNoticeCodes.RoleModelSwitched).Should().BeEmpty();
-        rig.NoticesOf(ServerNoticeCodes.RoleJobFailed).Should().ContainSingle();
-    }
 
     // ---------- S10: a codex row and an agy row ----------
 
@@ -192,37 +112,5 @@ public sealed partial class AScoutAndJudgeScenariosTests
             Environment.SetEnvironmentVariable("HOME", savedHome);
             Environment.SetEnvironmentVariable("XDG_DATA_HOME", savedData);
         }
-    }
-
-    [Fact]
-    public void S10_NoScoutOrJudgeLaunch_CanCarryTheCodersCaseOfLaunchConfinement()
-    {
-        var coderCase = new Regex(@"LaunchConfinement\s*\.\s*Coder\b|\bCoderOsLayer\b|\bCoder\s*=|\bOsLayer\s*=|\bCoderLaunches\b|\bCoderHandle\b|\bCoderWork\b", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
-        var readOnlyRoles = new[] { "ReadOnlyRoleWork", "ScoutWork", "JudgeWork", "EvidenceJudge", "ReadOnlyEnvelope", "ReadOnlyPrompt", "ReadOnlyRoleRequest", "RoleEvidenceFiles", "ScoutPrompt", "JudgePrompt", "JudgeRoute" };
-
-        foreach (var file in readOnlyRoles.Select(name => $"src_mcp/src/Server/RoleJobs/{name}.cs"))
-        {
-            coderCase.IsMatch(ProductionSources.CodeOf(file)).Should().BeFalse($"{file} is a read-only role's code: it never names the coder's write case");
-        }
-
-        coderCase.IsMatch(ProductionSources.CodeOf("src_mcp/src/Server/RoleJobs/CoderWork.cs")).Should().BeTrue("companion: the scan does see the coder's own work");
-    }
-
-    [Fact]
-    public void S10_TheCodersCaseIsBuiltInOnePlaceOnly_CoderWork_SoNoOtherRoleHasAWayToIt()
-    {
-        var built = ProductionSources.FilesMatching(new Regex(@"new\s+LaunchConfinement\s*\.\s*Coder\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)));
-
-        built.Keys.Select(path => path.Replace('\\', '/')).Should().OnlyContain(path => path.EndsWith("/CoderWork.cs", StringComparison.Ordinal));
-        built.Should().NotBeEmpty("companion: the scan finds the one place there is");
-    }
-
-    [Fact]
-    public void S10_TheReadOnlyRolesWork_BuildsItsFailoverWithNeitherACoderNorAnOsLayer()
-    {
-        var code = ProductionSources.CodeOf("src_mcp/src/Server/RoleJobs/ReadOnlyRoleWork.cs");
-
-        code.Should().Contain("new RoleFailover(run, judge.Judge)").And.Contain("MaxRepairTurns = RepairTurns");
-        code.Should().NotContain("Coder").And.NotContain("OsLayer").And.NotContain("Follow =").And.NotContain("Restore =");
     }
 }

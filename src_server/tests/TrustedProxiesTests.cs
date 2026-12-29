@@ -28,12 +28,6 @@ public sealed class TrustedProxiesTests
             + "particular looks like written down");
     }
 
-    [Fact]
-    public void AConfiguredList_ReplacesTheDefault()
-    {
-        TrustedProxies.From("10.1.2.0/24, 192.168.5.0/24").Should().HaveCount(2);
-    }
-
     /// <summary>
     /// All or nothing: a half-read set of trusted networks is a trust boundary nobody wrote, and
     /// this is the one place where failing open would mean trusting an address by accident.

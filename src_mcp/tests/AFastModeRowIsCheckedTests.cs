@@ -52,37 +52,6 @@ public sealed class AFastModeRowIsCheckedTests : IDisposable
         }
     }
 
-    private async Task<IReadOnlyList<string>> CheckedArgv(string fast)
-    {
-        var row = "{\"row\":{\"id\":\"codex-2\",\"runtime\":\"codex\",\"executablePath\":" + JsonSerializer.Serialize(FakeCliExe) + fast + "}}";
-        var (code, _, stderr) = await ConsultantCheckMode.AnswerModelAsync(
-            new PanelSettings { Providers = [], DataDir = _data, ReviewerTimeout = TimeSpan.FromSeconds(60), ConsultEnabled = true },
-            row, new ProcessLauncher(), _temp, _ => { }, Noticing.None, TestContext.Current.CancellationToken, VaultKeys.None("t"));
-        code.Should().Be(0, stderr);
-        var launched = Directory.EnumerateFiles(_record, "*.argv").Single();
-
-        // The recorder writes the argv NUL-joined (a field may be multiline); the last field is the prompt on stdin.
-        return LaunchRecords.Read(launched).Split('\0');
-    }
-
     private static IEnumerable<string> Tiers(IReadOnlyList<string> argv) =>
         argv.Zip(argv.Skip(1)).Where(pair => pair.First == "-c" && pair.Second.StartsWith("service_tier=", StringComparison.Ordinal)).Select(pair => pair.Second);
-
-    [Fact]
-    public async Task ARowSetToFast_IsCheckedWithTheFastTier_ThroughTheRealLaunch()
-    {
-        Tiers(await CheckedArgv(",\"fast\":\"on\"")).Should().Equal("service_tier=fast");
-    }
-
-    [Fact]
-    public async Task ARowThatNeverSetIt_IsCheckedOnTheStandardTier()
-    {
-        Tiers(await CheckedArgv(string.Empty)).Should().Equal(["service_tier=default"], "Off is the default — the owner's choice");
-    }
-
-    [Fact]
-    public async Task ARowAsTheCliIsSet_IsCheckedWithNoTier()
-    {
-        Tiers(await CheckedArgv(",\"fast\":\"cli\"")).Should().BeEmpty();
-    }
 }

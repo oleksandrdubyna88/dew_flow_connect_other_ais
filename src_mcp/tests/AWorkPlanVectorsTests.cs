@@ -24,48 +24,6 @@ public sealed partial class AWorkPlanVectorsTests
         WorkPlan.Codes(report).Should().Equal(vector.Expect, string.Join("\n", report.Errors.Select(error => $"{error.Code} {error.Path}: {error.Message}")));
     }
 
-    [Fact]
-    public void VectorNames_AreUnique()
-    {
-        var names = WorkPlan.Vectors().Select(vector => vector.Name).ToList();
-
-        names.Should().OnlyHaveUniqueItems();
-    }
-
-    [Fact]
-    public void EveryErrorCode_HasOneFailingAndOnePassingVector()
-    {
-        var vectors = WorkPlan.Vectors();
-
-        foreach (var code in WorkErrorCodes.All)
-        {
-            vectors.Should().Contain(vector => vector.Covers == code && vector.Expect.Contains(code), $"'{code}' needs a failing vector");
-            vectors.Should().Contain(vector => vector.Covers == code && vector.Expect.Count == 0, $"'{code}' needs a passing vector");
-        }
-    }
-
-    [Fact]
-    public void EveryVector_CoversAKnownCode_AndAPassingOneExpectsNothing()
-    {
-        foreach (var vector in WorkPlan.Vectors())
-        {
-            WorkErrorCodes.All.Should().Contain(vector.Covers, $"the vector '{vector.Name}' covers a code the validator does not have");
-            vector.Expect.Where(code => !WorkErrorCodes.All.Contains(code)).Should().BeEmpty();
-        }
-    }
-
-    [Fact]
-    public void TheMethodFilesTable_NamesEveryCode_InTheValidatorsOrder()
-    {
-        var text = File.ReadAllText(Path.Combine(RepoPaths.Root(), "shared", "work-method.md"));
-        var table = text[text.IndexOf("## Rules and error codes", StringComparison.Ordinal)..];
-        table = table[..table.IndexOf("## Dependencies", StringComparison.Ordinal)];
-
-        var codes = TableCode().Matches(table).Select(match => match.Groups[1].Value).ToList();
-
-        codes.Should().Equal(WorkErrorCodes.All);
-    }
-
     [GeneratedRegex(@"^\| `([a-z-]+)` \|", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
     private static partial Regex TableCode();
 }

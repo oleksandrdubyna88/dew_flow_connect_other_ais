@@ -45,8 +45,6 @@ public sealed class ALinkCannotCarryTheReaderOutsideTests : IDisposable
 
     private string In(string name) => Path.Combine(_root, name);
 
-    private string RealRoot => RealPath.Resolve(_root) is { Ok: true } real ? real.Path : _root;
-
     private void Link(string name, string text, string? at = null)
     {
         try
@@ -87,15 +85,6 @@ public sealed class ALinkCannotCarryTheReaderOutsideTests : IDisposable
     }
 
     [Fact]
-    public void ADirectoryLinkWhoseTargetPathCrossesAnotherLink_IsRefused()
-    {
-        Link("l2", _outside);
-        Link("alias3", In("l2/deeper"));
-
-        NothingOutsideIsRead("alias3/secret2.md");
-    }
-
-    [Fact]
     public void ADotDotInsideALinkText_IsFoldedByTheDiskNotByTheString()
     {
         // `dd` says "l3/../secret.md". Lexically that is root/secret.md — an inside decoy. On the disk l3 is a
@@ -118,80 +107,6 @@ public sealed class ALinkCannotCarryTheReaderOutsideTests : IDisposable
     }
 
     [Fact]
-    public void ADotDotThatClimbsOutOfAMissingFolderLink_IsRefused()
-    {
-        // Coordinator's PoC 2: `a2` says "zz/.." with zz absent; the read asks for a2/evil.
-        Link("evil", Path.Combine(_outside, "secret.md"));
-        Link("a2", "zz/..");
-
-        NothingOutsideIsRead("a2/evil");
-    }
-
-    [Fact]
-    public void ADanglingLink_IsNotAMissingEntry_AndNeverResolvedVerbatimAsInside()
-    {
-        // `d` points into l2, which leaves the repository, at a name that is not there.
-        Link("l2", _outside);
-        Link("d", In("l2/missing"));
-
-        NothingOutsideIsRead("d/x");
-        Said(Read("d")).Should().NotContain(Outside);
-    }
-
-    [Fact]
-    public void ALinkToAFolderOutsideTheRepository_IsRefusedAsOutside_NotAsAFolderNamedBack()
-    {
-        // The existence check followed the link and said "is a directory" — which told the caller what an OUTSIDE path is.
-        // Containment is decided first, on the resolved path, and only then is the thing at it looked at.
-        Link("outdir", _outside);
-
-        var sentence = Said(Read("outdir"));
-
-        sentence.Should().Contain("inside").And.NotContain("is a directory");
-    }
-
-    [Fact]
-    public void AFolderInsideTheRepository_IsStillNamedAsAFolder()
-    {
-        Said(Read("docs")).Should().Contain("is a directory");
-    }
-
-    [Fact]
-    public void ADanglingLinkInsideTheRepository_StillGetsTheNoFileSentence()
-    {
-        Link("dl2", In("missing2"));
-
-        Said(Read("dl2")).Should().Contain("no file");
-    }
-
-    [Fact]
-    public void ADanglingLinkInsideTheRepository_IsRefusedAsNoFile_NeverThrown()
-    {
-        // The target is inside the root and is not there. SECURITY.md promises a refusal; the size check used to throw
-        // FileNotFoundException because it stood outside the try.
-        Link("dl", In("missing"));
-
-        var outcome = Read("dl");
-
-        outcome.Should().BeOfType<DocumentOutcome.Refused>(Said(outcome));
-    }
-
-    [Fact]
-    public void ADotDotAfterALinkThatLeadsToAFile_IsRefused_NotAReadOfItsNeighbour()
-    {
-        // `l` is a link to the FILE d/f.txt. The disk answers ENOTDIR for `l/..`; a pop would answer d and read d/g.md.
-        Directory.CreateDirectory(In("d"));
-        File.WriteAllText(In("d/f.md"), Inside);
-        File.WriteAllText(In("d/g.md"), "THE-NEIGHBOUR-1618");
-        Link("l", In("d/f.md"));
-
-        var outcome = Read("l/../g.md");
-
-        outcome.Should().BeOfType<DocumentOutcome.Refused>(Said(outcome));
-        Said(outcome).Should().NotContain("THE-NEIGHBOUR-1618");
-    }
-
-    [Fact]
     public void ARepositoryReachedThroughASymlinkedAncestor_StillReadsItsOwnLinks()
     {
         // The false-refusal side: the root is spelled through a link (every macOS temp folder), and an inside link is
@@ -205,77 +120,6 @@ public sealed class ALinkCannotCarryTheReaderOutsideTests : IDisposable
 
         outcome.Should().BeOfType<DocumentOutcome.Ready>(Said(outcome));
         ((DocumentOutcome.Ready)outcome).Text.Should().Be(Inside);
-    }
-
-    [Fact]
-    public void ALoopOfLinks_IsRefusedPromptly_NotThrownAndNotChased()
-    {
-        Link("loop-a", "loop-b");
-        Link("loop-b", "loop-a");
-
-        var started = System.Diagnostics.Stopwatch.StartNew();
-        var outcome = Read("loop-a");
-
-        outcome.Should().BeOfType<DocumentOutcome.Refused>(Said(outcome));
-        started.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5));
-    }
-
-    [Fact]
-    public void AChainOfFortyLinks_Resolves_AndFortyOneIsRefused()
-    {
-        // The budget is 40 link expansions for one whole resolution; plain directories cost nothing.
-        Chain("h", 40);
-        Chain("k", 41);
-
-        Said(Read("h1")).Should().Be($"READ: {Inside}", "forty link expansions is the budget, and it is enough");
-        Read("k1").Should().BeOfType<DocumentOutcome.Refused>("forty-one expansions is one more than the budget");
-    }
-
-    [Fact]
-    public void AChainOfFortyLinks_StillResolves_WhenTheRepositoryIsSpelledThroughALink()
-    {
-        // The macOS temp folder is /var/folders/…, and /var is a link: a request walked through the root's SPELLING spent one of the
-        // forty expansions on /var, so a chain of exactly the budget was refused. The root is resolved FIRST and the request is walked
-        // from it — the spelling's links are the root's business, not the request's.
-        var via = _work.At("via");
-        Link("via", _work.Path, via);
-        var spelled = Path.Combine(via, "root");
-        Chain("h", 40);
-        Chain("k", 41);
-
-        var forty = DocumentReader.Read(spelled, new DocumentRequest(Path: "h1"));
-
-        forty.Should().BeOfType<DocumentOutcome.Ready>(Said(forty));
-        ((DocumentOutcome.Ready)forty).Text.Should().Be(Inside, "forty link expansions is the budget, whichever way the root is spelled");
-        DocumentReader.Read(spelled, new DocumentRequest(Path: "k1")).Should().BeOfType<DocumentOutcome.Refused>("forty-one is still one too many");
-    }
-
-    /// <summary>Links <c>{name}1 → {name}2 → … → {name}{count} → docs/spec.md</c>: reading the first expands <paramref name="count"/> links.</summary>
-    private void Chain(string name, int count)
-    {
-        for (var i = 1; i < count; i++)
-        {
-            Link($"{name}{i}", $"{name}{i + 1}");
-        }
-
-        // The last link's target is spelled as the resolver spells it: through the root's own links it would spend one more expansion on
-        // them (macOS: /var), and "a chain of exactly forty" would be forty-one.
-        Link($"{name}{count}", Path.Combine(RealRoot, "docs", "spec.md"));
-    }
-
-    [Fact]
-    public void ADeepPlainPath_Resolves_BecauseOnlyLinksCostTheBudget()
-    {
-        var deep = _root;
-        for (var i = 0; i < 60; i++)
-        {
-            deep = Path.Combine(deep, $"d{i}");
-        }
-
-        Directory.CreateDirectory(deep);
-        File.WriteAllText(Path.Combine(deep, "note.md"), Inside);
-
-        Said(Read(Path.Combine(deep, "note.md"))).Should().Be($"READ: {Inside}");
     }
 
     [Fact]

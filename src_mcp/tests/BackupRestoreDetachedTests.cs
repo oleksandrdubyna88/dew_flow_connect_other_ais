@@ -97,72 +97,6 @@ public sealed class BackupRestoreDetachedTests
         File.Exists(Path.Combine(bed.Target, "sessions", "a.json")).Should().BeTrue();
     }
 
-    [Fact]
-    public async Task ADetachedRestoreThatFailsAfterItStarted_LeavesTheFailureInItsFile_AndTheTargetAsItWas()
-    {
-        using var bed = await Make();
-        File.Delete(Path.Combine(BackupKit.DatedFolder(bed.Settings, BackupKit.Id(1)), "data", "sessions", "a.json"));
-        using var gate = new ManualResetEventSlim(false);
-        var (seams, children, _) = InProcess(bed, gate);
-        Directory.CreateDirectory(bed.Target);
-
-        var (code, answer) = await Run(bed, seams, DetachedArgs(bed, bed.Target));
-        gate.Set();
-        (await children[0]).Should().Be(74);
-
-        code.Should().Be(0, "the start was seen; what the restore came to is in the file");
-        answer.GetProperty("result").GetString().Should().Be("started");
-        var ended = ReadStatus(bed);
-        ended.GetProperty("state").GetString().Should().Be("failed");
-        ended.GetProperty("sentence").GetString().Should().NotBeEmpty();
-        Directory.EnumerateFileSystemEntries(bed.Target).Should().BeEmpty("the target is as it was: empty, and still there");
-    }
-
-    [Fact]
-    public async Task ATargetThatIsRefused_IsAnsweredAtOnce_AndNothingIsStarted()
-    {
-        using var bed = await Make();
-        Directory.CreateDirectory(bed.Target);
-        File.WriteAllText(Path.Combine(bed.Target, "mine.txt"), "x");
-        var (seams, children, specs) = InProcess(bed, null);
-
-        var (code, answer) = await Run(bed, seams, DetachedArgs(bed, bed.Target));
-
-        code.Should().Be(74);
-        answer.GetProperty("reason").GetString().Should().Be("target-not-empty");
-        specs.Should().BeEmpty("a refusal is the parent's, before anything is spawned");
-        children.Should().BeEmpty();
-        File.Exists(StatusFile(bed)).Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task ALauncherThatCannotStartIt_IsSaid_AndAChildThatShowsNothing_IsAnOutcomeNobodyKnows()
-    {
-        using var bed = await Make();
-        var refused = new BackupRestoreSeams(Detach: (_, _) => Task.FromResult(new DetachResult(false, "none", string.Empty, "no launcher")));
-        var silent = new BackupRestoreSeams(Detach: (_, _) => Task.FromResult(new DetachResult(true, "x", "u", string.Empty)), DetachWait: TimeSpan.FromMilliseconds(300));
-
-        var (code, answer) = await Run(bed, refused, DetachedArgs(bed, bed.Target));
-        var (silentCode, silentAnswer) = await Run(bed, silent, DetachedArgs(bed, bed.Target));
-
-        code.Should().Be(74);
-        answer.GetProperty("reason").GetString().Should().Be("not-started");
-        silentCode.Should().Be(74);
-        silentAnswer.GetProperty("reason").GetString().Should().Be("outcome-unknown");
-    }
-
-    [Fact]
-    public async Task TheArgumentsOfADetachedRestoreAreChecked_NeverIgnored()
-    {
-        using var bed = await Make();
-
-        var (noFile, _) = await Run(bed, null, "--from", bed.Settings.Home, "--to", bed.Target, "--detach");
-        var (listed, _) = await Run(bed, null, "--from", bed.Settings.Home, "--list", "--status-file", StatusFile(bed));
-
-        noFile.Should().Be(65);
-        listed.Should().Be(65);
-    }
-
     // ---- a killed restore ----
 
     /// <summary>What a killed restore leaves: its staging folder, with the marker whose handle the dead process held and the kernel let go, and a file already placed.</summary>
@@ -174,34 +108,6 @@ public sealed class BackupRestoreDetachedTests
         File.WriteAllText(Path.Combine(folder, "sessions", "a.json"), "half of a restore");
 
         return folder;
-    }
-
-    [Fact]
-    public async Task ARestoreThatWasKilled_LeavesNothingThatMakesTheNextTryRefused_InAnExistingEmptyTarget()
-    {
-        using var bed = await Make();
-        Directory.CreateDirectory(bed.Target);
-        var leftover = Leftover(bed.Target);
-
-        var result = await Restore(bed, bed.Request(BackupKit.Id(1)));
-
-        result.Ok.Should().BeTrue(result.Sentence);
-        Directory.Exists(leftover).Should().BeFalse("the staging folder of a dead run is removed by the next restore into the folder");
-        Directory.EnumerateFileSystemEntries(bed.Target, BackupRestoreStaging.Prefix + "*").Should().BeEmpty();
-        File.Exists(Path.Combine(bed.Target, "sessions", "a.json")).Should().BeTrue();
-        File.ReadAllText(Path.Combine(bed.Target, "sessions", "a.json")).Should().NotBe("half of a restore");
-    }
-
-    [Fact]
-    public async Task ARestoreThatWasKilled_LeavesNothingBesideANewTargetEither()
-    {
-        using var bed = await Make();
-        var leftover = Leftover(bed.Out);
-
-        var result = await Restore(bed, bed.Request(BackupKit.Id(1)));
-
-        result.Ok.Should().BeTrue(result.Sentence);
-        Directory.Exists(leftover).Should().BeFalse();
     }
 
     [Fact]

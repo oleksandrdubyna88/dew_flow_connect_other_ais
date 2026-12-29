@@ -38,12 +38,6 @@ public sealed class ABackupRestoreStartScenarioTests
         }
     }
 
-    private static void AddRoundToDatabaseOf(string data, string id, string branch, int number)
-    {
-        using var db = RoundsDb.Open(data, Serilog.Core.Logger.None)!;
-        db.RecordRound(State(id, branch), Round(number), [], new RoundContext("plan", "abc123"));
-    }
-
     private static string[] LoggedRounds(string folder)
     {
         var (code, stdout, stderr) = OneShotProcess.Run(folder, "--log");

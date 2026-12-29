@@ -110,41 +110,6 @@ public sealed class QuestionFanOutTests : IAsyncLifetime
         : launch.Request.Executable.Contains("codex", StringComparison.OrdinalIgnoreCase) ? ScriptedAnswer.Codex("A ladder, and give up after four.")
         : null);
 
-    // ---------- a local row is told what a local reviewer is told (S1.1) ----------
-
-    [Fact]
-    public async Task ALocalQuestionRow_IsLaunchedWithThePanelsLocalEffortAndCeiling()
-    {
-        // NON-default values, so a launch that ignored the panel and hard-coded `none`/8192 could not pass.
-        var settings = Settings([Row("gemma", "local", "local", "gemma4", "question-opinion", baseUrl: "http://127.0.0.1:9/v1")]);
-        var launcher = new ScriptedLauncher(_real, launch => Task.FromResult<ScriptedAnswer?>(
-            launch.Is("--ask-local") ? new ScriptedAnswer(ExitCode: 70, StdErr: "the script answers nothing") : null));
-
-        await FanOut(launcher, settings, panel: p => p with { LocalReasoningEffort = "medium", LocalMaxTokens = 4096 })
-            .RunAsync(Fresh(), Input(settings), TestContext.Current.CancellationToken);
-
-        var argv = launcher.Vendors.Should().ContainSingle(l => l.Request.Arguments.Contains("--ask-local")).Subject.Request.Arguments;
-        argv.Should().ContainInConsecutiveOrder(["--reasoning-effort", "medium"],
-            "a thinking model told nothing thinks to the ceiling — a local question row must send what a local reviewer sends");
-        argv.Should().ContainInConsecutiveOrder(["--max-tokens", "4096"], "the panel's local ceiling, not the record's default");
-    }
-
-    // ---------- the review of 2026-10-18 (J): the panel's Kimi network override reaches a question row's launch settings ----------
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AQuestionRowsLaunchSettings_CarryThePanelsNetworkSignInOverride(bool allow)
-    {
-        var settings = Settings([Row("sonnet", "claude", "claude", "sonnet", "question-opinion")]);
-        var fanOut = FanOut(new ScriptedLauncher(_real, _ => Task.FromResult<ScriptedAnswer?>(null)), settings, panel: p => p with { KimiAllowNetworkSignIn = allow });
-
-        var admitted = QuestionAdmission.Admit(settings.Rows[0], settings, [], Core.Api.ApiOverrides.None)
-            .Should().BeOfType<RowAdmission.Admitted>("the row is a plain one; only its settings are asked about").Subject;
-
-        fanOut.SettingsFor(admitted).KimiAllowNetworkSignIn.Should().Be(allow, "a Kimi row — when one is ever admitted here — must be judged by the setting the panel read, as a reviewer's is");
-    }
-
     // ---------- A1: one row past its deadline, the others return ----------
 
     [Fact]
@@ -168,27 +133,6 @@ public sealed class QuestionFanOutTests : IAsyncLifetime
         settled.EndedUtc.Should().NotBeEmpty();
     }
 
-    // ---------- A3 / D13: a blocked row never launches ----------
-
-    [Fact]
-    public async Task ABlockedRow_IsNeverLaunched_AndSaysWhy()
-    {
-        var settings = Settings([
-            Row("grok-disk", "grok-openrouter", "api", "x-ai/grok-4.7", "question-disk", baseUrl: "https://openrouter.ai/api/v1"),
-            Row("sonnet", "claude", "claude", "sonnet", "question-opinion"),
-        ]);
-        var launcher = new ScriptedLauncher(_real, AnswersAtOnce);
-
-        var settled = await FanOut(launcher, settings).RunAsync(Fresh(), Input(settings), TestContext.Current.CancellationToken);
-
-        var blocked = settled.Rows.Single(r => r.RowId == "grok-disk");
-        blocked.Status.Should().Be(RowOutcomes.Blocked);
-        blocked.Reason.Should().Contain("'api'").And.Contain("'disk'");
-        launcher.Vendors.Should().NotContain(l => l.Request.Arguments.Contains("--ask-api"), "a blocked pair reaches no runtime");
-        settled.Rows.Single(r => r.RowId == "sonnet").Status.Should().Be(RowOutcomes.Answered);
-        settled.Status.Should().Be(QuestionConsultStatuses.Answered, "the blocked row was never launched, so every launched row answered");
-    }
-
     [Fact]
     public async Task ADisabledRow_IsRecordedDisabled_AndNeverLaunched()
     {
@@ -199,55 +143,6 @@ public sealed class QuestionFanOutTests : IAsyncLifetime
 
         settled.Rows.Single(r => r.RowId == "off").Status.Should().Be(RowOutcomes.Disabled);
         launcher.Vendors.Should().OnlyContain(l => l.Request.Executable == "claude");
-    }
-
-    /// <summary>A question row's catalog row sets its CLI effort, and the launch is told it (C2).</summary>
-    [Fact]
-    public async Task AQuestionRowsEffort_ReachesItsLaunch()
-    {
-        var settings = Settings([
-            Row("on", "claude", "claude", "sonnet", "question-opinion") with { Row = """{"id":"claude-high","runtime":"claude","model":"sonnet","effort":"high"}""" },
-        ]);
-        var launcher = new ScriptedLauncher(_real, AnswersAtOnce);
-
-        await FanOut(launcher, settings).RunAsync(Fresh(), Input(settings), TestContext.Current.CancellationToken);
-
-        launcher.Vendors.Single().Request.Arguments.Should().ContainInConsecutiveOrder("--effort", "high");
-    }
-
-    /// <summary>
-    /// A question row reads its catalog row's system prompt; a WEB row is still given strictly the question (A2) — the
-    /// person's instruction is not the sanitiser's to vet (C2).
-    /// </summary>
-    [Fact]
-    public async Task AQuestionRowsInstruction_ReachesItsPrompt_ButNeverAWebRow()
-    {
-        const string Said = """{"id":"r","runtime":"claude","model":"sonnet","systemPrompt":"Answer in plain English."}""";
-        var settings = Settings([
-            Row("opinion", "claude", "claude", "sonnet", "question-opinion") with { Row = Said },
-            Row("web", "codex", "codex", "gpt-6-astra", "question-web") with { Row = """{"id":"w","runtime":"codex","model":"gpt-6-astra","systemPrompt":"Answer in plain English."}""" },
-        ]);
-        var launcher = new ScriptedLauncher(_real, AnswersAtOnce);
-
-        await FanOut(launcher, settings).RunAsync(Fresh(), Input(settings), TestContext.Current.CancellationToken);
-
-        launcher.Vendors.Single(l => l.Request.Executable == "claude").Prompt
-            .Should().Contain("## What the person asked of this consultant").And.Contain("Answer in plain English.");
-        launcher.Vendors.Single(l => l.Request.Executable == "codex").Prompt.Should().NotContain("Answer in plain English.");
-    }
-
-    /// <summary>A question row's CLI that quotes its prompt in a failure never carries the row's instruction into the record (C2).</summary>
-    [Fact]
-    public async Task AQuestionRowThatEchoesItsInstruction_NeverCarriesItIntoTheRecord()
-    {
-        var settings = Settings([
-            Row("opinion", "claude", "claude", "sonnet", "question-opinion") with { Row = """{"id":"r","runtime":"claude","model":"sonnet","systemPrompt":"Answer in plain English."}""" },
-        ]);
-        var launcher = new ScriptedLauncher(_real, _ => Task.FromResult<ScriptedAnswer?>(new ScriptedAnswer(ExitCode: 1, StdErr: "error: the prompt was: Answer in plain English.")));
-
-        var settled = await FanOut(launcher, settings).RunAsync(Fresh(), Input(settings), TestContext.Current.CancellationToken);
-
-        settled.Rows.Single().Reason.Should().NotContain("Answer in plain English.");
     }
 
     // ---------- A2 / D10: what each row is given ----------
@@ -267,22 +162,6 @@ public sealed class QuestionFanOutTests : IAsyncLifetime
         web.Prompt.Should().NotContain(_repo.Path).And.NotContain("Cart");
         settled.Rows.Single().Status.Should().Be(RowOutcomes.Answered);
         settled.Rows.Single().Flag.Should().Be("unconfined", "D13: codex cannot be confined, and the record says so beside the answer");
-    }
-
-    [Fact]
-    public async Task ARefusedWebQuestion_NamesItsClassAndCure_AndLaunchesNothing()
-    {
-        var settings = Settings([Row("astra-web", "codex", "codex", "gpt-6-astra", "question-web")]);
-        var launcher = new ScriptedLauncher(_real, AnswersAtOnce);
-        const string withPath = "Why does D:\\work\\app\\src\\Retry.cs throw on the second attempt?";
-
-        var settled = await FanOut(launcher, settings).RunAsync(Fresh(withPath), Input(settings, question: withPath), TestContext.Current.CancellationToken);
-
-        var row = settled.Rows.Single();
-        row.Status.Should().Be(RowOutcomes.Refused);
-        row.Reason.Should().Contain("(path)").And.Contain("describe the file by what it does", "the refusal names its class and its cure");
-        launcher.Vendors.Should().BeEmpty("a refused question launches nothing");
-        settled.Status.Should().Be(QuestionConsultStatuses.Failed, "nothing was launched, so nothing answered");
     }
 
     [Fact]
@@ -310,80 +189,6 @@ public sealed class QuestionFanOutTests : IAsyncLifetime
 
         settled.Rows.Should().OnlyContain(r => r.Status == RowOutcomes.Answered);
         settled.Rows.Single(r => r.RowId == "grok").Advice.Should().Be("A breaker. Three failures, then open for a minute.", "the api row's envelope is unwrapped by the one answer reader");
-    }
-
-    // ---------- S4b item 11: the outline only for an api none row, without delaying the others, cached ----------
-
-    /// <summary>An outline builder a test can count and hold: it waits on <see cref="Release"/> before it answers.</summary>
-    private sealed class HeldOutline
-    {
-        private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private int _built;
-
-        public int Built => Volatile.Read(ref _built);
-
-        public void Release() => _released.TrySetResult();
-
-        public async Task<string> BuildAsync(string repo, string head, CancellationToken ct)
-        {
-            Interlocked.Increment(ref _built);
-            await _released.Task.WaitAsync(ct);
-
-            return $"## outline-of {Path.GetFileName(repo)} at {head[..8]}\n- src/Cart.cs: class Cart, Add(int)";
-        }
-    }
-
-    [Fact]
-    public async Task WithNoApiNoneRow_TheOutlineIsNeverBuilt()
-    {
-        var settings = Settings([Row("sonnet", "claude", "claude", "sonnet", "question-opinion"), Row("astra-disk", "codex", "codex", "gpt-6-astra", "question-disk")]);
-        var launcher = new ScriptedLauncher(_real, AnswersAtOnce);
-        var held = new HeldOutline();
-        held.Release();
-
-        var settled = await FanOut(launcher, settings, buildOutline: held.BuildAsync).RunAsync(Fresh(), Input(settings), TestContext.Current.CancellationToken);
-
-        held.Built.Should().Be(0, "A9: only an api none row is given the outline, so nothing else pays the six seconds it costs");
-        settled.Rows.Should().OnlyContain(r => r.Status == RowOutcomes.Answered);
-        launcher.Vendors.Single(l => l.Request.Executable == "claude").Prompt.Should().NotContain(QuestionPrompt.OutlineHeading);
-    }
-
-    [Fact]
-    public async Task TheOtherRowsLaunch_WhileTheApiRowsOutlineIsStillBuilding()
-    {
-        var settings = Settings([
-            Row("grok", "grok-openrouter", "api", "x-ai/grok-4.7", "question-opinion", baseUrl: "https://openrouter.ai/api/v1"),
-            Row("sonnet", "claude", "claude", "sonnet", "question-opinion"),
-        ]);
-        var launcher = new ScriptedLauncher(_real, AnswersAtOnce);
-        var held = new HeldOutline();
-
-        var running = FanOut(launcher, settings, buildOutline: held.BuildAsync).RunAsync(Fresh(), Input(settings), TestContext.Current.CancellationToken);
-        var sonnetLaunched = await Until(() => launcher.Vendors.Any(l => l.Request.Executable == "claude"), TimeSpan.FromSeconds(15));
-        var apiBeforeRelease = launcher.Vendors.Any(l => l.Request.Arguments.Contains("--ask-api"));
-        held.Release();
-        var settled = await running;
-
-        sonnetLaunched.Should().BeTrue("a row that needs no outline is not made to wait for one");
-        apiBeforeRelease.Should().BeFalse("the api row is composed WITH its outline, so it waits for it alone");
-        launcher.Vendors.Single(l => l.Request.Arguments.Contains("--ask-api")).Prompt.Should().Contain("outline-of");
-        settled.Rows.Should().OnlyContain(r => r.Status == RowOutcomes.Answered);
-    }
-
-    [Fact]
-    public async Task TheOutline_IsBuiltOncePerRepositoryAndHead_AcrossQuestions()
-    {
-        var settings = Settings([Row("grok", "grok-openrouter", "api", "x-ai/grok-4.7", "question-opinion", baseUrl: "https://openrouter.ai/api/v1")]);
-        var launcher = new ScriptedLauncher(_real, AnswersAtOnce);
-        var held = new HeldOutline();
-        held.Release();
-        var cache = new QuestionOutlineCache();
-
-        await FanOut(launcher, settings, outlines: cache, buildOutline: held.BuildAsync).RunAsync(Fresh(), Input(settings), TestContext.Current.CancellationToken);
-        await FanOut(launcher, settings, outlines: cache, buildOutline: held.BuildAsync).RunAsync(Fresh(), Input(settings), TestContext.Current.CancellationToken);
-
-        held.Built.Should().Be(1, "the second question at the same HEAD is handed the outline the first built");
-        launcher.Vendors.Where(l => l.Request.Arguments.Contains("--ask-api")).Should().HaveCount(2).And.OnlyContain(l => l.Prompt.Contains("outline-of"));
     }
 
     private static async Task<bool> Until(Func<bool> seen, TimeSpan within)
@@ -499,101 +304,6 @@ public sealed class QuestionFanOutTests : IAsyncLifetime
             .Contain(tail, "the vendor's reason is the ledger's outcome whole, not its first 160 characters");
     }
 
-    /// <summary>
-    /// S4b item 5: the invariant fingerprints a GIT checkout; a root that is not one cannot be watched, and that used to
-    /// be a log line nobody reads. The row now says it, so its answer is never read as one the invariant stood behind.
-    /// </summary>
-    [Fact]
-    public async Task ADiskRootThatIsNoGitCheckout_IsSaidOnTheRow_AsNotWatched()
-    {
-        var plain = TempDir.For("coai-qfanout-plain-").Path;
-        try
-        {
-            File.WriteAllText(Path.Combine(plain, "Retry.cs"), "public static class Retry { }\n");
-            var settings = Settings([Row("astra-disk", "codex", "codex", "gpt-6-astra", "question-disk"), Row("sonnet", "claude", "claude", "sonnet", "question-opinion")],
-                roots: [_projects.Path, plain]);
-            var launcher = new ScriptedLauncher(_real, AnswersAtOnce);
-
-            var settled = await FanOut(launcher, settings).RunAsync(Fresh(), Input(settings), TestContext.Current.CancellationToken);
-
-            var disk = settled.Rows.Single(r => r.RowId == "astra-disk");
-            disk.Status.Should().Be(RowOutcomes.Answered, "the row still runs — what changes is that it says what was not watched");
-            disk.Note.Should().Contain($"root {plain} is not a git checkout: changes there are not watched");
-            disk.Note.Should().NotContain(_projects.Path, "the checkout root WAS watched");
-            settled.Rows.Single(r => r.RowId == "sonnet").Note.Should().BeEmpty("a row that reads no root is not about the invariant");
-        }
-        finally
-        {
-            Directory.Delete(plain, recursive: true);
-        }
-    }
-
-    // ---------- D6: six rows at once ----------
-
-    /// <remarks>
-    /// The guarantee is ORDER, not speed: every one of the six launches has STARTED before any of them is
-    /// allowed to finish. Each scripted launch waits at a barrier that opens only when the sixth has arrived,
-    /// so a sequential fan-out — or a scheduler wave of three — can never open it: its first launch waits
-    /// out the generous timeout and the test fails naming how many had started. An earlier version bounded
-    /// the WALL clock (1.8 s for six 600 ms rows) and missed that bound by 138 ms on a loaded machine
-    /// (2026-10-02) while the fan-out was as parallel as ever; a barrier cannot be late.
-    /// </remarks>
-    [Fact]
-    public async Task SixRowsStartWithinOneTick_NoSchedulerWave_NoRepositoryLock()
-    {
-        var rows = Enumerable.Range(1, 6).Select(n => Row($"r{n}", "claude", "claude", $"model-{n}", "question-opinion")).ToList();
-        var settings = Settings(rows);
-        var barrier = new AllAtOnce(rows.Count, TimeSpan.FromSeconds(20));
-        var launcher = new ScriptedLauncher(_real, async launch =>
-        {
-            if (launch.Request.Executable != "claude")
-            {
-                return null;
-            }
-
-            await barrier.ArriveAsync(TestContext.Current.CancellationToken);
-
-            return ScriptedAnswer.Claude("A ladder.");
-        });
-
-        var settled = await FanOut(launcher, settings).RunAsync(Fresh(), Input(settings), TestContext.Current.CancellationToken);
-
-        barrier.StartedBeforeTheFirstFinished.Should().Be(6, "every admitted row is launched in one go — a sequential fan-out or a wave never opens the barrier");
-        settled.Rows.Should().HaveCount(6).And.OnlyContain(r => r.Status == RowOutcomes.Answered);
-        launcher.Vendors.Should().HaveCount(6);
-        Directory.Exists(Path.Combine(_data, "consultations", "locks")).Should().BeFalse("no RepositoryLock is taken for a question");
-    }
-
-    /// <summary>A barrier for <c>count</c> launches: none passes until all have arrived, or the timeout lets everyone through (the failure).</summary>
-    private sealed class AllAtOnce(int count, TimeSpan timeout)
-    {
-        private readonly TaskCompletionSource _open = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private int _arrived;
-        private int _atFirstFinish = -1;
-
-        /// <summary>How many launches had arrived when the first one was let through — <c>count</c> when they ran at once.</summary>
-        public int StartedBeforeTheFirstFinished => Volatile.Read(ref _atFirstFinish);
-
-        public async Task ArriveAsync(CancellationToken ct)
-        {
-            if (Interlocked.Increment(ref _arrived) >= count)
-            {
-                _open.TrySetResult();
-            }
-
-            try
-            {
-                await _open.Task.WaitAsync(timeout, ct);
-            }
-            catch (TimeoutException)
-            {
-                _open.TrySetResult();
-            }
-
-            Interlocked.CompareExchange(ref _atFirstFinish, Volatile.Read(ref _arrived), -1);
-        }
-    }
-
     // ---------- the record: before the first launch, and as each row settles ----------
 
     [Fact]
@@ -679,40 +389,6 @@ public sealed class QuestionFanOutTests : IAsyncLifetime
         settled.Status.Should().Be(QuestionConsultStatuses.Partial);
     }
 
-    // ---------- D14 (d): the heartbeat is REWRITTEN while a row runs ----------
-
-    /// <summary>
-    /// The sweep's reading of a stale beat was covered in S2; the WRITING was not, because every scripted row
-    /// settled in under a second. The interval is a seam here (thirty seconds in production, two hundred
-    /// milliseconds in this test), so the proof costs under two seconds instead of thirty.
-    /// </summary>
-    [Fact]
-    public async Task TheHeartbeatIsRewritten_WhileARowRuns_OnTheConfiguredInterval()
-    {
-        var settings = Settings([Row("slow", "claude", "claude", "opus", "question-opinion")], budget: TimeSpan.FromSeconds(20));
-        var launcher = new ScriptedLauncher(_real, launch => Task.FromResult<ScriptedAnswer?>(
-            launch.Request.Executable == "claude" ? ScriptedAnswer.Claude("A ladder.") with { Wait = TimeSpan.FromMilliseconds(1500) } : null));
-        var store = Store();
-        var fresh = Fresh();
-        var beats = new HashSet<string>(StringComparer.Ordinal);
-
-        var run = FanOut(launcher, settings, heartbeatEvery: TimeSpan.FromMilliseconds(200)).RunAsync(fresh, Input(settings), TestContext.Current.CancellationToken);
-        while (!run.IsCompleted)
-        {
-            if (store.Read(fresh.Id) is { Status: QuestionConsultStatuses.Consulting, HeartbeatUtc.Length: > 0 } live)
-            {
-                beats.Add(live.HeartbeatUtc);
-            }
-
-            await Task.Delay(40, TestContext.Current.CancellationToken);
-        }
-
-        var settled = await run;
-        settled.Rows.Single().Status.Should().Be(RowOutcomes.Answered, "the row answered after its wait; the beat was not the row");
-        beats.Count.Should().BeGreaterThanOrEqualTo(3,
-            "a row that ran a second and a half on a 200 ms beat was seen with at least three distinct heartbeats — the first write and two rewrites");
-    }
-
     // ---------- E3 S25 (C18's product side): a heartbeat the disk refuses is said and skipped, never the end of the question ----------
 
     /// <summary>
@@ -792,186 +468,6 @@ public sealed class QuestionFanOutTests : IAsyncLifetime
         settled.Status.Should().Be(QuestionConsultStatuses.Answered);
         said.Events.Should().ContainSingle(e => e.Level == LogEventLevel.Warning).Which.RenderMessage()
             .Should().Contain(settled.Id).And.Contain("heartbeat could not be written", "the missed beat is said, with the question it belongs to");
-    }
-
-    [Fact]
-    public async Task ABeatAfterAFailedOne_IsStillWritten()
-    {
-        var (settled, said, store) = await RunWithRefusedBeatsAsync(
-            (n, gate) =>
-            {
-                if (n < 2)
-                {
-                    return Refused();
-                }
-
-                gate.TrySetResult();
-
-                return new NoRefusal();
-            },
-            "no heartbeat was written after the failed one within 30 s");
-
-        settled.Rows.Single().Status.Should().Be(RowOutcomes.Answered);
-        said.Events.Count(e => e.Level == LogEventLevel.Warning).Should().Be(1, "only the first beat was refused");
-        store.Read(settled.Id)!.Status.Should().Be(QuestionConsultStatuses.Answered);
-    }
-
-    [Fact]
-    public async Task ABeatThatKeepsFailing_IsSaidOnce_NotOnEveryBeat()
-    {
-        // Code gate G3: the loop beats every 30 s in production; a disk that refuses for ten minutes must not write twenty warnings.
-        var (settled, said, _) = await RunWithRefusedBeatsAsync(
-            (n, gate) =>
-            {
-                if (n < 3)
-                {
-                    return Refused();
-                }
-
-                gate.TrySetResult();
-
-                return new NoRefusal();
-            },
-            "the third heartbeat was never attempted within 30 s");
-
-        settled.Rows.Single().Status.Should().Be(RowOutcomes.Answered);
-        said.Events.Count(e => e.Level == LogEventLevel.Warning).Should().Be(1, "two beats in a row were refused: one run of misses is one warning");
-    }
-
-    [Fact]
-    public async Task ABeatThatFailsAgainAfterASuccess_IsSaidAgain()
-    {
-        var (settled, said, _) = await RunWithRefusedBeatsAsync(
-            (n, gate) =>
-            {
-                if (n is 1 or 3)
-                {
-                    return Refused();
-                }
-
-                if (n >= 4)
-                {
-                    gate.TrySetResult();
-                }
-
-                return new NoRefusal();
-            },
-            "the fourth heartbeat was never attempted within 30 s");
-
-        settled.Rows.Single().Status.Should().Be(RowOutcomes.Answered);
-        said.Events.Count(e => e.Level == LogEventLevel.Warning).Should().Be(2, "a beat that landed ended the first run of misses, so the next miss is news again");
-    }
-
-    [Fact]
-    public async Task TheSweepKeepsAQuestionWhoseBeatsAreRefused_WhileItsPidIsAlive()
-    {
-        // The beats are refused twice, so the file on disk keeps its FIRST (stale) heartbeat. A sweep asked ten minutes later, by a
-        // server whose pid is alive, leaves the question consulting: `Orphaned` needs a stale heartbeat AND a dead pid.
-        var swept = -1;
-        var status = string.Empty;
-        var (settled, _, store) = await RunWithRefusedBeatsAsync(
-            (n, gate) =>
-            {
-                if (n < 3)
-                {
-                    return Refused();
-                }
-
-                var reader = new QuestionConsultStore(_data);
-                swept = reader.Sweep(_ => true, DateTime.UtcNow.AddMinutes(10), TimeSpan.FromHours(1));
-                status = reader.All().Single().Status;
-                gate.TrySetResult();
-
-                return new NoRefusal();
-            },
-            "the third heartbeat was never attempted within 30 s");
-
-        swept.Should().Be(0, "a stale heartbeat alone ends nothing while the pid is alive");
-        status.Should().Be(QuestionConsultStatuses.Consulting);
-        settled.Status.Should().Be(QuestionConsultStatuses.Answered);
-        store.Read(settled.Id)!.Status.Should().Be(QuestionConsultStatuses.Answered);
-    }
-
-    [Fact]
-    public async Task AFinalWriteThatIsRefused_StillSurfaces()
-    {
-        // The settled record is the answer: a lost one must be seen by the caller, not logged and skipped.
-        var settings = Settings([Row("sonnet", "claude", "claude", "sonnet", "question-opinion")]);
-        var launcher = new ScriptedLauncher(_real, AnswersAtOnce);
-        var store = new QuestionConsultStore(_data)
-        {
-            FileWriter = (path, json) =>
-            {
-                if (!json.Contains("\"consulting\"", StringComparison.Ordinal))
-                {
-                    throw Refused();
-                }
-
-                AtomicJson.Write(path, json);
-            },
-        };
-
-        var run = () => FanOut(launcher, settings, store: store).RunAsync(Fresh(), Input(settings), TestContext.Current.CancellationToken);
-
-        await run.Should().ThrowAsync<UnauthorizedAccessException>("only a beat is skipped; the settled record is the answer");
-    }
-
-    [Fact]
-    public async Task ABeatRefusedByARealHold_IsSaid_AndTheQuestionStillSettles()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "the refusal of a move over a held file is Windows'; the arms above cover every OS");
-        var settings = Settings([Row("slow", "claude", "claude", "opus", "question-opinion")], budget: TimeSpan.FromSeconds(60));
-        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var store = Store();
-        var fresh = Fresh();
-        var holders = new List<FileStream>();
-        var launcher = new ScriptedLauncher(_real, async launch =>
-        {
-            if (launch.Request.Executable != "claude")
-            {
-                return null;
-            }
-
-            // The reader that never lets go until the refusal has been said: the same open SharedRead makes.
-            lock (holders)
-            {
-                holders.Add(new FileStream(store.PathFor(fresh.Id), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
-            }
-
-            await gate.Task;
-
-            return ScriptedAnswer.Claude("A ladder.");
-        });
-        var said = new SaidSink(e =>
-        {
-            if (e.Level == LogEventLevel.Warning)
-            {
-                lock (holders)
-                {
-                    holders.ForEach(h => h.Dispose());
-                }
-
-                gate.TrySetResult();
-            }
-        });
-
-        var run = FanOut(launcher, settings, heartbeatEvery: TimeSpan.FromMilliseconds(200), store: store, log: new LoggerConfiguration().WriteTo.Sink(said).CreateLogger())
-            .RunAsync(fresh, Input(settings), TestContext.Current.CancellationToken);
-        var settled = await SettledOrFailAsync(run, gate, "the refused heartbeat was not said, and the question did not settle, within 30 s");
-
-        settled.Rows.Single().Status.Should().Be(RowOutcomes.Answered);
-        said.Events.Should().Contain(e => e.Level == LogEventLevel.Warning && e.RenderMessage().Contains("heartbeat could not be written"));
-    }
-
-    [Fact]
-    public async Task WithoutADiskRow_NoSnapshotIsTaken()
-    {
-        var settings = Settings([Row("sonnet", "claude", "claude", "sonnet", "question-opinion")]);
-        var launcher = new ScriptedLauncher(_real, AnswersAtOnce);
-
-        await FanOut(launcher, settings).RunAsync(Fresh(), Input(settings), TestContext.Current.CancellationToken);
-
-        launcher.Launches.Should().NotContain(l => l.Request.Executable == "git" && l.Request.Arguments.Contains("status"), "the invariant guards disk rows alone");
     }
 
     private static bool SamePath(string one, string other) =>

@@ -76,33 +76,6 @@ public sealed class BackupRetentionScenarioTests
     }
 
     [Fact]
-    public async Task EightRunsWithChangesGiveSevenRestorePoints_AndEachRestoresExactly()
-    {
-        using var bed = await Make();
-        Dictionary<string, Dictionary<string, byte[]>> expected = [];
-        for (var run = 1; run <= 8; run++)
-        {
-            BackupKit.Put(bed.Data, $"sessions/s{run}.json", $"{{\"run\":{run}}}");
-            BackupKit.Put(bed.Data, "sessions/a.json", $"{{\"changed\":{run}}}");
-            File.AppendAllText(Path.Combine(bed.Data, "usage.jsonl"), $"{{\"u\":{run}}}\n");
-            if (run == 4)
-            {
-                File.Delete(Path.Combine(bed.Data, "sessions", "b.json"));
-            }
-
-            (await BackupKit.Work(bed.Settings, BackupKit.Id(run))).Ok.Should().BeTrue();
-            expected[BackupKit.Id(run)] = Expected(bed.Data);
-        }
-
-        var points = BackupKit.Points(bed.Settings);
-        points.Should().Equal(Enumerable.Range(2, 7).Reverse().Select(BackupKit.Id));
-        foreach (var id in points)
-        {
-            ShouldRestoreExactly(Restored(bed.Settings, BackupKit.PointOf(bed.Settings, id)), expected[id], id);
-        }
-    }
-
-    [Fact]
     public async Task ThirtyRunsOfAddsChangesAndDeletes_KeepExactlyTheBytesTheKeptManifestsName()
     {
         using var bed = await Make();

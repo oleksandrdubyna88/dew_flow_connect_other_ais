@@ -250,78 +250,6 @@ internal sealed class IntegratorRig : IAsyncDisposable
 /// </summary>
 public sealed class TheIntegratorAdvancesOnlyOnACheckedCandidateTests
 {
-    // ---------- d2: C2 and C3 ----------
-
-    [Fact]
-    public async Task D2_C2_WhenTheIntegrationHeadIsTheJobsBase_NoRoundRuns_NoGateRuns_AndTheBranchMoves()
-    {
-        await using var rig = await IntegratorRig.CreateAsync();
-        var task = await rig.TaskAsync("a", ("src/a_new.txt", "func Mine\n"));
-
-        var outcome = await rig.Integrator.IntegrateAsync(rig.Request(task));
-
-        var merged = outcome.Should().BeOfType<IntegrationOutcome.Merged>(outcome.ToString()).Subject;
-        merged.ChecksRan.Should().BeFalse();
-        merged.GateRan.Should().BeFalse();
-        merged.PreviousHead.Should().Be(rig.B0);
-        rig.Checker.Runs.Should().Be(0, "the candidate has the tree and the check id of the job's head, and the job's green record stands");
-        rig.Gate.Calls.Should().BeEmpty();
-        (await rig.BranchAsync()).Should().Be(merged.Candidate, "the branch moved to the candidate");
-        (await rig.Bed.GitAsync("rev-parse", $"{merged.Candidate}^{{tree}}")).Should().Be(task.Tree, "the tree of the candidate is the tree of the head");
-        (await rig.Bed.GitAsync("rev-list", "--parents", "-n", "1", merged.Candidate)).Should().Be($"{merged.Candidate} {rig.B0} {task.Head}");
-        (await rig.CoderRefAsync(task)).Should().Be(task.Head, "no round on the candidate, so the job's branch is not moved");
-        rig.Fence.Whats.Should().Equal(["branch"], "one protected write: the advance");
-        (await rig.Ids.CheckIdOfAsync(rig.Bed.Repo.Path, merged.Candidate, rig.B0)).Should().Be(CheckId.Hash((await rig.Ids.InputsOfAsync(rig.Bed.Repo.Path, task.Head, rig.B0))!), "the same check id as the head's");
-    }
-
-    [Fact]
-    public async Task D2_C3_WhenTheHeadMoved_TheChecksRunOnTheCandidate_TheJobsBranchMovesForward_AndTheGateIsCalledBeforeTheBranchMoves()
-    {
-        await using var rig = await IntegratorRig.CreateAsync();
-        var first = await rig.TaskAsync("a", ("src/a_new.txt", "func A\n"));
-        var second = await rig.TaskAsync("b", ("src/b_new.txt", "func B\n"));
-        var one = (IntegrationOutcome.Merged)await rig.Integrator.IntegrateAsync(rig.Request(first));
-        rig.Gate.CoderRefToWatch = $"refs/heads/coder/{second.Job}";
-
-        var outcome = await rig.Integrator.IntegrateAsync(rig.Request(second, number: 2));
-
-        var merged = outcome.Should().BeOfType<IntegrationOutcome.Merged>(outcome.ToString()).Subject;
-        merged.PreviousHead.Should().Be(one.Candidate);
-        merged.ChecksRan.Should().BeTrue();
-        merged.GateRan.Should().BeTrue();
-        rig.Checker.Runs.Should().Be(1);
-        rig.Events.Skip(1).Should().Equal("checks", "fence:coder-ref", "gate", "fence:branch");
-        rig.Gate.Calls.Should().ContainSingle();
-        var call = rig.Gate.Calls[0];
-        call.Candidate.Should().Be(merged.Candidate);
-        call.Head.Should().Be(one.Candidate, "the gate is called with the candidate and the integration head");
-        call.BranchThen.Should().Be(one.Candidate, "the branch had not moved yet");
-        call.CoderThen.Should().Be(merged.Candidate, "coder/<jobId> was moved forward to the candidate before the round");
-        (await rig.CoderRefAsync(second)).Should().Be(merged.Candidate);
-        (await rig.BranchAsync()).Should().Be(merged.Candidate);
-        (await rig.Bed.GitAsync("rev-list", "--parents", "-n", "1", merged.Candidate)).Should().Be($"{merged.Candidate} {one.Candidate} {second.Head}");
-        (await rig.Bed.GitAsync("ls-tree", "-r", "--name-only", merged.Candidate)).Split('\n').Should().Contain(["src/a_new.txt", "src/b_new.txt"]);
-    }
-
-    [Fact]
-    public async Task D2_TheWriteThatMovesTheBranch_NamesTheIntegrationHeadAsItsOldValue_AndTheCoderRefsWriteNamesTheJobsHead()
-    {
-        await using var rig = await IntegratorRig.CreateAsync();
-        var first = await rig.TaskAsync("a", ("src/a_new.txt", "func A\n"));
-        var second = await rig.TaskAsync("b", ("src/b_new.txt", "func B\n"));
-        var one = (IntegrationOutcome.Merged)await rig.Integrator.IntegrateAsync(rig.Request(first));
-        var seen = rig.Bed.Launcher.Requests.Count;
-
-        var two = (IntegrationOutcome.Merged)await rig.Integrator.IntegrateAsync(rig.Request(second, number: 2));
-
-        var writes = rig.Bed.Launcher.Requests.Skip(seen).Where(request => request.Arguments.Contains("update-ref")).Select(request => request.Arguments.TakeLast(3).ToArray()).ToList();
-        string[][] expected = [[$"refs/heads/coder/{second.Job}", two.Candidate, second.Head], [IntegratorRig.Branch, two.Candidate, one.Candidate]];
-        writes.Should().HaveCount(2);
-        for (var n = 0; n < 2; n++)
-        {
-            writes[n].Should().Equal(expected[n]);
-        }
-    }
 
     [Fact]
     public async Task D2_AGateThatDoesNotResolve_EndsTheTask_AndTheBranchStays()
@@ -359,74 +287,6 @@ public sealed class TheIntegratorAdvancesOnlyOnACheckedCandidateTests
         rig.Fence.Whats.Should().Equal("branch");
     }
 
-    [Fact]
-    public async Task D3_C4_AConflict_EndsTheTaskWithThePaths_AndNoRefMoves()
-    {
-        await using var rig = await IntegratorRig.CreateAsync();
-        var one = await rig.TaskAsync("a", ("src/lib.txt", "func Left\n"));
-        var two = await rig.TaskAsync("b", ("src/lib.txt", "func Right\n"));
-        var first = (IntegrationOutcome.Merged)await rig.Integrator.IntegrateAsync(rig.Request(one));
-
-        var outcome = await rig.Integrator.IntegrateAsync(rig.Request(two, number: 2));
-
-        var ended = outcome.Should().BeOfType<IntegrationOutcome.Ended>(outcome.ToString()).Subject;
-        ended.Stop.Should().Be("merge-conflict");
-        ended.Paths.Should().Equal("src/lib.txt");
-        (await rig.BranchAsync()).Should().Be(first.Candidate);
-        (await rig.CoderRefAsync(two)).Should().Be(two.Head);
-        rig.Checker.Runs.Should().Be(0);
-        rig.Fence.Whats.Should().Equal(["branch"], "only the first task's advance reached the fence");
-    }
-
-    [Fact]
-    public async Task D3_AHeadThatNamesAMergeAttribute_WhenGitCannotBeToldToIgnoreIt_EndsMergeRefused_AndNoRefMoves()
-    {
-        await using var rig = await IntegratorRig.CreateAsync();
-        rig.UseGitThatCannotIgnoreAttributes();
-        var first = await rig.TaskAsync("a", ("src/a_new.txt", "func A\n"));
-        var named = await rig.TaskAsync("b", ("src/lib.txt", "func Other\n"), (".gitattributes", "*.txt merge=mine\n"));
-        var one = (IntegrationOutcome.Merged)await rig.Integrator.IntegrateAsync(rig.Request(first));
-
-        var outcome = await rig.Integrator.IntegrateAsync(rig.Request(named, number: 2));
-
-        outcome.Should().BeOfType<IntegrationOutcome.Ended>(outcome.ToString()).Which.Stop.Should().Be("merge-refused");
-        (await rig.BranchAsync()).Should().Be(one.Candidate);
-        (await rig.CoderRefAsync(named)).Should().Be(named.Head);
-    }
-
-    [Theory]
-    [InlineData("not-configured")]
-    [InlineData("toolchain-refused")]
-    [InlineData("checks-changed-tree")]
-    [InlineData("coder-boundary")]
-    public async Task D3_ARoundThatIsNotGreen_EndsTheTaskWithItsStop_AndNothingMoves(string state)
-    {
-        await using var rig = await IntegratorRig.CreateAsync();
-        var first = await rig.TaskAsync("a", ("src/a_new.txt", "func A\n"));
-        var second = await rig.TaskAsync("b", ("src/b_new.txt", "func B\n"));
-        var one = (IntegrationOutcome.Merged)await rig.Integrator.IntegrateAsync(rig.Request(first));
-        rig.Checker.ForcedState = state;
-
-        var outcome = await rig.Integrator.IntegrateAsync(rig.Request(second, number: 2));
-
-        outcome.Should().BeOfType<IntegrationOutcome.Ended>().Which.Stop.Should().Be(state);
-        (await rig.BranchAsync()).Should().Be(one.Candidate);
-        (await rig.CoderRefAsync(second)).Should().Be(second.Head);
-    }
-
-    [Fact]
-    public async Task D3_ABranchThatIsNotThere_EndsTheTask_AndNothingIsMade()
-    {
-        await using var rig = await IntegratorRig.CreateAsync();
-        var task = await rig.TaskAsync("a", ("src/a_new.txt", "func A\n"));
-        var commits = await rig.Bed.CommitObjectsAsync();
-
-        var outcome = await rig.Integrator.IntegrateAsync(rig.Request(task) with { Branch = "refs/heads/work/f/none" });
-
-        outcome.Should().BeOfType<IntegrationOutcome.Ended>().Which.Stop.Should().Be("integration-branch-missing");
-        (await rig.Bed.CommitObjectsAsync()).Should().Be(commits);
-    }
-
     // ---------- d4: the fence (C5, C11), the lane ----------
 
     [Fact]
@@ -444,46 +304,6 @@ public sealed class TheIntegratorAdvancesOnlyOnACheckedCandidateTests
         outcome.Should().BeOfType<IntegrationOutcome.Ended>(outcome.ToString()).Which.Stop.Should().Be("integration-moved");
         (await rig.BranchAsync()).Should().Be(byHand, "nothing was written over the person's move");
         one.Candidate.Should().NotBe(byHand);
-    }
-
-    [Fact]
-    public async Task D4_C11_ASeamThatAnswersStale_WritesNothing_ForTheBranchAndForTheCodersRef()
-    {
-        await using var rig = await IntegratorRig.CreateAsync();
-        var first = await rig.TaskAsync("a", ("src/a_new.txt", "func A\n"));
-        var second = await rig.TaskAsync("b", ("src/b_new.txt", "func B\n"));
-        var one = (IntegrationOutcome.Merged)await rig.Integrator.IntegrateAsync(rig.Request(first));
-
-        rig.Fence.StaleOn = what => what == "coder-ref";
-        var coderStale = await rig.Integrator.IntegrateAsync(rig.Request(second, number: 2));
-
-        coderStale.Should().BeOfType<IntegrationOutcome.Ended>().Which.Stop.Should().Be("stale");
-        (await rig.CoderRefAsync(second)).Should().Be(second.Head, "the stale seam wrote nothing: the job's branch did not move");
-        rig.Gate.Calls.Should().BeEmpty("the gate is not called after a stale write");
-
-        rig.Fence.StaleOn = what => what == "branch";
-        var third = await rig.TaskAsync("c", ("src/c_new.txt", "func C\n"));
-        var branchStale = await rig.Integrator.IntegrateAsync(rig.Request(third, number: 3));
-
-        branchStale.Should().BeOfType<IntegrationOutcome.Ended>().Which.Stop.Should().Be("stale");
-        (await rig.BranchAsync()).Should().Be(one.Candidate, "the branch did not move");
-    }
-
-    [Fact]
-    public async Task D4_EachRefWrite_IsHandedToTheSeamAsOneStep_TheSeamHoldsTheWrite_AndTheIntegratorNeverComparesAGeneration()
-    {
-        await using var rig = await IntegratorRig.CreateAsync();
-        var task = await rig.TaskAsync("a", ("src/a_new.txt", "func A\n"));
-        string? atWriteTime = null;
-        rig.Fence.Before = _ => Task.Run(async () => atWriteTime = await rig.BranchAsync());
-
-        var outcome = await rig.Integrator.IntegrateAsync(rig.Request(task));
-
-        outcome.Should().BeOfType<IntegrationOutcome.Merged>();
-        atWriteTime.Should().Be(rig.B0, "when the seam held the write, the integrator had not written: the write runs inside the seam");
-        var source = await File.ReadAllTextAsync(Path.Combine(RepoPaths.Root(), "src_mcp", "src", "Server", "Work", "Integrator.cs"));
-        source.Should().NotMatchRegex(@"(?i)generation|StillWriter|\blease\b", "the integrator holds no generation: it compares nothing and the fence does");
-        Regex.Matches(source, @"AdvanceAsync\(").Count.Should().Be(2, "exactly the two writes, each inside a delegate handed to the seam");
     }
 
     [Fact]

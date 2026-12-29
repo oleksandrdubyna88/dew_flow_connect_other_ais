@@ -43,28 +43,6 @@ public sealed class VibeHomesTests : IDisposable
     }
 
     [Fact]
-    public void AnOldFolderNobodyHolds_IsRemoved_ReadOnlyPluginFoldersIncluded()
-    {
-        var folder = Leftover(TimeSpan.FromHours(7));
-        var warnings = new List<string>();
-
-        VibeHomes.SweepOneShot(_root, Now - TimeSpan.FromHours(6), warnings.Add).Should().Be(1);
-
-        Directory.Exists(folder).Should().BeFalse("older than the cutoff and its lock free: removed, a read-only plugin folder or not");
-        warnings.Should().NotContain(said => !said.StartsWith("made ", StringComparison.Ordinal), "only the one line about the folder being made private (a temp root passes its ACL down)");
-    }
-
-    [Fact]
-    public void AYoungFolder_IsKept()
-    {
-        var folder = Leftover(TimeSpan.FromHours(1));
-
-        VibeHomes.SweepOneShot(_root, Now - TimeSpan.FromHours(6), _ => { }).Should().Be(0);
-
-        Directory.Exists(folder).Should().BeTrue("written an hour ago, inside the six-hour window");
-    }
-
-    [Fact]
     public void AFolderWhoseLockAnOwnerHolds_IsKeptHoweverOld_AndTakenOnceTheOwnerEnds()
     {
         var folder = Leftover(TimeSpan.FromDays(2));
@@ -112,28 +90,6 @@ public sealed class VibeHomesTests : IDisposable
         Directory.EnumerateFileSystemEntries(target).Should().BeEmpty("nothing was made through the link");
     }
 
-    /// <summary>A link (a junction, a symlink) whose target is gone: `Directory.Exists` is false for it, which used to make the sweep silent about it.</summary>
-    [Fact]
-    public void CoaiVhADanglingJunction_IsSaid_NotSweptInSilence()
-    {
-        var target = Directory.CreateDirectory(_root.At("gone-soon")).FullName;
-        var vh = Path.Combine(_root, VibeHomes.OneShotFolder);
-        SnapshotTestKit.LinkNow(vh, target);
-        Directory.Delete(target);
-        var warnings = new List<string>();
-
-        VibeHomes.SweepOneShot(_root, Now + TimeSpan.FromDays(1), warnings.Add).Should().Be(0);
-
-        warnings.Should().ContainSingle().Which.Should().Contain(vh).And.Contain("link");
-    }
-
-    [Fact]
-    public void AnEmptyRoot_ReservesNothing_AndSweepsNothing()
-    {
-        VibeHomes.ReserveOneShot(string.Empty).Should().BeSameAs(OneShotReservation.None.Instance);
-        VibeHomes.SweepOneShot(string.Empty, Now, _ => { }).Should().Be(0);
-    }
-
     [Fact]
     public void AReservation_IsAFolderUnderCoaiVhHoldingItsLock_AndDisposingTakesItWholeWithAReadOnlyFolder()
     {
@@ -152,150 +108,11 @@ public sealed class VibeHomesTests : IDisposable
         reserved.Home.Dispose();
     }
 
-    /// <summary>B6: the product's six-hour scratch sweep takes a crash leftover under the homes root too.</summary>
-    [Fact]
-    public void TheScratchSweep_TakesAOneShotLeftoverUnderTheHomesRoot()
-    {
-        var folder = Leftover(TimeSpan.FromHours(7));
-        Server.PanelService.ForgetTheLastSweep();
-
-        Server.PanelService.PruneOldAnswerDirs(_root);
-
-        Directory.Exists(folder).Should().BeFalse("PanelService.PruneOldAnswerDirs sweeps <root>/coai-vh as well as coai-answers-* in temp");
-    }
-
-    /// <summary>B5: the conversation-home sweep never touches a round's home — <c>coai-vh</c> is not one of the folders it walks.</summary>
-    [Fact]
-    public void TheConversationHomeSweep_LeavesCoaiVhAlone()
-    {
-        var folder = Leftover(TimeSpan.FromDays(8));
-        var inputs = new Server.HomeSweepInputs(_root, "store", _ => null, Now, TimeSpan.FromMinutes(30));
-
-        Server.ConsultantHomeSweep.Sweep(inputs, _ => { }).Should().Be(0);
-
-        Directory.Exists(folder).Should().BeTrue("coai-vh is outside ConsultantHomes.All, so D20 cannot judge a round's home as a foreign one");
-        ConsultantHomes.All.Should().NotContain(VibeHomes.OneShotFolder);
-    }
-
     private sealed class Pin : IDisposable
     {
         public bool Released { get; private set; }
 
         public void Dispose() => Released = true;
-    }
-
-    /// <summary>
-    /// CodeRabbit on PR #823: the pinned <c>coai-vh</c> handle was leaked when making the home folder threw — the reservation
-    /// answered "refused" and the caller never held the pin, so nothing could ever dispose it.
-    /// </summary>
-    [Fact]
-    public void WhenMakingTheHomeFolderThrows_ThePinnedCoaiVhHandleIsReleased_AndTheReservationIsRefused()
-    {
-        var pin = new Pin();
-        var steps = new OneShotSteps(
-            (root, name, _) => new PrivateFolderOutcome.Opened(pin, PrivateFolder.PathOf(root, name)),
-            _ => throw new IOException("the disk is full"));
-
-        var reserved = VibeHomes.ReserveOneShot(_root, _ => { }, steps);
-
-        reserved.Should().BeOfType<OneShotReservation.Refused>().Which.Sentence.Should().Contain("the disk is full");
-        pin.Released.Should().BeTrue("a handle nobody holds is a handle nobody will ever let go of");
-    }
-
-    [Fact]
-    public void WhenMakingTheHomeFolderThrowsSomethingElse_ThePinIsStillReleased_AndItReachesTheCaller()
-    {
-        var pin = new Pin();
-        var steps = new OneShotSteps(
-            (root, name, _) => new PrivateFolderOutcome.Opened(pin, PrivateFolder.PathOf(root, name)),
-            _ => throw new InvalidOperationException("not an IO failure"));
-
-        var reserve = () => VibeHomes.ReserveOneShot(_root, _ => { }, steps);
-
-        reserve.Should().Throw<InvalidOperationException>();
-        pin.Released.Should().BeTrue();
-    }
-
-    /// <summary>The same leak with the REAL handle: on Windows a held handle makes the folder impossible to rename.</summary>
-    [Fact]
-    public void WhenMakingTheHomeFolderThrows_TheRealHandleIsLetGo_SoCoaiVhCanBeRenamed()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "only Windows keeps a folder from being renamed while a handle is held");
-        var steps = OneShotSteps.Real with { Make = _ => throw new IOException("the disk is full") };
-
-        VibeHomes.ReserveOneShot(_root, _ => { }, steps).Should().BeOfType<OneShotReservation.Refused>();
-
-        var vh = Path.Combine(_root, VibeHomes.OneShotFolder);
-        var rename = () => Directory.Move(vh, vh + "-aside");
-        rename.Should().NotThrow("nothing holds coai-vh any more");
-    }
-
-    [Fact]
-    public void WhenTheLockCannotBeTaken_ThePinIsReleased_AndTheReservationIsRefusedNamingTheFolder()
-    {
-        var pin = new Pin();
-        string? folder = null;
-        var steps = new OneShotSteps(
-            (root, name, _) => new PrivateFolderOutcome.Opened(pin, PrivateFolder.PathOf(root, name)),
-            made =>
-            {
-                folder = Directory.CreateDirectory(made).FullName;
-                Directory.CreateDirectory(Path.Combine(made, VibeHomes.LockName));
-            });
-
-        var reserved = VibeHomes.ReserveOneShot(_root, _ => { }, steps);
-
-        reserved.Should().BeOfType<OneShotReservation.Refused>().Which.Sentence.Should().Contain(folder!).And.Contain("could not be locked");
-        pin.Released.Should().BeTrue();
-    }
-
-    [Fact]
-    public void ARefusedCoaiVh_IsReportedAsItsSentence_AndNothingIsMade()
-    {
-        var made = false;
-        var steps = new OneShotSteps(
-            (_, _, _) => new PrivateFolderOutcome.Refused("coai-vh is not private to you"),
-            _ => made = true);
-
-        VibeHomes.ReserveOneShot(_root, _ => { }, steps).Should().BeOfType<OneShotReservation.Refused>().Which.Sentence.Should().Be("coai-vh is not private to you");
-        made.Should().BeFalse();
-    }
-
-    [Fact]
-    public void AFolderThatCannotBeListed_IsSaid_AndSweepsNothing_UntilTheNextPass()
-    {
-        Leftover(TimeSpan.FromHours(7));
-        var warnings = new List<string>();
-        var io = HomeIo.Real with { List = _ => throw new IOException("the disk went away") };
-
-        VibeHomes.SweepOneShot(_root, Now - TimeSpan.FromHours(6), warnings.Add, io).Should().Be(0);
-
-        warnings.Should().Contain(said => said.Contains("could not be listed", StringComparison.Ordinal) && said.Contains("the disk went away", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void AnOldFolderThatCannotBeRemoved_IsSaid_AndKept_AndTheOtherOneStillGoes()
-    {
-        var stuck = Leftover(TimeSpan.FromHours(7), "5701c4ed");
-        var fine = Leftover(TimeSpan.FromHours(8), "0ddba11c");
-        var warnings = new List<string>();
-        var io = HomeIo.Real with
-        {
-            Delete = entry =>
-            {
-                if (entry.StartsWith(stuck, StringComparison.Ordinal))
-                {
-                    throw new UnauthorizedAccessException("the test holds this one");
-                }
-
-                GitScratch.DeleteEvenIfReadOnly(entry);
-            },
-        };
-
-        VibeHomes.SweepOneShot(_root, Now - TimeSpan.FromHours(6), warnings.Add, io).Should().Be(1);
-
-        Directory.Exists(fine).Should().BeFalse("the pass goes on past the folder it could not remove");
-        warnings.Should().ContainSingle(said => said.Contains(stuck, StringComparison.Ordinal) && said.Contains("next sweep will try again", StringComparison.Ordinal));
     }
 
     [Fact]

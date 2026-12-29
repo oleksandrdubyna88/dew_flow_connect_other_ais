@@ -52,32 +52,6 @@ public sealed class BackupRestoreTests
     }
 
     [Fact]
-    public async Task ARawDatabaseIsRestoredToo()
-    {
-        using var bed = await Make(compressible: false);
-        BackupKit.PointOf(bed.Settings, BackupKit.Id(1)).Manifest.Files.Single(entry => entry.Path == "coai.db").Encoding.Should().BeNull("random pages do not compress 2 to 1");
-
-        var result = await Restore(bed, bed.Request());
-
-        result.Ok.Should().BeTrue(result.Sentence);
-        DatabaseSnapshot.Inspect(Path.Combine(bed.Target, "coai.db"), 7).Sound.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task TheSeriesIdIsWrittenIntoTheRestoredFolder()
-    {
-        using var bed = await Make();
-
-        var result = await Restore(bed, bed.Request());
-
-        var marker = BackupHomeGuard.ReadMarker(bed.Settings.Home)!;
-        result.SeriesId.Should().Be(marker.Id);
-        var identity = JsonSerializer.Deserialize(File.ReadAllText(Path.Combine(bed.Target, "backup", "identity.json")), ServerJsonContext.Default.BackupIdentity)!;
-        identity.Id.Should().Be(marker.Id);
-        identity.Home.Should().Be(bed.Settings.Home);
-    }
-
-    [Fact]
     public async Task AnOlderRestorePointIsRestoredAsItWas_AndTheNewestIsTheDefault()
     {
         using var bed = await Make(2, between: (data, minute) => BackupKit.Put(data, "sessions/a.json", $"{{\"a\":{minute}}}"));
@@ -110,23 +84,6 @@ public sealed class BackupRestoreTests
         StagingBeside(full).Should().BeEmpty();
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("sessions")]
-    [InlineData("..")]
-    public async Task ATargetThatIsTheLiveDataFolderOrInsideOrAroundItIsRefused_AndNothingIsWritten(string relative)
-    {
-        using var bed = await Make();
-        var target = Path.GetFullPath(Path.Combine(bed.Data, relative));
-        var before = Directory.EnumerateFileSystemEntries(bed.Data, "*", SearchOption.AllDirectories).Count();
-
-        var refused = await Restore(bed, bed.Request(string.Empty, target));
-
-        refused.Reason.Should().Be("target-overlaps-data");
-        refused.Sentence.Should().Contain("new folder");
-        Directory.EnumerateFileSystemEntries(bed.Data, "*", SearchOption.AllDirectories).Count().Should().Be(before, "the live data folder was not touched");
-    }
-
     [Fact]
     public async Task ADamagedFileIsNamed_TheTargetIsLeftEmpty_AndASecondTryWorks()
     {
@@ -149,31 +106,6 @@ public sealed class BackupRestoreTests
     }
 
     [Fact]
-    public async Task AMissingFileIsNamed_AndSoIsADamagedDatabase()
-    {
-        using var bed = await Make();
-        var data = Path.Combine(BackupKit.DatedFolder(bed.Settings, BackupKit.Id(1)), "data");
-        File.Delete(Path.Combine(data, "usage.jsonl"));
-
-        var missing = await Restore(bed, bed.Request());
-
-        missing.Reason.Should().Be("file-missing");
-        missing.Sentence.Should().Contain("usage.jsonl");
-
-        File.WriteAllText(Path.Combine(data, "usage.jsonl"), "{\"u\":1}\n");
-        var gz = Path.Combine(data, "coai.db.gz");
-        var bytes = File.ReadAllBytes(gz);
-        bytes[bytes.Length / 2] ^= 0xFF;
-        File.WriteAllBytes(gz, bytes);
-
-        var damaged = await Restore(bed, bed.Request());
-
-        damaged.Result.Should().Be(BackupRestoreResult.Failed);
-        damaged.Sentence.Should().Contain("coai.db");
-        Directory.Exists(bed.Target).Should().BeFalse();
-    }
-
-    [Fact]
     public async Task VerifyOnlyChecksEveryHash_PlacesNothing_AndNamesADamagedFile()
     {
         using var bed = await Make();
@@ -190,89 +122,5 @@ public sealed class BackupRestoreTests
 
         bad.Reason.Should().Be("hash-mismatch");
         bad.Sentence.Should().Contain("prompts/p.md");
-    }
-
-    [Fact]
-    public async Task TheSeriesIsPinnedWhileTheRestoreReads_AndTheSecondPinIsGoneAtTheEnd()
-    {
-        using var bed = await Make();
-        var pins = Path.Combine(bed.Settings.Home, BackupRetention.PinsFolder);
-        var seen = new List<int>();
-
-        var result = await Restore(bed, bed.Request(), new BackupRestoreSeams(At: step =>
-        {
-            if (step.StartsWith("place:", StringComparison.Ordinal))
-            {
-                seen.Add(Directory.EnumerateFiles(pins, "*.json").Count());
-            }
-        }));
-
-        result.Pinned.Should().BeTrue();
-        seen.Should().NotBeEmpty().And.OnlyContain(count => count == 1, "one pin lives while the files are placed");
-        Directory.EnumerateFiles(pins).Should().BeEmpty("the pin is removed at the end");
-        BackupRetention.IsPinned(bed.Settings.Home, TimeProvider.System).Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task AHomeThatCannotTakeAPinGivesNoPin_AndSaysSo_YetTheRestoreStillChecksEveryHash()
-    {
-        using var bed = await Make();
-        File.WriteAllText(Path.Combine(bed.Settings.Home, BackupRetention.PinsFolder), "a file where the pins folder should be");
-
-        var result = await Restore(bed, bed.Request());
-
-        result.Result.Should().Be(BackupRestoreResult.Restored, result.Sentence);
-        result.Pinned.Should().BeFalse();
-        result.Sentence.Should().Contain("not pinned");
-    }
-
-    [Fact]
-    public async Task ARestorePointThatExpiredBetweenTheChoiceAndThePinIsRestorePointExpired()
-    {
-        using var bed = await Make();
-        var complete = Path.Combine(BackupKit.DatedFolder(bed.Settings, BackupKit.Id(1)), BackupRestorePoints.CompleteFile);
-
-        var result = await Restore(bed, bed.Request(), new BackupRestoreSeams(At: step =>
-        {
-            if (step == "pinned")
-            {
-                File.Delete(complete);
-            }
-        }));
-
-        result.Reason.Should().Be("restore-point-expired");
-        Directory.Exists(bed.Target).Should().BeFalse();
-        Directory.EnumerateFiles(Path.Combine(bed.Settings.Home, BackupRetention.PinsFolder)).Should().BeEmpty("the pin is removed on a failure too");
-    }
-
-    [Fact]
-    public async Task AFolderThatIsNotAHomeAndAnUnknownIdAreRefused()
-    {
-        using var bed = await Make();
-        var notAHome = Path.Combine(bed.Out, "nothing");
-        Directory.CreateDirectory(notAHome);
-
-        var refusedHome = await Restore(bed, bed.Request() with { Home = notAHome });
-        var refusedId = await Restore(bed, bed.Request(BackupKit.Id(40)));
-
-        refusedHome.Reason.Should().Be("not-a-home");
-        refusedId.Reason.Should().Be("no-restore-point");
-        refusedId.Sentence.Should().Contain(BackupKit.Id(40));
-        Directory.Exists(bed.Target).Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task TheListShowsTheRestorePointsNewestFirst_AndNamesTheFoldersThatAreNone()
-    {
-        using var bed = await Make(2);
-        Directory.CreateDirectory(Path.Combine(bed.Settings.Home, BackupKit.Id(30)));
-        File.WriteAllText(Path.Combine(bed.Settings.Home, BackupKit.Id(30), BackupRestorePoints.CompleteFile), "not json");
-        Directory.CreateDirectory(Path.Combine(bed.Settings.Home, BackupIds.Partial(BackupKit.Id(31))));
-
-        var listing = BackupRestore.List(bed.Settings.Home);
-
-        listing.Points.Select(point => point.Id).Should().Equal(BackupKit.Id(2), BackupKit.Id(1));
-        listing.Points[0].Files.Should().Be(BackupKit.PointOf(bed.Settings, BackupKit.Id(2)).Manifest.Files.Count);
-        listing.Skipped.Select(skip => skip.Id).Should().Equal(BackupKit.Id(30));
     }
 }

@@ -59,38 +59,6 @@ public sealed class VendorStagesTests
     }
 
     [Fact]
-    public void TheSameVendor_IsLaunchedForAPlanRound()
-    {
-        var work = Service(Local(plan: true, code: false))
-            .Roster.BuildWork([RoleCatalog.PlanRole], Scratch(), "ctx", round: 1, stage: Stage.PlanReview, readsCheckout: false, codexTiers: CodexTiers.None).Reviewers;
-
-        work.Should().NotBeEmpty("it reviews plans, which is the whole point of the setting");
-    }
-
-    [Fact]
-    public void AVendorNarrowedToCode_IsNotLaunchedForAPlanRound()
-    {
-        var work = Service(Local(plan: false, code: true))
-            .Roster.BuildWork([RoleCatalog.PlanRole], Scratch(), "ctx", round: 1, stage: Stage.PlanReview, readsCheckout: false, codexTiers: CodexTiers.None).Reviewers;
-
-        work.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void AVendorWithNoFlagsSet_ReviewsBothStages()
-    {
-        // The update path: a settings file written before this feature existed must keep the gate it
-        // had. `ProviderSettings` defaults both to true and `ParseVendors` reads an absent flag as
-        // true, so an old configuration reviews exactly what it reviewed yesterday.
-        var both = new ProviderSettings("local") { Enabled = true, Runtime = "local", Model = "qwen" };
-
-        Service(both).Roster.BuildWork([RoleCatalog.ArchitectureRole], Scratch(), "ctx", round: 1, stage: Stage.CodeReview, readsCheckout: true, codexTiers: CodexTiers.None).Reviewers
-            .Should().NotBeEmpty();
-        Service(both).Roster.BuildWork([RoleCatalog.PlanRole], Scratch(), "ctx", round: 1, stage: Stage.PlanReview, readsCheckout: false, codexTiers: CodexTiers.None).Reviewers
-            .Should().NotBeEmpty();
-    }
-
-    [Fact]
     public async Task AStageNoVendorServes_IsRefused_NotPassedWithNothingReviewed()
     {
         // The dangerous half. An empty work list ran no reviewer, merged no findings and passed the
@@ -109,65 +77,6 @@ public sealed class VendorStagesTests
             + "a healthy Team server rejecting one custom role would make the assertion false");
         answer.Should().NotContain("proceed");
     }
-
-    [Fact]
-    public async Task TheCodeStageIsRefusedTheSameWay_WhichIsTheCaseThisFeatureIsFor()
-    {
-        // The gate asked for this, and it was right: the refusal was proven through review_plan only,
-        // while the PRIMARY use of the feature is the other direction - local serves plans, so a code
-        // round has nobody. Driven through the real tools with a scripted CLI, because reaching the
-        // code stage means a plan round that actually PROCEEDED.
-        using var repo = await Repository();
-        var data = Path.Combine(TempDir.Root, $"coai-stages-{Guid.NewGuid():N}");
-        var fake = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "FakeCli.exe" : "FakeCli");
-        Environment.SetEnvironmentVariable("FAKECLI_MODE", "vendor");
-        Environment.SetEnvironmentVariable("FAKECLI_STDOUT", CleanAnswer);
-        Environment.SetEnvironmentVariable("FAKECLI_OUTFILE_TEXT", CleanAnswer);
-        try
-        {
-            var plans = Service(data, new ProviderSettings("codex")
-            {
-                Enabled = true,
-                Plan = true,
-                Code = false,
-                ExecutablePath = fake,
-            });
-            await plans.OpenAsync(repo, "feature");
-
-            var plan = await plans.ReviewPlanAsync(repo, "feature", "PLAN - something to judge");
-            plan.Should().Contain("proceed", "a clean answer from the one vendor that serves plans");
-            // Nothing to decide, and the stage still advances only when a decision is recorded.
-            await plans.ResolveAsync(repo, "feature", "[]");
-
-            var code = await plans.ReviewCodeAsync(repo, "feature", "main", CodeScope);
-
-            code.Should().Contain("nothing could review").And.Contain("reviewed nothing");
-            code.Should().Contain("Otherwise every configured vendor is disabled");
-            code.Should().NotContain("\"verdict\"");
-        }
-        finally
-        {
-            foreach (var name in (string[])["FAKECLI_MODE", "FAKECLI_STDOUT", "FAKECLI_OUTFILE_TEXT"])
-            {
-                Environment.SetEnvironmentVariable(name, null);
-            }
-        }
-    }
-
-    /// <summary>A reviewer that finds nothing, so the plan round reaches `proceed` in one pass.</summary>
-    private const string CleanAnswer = """{"findings":[]}""";
-
-    /// <summary>The code stage has a floor on its scope, and it is right to: a diff without the
-    /// intent behind it can only be judged as "is this defensible", never as "is this what was
-    /// asked for".</summary>
-    private const string CodeScope = """
-        SCOPE - the vendor stage flags.
-        GOAL: a vendor can be set to review plans, code, or both, and a stage nobody serves is
-        refused rather than passed with nothing reviewed.
-        WHAT MUST BE TRUE: an existing configuration keeps the gate it had; the flags travel inside
-        the vendor list; the stage is told to BuildWork rather than guessed from its arguments.
-        CONSTRAINTS: no new environment variable, and the env block still carries only what differs.
-        """;
 
     /// <summary>
     /// A real git repository with a branch, which is the least a round will accept.

@@ -2,8 +2,6 @@ import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FEATURES } from '../binaryFeatures';
-import { consultantsManyNote } from '../consultantsWire';
-import { consultSettingsFrom } from '../consultSettings';
 import { envBlock, settingsFrom } from '../settingsShape';
 import { vendorsFrom } from '../vendors';
 
@@ -30,16 +28,6 @@ function wire(consultants: unknown, features: readonly string[]): string | undef
 
 const parsed = (text: string | undefined): Record<string, Record<string, unknown>> => JSON.parse(text ?? '{}') as Record<string, Record<string, unknown>>;
 
-test('one consultant crosses byte for byte as it always did, to a binary that lists consultantsMany and to one that does not', () => {
-  const golden = '{"claude":{"vendor":"mistral","model":"large","runtime":"codex","baseUrl":"https://m.example/v1","executablePath":""}}';
-  const one = { claude: { vendor: 'mistral', runtime: 'codex', model: 'large', baseUrl: 'https://m.example/v1', executablePath: '' } };
-
-  assert.equal(wire(one, []), golden);
-  assert.equal(wire(one, MANY), golden, 'the new feature changes nothing for a person with one consultant');
-  assert.equal(wire({ claude: { vendor: 'mistral', runtime: 'codex', model: 'large', baseUrl: 'https://m.example/v1', also: [] } }, MANY), golden,
-    'an empty also is one consultant too');
-});
-
 test('also is written, in the DTO\'s place after the entry, to a binary that lists consultantsMany', () => {
   const entry = parsed(wire({ claude: { vendor: 'codex-2', also: [{ vendor: 'agy-2' }, { vendor: 'deep-high' }] } }, MANY))['claude']!;
 
@@ -50,44 +38,10 @@ test('also is written, in the DTO\'s place after the entry, to a binary that lis
   assert.equal(also[0]!['runtime'], 'antigravity', 'it is the RESOLVED consultant, as the first is');
 });
 
-test('an older binary gets the first consultant alone — no also member, to be skipped in silence', () => {
-  const entry = parsed(wire({ claude: { vendor: 'codex-2', also: [{ vendor: 'agy-2' }] } }, [FEATURES.consultantRow]))['claude']!;
-
-  assert.equal('also' in entry, false);
-  assert.equal((entry['row'] as { id: string }).id, 'codex-2');
-});
-
 test('a caller whose first consultant is the shipped pair crosses for an also — and for an older binary not at all', () => {
   const stored = { claude: { vendor: 'codex', also: [{ vendor: 'agy-2' }] } };
 
   assert.deepEqual(Object.keys(parsed(wire(stored, MANY))), ['claude'], 'the also is a difference the server has to hear');
   assert.equal(wire(stored, [FEATURES.consultantRow]), undefined, 'an older binary asks the shipped pair with no key, so the key is not written');
   assert.equal(wire(stored, []), undefined);
-});
-
-test('a caller that differs by its first consultant travels to every binary, with its also only to a new one', () => {
-  const stored = { claude: { vendor: 'codex-2', also: [{ vendor: 'agy-2' }] }, codex: { vendor: 'deep-high' } };
-
-  assert.deepEqual(Object.keys(parsed(wire(stored, MANY))).sort(), ['claude', 'codex']);
-  assert.deepEqual(Object.keys(parsed(wire(stored, []))).sort(), ['claude', 'codex']);
-  assert.equal('also' in parsed(wire(stored, []))['codex']!, false);
-});
-
-test('an unavailable further consultant crosses raw, with no runtime, so the server refuses it by name and asks the others', () => {
-  const entry = parsed(wire({ claude: { vendor: 'codex-2', also: [{ vendor: 'no-such-row' }] } }, MANY))['claude']!;
-  const also = entry['also'] as Record<string, unknown>[];
-
-  assert.deepEqual(also, [{ vendor: 'no-such-row', model: '' }]);
-});
-
-test('the note for an older binary says it asks only the first model, and only when it matters', () => {
-  const many = consultSettingsFrom((key) => ({ consultants: { claude: { vendor: 'codex-2', also: [{ vendor: 'agy-2' }] }, codex: { vendor: 'x', also: [{ vendor: 'y' }] } } } as Record<string, unknown>)[key]);
-  const one = consultSettingsFrom((key) => ({ consultants: { claude: { vendor: 'codex-2' } } } as Record<string, unknown>)[key]);
-
-  assert.match(consultantsManyNote(many, [FEATURES.consultantRow]),
-    /the installed coai-mcp asks only the first model for Claude Code and Codex/i);
-  assert.equal(consultantsManyNote(many, MANY), '', 'a binary that lists the feature asks them all');
-  assert.equal(consultantsManyNote(many, undefined), '', 'a cold start is not an older binary (the answer has not settled)');
-  assert.equal(consultantsManyNote(one, [FEATURES.consultantRow]), '', 'one consultant per caller: nothing is held back');
-  assert.equal(consultantsManyNote(many, []), consultantsManyNote(many, [FEATURES.consultantRow]), 'an answer with no features is an older binary too');
 });

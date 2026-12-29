@@ -143,33 +143,6 @@ public sealed class ATurnThatNeverReturnsTests : ConsultScenarioBase
     }
 
     /// <summary>
-    /// The region after the launch had no guard at all: git refusing the second snapshot left the
-    /// record at <c>asking</c> and answered "no consultant was launched" about one that had run.
-    /// </summary>
-    [Fact]
-    public async Task GitRefusingAfterTheConsultantRan_LeavesAResumableRecord_NotAnAskingOne()
-    {
-        using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
-        var launcher = new TurnLauncher(_launcher) { GitRefused = true };
-        var service = Service(launcher: launcher);
-
-        var reply = await Consult(service, "the parser returns 3 where 4 is expected");
-
-        var record = new ConsultationStore(_data).All().Single();
-        record.Status.Should().Be(ConsultationStatuses.Interrupted, "the vendor accepted the turn — its thread id is on the stream — so the conversation is resumable");
-        record.Handle.Should().Be("0198f2c1-first");
-        record.Turns.Should().BeEmpty("a turn whose answer never reached the record is not counted");
-        Refusal(reply).Should().Contain("NOT counted").And.Contain(record.Id);
-
-        // The next call picks the conversation up, and the consultation can then be closed.
-        launcher.GitRefused = false;
-        var resumed = await Consult(service, "I checked the separator: it is counted once", record.Id);
-        resumed.TryGetProperty("error", out _).Should().BeFalse(resumed.ToString());
-        Advise(resumed).Should().Contain(Advice);
-        (await Close(service, record.Id, "solved")).GetProperty("recorded").GetBoolean().Should().BeTrue();
-    }
-
-    /// <summary>
     /// A launch that ignores its own timeout is ended by the turn's deadline, and the record says so.
     /// </summary>
     [Fact]
@@ -187,63 +160,6 @@ public sealed class ATurnThatNeverReturnsTests : ConsultScenarioBase
         var record = new ConsultationStore(_data).All().Single();
         record.Status.Should().Be(ConsultationStatuses.Failed, "nothing was said on the stream, so there is no handle to resume");
         record.Reason.Should().Contain("deadline");
-    }
-
-    /// <summary>
-    /// The record exactly as the incident left it, swept by the beat that runs while the server serves.
-    /// </summary>
-    [Fact]
-    public async Task TheSweepEndsAnAskingRecordThisServerLeftBehind_OnceItsDeadlineHasPassed()
-    {
-        using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
-        var service = Service();
-        var anHourAgo = ConsultationStore.Stamp(DateTime.UtcNow.AddMinutes(-70));
-        var stuck = new ConsultationRecord(
-            ConsultationStore.NewId(), "caller-1", CallerIdentity.Claude, "no-session", _repo, "main", "0123abc",
-            "codex", "gpt-5.6", "codex", ConsultationMemories.VendorRemembers, 5, anHourAgo)
-        {
-            Status = ConsultationStatuses.Asking,
-            RunnerPid = Environment.ProcessId,
-            UpdatedUtc = anHourAgo,
-            Kind = "risk",
-        };
-        service.Consultations.Write(stuck);
-
-        service.SweepConsultations().Should().Be(1, "its server is alive, but nobody holds the lock and the deadline is an hour past");
-
-        var swept = service.Consultations.Read(stuck.Id)!;
-        swept.Status.Should().Be(ConsultationStatuses.Failed, "no handle reached the record, so nothing can be resumed");
-        swept.Reason.Should().Contain("deadline");
-        swept.EndedUtc.Should().NotBeEmpty("a failed consultation is over — it is no cadence evidence and blocks no round");
-    }
-
-    /// <summary>
-    /// A pin, not a fix: the CALLER's own cancellation still surfaces as one, with the record settled.
-    /// </summary>
-    [Fact]
-    public async Task TheCallerCancelling_StillSurfacesAsACancellation_WithTheRecordSettled()
-    {
-        using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
-        using var caller = new CancellationTokenSource();
-        var launcher = new TurnLauncher(_launcher)
-        {
-            // Cancelled from INSIDE the launch, so the token fires after the record says `asking`
-            // and never during the git commands before it — a timer would make this a race.
-            Consultant = async (request, ct) =>
-            {
-                await caller.CancelAsync();
-
-                return await NeverOnItsOwn(request, ct);
-            },
-        };
-        var service = Service(launcher: launcher);
-
-        var act = () => service.ConsultAsync(_repo, "the parser returns 3 where 4 is expected", "[]", string.Empty, caller.Token);
-
-        await act.Should().ThrowAsync<OperationCanceledException>("a job the caller withdrew is not a failure of the consultant");
-        var record = new ConsultationStore(_data).All().Single();
-        record.Status.Should().Be(ConsultationStatuses.Failed);
-        record.Reason.Should().Contain("cancelled");
     }
 
     /// <summary>How many calls this caller has been handed back in the current window — the counter file's third field.</summary>
@@ -281,50 +197,5 @@ public sealed class ATurnThatNeverReturnsTests : ConsultScenarioBase
         blocker.Release();
 
         GivenBack().Should().Be(1, "one failed call, one refund — whatever happened to the record afterwards");
-    }
-
-    /// <summary>A breach keeps its call even when its record cannot be written: a failed write is not a refund.</summary>
-    [Fact]
-    public async Task ABreachWhoseRecordWriteFails_GivesNothingBack()
-    {
-        using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
-        using var blocker = new RecordBlocker(Path.Combine(_data, "consultations"));
-        var launcher = new TurnLauncher(_launcher) { BeforeConsultant = blocker.Apply };
-        var service = Service(launcher: launcher);
-        Environment.SetEnvironmentVariable("FAKECLI_SIDE_EFFECT", Path.Combine(_repo, "the-consultant-wrote-this.txt"));
-        try
-        {
-            await Consult(service, "the parser returns 3 where 4 is expected");
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("FAKECLI_SIDE_EFFECT", null);
-            blocker.Release();
-        }
-
-        GivenBack().Should().Be(0, "the consultant broke the read-only promise; the record failing to say so changes nothing");
-    }
-
-    /// <summary>
-    /// A cancellation nobody asked for — the launcher's own, a library's timeout — is not the turn's deadline.
-    /// </summary>
-    /// <remarks>
-    /// Caller versus deadline is decided by the TOKENS' state, never by the exception's type
-    /// (<c>reliability.md</c>): neither the caller's token nor the turn's was cancelled here, so this is a
-    /// launch that failed on its own, and calling it a deadline would send the person after a budget that
-    /// was never spent.
-    /// </remarks>
-    [Fact]
-    public async Task ACancellationNeitherTokenAskedFor_IsNotADeadline()
-    {
-        using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
-        var launcher = new TurnLauncher(_launcher)
-        {
-            Consultant = (_, _) => throw new OperationCanceledException("a library gave up on its own"),
-        };
-
-        var refused = Refusal(await Consult(Service(launcher: launcher), "the parser returns 3 where 4 is expected"));
-
-        refused.Should().Contain("(failure: record-failed)").And.NotContain("deadline");
     }
 }

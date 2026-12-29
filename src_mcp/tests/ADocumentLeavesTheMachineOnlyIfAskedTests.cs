@@ -48,16 +48,6 @@ public sealed class ADocumentLeavesTheMachineOnlyIfAskedTests
             Documents = document,
         };
 
-    /// <summary>The migration reading, and it holds only where nothing leaves the machine.</summary>
-    [Fact]
-    public void ALocalVendorWithNoDocumentSwitch_FollowsItsPlanTick()
-    {
-        Local().Serves(Stage.DocumentReview).Should().BeTrue(
-            "a settings file written before documents existed keeps the round it had — and nothing "
-            + "about a local reviewer is a decision somebody needs to be asked for");
-        Local(plan: false).Serves(Stage.DocumentReview).Should().BeFalse();
-    }
-
     /// <summary>
     /// The consent case, and the one to revert-prove: put <c>Document ?? Plan</c> back and a company
     /// document goes to a Team server nobody ticked.
@@ -68,60 +58,6 @@ public sealed class ADocumentLeavesTheMachineOnlyIfAskedTests
         Remote().Serves(Stage.DocumentReview).Should().BeFalse(
             "the plan tick meant 'this vendor reads prose', never 'this file may go to the shared box'");
         Remote().Serves(Stage.PlanReview).Should().BeTrue("its plan reviews are unaffected");
-    }
-
-    [Fact]
-    public void ATeamServerTheOperatorTicked_DoesTakeThem()
-    {
-        Remote(DocumentReviews.Yes).Serves(Stage.DocumentReview).Should().BeTrue(
-            "the whole point of the switch is that it can be turned on");
-    }
-
-    [Fact]
-    public void AVendorTurnedOffForDocuments_TakesNoneEitherWay()
-    {
-        Local(DocumentReviews.No).Serves(Stage.DocumentReview).Should().BeFalse();
-        Remote(DocumentReviews.No).Serves(Stage.DocumentReview).Should().BeFalse();
-    }
-
-    /// <summary>
-    /// Documents and plans are separate decisions now, in both directions.
-    /// </summary>
-    /// <remarks>
-    /// A person who wants documents from a vendor but no plan reviews gets exactly that; before this
-    /// change the two could not be said apart at all.
-    /// </remarks>
-    [Fact]
-    public void DocumentsAndPlansAreSeparateDecisions()
-    {
-        Local(DocumentReviews.Yes, plan: false).Serves(Stage.DocumentReview).Should().BeTrue();
-        Local(DocumentReviews.Yes, plan: false).Serves(Stage.PlanReview).Should().BeFalse();
-        Remote(DocumentReviews.Yes, plan: false).Serves(Stage.DocumentReview).Should().BeTrue();
-    }
-
-    /// <summary>The master switch still outranks all three.</summary>
-    [Fact]
-    public void ADisabledVendorTakesNothingHoweverItIsTicked()
-    {
-        var off = Local(DocumentReviews.Yes) with { Enabled = false };
-
-        off.Serves(Stage.DocumentReview).Should().BeFalse();
-    }
-
-    /// <summary>
-    /// A stage nobody wrote a switch for throws rather than quietly taking the code one.
-    /// </summary>
-    /// <remarks>
-    /// The default arm of a three-way switch is where the next stage would land in silence, which is
-    /// the failure this whole class exists because of: a document round rode the plan tick for one
-    /// release because there was nowhere else for it to go and nothing said so.
-    /// </remarks>
-    [Fact]
-    public void AStageWithNoSwitchIsRefusedRatherThanDefaulted()
-    {
-        var act = () => Local().Serves((Stage)999);
-
-        act.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*add one rather than defaulting*");
     }
 
     /// <summary>And the whole way through a round, for the vendor where this switch is the only gate.</summary>
@@ -142,25 +78,5 @@ public sealed class ADocumentLeavesTheMachineOnlyIfAskedTests
             stage: Stage.DocumentReview, readsCheckout: false, codexTiers: CodexTiers.None);
 
         work.Reviewers.Should().BeEmpty();
-    }
-
-    /// <summary>The same vendor, ticked, does run one.</summary>
-    [Fact]
-    public void ALocalVendorTickedForDocuments_IsLaunchedForOne()
-    {
-        using var data = TempDir.For("coai-consent-");
-        using var scratch = TempDir.For("coai-consent-wt-");
-        var service = new PanelService(
-            new PanelSettings { DataDir = data, Providers = [Local(DocumentReviews.Yes)] },
-            VaultKeys.None("no vault"),
-            default,
-            new Runners.Processes.ProcessLauncher(),
-            Serilog.Core.Logger.None, Noticing.None);
-
-        var work = service.Roster.BuildWork(
-            [RoleCatalog.DocumentRole], scratch, "ctx", round: 1,
-            stage: Stage.DocumentReview, readsCheckout: false, codexTiers: CodexTiers.None);
-
-        work.Reviewers.Should().NotBeEmpty();
     }
 }

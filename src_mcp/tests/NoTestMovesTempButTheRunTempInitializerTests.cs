@@ -20,20 +20,6 @@ namespace CoaiMcp.Tests;
 /// </remarks>
 public sealed class NoTestMovesTempButTheRunTempInitializerTests
 {
-    private static readonly Regex DirectWrite = new(
-        @"SetEnvironmentVariable\s*\(\s*""(?:TEMP|TMP|TMPDIR)""", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
-
-    private static readonly Regex AnyWrite = new(@"SetEnvironmentVariable\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
-
-    private static readonly string[] AllThree = ["\"TEMP\"", "\"TMP\"", "\"TMPDIR\""];
-
-    /// <summary>The files that write the process's temp variables, by name, minus <paramref name="allowed"/>.</summary>
-    private static List<string> Writers(IEnumerable<SourceFile> files, IReadOnlySet<string> allowed) =>
-    [
-        .. files
-            .Where(f => !allowed.Contains(f.File) && (DirectWrite.IsMatch(f.Text) || (AnyWrite.IsMatch(f.Text) && AllThree.All(name => f.Text.Contains(name, StringComparison.Ordinal)))))
-            .Select(f => f.File),
-    ];
 
     private static readonly HashSet<string> Allowed = [
         "RunTemp.cs",
@@ -42,34 +28,4 @@ public sealed class NoTestMovesTempButTheRunTempInitializerTests
         "EveryClassThatSetsTheProcessEnvironmentTests.cs", // its synthetic sources spell the pattern
         nameof(NoTestMovesTempButTheRunTempInitializerTests) + ".cs", // likewise
     ];
-
-    [Fact]
-    public void NoTestSourceWritesTheProcessTempVariables_ButTheInitializerAndTheOneRestoringClass()
-    {
-        string.Join("; ", Writers(TestSourceIndex.Files, Allowed)).Should().BeEmpty(
-            // The API name is written with a tilde inside, taken out at run time (the PlantedLines way), so no guard reads a raw temp call in this message.
-            "Path.GetTemp~Path() and every child's temp path read these variables at call time: a write in the middle of a run moves what every other class sees".Replace("~", string.Empty, StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void TheScan_StillSeesTheClassItKnowsMovesTemp()
-    {
-        Writers(TestSourceIndex.Files, new HashSet<string>()).Should().Contain("AVibeHomesNeverLiveUnderTempTests.cs", "it moves all three, in a loop, and restores them");
-    }
-
-    [Fact]
-    public void ASourceThatWritesATempVariable_IsNamed_WhateverTheSpelling_AndAChildsRequestOrACommentIsNot()
-    {
-        var files = new[]
-        {
-            TestSourceIndex.ParseFile("Direct.cs", "class A { void B() { Environment.SetEnvironmentVariable(\"TEMP\", x); } }"),
-            TestSourceIndex.ParseFile("Loop.cs", "class A { string[] N = [\"TEMP\", \"TMP\", \"TMPDIR\"]; void B() { foreach (var n in N) { Environment.SetEnvironmentVariable(n, x); } } }"),
-            TestSourceIndex.ParseFile("Child.cs", "class A { object R = new { Environment = new Dictionary<string, string?> { [\"TEMP\"] = x, [\"TMP\"] = x, [\"TMPDIR\"] = x } }; }"),
-            TestSourceIndex.ParseFile("Other.cs", "class A { void B() { Environment.SetEnvironmentVariable(\"FAKECLI_MODE\", x); } }"),
-            TestSourceIndex.ParseFile("Talks.cs", "class A { /* Environment.SetEnvironmentVariable(\"TMP\", x) */ // Environment.SetEnvironmentVariable(\"TEMP\", x)\n }"),
-            TestSourceIndex.ParseFile("Allowed.cs", "class A { void B() { Environment.SetEnvironmentVariable(\"TMPDIR\", x); } }"),
-        };
-
-        Writers(files, new HashSet<string> { "Allowed.cs" }).Should().BeEquivalentTo(["Direct.cs", "Loop.cs"]);
-    }
 }

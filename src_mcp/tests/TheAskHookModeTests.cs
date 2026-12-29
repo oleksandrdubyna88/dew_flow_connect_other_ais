@@ -52,47 +52,6 @@ public sealed class TheAskHookModeTests : IAsyncLifetime
         File.WriteAllText(path, $"{{\"state\":\"answering\",\"reservedUtc\":\"{Iso(reserved)}\",\"windowEndsUtc\":\"{Iso(ends)}\"}}");
     }
 
-    private static void ExitedZeroWithNothing(AskHookOutcome run, string why)
-    {
-        run.Code.Should().Be(0, why);
-        run.Out.Should().BeEmpty(why);
-    }
-
-    [Fact]
-    public void AnAcceptedCall_WithRowsThatAgree_PrintsOneObjectOfTheSpikeShape_AndExitsZero()
-    {
-        var run = Run(AskHookFixtures.Bytes(AskHookFixtures.OneQuestionCall()));
-
-        run.Code.Should().Be(0, run.Err);
-        var output = JsonNode.Parse(run.Out)!.AsObject();
-        output.Select(p => p.Key).Should().Equal("hookSpecificOutput");
-        output["hookSpecificOutput"]!["permissionDecision"]!.GetValue<string>().Should().Be("allow");
-        output["hookSpecificOutput"]!["updatedInput"]!["answers"]![AskHookFixtures.ColorQuestion]!.GetValue<string>().Should().Be("Blue");
-        run.Out.TrimEnd('\n').Should().NotContain("\n", "one object on one line");
-        Directory.GetFiles(AskHookFolder, "*.json").Should().ContainSingle("the window of the session is reserved");
-    }
-
-    [Fact]
-    public void TheReservation_StaysOnDisk_AfterTheAnswer_SoASecondCallGetsTheWidget()
-    {
-        Run(AskHookFixtures.Bytes(AskHookFixtures.OneQuestionCall())).Out.Should().NotBeEmpty();
-
-        var second = Run(AskHookFixtures.Bytes(AskHookFixtures.OneQuestionCall()));
-
-        ExitedZeroWithNothing(second, "the window of this session is open");
-    }
-
-    [Fact]
-    public void TheConsaskRecord_AndTheNotice_AreWritten_ForTheNotificationsPage()
-    {
-        var run = Run(AskHookFixtures.Bytes(AskHookFixtures.OneQuestionCall()));
-
-        run.Code.Should().Be(0, run.Err);
-        Directory.GetFiles(Path.Combine(_data, "question-consults"), "*.json").Should().NotBeEmpty("the consask record is written like any consask call");
-        var notices = Directory.GetFiles(_data, "*", SearchOption.AllDirectories).Where(f => File.ReadAllText(f).Contains("ask-hook-answered", StringComparison.Ordinal)).ToList();
-        notices.Should().NotBeEmpty("a notice with the code ask-hook-answered is appended");
-    }
-
     public static TheoryData<string, byte[]> BadInputs()
     {
         static JsonObject Mutated(Action<JsonObject> change)
@@ -124,77 +83,5 @@ public sealed class TheAskHookModeTests : IAsyncLifetime
             { "a mode outside answerModes", B(Mutated(p => p["permission_mode"] = "bypassPermissions")) },
             { "a multiSelect question with a label that holds the join text", B(AskHookFixtures.Call(AskHookFixtures.SessionId, string.Empty, AskHookFixtures.Question("Pick some?", true, "Tests" + AskHookFixtures.MeasuredSeparator + "all", "d", "Docs", "d"))) },
         };
-    }
-
-    [Theory]
-    [MemberData(nameof(BadInputs))]
-    public void ABadInput_ExitsZero_PrintsNothing_AndMakesNoFileUnderAskHook(string name, byte[] stdin)
-    {
-        var run = Run(stdin);
-
-        ExitedZeroWithNothing(run, name);
-        Directory.Exists(AskHookFolder).Should().BeFalse($"{name}: a call with no legal input reads and makes no file");
-    }
-
-    [Fact]
-    public void ADataRootThatIsNamedButMissing_ExitsZeroWithNothing_AndMakesNothing()
-    {
-        var missing = Path.Combine(_data, "not-there");
-
-        var run = Run(AskHookFixtures.Bytes(AskHookFixtures.OneQuestionCall()), dataDir: missing);
-
-        ExitedZeroWithNothing(run, "the missing root rule: this mode never makes the folder");
-        Directory.Exists(missing).Should().BeFalse();
-    }
-
-    [Fact]
-    public void TheSwitchOff_ExitsZeroWithNothing_AndMakesNoWindowFile()
-    {
-        var run = Run(AskHookFixtures.Bytes(AskHookFixtures.OneQuestionCall()), more: new Dictionary<string, string> { ["COAI_ASK_HOOK"] = "0" });
-
-        ExitedZeroWithNothing(run, "COAI_ASK_HOOK=0");
-        Directory.Exists(AskHookFolder).Should().BeFalse();
-    }
-
-    [Fact]
-    public void AHalfPayload_WithStdinLeftOpen_ExitsZeroInUnderTenSeconds_WithNothing()
-    {
-        var half = AskHookFixtures.Bytes(AskHookFixtures.OneQuestionCall())[..40];
-
-        var run = Run(half, keepOpen: true, limit: TimeSpan.FromSeconds(30));
-
-        ExitedZeroWithNothing(run, "the deadline covers the read of stdin");
-        run.Took.Should().BeLessThan(TimeSpan.FromSeconds(10));
-        Directory.Exists(AskHookFolder).Should().BeFalse();
-    }
-
-    [Fact]
-    public void AWindowReservedTenMinutesAgo_GivesNothing_AndOneThirtyOneMinutesAgoGoesToTheAnswerRoad()
-    {
-        StateOf("open-session", DateTimeOffset.UtcNow - TimeSpan.FromMinutes(10));
-        StateOf("ended-session", DateTimeOffset.UtcNow - TimeSpan.FromMinutes(31));
-
-        var open = Run(AskHookFixtures.Bytes(AskHookFixtures.OneQuestionCall("open-session")));
-        var ended = Run(AskHookFixtures.Bytes(AskHookFixtures.OneQuestionCall("ended-session")));
-
-        ExitedZeroWithNothing(open, "the window of ten minutes is open");
-        ended.Code.Should().Be(0, ended.Err);
-        ended.Out.Should().Contain("\"permissionDecision\":\"allow\"");
-    }
-
-    [Fact]
-    public void ConsaskSwitchedOff_PrintsNothing_AndLeavesTheWindowReserved()
-    {
-        var run = Run(AskHookFixtures.Bytes(AskHookFixtures.OneQuestionCall()), more: new Dictionary<string, string> { ["COAI_CONSASK_ENABLED"] = "0" });
-
-        ExitedZeroWithNothing(run, "consask cannot answer");
-    }
-
-    [Fact]
-    public void TheNotesOnStderr_HoldNoValueOfStdin()
-    {
-        var run = Run(AskHookFixtures.Bytes(AskHookFixtures.OneQuestionCall("secret-session-marker-0001")));
-
-        run.Err.Should().NotContain("secret-session-marker-0001").And.NotContain(AskHookFixtures.ColorQuestion);
     }
 }

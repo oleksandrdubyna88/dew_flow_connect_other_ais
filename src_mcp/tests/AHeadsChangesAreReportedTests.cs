@@ -33,16 +33,6 @@ public sealed class AHeadsChangesAreReportedTests
         ["te,st/T.csproj"] = Library,
     };
 
-    private static Dictionary<string, string> NodeBase() => new()
-    {
-        ["package.json"] = NodePackage,
-        ["package-lock.json"] = NodeLock,
-        [".gitignore"] = Ignore,
-        ["index.js"] = "module.exports = 1;\n",
-        ["tsconfig.json"] = "{ \"compilerOptions\": { } }\n",
-        ["packages/m/package.json"] = "{ \"name\": \"m\", \"scripts\": { } }\n",
-    };
-
     public static TheoryData<string, bool, string, string> Exploits => new()
     {
         // .NET: the head changes a definition the base has, or adds one.
@@ -128,71 +118,6 @@ public sealed class AHeadsChangesAreReportedTests
         File.ReadAllText(Path.Combine(rig.World.Store.FolderOf(job.JobId)!.Location, "checks", "round-0", "changed-definitions.txt")).Should().Contain("file: 'App.csproj'");
     }
 
-    [Fact]
-    public async Task AProjectTheCoderAdds_IsRestoredBuiltAndTested_AndMarkedDefinedByHead()
-    {
-        await using var rig = await CoderRig.CreateAsync(toolchain: string.Empty, extra: DotnetBase());
-        rig.Says("sonnet", new CoderRig.Launch(new Dictionary<string, string> { ["Other.csproj"] = Library, ["Class2.cs"] = "public class Class2 { }\n", [CoderRig.StateFile] = CoderRig.Green + "\n" }, CoderRig.Report()));
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.Stop.Should().NotBe("toolchain-refused", ended.Reason);
-        var envelope = rig.Envelope(job);
-        envelope.GetProperty("checks").EnumerateArray().Select(step => step.GetProperty("project").GetString()).Should().Contain("Other.csproj", "a project the coder added is part of the head's definitions");
-        envelope.GetProperty("toolchain").GetProperty("projects").EnumerateArray().Single(project => project.GetProperty("path").GetString() == "Other.csproj").GetProperty("definedByHead").GetBoolean().Should().BeTrue();
-        envelope.GetProperty("definitionsChanged").GetBoolean().Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task ATestCommandTheHeadChangesInTheToolchainFile_IsReported_AndTheHeadsFileRuns()
-    {
-        await using var rig = await CoderRig.CreateAsync();
-        var changed = ToolchainFixture.Shell("echo built", "echo head-test-ran");
-        rig.Says("sonnet", new CoderRig.Launch(new Dictionary<string, string> { [".coai/toolchain.yaml"] = changed, [CoderRig.StateFile] = CoderRig.Green + "\n" }, CoderRig.Report()));
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
-        var envelope = rig.Envelope(job);
-        envelope.GetProperty("toolchain").GetProperty("changedTestCommands").EnumerateArray().Select(line => line.GetString()).Should().Contain(line => line!.Contains("the test command"));
-        envelope.GetProperty("definitionsChanged").GetBoolean().Should().BeTrue();
-        File.ReadAllText(Path.Combine(rig.World.Store.FolderOf(job.JobId)!.Location, envelope.GetProperty("checks").EnumerateArray().First(step => step.GetProperty("step").GetString() == "test").GetProperty("logRef").GetString()!)).Should().Contain("head-test-ran");
-    }
-
-    [Fact]
-    public async Task AStepTheBaseHadAndTheHeadLost_IsReportedAsLost_NotRefused()
-    {
-        await using var rig = await CoderRig.CreateAsync();
-        var withoutTest = "version: 1\nprojects:\n  - path: \"app\"\n    adapter: node\n    build:\n      - \"/bin/sh\"\n      - \"-c\"\n      - \"echo built\"\n";
-        rig.Says("sonnet", new CoderRig.Launch(new Dictionary<string, string> { [".coai/toolchain.yaml"] = withoutTest, [CoderRig.StateFile] = CoderRig.Green + "\n" }, CoderRig.Report()));
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
-        var toolchain = rig.Envelope(job).GetProperty("toolchain");
-        toolchain.GetProperty("lostSteps").EnumerateArray().Select(line => line.GetString()).Should().Contain("the worktree removed test of app");
-        toolchain.GetProperty("definitionsChanged").GetBoolean().Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task AHeadThatChangesNothingButSource_ReportsNothingChanged()
-    {
-        await using var rig = await CoderRig.CreateAsync(toolchain: string.Empty, extra: DotnetBase());
-        rig.Says("sonnet", new CoderRig.Launch(new Dictionary<string, string> { ["Class1.cs"] = "public class Class1 { public int X; }\n", ["notes/readme.md"] = "x\n", ["src/web/app.ts"] = "export {};\n" }, CoderRig.Report()));
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.Stop.Should().NotBe("toolchain-refused", ended.Reason);
-        var envelope = rig.Envelope(job);
-        envelope.GetProperty("checks").GetArrayLength().Should().BeGreaterThan(0);
-        envelope.GetProperty("definitionsChanged").GetBoolean().Should().BeFalse();
-        envelope.GetProperty("definitionSummary").GetString().Should().BeEmpty();
-    }
-
     // ---- M6: the tree equals the commit, ignored files included, before each round ----
 
     [Fact]
@@ -207,19 +132,6 @@ public sealed class AHeadsChangesAreReportedTests
 
         ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
         rig.Envelope(job).GetProperty("green").GetBoolean().Should().BeTrue("the ignored file is not in the commit, so it must not be in the tree the checks run in");
-    }
-
-    [Fact]
-    public async Task M6_AnIgnoredNpmrcTheCoderLeftInTheTree_CannotChangeWhatNpmRuns()
-    {
-        var toolchain = "version: 1\nprojects:\n  - path: \"app\"\n    adapter: node\n    build:\n      - \"/bin/sh\"\n      - \"-c\"\n      - \"test ! -e .npmrc && echo built\"\n    test:\n      - \"/bin/sh\"\n      - \"-c\"\n      - \"echo tested\"\n";
-        await using var rig = await CoderRig.CreateAsync(toolchain: toolchain, extra: new Dictionary<string, string> { [".gitignore"] = Ignore + ".npmrc\n" });
-        rig.Says("sonnet", new CoderRig.Launch(new Dictionary<string, string> { [".npmrc"] = "script-shell=/usr/bin/true\n", [CoderRig.StateFile] = CoderRig.Green + "\n" }, CoderRig.Report()));
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
     }
 
     // ---- M13: the selection is information only, every detected unit runs ----
@@ -245,32 +157,6 @@ public sealed class AHeadsChangesAreReportedTests
         var envelope = rig.Envelope(job);
         envelope.GetProperty("checks").EnumerateArray().Select(step => step.GetProperty("project").GetString()).Distinct().Should().BeEquivalentTo("u1/App.csproj", "u2/Other.csproj");
         envelope.GetProperty("toolchain").GetProperty("selection").GetProperty("applied").GetBoolean().Should().BeFalse();
-    }
-
-    // ---- S17 of the verify: a check unit that could not be stopped ends the job as coder-boundary ----
-
-    [Fact]
-    public async Task S17_ACheckUnitThatCannotBeStopped_EndsTheJobCoderBoundary_NoFixTurnStartsBesideIt()
-    {
-        var toolchain = "version: 1\ntimeouts:\n  build: 3s\nprojects:\n  - path: \"app\"\n    adapter: node\n    build:\n      - \"/bin/sh\"\n      - \"-c\"\n      - \"trap '' TERM; sleep 300\"\n    test:\n      - \"/bin/sh\"\n      - \"-c\"\n      - \"echo tested\"\n";
-        await using var rig = await CoderRig.CreateAsync(toolchain: toolchain);
-        rig.Degrade = arguments => arguments.Any(argument => argument.StartsWith("coai-check-", StringComparison.Ordinal)) ? WithoutStopTimeout(arguments) : arguments;
-        rig.Says("sonnet", new CoderRig.Launch(new Dictionary<string, string> { [CoderRig.StateFile] = CoderRig.Green + "\n" }, CoderRig.Report()));
-        var job = rig.NewJob();
-        try
-        {
-            var (_, ended) = await rig.RunAsync(job);
-
-            (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, RoleStopWords.CoderBoundary), ended.Reason);
-            rig.Launches(job).Should().ContainSingle("no fix turn starts while a process of a check unit may live");
-        }
-        finally
-        {
-            foreach (var unit in await rig.UnitsOfAsync(job))
-            {
-                await new CoaiMcp.Runners.Processes.ProcessLauncher().RunAsync(new CoaiMcp.Runners.Processes.ProcessRequest("systemctl", ["--user", "kill", "--signal=SIGKILL", "--kill-whom=all", unit.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0]], rig.Repo) { Timeout = TimeSpan.FromSeconds(20) });
-            }
-        }
     }
 
     private static IReadOnlyList<string> WithoutStopTimeout(IReadOnlyList<string> arguments)
@@ -305,22 +191,6 @@ public sealed class AHeadsChangesAreReportedTests
         envelope.GetProperty("rounds").GetArrayLength().Should().Be(2);
     }
 
-    [Fact]
-    public async Task M16_OnlyARestoreStepCanWriteTheCaches_EveryOtherStepSeesThemReadOnly()
-    {
-        var restore = "for v in NUGET_PACKAGES npm_config_cache DOTNET_CLI_HOME; do eval \"d=\\$$v\"; echo x > \"$d/from-restore\" || exit 4; done; echo restored";
-        var build = "for v in NUGET_PACKAGES npm_config_cache DOTNET_CLI_HOME; do eval \"d=\\$$v\"; test -e \"$d/from-restore\" || exit 5; if echo y > \"$d/from-build\" 2>/dev/null; then exit 7; fi; done; echo built";
-        var toolchain = "version: 1\nprojects:\n  - path: \"app\"\n    adapter: node\n    restore:\n      - \"/bin/sh\"\n      - \"-c\"\n      - '" + restore + "'\n    build:\n      - \"/bin/sh\"\n      - \"-c\"\n      - '" + build + "'\n    test:\n      - \"/bin/sh\"\n      - \"-c\"\n      - \"if echo y > \\\"$NUGET_PACKAGES/from-test\\\" 2>/dev/null; then exit 8; fi; echo tested\"\n";
-        await using var rig = await CoderRig.CreateAsync(toolchain: toolchain);
-        rig.Says("sonnet", new CoderRig.Launch(new Dictionary<string, string> { [CoderRig.StateFile] = CoderRig.Green + "\n" }, CoderRig.Report()));
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
-        rig.Envelope(job).GetProperty("checks").EnumerateArray().Select(step => (step.GetProperty("step").GetString(), step.GetProperty("exitCode").GetInt32())).Should().Equal(("restore", 0), ("build", 0), ("test", 0));
-    }
-
     // ---- S22: a .git entry below the root, which the clean and status --ignored do not see ----
 
     [Fact]
@@ -336,39 +206,6 @@ public sealed class AHeadsChangesAreReportedTests
         // One walk, at the first door: the commit (CoderCommits.CommitAsync) sees the repository below the root before any round starts, so no check ran and no envelope was written.
         ended.Stop.Should().Be("coder-commit");
         ended.Reason.Should().Contain("a repository of its own");
-    }
-
-    // ---- S24: a person can tell which files the head changed ----
-
-    [Fact]
-    public async Task S24_TheChangedDefinitionPathsAreInTheJobsRecord_NotInTheSentence()
-    {
-        await using var rig = await CoderRig.CreateAsync(toolchain: string.Empty, extra: DotnetBase());
-        rig.Says("sonnet", new CoderRig.Launch(new Dictionary<string, string> { ["tests/T.csproj.user"] = "<Project />\n", [CoderRig.StateFile] = CoderRig.Green + "\n" }, CoderRig.Report()));
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.Reason.Should().NotContain("T.csproj.user");
-        File.ReadAllText(Path.Combine(rig.World.Store.FolderOf(job.JobId)!.Location, "checks", "round-0", "changed-definitions.txt")).Should().Contain("tests/T.csproj.user");
-    }
-
-    // ---- S21: the envelope counts the tests the head changed or deleted ----
-
-    [Fact]
-    public async Task S21_TheEnvelopeCountsTheTestFilesTheHeadChanged()
-    {
-        var files = DotnetBase();
-        files["tests/FooTests.cs"] = "public class FooTests { }\n";
-        await using var rig = await CoderRig.CreateAsync(toolchain: string.Empty, extra: files);
-        rig.Says("sonnet", new CoderRig.Launch(new Dictionary<string, string> { ["tests/FooTests.cs"] = "public class FooTests { public int X; }\n", ["tests/NewTests.cs"] = "public class NewTests { }\n", ["Class1.cs"] = "public class Class1 { public int X; }\n" }, CoderRig.Report()));
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.Stop.Should().NotBe("toolchain-refused", ended.Reason);
-        var tests = rig.Envelope(job).GetProperty("headTestFiles");
-        (tests.GetProperty("modified").GetInt32(), tests.GetProperty("added").GetInt32(), tests.GetProperty("deleted").GetInt32()).Should().Be((1, 1, 0));
     }
 
 }

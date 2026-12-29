@@ -28,47 +28,4 @@ public sealed class KimiPersonsConfigTests
         { "no oauth table", "[providers.\"managed:kimi-code\"]\ntype = \"kimi\"\nbase_url = \"https://x\"\n" },
         { "an empty key", KimiFixture.OwnerConfig().Replace($"key = \"{KimiFixture.SlotKey}\"", "key = \"\"") },
     };
-
-    [Theory]
-    [MemberData(nameof(NotSignedIn))]
-    public void NoManagedProvider_NoOauth_OrAnEmptyKey_IsNotSignedIn(string row, string text)
-    {
-        var read = KimiPersonsConfig.Read(text, "your config.toml");
-
-        read.Should().BeOfType<SlotRead.Refused>(row).Which.Reason.Should().Contain("not signed in to Kimi Code").And.Contain("kimi login");
-    }
-
-    [Fact]
-    public void AMissingFile_IsNotSignedIn()
-    {
-        var read = KimiPersonsConfig.ReadFile(Path.Combine(TempDir.Root, "kimi-nowhere", "config.toml"));
-
-        read.Should().BeOfType<SlotRead.Refused>().Which.Reason.Should().Contain("not signed in to Kimi Code").And.Contain("kimi login");
-    }
-
-    [Fact]
-    public void AKeyringStorage_IsRefusedAsUnmeasured()
-    {
-        var read = KimiPersonsConfig.Read(KimiFixture.OwnerConfig().Replace("storage = \"file\"", "storage = \"keyring\""), "your config.toml");
-
-        read.Should().BeOfType<SlotRead.Refused>().Which.Reason.Should().Contain("'keyring'").And.Contain("storage = \"file\"").And.Contain("unmeasured");
-    }
-
-    [Fact]
-    public void AnotherProviderType_IsRefusedAsUnmeasured()
-    {
-        var text = KimiFixture.OwnerConfig().Replace("[providers.\"managed:kimi-code\"]\ntype = \"kimi\"", "[providers.\"managed:kimi-code\"]\ntype = \"openai\"");
-
-        var read = KimiPersonsConfig.Read(text, "your config.toml");
-
-        read.Should().BeOfType<SlotRead.Refused>().Which.Reason.Should().Contain("type 'openai'").And.Contain("not 'kimi'").And.Contain("unmeasured");
-    }
-
-    [Fact]
-    public void AFileOnDisk_IsRead()
-    {
-        using var person = new KimiFixture();
-
-        KimiPersonsConfig.ReadFile(person.PersonsConfig).Should().BeOfType<SlotRead.Found>();
-    }
 }

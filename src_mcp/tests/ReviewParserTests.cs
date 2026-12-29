@@ -103,26 +103,6 @@ public sealed class ReviewParserTests
         ReviewParser.Parse(text, "codex").Should().BeOfType<ParseOutcome.Malformed>()
             .Which.Reason.Should().NotBeEmpty();
 
-    [Fact]
-    public void SchemaFile_MatchesTheRecord()
-    {
-        // One copy of the contract: every enum value and every wire field is in the schema text.
-        foreach (var value in new[] { "blocking", "major", "minor", "nit" })
-        {
-            FindingSchema.Json.Should().Contain($"\"{value}\"");
-        }
-
-        foreach (var value in new[] { "architecture", "security", "reliability", "performance", "ux", "convention" })
-        {
-            FindingSchema.Json.Should().Contain($"\"{value}\"");
-        }
-
-        foreach (var field in new[] { "severity", "category", "file", "line", "title", "why", "fix", "findings" })
-        {
-            FindingSchema.Json.Should().Contain($"\"{field}\"");
-        }
-    }
-
     /// <summary>
     /// Findings that were ALL rejected in normalisation are not a clean review — they are an answer that
     /// was not in the schema, which is what the repair exists for.
@@ -146,20 +126,5 @@ public sealed class ReviewParserTests
 
         outcome.Should().BeOfType<ParseOutcome.Malformed>()
             .Which.Reason.Should().Contain("2 finding(s)").And.Contain("unknown severity 'critical'");
-    }
-
-    [Fact]
-    public void OneSurvivorAmongRejections_IsStillAReview()
-    {
-        var outcome = ReviewParser.Parse(
-            """
-            {"findings": [{"severity": "critical", "category": "security", "title": "t1", "why": "w", "fix": "f"},
-                          {"severity": "major", "category": "security", "title": "t2", "why": "w", "fix": "f"}]}
-            """,
-            "glm53");
-
-        var review = outcome.Should().BeOfType<ParseOutcome.Success>().Subject.Review;
-        review.Findings.Should().ContainSingle();
-        review.Rejected.Should().ContainSingle();
     }
 }

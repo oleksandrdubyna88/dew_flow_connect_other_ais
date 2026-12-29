@@ -18,12 +18,6 @@ internal sealed class ListedFolder(IReadOnlyDictionary<string, string> files) : 
     public WorkFile Read(string relative, int maxBytes) => _inner.Read(relative, maxBytes);
 
     internal static string BlobOf(string text) => BlobId.Sha1Of(Encoding.UTF8.GetBytes(text));
-
-    /// <summary>Every regular file of a folder on disk, read as text.</summary>
-    internal static ListedFolder OfDisk(string root) =>
-        new(Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
-            .Where(file => !new FileInfo(file).Attributes.HasFlag(FileAttributes.ReparsePoint))
-            .ToDictionary(file => Path.GetRelativePath(root, file).Replace('\\', '/'), file => File.ReadAllText(file, new UTF8Encoding(false)), StringComparer.Ordinal));
 }
 
 /// <summary>The vectors of <c>shared/work-pack-vectors.json</c>.</summary>

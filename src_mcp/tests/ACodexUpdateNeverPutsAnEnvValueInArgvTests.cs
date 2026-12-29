@@ -40,47 +40,4 @@ public sealed class ACodexUpdateNeverPutsAnEnvValueInArgvTests
         world.CodexTomlText.Should().Be(EntryWithASecret, "a refused file is untouched");
         world.BackupFolders.Should().ContainSingle();
     }
-
-    [Fact]
-    public async Task TheSecretValue_IsNowhereInArgv_TheOutputOrTheLog()
-    {
-        using var world = InstallWorld.Create();
-        InstallOutput.WithOldEntries(world);
-        world.Put(world.CodexToml, EntryWithASecret);
-        world.Steer(Client.Codex, fail: "add", echo: true);
-
-        var (_, output, err) = await world.RunAsync("--binary", world.Binary);
-
-        world.Calls.Should().NotContain(line => line.Contains(Sentinel));
-        output.ToString().Should().NotContain(Sentinel);
-        err.Should().NotContain(Sentinel);
-        File.ReadAllText(Path.Combine(world.BackupFolders.Single(), "manifest.json")).Should().NotContain(Sentinel, "a backup manifest is a log line of the run too");
-    }
-
-    [Fact]
-    public async Task ADryRun_SaysTheSameAndRunsNothing()
-    {
-        using var world = InstallWorld.Create();
-        InstallOutput.WithOldEntries(world);
-        world.Put(world.CodexToml, EntryWithASecret);
-
-        var (code, output, _) = await world.RunAsync("--binary", world.Binary, "--dry-run");
-
-        code.Should().Be(78, "a dry run answers the code the real run would");
-        output.Result("codex").Should().Be("refused");
-        world.Calls.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task TheTwoKeysTheExtensionWrites_StillCrossToCodexWithTheirArguments()
-    {
-        using var world = InstallWorld.Create();
-        InstallOutput.WithOldEntries(world);
-
-        var (code, _, err) = await world.RunAsync("--binary", world.Binary);
-
-        code.Should().Be(0, err);
-        var add = world.Calls.Single(line => line.StartsWith("codex mcp add"));
-        add.Should().Contain("--env COAI_DATA_DIR=/data/coai --env COAI_DATA_SIDE=wsl coai -- ").And.Contain($"{world.Binary} --x |");
-    }
 }

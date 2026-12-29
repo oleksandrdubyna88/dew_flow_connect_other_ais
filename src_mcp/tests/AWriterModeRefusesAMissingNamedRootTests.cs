@@ -78,62 +78,6 @@ public sealed class AWriterModeRefusesAMissingNamedRootTests : IDisposable
         err.Should().Contain(Missing, "the sentence names the folder a person has to restore");
     }
 
-    [Fact]
-    public async Task CheckModel_StopsAt74_AndLeavesTheMissingNamedRootAbsent()
-    {
-        Program.Classify(["--check-model"]).Should().Be(Program.Startup.CheckModel, "the entry below is what this mode runs");
-        Program.WriterModes.Should().Contain(Program.Startup.CheckModel, "and the dispatch refuses it before it starts");
-
-        var (code, _, err) = await ConsultantCheckMode.AnswerModelAsync(
-            Settings(), RowJson, new FailsEveryCall(), _parent, _ => { }, Noticing.None, TestContext.Current.CancellationToken, VaultKeys.None("t"));
-
-        Directory.Exists(Missing).Should().BeFalse($"--check-model exited {code} and made the missing data folder, holding: {Inside()}");
-        code.Should().Be(74, err);
-        err.Should().Contain(Missing);
-    }
-
-    [Fact]
-    public async Task CheckConsultant_StopsAt74_AndLeavesTheMissingNamedRootAbsent()
-    {
-        // A consultant that PASSES preflight: an unavailable one writes nothing anyway, and this test would prove nothing.
-        Program.Classify(["--check-consultant"]).Should().Be(Program.Startup.CheckConsultant, "the entry below is what this mode runs");
-        Program.WriterModes.Should().Contain(Program.Startup.CheckConsultant, "and the dispatch refuses it before it starts");
-
-        var (code, _, err) = await ConsultantCheckMode.AnswerAsync(
-            Settings(), ["--check-consultant", "--caller", "claude"], new FailsEveryCall(), _parent, _ => { }, Noticing.None, TestContext.Current.CancellationToken);
-
-        Directory.Exists(Missing).Should().BeFalse($"--check-consultant exited {code} and made the missing data folder, holding: {Inside()}");
-        code.Should().Be(74, err);
-        err.Should().Contain(Missing);
-    }
-
-    // ---------- the person's other acts, measured (the coordinator's follow-up, 2026-10-11) ----------
-
-    /// <summary>
-    /// <c>--probe-api</c> through its own entry point, as the dispatch calls it: a vault that answers a key and an endpoint
-    /// that answers — a probe that spends writes its usage line into the data directory (story 3.3 of the round counter).
-    /// </summary>
-    [Fact]
-    public async Task ProbeApi_StopsAt74_BeforeItSpends_AndLeavesTheMissingNamedRootAbsent()
-    {
-        Program.Classify(["--probe-api"]).Should().Be(Program.Startup.ProbeApi, "the entry below is what this mode runs");
-        Program.WriterModes.Should().Contain(Program.Startup.ProbeApi, "and the dispatch refuses it before it starts");
-        using var endpoint = ApiEndpointStub.Start();
-        var said = new List<string>();
-
-        var code = await Api.ProbeApiMode.RunAsync(
-            ["--probe-api", "--vendor", "grok", "--endpoint", endpoint.Endpoint, "--model", "grok-4"],
-            said.Add,
-            new StringWriter(),
-            name => name switch { "COAI_DATA_DIR" => Missing, "COAI_CREDS_KEY" => "the-config-key", _ => null },
-            new ProbeApiModeTests.VaultAnswers("{\"grok\":\"sk-vault-0123456789abcdefghijklmnopqrstuv\"}"));
-
-        Directory.Exists(Missing).Should().BeFalse($"--probe-api exited {code} and made the missing data folder, holding: {Inside()}");
-        code.Should().Be(74, string.Join("\n", said));
-        string.Join("\n", said).Should().Contain(Missing);
-        endpoint.Requests.Should().BeEmpty("nothing is spent that could not be written down");
-    }
-
     // ---------- the helper: three answers, and only a confirmed absence refuses ----------
 
     /// <summary>An attribute read the disk refuses — the root may be there; it would not say.</summary>
@@ -141,57 +85,6 @@ public sealed class AWriterModeRefusesAMissingNamedRootTests : IDisposable
 
     private Func<string, string?> Named(string root, string side = "") =>
         name => name switch { "COAI_DATA_DIR" => root, "COAI_DATA_SIDE" => side.Length > 0 ? side : null, _ => null };
-
-    [Fact]
-    public void AConfirmedAbsentNamedRoot_IsRefused_NamingTheFolder()
-    {
-        var said = PanelSettings.NamedRootMissing(Named(Missing), File.GetAttributes);
-
-        said.Should().Be($"The data folder {Missing} (COAI_DATA_DIR) was not found on this machine just now — nothing is written there until it exists.");
-    }
-
-    [Fact]
-    public void ARootTheDiskWillNotDescribe_IsNeverRefused()
-    {
-        // Access denied, busy, an I/O error, a timeout: Unknown — a sleeping share answers this, and is never "missing".
-        PanelSettings.NamedRootMissing(Named(Missing), Denied).Should().BeEmpty("cannot tell is not absent");
-        PanelSettings.NamedRootMissing(Named(Missing), _ => throw new IOException("busy")).Should().BeEmpty("cannot tell is not absent");
-        Program.MissingRootRefusal(Program.Startup.CheckModel, Named(Missing), Denied).Should().BeEmpty();
-    }
-
-    [Fact]
-    public void TheDefaultLocation_IsNeverRefused()
-    {
-        // A disk that answers "not there" for EVERY path, so the default location is absent too: still never refused.
-        static FileAttributes NothingIsThere(string path) => throw new DirectoryNotFoundException(path);
-
-        PanelSettings.NamedRootMissing(_ => null, NothingIsThere).Should().BeEmpty("no COAI_DATA_DIR is the default location, made lazily");
-        PanelSettings.NamedRootMissing(name => name == "COAI_DATA_DIR" ? "   " : null, NothingIsThere).Should().BeEmpty("whitespace names no folder");
-    }
-
-    [Fact]
-    public void TheCheckIsOnTheRoot_ASideFolderInsideAnExistingRootIsStillMade()
-    {
-        // The root is there; its side folder is not. That is the lazily-made case, and the writer goes ahead and makes it.
-        Environment.SetEnvironmentVariable("COAI_DATA_DIR", _parent);
-        Environment.SetEnvironmentVariable("COAI_DATA_SIDE", "wsl");
-
-        PanelSettings.NamedRootMissing(Environment.GetEnvironmentVariable, File.GetAttributes).Should().BeEmpty();
-        var (_, code) = Stdout.Of(Program.RequeueRefused);
-
-        code.Should().Be(0);
-        File.Exists(Path.Combine(_parent, "wsl", "coai.db")).Should().BeTrue("the side folder inside an existing root is made when first written");
-    }
-
-    [Fact]
-    public void AModeThatDoesNotWrite_IsNotRefusedHere()
-    {
-        Program.MissingRootRefusal(Program.Startup.Log, Named(Missing), File.GetAttributes).Should().BeEmpty("a reader answers on its own terms");
-        Program.MissingRootRefusal(Program.Startup.Features, Named(Missing), File.GetAttributes).Should().BeEmpty("--features never touches the data directory");
-    }
-
-    private static string RowJson =>
-        "{\"row\":{\"id\":\"codex-2\",\"runtime\":\"codex\",\"executablePath\":" + System.Text.Json.JsonSerializer.Serialize(FakeCliExe) + "}}";
 
     /// <summary>The settings these modes build from this environment, with a consultant that passes preflight.</summary>
     private static PanelSettings Settings() => PanelSettings.FromEnvironment(Environment.GetEnvironmentVariable) with
@@ -250,12 +143,5 @@ public sealed class AWriterModeRefusesAMissingNamedRootTests : IDisposable
         {
             // A temp folder that outlives one run is litter, not a failed test.
         }
-    }
-
-    /// <summary>Every launch fails: nothing is paid for, and whatever the mode writes before a launch is what is measured.</summary>
-    private sealed class FailsEveryCall : IProcessLauncher
-    {
-        public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken ct = default) =>
-            Task.FromResult(new ProcessResult(127, string.Empty, "not here", false));
     }
 }

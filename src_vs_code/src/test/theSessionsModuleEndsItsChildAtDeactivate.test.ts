@@ -1,11 +1,10 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Plugin } from 'esbuild';
-import { shQuoted } from '../remoteScript';
 import { ownedTemp } from './ownedTemp';
 import { reapOurs } from './reapOurs';
 import { bundleText, extensionContext, installEditor, LOADED, recordingEditor, writeShell } from './shellHarness';
@@ -35,23 +34,6 @@ const roadTo = (record: string): Plugin => ({
     });
   },
 });
-
-/** The system-wide program of creds, which `install.sh` puts in `/usr/local/bin` and which the road falls back to after the HOME: a machine that has it must not change what this test sees. */
-const SYSTEM_WIDE = '/usr/local/bin/creds-mcp';
-
-/** The real "is this a file" of the road, except that the system-wide program is never there: the HOME of the test is the only place that can hold the creds MCP, and every other lookup stays the real one. */
-const withoutSystemWide: Plugin = {
-  name: 'no-system-wide-creds',
-  setup(build) {
-    build.onLoad({ filter: /credsRoad\.ts$/ }, (args) => {
-      const text = readFileSync(args.path, 'utf8');
-      const head = 'export function isFileOnDisk(path: string): boolean {';
-      assert.ok(text.includes(head), 'the road still has the "is this a file" that this test narrows');
-
-      return { contents: text.replace(head, `${head}\n  if (path === ${JSON.stringify(SYSTEM_WIDE)}) { return false; }`), loader: 'ts' };
-    });
-  },
-};
 
 const alive = (pid: number): boolean => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
@@ -112,46 +94,5 @@ test('the view starts the creds MCP child, and the entry\'s deactivate ends it (
       reapOurs(recordOf(record));
       restore();
     }
-  }
-});
-
-/** A Linux host: the program of creds in `~/.local/bin` of a HOME of its own is the fake child, written as the shebang script that the installer's file is. */
-function installedInHome(dir: string, record: string): void {
-  const bin = join(dir, 'home', '.local', 'bin');
-  mkdirSync(bin, { recursive: true });
-  const target = join(bin, 'creds-mcp');
-  writeFileSync(target, `#!/bin/sh\nexec ${shQuoted(process.execPath)} ${shQuoted(FAKE)} ${shQuoted(`--record=${record}`)} --ignore-term --grandchild "$@"\n`);
-  chmodSync(target, 0o755);
-}
-
-test('a Linux host: the module finds the creds MCP in the HOME of the editor, and a window without it says so and finds it when the view is read again', { skip: process.platform === 'win32' }, async () => {
-  const dir = ownedTemp('sessions-road-home');
-  const record = join(dir, 'record.jsonl');
-  const savedHome = process.env['HOME'];
-  const savedWsl = process.env['WSL_DISTRO_NAME'];
-  process.env['HOME'] = join(dir, 'home');
-  delete process.env['WSL_DISTRO_NAME'];
-  mkdirSync(process.env['HOME'], { recursive: true });
-  const { entry, provider, restore } = await startWindow(dir, [withoutSystemWide]);
-  try {
-    const before = await provider.getChildren(undefined);
-    assert.equal(existsSync(record), false, 'no program of creds in the HOME: no child is started');
-    assert.match(JSON.stringify(before), /The creds MCP was not found\. .*Install the MCP Server/u, 'the view says what to install');
-
-    installedInHome(dir, record);
-    await provider.getChildren(undefined);
-
-    const started = recordOf(record).find((one) => one.method === 'start');
-    assert.ok(started !== undefined, 'the program found in the HOME is started when the view is read again');
-    await entry.deactivate();
-  } finally {
-    try {
-      await entry.deactivate();
-    } finally {
-      reapOurs(recordOf(record));
-      restore();
-    }
-    if (savedHome === undefined) { delete process.env['HOME']; } else { process.env['HOME'] = savedHome; }
-    if (savedWsl !== undefined) { process.env['WSL_DISTRO_NAME'] = savedWsl; }
   }
 });

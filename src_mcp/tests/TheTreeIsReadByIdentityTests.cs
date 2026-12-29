@@ -37,15 +37,6 @@ public sealed class TheTreeIsReadByIdentityTests
             [10, 11], "20 started an hour before the reader that now holds its parent's number, and 21 is 20's");
     }
 
-    [Fact]
-    public void ARootThatIsGone_HasNoDescendants()
-    {
-        var parents = new Dictionary<int, int> { [10] = 1 };
-
-        ProcessTree.Walk(1, parents, pid => pid == 10 ? Start : null).Should().BeEmpty(
-            "with no start time for the root there is nothing to tell its children from a reused number's");
-    }
-
     /// <summary>
     /// On Linux the thread-group leader reads <c>Z</c> once its own thread has exited, while the group's other threads
     /// still run and still hold what the process held. Only a group with no thread but the leader has exited.

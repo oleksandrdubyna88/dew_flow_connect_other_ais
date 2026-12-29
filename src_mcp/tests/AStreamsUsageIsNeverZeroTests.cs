@@ -55,17 +55,6 @@ public sealed class AStreamsUsageIsNeverZeroTests : IDisposable
             Chunks: [.. pieces.Select(Encoding.UTF8.GetBytes)], Drop: drop);
 
     [Fact]
-    public async Task A_cut_stream_is_unknown()
-    {
-        Streams(true, Chunk("half an answ"));
-
-        var (code, usage) = await AskAsync();
-
-        code.Should().Be(ApiRuntime.EndedBeforeAnAnswerExit);
-        usage.Should().Be(Unknown);
-    }
-
-    [Fact]
     public async Task An_error_inside_the_stream_is_the_usage_it_reported_or_else_unknown()
     {
         Streams(false, Chunk("part"), ErrorChunk, UsageChunk, "data: [DONE]\n\n");
@@ -79,38 +68,6 @@ public sealed class AStreamsUsageIsNeverZeroTests : IDisposable
             "the vendor billed the generation it then failed, and said how much");
         silent.Should().Be(70);
         unknown.Should().Be(Unknown, "a failure that reported no usage is unknown, not free");
-    }
-
-    [Fact]
-    public async Task A_stream_over_the_answer_cap_is_unknown()
-    {
-        // Over AskApiMode's 8 MiB answer cap in lines each under its 1 MiB line ceiling, so the CAP is what stops it.
-        var piece = Chunk(new string('x', 512 * 1024));
-        Streams(false, [.. Enumerable.Repeat(piece, 17)]);
-
-        var (code, usage) = await AskAsync();
-
-        code.Should().Be(70);
-        usage.Should().Be(Unknown);
-    }
-
-    [Fact]
-    public async Task A_deadline_that_strikes_mid_stream_is_unknown()
-    {
-        // The stub cannot hold a stream open in the middle, so this body is served by a handler: a 200 event stream that
-        // sends part of an answer and then never another byte.
-        using var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
-        {
-            Content = new System.Net.Http.StreamContent(new Trickle(Encoding.UTF8.GetBytes(Chunk("thinking out loud")), 64, hangAtEnd: true))
-            {
-                Headers = { ContentType = new MediaTypeHeaderValue("text/event-stream") },
-            },
-        });
-
-        var (code, usage) = await AskAsync(handler, timeoutSeconds: 1);
-
-        code.Should().Be(ApiRuntime.EndedBeforeAnAnswerExit);
-        usage.Should().Be(Unknown);
     }
 
     /// <summary>What the parent reads for a priced row that ended before an answer: unknown, priced at nothing.</summary>

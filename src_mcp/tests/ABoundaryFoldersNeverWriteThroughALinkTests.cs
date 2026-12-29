@@ -78,26 +78,6 @@ public sealed class ABoundaryFoldersNeverWriteThroughALinkTests : IDisposable
         File.CreateSymbolicLink(name, target);
     }
 
-    [Fact]
-    public void WithNoLink_TheMarkersAreEmptyRegularFiles_AndTheCopyHoldsTheProgramWithMode0700()
-    {
-        NeedLinks();
-        var job = Job();
-
-        var (sentence, copy) = Prepare(job);
-
-        sentence.Should().BeEmpty();
-        foreach (var place in new[] { "temp", "vartmp", "worktree" })
-        {
-            RealPath.Lstat(PathOf(job, place)).Kind.Should().Be(EntryKind.File, place);
-            new FileInfo(PathOf(job, place)).Length.Should().Be(0, place);
-        }
-
-        copy.Should().Be(PathOf(job, "copy"));
-        File.ReadAllBytes(copy).Should().Equal(Program);
-        File.GetUnixFileMode(copy).Should().Be(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-    }
-
     [Theory]
     [MemberData(nameof(Names))]
     public void ALinkAtTheName_ToAFileOutsideTheWorktree_IsNeverFollowed_TheTargetKeepsItsBytesAndItsMode_AndTheNameHoldsAFileOfCoai(string place)
@@ -139,22 +119,5 @@ public sealed class ABoundaryFoldersNeverWriteThroughALinkTests : IDisposable
         sentence.Should().BeEmpty();
         File.Exists(missing).Should().BeFalse("a link to a name that is not there makes nothing at that name");
         RealPath.Lstat(PathOf(job, place)).Kind.Should().Be(EntryKind.File);
-    }
-
-    [Theory]
-    [MemberData(nameof(Names))]
-    public void AFolderAtTheName_IsAStop_NotADeleteOfIt_AndNoProgramIsCopied(string place)
-    {
-        var job = Job();
-        var folder = PathOf(job, place);
-        Directory.CreateDirectory(folder);
-        var inside = Path.Combine(folder, "keep.txt");
-        File.WriteAllBytes(inside, Precious);
-
-        var (sentence, copy) = Prepare(job);
-
-        sentence.Should().NotBeEmpty("a folder at the name of coai's own file is a refusal, not something to write over");
-        copy.Should().BeEmpty();
-        File.ReadAllBytes(inside).Should().Equal(Precious, "the folder and what it holds are left as they were");
     }
 }

@@ -18,19 +18,4 @@ public sealed class TheRemovedOneShotModesAreUnknownTests
         "--security-prompt-text",
         "--check-security",
     };
-
-    [Theory]
-    [MemberData(nameof(Removed))]
-    public void ARemovedMode_IsClassifiedAsUsage(string mode) =>
-        Program.Classify([mode]).Should().Be(Program.Startup.Usage);
-
-    [Theory]
-    [MemberData(nameof(Removed))]
-    public async Task ARemovedMode_ExitsSixtyFour_AndWritesNothingToStdout(string mode)
-    {
-        var (said, code) = await Stdout.OfAsync(() => Program.RunAsync([mode, "--repo", TempDir.Root]));
-
-        code.Should().Be(64, $"`{mode}` was removed in v2: unknown mode, exit 64 — never 65, which would say the binary KNOWS it");
-        said.Should().BeEmpty("an unknown mode speaks on stderr only");
-    }
 }

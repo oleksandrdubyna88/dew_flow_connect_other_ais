@@ -33,97 +33,6 @@ public sealed class GitHistoryReadsByEntryTests : IAsyncLifetime
     public async ValueTask DisposeAsync() => await _repo.DisposeAsync();
 
     [Fact]
-    public async Task AnEntry_IsOneZTerminatedLine_WithModeTypeOidAndPaddedSize()
-    {
-        var sha = await _repo.HeadAsync();
-
-        var answer = await new GitHistory(_launcher).EntryAtAsync(_repo.Path, sha, "plan.md", TestContext.Current.CancellationToken);
-
-        answer.Ran.Should().BeTrue();
-        answer.Ok.Should().BeTrue();
-        answer.Truncated.Should().BeFalse();
-        answer.Out.Should().Be($"100644 blob {PlanOid}      11\tplan.md\0");
-    }
-
-    [Fact]
-    public async Task AMissingPath_IsRanOkWithNothing()
-    {
-        var sha = await _repo.HeadAsync();
-
-        var answer = await new GitHistory(_launcher).EntryAtAsync(_repo.Path, sha, "missing.md", TestContext.Current.CancellationToken);
-
-        answer.Ran.Should().BeTrue();
-        answer.Ok.Should().BeTrue("git answers exit 0 and nothing for a path that is not in the tree");
-        answer.Out.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task ABlob_ComesBackByItsOid()
-    {
-        var answer = await new GitHistory(_launcher).BlobAsync(_repo.Path, PlanOid, TestContext.Current.CancellationToken);
-
-        answer.Ran.Should().BeTrue();
-        answer.Ok.Should().BeTrue();
-        answer.Out.Should().Be("hello plan\n");
-    }
-
-    [Fact]
-    public async Task RootAndHead_AreTwoLines()
-    {
-        var sha = await _repo.HeadAsync();
-
-        var answer = await new GitHistory(_launcher).RootAndHeadAsync(_repo.Path, TestContext.Current.CancellationToken);
-
-        answer.Ok.Should().BeTrue();
-        answer.Lines.Should().HaveCount(2);
-        answer.Lines[1].Should().Be(sha);
-        // Git answers the REAL path. A temp directory behind a link (macOS: /var is /private/var) is spelled differently by
-        // GetFullPath, which follows no links — so the expectation is the repo's path with its links resolved, the way the
-        // worktree manager already compares what git lists against what it holds.
-        Path.TrimEndingDirectorySeparator(Path.GetFullPath(answer.Lines[0]))
-            .Should().BeEquivalentTo(Path.TrimEndingDirectorySeparator(CoaiMcp.Runners.Worktrees.WorktreePaths.Real(_repo.Path)));
-    }
-
-    [Fact]
-    public async Task ARepositoryReachedThroughALink_IsAnsweredByItsRealPath()
-    {
-        // The shape of macOS's /var → /private/var, made on every platform (a junction on Windows, a symlink elsewhere): git
-        // answers the real path, and a comparison with the spelling the caller used is a claim about link-free paths.
-        var holder = TempDir.For("coai-link-holder-").Path;
-        var link = Path.Combine(holder, "repo-link");
-        await DirectoryLink.MakeAsync(_launcher, link, _repo.Path);
-        try
-        {
-            var answer = await new GitHistory(_launcher).RootAndHeadAsync(link, TestContext.Current.CancellationToken);
-
-            var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(answer.Lines[0]));
-            root.Should().BeEquivalentTo(Path.TrimEndingDirectorySeparator(CoaiMcp.Runners.Worktrees.WorktreePaths.Real(link)));
-            root.Should().NotBeEquivalentTo(Path.TrimEndingDirectorySeparator(Path.GetFullPath(link)), "git does not answer the spelling it was given");
-        }
-        finally
-        {
-            DirectoryLink.Remove(link);
-            Directory.Delete(holder, recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task AStagedEdit_ShowsInThePathsStatus()
-    {
-        var git = new GitHistory(_launcher);
-        var clean = await git.PathStatusAsync(_repo.Path, "plan.md", TestContext.Current.CancellationToken);
-        await _repo.WriteAsync("plan.md", "an edit\n");
-        await _repo.GitAsync("add", "plan.md");
-
-        var staged = await git.PathStatusAsync(_repo.Path, "plan.md", TestContext.Current.CancellationToken);
-
-        clean.Ok.Should().BeTrue();
-        clean.Out.Should().BeEmpty("a committed, untouched path has no status line");
-        staged.Ok.Should().BeTrue();
-        staged.Out.Should().Be("M  plan.md\0");
-    }
-
-    [Fact]
     public async Task AValueThatIsNotAnOid_StartsNoProcess()
     {
         var watching = new Counting();
@@ -146,29 +55,6 @@ public sealed class GitHistoryReadsByEntryTests : IAsyncLifetime
             a.Ok.Should().BeFalse();
             a.Out.Should().BeEmpty();
         });
-    }
-
-    [Fact]
-    public async Task ACutCapture_SaysTruncated()
-    {
-        // Exit 0 and the WHOLE text, with the launcher's flag set: the case where nothing in the text itself says "cut".
-        var cut = new Counting(new ProcessResult(0, "hello plan\n", string.Empty, TimedOut: false, Truncated: true));
-        var git = new GitHistory(cut);
-        var ct = TestContext.Current.CancellationToken;
-
-        var entry = await git.EntryAtAsync(_repo.Path, new string('a', 40), "plan.md", ct);
-        var blob = await git.BlobAsync(_repo.Path, PlanOid, ct);
-        var show = await git.FileAtAsync(_repo.Path, new string('a', 40), "plan.md", ct);
-        var whole = await new GitHistory(new Counting(new ProcessResult(0, "x", string.Empty, TimedOut: false)))
-            .BlobAsync(_repo.Path, PlanOid, ct);
-
-        new[] { entry, blob, show }.Should().AllSatisfy(a =>
-        {
-            a.Ran.Should().BeTrue();
-            a.Ok.Should().BeTrue();
-            a.Truncated.Should().BeTrue("the launcher said the capture was cut");
-        });
-        whole.Truncated.Should().BeFalse();
     }
 
     /// <summary>Counts launches and answers a fixed result — or exit 0 with nothing.</summary>

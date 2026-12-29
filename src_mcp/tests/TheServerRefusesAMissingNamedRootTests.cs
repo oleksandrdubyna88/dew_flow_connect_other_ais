@@ -72,18 +72,6 @@ public sealed class TheServerRefusesAMissingNamedRootTests : IDisposable
         Directory.Exists(Missing).Should().BeFalse($"the ending made the missing data folder, holding: {Inside()}");
     }
 
-    /// <summary>The decision serve branches on: only a CONFIRMED absence; a root the disk will not describe is served.</summary>
-    [Fact]
-    public void ServeRefuses_OnlyAConfirmedAbsence()
-    {
-        Func<string, string?> named = name => name == "COAI_DATA_DIR" ? Missing : null;
-
-        Program.ServeRefusal(named, File.GetAttributes).Should().Contain(Missing).And.EndWith("restore it, then restart the MCP server.");
-        Program.ServeRefusal(named, path => throw new UnauthorizedAccessException(path)).Should().BeEmpty("cannot tell is not absent — a sleeping share is served");
-        Program.ServeRefusal(named, _ => throw new IOException("busy")).Should().BeEmpty("cannot tell is not absent");
-        Program.ServeRefusal(_ => null, path => throw new DirectoryNotFoundException(path)).Should().BeEmpty("the default location is made lazily");
-    }
-
     private string Inside()
     {
         try

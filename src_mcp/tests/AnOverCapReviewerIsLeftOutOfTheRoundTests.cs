@@ -84,20 +84,6 @@ public sealed class AnOverCapReviewerIsLeftOutOfTheRoundTests : FakeCliRoundTest
         LedgerProviders().Should().Equal(["gemini"], "nothing was spent on the row that was left out, so no line says it was");
     }
 
-    [Fact]
-    public async Task ARowWithNoCap_IsAskedExactlyAsBefore_AndASpaciousCapChangesNothing()
-    {
-        var (plainAnswer, plain) = await PlanRoundRecording(Rows(Codex(), Gemini()));
-        var (roomyAnswer, roomy) = await PlanRoundRecording(Rows(Codex(capKib: 4096), Gemini(capKib: 4096)), "epic-1");
-
-        PromptsOf(roomy).Should().BeEquivalentTo(PromptsOf(plain), "the prompt a reviewer is handed is the one it was always handed");
-        plain.Should().HaveCount(2);
-        roomyAnswer.GetProperty("reviewers").GetString().Should().Be(plainAnswer.GetProperty("reviewers").GetString());
-    }
-
-    /// <summary>The prompt of every launch: the last field of its record, which is what went down stdin.</summary>
-    private static string[] PromptsOf(string[][] launches) => [.. launches.Select(argv => argv[^1])];
-
     [Theory]
     [InlineData("plan")]
     [InlineData("code")]

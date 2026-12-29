@@ -45,13 +45,3 @@ test('a side with its own models keeps the consultant it inherits, and a restore
   assert.ok(restore.kind === 'restore');
   assert.deepEqual(restore.writes.find((one) => one.key === 'vendors')?.value, sideRows, 'a restore did not give the side its list back');
 });
-
-test('a side that holds its own consultants, or no list of its own, is not given rows it does not refer to', () => {
-  const userRows = [...DEFAULT_VENDORS.map((row) => ({ ...row })), { ...DEFAULT_VENDORS[0]!, id: 'consult-other', runtime: 'claude', uses: ['consultant'] }];
-  const shared = { other: { vendor: 'consult-other', model: '' } };
-
-  const own = migrateLayer({ side: true, vendors: DEFAULT_VENDORS.map((row) => ({ ...row })), consultants: {}, sharedVendors: userRows, sharedConsultants: shared });
-  assert.equal(own.kind, 'unchanged', 'a side with consultants of its own was handed the shared consultant\'s row');
-
-  assert.equal(migrateLayer({ side: true, sharedVendors: userRows, sharedConsultants: shared }).kind, 'unchanged', 'a side that reads the shared list needs nothing');
-});

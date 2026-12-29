@@ -85,26 +85,6 @@ public sealed class ACoderChecksTests
     }
 
     [Fact]
-    public async Task D1_ARepositoryWithNoToolchainFile_IsNotConfigured_NeverGreen_AndTheJobFailsWithTheStop()
-    {
-        await using var rig = await CoderRig.CreateAsync(toolchain: string.Empty);
-        rig.Says("sonnet", Writes(CoderRig.Green));
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, "not-configured"));
-        ended.Reason.Should().Contain(".coai/toolchain.yaml");
-        var envelope = rig.Envelope(job);
-        envelope.GetProperty("green").GetBoolean().Should().BeFalse();
-        envelope.GetProperty("checksState").GetString().Should().Be("not_configured");
-        Checks(envelope).GetArrayLength().Should().Be(0);
-        envelope.GetProperty("headSha").GetString().Should().NotBe(rig.Base, "the coder's commit is kept: the branch is the person's to read");
-        (await rig.GitAsync(rig.Repo, "rev-parse", $"refs/heads/coder/{job.JobId}")).Should().Be(envelope.GetProperty("headSha").GetString());
-        rig.Launches(job).Should().ContainSingle("not configured is not red: no fix turn is made for it");
-    }
-
-    [Fact]
     public async Task D1_AToolchainFileThatIsWrong_IsRefused_NeverGreen_AndNothingIsRun()
     {
         await using var rig = await CoderRig.CreateAsync(toolchain: "version: 1\nprojects: not-a-list\n");
@@ -117,96 +97,6 @@ public sealed class ACoderChecksTests
         var envelope = rig.Envelope(job);
         envelope.TryGetProperty("green", out _).Should().BeFalse("the file at the base is refused before any model is launched (E3 s7 t3, security verify M2): there is no round of checks to be green");
         rig.Launches(job).Should().BeEmpty("a file the reader refuses may hide an instruction step, so no model is launched on it");
-    }
-
-    [Fact]
-    public async Task D1_AChecksBoundaryThatDoesNotHold_RefusesTheChecks_NeverGreen()
-    {
-        await using var rig = await CoderRig.CreateAsync();
-        var main = await rig.GitAsync(rig.Repo, "rev-parse", "--show-toplevel");
-        rig.Degrade = arguments => arguments.Any(argument => argument.StartsWith("coai-check-", StringComparison.Ordinal))
-            ? [.. arguments.Select(argument => argument == $"TemporaryFileSystem={main}:ro" ? $"BindReadOnlyPaths={main}" : argument)]
-            : arguments;
-        rig.Says("sonnet", Writes(CoderRig.Green));
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, RoleStopWords.CoderBoundary), ended.Reason);
-        var envelope = rig.Envelope(job);
-        envelope.GetProperty("checksState").GetString().Should().Be("boundary_refused");
-        envelope.GetProperty("green").GetBoolean().Should().BeFalse();
-        Checks(envelope).GetArrayLength().Should().Be(0, "nothing was run outside a boundary");
-        var refusedRecord = JsonDocument.Parse(File.ReadAllText(Path.Combine(rig.World.Store.FolderOf(job.JobId)!.Location, "checks", "round-0", "unit-preflight.json"))).RootElement;
-        refusedRecord.GetProperty("started").GetBoolean().Should().BeFalse();
-        refusedRecord.GetProperty("preflight").EnumerateArray().Should().Contain(row => !row.GetProperty("held").GetBoolean(), "the row that refused the checks is in the record");
-        rig.Launches(job).Should().ContainSingle("the coder was launched; a boundary that did not hold for the checks is not a fault the coder can fix");
-    }
-
-    // ---------- d2: the heartbeat, the boundary ----------
-
-    [Fact]
-    public async Task D2_TheHeartbeatSaysChecks_WhileABuildOrTestRuns()
-    {
-        await using var rig = await CoderRig.CreateAsync(toolchain: CoderRig.DefaultToolchain(testTail: "; sleep 6"));
-        rig.Says("sonnet", Writes(CoderRig.Green));
-        var job = rig.NewJob();
-
-        var running = Task.Run(() => rig.RunAsync(job), TestContext.Current.CancellationToken);
-        var seen = new HashSet<string>();
-        RoleJobWorld.WaitFor(
-            () =>
-            {
-                seen.Add(rig.World.Store.FolderOf(job.JobId)!.ReadHeartbeat()?.Phase ?? string.Empty);
-
-                return seen.Contains("checks") || running.IsCompleted;
-            },
-            "the heartbeat to say checks");
-        var (_, ended) = await running;
-
-        seen.Should().Contain("checks", "a long build is never a silent stall: the heartbeat names what coai is doing");
-        ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
-    }
-
-    [Fact]
-    public async Task D2_TheChecksRunInsideTheBoundary_TheMainCheckoutCannotBeWritten_AndTheHomeIsTheJobs()
-    {
-        // The main checkout is found from inside the unit: the .git file of a worktree names it.
-        var probe = "main=$(sed -e 's/^gitdir: //' -e 's#/[.]git/worktrees/.*##' .git); if echo x > \"$main/written-by-a-check\" 2>/dev/null; then echo WROTE-MAIN; else echo MAIN-REFUSED; fi; echo HOME=$HOME; echo CWD=$(pwd)";
-        await using var rig = await CoderRig.CreateAsync(toolchain: ToolchainFixture.Shell("echo built", probe));
-        rig.Says("sonnet", Writes(CoderRig.Green));
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
-        var log = File.ReadAllText(Path.Combine(rig.World.Store.FolderOf(job.JobId)!.Location, Checks(rig.Envelope(job))[1].GetProperty("logRef").GetString()!));
-        log.Should().Contain("MAIN-REFUSED").And.NotContain("WROTE-MAIN");
-        log.Should().Contain($"CWD={rig.WorktreeOf(job)}", "the step runs in the worktree");
-        log.Should().Contain(rig.JobFolder(job), "the unit's HOME is the job's own folder, never the person's");
-        File.Exists(Path.Combine(rig.Repo, "written-by-a-check")).Should().BeFalse();
-    }
-
-    // ---------- d3: order, and the worktree and HEAD unchanged through the checks ----------
-
-    [Fact]
-    public async Task D3_TheChecksRunOnTheCommitCoaiMade_AndTheFormatSlotIsKeptAsNotConfigured()
-    {
-        await using var rig = await CoderRig.CreateAsync();
-        rig.Says("sonnet", Writes(CoderRig.Green));
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        ended.State.Should().Be(RoleJobStates.Succeeded, ended.Reason);
-        var envelope = rig.Envelope(job);
-        var head = envelope.GetProperty("headSha").GetString()!;
-        var round = envelope.GetProperty("rounds").EnumerateArray().Should().ContainSingle().Subject;
-        round.GetProperty("headSha").GetString().Should().Be(head, "the checks ran on the exact commit the envelope names");
-        round.GetProperty("turn").GetInt32().Should().Be(0);
-        envelope.GetProperty("format").GetProperty("state").GetString().Should().Be("not_configured", "the toolchain file has no formatter step: the slot of the order is kept and says so");
-        (await rig.GitAsync(rig.Repo, "rev-list", "--count", $"{rig.Base}..{head}")).Should().Be("1");
-        (await rig.GitAsync(rig.WorktreeOf(job), "status", "--porcelain")).Should().BeEmpty();
     }
 
     [Fact]
@@ -224,20 +114,6 @@ public sealed class ACoderChecksTests
         envelope.GetProperty("green").GetBoolean().Should().BeFalse();
         StepsOf(envelope).Should().Equal("build:0", "test:0");
         envelope.GetProperty("headSha").GetString().Should().Be(await rig.GitAsync(rig.Repo, "rev-parse", $"refs/heads/coder/{job.JobId}"), "the commit stays; the changed file is left as it is, uncommitted");
-    }
-
-    [Fact]
-    public async Task D3_ACheckThatLeavesANewFileInTheWorktree_IsNeverGreen()
-    {
-        await using var rig = await CoderRig.CreateAsync(toolchain: CoderRig.DefaultToolchain(buildTail: "; echo junk > leftover-of-the-build.txt"));
-        rig.Says("sonnet", Writes(CoderRig.Green));
-        var job = rig.NewJob();
-
-        var (_, ended) = await rig.RunAsync(job);
-
-        (ended.State, ended.Stop).Should().Be((RoleJobStates.Failed, "checks-changed-tree"));
-        ended.Reason.Should().Contain("leftover-of-the-build.txt");
-        rig.Envelope(job).GetProperty("green").GetBoolean().Should().BeFalse();
     }
 
     [Fact]

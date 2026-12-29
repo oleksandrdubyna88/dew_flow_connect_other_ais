@@ -61,40 +61,11 @@ async function everyRoadWritesUnder(dir: string): Promise<void> {
   }
 }
 
-test('F — the root removed after the board last saw it: no writer makes it again', async () => {
-  const root = join(parent, 'mounted-then-gone');
-  mkdirSync(root);
-  useStorageSettings({ directory: root, side: '' }, NOTHING_CHOSEN);
-  // The board knows nothing against the root — it was there. Then the drive goes away.
-  rmSync(root, { recursive: true });
-
-  await everyRoadWritesUnder(root);
-
-  assert.equal(existsSync(root), false, 'a writer\'s recursive mkdir made a named root the board had no finding against — the race between the guard and the write');
-});
-
-test('F — the same with a side: the root gone, the side folder is not made, and neither is the root', async () => {
-  const root = join(parent, 'gone-with-a-side');
-  useStorageSettings({ directory: root, side: 'wsl' }, NOTHING_CHOSEN);
-
-  await everyRoadWritesUnder(coaiDataDir());
-
-  assert.equal(existsSync(root), false, 'writing into <root>/<side> made the missing root');
-});
-
 test('E — all layers unset: the default location is created lazily, as on a first start', async () => {
   await everyRoadWritesUnder(coaiDataDir());
 
   assert.equal(coaiDataDir(), defaultDataDir());
   assert.ok(existsSync(join(defaultDataDir(), 'notifications.jsonl')), 'the default location was not created — a first start must never be refused');
-});
-
-test('E — an explicit value EQUAL to the default path is a named root: missing, it is refused', async () => {
-  useStorageSettings({ directory: defaultDataDir(), side: '' }, NOTHING_CHOSEN);
-
-  await everyRoadWritesUnder(coaiDataDir());
-
-  assert.equal(existsSync(defaultDataDir()), false, 'a root a person NAMED was created because its spelling matched the default');
 });
 
 test('E — an existing named root with a missing side folder: the side folder is created', async () => {

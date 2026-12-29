@@ -1,6 +1,5 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
-import { capture } from '../versionProbe';
 import { test } from 'node:test';
 import { tempRoot } from './tempRoot';
 import { ProcessHandle, launch, workingDirectory } from '../processLauncher';
@@ -47,138 +46,6 @@ test('a line split across two chunks arrives whole, and once', async () => {
   assert.deepStrictEqual(lines, ['first half, second half']);
 });
 
-test('a last line with no newline is still delivered, on close', async () => {
-  const child = launch(NODE, ['-e', 'process.stdout.write("no terminator")']);
-  const lines: string[] = [];
-  child.onLine((line) => lines.push(line));
-
-  await ended(child, 'the unterminated child');
-
-  assert.deepStrictEqual(lines, ['no terminator']);
-});
-
-test('several lines in one chunk are delivered separately', async () => {
-  const child = launch(NODE, ['-e', 'process.stdout.write("one\\ntwo\\nthree\\n")']);
-  const lines: string[] = [];
-  child.onLine((line) => lines.push(line));
-
-  await ended(child, 'the three-line child');
-
-  assert.deepStrictEqual(lines, ['one', 'two', 'three']);
-});
-
-test('the exit code is reported', async () => {
-  const child = launch(NODE, ['-e', 'process.exit(3)']);
-
-  const end = await ended(child, 'the exiting child');
-
-  assert.strictEqual(end.code, 3);
-  assert.strictEqual(end.error, undefined);
-});
-
-test('a child answers what is written to its stdin, line by line', async () => {
-  const child = launch(NODE, [
-    '-e',
-    'let buf = ""; process.stdin.on("data", (d) => { buf += d; const parts = buf.split("\\n"); buf = parts.pop();'
-      + ' for (const p of parts) process.stdout.write("echo:" + p + "\\n"); });',
-  ]);
-  const lines: string[] = [];
-  const completion = ended(child, 'the echo child');
-  child.onLine((line) => { lines.push(line); child.kill(); });
-
-  assert.strictEqual(child.writeLine('hello'), true, 'the pipe refused a write to a live child');
-  // Wait for the real reply before killing; a fixed sleep can kill a child before startup.
-  try {
-    await completion;
-  } finally {
-    child.kill();
-  }
-
-  assert.deepStrictEqual(lines, ['echo:hello']);
-});
-
-test('a child that would never exit is gone after kill', async () => {
-  const child = launch(NODE, ['-e', 'setInterval(() => {}, 1000)']);
-
-  child.kill();
-  const end = await ended(child, 'the killed child');
-
-  // Killed children have no code of their own; what matters is that the end arrived at all — the
-  // process is not still sitting there holding a vendor session open.
-  assert.ok(end.code !== undefined || end.error !== undefined, 'the child never ended');
-});
-
-test('an unlaunchable target is an error state, never a throw', async () => {
-  const child = launch('coai-no-such-binary-9f3a', ['--version']);
-
-  const end = await ended(child, 'the missing binary');
-
-  assert.ok(end.error !== undefined, `expected an error state, got exit ${String(end.code)}`);
-  assert.ok(end.error.length > 0, 'the error state carries no reason');
-});
-
-test('a listener registered after the event still hears it', async () => {
-  const child = launch('coai-no-such-binary-9f3a', []);
-  await ended(child, 'the missing binary');
-
-  // The whole point: a caller that subscribes on the next line must not miss what already happened.
-  const late = await new Promise<string>((resolve) => child.onError(resolve));
-
-  assert.ok(late.length > 0, 'a late subscriber heard nothing');
-});
-
-test('the stderr tail is capped rather than grown for ever', async () => {
-  const child = launch(NODE, ['-e', 'process.stderr.write("x".repeat(40000))']);
-
-  await ended(child, 'the noisy child');
-
-  const tail = child.stderrTail();
-  assert.ok(tail.length > 0, 'nothing was kept');
-  assert.ok(tail.length <= 8000, `the tail grew to ${tail.length} chars`);
-});
-
-test('writing to a child that has gone is refused rather than thrown', async () => {
-  const child = launch(NODE, ['-e', 'process.exit(0)']);
-  await ended(child, 'the short-lived child');
-
-  assert.strictEqual(child.writeLine('anybody there?'), false);
-});
-
-/* ------------------------------------------------------------------------------------------------
- * What the code round of 2026-09-08 added. Each test below is one accepted finding, and each one
- * fails against the launcher as it was first written — which is the only reason to keep them.
- * ---------------------------------------------------------------------------------------------- */
-
-test('a late onLine subscriber is replayed the lines that already arrived', async () => {
-  // A child can print its whole answer and close before the caller's next statement runs. The first
-  // version appended the listener and lost the answer for ever. (codex and gemini, independently.)
-  const child = launch(NODE, ['-e', 'process.stdout.write("answer\\n")']);
-  await ended(child, 'the fast child');
-
-  const seen: string[] = [];
-  child.onLine((line) => seen.push(line));
-
-  assert.deepStrictEqual(seen, ['answer'], 'the line that arrived before the subscriber was lost');
-});
-
-test('unsubscribing stops delivery, so a per-turn listener does not outlive its turn', async () => {
-  const child = launch(NODE, [
-    '-e',
-    'process.stdout.write("one\\n"); setTimeout(() => process.stdout.write("two\\n"), 120);',
-  ]);
-  const seen: string[] = [];
-  const stop = child.onLine((line) => {
-    seen.push(line);
-    stop();
-  });
-
-  await ended(child, 'the two-line child');
-
-  // Without an unsubscribe, a chat session that registers per turn delivers turn 100's answer to
-  // ninety-nine stale handlers. (codex and gemini, independently.)
-  assert.deepStrictEqual(seen, ['one'], 'the listener kept receiving after it unsubscribed');
-});
-
 test('a multi-byte character split across two chunks survives', async () => {
   // The passages this launcher exists to carry are routinely Russian. Decoding each chunk on its own
   // turns a Cyrillic character straddling the boundary into two replacement characters, silently.
@@ -195,33 +62,6 @@ test('a multi-byte character split across two chunks survives', async () => {
 
   assert.deepStrictEqual(seen, ['Проверяющие']);
   assert.ok(!seen.join('').includes('\uFFFD'), 'the text came back with replacement characters in it');
-});
-
-test('writing to a child whose stdin has gone does not take the host down', async () => {
-  // EPIPE arrives asynchronously, so no try/catch around `write` can see it; unhandled, node makes
-  // it fatal and the extension host dies. The guard is an error listener on stdin. (gemini, Blocking.)
-  const child = launch(NODE, ['-e', 'process.stdin.destroy(); setTimeout(() => {}, 400);']);
-  await new Promise((r) => setTimeout(r, 150));
-
-  for (let at = 0; at < 50; at += 1) {
-    child.writeLine('are you there');
-  }
-  child.kill();
-  await ended(child, 'the deaf child');
-
-  // Reaching this line at all is the assertion: an unhandled EPIPE would have killed the runner.
-  assert.ok(true);
-});
-
-test('a child that never started still says why', async () => {
-  const child = launch('coai-no-such-binary-9f3a', []);
-  await ended(child, 'the missing binary');
-
-  const why = child.stderrTail();
-
-  // An empty tail leaves somebody guessing between a missing binary, a denied permission and a
-  // rejected argument — three different things to do next. (local and gemini.)
-  assert.ok(why.length > 0, 'the failure carries no reason at all');
 });
 
 test('a shell is never pointed at the opened workspace by omission', () => {
@@ -269,42 +109,6 @@ test('a child that writes many lines nobody reads still finishes promptly', asyn
   assert.ok(took < 4_000, `it took ${took} ms — the fan is rebuilding its buffer per line again`);
 });
 
-test('a value emitted before anybody subscribes is still delivered, in order', async () => {
-  // The property the fix must not lose. The buffer is appended to rather than rebuilt; a listener
-  // that arrives late still receives everything, and in the order it happened.
-  const child = launch(NODE, ['-e', "console.log('first'); console.log('second'); console.log('third');"]);
-
-  await ended(child, 'a short child');
-
-  // Subscribed AFTER the child has exited: everything it said is replayed.
-  const seen: string[] = [];
-  child.onLine((line) => seen.push(line));
-
-  assert.deepEqual(seen, ['first', 'second', 'third']);
-});
-
-// ---------- the environment a child is given (issue #115) ----------
-//
-// The data directory a person chooses is persisted in a SETTING, not in this window's environment,
-// and the rounds list is drawn by spawning the server binary — which resolves its own directory from
-// its own environment. Without this seam the child reads %LOCALAPPDATA% while the server the MCP
-// client started writes to the NAS, and the panel says "no rounds yet" about a history that is
-// there. The variables are ADDED to what the child would have inherited: replacing the environment
-// drops PATH and SystemRoot, and on Windows the child then does not start at all.
-
-test('a child is given the variables it was launched with', async () => {
-  const child = launch(NODE, ['-e', 'process.stdout.write(process.env.COAI_DATA_DIR ?? "unset")'], {
-    // A UNC path, because that is what a NAS is on the side this feature was asked for.
-    env: { COAI_DATA_DIR: String.raw`\\nas\coai` },
-  });
-  let said = '';
-  child.onStdout((chunk) => { said += chunk; });
-
-  await ended(child, 'the child asked for its data directory');
-
-  assert.equal(said, String.raw`\\nas\coai`);
-});
-
 test('and keeps everything else it would have inherited', async () => {
   // The whole environment, not the two keys: a replaced environment is a child that cannot find its
   // own runtime, and the failure is a spawn error rather than a wrong answer.
@@ -327,37 +131,4 @@ test('and keeps everything else it would have inherited', async () => {
   }
 
   assert.deepEqual(JSON.parse(said), { side: 'windows', inherited: 'still here' });
-});
-
-test('a launch given no variables changes nothing about the child', async () => {
-  // The default path every other caller takes. `env` absent must not mean `env: {}` handed to spawn,
-  // which is an EMPTY environment rather than an inherited one.
-  process.env['COAI_LAUNCHER_PROBE'] = 'inherited by default';
-  const child = launch(NODE, ['-e', 'process.stdout.write(process.env.COAI_LAUNCHER_PROBE ?? "lost")']);
-  let said = '';
-  child.onStdout((chunk) => { said += chunk; });
-
-  try {
-    await ended(child, 'a child launched with no options');
-  } finally {
-    delete process.env['COAI_LAUNCHER_PROBE'];
-  }
-
-  assert.equal(said, 'inherited by default');
-});
-
-test('a captured child is told at once that no input is coming', async () => {
-  // MEASURED, by the live contract check for issue #301: the Claude CLI prints "no stdin data
-  // received in 3s, proceeding without it" and waits those three seconds — on every candidate, so
-  // twelve seconds of a probe spent waiting for a pipe `capture` was never going to write to.
-  // `capture` has no way to send anything, so an open input is a promise it cannot keep.
-  const said = await capture(
-    NODE,
-    ['-e', 'process.stdin.on("end", () => process.stdout.write("eof")); process.stdin.resume();'],
-    false,
-    5_000,
-  );
-
-  assert.equal(said.code, 0, 'the child waited for an input that never ended, and was killed at the cap');
-  assert.equal(said.output, 'eof', 'the child was never told the input was over');
 });

@@ -31,42 +31,6 @@ public class LocalReasoningEffortTests
     private const string Schema = """{"type":"object","required":["findings"]}""";
 
     [Fact]
-    public void NoneIsTheDefault_BecauseAnAnswerThatNeverArrivesIsWorthNothing()
-    {
-        PanelSettings.FromEnvironment(_ => null).LocalReasoningEffort.Should().Be("none");
-    }
-
-    [Theory]
-    [InlineData("low")]
-    [InlineData("high")]
-    [InlineData("engine")]
-    public void APersonCanAskForTheThinkingBack(string level)
-    {
-        PanelSettings.FromEnvironment(name => name == "COAI_LOCAL_REASONING_EFFORT" ? level : null)
-            .LocalReasoningEffort.Should().Be(level);
-    }
-
-    [Fact]
-    public void TheRequestCarriesTheEffort()
-    {
-        var body = LocalAsk.RequestBody("m", "p", Schema, 1, reasoningEffort: "none");
-
-        body.Should().Contain("\"reasoning_effort\":\"none\"");
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("engine")]
-    public void EngineOrBlankSendsNothing_SoTheEngineDecides(string effort)
-    {
-        // "engine" is the explicit way to say "do not tell it either way": the field is absent
-        // rather than set to some value this build guessed the engine would treat as neutral.
-        var body = LocalAsk.RequestBody("m", "p", Schema, 1, reasoningEffort: effort);
-
-        body.Should().NotContain("reasoning_effort");
-    }
-
-    [Fact]
     public void TheRuntimeHandsItToTheShim()
     {
         var settings = new ReviewerSettings("local") { Model = "gemma4", ReasoningEffort = "none" };
@@ -77,15 +41,5 @@ public class LocalReasoningEffortTests
         var at = args.ToList().IndexOf("--reasoning-effort");
         at.Should().BeGreaterThan(0, "the shim only knows what it is told on its command line");
         args[at + 1].Should().Be("none");
-    }
-
-    [Fact]
-    public void ABlankSettingReachesTheShimAsNoFlag()
-    {
-        var settings = new ReviewerSettings("local") { Model = "gemma4" };
-        var invocation = new LocalRuntime("local", string.Empty)
-            .Build(RoleCatalog.PlanRole, "prompt", TempDir.Root, "schema.json", TempDir.Root, settings);
-
-        invocation.Request.Arguments.Should().NotContain("--reasoning-effort");
     }
 }

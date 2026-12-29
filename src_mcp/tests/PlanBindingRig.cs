@@ -114,18 +114,6 @@ internal sealed class PlanBindingRig : IAsyncDisposable
         return head;
     }
 
-    /// <summary>One more commit on a branch (the checkout is left where it was) — what a coder does between two code rounds.</summary>
-    internal async Task<string> CommitOnAsync(string branch, string file)
-    {
-        var back = await GitOutAsync("rev-parse", "--abbrev-ref", "HEAD");
-        await GitAsync("checkout", branch);
-        BaScenario.Write(Repo, file, $"another commit that wrote {file}\n");
-        var head = await CommitAsync($"more work in {file}");
-        await GitAsync("checkout", back);
-
-        return head;
-    }
-
     /// <summary>Everything about a session that a round or a resolve could move — what a sibling's work must leave as it was.</summary>
     internal static (string Id, Stage Stage, int Rounds, int Run, bool Awaiting, bool Proceeded, int Rejections, int Pending, string PlanText, string Inherited) Snapshot(PersistedSession session) =>
         (session.State.SessionId, session.State.Stage, session.Rounds.Count, session.State.RoundsRunThisStage, session.State.AwaitingResolve, session.State.PlanProceeded, session.State.Rejections.Length, session.Pending.Count, session.PlanText, session.State.Inherited?.ToString() ?? string.Empty);

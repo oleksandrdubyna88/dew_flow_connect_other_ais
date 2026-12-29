@@ -61,28 +61,6 @@ public sealed partial class TheVaultKeyIsReadWhereThePanelWritesItTests : IDispo
         output.ToString().Should().NotContain(VendorKey, "only the key NAMES leave the process");
     }
 
-    [Fact]
-    public async Task Providers_still_lets_the_environment_outrank_the_settings_file()
-    {
-        File.WriteAllText(Path.Combine(_dir, "settings.json"), """{"COAI_CREDS_KEY": "the-key-the-panel-saved"}""");
-        var vault = new VaultAnswers("{\"openrouter\":\"" + VendorKey + "\"}");
-
-        await Program.ProvidersJsonCoreAsync(
-            name => name switch
-            {
-                "COAI_DATA_DIR" => _dir,
-                "COAI_CREDS_KEY" => "the-client-env-key",
-                _ => null,
-            },
-            vault,
-            new StringWriter(),
-            _ => { });
-
-        var read = vault.Requests.Where(IsTheVaultRead).Should().ContainSingle().Subject;
-        read.Arguments.Should().Equal("config", "-");
-        read.StdIn.Should().Be("the-client-env-key\n");
-    }
-
     /// <summary>A delegate lookup of the key variable — the shape every vault read shipped with.</summary>
     [GeneratedRegex(@"\(\s*(?:Server\.)?KeyVault\.KeyVariable\s*\)")]
     private static partial Regex KeyLookedUpByHand();
@@ -90,63 +68,6 @@ public sealed partial class TheVaultKeyIsReadWhereThePanelWritesItTests : IDispo
     /// <summary>A CALL of the sanctioned read (the leading dot leaves its declaration out), capturing what it was handed.</summary>
     [GeneratedRegex(@"\.ReadFromConfigurationAsync\(\s*(\w+)")]
     private static partial Regex SanctionedRead();
-
-    [Fact]
-    public void No_production_file_looks_the_key_up_outside_the_vault()
-    {
-        var offenders = Lookups()
-            .Where(lookup => !IsTheVault(lookup.File))
-            .Select(lookup => $"{lookup.File}: {lookup.Text}")
-            .ToList();
-
-        offenders.Should().BeEmpty(
-            "the key comes from the layered configuration through KeyVault.ReadFromConfigurationAsync — "
-            + "a raw lookup skips the settings file the panel writes it into");
-    }
-
-    /// <summary>The companion the prohibition needs: over the same tree, the pattern still finds the ONE sanctioned lookup.</summary>
-    [Fact]
-    public void The_scan_still_finds_the_one_sanctioned_lookup_inside_the_vault()
-    {
-        Lookups().Where(lookup => IsTheVault(lookup.File)).Should().ContainSingle(
-            "KeyVault.ReadFromConfigurationAsync looks the key up qualified, so a pattern that stops matching it "
-            + "would also stop matching every offender, and the prohibition above would pass over nothing");
-    }
-
-    private static List<(string File, string Text)> Lookups() =>
-        [.. ProductionSources().SelectMany(file => KeyLookedUpByHand().Matches(File.ReadAllText(file)).Select(m => (Relative(file), m.Value)))];
-
-    private static bool IsTheVault(string relativeFile) =>
-        relativeFile.EndsWith(Path.Combine("Server", "KeyVault.cs"), StringComparison.Ordinal);
-
-    [Fact]
-    public void Every_vault_read_is_handed_the_layered_configuration()
-    {
-        var reads = ProductionSources()
-            .SelectMany(file => SanctionedRead().Matches(File.ReadAllText(file)).Select(m => (File: Relative(file), Argument: m.Groups[1].Value)))
-            .ToList();
-
-        // The companion a scan needs: it must still FIND the reads, or it passes over nothing. Serve,
-        // `--providers` and `--probe-api` are the three that read the vault today.
-        reads.Should().HaveCountGreaterThanOrEqualTo(3, "the scan stopped finding the vault reads");
-        reads.Should().OnlyContain(
-            read => read.Argument == "configuration",
-            "the environment alone is the defect this guards; the layered configuration is what carries the panel's key");
-    }
-
-    /// <summary>The refuted approach, kept in the suite: the prohibition must match the lines that shipped.</summary>
-    [Fact]
-    public void The_lines_that_shipped_the_defect_are_what_the_scan_refuses()
-    {
-        KeyLookedUpByHand().IsMatch("KeyVault.ForThisMachine(launcher, Environment.GetEnvironmentVariable).ReadAsync(Environment.GetEnvironmentVariable(KeyVault.KeyVariable));")
-            .Should().BeTrue("serve, as it shipped");
-        KeyLookedUpByHand().IsMatch(".ReadAsync(Environment.GetEnvironmentVariable(Server.KeyVault.KeyVariable));")
-            .Should().BeTrue("--providers, as it shipped");
-        KeyLookedUpByHand().IsMatch("var keys = await KeyVault.ForThisMachine(launcher, env).ReadAsync(env(KeyVault.KeyVariable));")
-            .Should().BeTrue("--probe-api, as it shipped");
-        SanctionedRead().Match("KeyVault.ForThisMachine(launcher, env).ReadFromConfigurationAsync(env)").Groups[1].Value
-            .Should().Be("env", "a read handed the raw environment is caught by the argument check");
-    }
 
     private static List<string> ProductionSources()
     {

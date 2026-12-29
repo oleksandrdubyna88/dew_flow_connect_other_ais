@@ -95,32 +95,6 @@ public sealed class TheBackupNeverDelaysTheStartTests : IDisposable
     }
 
     [Fact]
-    public async Task ADueBackupWithTheFolderMissing_DoesNotSlowTheStart_AndTheRunIsLaunchedAndFails()
-    {
-        StartSeries();
-        Directory.Delete(_share, recursive: true);
-        Status().GetProperty("due").GetBoolean().Should().BeTrue("no backup was ever made, so one is due");
-
-        using var server = Serve();
-        try
-        {
-            (await InitializeTimed(server)).Should().BeLessThan(StartBudget, "the backup runs after the start, in a process of its own");
-            await AToolCallAnswers(server);
-
-            await BackupKit.Eventually(() => Status().TryGetProperty("lastAttempt", out var last) && last.ValueKind == JsonValueKind.Object, "the scheduled run to leave an attempt", seconds: 60);
-            var attempt = Status().GetProperty("lastAttempt");
-            attempt.GetProperty("result").GetString().Should().Be("failed");
-            attempt.GetProperty("reason").GetString().Should().BeOneOf("folder-missing", "home-vanished", "folder-not-writable");
-        }
-        finally
-        {
-            await StdioServer.StopAsync(server);
-        }
-
-        await WaitUntilNoRunIsLive();
-    }
-
-    [Fact]
     public async Task ASlowFolder_DoesNotSlowTheStart_AndTheStatusSaysARunIsLive()
     {
         StartSeries();

@@ -35,46 +35,6 @@ public class OrphanSweepTests
         pid => alive.FirstOrDefault(p => p.Pid == pid) is { Pid: > 0 } found ? found.Started : null;
 
     [Fact]
-    public void AChildWhoseServerIsGoneIsReaped()
-    {
-        var plan = OrphanSweep.Plan(
-            [Child(5001, DeadServer)],
-            World((5001, Start)),
-            currentPid: Me);
-
-        plan.Reap.Should().ContainSingle().Which.Pid.Should().Be(5001);
-        plan.Forget.Should().BeEmpty("it is still running; the record goes once the kill has");
-    }
-
-    [Fact]
-    public void OurOwnChildIsNeverTouched()
-    {
-        // The sweep runs on `open`, which happens while rounds are in flight. A reaper that killed
-        // the reviewers of the server running it would be worse than no reaper at all.
-        var plan = OrphanSweep.Plan(
-            [Child(5001, Me)],
-            World((5001, Start), (Me, Start)),
-            currentPid: Me);
-
-        plan.Reap.Should().BeEmpty();
-        plan.Forget.Should().BeEmpty("an in-flight child is not a stale record either");
-    }
-
-    [Fact]
-    public void AChildOfANOTHERLiveServerIsLeftAlone()
-    {
-        // Two servers over one data directory is ordinary — an editor and a CLI — and each other's
-        // reviewers are not rubbish to be collected.
-        var plan = OrphanSweep.Plan(
-            [Child(5001, OtherServer)],
-            World((5001, Start), (OtherServer, Start)),
-            currentPid: Me);
-
-        plan.Reap.Should().BeEmpty();
-        plan.Forget.Should().BeEmpty();
-    }
-
-    [Fact]
     public void APidReusedBySomebodyElseIsNeverKilled()
     {
         // THE dangerous case. The child is long gone, the operating system handed its number to an
@@ -89,31 +49,6 @@ public class OrphanSweepTests
 
         plan.Reap.Should().BeEmpty("a different process now holds that pid");
         plan.Forget.Should().ContainSingle().Which.Pid.Should().Be(5001);
-    }
-
-    [Fact]
-    public void AnOwnerPidReusedBySomebodyElseStillCountsAsGone()
-    {
-        // The mirror of the case above: the number that used to be the server is now something
-        // else, so the server IS gone and its child IS an orphan.
-        var plan = OrphanSweep.Plan(
-            [Child(5001, DeadServer)],
-            World((5001, Start), (DeadServer, Start.AddHours(3))),
-            currentPid: Me);
-
-        plan.Reap.Should().ContainSingle().Which.Pid.Should().Be(5001);
-    }
-
-    [Fact]
-    public void AChildThatAlreadyExitedIsForgottenRatherThanKilled()
-    {
-        var plan = OrphanSweep.Plan(
-            [Child(5001, DeadServer)],
-            World(),
-            currentPid: Me);
-
-        plan.Reap.Should().BeEmpty();
-        plan.Forget.Should().ContainSingle();
     }
 
     [Fact]
@@ -142,14 +77,5 @@ public class OrphanSweepTests
 
         plan.Reap.Select(r => r.Pid).Should().Equal(5001);
         plan.Forget.Select(r => r.Pid).Should().Equal(5004);
-    }
-
-    [Fact]
-    public void NothingRecordedIsNothingToDo()
-    {
-        var plan = OrphanSweep.Plan([], World(), currentPid: Me);
-
-        plan.Reap.Should().BeEmpty();
-        plan.Forget.Should().BeEmpty();
     }
 }

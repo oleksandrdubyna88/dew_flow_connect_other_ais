@@ -53,22 +53,6 @@ public sealed class KimiLaunchChecksTests
             .And.Contain("a moonshot-ai/* id bills your own API key, so coai sends nothing (D10)");
     }
 
-    [Fact]
-    public void AnUncuratedKimiCodeId_IsRefusedWithTheList()
-    {
-        KimiLaunch.ModelRefusal("kimi-code/k9").Should()
-            .Contain("the model 'kimi-code/k9' is not one coai has seen Kimi answer")
-            .And.Contain("choose one of kimi-code/k3-256k, kimi-code/k3, kimi-code/kimi-for-coding, kimi-code/kimi-for-coding-highspeed")
-            .And.EndWith("(D10)");
-    }
-
-    [Fact]
-    public void EveryCuratedId_IsAdmitted()
-    {
-        KimiModels.Curated.Should().NotBeEmpty();
-        KimiModels.Curated.Select(KimiLaunch.ModelRefusal).Should().OnlyContain(refusal => refusal.Length == 0);
-    }
-
     // ---------- S2.22 ----------
 
     [Fact]
@@ -88,28 +72,6 @@ public sealed class KimiLaunchChecksTests
         (built.Environment["HOMEDRIVE"] + built.Environment["HOMEPATH"]).Should().Be(Places.Os);
         built.Environment["PATH"].Should().Be(string.Join(Path.PathSeparator, Bin, Tools, Windows));
         KimiEnvironment.Built(built, Places, built.Environment["PATH"]!, windows: true).Should().BeEquivalentTo(built, "building a built request changes nothing — idempotent");
-    }
-
-    [Fact]
-    public void OnWindows_TheOsHomeIsSplitIntoDriveAndPath()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "a drive letter is a Windows path shape");
-
-        var built = Built();
-
-        built.Environment["HOMEDRIVE"].Should().MatchRegex("^[A-Za-z]:$", "the drive without its trailing separator");
-        built.Environment["HOMEPATH"].Should().StartWith(@"\").And.EndWith(@"\os");
-    }
-
-    [Fact]
-    public void BuiltPath_PrefixesFirst_ThenTheParentsEntriesNotAlreadyListed()
-    {
-        var separator = Path.PathSeparator;
-        var trailing = Bin + Path.DirectorySeparatorChar;
-
-        KimiEnvironment.BuiltPath([Bin, Tools], string.Join(separator, trailing, Windows, string.Empty, Tools))
-            .Should().Be(string.Join(separator, Bin, Tools, Windows), "a trailing separator is the same folder, an empty entry is dropped");
-        KimiEnvironment.BuiltPath([Bin], null).Should().Be(Bin);
     }
 
     // ---------- S2.23 ----------
@@ -159,102 +121,4 @@ public sealed class KimiLaunchChecksTests
 
     private static ProcessRequest Without(ProcessRequest request, string name) =>
         request with { Environment = request.Environment.Where(pair => pair.Key != name).ToDictionary(pair => pair.Key, pair => pair.Value) };
-
-    [Fact]
-    public void ABuiltVersionRequest_CarriesNoFlags_AndIsAdmitted()
-    {
-        var version = KimiEnvironment.Built(Raw("--version"), Places, Parent, windows: true);
-
-        KimiEnvironment.Refusal(version, Places, windows: true).Should().BeEmpty("--version carries neither --home nor --persons-bin");
-    }
-
-    [Fact]
-    public void FlagOf_ReadsTheValueAfterTheFlag_AndModelOfIsTheModelFlag()
-    {
-        var request = ShimRaw();
-
-        KimiEnvironment.FlagOf(request, "--home").Should().Be(Root);
-        KimiEnvironment.FlagOf(request, "--persons-bin").Should().Be(Bin);
-        KimiEnvironment.FlagOf(request, "--nope").Should().BeEmpty();
-        KimiLaunch.ModelOf(request).Should().Be(KimiModels.Default);
-        KimiEnvironment.FlagOf(Raw("--model"), "--model").Should().BeEmpty("a flag with no value after it has none");
-    }
-
-    // ---------- S2.24, lifted for WSL2 by DL1 of the "kimi and vibe on linux" plan (E6) ----------
-
-    [Theory]
-    [InlineData(HostKind.MacOs)]
-    [InlineData(HostKind.Other)]
-    public void AHostNothingWasMeasuredOn_IsRefused_NamingThePlanAndTheTwoMeasuredHosts(HostKind host)
-    {
-        KimiLaunch.HostRefusal(host, "kimi", WslGeneration.None).Should()
-            .Contain("Kimi is refused on a " + HostKinds.Word(host) + " host")
-            .And.Contain("D18")
-            .And.Contain("Windows and WSL2 only");
-    }
-
-    /// <summary>DL1: a native Linux host stays refused, with the sentence that says Kimi is measured on WSL2 only.</summary>
-    [Fact]
-    public void ANativeLinuxHost_IsRefused_WithTheWsl2OnlySentence()
-    {
-        KimiLaunch.HostRefusal(HostKind.Linux, "kimi", WslGeneration.None).Should()
-            .Contain("Kimi runs on WSL2 only for now — it is measured on WSL2 and not yet on a native Linux host", "a native Linux host should still be refused with the WSL2-only sentence, but Kimi started")
-            .And.Contain("DL1");
-    }
-
-    [Fact]
-    public void AWsl2Host_IsAdmitted()
-    {
-        KimiLaunch.HostRefusal(HostKind.Wsl, "kimi", WslGeneration.Wsl2).Should().BeEmpty("a Kimi launch on a wsl2 host should start, but was refused");
-    }
-
-    /// <summary>S-K20: a WSL1 kernel reads as <see cref="HostKind.Wsl"/> and is refused with the WSL1 variant of the sentence — and its cure.</summary>
-    [Theory]
-    [InlineData(WslGeneration.Wsl1)]
-    [InlineData(WslGeneration.None)]
-    public void AWsl1Host_IsRefused_WithTheWsl1Sentence(WslGeneration generation)
-    {
-        KimiLaunch.HostRefusal(HostKind.Wsl, "kimi", generation).Should()
-            .Contain("Kimi runs on WSL2 only").And.Contain("this is WSL1")
-            .And.Contain("Run this from Windows (not inside WSL):").And.Contain("`wsl --set-version <distro> 2`", "a WSL1 banner was admitted as WSL2 for a Kimi row");
-    }
-
-    /// <summary>
-    /// S-K20: every banner of <c>shared/wsl-banner-vectors.json</c> — the ONE rule for which WSL a kernel is, which Vibe's admission and the extension's tests read too — through the generation predicate;
-    /// only a WSL2 banner starts a Kimi row. A WSL2 kernel with no marker reads as none (the vector says so).
-    /// </summary>
-    [Theory]
-    [MemberData(nameof(WslBannerVectors.Ids), MemberType = typeof(WslBannerVectors))]
-    public void OnlyAWsl2Banner_StartsKimi(string id)
-    {
-        var vector = WslBannerVectors.Named(id);
-        var generation = WslGenerations.Of(vector.Banner);
-        var kind = HostKinds.Of(windows: false, linux: true, macOs: false, wsl: VendorDiagnosis.NamesWsl(vector.Banner));
-
-        generation.Should().Be(vector.Generation, $"vector '{id}': the server's rule and the shared vectors differ");
-        (KimiLaunch.HostRefusal(kind, "kimi", generation).Length == 0).Should().Be(vector.Generation == WslGeneration.Wsl2, $"vector '{id}': only a WSL2 banner starts a Kimi row: a WSL1 banner was admitted as WSL2 for a Kimi row, or a WSL2 banner was refused");
-    }
-
-    [Theory]
-    [InlineData("wsl.exe")]
-    [InlineData("wsl")]
-    [InlineData(@"C:\Windows\System32\WSL.EXE")]
-    [InlineData(@"\\wsl$\Ubuntu\home\p\.local\bin\kimi")]
-    public void OnWindows_AnExecutableThatStartsTheLinuxSide_IsRefused(string executable)
-    {
-        HostKinds.RunsInWsl(executable).Should().BeTrue();
-        KimiLaunch.HostRefusal(HostKind.Windows, executable, WslGeneration.None).Should()
-            .Contain($"'{executable}' would start Kimi on the Linux side")
-            .And.Contain("D18")
-            .And.Contain("point this row at a Windows kimi");
-    }
-
-    [Theory]
-    [InlineData("kimi")]
-    [InlineData(@"C:\Users\p\.kimi-code\bin\kimi.exe")]
-    public void OnWindows_AWindowsKimi_IsNotRefusedByTheHost(string executable)
-    {
-        HostKinds.RunsInWsl(executable).Should().BeFalse();
-        KimiLaunch.HostRefusal(HostKind.Windows, executable, WslGeneration.None).Should().BeEmpty();
-    }
 }

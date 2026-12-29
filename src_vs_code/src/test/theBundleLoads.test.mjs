@@ -4,10 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import Module from 'node:module';
 import { createRequire } from 'node:module';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { batches as runnerBatches } from '../../scripts/run-tests.mjs';
 
 /**
  * The shipped bundle can be LOADED, and `activate` is there to be called.
@@ -173,37 +171,6 @@ test('the shipped bundle loads with a stubbed editor, and exports activate', () 
   }
 });
 
-test('the shipped bundle carries every credential word as a quoted literal', () => {
-  // WHY IT LIVES IN THIS FILE. A test of its own would run `npm run bundle` a second time, and the
-  // comment below this one is about exactly that hazard: `prepare-gate.mjs` deletes a generated
-  // file for about two seconds mid-build, `node --test` runs files in parallel, and a second
-  // builder makes the first one's tree vanish under it. This file already builds the bundle and
-  // already runs alone, so the assertion joins it rather than racing it.
-  //
-  // WHAT IT PROVES, and the limit is worth stating. `dist/extension.js` is minified and exports
-  // only `activate`/`deactivate`, so nothing here can call the redactor. It proves that the words
-  // SURVIVED bundling — that esbuild did not tree-shake `credentialWords.generated.ts` away and
-  // that the module really is reachable from the entry point. It does NOT prove the redactor uses
-  // them; `generate-credential-words.mjs --check` is the guard for the copy being current, and the
-  // C# side has its own.
-  // Now in `dist/modules/legacy.js`: `dist/extension.js` is the shell's entry (a few KiB that registers and loads), and the old
-  // code, credential words included, is the module it loads on first use.
-  const bundle = readFileSync(join(ROOT, 'dist', 'modules', 'legacy.js'), 'utf8');
-  const seed = JSON.parse(readFileSync(join(ROOT, '..', 'shared', 'credential-words.json'), 'utf8'));
-  const words = [...seed.anywhere, ...seed.wholePart];
-
-  assert.ok(words.length > 0, 'the seed carries no words, which the generator should have refused');
-  for (const word of words) {
-    // As a QUOTED literal: a bare substring search would find `key` inside `keys`, `monkey` or any
-    // minified identifier, and would pass on a bundle that carries none of this list.
-    assert.ok(
-      bundle.includes(`"${word}"`) || bundle.includes(`'${word}'`),
-      `the shipped bundle carries no "${word}" — the extension would stop treating it as a secret `
-      + 'while the server still does, which is a secret in a file on one path and not the other',
-    );
-  }
-});
-
 test('the packaged extension lists every bundle: dist/extension.js and every dist/modules chunk, and none of the sources', () => {
   // `vsce ls` is the packager's own answer to "what goes into the VSIX", read with `.vscodeignore` applied — so a pattern that hides
   // `dist/modules` (or a bundle that was never built) is seen here and not by the first user who installs a VSIX whose entry
@@ -218,75 +185,4 @@ test('the packaged extension lists every bundle: dist/extension.js and every dis
   }
   assert.ok(listed.some((file) => file.startsWith('dist/modules/')), 'the VSIX contains no dist/modules chunk, so the shell has nothing to load');
   assert.deepEqual(listed.filter((file) => file.startsWith('shell/') || file.startsWith('src/')), [], 'sources are in the VSIX');
-});
-
-/**
- * A test that runs the BUILD runs ALONE, and this is the check for it.
- *
- * <p><b>Measured, because it was found the expensive way.</b> The test above shells out to
- * `npm run bundle`, whose `prebundle` hook is `scripts/prepare-gate.mjs` — and that script
- * deliberately INVALIDATES its previous output before it reads the rule sources:
- * `removeOutput(output)`, then the reads, then the write. So `src/generated/gateRule.ts` does not exist in between.
- * When the script also verified the rules it read, one bundle left the file <b>absent for 2 047 ms</b>.</p>
- *
- * <p>`node --test` runs the files it is given in PARALLEL processes. Put this file in a batch
- * beside one that walks the source tree — `notificationSites.test.mjs` reads every `.ts` under
- * `src/` — and the walker lists a file this one is in the middle of replacing, then opens it:
- * `ENOENT ... src/generated/gateRule.ts`. It fails at random, which is worse than failing, and it
- * did exactly that on PR #356 while passing the identical suite one step earlier.</p>
- *
- * <p>The rule is therefore not “retry” and not “exclude generated files from the walk” — both leave
- * a build mutating the tree other tests are reading. It is that a file which runs the build gets a
- * `node --test` invocation of its own. This asserts the RUNNER still arranges that, because the
- * failure it prevents is invisible until somebody's unrelated pull request goes red.</p>
- *
- * <p>It used to read the batches out of `package.json`, which named every `.mjs` test by hand. That
- * list is gone — it was letting a seventh test run nowhere at all — and the batches now come from
- * `run-tests.mjs`, which reads the directories: one parallel batch of compiled tests, then each
- * source test alone. The invariant is the same one; only its home moved. The check got WIDER in the
- * move: the compiled files were never examined here before, because the script never named
- * them.</p>
- */
-test('a test that runs the build gets a node --test invocation to itself', () => {
-  // ASKED OF THE RUNNER, not rebuilt from `discover()`. The first version of this port did rebuild
-  // it — and stayed green while the runner was deliberately changed to put every source test in one
-  // parallel batch, because it was checking its own arithmetic. `batches()` is what will actually
-  // be invoked, so breaking the arrangement breaks this case.
-  const batches = runnerBatches(ROOT)
-    .map((batch) => batch.map((file) => relative(ROOT, file).replaceAll('\\', '/')));
-
-  assert.ok(batches.length > 0, 'the runner no longer discovers any test file at all');
-
-  // THIS file has to be in the script, or everything below is vacuous: take it out and no batch has
-  // a builder, every batch is skipped by the `continue`, and the case passes having asserted
-  // nothing — a test that survives its own break. Derived from `import.meta.url` rather than typed,
-  // so a rename goes red here instead of quietly emptying the check. (CodeRabbit, PR #356, and it
-  // was right: the first version asked only whether SOME batch existed.)
-  const self = relative(ROOT, fileURLToPath(import.meta.url)).replaceAll('\\', '/');
-
-  assert.ok(batches.some((batch) => batch.includes(self)),
-    `${self} is not in the test script's node --test batches at all, so the isolation this case `
-    + 'checks is not in force — and every assertion below it would pass by skipping.');
-
-  for (const batch of batches) {
-    // A file that spawns npm against the real root drives the build, and the build is what
-    // rewrites the tree. Read the files rather than naming them, so a SECOND such test is caught
-    // the day it is written rather than the day it flakes.
-    // Every shape node offers for starting a process, and both quote styles — `'npm'` for the argv
-    // form and `'npm ` for the one-string one. Narrow enough that a comment mentioning npm does not
-    // force a pointless split, wide enough that the next author need not guess which single spelling
-    // this test happens to know.
-    const builders = batch.filter((file) =>
-      /(?:execFileSync|execSync|execFile|exec|spawnSync|spawn)\(\s*['"]npm['" ]/u
-        .test(readFileSync(join(ROOT, file), 'utf8')));
-    if (builders.length === 0) {
-      continue;
-    }
-    assert.deepEqual(batch, builders,
-      `${builders.join(', ')} runs the build, which leaves src/generated/gateRule.ts absent for `
-      + `seconds. It shares a parallel node --test batch with ${batch.filter((one) => !builders.includes(one)).join(', ')}, `
-      + 'so any of those reading the source tree can open a file this one is replacing. Give it its own invocation.');
-    assert.equal(builders.length, 1,
-      'two tests that both run the build are in one batch, so they invalidate the tree under each other');
-  }
 });

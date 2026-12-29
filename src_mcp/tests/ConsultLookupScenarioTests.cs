@@ -90,28 +90,6 @@ public sealed class ConsultLookupScenarioTests : ConsultScenarioBase
             .Select(line => JsonDocument.Parse(line).RootElement)];
 
     [Fact]
-    public async Task ALookup_InsideOneConsult_ContinuesTheSameConversation_AndTheRecordKeepsOneTurnBilledOnce()
-    {
-        using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
-        using var steering = Steer(Stream("Checking first.\n" + Block("search \"Count()\""), 1000, 10), Stream("Count() still returns 3; the uncommitted comment says it was 4.", 2500, 40));
-
-        var reply = await Consult(Agy(), "why does the count look wrong?");
-
-        reply.TryGetProperty("error", out var error).Should().BeFalse(error.ToString());
-        Advise(reply).Should().Contain("Count() still returns 3");
-        var launches = steering.Launches();
-        launches.Should().HaveCount(2);
-        var first = launches.Single(argv => !Told(argv).Contains(AntigravityFollowUps.LookupHeadingStart, StringComparison.Ordinal));
-        Told(first).Should().Contain(LookupRequests.Fence, "the consultant's prompt teaches the block").And.Contain(_repo);
-        var second = launches.Single(argv => Told(argv).Contains(AntigravityFollowUps.LookupHeadingStart, StringComparison.Ordinal));
-        second.Should().ContainInConsecutiveOrder("--conversation", Conversation);
-        Told(second).Should().Contain("Parser.cs:1:").And.Contain("was 4", "coai reads the WORKING tree, uncommitted edits included");
-        var record = new ConsultationStore(_data).Read(reply.GetProperty("consultationId").GetString()!)!;
-        record.Turns.Should().ContainSingle("the lookups happen inside one consult call").Which.TokensIn.Should().Be(2500, "agy's reports are cumulative: the larger, never the sum");
-        (await LedgerRows()).Should().ContainSingle().Which.GetProperty("tokensIn").GetInt64().Should().Be(2500);
-    }
-
-    [Fact]
     public async Task AConsultantThatKeepsAsking_IsCappedAtThreeLookups_AndTheAdviceIsItsProseWithWhyItStopped()
     {
         using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");

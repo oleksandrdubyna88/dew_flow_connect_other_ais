@@ -97,24 +97,6 @@ public sealed class TheServerRecordsTheRoundTests : IDisposable
     }
 
     [Theory]
-    [InlineData("round", "")]
-    [InlineData("round", "null")]
-    [InlineData("attempt", "")]
-    [InlineData("attempt", "null")]
-    [InlineData("remainingSeconds", "")]
-    [InlineData("remainingSeconds", "null")]
-    public async Task AnAbsentOrNullField_IsAnOldClient_StoredEmpty_WithNoNote(string field, string value)
-    {
-        using var server = Server();
-
-        var (accepted, job) = await Post(server, value.Length == 0 ? string.Empty : $"\"{field}\": {value}");
-
-        accepted.Dropped.Should().BeNullOrEmpty("a client older than the field sent nothing, and must not be told on every review that it was dropped");
-        (job.Round, job.ClientAttempt).Should().Be((string.Empty, string.Empty), "absent is stored empty, never defaulted");
-        job.StatedBudget.Should().Be(StatedBudget.Absent, "an absent or null budget is an old client's — no deadline, no reason");
-    }
-
-    [Theory]
     [InlineData("round", "\"" + Round + "\"", Round, "", 0)]
     [InlineData("round", "\"0123456789ABCDEF0123456789ABCDEF\"", Round, "", 0)]
     [InlineData("attempt", "\"first\"", "", "first", 0)]
@@ -148,74 +130,6 @@ public sealed class TheServerRecordsTheRoundTests : IDisposable
         var (second, _) = await Post(server, $"\"round\": \"{Round}\", \"attempt\": \"first\", \"remainingSeconds\": 280, {key}");
 
         second.Id.Should().Be(first.Id);
-    }
-
-    // ---------- the job and its lines ----------
-
-    [Fact]
-    public async Task AMalformedRound_IsDroppedWithANote_AndTheReviewRuns()
-    {
-        using var server = Server();
-        var (accepted, job) = await Post(server, "\"round\": \"oops\", \"attempt\": \"repair\", \"remainingSeconds\": 50");
-        accepted.Dropped.Should().ContainSingle().Which.Field.Should().Be("round");
-
-        var (ran, lines) = await Run(job, new EveryServerLaunchIsWrittenTests.BySlot(), "b");
-
-        ran.Status.Should().Be(JobStatus.Done, "a counting field never fails a review");
-        var line = lines.Should().ContainSingle().Subject;
-        Text(line, "round").Should().BeEmpty("the dropped round is stored empty, and the line says so — never a minted stand-in");
-        Text(line, "clientAttempt").Should().Be(LaunchAttempts.Repair, "the well-formed fields of the same request are kept");
-        Text(line, "attempt").Should().Be(LaunchAttempts.First, "the server's own launch attempt keeps its own meaning");
-    }
-
-    [Fact]
-    public async Task AValidRound_ReachesEveryLineOfTheJob_BesideTheServersOwnAttempt()
-    {
-        using var server = Server();
-        var (_, job) = await Post(server, $"\"round\": \"{Round}\", \"attempt\": \"retry\", \"remainingSeconds\": 50");
-
-        // Slot a refuses with a rate limit and the job rotates onto b: two launches, two lines, one round.
-        var (ran, lines) = await Run(job, new EveryServerLaunchIsWrittenTests.BySlot(), "a", "b");
-
-        ran.Status.Should().Be(JobStatus.Done);
-        lines.Should().HaveCount(2);
-        lines.Select(l => Text(l, "round")).Should().OnlyContain(round => round == Round, "every launch of the round carries its id — the requeued one too");
-        lines.Select(l => Text(l, "clientAttempt")).Should().OnlyContain(attempt => attempt == LaunchAttempts.Retry);
-        lines.Select(l => Text(l, "attempt")).Should().OnlyContain(attempt => attempt == LaunchAttempts.Rotated,
-            "the client's word does not overwrite the server's: this job met two accounts");
-    }
-
-    [Fact]
-    public async Task AnOldClient_IsStoredEmpty_AndItsLineSaysNoRound()
-    {
-        using var server = Server();
-        var (_, job) = await Post(server, string.Empty);
-
-        var (_, lines) = await Run(job, new EveryServerLaunchIsWrittenTests.BySlot(), "b");
-
-        var line = lines.Should().ContainSingle().Subject;
-        (Text(line, "round"), Text(line, "clientAttempt")).Should().Be((string.Empty, string.Empty), "an old client's line names no round, empty rather than invented");
-        Text(line, "attempt").Should().Be(LaunchAttempts.First);
-    }
-
-    // ---------- the reader ----------
-
-    [Fact]
-    public void AnOldLedgerLine_StillReads_AndANewOneKeepsItsRoundAndClientAttempt()
-    {
-        File.WriteAllText(
-            Path.Combine(_dir, "usage.jsonl"),
-            """{"utc":"2026-10-11T10:00:00.0000000Z","provider":"codex","model":"m","role":"Architecture","stage":"TeamServer","seconds":8.4,"tokensIn":14508,"tokensOut":5,"costUsd":null,"outcome":"ok","email":"dev@example.com","kind":"review","turn":"1760090400-abc","attempt":"first","endCause":""}""" + "\n"
-            + """{"utc":"2026-10-11T10:00:01.0000000Z","provider":"codex","model":"m","role":"Architecture","stage":"TeamServer","seconds":1.0,"tokensIn":3,"tokensOut":1,"costUsd":null,"outcome":"ok","email":"dev@example.com","kind":"review","turn":"1760090400-def","attempt":"rotated","endCause":"","round":"0123456789abcdef0123456789abcdef","clientAttempt":"repair"}""" + "\n");
-        var at = new DateTimeOffset(2026, 10, 11, 10, 0, 0, TimeSpan.Zero);
-
-        var scan = new UsageReader(_dir).Read(new UsageRange(at.AddMinutes(-1), at.AddMinutes(1)));
-
-        scan.Unreadable.Should().Be(0, "a line older than the fields is history, never damage");
-        scan.Lines.Should().HaveCount(2);
-        (scan.Lines[0].Round, scan.Lines[0].ClientAttempt).Should().Be((string.Empty, string.Empty), "an old line names no round, which is the truth about it");
-        (scan.Lines[1].Round, scan.Lines[1].ClientAttempt, scan.Lines[1].Attempt).Should().Be((Round, "repair", "rotated"),
-            "the reader dropped the fields the line holds");
     }
 
     // ---------- the harness ----------

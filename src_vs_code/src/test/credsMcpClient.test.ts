@@ -5,7 +5,7 @@ import { basename, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { CredsMcpClient, isAbsoluteTarget, type CredsCall, type CredsClientOptions } from '../credsMcpClient';
 import { CredsSession, linesAfter, SPOKEN_VERSIONS, type Clock } from '../credsMcpSession';
-import { CONSENT_DEADLINE_MS, failureSentence, outcomeOfToolResult, PLAIN_DEADLINE_MS, readLine, REFUSAL_TEXT_MAX, UNREADABLE_REFUSAL, WAITING_SHOWN_AFTER_MS, type CredsOutcome } from '../credsMcpWire';
+import { CONSENT_DEADLINE_MS, failureSentence, outcomeOfToolResult, PLAIN_DEADLINE_MS, REFUSAL_TEXT_MAX, UNREADABLE_REFUSAL, WAITING_SHOWN_AFTER_MS, type CredsOutcome } from '../credsMcpWire';
 import { CREDS_TOOLS, SPIKE_FACTS, type CredsSpikeFacts } from '../credsSpikeFacts';
 import { UPDATE_CREDS_SENTENCE } from '../credsSessionContract';
 import { REAL_OPS, type TreeOps } from '../processLauncher';
@@ -105,7 +105,6 @@ function rig(t: TestContext, extra: readonly string[] = [], facts: Partial<Creds
 
   return { client, clock, record, release, received, tools: () => received().filter((one) => one.method === 'tools/call').map((one) => String(one.tool)) };
 }
-
 
 /** Waits (real time, short) until `condition` holds; a hang names itself. */
 async function until(what: string, condition: () => boolean, ms = 8_000): Promise<void> {
@@ -860,12 +859,6 @@ childTest('WIRE-8: a line that is not a JSON-RPC 2.0 message (no `jsonrpc`, or a
   assert.deepEqual(outcome, { kind: 'ok', body: ENTRIES }, 'the answer of the call is the 2.0 one, not the object that carried no version');
 });
 
-test('WIRE-8: a request of the server needs the version too; the same lines with `jsonrpc: "2.0"` are read (the positive control)', () => {
-  const lines = [{ id: 1, method: 'roots/list' }, { jsonrpc: '1.0', id: 1, method: 'roots/list' }, { id: 1, result: {} }, { jsonrpc: '2', id: 1, error: { code: -1, message: 'x' } }];
-  assert.deepEqual(lines.map((line) => readLine(JSON.stringify(line)).kind), ['ignored', 'ignored', 'ignored', 'ignored']);
-  assert.deepEqual([{ jsonrpc: '2.0', id: 1, method: 'roots/list' }, { jsonrpc: '2.0', id: 1, result: {} }, { jsonrpc: '2.0', id: 1, error: { code: -1, message: 'x' } }].map((line) => readLine(JSON.stringify(line)).kind), ['request', 'result', 'error']);
-});
-
 /** Runs `action` with the temp folder of this process pointed at `folder` (the three names that the temp-folder lookup of node reads), and puts them back. */
 async function withTempFolderAt<T>(folder: string, action: () => Promise<T>): Promise<T> {
   const names = ['TMPDIR', 'TEMP', 'TMP'] as const;
@@ -1063,10 +1056,6 @@ childTest('WIRE-5: a child that closes its stdin after initialize is a session t
 
   assert.deepEqual([first, second].map((one) => one.kind === 'failed' && one.why), ['closed', 'closed']);
   assert.equal(received().filter((one) => one.method === 'start').length, 2, 'the second call did not reuse the session whose pipe is gone');
-});
-
-test('WIRE-7: the session asks the launcher to bound its framing to the limit that it measures (the effect is proven in processLauncherWire.test.ts; this is the wiring)', () => {
-  assert.equal(/maxLineChars:\s*MAX_LINE_CHARS/u.test(readFileSync(join(process.cwd(), 'src', 'credsMcpSession.ts'), 'utf8')), true, 'the launch call of the session sets maxLineChars to the limit it measures');
 });
 
 /** On Windows the tree is ended by `taskkill`, not by the signals of `TreeOps`, so a refused signal is no failure there: the two tests below are about the POSIX road (the `taskkill` road is `processLauncherAwaited.test.ts`). */

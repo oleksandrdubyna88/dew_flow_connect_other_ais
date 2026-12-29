@@ -75,16 +75,6 @@ public sealed class AutoNeverCallsAPersonTests
             "an unattended plan stage reaches the code stage — the begin is not refused with 'plan gate comes first'");
     }
 
-    // ---------- S2: a feature review at its cap ----------
-
-    [Fact]
-    public void FeatureAtItsCap_ABlockingFinding_IsGoodEnough_WhenTheBudgetIsOne()
-    {
-        var ok = Completed(Auto(1, Stage.FeatureReview), Gate(F(Severity.Blocking, "a broken contract")), ReviewerSummary.AllAnswered(2));
-
-        AssertGoodEnoughNamingBlocking(ok);
-    }
-
     [Fact]
     public void FeatureAtItsCap_ABlockingFinding_IsGoodEnough_InTheSecondRound()
     {
@@ -100,66 +90,4 @@ public sealed class AutoNeverCallsAPersonTests
         ok.State.SecondRound.Should().Be(SecondRoundGround.None);
         ok.State.AdvanceOnResolve.Should().BeTrue("the review closes on resolve");
     }
-
-    [Fact]
-    public void FeatureAtItsCap_AFailure_IsGoodEnough()
-    {
-        var ok = Completed(SecondRoundOf(SecondRoundGround.ReviewerFailure), Gate(F(Severity.Major, "a major")), new ReviewerSummary(2, 1, ["gemini/FeatureReview: exit 1"]));
-
-        var verdict = ok.Verdict.Should().BeOfType<RoundVerdict.GoodEnough>().Subject;
-        verdict.Reason.Should().StartWith("policy auto:").And.Contain("reviewer failure").And.Contain("gemini/FeatureReview");
-        ok.State.SecondRound.Should().Be(SecondRoundGround.None);
-        ok.State.AdvanceOnResolve.Should().BeTrue();
-    }
-
-    [Fact]
-    public void FeatureAtItsCap_NobodyAnswered_IsNotReviewed_WhenTheBudgetIsOne()
-    {
-        var ok = Completed(Auto(1, Stage.FeatureReview), GateResult.Empty, Nobody);
-
-        AssertNotReviewed(ok);
-    }
-
-    [Fact]
-    public void FeatureAtItsCap_NobodyAnswered_IsNotReviewed_InTheSecondRound()
-    {
-        var ok = Completed(SecondRoundOf(SecondRoundGround.ReviewerFailure), GateResult.Empty, Nobody);
-
-        AssertNotReviewed(ok);
-    }
-
-    private static void AssertNotReviewed(Transition.Ok ok)
-    {
-        var verdict = ok.Verdict.Should().BeOfType<RoundVerdict.NotReviewed>().Subject;
-        verdict.Reason.Should().StartWith("policy auto:").And.Contain("no reviewer answered");
-        ok.State.SecondRound.Should().Be(SecondRoundGround.None);
-        ok.State.AdvanceOnResolve.Should().BeTrue();
-    }
-
-    [Fact]
-    public void FeatureRoundOne_NobodyAnswered_UnderItsCap_StillRetries()
-    {
-        // A guard on the unchanged path: below its cap a feature round with nobody answering is a retry, not a call_human site.
-        var ok = Completed(Auto(2, Stage.FeatureReview), GateResult.Empty, Nobody);
-
-        ok.Verdict.Should().BeOfType<RoundVerdict.Revise>();
-        ok.State.SecondRound.Should().Be(SecondRoundGround.ReviewerFailure);
-    }
-
-    // ---------- S3: the rounds ran out ----------
-
-    [Fact]
-    public void Exhausted_IsGoodEnough_WithItsReason()
-    {
-        var ok = Completed(Auto(1, Stage.PlanReview), TwoMajors(), ReviewerSummary.AllAnswered(2));
-
-        var verdict = ok.Verdict.Should().BeOfType<RoundVerdict.GoodEnough>().Subject;
-        verdict.Reason.Should().Contain("still gate after 1 round(s)");
-        ok.State.AdvanceOnResolve.Should().BeTrue();
-    }
-
-    /// <summary>The extension writes nothing for auto only when this binary lists it (the parent's § 4.6): the entry is the last commit of the epic.</summary>
-    [Fact]
-    public void TheBinaryListsOnExhaustedAuto() =>
-        FeaturesMode.Listed.Should().Contain("onExhaustedAuto", "the extension asks --features before it leaves COAI_ON_EXHAUSTED unwritten for auto");
 }

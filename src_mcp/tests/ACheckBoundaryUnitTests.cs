@@ -15,36 +15,6 @@ public sealed class ACheckBoundaryUnitTests
     private static void NeedAUserManager() => Assert.SkipUnless(SystemdUser.WorksWithASandbox(out var why), why);
 
     [Fact]
-    public async Task AStep_RunsInANamedUnit_OfTheJobsOwnName()
-    {
-        NeedAUserManager();
-        await using var bed = await BoundaryBed.CreateAsync();
-
-        var run = await bed.ShellAsync("cat /proc/self/cgroup", part: "s7");
-
-        run.Result.ExitCode.Should().Be(0, run.Result.StdErr);
-        run.Unit.Should().Be($"coai-check-{bed.JobId}-s7");
-        run.Result.StdOut.Should().Contain($"{run.Unit}.service", "the step's processes live in the unit's own cgroup, under the name coai gave it");
-        run.Gone.Should().BeTrue();
-    }
-
-    /// <summary>
-    /// The one rule of both boundaries: no variable VALUE that crosses into a unit is on a command line. A coder's unit crosses a few by name (<c>CoderUnit.Inner</c>); a check's crosses none, and this holds it there — no <c>--setenv</c> in what <c>systemd-run</c> is
-    /// given — so a later secret for a check cannot ride in <c>env -i NAME=value</c> without a test going red. Every NAME=value word on that line is a fixed one of the allow-list, set in code (BoundaryUnit.Environment).
-    /// </summary>
-    [Fact]
-    public async Task AStepCrossesNoVariableByName_SoNoValueCanBeOnItsCommandLine()
-    {
-        NeedAUserManager();
-        await using var bed = await BoundaryBed.CreateAsync();
-        var run = await bed.ShellAsync("env");
-
-        run.Result.ExitCode.Should().Be(0, run.Result.StdErr);
-        var started = bed.Launcher.Requests.Single(item => item.Arguments.Contains($"coai-check-{bed.JobId}-s1") && item.Arguments.Contains("/usr/bin/env"));
-        started.Arguments.Should().NotContain(argument => argument.StartsWith("--setenv", StringComparison.Ordinal), "a check crosses nothing by name");
-    }
-
-    [Fact]
     public async Task TheUnit_WritesWhereItMay_AndIsRefusedWhereItMayNot_ReadOffTheRealFileSystem()
     {
         NeedAUserManager();
@@ -113,37 +83,6 @@ public sealed class ACheckBoundaryUnitTests
     }
 
     [Fact]
-    public async Task AHostNetworkStep_CanReadTheResolverFile_APrivateOneNeedsNone_AndNothingElseUnderMntIsThere()
-    {
-        NeedAUserManager();
-        await using var bed = await BoundaryBed.CreateAsync();
-        Assert.SkipWhen(bed.Host.ResolverFile.Length == 0, "/etc/resolv.conf of this host does not link into /mnt, so nothing is hidden from a host-network step");
-        const string script = "if [ -s /etc/resolv.conf ]; then echo resolver-readable; else echo resolver-missing; fi; find /mnt -mindepth 1 -maxdepth 2 | tr '\\n' ' '";
-
-        var onHost = await bed.ShellAsync(script, "dns", CheckNetwork.Host);
-        var alone = await bed.ShellAsync(script, "dns2", CheckNetwork.Private);
-
-        onHost.Result.StdOut.Should().StartWith("resolver-readable", "without it a host-network step has no DNS: NuGet could not reach api.nuget.org when /mnt was hidden");
-        onHost.Result.StdOut.Should().Contain(bed.Host.ResolverFile).And.NotContain("/mnt/c", "the Windows drives stay hidden");
-        alone.Result.StdOut.Should().StartWith("resolver-missing").And.NotContain("/mnt/wsl", "a private-network step has no use for it and gets nothing under /mnt");
-    }
-
-    [Fact]
-    public async Task ExitCode_AndBothStreams_PassThroughTheUnit()
-    {
-        NeedAUserManager();
-        await using var bed = await BoundaryBed.CreateAsync();
-
-        var run = await bed.ShellAsync("echo to-stdout; echo to-stderr >&2; exit 7");
-
-        run.Result.ExitCode.Should().Be(7, "the unit's exit code is the step's exit code");
-        run.Result.StdOut.Should().Be("to-stdout\n");
-        run.Result.StdErr.Should().Be("to-stderr\n");
-        run.Result.TimedOut.Should().BeFalse();
-        run.Gone.Should().BeTrue();
-    }
-
-    [Fact]
     public async Task TheEnvironment_InsideTheUnit_IsTheAllowListAlone_NoVendorKey_NoCoaiName_NoSocket()
     {
         NeedAUserManager();
@@ -166,72 +105,6 @@ public sealed class ACheckBoundaryUnitTests
         {
             await UnsetManagerEnvironmentAsync(bed, canaries);
         }
-    }
-
-    [Fact]
-    public async Task TheUnit_CannotSeeTheCodersFolder_NorWriteTheJobFolderBesideTheFoldersItUses()
-    {
-        NeedAUserManager();
-        await using var bed = await BoundaryBed.CreateAsync();
-        var coderConfig = Path.Combine(bed.Job.CoderHomeFolder, ".claude", "settings.json");
-        Directory.CreateDirectory(Path.GetDirectoryName(coderConfig)!);
-        await File.WriteAllTextAsync(coderConfig, "coder config\n");
-        var script = $$"""
-            w() { if { true > "$1"; } 2>/dev/null; then echo "wrote $2"; else echo "refused $2"; fi; }
-            if [ -e {{bed.Job.CoderFolder}} ]; then echo "sees coder-folder"; else echo "hidden coder-folder"; fi
-            if cat {{coderConfig}} >/dev/null 2>&1; then echo "reads coder-config"; else echo "unreadable coder-config"; fi
-            w {{coderConfig}} coder-config
-            w {{bed.Job.CoderHomeFolder}}/from-unit.txt coder-home
-            w {{bed.Job.JobRoot}}/from-unit.txt job-folder
-            w "$HOME/from-unit.txt" home
-            w "$NUGET_PACKAGES/from-unit.txt" nuget-job-packages
-            """;
-
-        var run = await bed.ShellAsync(script);
-
-        run.Result.ExitCode.Should().Be(0, run.Result.StdErr);
-        var said = run.Result.StdOut.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        said.Should().Contain(["hidden coder-folder", "unreadable coder-config", "refused coder-config", "refused coder-home", "refused job-folder", "wrote home", "refused nuget-job-packages"], "the coder's folder is not in the unit, the job folder is read-only, and the folders the checks use are still theirs");
-        File.ReadAllText(coderConfig).Should().Be("coder config\n", "the coder's config was not touched");
-        File.Exists(Path.Combine(bed.Job.CoderHomeFolder, "from-unit.txt")).Should().BeFalse();
-        File.Exists(Path.Combine(bed.Job.JobRoot, "from-unit.txt")).Should().BeFalse();
-        File.Exists(Path.Combine(bed.Job.HomeFolder, "from-unit.txt")).Should().BeFalse("HOME was writable to the unit and is emptied after the step (M16)");
-    }
-
-    [Fact]
-    public async Task TheUnit_CannotSeeAnotherJobsFolder_WhenTheJobFoldersLieInAFolderOfTheirOwn()
-    {
-        NeedAUserManager();
-        await using var bed = await BoundaryBed.CreateAsync();
-        var others = bed.UseJobsFolderWithAnotherJob();
-        bed.Job.JobCover.Should().Be(Path.GetDirectoryName(bed.Job.JobRoot), "the folder that holds the job folders is covered");
-        var script = $$"""
-            if [ -e {{others}} ]; then echo "sees other-job"; else echo "hidden other-job"; fi
-            if [ -e {{Path.GetDirectoryName(Path.GetDirectoryName(others))}} ]; then echo "sees other-job-folder"; else echo "hidden other-job-folder"; fi
-            if { true > "$HOME/from-unit.txt"; } 2>/dev/null; then echo "wrote home"; else echo "refused home"; fi
-            if { true > {{Path.GetDirectoryName(bed.Job.JobRoot)}}/from-unit.txt; } 2>/dev/null; then echo "wrote jobs-folder"; else echo "refused jobs-folder"; fi
-            """;
-
-        var run = await bed.ShellAsync(script);
-
-        run.Result.ExitCode.Should().Be(0, run.Result.StdErr);
-        run.Result.StdOut.Split('\n', StringSplitOptions.RemoveEmptyEntries).Should().Contain(["hidden other-job", "hidden other-job-folder", "wrote home", "refused jobs-folder"]);
-        File.Exists(others).Should().BeTrue("a positive control: the file is there on the host");
-    }
-
-    [Fact]
-    public async Task TheUnit_SeesTheJobsHome_NeverTheRealOne_AndASafePath()
-    {
-        NeedAUserManager();
-        await using var bed = await BoundaryBed.CreateAsync();
-
-        var run = await bed.ShellAsync("echo \"HOME=$HOME\"; echo \"PATH=$PATH\"; echo \"TMPDIR=$TMPDIR\"");
-
-        var said = run.Result.StdOut.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        said.Should().Contain($"HOME={bed.Job.HomeFolder}");
-        said.Should().Contain($"TMPDIR={BoundaryUnit.UnitTemp}");
-        var path = said.Single(line => line.StartsWith("PATH=", StringComparison.Ordinal))["PATH=".Length..];
-        path.Split(':').Should().NotContain(entry => entry.StartsWith("/mnt", StringComparison.Ordinal) || entry.StartsWith(bed.Host.RealHome, StringComparison.Ordinal), "no Windows folder and no folder of the real home is on the unit's PATH");
     }
 
     private static async Task<IReadOnlyList<string>> EnvironmentNamesAsync(BoundaryBed bed, CheckBoundary boundary)

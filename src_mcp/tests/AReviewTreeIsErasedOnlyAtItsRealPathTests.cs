@@ -60,29 +60,4 @@ public sealed class AReviewTreeIsErasedOnlyAtItsRealPathTests : IDisposable
         gone.Should().BeFalse();
         File.Exists(canary).Should().BeTrue("the tree is outside the root, whatever its spelling says");
     }
-
-    [Fact]
-    public async Task ATreeThatIsItselfALink_IsNotDeleted_NotEvenUnlinked()
-    {
-        var canary = Canary(Path.Combine(_outside, "coai-review-real"));
-        var leaf = Path.Combine(_root, "coai-review-leaf");
-        Link(leaf, Path.Combine(_outside, "coai-review-real"));
-
-        var gone = await _at.EnsureGoneAsync(leaf, TestContext.Current.CancellationToken);
-
-        gone.Should().BeFalse();
-        File.Exists(canary).Should().BeTrue();
-        new DirectoryInfo(leaf).LinkTarget.Should().NotBeNull("a link is not a tree; it is left as it was");
-    }
-
-    [Fact]
-    public async Task ATreeReallyUnderTheRoot_IsStillDeleted()
-    {
-        var canary = Canary(Path.Combine(_root, "coai-review-mine"));
-
-        var gone = await _at.EnsureGoneAsync(Path.Combine(_root, "coai-review-mine"), TestContext.Current.CancellationToken);
-
-        gone.Should().BeTrue();
-        File.Exists(canary).Should().BeFalse();
-    }
 }

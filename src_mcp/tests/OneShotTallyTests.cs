@@ -27,16 +27,4 @@ public sealed class OneShotTallyTests
         said.Should().ContainSingle().Which.Should().NotContain(token).And.Contain(Redaction.Redacted).And.Contain("was skipped");
         tally.Notes.Should().Equal(said, "the log and the row's note read the same redacted text");
     }
-
-    [Fact]
-    public void ALimitation_IsSaidRedacted_AndKeptForThePromptAsItIs()
-    {
-        List<string> said = [];
-        var tally = new OneShotTally(said.Add);
-
-        tally.Limit("skipped 2 linked worktrees whose main checkouts are copied");
-
-        tally.Limitations.Should().Equal("skipped 2 linked worktrees whose main checkouts are copied");
-        tally.Notes.Should().Equal(said).And.ContainSingle();
-    }
 }

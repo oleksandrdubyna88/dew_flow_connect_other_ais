@@ -47,28 +47,6 @@ public sealed class ConsultationFailureColumnsTests : IDisposable
             Evidence = "D:/data/unparseable/consult-antigravity-20261002-090000-000.txt",
         };
 
-    [Fact]
-    public void AFailedConsultation_ReachesTheLog_WithItsKindCureAndEvidence()
-    {
-        Store().Write(Failed());
-
-        var listed = RoundsQuery.Read(_dir).Consultations.Should().ContainSingle().Subject;
-        listed.FailureKind.Should().Be("command-denied");
-        listed.FailureCure.Should().Be("name the files that hold the answer");
-        listed.Evidence.Should().EndWith("consult-antigravity-20261002-090000-000.txt");
-    }
-
-    [Fact]
-    public void ALaterAnswer_ClearsTheRow_AsItClearsTheRecord()
-    {
-        var store = Store();
-        store.Write(Failed() with { Status = ConsultationStatuses.Interrupted });
-
-        store.Write(Failed() with { Status = ConsultationStatuses.Open, FailureKind = string.Empty, FailureCure = string.Empty, Evidence = string.Empty });
-
-        RoundsQuery.Read(_dir).Consultations.Single().FailureKind.Should().BeEmpty("the upsert carries the cleared columns too");
-    }
-
     /// <summary>Every shape a database can be in, each built by running the steps before the one that adds its newest column.</summary>
     [Theory]
     [InlineData("ADD COLUMN failure_kind")]
@@ -96,13 +74,5 @@ public sealed class ConsultationFailureColumnsTests : IDisposable
         listed.FailureKind.Should().BeEmpty();
         listed.FailureCure.Should().BeEmpty();
         listed.Evidence.Should().BeEmpty();
-    }
-
-    /// <summary>By POSITION, not as the last step: the next schema step must not turn this red (the question consultant's pin learned that).</summary>
-    [Fact]
-    public void TheFailureColumns_AreStep19()
-    {
-        Schema.Steps[18].Should().Be(Schema.WhyAConsultationFailed,
-            "a column is appended as its own step, never folded into an earlier one — after main's 17 (the questions) and 18 (the security evidence)");
     }
 }

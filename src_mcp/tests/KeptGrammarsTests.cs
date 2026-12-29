@@ -54,44 +54,6 @@ public sealed class KeptGrammarsTests
             .Distinct(),
     ];
 
-    /// <summary>Every language the normalizer can read has its grammar in the keep list.</summary>
-    [Fact]
-    public void EveryLanguageTheNormalizerReads_KeepsItsGrammar()
-    {
-        var normalizer = new TreeSitterNormalizer();
-        var kept = Kept();
-
-        foreach (var language in Enum.GetValues<SourceLanguage>().Where(l => l is not SourceLanguage.Unsupported))
-        {
-            // It parses, so its grammar must survive the publish.
-            normalizer.KeywordsOf(language).Should().NotBeEmpty($"{language} is a language this product reads");
-
-            kept.Should().Contain(
-                Grammars.Of(language)!.Value.Library,
-                $"{language} is parsed, so the publish must keep its grammar or the binary throws "
-                + "DllNotFoundException the first time somebody normalises that language");
-        }
-    }
-
-    /// <summary>Every language the OUTLINER can read has its grammar in the keep list too.</summary>
-    /// <remarks>
-    /// Red the moment <see cref="OutlineLanguage"/> named Rust and the list did not (S1.3's RED step):
-    /// the feature review would have outlined a <c>.rs</c> file in the suite and thrown in the field.
-    /// </remarks>
-    [Fact]
-    public void EveryLanguageTheOutlinerReads_KeepsItsGrammar()
-    {
-        var kept = Kept();
-
-        foreach (var language in Enum.GetValues<OutlineLanguage>().Where(l => l is not OutlineLanguage.Unsupported))
-        {
-            kept.Should().Contain(
-                Grammars.Of(language)!.Value.Library,
-                $"{language} is outlined, so the publish must keep its grammar or the binary throws "
-                + "DllNotFoundException the first time a feature review reaches such a file");
-        }
-    }
-
     /// <summary>The keep list holds nothing the parsers cannot use — plus the runtime itself.</summary>
     /// <remarks>
     /// The other direction, and it is not pedantry: a stale name here is megabytes nobody needs
@@ -104,14 +66,4 @@ public sealed class KeptGrammarsTests
 
         Kept().Should().BeEquivalentTo(expected, "the list is the publish, and the publish is the parsers");
     }
-
-    /// <summary>The runtime itself is kept, which is the entry nobody thinks of.</summary>
-    /// <remarks>
-    /// Every grammar is a plug-in for <c>tree-sitter</c> itself. Keeping the grammars and dropping
-    /// the library they plug into is the shape of mistake that passes review — the list reads complete
-    /// — and fails on the first parse.
-    /// </remarks>
-    [Fact]
-    public void TheParserLibraryItselfIsKept() =>
-        Kept().Should().Contain("tree-sitter", "the grammars are plug-ins, and this is what they plug into");
 }

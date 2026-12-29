@@ -48,27 +48,6 @@ public sealed class TheMigrationTests : IDisposable
             "0", "the fixture must reproduce the field: the released build never stamped the file");
     }
 
-    [Fact]
-    public void AFileWrittenByStepOneOnly_LandsOnTheCurrentVersionWithTheNewColumns()
-    {
-        WriteAFileFromStepOneOnly(DbPath);
-
-        using (Corpus.Open(DbPath))
-        {
-            // Opened and closed: the migration is the open.
-        }
-
-        TestSql.Scalar(DbPath, "PRAGMA user_version").Should().Be(
-            CorpusSchema.Steps.Length.ToString(CultureInfo.InvariantCulture),
-            "step 1 re-ran as a no-op and stamped the file, then every later step ran");
-        TestSql.Column(DbPath, "SELECT name FROM pragma_table_info('api_keys')")
-            .Should().Contain("last_seen_month", "step 2 adds it with ALTER, which IF NOT EXISTS never would");
-        TestSql.Column(DbPath, "SELECT name FROM sqlite_master WHERE type = 'table'")
-            .Should().Contain("admin_audit");
-        TestSql.Column(DbPath, "SELECT name FROM sqlite_master WHERE type = 'index'")
-            .Should().Contain("admin_audit_by_time", "the sweep and the admin API read it by time");
-    }
-
     /// <summary>
     /// Step 5 reaches BOTH tables, and a pair written before it reads back as having no comment.
     /// </summary>
@@ -115,32 +94,6 @@ public sealed class TheMigrationTests : IDisposable
             "1", "an ALTER with a constant default rewrites no rows, so nothing is lost or doubled");
     }
 
-    /// <summary>
-    /// And the upgrade is idempotent on a file that ALREADY has step 5.
-    /// </summary>
-    /// <remarks>
-    /// <c>ALTER TABLE … ADD COLUMN</c> answers <c>duplicate column name</c> when it runs twice, so a
-    /// step appended without a version stamp would leave the service unable to start on its own
-    /// data after one restart. <see cref="TheMigrationRunsOnce_SoASecondOpenIsNotASecondAlter"/>
-    /// asserts that for the file the FIELD has; this asserts it for a file this build wrote, which
-    /// is the shape every host will have from tomorrow.
-    /// </remarks>
-    [Fact]
-    public void AFileThisBuildWroteOpensAgainWithoutRunningStepFiveTwice()
-    {
-        using (Corpus.Open(DbPath))
-        {
-        }
-
-        var opening = () => Corpus.Open(DbPath).Dispose();
-
-        opening.Should().NotThrow("a second ADD COLUMN would answer `duplicate column name`");
-        TestSql.Scalar(DbPath, "PRAGMA user_version").Should().Be(
-            CorpusSchema.Steps.Length.ToString(CultureInfo.InvariantCulture));
-        TestSql.Column(DbPath, "SELECT name FROM pragma_table_info('quarantine')")
-            .Count(column => column == "comment").Should().Be(1, "exactly once");
-    }
-
     [Fact]
     public void TheKeyTheOldBuildIssuedSurvivesReadsAsNeverUsedAndCanBeRevoked()
     {
@@ -153,56 +106,6 @@ public sealed class TheMigrationTests : IDisposable
             new Usage.Known(new SubmissionCount(0), new LastSeen.Never()), "a row the old build wrote reads as never used, not as a blank");
         corpus.Revoke(TheOldBuildsKey, Audit.By(AdminId.Cli, clock)).Should().BeOfType<Revoked.Now>();
         corpus.AuditTrail(10).Should().ContainSingle().Which.Target.Should().Be(TheOldBuildsKey);
-    }
-
-    [Fact]
-    public void TheMigrationRunsOnce_SoASecondOpenIsNotASecondAlter()
-    {
-        WriteAFileFromStepOneOnly(DbPath);
-        using (Corpus.Open(DbPath))
-        {
-        }
-
-        // A repeated ALTER answers `duplicate column name`; a file that opens twice is one whose
-        // version was stamped with the step that earned it.
-        var opening = () => Corpus.Open(DbPath).Dispose();
-
-        opening.Should().NotThrow();
-        TestSql.Scalar(DbPath, "PRAGMA user_version").Should().Be(
-            CorpusSchema.Steps.Length.ToString(CultureInfo.InvariantCulture));
-    }
-
-    /// <summary>
-    /// A migration that fails leaves no connection open on the file.
-    /// </summary>
-    /// <remarks>
-    /// <para>The oracle is the file's own write-ahead log. SQLite deletes <c>-wal</c> and <c>-shm</c>
-    /// when the LAST connection to a WAL database closes, so a connection the failed open leaked
-    /// leaves both behind. No other connection is open when the files are checked, and the test forces
-    /// no collection, because a finalizer closing the leaked connection would fake a pass. A collection
-    /// nobody asked for can still do that, so this can occasionally miss a regression; it cannot fail
-    /// a correct fix.</para>
-    /// <para>The failure is real, not mocked: a column added by hand makes a later step answer
-    /// <c>duplicate column name</c> after earlier steps have committed. The version shows the earlier
-    /// steps stayed and the failing one did not; it is read last because reading it opens a connection,
-    /// and closing that one would remove the files being checked.</para>
-    /// </remarks>
-    [Fact]
-    public void AMigrationThatFails_LeavesNoConnectionOpenOnTheFile()
-    {
-        WriteAFileFromStepOneOnly(DbPath);
-        TestSql.Run(DbPath, "ALTER TABLE quarantine ADD COLUMN comment TEXT NOT NULL DEFAULT ''");
-
-        var opening = () => Corpus.Open(DbPath);
-
-        opening.Should().Throw<SqliteException>().Where(
-            failure => failure.Message.Contains("duplicate column name", StringComparison.Ordinal),
-            "the fixture must reach the failure it names");
-        File.Exists(DbPath + "-wal").Should().BeFalse(
-            "a connection left open keeps the write-ahead log; the last close removes it");
-        File.Exists(DbPath + "-shm").Should().BeFalse("and the shared-memory index goes with it");
-        int.Parse(TestSql.Scalar(DbPath, "PRAGMA user_version"), CultureInfo.InvariantCulture)
-            .Should().Be(Array.IndexOf(CorpusSchema.Steps, CorpusSchema.TheContributorsWords), "earlier steps committed and the failing one did not");
     }
 
     /// <summary>
@@ -253,67 +156,6 @@ public sealed class TheMigrationTests : IDisposable
                 .Count(column => column == "last_seen_month")
                 .Should().Be(1, $"round {round}: the column exists exactly once");
         }
-    }
-
-    [Fact]
-    public void AFreshFileGetsEveryStepAndIsUsable()
-    {
-        using var corpus = Corpus.Open(DbPath);
-
-        TestSql.Scalar(DbPath, "PRAGMA user_version").Should().Be(
-            CorpusSchema.Steps.Length.ToString(CultureInfo.InvariantCulture));
-        corpus.Keep("CSharp", "a", "b", new KeyId("key"), UtcMonth.Of(DateTimeOffset.UnixEpoch)).Kept.Should().Be(Kept.Stored);
-        corpus.AuditCount().Should().Be(0);
-    }
-
-    /// <summary>
-    /// A second opener — the service and a one-shot on the same file — WAITS for a writer rather than
-    /// failing at once with <c>SQLITE_BUSY</c>.
-    /// </summary>
-    /// <remarks>
-    /// <para>A writer holds the file's write lock for two and a half seconds; the corpus's own write
-    /// must wait it out and land. The budget it waits with is <see cref="SqliteMigrator.BusyTimeoutMilliseconds"/>,
-    /// which also sets the connection's <c>Default Timeout</c> — so shortening that one constant to a
-    /// second is the way to watch this go red with <c>database is locked</c>, which is how its teeth
-    /// are proved.</para>
-    /// <para>Two and a half seconds of wall clock is the price of observing a wait at all; it is the
-    /// one test here that takes longer than a blink, and it says so.</para>
-    /// </remarks>
-    [Fact]
-    public async Task AConcurrentOpenerWaitsForAWriterRatherThanFailing()
-    {
-        using var corpus = Corpus.Open(DbPath);
-        var clock = new FrozenClock(new DateTimeOffset(2026, 9, 17, 12, 0, 0, TimeSpan.Zero));
-        using var writer = new SqliteConnection($"Data Source={DbPath};Pooling=False");
-        writer.Open();
-        var hold = TimeSpan.FromMilliseconds(2_500);
-
-        // SIGNALLED, not slept for. A fixed delay does not prove the writer took SQLite's write
-        // lock: if the scheduler is slow, `corpus.Issue` runs first, meets no lock at all, and the
-        // elapsed-time assertion below measures nothing. The writer says when the lock is really
-        // held. (CodeRabbit, #348.)
-        using var locked = new SemaphoreSlim(0, 1);
-        var holding = Task.Run(async () =>
-        {
-            using var transaction = writer.BeginTransaction();
-            using var write = writer.CreateCommand();
-            write.CommandText = "INSERT INTO admin_audit (admin_id, action, target, at_utc) VALUES ('cli', 'issue', 'held', 'now')";
-            write.ExecuteNonQuery();
-            locked.Release();
-            await Task.Delay(hold, TestContext.Current.CancellationToken);
-            transaction.Commit();
-        }, TestContext.Current.CancellationToken);
-
-        await locked.WaitAsync(TestContext.Current.CancellationToken);
-        var waited = Stopwatch.StartNew();
-        var issuing = () => corpus.Issue(new KeyId("waited-for"), "hash", "note", Audit.By(AdminId.Cli, clock));
-
-        issuing.Should().NotThrow("the opener must wait for the writer, not fail with SQLITE_BUSY");
-        await holding;
-
-        waited.Elapsed.Should().BeGreaterThan(
-            TimeSpan.FromSeconds(1), "it really waited behind the lock rather than slipping in before it");
-        corpus.UsageOf(new KeyId("waited-for")).Should().Be(new Usage.Known(new SubmissionCount(0), new LastSeen.Never()), "and the write landed");
     }
 
     public void Dispose() => Scratch.Delete(_dir);

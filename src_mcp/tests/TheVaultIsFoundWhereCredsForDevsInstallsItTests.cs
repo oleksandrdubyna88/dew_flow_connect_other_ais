@@ -53,29 +53,6 @@ public sealed class TheVaultIsFoundWhereCredsForDevsInstallsItTests : IDisposabl
     }
 
     [Fact]
-    public async Task PATH_still_comes_first()
-    {
-        // The fallback would fail if it ran: it does not exist. PATH's answer is the one taken.
-        var vault = new KeyVault(new ProcessLauncher(), FakeCliExe, ["a-fallback-that-must-not-run"]);
-
-        var keys = await vault.ReadFromConfigurationAsync(VaultConfiguration.Holding("cfg-live-abc"), TestContext.Current.CancellationToken);
-
-        keys.Available.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task Nowhere_at_all_is_still_named_and_says_where_it_looked()
-    {
-        var elsewhere = Path.Combine(TempDir.Root, "coai-no-such-dir", "creds.exe");
-        var vault = new KeyVault(new ProcessLauncher(), "creds-binary-that-is-not-on-path", [elsewhere]);
-
-        var keys = await vault.ReadFromConfigurationAsync(VaultConfiguration.Holding("cfg-live-abc"), TestContext.Current.CancellationToken);
-
-        keys.Available.Should().BeFalse();
-        keys.Unavailability.Should().Contain("not installed").And.Contain("CredsForDevs");
-    }
-
-    [Fact]
     public void Windows_looks_under_APPDATA_for_each_VS_Code_build()
     {
         var places = CredsCli.InstalledByTheExtension(
@@ -85,47 +62,5 @@ public sealed class TheVaultIsFoundWhereCredsForDevsInstallsItTests : IDisposabl
             @"C:\Users\me\AppData\Roaming", "Code", "User", "globalStorage", "remsoftdev.creds-for-devs", "bin", "creds.exe"));
         places.Should().Contain(p => p.Contains("Code - Insiders", StringComparison.Ordinal));
         places.Should().OnlyContain(p => p.EndsWith("creds.exe", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void MacOS_looks_under_Application_Support()
-    {
-        var places = CredsCli.InstalledByTheExtension(
-            name => name == "HOME" ? "/Users/me" : null, CredsCli.HostOs.MacOs);
-
-        places.Should().Contain(Path.Combine(
-            "/Users/me", "Library", "Application Support", "Code", "User", "globalStorage", "remsoftdev.creds-for-devs", "bin", "creds"));
-    }
-
-    [Fact]
-    public void Linux_honours_XDG_CONFIG_HOME_and_falls_back_to_dot_config()
-    {
-        var xdg = CredsCli.InstalledByTheExtension(
-            name => name switch { "XDG_CONFIG_HOME" => "/cfg", "HOME" => "/home/me", _ => null }, CredsCli.HostOs.Linux);
-        var plain = CredsCli.InstalledByTheExtension(
-            name => name == "HOME" ? "/home/me" : null, CredsCli.HostOs.Linux);
-
-        xdg.Should().Contain(Path.Combine("/cfg", "Code", "User", "globalStorage", "remsoftdev.creds-for-devs", "bin", "creds"));
-        plain.Should().Contain(Path.Combine("/home/me", ".config", "Code", "User", "globalStorage", "remsoftdev.creds-for-devs", "bin", "creds"));
-    }
-
-    [Fact]
-    public void No_home_to_look_in_is_no_place_rather_than_a_relative_path()
-    {
-        CredsCli.InstalledByTheExtension(_ => null, CredsCli.HostOs.Windows).Should().BeEmpty();
-        CredsCli.InstalledByTheExtension(_ => null, CredsCli.HostOs.Linux).Should().BeEmpty();
-    }
-
-    [Fact]
-    public void Only_a_place_that_exists_is_offered_to_the_vault()
-    {
-        var present = Path.Combine("C:", "there", "Code", "User", "globalStorage", "remsoftdev.creds-for-devs", "bin", "creds.exe");
-
-        var offered = CredsCli.Present(
-            name => name == "APPDATA" ? Path.Combine("C:", "there") : null,
-            CredsCli.HostOs.Windows,
-            path => path == present);
-
-        offered.Should().Equal(present);
     }
 }

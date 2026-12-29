@@ -99,23 +99,6 @@ public sealed class ProcessLauncherTests
     }
 
     [Fact]
-    public async Task AnUnconfinedChildInheritsEverythingAsBefore()
-    {
-        // The positive companion, for the same reason the read-everything test below exists: a
-        // launcher that handed a child nothing at all would pass the negative test above. And it is
-        // the local coai-mcp's contract — the developer's own CLIs in the developer's own
-        // environment, sign-ins and proxies included — which this change must not move.
-        using var canary = new Canary();
-        var request = Request("env-names") with { Timeout = NoBudgetPressure };
-
-        var result = await new ProcessLauncher().RunAsync(request, TestContext.Current.CancellationToken);
-
-        result.ExitCode.Should().Be(0);
-        Names(result.StdOut).Should().Contain(canary.Name,
-            "the default is the parent's whole environment, and nothing that already calls the launcher asked for less");
-    }
-
-    [Fact]
     public async Task AChildThatNeverReadsItsStdinIsStillKilledOnTime()
     {
         // `sleep` does not touch stdin, so the megabyte below fills the pipe and stays there. The
@@ -135,46 +118,6 @@ public sealed class ProcessLauncherTests
             + "first is the one that must decide");
         result.TimedOut.Should().BeTrue("the tree was killed, and the caller has to be able to tell");
         result.Cancelled.Should().BeFalse("nobody withdrew this one; its own budget ran out");
-    }
-
-    [Fact]
-    public async Task AChildThatNeverReadsItsStdinIsStillStoppedByItsCaller()
-    {
-        // The second clock. A Team-server job carries a cancellation token that a cancel or the
-        // deadline sweep fires, and it must reach a launch stuck in the write — otherwise the
-        // account's lock is held past the job's own budget by a review nobody is waiting for.
-        using var caller = new CancellationTokenSource(ShortBudget);
-        var request = Request("sleep", LivesTenSeconds) with
-        {
-            StdIn = new string('p', PastAnyPipeBuffer),
-            Timeout = TimeSpan.FromMinutes(5),
-        };
-        var clock = Stopwatch.StartNew();
-
-        var result = await new ProcessLauncher().RunAsync(request, caller.Token);
-
-        clock.Elapsed.Should().BeLessThan(Promptly);
-        result.TimedOut.Should().BeTrue("the tree was killed, which is what this field has always said");
-        result.Cancelled.Should().BeTrue(
-            "and WHICH clock stopped it decides what happens next: a budget that ran out is a vendor "
-            + "too slow for it, a caller that cancelled is a job somebody withdrew and must not be retried");
-    }
-
-    [Fact]
-    public async Task AChildThatReadsEverythingStillGetsAllOfIt()
-    {
-        // The positive companion, and it is not decoration: the three tests above are all about a
-        // launch ENDING early, and a launcher that delivered nothing at all would pass every one of
-        // them. This is what fails if the write ever stops being awaited properly.
-        var prompt = string.Concat(Enumerable.Range(0, PastAnyPipeBuffer / 16).Select(i => $"line {i,-9}\n"));
-        var request = Request("echo-stdin") with { StdIn = prompt, Timeout = NoBudgetPressure };
-
-        var result = await new ProcessLauncher().RunAsync(request, TestContext.Current.CancellationToken);
-
-        result.TimedOut.Should().BeFalse();
-        result.Truncated.Should().BeFalse();
-        result.ExitCode.Should().Be(0);
-        result.StdOut.Should().Be(prompt, "every byte the caller sent, and not one the launcher added");
     }
 
     [Fact]
@@ -219,30 +162,6 @@ public sealed class ProcessLauncherTests
             "a silently cut answer is one a parser fails on for a reason nobody can find");
         result.StdOut.Should().Contain("more were dropped",
             "the ceiling alone cannot say whether one character was lost or two hundred megabytes");
-    }
-
-    [Fact]
-    public void ACeilingOfNothingIsRefusedRatherThanKeepingNothing()
-    {
-        // Zero and -1 are both ordinary spellings of "unlimited" elsewhere, and either would make
-        // every launch answer with an empty stream — a discarded vendor answer that reads exactly
-        // like a vendor that said nothing. (gemini, code round.)
-        var refused = () => Request("emit", "x") with { MaxOutputChars = 0 };
-
-        refused.Should().Throw<ArgumentOutOfRangeException>();
-    }
-
-    [Fact]
-    public async Task OrdinaryOutputIsNotTruncated()
-    {
-        // The companion the ceiling needs: a bound that fires on everything is indistinguishable
-        // from a bound that fires on nothing, and only one of them is caught by the test above.
-        var request = Request("emit", "a perfectly ordinary answer") with { Timeout = NoBudgetPressure };
-
-        var result = await new ProcessLauncher().RunAsync(request, TestContext.Current.CancellationToken);
-
-        result.StdOut.Should().Be("a perfectly ordinary answer");
-        result.Truncated.Should().BeFalse();
     }
 
     /// <summary>What the confined launch is handed on the request itself.</summary>

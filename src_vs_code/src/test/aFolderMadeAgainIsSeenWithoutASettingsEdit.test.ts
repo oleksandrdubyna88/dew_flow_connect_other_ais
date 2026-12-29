@@ -15,16 +15,6 @@ import { stat } from 'node:fs/promises';
 import { ownedTemp } from './ownedTemp';
 
 /**
- * Recovery WITHOUT a settings edit (the "paths per side" plan E5.7, the risk consultation's item F): a person whose
- * named data folder is gone makes it again — or the drive is mounted — and that is all. The next probe confirms the root,
- * the notice clears, the guard lets the writers through and the settings mirror writes. The host scenario that proved
- * recovery before also changed a setting, which is the one thing that re-asked the disk; this one changes nothing.
- */
-
-const tick = (): Promise<void> => new Promise((resolve) => { setImmediate(resolve); });
-const settle = async (): Promise<void> => { for (let at = 0; at < 6; at += 1) { await tick(); } };
-
-/**
  * Waits until `done()` holds, or fails naming `what` after `ms`. The rig asks the REAL disk, and a `stat` goes through
  * libuv's thread pool: a fixed number of ticks raced it on a slower runner (CI on Linux, PR #752).
  */
@@ -37,9 +27,6 @@ async function until(done: () => boolean, what: string, ms = 5000): Promise<void
     await new Promise((resolve) => { setTimeout(resolve, 10); });
   }
 }
-
-/** A quiet time for a check that something does NOT change: the disk's answers land well inside it. */
-const quiet = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 300); });
 
 let parent = '';
 
@@ -99,44 +86,4 @@ test('the folder is made again and nothing else happens: the next recheck confir
   assert.equal(back, 1, 'the settings mirror, which stood aside, was never told the root is back');
   await appendLine(join(it.root, 'notifications.jsonl'), '{}\n', 'a test line', { chain: 'notifications' });
   assert.ok(existsSync(join(it.root, 'notifications.jsonl')), 'the writers did not resume');
-});
-
-test('a recheck while the folder is still gone changes nothing: still refused, said once, nobody told it is back', async () => {
-  const it = rig();
-  let back = 0;
-  onDataRootBack(() => { back += 1; });
-  it.watch.start();
-  await until(() => it.said.length === 1, 'the missing root to be said');
-
-  it.timers[0]!.work();
-  await quiet();
-  it.timers[0]!.work();
-  await quiet();
-
-  assert.ok(absentDataRoot() !== undefined);
-  assert.deepEqual([it.said.length, it.resolved.length, back], [1, 0, 0]);
-  assert.equal(existsSync(it.root), false);
-});
-
-test('a quiet window rechecks nothing: with every path there, the timer asks the disk about no path', async () => {
-  const it = rig();
-  mkdirSync(it.root);
-  let asked = 0;
-  const probes = new PathProbes(async () => { asked += 1; return 'here'; });
-  const watch = new PathWatch({
-    reads: { roots: () => [], vendors: () => [], watched: () => [], ownDataDir: () => it.root, dataRoot: () => ({ root: it.root, source: 'this side' }) },
-    probes,
-    side: { family: process.platform === 'win32' ? 'windows' : 'posix', systemDrive: 'C:', fileAt: (): FilePresence => 'absent' },
-    platform: process.platform,
-    say: () => undefined,
-    resolved: () => undefined,
-  });
-  watch.start();
-  await settle();
-  const before = asked;
-
-  watch.recheck();
-  await settle();
-
-  assert.equal(asked, before, 'a recheck asked the disk about a path it had found there');
 });

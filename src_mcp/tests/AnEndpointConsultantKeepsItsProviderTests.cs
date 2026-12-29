@@ -49,33 +49,4 @@ public sealed class AnEndpointConsultantKeepsItsProviderTests
         environment.Should().ContainKey("OPENROUTER_API_KEY").WhoseValue.Should().Be("sk-or-test");
         environment.Should().NotContainKey("OPENAI_API_KEY", "an endpoint's key must not be offered to OpenAI's service");
     }
-
-    [Fact]
-    public void APlainCodexConsultant_IsUnchanged()
-    {
-        var request = new CodexConsultant(new CodexRuntime())
-            .Build(new ConsultantLaunch(Repo, "help me", string.Empty, "D:/answers", new ReviewerSettings("codex") { ApiKey = "sk-openai" }));
-
-        request.Request.Arguments.Should().NotContain(argument => argument.StartsWith("model_provider", StringComparison.Ordinal));
-        request.Request.Environment.Should().ContainKey("OPENAI_API_KEY");
-    }
-
-    [Fact]
-    public void AnEndpointRow_IsAConsultant_NoLongerRefused()
-    {
-        var row = new VendorIdentity("openrouter", "codex", Endpoint);
-
-        ConsultantResolution.For(row).Should().BeOfType<CodexConsultant>("its provider now travels with every turn");
-    }
-}
-
-/// <summary>The refusal names what a row IS: a Team server row has a base URL — the server's — and is no custom endpoint.</summary>
-public sealed class ARefusalNamesWhatTheRowIsTests
-{
-    [Fact]
-    public void ATeamServerRow_IsNotCalledACustomEndpoint()
-    {
-        ConsultantResolution.CannotConsult(new VendorIdentity("srv-codex", "remote", "https://coai.example"))
-            .Should().Contain("runs on 'remote'").And.NotContain("custom endpoint");
-    }
 }

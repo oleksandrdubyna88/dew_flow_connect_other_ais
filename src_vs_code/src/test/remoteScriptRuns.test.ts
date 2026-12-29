@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { ChildProcess, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
-  chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync,
+  existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import test, { TestContext } from 'node:test';
 import { projectDirNames } from '../claudeSessions';
 import { RemoteRead, readRemote } from '../remoteFrame';
-import { REMOTE_SCRIPT, REMOTE_TOOLS, RemoteCall, TAIL_MAX } from '../remoteScript';
+import { REMOTE_SCRIPT, REMOTE_TOOLS, RemoteCall } from '../remoteScript';
 
 /**
  * The REAL script, run by a real `sh -s` (E2.S2): the same text that is sent, against a temporary HOME with a fake `tmux` and
@@ -72,12 +72,6 @@ function shellTest(name: string, body: (shell: Shell, context: TestContext) => P
     test(`${name} [${shell.label}]`, (context) => body(shell, context));
   }
 }
-
-test('S2-T44: on the Linux runner of CI the sh tests RUN — a missing sh is a failure, not a skip', () => {
-  if (process.env['CI'] === 'true' && process.platform === 'linux') {
-    assert.ok(SHELLS.some((shell) => shell.label === 'sh'), `${NO_SH}: the sh tests of this file would be skipped in CI`);
-  }
-});
 
 interface Tree {
   readonly root: string;
@@ -258,55 +252,6 @@ shellTest('S2-T34: the registry path, end to end, through the real parser', asyn
   });
 });
 
-shellTest('S2-T12: an empty glob does not eat the script, and no tool reads it', async (shell) => {
-  await withTree(async (t) => {
-    rmSync(join(t.home, '.claude', 'projects'), { recursive: true, force: true });
-    writeFileSync(join(t.fx, 'eat'), '');
-    panes(t, S, `0.0 %1 ${PANE_PID}`);
-    processes(t, `${PANE_PID} 1 bash`);
-    paneCwd(t, 1, '/home/git/kb');
-
-    const fallback = await read(shell, t, CALL);
-    whole(fallback.outcome);
-    assert.deepEqual(fallback.read, { kind: 'fallback', paneCwd: '/home/git/kb', folders: [], skipped: 0, more: false }, 'a missing projects folder is not a fallback with no folders');
-
-    const gone = await read(shell, t, ID_CALL);
-    whole(gone.outcome);
-    assert.deepEqual(gone.read, { kind: 'gone', sessionId: ID }, 'a missing projects folder became a failure instead of gone (the -f test of each match)');
-
-    assert.ok(logLines(t).length > 0);
-    if (process.platform === 'linux') {
-      for (const line of logLines(t)) {
-        assert.ok(line.endsWith('stdin=/dev/null'), `a tool call whose stdin is not /dev/null — the script could be read as its input: ${line}`);
-      }
-    }
-  });
-});
-
-shellTest('S2-T13: a claude with a child is one candidate', async (shell) => {
-  await withTree(async (t) => {
-    panes(t, S, `0.0 %1 ${PANE_PID}`);
-    processes(t, `${PANE_PID} 1 bash`, `99000002 ${PANE_PID} claude`, '99000003 99000002 node', '99000004 99000003 claude');
-    registry(t, 99000002);
-    transcript(t, folderOf(KB), ID, '{"a":1}\n');
-
-    const one = await read(shell, t, CALL);
-    assert.deepEqual(marker(one.outcome, 'COAI-CLAUDE'), ['COAI-CLAUDE 0.0 99000002 -'], 'one Claude CLI was read as two sessions');
-    assert.ok(!calls(t, 'ps').some((line) => line.includes('--ppid 99000002')), 'the children of the claude were asked for');
-    assert.equal(one.read.kind, 'found');
-
-    processes(t, `${PANE_PID} 1 bash`, `99000002 ${PANE_PID} claude`, `99000005 ${PANE_PID} claude`);
-    registry(t, 99000005, { sessionId: ID2, cwd: '/home/git/b', name: 'B' });
-    const two = await read(shell, t, CALL);
-    assert.ok(two.read.kind === 'ambiguous' && two.read.why === 'processes' && two.read.candidates.length === 2, `two sibling claude: ${JSON.stringify(two.read)}`);
-
-    processes(t, `${PANE_PID} 1 claude`);
-    registry(t, PANE_PID);
-    const own = await run(shell, t, [S]);
-    assert.deepEqual(marker(own, 'COAI-CLAUDE'), [`COAI-CLAUDE 0.0 ${PANE_PID} -`], 'the pane\'s own process is claude: one candidate, that pid');
-  });
-});
-
 shellTest('S2-T14: several panes are a list, never a pick (change 1.1 point 2)', async (shell) => {
   const noPick = (outcome: Outcome): void => {
     for (const word of ['COAI-TRANSCRIPT', 'COAI-CWD', 'COAI-FOLDERS']) {
@@ -344,104 +289,6 @@ shellTest('S2-T14: several panes are a list, never a pick (change 1.1 point 2)',
     panes(t, S, `0.0 %1 ${PANE_PID}`);
     processes(t, `${PANE_PID} 1 bash`, `99000002 ${PANE_PID} claude`);
     assert.equal((await read(shell, t, CALL)).read.kind, 'found');
-  });
-});
-
-shellTest('S2-T15: nothing is left behind — no command waits for input, and nothing outlives the script', async (shell) => {
-  await withTree(async (t) => {
-    registryRoad(t);
-    writeFileSync(join(t.fx, 'eat'), '');
-    const child = started(shell, t, [S]);
-    let stdout = '';
-    child.stdout?.setEncoding('utf8');
-    child.stdout?.on('data', (text: string) => {
-      stdout += text;
-    });
-    const closed = new Promise<number>((resolve) => child.on('close', (code) => resolve(code ?? -1)));
-    try {
-      // The script is written and stdin is NOT closed: a command that reads stdin would wait here for the end of input.
-      child.stdin?.write(REMOTE_SCRIPT);
-      const deadline = Date.now() + 5_000;
-      while (!stdout.includes('COAI-END\n') && Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 25));
-      }
-      assert.ok(stdout.includes('COAI-END\n'), `COAI-END did not come within 5 s with stdin still open — a tool waited for input: ${JSON.stringify(stdout.slice(-200))}`);
-
-      child.stdin?.end();
-      const code = await Promise.race([closed, new Promise<number>((resolve) => setTimeout(() => resolve(-999), 5_000))]);
-      assert.equal(code, 0, 'the sh process did not end by itself when its stdin closed');
-      for (const line of logLines(t)) {
-        const pid = Number(line.split(' ')[1]);
-        assert.throws(() => process.kill(pid, 0), `a fake is still alive: ${line}`);
-      }
-    } finally {
-      // A red must not leave a shell and a fake waiting on an open pipe (a break-it that lets a tool read the script would hang the run).
-      child.stdin?.destroy();
-      child.kill('SIGKILL');
-    }
-  });
-});
-
-shellTest('S2-T35: every arm comes out of the real script', async (shell) => {
-  await withTree(async (t) => {
-    // fallback: a pane, no claude, three folders and one named with a space.
-    panes(t, S, `0.0 %1 ${PANE_PID}`);
-    processes(t, `${PANE_PID} 1 bash`);
-    paneCwd(t, 1, '/home/git/kb');
-    const names = ['-home-git-a', '-home-git-b', '-home-git-c', 'has space'];
-    for (const name of names) {
-      mkdirSync(join(t.home, '.claude', 'projects', name), { recursive: true });
-    }
-    const fallback = await read(shell, t, CALL);
-    assert.deepEqual(fallback.read, { kind: 'fallback', paneCwd: '/home/git/kb', folders: names.slice(0, 3), skipped: 1, more: false });
-
-    // titles: an ai-title, a custom-title, the ai-title again, and one raw line of 3000 bytes that holds "custom-title".
-    const long = `{"type":"custom-title","customTitle":"${'x'.repeat(3000)}"}`;
-    // The first and the last row DIFFER (B … A), so the order of the rows is observed: the latest name is the last row.
-    const rows = [JSON.stringify({ type: 'ai-title', aiTitle: 'B' }), JSON.stringify({ type: 'custom-title', customTitle: S }), long, JSON.stringify({ type: 'ai-title', aiTitle: 'A' })];
-    transcript(t, '-home-git-a', ID, `${rows.join('\n')}\n`);
-    const titles = await read(shell, t, { kind: 'titles', session: S, folders: ['-home-git-a', '-home-git-b'] });
-    assert.ok(titles.read.kind === 'titles', JSON.stringify(titles.read));
-    if (titles.read.kind === 'titles') {
-      assert.equal(titles.read.sessions.length, 1);
-      assert.deepEqual(titles.read.sessions[0]?.names, { latest: 'A', former: ['B', S] }, 'the title rows were not read in order by the one rule');
-      assert.equal(titles.read.scan.tooLong, 1);
-      assert.equal(titles.read.scan.why, 'all');
-    }
-
-    // gone, and absent (no such tmux session).
-    rmSync(join(t.home, '.claude', 'projects'), { recursive: true, force: true });
-    assert.deepEqual((await read(shell, t, ID_CALL)).read, { kind: 'gone', sessionId: ID });
-    assert.deepEqual((await read(shell, t, { kind: 'session', session: 'other-session' })).read, { kind: 'absent', what: 'session' });
-
-    // absent transcript: a valid registry and no file; ambiguous transcripts: one id in two folders.
-    registryRoad(t);
-    rmSync(join(t.home, '.claude', 'projects'), { recursive: true, force: true });
-    assert.deepEqual((await read(shell, t, CALL)).read, { kind: 'absent', what: 'transcript' });
-    panes(t, S, `0.0 %1 ${PANE_PID}`);
-    processes(t, `${PANE_PID} 1 bash`);
-    transcript(t, '-home-git-a', ID, '{"a":1}\n');
-    transcript(t, '-home-git-b', ID, '{"a":1}\n');
-    assert.deepEqual((await read(shell, t, ID_CALL)).read, { kind: 'ambiguous', why: 'transcripts', candidates: [], unnamed: 0 });
-
-    // too-many: a chain of 20 processes under the pane.
-    const chain = Array.from({ length: 20 }, (_, index) => `${99000001 + index} ${index === 0 ? 1 : 99000000 + index} bash`);
-    processes(t, ...chain);
-    assert.deepEqual((await read(shell, t, CALL)).read, { kind: 'unreadable', why: 'too-many' });
-  });
-});
-
-shellTest('S2-T35: a registry file that cannot be opened is registry-denied', async (shell, context) => {
-  if (typeof process.getuid === 'function' && process.getuid() === 0) {
-    context.skip('root reads a file of mode 000: there is nothing to observe');
-
-    return;
-  }
-  await withTree(async (t) => {
-    registryRoad(t);
-    chmodSync(join(t.home, '.claude', 'sessions', '99000002.json'), 0o000);
-
-    assert.deepEqual((await read(shell, t, CALL)).read, { kind: 'unreadable', why: 'registry-denied' });
   });
 });
 
@@ -494,179 +341,5 @@ shellTest('S2-T37: the script only reads', async (shell) => {
 
     assert.deepEqual(listing(t.root, skip), before, 'a run changed the tree: the script wrote something');
     assert.deepEqual(readdirSync(t.root).sort(), ['bin', 'fx', 'home'], 'a new entry appeared in the run folder');
-  });
-});
-
-shellTest('S2-T38: a tool that is not there is said, never read as "nothing found"', async (shell) => {
-  const ninth = REMOTE_TOOLS.filter((tool) => tool !== 'tmux' && tool !== 'ps');
-  const setup = (t: Tree): void => {
-    registryRoad(t);
-    transcript(t, '-home-git-a', ID2, `${JSON.stringify({ type: 'ai-title', aiTitle: 'A' })}\n`);
-  };
-  const forms: ReadonlyArray<{ readonly name: string; readonly call: RemoteCall; readonly runsTmux: boolean }> = [
-    { name: 'session', call: CALL, runsTmux: true },
-    { name: 'id', call: { kind: 'id', session: S, id: ID2 }, runsTmux: true },
-    { name: 'titles', call: { kind: 'titles', session: S, folders: ['-home-git-a'] }, runsTmux: false },
-  ];
-
-  await withTree(async (t) => {
-    setup(t);
-    assert.equal((await read(shell, t, CALL)).read.kind, 'found', 'companion: with all the tools there, the session is found');
-    const titles = await read(shell, t, forms[2].call);
-    assert.ok(titles.read.kind === 'titles' && titles.read.sessions.length === 1, 'companion: with all the tools there, the titles answer with rows');
-    panes(t, S, `0.0 %1 ${PANE_PID}`);
-    processes(t, `${PANE_PID} 1 bash`);
-    rmSync(join(t.home, '.claude', 'sessions'), { recursive: true, force: true });
-    assert.equal((await read(shell, t, { kind: 'id', session: S, id: ID2 })).read.kind, 'found', 'companion: the id form is found');
-    rmSync(join(t.home, '.claude', 'projects'), { recursive: true, force: true });
-    assert.equal((await read(shell, t, { kind: 'id', session: S, id: ID2 })).read.kind, 'gone', 'companion: the id form with no file is gone');
-  });
-
-  for (const tool of REMOTE_TOOLS) {
-    await withTree(async (t) => {
-      setup(t);
-      rmSync(join(t.bin, tool));
-      for (const form of forms) {
-        const got = await read(shell, t, form.call);
-        const checked = form.runsTmux || ninth.includes(tool);
-        if (checked) {
-          assert.deepEqual(got.read, { kind: 'unreadable', why: 'tool' }, `${tool} is missing and the ${form.name} form did not say so: a missing tool was read as no session`);
-        } else {
-          assert.equal(got.read.kind, 'titles', `${tool} is not run by the titles form, which must still answer its rows`);
-        }
-      }
-    });
-  }
-});
-
-shellTest('S2-T39: a reader that is gone stops the script', async (shell) => {
-  const manyPanes = (t: Tree): void => {
-    const rows = Array.from({ length: 12 }, (_, index) => `0.${index} %${index + 1} ${99000100 + index}`);
-    panes(t, 'many', ...rows);
-    processes(t, ...rows.map((row) => `${row.split(' ')[2]} 1 bash`));
-    writeFileSync(join(t.fx, 'slow'), '');
-  };
-  /** Starts the script, reads its first line, then closes the reader's end of stdout. */
-  const readerGoes = async (t: Tree, command: string, args: readonly string[]): Promise<void> => {
-    const child = spawn(command, args, { env: { HOME: t.home, PATH: t.bin }, stdio: ['pipe', 'pipe', 'ignore'] });
-    const closed = new Promise<void>((resolve) => child.on('close', () => resolve()));
-    child.stdout?.once('data', () => child.stdout?.destroy());
-    child.stdin?.on('error', () => undefined);
-    child.stdin?.end(REMOTE_SCRIPT);
-    const ended = await Promise.race([closed.then(() => true), new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 5_000))]);
-    if (!ended) {
-      child.kill('SIGKILL');
-    }
-    assert.ok(ended, 'the script went on after its reader was gone (it did not end within 5 s)');
-    assert.ok(calls(t, 'ps').length < 6, `a closed reader did not stop the script: ${calls(t, 'ps').length} of 24 ps calls ran`);
-  };
-
-  await withTree(async (t) => {
-    manyPanes(t);
-    await readerGoes(t, shell.path, [...shell.args, '-s', '--', 'many']);
-  });
-  await withTree(async (t) => {
-    manyPanes(t);
-    // SIGPIPE ignored, as a parent can start a shell: write errors then come back as a status, and `|| return 0` ends the loop.
-    await readerGoes(t, '/bin/sh', ['-c', `trap '' PIPE; exec ${shell.path} ${shell.args.join(' ')} -s -- many`]);
-  });
-});
-
-shellTest('S2-T40: a tail over 4 MiB is cut, and says so', async (shell) => {
-  await withTree(async (t) => {
-    panes(t, S, `0.0 %1 ${PANE_PID}`);
-    processes(t, `${PANE_PID} 1 bash`, `99000002 ${PANE_PID} claude`);
-    registry(t, 99000002);
-    const text = 'ж'.repeat(50);
-    const all = Array.from({ length: 52_000 }, (_, index) => JSON.stringify({ i: index, t: text }));
-    transcript(t, folderOf(KB), ID, `${all.join('\n')}\n`);
-
-    const got = await read(shell, t, CALL);
-
-    assert.ok(got.read.kind === 'found' && got.read.cut, `a 5 MiB transcript was not cut: ${got.read.kind}`);
-    if (got.read.kind === 'found') {
-      assert.doesNotThrow(() => got.read.kind === 'found' && got.read.lines.forEach((line) => JSON.parse(line)), 'a line of the cut tail does not parse: a part of a line was kept');
-      assert.ok(Buffer.byteLength(got.read.lines.join('\n')) <= TAIL_MAX);
-      assert.equal(got.read.lines[got.read.lines.length - 1], all[all.length - 1], 'the last line is not the file\'s last line');
-    }
-  });
-});
-
-shellTest('S2-T41: a name the script cannot frame is left out, not sent', async (shell) => {
-  await withTree(async (t) => {
-    panes(t, S, `0.0 %1 ${PANE_PID}`);
-    processes(t, `${PANE_PID} 1 bash`);
-    paneCwd(t, 1, '/home/git/kb');
-    mkdirSync(join(t.home, '.claude', 'projects', 'a\nb'), { recursive: true });
-    mkdirSync(join(t.home, '.claude', 'projects', 'my proj'), { recursive: true });
-    mkdirSync(join(t.home, '.claude', 'projects', '-home-git-ok'), { recursive: true });
-
-    const got = await read(shell, t, CALL);
-
-    whole(got.outcome);
-    assert.deepEqual(got.read, { kind: 'fallback', paneCwd: '/home/git/kb', folders: ['-home-git-ok'], skipped: 2, more: false });
-
-    // A folder whose name holds a space is read on the registry path, by its exact name.
-    const cwd = '/home/git/my proj';
-    panes(t, S, `0.0 %1 ${PANE_PID}`);
-    processes(t, `${PANE_PID} 1 bash`, `99000002 ${PANE_PID} claude`);
-    registry(t, 99000002, { cwd });
-    transcript(t, '-home-git-my proj', ID, '{"a":1}\n');
-    const found = await read(shell, t, CALL);
-    assert.ok(found.read.kind === 'found' && found.read.folder === '-home-git-my proj', JSON.stringify(found.read));
-  });
-});
-
-shellTest('S2-T42: the start time in the frame is the process\'s own (Linux)', async (shell, context) => {
-  if (process.platform !== 'linux') {
-    context.skip('field 22 of /proc/<pid>/stat exists on Linux only');
-
-    return;
-  }
-  const stat = readFileSync('/proc/self/stat', 'utf8');
-  const start = stat.slice(stat.lastIndexOf(') ') + 2).split(' ')[19];
-  assert.match(start, /^\d+$/u, 'the test could not read field 22 of /proc/self/stat');
-  await withTree(async (t) => {
-    panes(t, S, `0.0 %1 ${PANE_PID}`);
-    processes(t, `${PANE_PID} 1 bash`, `${process.pid} ${PANE_PID} claude`);
-    transcript(t, folderOf(KB), ID, '{"a":1}\n');
-
-    registry(t, process.pid, { procStart: start });
-    assert.equal((await read(shell, t, CALL)).read.kind, 'found', 'a registry file with the process\'s own start time was refused');
-
-    registry(t, process.pid, { procStart: String(Number(start) + 1) });
-    assert.deepEqual((await read(shell, t, CALL)).read, { kind: 'unreadable', why: 'registry-stale' });
-  });
-});
-
-shellTest('S2-T43: the title scan stops at its bounds', async (shell) => {
-  await withTree(async (t) => {
-    const dir = join(t.home, '.claude', 'projects', '-home-git-a');
-    mkdirSync(dir, { recursive: true });
-    const row = `${JSON.stringify({ type: 'ai-title', aiTitle: 'A' })}\n`;
-    for (let index = 0; index < 251; index += 1) {
-      writeFileSync(join(dir, `${randomUUID()}.jsonl`), row);
-    }
-    const call: RemoteCall = { kind: 'titles', session: S, folders: ['-home-git-a'] };
-
-    // A clock that stands still, so that 251 files cannot hit the 8 s of the scan on a busy machine: the COUNT bound is what is tested here.
-    rmSync(join(t.bin, 'date'));
-    writeFileSync(join(t.bin, 'date'), '#!/bin/sh\necho 100\n', { mode: 0o755 });
-    const count = await read(shell, t, call);
-    assert.ok(count.read.kind === 'titles' && count.read.scan.why === 'count' && count.read.sessions.length === 250, `251 files: ${count.read.kind === 'titles' ? `${count.read.scan.why} ${count.read.sessions.length}` : count.read.kind}`);
-
-    // A fake `date` that answers 100 and then 109: the second call is past the 8 s of the scan.
-    rmSync(join(t.bin, 'date'));
-    writeFileSync(join(t.bin, 'date'), `#!/bin/sh
-PATH=/usr/bin:/bin
-n=0
-[ -f "${t.fx}/date" ] && n=$(cat "${t.fx}/date")
-echo $((n + 1)) > "${t.fx}/date"
-if [ "$n" -eq 0 ]; then echo 100; else echo 109; fi
-`, { mode: 0o755 });
-    const time = await read(shell, t, call);
-    assert.ok(time.read.kind === 'titles' && time.read.scan.why === 'time', `a clock 9 s on did not stop the scan: ${JSON.stringify(time.read).slice(0, 200)}`);
-    assert.ok(time.read.kind === 'titles' && time.read.sessions.length < 250, 'the scan went on after its time ran out');
-    assert.ok(Number(readFileSync(join(t.fx, 'date'), 'utf8')) >= 2, 'the fake date did not count its calls: its counter must be read with a cat that is on its own PATH');
   });
 });

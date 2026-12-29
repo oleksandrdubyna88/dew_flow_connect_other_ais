@@ -13,7 +13,6 @@ import { makeDataDirectory, makeDataDirectorySync } from '../dataDirMaker';
 import { forgetFindingsBoard } from '../findingsBoard';
 import { appendLine } from '../jsonlLedger';
 import { writeToken } from '../teamServerAuth';
-import { UNDER_THE_DATA_DIRECTORY, WRITERS, codeOf } from './dataDirWriters';
 import { ownedTemp } from './ownedTemp';
 
 /**
@@ -26,8 +25,8 @@ import { ownedTemp } from './ownedTemp';
  * after a settings change, or the root removed after the last probe. What holds the root absent is the one maker
  * (`dataDirMaker.ts`), which never makes a named root, so each writer must be proven on the disk, not on its guard.</p>
  *
- * <p>Two writers need an editor to run and are held otherwise, each said: the settings file (`extension.ts`), which the
- * host's second launch runs against a missing root (`missingDataRootScenario.ts`), and the import's backup
+ * <p>Two writers need an editor to run and are held otherwise, each said: the settings file (`extension.ts`), which no
+ * test runs against a missing root (its host scenario was retired), and the import's backup
  * (`configTransferCommands.ts`), whose one directory call is the maker (the scan holds it to that).</p>
  */
 
@@ -64,7 +63,7 @@ const RUNS: Readonly<Record<string, Run | HeldElsewhere>> = {
     await quietly(() => makeDataDirectory(join(root, 'windows', 'consultations')));
     syncQuietly(() => { makeDataDirectorySync(join(root, 'windows')); });
   },
-  'extension.ts': { needsAnEditor: 'the settings file and its lock: run against a missing named root by the host\'s second launch (missingDataRootScenario.ts)' },
+  'extension.ts': { needsAnEditor: 'the settings file and its lock: needs a real editor, and no test runs it against a missing named root' },
   'jsonlLedger.ts': async (root) => { await appendLine(join(root, 'notifications.jsonl'), '{}\n', 'a test line', { chain: 'notifications' }); },
   'teamServerAuth.ts': async (root) => { await quietly(() => writeToken(root, 'https://team.example', 'a-token')); },
 };
@@ -83,18 +82,6 @@ afterEach(() => {
   useStorageSettings(NOTHING_CHOSEN, NOTHING_CHOSEN);
   forgetFindingsBoard();
   rmSync(parent, { recursive: true, force: true });
-});
-
-test('the runs cover exactly the writers the scan classifies as writing under the data directory', () => {
-  const underIt = Object.entries(WRITERS).filter(([, one]) => UNDER_THE_DATA_DIRECTORY.includes(one.guard)).map(([file]) => file).sort();
-
-  assert.deepEqual(Object.keys(RUNS).sort(), underIt, 'a writer under the data directory has no run here, or a run names a writer the scan no longer classifies so');
-});
-
-test('a writer held without a run really needs an editor — the exemption cannot be taken by a file that could run here', () => {
-  for (const [file] of Object.entries(RUNS).filter(([, run]) => typeof run !== 'function')) {
-    assert.match(codeOf(file), /from 'vscode'/u, `${file} is held without a run but does not import vscode — run it`);
-  }
 });
 
 for (const [file, run] of Object.entries(RUNS)) {

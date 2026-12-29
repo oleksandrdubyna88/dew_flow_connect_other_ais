@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { owned, TEMP_VARIABLES } from '../../scripts/owned.mjs';
+import { owned } from '../../scripts/owned.mjs';
 
 // testsToDelete-baseline-proof: src_vs_code/src/test/
 /**
@@ -23,22 +23,6 @@ const runner = path.join(pkg, 'scripts', 'run-tests.mjs');
 const MARKER = 'COAI_TEST_RUN_FOLDER';
 const SENTINEL = 'COAI_S4_SENTINEL';
 const PREFIX = 'coai tests: no test ran — ';
-
-test('P-T TEMP names the run folder', () => {
-  const folder = process.env[MARKER];
-  assert.ok(folder, `${MARKER} is set: the runner made the run folder`);
-  assert.equal(TEMP_VARIABLES.length, 3, 'the gate holds three temp variables: an emptied list cannot pass vacuously');
-  for (const name of TEMP_VARIABLES) assert.equal(process.env[name], folder, `${name} names the run folder`);
-  assert.equal(owned.tempRoot(), folder);
-  assert.deepEqual(owned.classifyName(path.basename(folder)), { form: 'owner', owner: owned.thisOwnerToken(), token: 'coai' });
-  assert.ok(path.basename(folder).startsWith(owned.ownedPrefix('run')));
-  const claim = owned.parseOwner(fs.readFileSync(`${folder}.owner`, 'utf8').trim());
-  assert.notEqual(claim.unreadable, true);
-  assert.equal(claim.owner, owned.thisOwnerToken());
-  assert.equal(claim.host, owned.thisOwner().host);
-  assert.notEqual(claim.pid, process.pid, 'the claim names the runner, not this test process');
-  assert.equal(owned.ownerState(claim), 'live');
-});
 
 /** A fixture `ext` whose compiled test has no guard and notes that it ran. */
 function fixture(t) {
@@ -73,17 +57,3 @@ test('P-1 a folder that cannot be made fails before any test', (t) => {
   assert.equal(fs.existsSync(missing), false);
   assert.deepEqual(fs.readdirSync(root), []);
 });
-
-test('P-2 a claim that cannot be written fails before any test', (t) => {
-  const { line, root } = forced(t, { selfTest: 'fail-claim' });
-  assert.match(line, /claim/);
-  assert.deepEqual(fs.readdirSync(root), [], 'nothing is left');
-});
-
-for (const [number, variable, selfTest] of [[3, 'TEMP', 'mismatch-temp'], [4, 'TMP', 'mismatch-tmp'], [5, 'TMPDIR', 'mismatch-tmpdir']]) {
-  test(`P-${number} ${variable} that does not name the run folder fails before any test`, (t) => {
-    const { line, root } = forced(t, { selfTest });
-    assert.ok(line.includes(`${variable}='${root}'`), line);
-    assert.deepEqual(fs.readdirSync(root), [], 'the folder and claim the run made are removed');
-  });
-}

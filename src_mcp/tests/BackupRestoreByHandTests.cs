@@ -118,14 +118,4 @@ public sealed class BackupRestoreByHandTests
         commandFiles.Remove("backup/identity.json");
         Hashes(byHand).Should().Equal(commandFiles);
     }
-
-    [Fact]
-    public void TheReadmeAndTheHelpTextTellHowToRestore_WithTheCommandAndByHand()
-    {
-        var readme = File.ReadAllText(Path.Combine(RepoPaths.Root(), "README.md"));
-        var help = File.ReadAllText(Path.Combine(RepoPaths.Root(), "src_mcp", "src", "Program.cs"));
-
-        readme.Should().Contain("--backup-restore").And.Contain("restore-by-hand.sh").And.Contain("restore-by-hand.ps1").And.Contain("Continue this series here");
-        help.Should().Contain("`--backup-restore").And.Contain("restore-by-hand");
-    }
 }

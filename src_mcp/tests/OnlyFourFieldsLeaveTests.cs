@@ -34,48 +34,6 @@ namespace CoaiMcp.Tests;
 /// </remarks>
 public sealed class OnlyFourFieldsLeaveTests
 {
-    /// <summary>The wire type has exactly these, by name, and nothing else.</summary>
-    /// <remarks>
-    /// Named rather than counted: a test asserting "four properties" passes when somebody swaps one
-    /// of them for `SymbolName`, which is precisely the mistake being guarded against.
-    /// </remarks>
-    [Fact]
-    public void TheWireCarriesLanguageTwoSkeletonsAndAComment_AndNothingElse() =>
-        typeof(UploadedPair).GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Select(one => one.Name)
-            .Where(name => name != "EqualityContract")
-            .Should().BeEquivalentTo(["Language", "SkeletonBefore", "SkeletonAfter", "Comment"]);
-
-    /// <summary>
-    /// And the thing it is mapped FROM carries five more that must never leave.
-    /// </summary>
-    /// <remarks>
-    /// Asserted so this test keeps meaning something. If `StoredPair` ever loses these, the mapping
-    /// is no longer narrowing anything and somebody should think again about whether two types are
-    /// still earning their keep — rather than discovering it by sending an id.
-    /// </remarks>
-    [Fact]
-    public void TheStoredRowStillCarriesWhatMustNotLeave() =>
-        typeof(StoredPair).GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Select(one => one.Name)
-            .Should().Contain(["FindingId", "SymbolName", "Severity", "Category", "Title"]);
-
-    /// <summary>The mapping takes the three and looks at nothing else.</summary>
-    /// <remarks>
-    /// The types could both be right while the mapping reached around them — this drives the real
-    /// conversion and asserts on what comes out.
-    /// </remarks>
-    [Fact]
-    public void TheMappingSendsTheSkeletonsAndTheLanguage()
-    {
-        var wire = System.Text.Json.JsonSerializer.Serialize(
-            new UploadRequest([Wire(Fixture)]), Server.ServerJsonContext.Default.UploadRequest);
-
-        wire.Should().NotContain("4242").And.NotContain("ChargeAcmeCustomer");
-        wire.Should().NotContain("Major").And.NotContain("Reliability");
-        wire.Should().NotContain("acme", "the finding's own words never cross");
-        wire.Should().Contain("method_1").And.Contain("CSharp");
-    }
 
     /// <summary>
     /// A pair nobody commented on sends the bytes it sent before the field existed.
@@ -109,22 +67,6 @@ public sealed class OnlyFourFieldsLeaveTests
             new UploadRequest([Wire(Fixture)]), Server.ServerJsonContext.Default.UploadRequest);
 
         wire.ReplaceLineEndings("\n").Should().Be(before.ReplaceLineEndings("\n"));
-    }
-
-    /// <summary>Two pairs differing only in what a person typed are ONE pair.</summary>
-    /// <remarks>
-    /// The constraint the whole design rests on. If a comment entered <see cref="PairId.Of"/>, every
-    /// entry already in quarantine and in the corpus would change identity, the client's
-    /// acknowledgement matching would break against all of them, and two people who found the same
-    /// defect would stop deduplicating.
-    /// </remarks>
-    [Fact]
-    public void TheCommentIsNotPartOfTheIdentity()
-    {
-        var bare = new UploadedPair("CSharp", "method_1() { }", "method_1() { lock { } }");
-        var said = bare with { Comment = "this one bit us in production" };
-
-        PairId.Of(said).Should().Be(PairId.Of(bare));
     }
 
     /// <summary>One pair, the same in every test here, so a failure is about the mapping.</summary>

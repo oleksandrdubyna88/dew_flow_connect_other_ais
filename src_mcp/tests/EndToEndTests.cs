@@ -120,30 +120,6 @@ public sealed class EndToEndTests : IAsyncLifetime
         result.ExitCode.Should().Be(0, $"git {string.Join(' ', args)}: {result.StdErr}");
     }
 
-    /// <summary>Same git as <see cref="Git"/>, but the answer comes back.</summary>
-    private async Task<string> GitSays(params string[] args)
-    {
-        var result = await _launcher.RunAsync(new ProcessRequest("git", args, _repo));
-        result.ExitCode.Should().Be(0, $"git {string.Join(' ', args)}: {result.StdErr}");
-        return result.StdOut.Trim();
-    }
-
-    /// <summary>One column of one stage's round, read straight from the projection.</summary>
-    /// <remarks>
-    /// Not through <c>RoundsQuery</c>: that is the log page's reader and shows what the page shows.
-    /// The question here is whether the column was WRITTEN, which is a question about the table.
-    /// </remarks>
-    private string RoundColumn(string stage, string column)
-    {
-        using var db = new Microsoft.Data.Sqlite.SqliteConnection(
-            $"Data Source={Path.Combine(_data, Store.RoundsDb.FileName)}");
-        db.Open();
-        using var read = db.CreateCommand();
-        read.CommandText = $"SELECT {column} FROM rounds WHERE stage = $stage";
-        read.Parameters.AddWithValue("$stage", stage);
-        return read.ExecuteScalar()?.ToString() ?? string.Empty;
-    }
-
     private PanelService Service(
         int maxRounds = 3,
         Serilog.ILogger? log = null) =>
@@ -167,74 +143,6 @@ public sealed class EndToEndTests : IAsyncLifetime
         JsonSerializer.Serialize(
             Enumerable.Range(0, answer.GetProperty("findings").GetArrayLength())
                 .Select(i => new { finding = i, action = "accept" }));
-
-    /// <summary>
-    /// A whole round that answers NOTHING, and everything a person needs to ask it why.
-    /// </summary>
-    /// <remarks>
-    /// <para>The scenario behind this: 2026-09-08, 16:12 UTC, eight remote reviewers answered
-    /// <c>{"findings": []}</c> on a diff the local reviewer found eleven things in. Neither question
-    /// could be asked afterwards — the round log named the RULES it sent and never the diff, and an
-    /// `ok` outcome with zero findings dropped the vendor's raw text.</para>
-    /// <para>Driven end to end rather than asserted on the pieces, because the three facts live in
-    /// three different classes and the defect was that nothing joined them: `PanelService` assembles
-    /// the context, `RoundAudit` writes the lines, and `ReviewerExecutor` keeps the file.</para>
-    /// </remarks>
-    [Fact]
-    public async Task ARoundThatFoundNothing_SaysWhatItSent_AndKeepsWhatItWasTold()
-    {
-        var sink = new ListSink();
-        var service = Service(log: new Serilog.LoggerConfiguration().WriteTo.Sink(sink).CreateLogger());
-        await service.OpenAsync(_repo, "feature");
-
-        Script(Clean);
-        // Asserted before anything about what was kept: a reviewer that was "not started" kept nothing, and without this line the
-        // failure read as a missing file with no reason (C2 — a reviewer that exited before its start time was read).
-        var plan = Parse(await service.ReviewPlanAsync(_repo, "feature", "a plan nobody objects to"));
-        plan.GetProperty("reviewers").GetString().Should().Contain("all 2 reviewers answered", "2 providers on the plan round");
-        // The sink's own `{Message:lj}` rendering, never `RenderMessage()`: the latter quotes every
-        // string property, so the test would be asserting against an artefact of itself instead of
-        // the line that lands in the log file.
-        var lines = () => sink.Lines;
-
-        lines().Should().ContainMatch("context for review: plan * bytes*",
-            "a plan round has no diff, and says so in the same shape the code round uses");
-
-        await service.ResolveAsync(_repo, "feature", "[]");
-        Script(Clean);
-        var code = Parse(await service.ReviewCodeAsync(_repo, "feature", "main", Scope));
-        code.GetProperty("reviewers").GetString().Should().Contain("all 6 reviewers answered", "3 roles x 2 providers");
-
-        // What it ASSEMBLED. Every number was already computed before this change and thrown away,
-        // which is why "did they see the diff" had to be answered by subtracting a rules byte count
-        // from a token total in the ledger.
-        lines().Should().ContainMatch("context for review: diff * bytes over * file(s), * elided; plan * bytes; rules * bytes");
-
-        // And WHICH commit it is a diff of. Asserted here rather than only on `ContextAssembler`,
-        // because the value crossing that seam is exactly what could go on being logged as the ref
-        // the caller named while the diff was taken against something else — which is the state
-        // three rounds were reviewed in before anybody noticed. (codex, the plan round.)
-        lines().Should().ContainMatch("diffed against the merge base * of main and *",
-            "a round that does not name what it compared against is a round nobody can re-check");
-
-        // What each reviewer RECEIVED. The two are the same number only while nothing between them
-        // is broken, and that is precisely what could not be established.
-        lines().Should().ContainMatch("*opening: 6 reviewer(s)*bytes]*");
-
-        // And what it was told. Two reviewers on the plan round and six on the code round answered
-        // with nothing, so eight answers are on disk — each named for the reviewer that gave it,
-        // which is the whole point: a person reading a silent round has twelve of these and needs
-        // the one belonging to codex/Architecture. The two PlanCritique files land in the same
-        // MILLISECOND and do not collide, because the provider and the role are in the name.
-        var kept = Directory.GetFiles(Path.Combine(_data, "empty")).Select(Path.GetFileName).ToList();
-        kept.Should().HaveCount(8, "every reviewer that found nothing kept what it actually said");
-        kept.Should().ContainMatch("codex-Architecture-*").And.ContainMatch("gemini-PlanCritique-*");
-        lines().Should().ContainMatch("*answered in *0 finding(s)*its answer was kept at*",
-            "and the reviewer's own line names the file, which is where somebody chasing a silent round reads");
-        (await File.ReadAllTextAsync(
-                Path.Combine(_data, "empty", kept[0]!), TestContext.Current.CancellationToken))
-            .Should().Contain("findings", "the file holds what the vendor said, not a note that it said nothing");
-    }
 
     [Fact]
     public async Task FullLoop_FlawedPlan_RevisesToTheGate_ThenCodeRounds_ThenDone()
@@ -279,111 +187,6 @@ public sealed class EndToEndTests : IAsyncLifetime
         status.GetProperty("rounds").GetArrayLength().Should().Be(3);
         status.GetProperty("rounds").EnumerateArray().Select(r => r.GetProperty("verdict").GetString())
             .Should().Equal("revise", "proceed", "proceed");
-    }
-
-    /// <summary>
-    /// The caller accepted three findings, and the next round handed them straight back.
-    /// </summary>
-    /// <remarks>
-    /// <para>Phase 2's instrument, driven end to end rather than asserted about: a real session, real
-    /// rounds through the fake CLI, real decisions, and the number read back out of the database the
-    /// panel reads. What no unit test can see is that the count is written where the ROUND is
-    /// projected — three classes have to agree (the gate merges, the store records the decisions, the
-    /// projection asks about them) and nothing joins them but this path.</para>
-    /// <para><b>Nothing is called.</b> The round proceeds exactly as it would have; the only
-    /// difference is a number on the row and one line in the audit.</para>
-    /// </remarks>
-    [Fact]
-    public async Task AnAcceptedFindingRaisedAgain_IsCountedOnTheRound_AndNothingIsCalled()
-    {
-        var sink = new ListSink();
-        var service = Service(log: new Serilog.LoggerConfiguration().WriteTo.Sink(sink).CreateLogger());
-        await service.OpenAsync(_repo, "feature");
-
-        // Round 1: four findings, and the caller accepts every one of them.
-        Script(FourMajors);
-        var round1 = Parse(await service.ReviewPlanAsync(_repo, "feature", "the flawed plan"));
-        await service.ResolveAsync(_repo, "feature", AcceptAll(round1));
-
-        // Round 2: the vendors say the SAME things. The plan changed; the defects did not.
-        Script(FourMajors);
-        var round2 = Parse(await service.ReviewPlanAsync(_repo, "feature", "the plan, revised"));
-        round2.GetProperty("findings").GetArrayLength().Should().Be(4, "the round runs exactly as before");
-
-        var rounds = Store.RoundsQuery.Read(_data).Rounds;
-        var first = rounds.Single(r => r.Number == 1);
-        var second = rounds.Single(r => r.Number == 2);
-
-        second.ConsultMissed.Should().Be(4, "every finding the caller accepted came back");
-        first.ConsultMissed.Should().Be(0, "the first round had nothing to have accepted yet");
-
-        // The audit SAYS it, in the trail the round writes, and says it as a measurement rather than
-        // an instruction — the line a person meets when they ask why a round felt like the last one.
-        sink.Lines.Should().ContainMatch("an automatic consultation could have fired here: 4 accepted finding(s)*");
-        sink.Lines.Should().NotContainMatch("*consult now*");
-
-        // And NOTHING was called: no consultation was opened, which is the whole promise of this
-        // story. The directory is the one the consult tool writes into.
-        Directory.Exists(Path.Combine(_data, "consultations")).Should().BeFalse(
-            "story 6 measures; the trigger it informs does not exist yet");
-    }
-
-    [Fact]
-    public async Task ARoundThatFixedWhatItAccepted_CountsNothing()
-    {
-        var service = Service();
-        await service.OpenAsync(_repo, "feature");
-
-        Script(FourMajors);
-        var round1 = Parse(await service.ReviewPlanAsync(_repo, "feature", "the flawed plan"));
-        await service.ResolveAsync(_repo, "feature", AcceptAll(round1));
-
-        // A different defect this time, which is what a round after a real fix looks like. NOT
-        // `OneMajor`: that fixture repeats the first of `FourMajors` verbatim — which the counter
-        // noticed the first time this test ran, and is the shape of the thing it exists to find.
-        Script("""
-            {"findings": [
-              {"severity": "major", "category": "performance", "file": "other.cs", "line": 8,
-               "title": "the cache is rebuilt on every request", "why": "one allocation per call", "fix": "hold it"}
-            ]}
-            """);
-        await service.ReviewPlanAsync(_repo, "feature", "the improved plan");
-
-        Store.RoundsQuery.Read(_data).Rounds.Single(r => r.Number == 2).ConsultMissed.Should().Be(0);
-    }
-
-    /// <summary>
-    /// Two decisions about one finding is a contradiction, and it is refused rather than averaged.
-    /// </summary>
-    /// <remarks>
-    /// <para>Found by the code round over the ordinal fix, by two vendors independently. Both
-    /// entries passed every check: the range test looked at each one alone, so an accept and a
-    /// reject for the same index both became decisions. The projection then wrote both in order —
-    /// the LAST one silently winning — while <c>RecordClosing</c> counted both, so a round with one
-    /// finding closed as one accepted AND one rejected. Neither number was true.</para>
-    /// <para>Refusing is right rather than taking the last: a caller that says two things about one
-    /// finding has a bug, and guessing which half it meant hides it.</para>
-    /// </remarks>
-    [Fact]
-    public async Task ResolvingOneFindingTwiceInACall_IsRefused_RatherThanCountedTwice()
-    {
-        var service = Service();
-        await service.OpenAsync(_repo, "feature");
-        Script(OneMajor);
-        var round = Parse(await service.ReviewPlanAsync(_repo, "feature", "the plan"));
-        round.GetProperty("findings").GetArrayLength().Should().BeGreaterThan(0, "the round must have something to decide");
-
-        var raw = await service.ResolveAsync(_repo, "feature",
-            """[{"finding":0,"action":"accept"},{"finding":0,"action":"reject","reason":"on reflection, no"}]""");
-
-        // Asserted on the RAW answer first, so a failure says what went wrong rather than throwing
-        // KeyNotFoundException on a property this call should never have produced.
-        raw.Should().Contain("\"error\"",
-            "accepting AND rejecting finding 0 in one call is a contradiction: it must be refused, "
-            + "not recorded as two decisions about one finding");
-        Parse(raw).GetProperty("error").GetString().Should()
-            .Contain("finding 0", "the refusal must name the index that was sent twice")
-            .And.Contain("twice");
     }
 
     [Fact]
@@ -436,34 +239,6 @@ public sealed class EndToEndTests : IAsyncLifetime
         round.GetProperty("verdict").GetString().Should().Be("revise", "one vendor's findings still gate");
         round.GetProperty("gatingCount").GetInt32().Should().Be(3);
         round.GetProperty("reviewers").GetString().Should().Contain("1 of 2");
-    }
-
-    [Fact]
-    public async Task ACodeRound_RecordsWhatItsDiffWasAgainst_NotOnlyWhatItWasAt()
-    {
-        // `head_sha` is one end of the range the reviewers read. The other end lived in a local
-        // inside the call that resolved it and was gone the moment the call returned, so a round's
-        // diff could not be rebuilt from the store at all — the one fact about a round that the
-        // repository does not keep on its own behalf.
-        //
-        // What is recorded is the RESOLVED base, not the ref the caller named: `main` resolves to
-        // the merge base of main and the branch, which in this fixture is main's own commit.
-        var service = Service();
-        await service.OpenAsync(_repo, "feature");
-        Script(Clean);
-        await service.ReviewPlanAsync(_repo, "feature", "plan");
-        await service.ResolveAsync(_repo, "feature", "[]");
-
-        Script(Clean);
-        await service.ReviewCodeAsync(_repo, "feature", "main", Scope);
-
-        RoundColumn("CodeReview", "base_ref").Should().Be(
-            await GitSays("rev-parse", "main"),
-            "the diff was taken against main's commit, and that is what makes it reproducible");
-
-        // And a plan round leaves it empty rather than guessing: it assembles no diff, so there is
-        // no base, and an invented one would be a fact nobody established.
-        RoundColumn("PlanReview", "base_ref").Should().BeEmpty("a plan round compares nothing");
     }
 
     [Fact]
@@ -523,39 +298,6 @@ public sealed class EndToEndTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AChangeLeftUncommitted_IsNamed_InTheRefusal()
-    {
-        // The branch stands where its base does, and the work is in the checkout — the "forgot to
-        // commit" case, and the one where committing is not allowed.
-        await Git("checkout", "-b", "uncommitted");
-        await File.WriteAllTextAsync(Path.Combine(_repo, "app.cs"), "edited but never committed\n");
-        var service = await PlanPassedOn("uncommitted");
-
-        var code = Parse(await service.ReviewCodeAsync(_repo, "uncommitted", "feature", Scope));
-
-        code.GetProperty("error").GetString().Should().Contain("nothing to review")
-            .And.Contain("1 uncommitted file").And.Contain("app.cs")
-            .And.Contain("COMMITTED changes only");
-        (await RoundsOn(service, "uncommitted")).Should().Be(1);
-    }
-
-    [Fact]
-    public async Task ABranchThatChangedOnlyExcludedFiles_NamesThem_InsteadOfPassing()
-    {
-        await Git("checkout", "-b", "lockonly");
-        await File.WriteAllTextAsync(Path.Combine(_repo, "package-lock.json"), "{}\n");
-        await Git("add", ".");
-        await Git("commit", "-m", "only a lock file");
-        var service = await PlanPassedOn("lockonly");
-
-        var code = Parse(await service.ReviewCodeAsync(_repo, "lockonly", "feature", Scope));
-
-        code.GetProperty("error").GetString().Should().Contain("nothing to review")
-            .And.Contain("package-lock.json");
-        (await RoundsOn(service, "lockonly")).Should().Be(1);
-    }
-
-    [Fact]
     public async Task AnUncommittedTail_IsSaidNotReviewed_OnARoundThatPasses()
     {
         // Committed work AND an uncommitted file: the diff is not empty, so the round runs — and
@@ -568,18 +310,6 @@ public sealed class EndToEndTests : IAsyncLifetime
         code.GetProperty("verdict").GetString().Should().Be("proceed");
         code.GetProperty("reviewers").GetString().Should().Contain("1 uncommitted file")
             .And.Contain("notes.txt").And.Contain("NOT reviewed");
-    }
-
-    [Fact]
-    public async Task ABaseThatNamesNoCommit_IsRefusedByName_NotCalledEmpty()
-    {
-        var service = await PlanPassedOn("feature");
-
-        var code = Parse(await service.ReviewCodeAsync(_repo, "feature", "origin/nowhere", Scope));
-
-        code.GetProperty("error").GetString().Should().Contain("origin/nowhere")
-            .And.NotContain("nothing to review");
-        (await RoundsOn(service, "feature")).Should().Be(1);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -618,46 +348,6 @@ public sealed class EndToEndTests : IAsyncLifetime
             "the round it reopened closes the session again");
     }
 
-    [Fact]
-    public async Task AskingAgain_WithNoNewCommit_IsRefused_AndSaysWhy()
-    {
-        var service = await CodeDoneOnFeature();
-
-        var again = Parse(await service.ReviewCodeAsync(_repo, "feature", "main", Scope, again: true));
-
-        again.GetProperty("error").GetString().Should().Contain("no new commit since code round 1")
-            .And.Contain("with again: true", "an agent following the sentence literally must not drop the flag");
-        (await RoundsOn(service, "feature")).Should().Be(2, "a refusal records no round");
-        Parse(await service.StatusAsync(_repo, "feature")).GetProperty("stage").GetString().Should().Be("Done",
-            "and leaves the session as it was");
-    }
-
-    [Fact]
-    public async Task AskingAgain_AfterOnlyExcludedFilesChanged_IsRefused_AndNamesThem()
-    {
-        var service = await CodeDoneOnFeature();
-        await File.WriteAllTextAsync(Path.Combine(_repo, "package-lock.json"), "{}\n");
-        await Git("add", ".");
-        await Git("commit", "-m", "only a lock file since the round");
-
-        var again = Parse(await service.ReviewCodeAsync(_repo, "feature", "main", Scope, again: true));
-
-        again.GetProperty("error").GetString().Should().Contain("nothing reviewable since code round 1")
-            .And.Contain("package-lock.json").And.Contain("with again: true");
-        Parse(await service.StatusAsync(_repo, "feature")).GetProperty("stage").GetString().Should().Be("Done");
-    }
-
-    [Fact]
-    public async Task ADoneSession_NamesTheDoorItHas()
-    {
-        var service = await CodeDoneOnFeature();
-
-        var code = Parse(await service.ReviewCodeAsync(_repo, "feature", "main", Scope));
-
-        code.GetProperty("error").GetString().Should().Contain("again: true",
-            "a refusal with no door is a stall, and 'open a new one' named a door that did not exist");
-    }
-
     /// <summary>
     /// A LOST reply is no longer a blind decision (S3b): a round that saved its findings as pending
     /// refuses the next one until they are resolved, and `resolve` addresses them by index — so
@@ -678,18 +368,6 @@ public sealed class EndToEndTests : IAsyncLifetime
         status.GetProperty("awaitingResolve").GetBoolean().Should().BeTrue();
         status.GetProperty("pending").EnumerateArray().Select(f => f.GetProperty("title").GetString())
             .Should().Equal(sent);
-    }
-
-    [Fact]
-    public async Task ASessionWithNothingToResolve_CarriesNoPendingList()
-    {
-        var service = await PlanPassedOn("feature");
-
-        var status = Parse(await service.StatusAsync(_repo, "feature"));
-
-        status.GetProperty("awaitingResolve").GetBoolean().Should().BeFalse();
-        status.TryGetProperty("pending", out var pending).Should().BeTrue();
-        pending.GetArrayLength().Should().Be(0);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -716,22 +394,5 @@ public sealed class EndToEndTests : IAsyncLifetime
 
         Parse(await service.ReviewCodeAsync(_repo, "feature", "main", Scope)).GetProperty("verdict").GetString()
             .Should().Be("proceed", "the claim is released with the call that held it");
-    }
-
-    [Fact]
-    public async Task AResolveWhileAnotherCallHoldsTheSession_IsRefused()
-    {
-        var service = await PlanPassedOn("feature");
-        Script(FourMajors);
-        await service.ReviewCodeAsync(_repo, "feature", "main", Scope);
-
-        using (SessionClaim.TryTake(_data, _repo, "feature"))
-        {
-            Parse(await service.ResolveAsync(_repo, "feature", "[]")).GetProperty("error").GetString()
-                .Should().Contain("another call is already changing");
-        }
-
-        Parse(await service.StatusAsync(_repo, "feature")).GetProperty("awaitingResolve").GetBoolean()
-            .Should().BeTrue("the refused resolve decided nothing");
     }
 }

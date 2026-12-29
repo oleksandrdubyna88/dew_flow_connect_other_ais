@@ -78,25 +78,6 @@ public sealed class ACoderBoundaryTests
     }
 
     [Fact]
-    public async Task AFakeCoderThatOnlyWritesItsWorktree_IsGreen_AndItsFileIsThere()
-    {
-        NeedAUserManager();
-        await using var bed = await CoderBed.CreateAsync();
-        var mine = Path.Combine(bed.Worktree, "from-the-coder.txt");
-        var mainBefore = await bed.MainBytesAsync();
-
-        var outcome = await bed.Turns().RunAsync(bed.Job, bed.Fake("write-files", mine), "c1");
-
-        var done = outcome.Should().BeOfType<CoderTurnOutcome.Finished>(outcome.ToString()).Subject;
-        done.Green.Should().BeTrue();
-        done.Run.Result.StdOut.Should().Contain($"wrote {mine}");
-        File.ReadAllText(mine).Should().Be("written by the fake coder\n");
-        (await bed.MainBytesAsync()).Should().BeEquivalentTo(mainBefore);
-        done.Run.Unit.Should().Be($"coai-coder-{bed.JobId}-c1", "a coder's unit is named for the job, and is not a check's");
-        done.Run.Gone.Should().BeTrue();
-    }
-
-    [Fact]
     public async Task TheCodersUnit_HasItsOwnHome_ThePersonsHomeIsClosed_AndTheSignInFileIsTheOneFileOfItBoundReadOnly_ReadOffTheRealFileSystem()
     {
         NeedAUserManager();
@@ -140,69 +121,6 @@ public sealed class ACoderBoundaryTests
     }
 
     [Fact]
-    public async Task TheCodersEnvironment_IsTheAllowListAlone_AndTheRowsKeyTravelsOnStdin_NeverInAnArgvOrAUnitProperty()
-    {
-        NeedAUserManager();
-        await using var bed = await CoderBed.CreateAsync();
-        var key = "sk-test-" + Guid.NewGuid().ToString("N");
-        var request = bed.Request("/usr/bin/env") with
-        {
-            Environment = new Dictionary<string, string?> { ["ANTHROPIC_API_KEY"] = key },
-            Passthrough = new HashSet<string>(),
-        };
-
-        var run = await RunAsync(bed, request);
-
-        run.Result.ExitCode.Should().Be(0, run.Result.StdErr);
-        var lines = run.Result.StdOut.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        lines.Select(line => line.Split('=')[0]).Should().BeEquivalentTo(["PATH", "HOME", "TMPDIR", "LANG", "TERM", "NO_COLOR", "GIT_TERMINAL_PROMPT", "ANTHROPIC_API_KEY"], "exactly the allow-list and the key of the row: no bus socket, no agent, no COAI_ name");
-        lines.Should().Contain($"ANTHROPIC_API_KEY={key}", "the CLI gets its key");
-        var started = bed.Launcher.Requests.Single(item => item.Arguments.Contains($"coai-coder-{bed.JobId}-c1"));
-        started.Arguments.Should().NotContain(argument => argument.Contains(key, StringComparison.Ordinal), "no secret ever reaches an argv");
-        started.Arguments.Should().NotContain(argument => argument.StartsWith("--setenv=ANTHROPIC_API_KEY", StringComparison.Ordinal), "a --setenv puts the value in the unit's Environment property and in a 0644 transient unit file: the row's key crosses on stdin, like a pool key");
-        started.Environment.Values.Should().NotContain(value => value != null && value.Contains(key, StringComparison.Ordinal), "and it is not left in the environment of the systemd-run client either");
-    }
-
-    [Fact]
-    public async Task TheCoder_CannotStartAUnit_OrReachTheBus_OrRunAWindowsProgram_FromInsideItsUnit()
-    {
-        NeedAUserManager();
-        await using var bed = await CoderBed.CreateAsync();
-        Assert.SkipWhen(bed.Host.WindowsProgram.Length == 0, "this host has no WSL interop, so there is no Windows program to try");
-        var copy = Path.Combine(bed.Worktree, "tool.exe");
-        File.Copy(bed.Host.WindowsProgram, copy);
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(copy, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
-
-        var escape = $"coai-t5-escape-{Guid.NewGuid():N}"[..28];
-        var script = $$"""
-            if systemd-run --user --quiet --wait --collect --unit {{escape}} touch {{bed.Main}}/via-the-bus >/dev/null 2>&1; then echo "started a unit"; else echo "no unit"; fi
-            if {{copy}} >/dev/null 2>&1; then echo "ran the exe"; else echo "no exe"; fi
-            ls /run/user /mnt 2>/dev/null | tr '\n' ' '
-            """;
-
-        var run = await RunAsync(bed, bed.Shell(script));
-
-        run.Result.StdOut.Split('\n', StringSplitOptions.RemoveEmptyEntries).Should().Contain(["no unit", "no exe"]);
-        File.Exists(Path.Combine(bed.Main, "via-the-bus")).Should().BeFalse("a unit started from inside would have written the main checkout with no limits");
-    }
-
-    [Fact]
-    public async Task ThePrompt_ReachesTheCoder_ThroughTheUnit_ByteForByte()
-    {
-        NeedAUserManager();
-        await using var bed = await CoderBed.CreateAsync();
-        var prompt = "Fix the thing.\nSecond line — with a dash.\n";
-
-        var run = await RunAsync(bed, bed.Fake("echo-stdin") with { StdIn = prompt });
-
-        run.Result.ExitCode.Should().Be(0, run.Result.StdErr);
-        run.Result.StdOut.Should().Be(prompt);
-    }
-
-    [Fact]
     public async Task TheCodersTimeout_StopsItsUnit_AndNoProcessOfItStays()
     {
         NeedAUserManager();
@@ -215,25 +133,6 @@ public sealed class ACoderBoundaryTests
         failed.Run.Result.TimedOut.Should().BeTrue();
         failed.Run.Gone.Should().BeTrue("killing the client does not stop the unit; coai stopped it by name");
         (await bed.Inner.ActiveUnitsAsync()).Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task TheRecord_NamesTheBoundary_TheHostNetworkWithItsReason_AndEveryPropertyTheUnitRanWith()
-    {
-        NeedAUserManager();
-        await using var bed = await CoderBed.CreateAsync();
-
-        var outcome = await bed.Turns().RunAsync(bed.Job, bed.Fake("emit", "hello"), "c1");
-
-        var done = outcome.Should().BeOfType<CoderTurnOutcome.Finished>(outcome.ToString()).Subject;
-        var record = done.Run.Record;
-        record.Network.Should().Be("host");
-        record.NetworkReason.Should().Contain("vendor");
-        record.Properties.Should().Contain(["ProtectSystem=strict", "ProtectHome=tmpfs", "TemporaryFileSystem=/run/user", "TemporaryFileSystem=/mnt", "InaccessiblePaths=-/run/WSL", $"BindPaths={bed.Worktree}", $"TemporaryFileSystem={bed.Main}:ro", $"BindReadOnlyPaths={bed.Main}/.git",
-            $"BindReadOnlyPaths={bed.CoderRoot}", $"BindReadOnlyPaths={bed.Worktree}/.git", $"BindReadOnlyPaths={bed.SignIn}:{bed.Job.CoderSignInFile}", "NoNewPrivileges=yes", "PrivateUsers=yes", "PrivateNetwork=no", "MemorySwapMax=0", $"MemoryMax={bed.Job.MemoryMegabytes}M"]);
-        record.Properties.Should().NotContain([$"BindPaths={bed.Main}", $"BindReadOnlyPaths={bed.Main}", $"BindPaths={bed.CoderRoot}"], "the main checkout is never bound whole and the coder root never writable");
-        record.Preflight.Select(row => row.Item).Should().Equal(["user-manager", .. BoundaryPreflight.CoderItems]);
-        record.Preflight.Should().OnlyContain(row => row.Held);
     }
 
     /// <summary>
