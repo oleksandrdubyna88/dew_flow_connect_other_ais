@@ -444,7 +444,7 @@ interface NamedStart {
 }
 
 /** The local road (a WSL distro or this machine) always knows the named start: coai starts Claude itself and never asks creds. */
-const LOCAL_NAMED: NamedStart = { known: true, version: undefined, unread: false };
+const LOCAL_NAMED: NamedStart = { known: true, greet: false, version: undefined, unread: false };
 
 /** Whether this creds knows the named start (`name`, `sessionId`, `resumeIfSaved` of creds-mcp 0.14.0), read from its `tools/list` before any session call, with the version of the same child. */
 async function namedOf(open: Window): Promise<NamedStart> {
