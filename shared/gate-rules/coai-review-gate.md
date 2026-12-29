@@ -13,7 +13,9 @@ descriptions say how.
   (coai's local copy of {{source}}; works offline). Without coai, read {{source}}. Apply the rules
   that fit this project; this repository's own instruction files win.
 - **Gates.** Plan, then code, then tests, then the pull request. A coai gate is IN ADDITION to your
-  own review, never instead of it: run your own review and start the coai round AT ONCE. A document
+  own review, never instead of it: run your own review and start the coai round AT ONCE. Never hand
+  a reviewer a bare diff: every code round carries the scope too (the goal, what must be true when
+  it is done, the constraints), the plan round's scope when there was one. A document
   that is itself the deliverable goes to `review_document`; a plan of three or more epics gets
   `review_feature` once, before release.
 - **Commands.** When a round's reply carries `commands`, they outrank your own defaults: follow them
