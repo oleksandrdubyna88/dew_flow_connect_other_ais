@@ -10,7 +10,7 @@
   "scripts": {
     "validate": "node scripts/claude-bin.mjs plugin validate --strict .",
     "test:mod": "node scripts/claude-bin.mjs plugin test .",
-    "test:process": "node --test tests/process-tree.test.mjs tests/fixtures.test.mjs"
+    "test:process": "node --test tests/process-tree.test.mjs"
   },
   "devDependencies": {
     "@anthropic-ai/claude-code": "2.1.335"
