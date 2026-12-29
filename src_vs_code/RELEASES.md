@@ -3,6 +3,29 @@
 > The next release of the extension is 2.0.0, requested by hand with a `Release-As: 2.0.0` footer: the v1 data migration runs only from major version 2 (v2 epoch 1, E5).
 > What changes for a person is in `RELEASE_NOTES_2.0.md` at the repository root.
 
+## [3.0.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/extension-v2.7.0...extension-v3.0.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **work:** a story is the last level of a work plan ([#1169](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1169))
+
+### Features
+
+* **gates:** the variants file, the allow-list rebuild and the gate page builder with its viewer kit ([#1176](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1176)) ([43b1d06](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/43b1d06fe529e3d9c92052c6b6d13a751bd1473e))
+* **roles:** stop injecting the role table into the main AI; keep it as coai's own job settings ([#1164](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1164)) ([db5dfde](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/db5dfdebd0f4f2c34fc4fb6f3690a105b94f02ca))
+* **sessions:** a new saved session asks creds for the first message (start.greet) when creds-mcp declares it ([#1172](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1172)) ([ede0afb](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/ede0afb1bc010ff6ee5563c2aa9548118dc6fecc))
+* **sessions:** local targets (WSL distros, this machine) beside the creds hosts, and adopt a running tmux session ([#1173](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1173)) ([7f23d1b](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/7f23d1bc596e0e861689560ddd0c7df90e22a4da))
+* shared conventions without pins — coai keeps the copy, a short v21 snippet points at it ([#1162](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1162)) ([904b934](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/904b9344ffc1bb81a4d4ae8fd32edde81d6a7ae4))
+* **work:** a story is the last level of a work plan ([#1169](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1169)) ([9c9b6f6](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/9c9b6f63f34d04436f8f2675143ab14b6420fc53)), closes [#1161](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1161)
+
+
+### Bug Fixes
+
+* **extension:** Setup › MCP server is drawn at the same size as every other Settings place ([#1158](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1158)) ([bafb28a](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/bafb28ab04352173a85ab233b4c2f9a2b62a1609))
+* **sessions:** a session opened on an older creds-mcp names that program's version and says how to make it resumable ([#1159](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1159)) ([5258f48](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/5258f48c7824c5777aff8cd518c711b455e86267))
+* **sessions:** main builds again after [#1172](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1172) met [#1173](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1173) (max-lines, greet on the local road) ([#1182](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1182)) ([2789629](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/2789629445687b65edabe65e39a0ab4c38465642))
+
 ## [2.7.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/extension-v2.6.0...extension-v2.7.0) (2026-12-29)
 
 
