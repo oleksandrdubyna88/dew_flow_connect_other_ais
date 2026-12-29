@@ -3,10 +3,12 @@ using System.Text;
 namespace CoaiMcp.Install;
 
 /// <summary>
-/// The line that tells Codex to call coai's <c>roles</c> tool at the start of a task (v2 E3.S7, spec decision 9): ONE block between the marker lines <c>&lt;!-- coai:roles:start --&gt;</c> and
-/// <c>&lt;!-- coai:roles:end --&gt;</c> in Codex's global instruction file, <c>${CODEX_HOME:-$HOME/.codex}/AGENTS.md</c>.
+/// The block an older coai wrote between the marker lines <c>&lt;!-- coai:roles:start --&gt;</c> and <c>&lt;!-- coai:roles:end --&gt;</c> in Codex's global instruction file,
+/// <c>${CODEX_HOME:-$HOME/.codex}/AGENTS.md</c> (v2 E3.S7, spec decision 9): it told Codex to call coai's <c>roles</c> tool at the start of every task and follow its table.
 /// </summary>
 /// <remarks>
+/// <para><b>RETIRED (owner, 2026-12-29, issue #1163).</b> coai no longer tells the main AI which models to hand work to: the vendors' own subagent settings do that. This target is <see cref="Retired"/>,
+/// so an install (an update) takes the block away and never writes one; the person's text outside the markers stays as it was.</para>
 /// <para><b>Measured 2026-11-22 on codex-cli 0.171.0</b> (<c>codex debug prompt-input</c>, a scratch HOME and a scratch <c>CODEX_HOME</c>, no model call): a marker line put in <c>AGENTS.md</c> there is in the
 /// model-visible prompt input, and <c>CODEX_HOME</c> moves the file. agy's global file could NOT be measured without a signed-in model turn, so agy has no instruction target (see <c>shared/install-clients.json</c>).</para>
 /// <para>The file is the PERSON'S text, so only the marker block is touched: it is added at the END (whole new lines), replaced in place when the wording changed, and taken away with the blank line that
@@ -18,11 +20,10 @@ internal sealed class CodexInstructions : IInstallTarget
 
     internal const string End = "<!-- coai:roles:end -->";
 
-    /// <summary>The instruction, in one paragraph.</summary>
-    internal const string Line = "At the start of every task, call the coai MCP tool `roles` and follow its table: which model each role runs (the first of a role's list, the others in order if it fails), the complexity bands and the work method.";
-
-    /// <summary>The name an entry of ours has in the output and the manifest; its one argument is the instruction text.</summary>
+    /// <summary>The name an entry of ours has in the output and the manifest; its one argument is the text between the markers.</summary>
     internal const string Name = "coai:roles";
+
+    public bool Retired => true;
 
     public Client Cli => Client.Codex;
 
@@ -34,7 +35,8 @@ internal sealed class CodexInstructions : IInstallTarget
 
     public string Via(PlanAction action) => action == PlanAction.None ? string.Empty : "edit of AGENTS.md (the coai:roles block)";
 
-    public McpEntry NewEntry(string binary) => new(Name, [Line], new Dictionary<string, string>());
+    /// <summary>Never written: the target is retired, so the planner only removes it. The entry exists because the interface asks for one.</summary>
+    public McpEntry NewEntry(string binary) => new(Name, [string.Empty], new Dictionary<string, string>());
 
     public McpEntry WithCommand(McpEntry before, string binary) => NewEntry(binary);
 

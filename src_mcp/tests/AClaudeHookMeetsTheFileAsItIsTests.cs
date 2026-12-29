@@ -6,8 +6,8 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Scenarios 4, 8, 10, 16, 17 and 18 (hook halves), v2 E3.S7 t2: an old hook at another path is MOVED, not doubled; a malformed settings.json refuses the hook alone; a file that changes under the
-/// installer is read again and, past three tries, refused with nothing written; a symbolic link stays a link; and the hook is restored and removed like the MCP entry.
+/// The settings.json splice code the hook targets share (v2 E3.S7 t2, scenarios 8, 10 and 18): a malformed settings.json is refused with its bytes unchanged; a file that changes under the installer is read again
+/// and the other writer's change survives; a symbolic link stays a link; the file's mode is kept. Since 2026-12-29 the roles hook target only removes (issue #1163) and the ask hook adds.
 /// </summary>
 public sealed class AClaudeHookMeetsTheFileAsItIsTests
 {
@@ -59,17 +59,24 @@ public sealed class AClaudeHookMeetsTheFileAsItIsTests
     public async Task Scenario10_AFileThatChangesBetweenReadAndWrite_IsReadAgain_AndTheOtherWritersChangeSurvives()
     {
         using var world = InstallWorld.Create(codex: false);
-        world.Put(world.ClaudeSettings, ClaudeHookFixtures.Lived);
+        // The retired roles hook is in the file, so the hook target has a write to make (its removal) beside the ask hook's add.
+        world.Put(world.ClaudeSettings, ClaudeHookFixtures.Lived.Replace(
+            "\"SessionStart\": [",
+            $$"""
+            "SessionStart": [
+                  { "hooks": [ { "type": "command", "command": "{{world.BinaryJson}}", "args": ["--roles", "--format", "claude-hook"], "timeout": 10 } ] },
+            """,
+            StringComparison.Ordinal));
         var seen = new List<int>();
 
         var (code, output, err) = await world.RunAsync(world.Deps(faults: ForeignWriterOnAttempts(2, seen)), "setup-clients", "--binary", world.Binary);
 
         code.Should().Be(0, err);
         seen.TakeWhile(attempt => attempt > 0).Should().Equal([1, 2, 3, 1, 2, 3], "one read-again cycle for each of the two settings targets");
-        output.Action("claude", "hook").Should().Be("add");
+        output.Action("claude", "hook").Should().Be("remove");
         output.Action("claude", "ask-hook").Should().Be("add");
         world.ClaudeSettingsText.Should().Contain("\"model\": \"changed-2\"", "the other writer's last change is not overwritten with the text read first");
-        ClaudeHookFixtures.OurHandlers(world.ClaudeSettingsText).Should().HaveCount(1);
+        ClaudeHookFixtures.OurHandlers(world.ClaudeSettingsText).Should().BeEmpty();
         Directory.GetFiles(Path.GetDirectoryName(world.ClaudeSettings)!).Should().ContainSingle(file => file.EndsWith("settings.json"), "no temporary file is left");
     }
 
@@ -88,7 +95,7 @@ public sealed class AClaudeHookMeetsTheFileAsItIsTests
 
         code.Should().Be(0, err);
         new FileInfo(world.ClaudeSettings).LinkTarget.Should().Be(target, "the link is still there, pointing where it did");
-        ClaudeHookFixtures.OurHandlers(File.ReadAllText(target)).Should().HaveCount(1);
+        File.ReadAllText(target).Should().Contain("--ask-hook", "the ask hook was written at the link's target");
         ClaudeHookFixtures.WithoutOurs(File.ReadAllText(target)).ToJsonString().Should().Be(JsonNode.Parse(ClaudeHookFixtures.Lived)!.ToJsonString());
     }
 
@@ -104,23 +111,5 @@ public sealed class AClaudeHookMeetsTheFileAsItIsTests
         (await world.RunAsync("--binary", world.Binary)).Code.Should().Be(0);
 
         File.GetUnixFileMode(world.ClaudeSettings).Should().Be(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead);
-    }
-
-    [Fact]
-    public async Task Scenario17_Remove_KeepsAForeignHandlerInOurGroup()
-    {
-        using var world = InstallWorld.Create(codex: false);
-        world.Put(world.ClaudeSettings, $$"""
-            { "hooks": { "SessionStart": [ { "hooks": [
-              { "type": "command", "command": "{{world.BinaryJson}}", "args": ["--roles", "--format", "claude-hook"], "timeout": 10 },
-              { "type": "command", "command": "node", "args": ["/x/keep.mjs"] }
-            ] } ] } }
-            """);
-
-        var (code, _, err) = await world.RunAsync("--remove");
-
-        code.Should().Be(0, err);
-        ClaudeHookFixtures.OurHandlers(world.ClaudeSettingsText).Should().BeEmpty();
-        JsonNode.Parse(world.ClaudeSettingsText)!["hooks"]!["SessionStart"]![0]!["hooks"]!.AsArray().Select(handler => handler!["command"]!.GetValue<string>()).Should().Equal("node");
     }
 }

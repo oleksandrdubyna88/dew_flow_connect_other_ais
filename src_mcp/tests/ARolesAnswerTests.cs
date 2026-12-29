@@ -41,7 +41,7 @@ public sealed class ARolesAnswerTests
             (RolesKeys.WorkMethod, """{"maxEpicsPerEpoch":3,"mvpEpics":{"min":2,"max":2}}""")));
 
         Models(answer, "coder").Should().Equal("opus:claude", "sonnet:claude");
-        Models(answer, "scout").Should().Equal("sonnet:claude", "haiku:claude", "terra:codex"); // a role the setting did not name keeps its default, and its failover (the codex entry comes with the default codex row)
+        Models(answer, "scout").Should().Equal("sonnet:claude", "haiku:claude", "luna:codex"); // a role the setting did not name keeps its default, and its failover (the codex entry comes with the default codex row)
         answer.GetProperty("complexityBands").GetArrayLength().Should().Be(2);
         answer.GetProperty("haikuKinds").EnumerateArray().Select(kind => kind.GetString()).Should().Equal("translate", "lint");
         answer.GetProperty("workMethod").GetProperty("maxEpicsPerEpoch").GetInt32().Should().Be(3);

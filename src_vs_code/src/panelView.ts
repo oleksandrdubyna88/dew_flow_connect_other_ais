@@ -36,6 +36,7 @@ import { consultantBody } from './consultantView';
 import type { ClientRegistration } from './setupTab';
 import type { MoveRecord } from './dataMove';
 import type { RolesEmbedState } from './rolesEmbed';
+import type { RoleModelsRead } from './roleModels';
 import type { ConsultantHealthState } from './consultantHealthState';
 import { CONSULTANT_HEALTH_CSS, COPY_COMMANDS } from './consultantHealthView';
 import { consultantRuntimeSkewNote, consultantSkewNote, vaultKeyNote } from './consultSettings';
@@ -319,6 +320,8 @@ export interface PanelState {
   readonly lastDataMove?: MoveRecord | undefined;
   /** The review roles as the Settings page's Roles & prompts draws them (`rolesEmbed.ts`, E4.3) — read only while it can be shown. */
   readonly roles?: RolesEmbedState | undefined;
+  /** coai's own role table (`coai-mcp --roles --format json`) as Setup › Role models draws it (`roleModels.ts`) — `undefined` until the first read lands. */
+  readonly roleModels?: RoleModelsRead | undefined;
   /** When each control the Settings page marks "new" was first seen in this profile (`newTags.ts`). */
   readonly firstSeen?: Readonly<Record<string, number>>;
   /** The time the state was gathered — what a "new" mark is measured against. Absent: the moment the page is drawn. */
