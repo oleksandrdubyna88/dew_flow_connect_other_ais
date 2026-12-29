@@ -49,7 +49,8 @@ internal static class ConventionsBundle
     {
         var end = text.IndexOf('\n');
         var firstLine = end >= 0 ? text[..end] : text;
-        var match = System.Text.RegularExpressions.Regex.Match(firstLine, "; revision ([0-9a-f]{12})\\. ");
+        var match = System.Text.RegularExpressions.Regex.Match(
+            firstLine, "; revision ([0-9a-f]{12})\\. ", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
         return match.Success ? match.Groups[1].Value : string.Empty;
     }
 
