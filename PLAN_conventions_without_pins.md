@@ -52,6 +52,11 @@ or `CLAUDE.md` refers to conventions. What remains is text only:
    same reader as the roles keys, `RolesMode.Layered`). Value: a git URL (default
    `https://github.com/oleksandrdubyna88/dew_flow_conventions`), an absolute folder path (read as is, never
    fetched), or `off`. (An empty env value falls through to the file, so `off` is the off switch.)
+   **Source safety (round 1):** a URL with userinfo (`user:token@`) is refused with a message (private repos use
+   the machine's git credential helper, never a token in the value); the value never reaches argv as an option —
+   `git clone --depth 1 --branch main -- <url> <dir>`; the clone runs with `GIT_TERMINAL_PROMPT=0` and
+   `GCM_INTERACTIVE=never`, so a private or mistyped URL fails at once instead of prompting. `--branch main` is
+   explicit: a source without a `main` branch is a refresh failure that says so.
 2. **Copy.** coai keeps `<data dir>/conventions/CONVENTIONS.md`: every tracked `*.md` of the source except its root
    `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and anything under `tools/` or `.github/`, verbatim, each under a heading with
    its path, after a header line: source, commit, fetched-at time. Today that is RULES.md + testing/ ≈ 20 KB.
@@ -60,10 +65,26 @@ or `CLAUDE.md` refers to conventions. What remains is text only:
    scratch folder (30 s limit), build the bundle into a temp file beside the real one, replace it atomically, delete
    the scratch. A failure keeps the old file and says its age. Windows and WSL keep separate copies (separate data
    dirs), each giving a path its own agents can read. Always the latest main; the commit id is shown, never checked.
+   **Bound to its source (round 1):** the header and a side file `conventions/state.json` record the source the copy
+   came from. A copy is served only when that source equals the current setting; when the setting changes, the 1 h
+   throttle is bypassed and a refresh runs at once; until it succeeds, agents and reviewers get "the selected
+   source has no usable copy yet" — never the old source's rules under the new name. `off` deletes the copy.
+   **Local folder source (round 1):** no git needed. The bundle is built straight from the folder's `*.md` files
+   (same exclusions), rebuilt whenever a file's mtime or the file list changes (checked on each read, no 1 h
+   throttle); the header says `local folder, <path>, read <time>` instead of a commit.
+   **First review on a fresh install (round 1):** a review round that finds no usable copy runs one refresh in the
+   round (same 30 s limit). If that fails, the round's rules section says "shared conventions not available:
+   <reason>", the Conventions role still runs on the repository's own rules when it has any, and the verdict
+   report names the missing conventions; nothing is skipped silently.
 3. **Agents.** One sentence added to `RolesAnswer.HookText` (Claude Code SessionStart hook) and `RolesAnswer.Json`
    (the `roles` tool: Codex is told by its `coai:roles` block to call it; any MCP client can). The Codex block
    (`CodexInstructions.Line`) gets the same sentence so Codex does not depend on calling `roles`.
    The hook never fetches; with no copy yet it gives the URL instead.
+   **Static files get a static sentence (round 1):** the Codex block (and GEMINI.md, if agy reads it) is written
+   once at install, so it carries no commit, time or "no copy yet" text: "Shared conventions: if
+   `<data dir>/conventions/CONVENTIONS.md` exists, read it before you change files and apply the rules that fit
+   this project (this project's own instruction files win); otherwise call the coai `roles` tool, which says
+   where they are." With `off` the file does not exist, so the sentence does nothing.
 4. **Reviewers.** `RuleFiles.Collect` gets the bundle as a second, separately budgeted part (cap 60 KB, whole file or
    named as omitted). `RuleBundle.HasRules` counts it, so the Conventions role is not dropped for a repository with
    no rules of its own (`RosterBuilder.cs:582` drops it today when `!hasRules`). `RulesText.Section` renders two
@@ -95,8 +116,10 @@ AGENTS.md — "Read and follow the rules in https://github.com/oleksandrdubyna88
 testing/) that fit this project; this file wins where they disagree." Put it in the conventions README.
 
 **Migration of a repository that still has a mount:** coai stops reading `.agents/conventions`; the sentence reaches
-its agents anyway. Release note tells the user to run `git submodule deinit -f .agents/conventions && git rm
-.agents/conventions` and drop the old ENTRY.md lines from AGENTS.md. A repository whose gate snippet lived only in
+its agents anyway. Release note tells the user how to remove the mount safely: first check it for local work
+(`git -C .agents/conventions status` and unpushed commits) and keep anything they want, then `git submodule deinit
+.agents/conventions && git rm .agents/conventions` (no `-f`; it refuses when local changes remain), and drop the
+old ENTRY.md lines from AGENTS.md. A repository whose gate snippet lived only in
 the mount now shows the snippet as absent and is told to paste the new one. All family repos are already decoupled.
 
 ## 3. Rejected options
@@ -115,7 +138,8 @@ the mount now shows the snippet as absent and is told to paste the new one. All 
 
 ## 4. Changes per repository and file
 
-**coai** (two PRs).
+**coai** (two PRs, **released together**: PR A merges only right before PR B, and no release is cut between them,
+so a user never runs a build that has lost the mount without the replacement — round 1).
 
 PR A — remove the mount (no behaviour change for family repos, which no longer have one):
 `RuleFiles.cs` (neutral mount and branches), `RuleOrder.cs` (tier list and ranking), `claudeSnippet.ts` (mounted
@@ -232,6 +256,10 @@ not retired still reads as `ahead`. The hash guard stays (one hash).
 3. **An old paste reads as older.** `snippetStatus` on today's exact six-half paste gives `older`; on the v21 text
    `current`; on v21 plus an unknown future marker `ahead`. Wrong here tells every adopter to keep stale text.
 
+Test 1 also covers round 1's source binding: switch the source, fail the refresh, and the old source's rules are
+not served. The settings field rides on the existing settings-to-env mapping test (one more row:
+`coai.conventionsSource` → `COAI_CONVENTIONS_SOURCE`), not a new test.
+
 Existing tests: retarget or delete those listed in 1a; delete the six-half snippet guards that lose their subject.
 Declined (Additional-grade): the consultant's branch-rotation test for user mounts and a two-process refresh race
 test (the lock plus atomic replace is the design; the race is checked once by hand in M3).
@@ -240,7 +268,7 @@ Manual checks (not kept as tests): M1 a fresh Claude Code session on Linux and o
 can read the file; M2 a Claude subagent started without the path — does it see the SessionStart context? (decides
 whether the "pass the path on" line is needed); M3 kill a refresh mid-clone while a second server reads the bundle.
 
-## 7. Estimate
+## 7. Estimate (after plan-gate round 1)
 
 | Work | Hours |
 |---|---|
@@ -250,10 +278,13 @@ whether the "pass the path on" line is needed); M3 kill a refresh mid-clone whil
 | Reviewer integration (bundle part, HasRules, RulesText, prompt, role purpose) | 3 |
 | Snippet rewrite: one gate-rule file, prepare-gate, generated module, status logic, menu title | 3 |
 | Help text in 4 languages, release notes | 1.5 |
+| Round 1 additions: source safety, source binding, local-folder mode, first-review refresh | 3 |
+| Settings field "Conventions git URL" (settings tab, package.json, env mapping row) | 1.5 |
+| agy: one measured turn for `~/.gemini/GEMINI.md`, installer row if it reads it | 1 |
 | 3 Critical tests | 2 |
 | M1–M3 manual checks | 1.5 |
 | coai gates (plan, code, tests), CI, fixes | 3.5 |
-| **Total** | **≈ 23 h** |
+| **Total** | **≈ 28.5 h** |
 
 
 ## Owner answers (2026-12-29)
