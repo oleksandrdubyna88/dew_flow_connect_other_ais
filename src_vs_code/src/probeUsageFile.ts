@@ -7,8 +7,8 @@ import { USAGE_NOT_CAPTURED } from './roundsLog';
 import type { UsageEntry } from './usage';
 
 /**
- * What the extension's Claude model probe spent, written down (story 3.3 of research/PLAN_every_round_is_counted.md —
- * the paid-path census of research/RESULTS_vendor_quota_gauges.md, row 8).
+ * What the extension's Claude model probe spent, written down (story 3.3 of the "every round is counted" plan —
+ * the paid-path census of the "vendor quota gauges" measurement, row 8).
  *
  * <p>The probe asks `claude --model <candidate> -p hi --output-format json` for up to four candidates a week; every
  * one is a billed request, and none was recorded anywhere. <b>Its own ledger</b>, chosen on the consultation of
@@ -42,7 +42,7 @@ export type ProbeRunner = (args: readonly string[]) => Promise<ProbeRun>;
  * The ledger line one candidate's request writes, newline included.
  *
  * <p>`cli` is `claude` — the one CLI this probe runs — and `cliVersion` the version `claudeProbe.ts` already asked before it
- * spent a request (E3.S3 of todo/PLAN_the_round_counter_tail_E3.md); it is absent, never empty, when none was asked.</p>
+ * spent a request; it is absent, never empty, when none was asked.</p>
  */
 export function probeLine(asked: string, ran: ProbeRun, startedMs: number, endedMs: number, cliVersion = ''): string {
   const entry: UsageEntry = {

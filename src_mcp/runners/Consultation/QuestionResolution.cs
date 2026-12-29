@@ -3,7 +3,7 @@ using CoaiMcp.Runners.Reviewers;
 namespace CoaiMcp.Runners.Consultation;
 
 /// <summary>
-/// Which answering runtime a question row's vendor gets (PLAN_question_consultant.md, §4) —
+/// Which answering runtime a question row's vendor gets —
 /// dispatching on <see cref="RuntimeResolution.NameOf"/> and never re-deciding what a vendor is.
 /// </summary>
 /// <remarks>
@@ -19,14 +19,14 @@ public static class QuestionResolution
 {
     /// <summary>The runtimes a question row may run on, in the order the table lists them.</summary>
     /// <remarks>
-    /// The stuck consultant's runtimes and `api` — once each: since PLAN_one_model_catalog.md E2.3 the stuck consultant's
+    /// The stuck consultant's runtimes and `api` — once each: since the "one model catalog" plan E2.3 the stuck consultant's
     /// list holds `api` itself, and appending it again listed it twice, in the refusal sentence a person reads too.
     /// </remarks>
     public static IReadOnlyList<string> Answering { get; } = [.. ConsultantResolution.Consulting.Union(["api"], StringComparer.Ordinal)];
 
     /// <summary>
     /// The runtime a question row's vendor answers on — a consultant runtime in every arm, and typed so: a question row's
-    /// turn is a <see cref="ConsultantTurn"/>, which takes nothing narrower (research/PLAN_a_question_row_on_agy_is_continued_once.md).
+    /// turn is a <see cref="ConsultantTurn"/>, which takes nothing narrower.
     /// </summary>
     public static IConsultantRuntime? For(VendorIdentity vendor) => RuntimeResolution.NameOf(vendor) switch
     {

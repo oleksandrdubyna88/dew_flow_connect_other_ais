@@ -4,7 +4,7 @@ namespace CoaiMcp.Runners.Consultation;
 
 /// <summary>
 /// How a consultant launch is confined: as the stuck consultant ships today, by a plan the
-/// <see cref="ConfinementPlanner"/> made for a question row (PLAN_question_consultant.md, S1) — or, since epoch 3 E2 s2 t3, as a
+/// <see cref="ConfinementPlanner"/> made for a question row (S1) — or, since epoch 3 E2 s2 t3, as a
 /// coder's WRITE launch (<see cref="Coder"/>), the only case that may carry <c>acceptEdits</c>.
 /// </summary>
 /// <remarks>

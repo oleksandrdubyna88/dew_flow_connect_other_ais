@@ -24,7 +24,7 @@
  *
  * <p><b>Every test process is heap-capped, and a cap hit is a failure.</b> The children get `testEnv()` — `--max-old-space-size` in NODE_OPTIONS, half the machine shared
  * by the workers, 256-4096 MB (`testHeapCap.mjs`) — because one test grew to 13.5 GB on 2026-12-05 and the OOM killer took WSL down twice. A file V8 aborts at the cap is
- * named by `heapCapReporter.mjs` ("x.test.js: stopped at the 2048 MB heap cap — …"), fails like any failed file, and is never run again. See research/module_tests.md.</p>
+ * named by `heapCapReporter.mjs` ("x.test.js: stopped at the 2048 MB heap cap — …"), fails like any failed file, and is never run again.</p>
  *
  * <p><b>Coordination across invocations.</b> The cap is per worker of ONE run; there is no budget shared between runs. On a dev host the shared `flock` (`heavy.lock`) keeps test
  * commands from running at the same time; in CI each job is its own VM.</p>
@@ -138,7 +138,7 @@ function run(files) {
 // testsToDelete-exempt: raw-temp — reads the root and allocates nothing; the run folder is made through the wrap, not here
 export const REAL_TEMP_ROOT = tmpdir();
 
-/** This repository's root, from this file's own place: the shared switch file and the mounted conventions are read from here, whatever the working directory. */
+/** This repository's root, from this file's own place: the shared switch file is read from here, whatever the working directory. */
 const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
 /**
@@ -154,7 +154,7 @@ export function reportLeftoversFirst({
     const { leftovers } = count();
     log(leftovers === 0
       ? `${prefix}: no old coai-* leftovers in ${root}`
-      : `${prefix}: ${leftovers} old coai-* director${leftovers === 1 ? 'y' : 'ies'} in ${root} — no test sweep removes them (E5 S2-A); see research/module_tests.md § The one-off clean-up`);
+      : `${prefix}: ${leftovers} old coai-* director${leftovers === 1 ? 'y' : 'ies'} in ${root} — no test sweep removes them (E5 S2-A); list them with \`node scripts/old-coai-leftovers.mjs list\``);
   } catch (error) {
     log(`${prefix}: the leftover count did not run (${error.message}); the tests still will`);
   }
@@ -162,20 +162,20 @@ export function reportLeftoversFirst({
 
 const firstLine = (text) => String(text).split('\n')[0].trimEnd();
 
-/** The ONE line a missing mount is: what to run. Shared by this runner and `scripts/run-lib-tests.mjs`, each with its own `prefix`. */
-export function mountMissingLine(error, prefix = 'run-tests') {
-  return `${prefix}: the shared conventions are not mounted (${firstLine(error?.message)}) — run: git submodule update --init .agents/conventions`;
+/** The ONE line a helper that cannot be loaded is. Shared by this runner and `scripts/run-lib-tests.mjs`, each with its own `prefix`. */
+export function helperMissingLine(error, prefix = 'run-tests') {
+  return `${prefix}: the temp-folder helper could not be loaded (${firstLine(error?.message)}) — nothing ran`;
 }
 
 /**
- * The repository's one Node module of the leftovers helper (`owned.mjs`, plan D3), loaded inside a `try`: a mount that is not there is ONE stderr line and exit 2 BEFORE
+ * The repository's one Node module of the leftovers helper (`owned.mjs`, plan D3), loaded inside a `try`: a load failure is ONE stderr line and exit 2 BEFORE
  * anything is spawned or made. `importOwned`, `error` and `exit` are the seams of its test.
  */
 export async function loadOwned({ importOwned = () => import('./owned.mjs'), error = console.error, exit = process.exit, prefix = 'run-tests' } = {}) {
   try {
     return await importOwned();
   } catch (caught) {
-    error(mountMissingLine(caught, prefix));
+    error(helperMissingLine(caught, prefix));
     return exit(2);
   }
 }

@@ -132,7 +132,7 @@ async function readyToImport(context: vscode.ExtensionContext, backup: string): 
 }
 
 /**
- * Whether an import touches the models — the catalog rows or a setting that refers to them (PLAN_one_model_catalog.md
+ * Whether an import touches the models — the catalog rows or a setting that refers to them (the "one model catalog" plan
  * E1.5). Such an import replaces them whole, so the setup it replaces is saved to a file first.
  */
 function replacesModels(imported: Extract<Imported, { ok: true }>): boolean {

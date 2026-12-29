@@ -14,14 +14,14 @@ namespace CoaiMcp.Server;
 /// <param name="ExecutablePath">Where the CLI is. Empty = look it up on PATH.</param>
 /// <remarks>
 /// <para>ONE consultant and nothing else. A caller's consultants are a LIST of these — <c>PanelSettings.Consultants</c> maps a caller kind to
-/// its list (E1.S1 of <c>todo/PLAN_cons_asks_several_consultants.md</c>, D1; the type was settled by the code gate of 2026-12-10) — so a reader of the
+/// its list (D1; the type was settled by the code gate of 2026-12-10) — so a reader of the
 /// map is made by the type system to deal with the list. The wire's <c>also</c> belongs to <see cref="ConsultantDto"/> and ends at the parser.</para>
 /// <para>Until 2026-09-15 this was <c>(Vendor, Model)</c>, and <c>Vendor</c> named a REVIEWER row: the
 /// consultant borrowed that row's runtime, endpoint and CLI path, and an empty model meant the row's
 /// own. So a reviewer removed took the consultant with it, a reviewer switched off refused a
 /// consultation nobody had switched off, and the shipped <c>codex → claude</c> was dead on every
 /// machine without a <c>claude</c> reviewer row — the opening symptom of
-/// <c>PLAN_the_consultant_has_its_own_vendors</c>. The panel's <c>ConsultantChoice</c> in
+/// the "consultant has its own vendors" plan. The panel's <c>ConsultantChoice</c> in
 /// <c>consultSettings.ts</c> made this move first (story A1); this is its twin, field for field.</para>
 /// <para>The three new fields default to EMPTY, and the shipped pairs below say nothing about them —
 /// deliberately. <c>new("codex")</c> is a legacy reference, and a legacy reference resolves through the

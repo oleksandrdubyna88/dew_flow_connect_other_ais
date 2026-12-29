@@ -42,8 +42,8 @@ public sealed record KimiSeams(Func<string, KimiPlaces> PlacesFor, Func<(string 
 
 /// <summary>
 /// Kimi Code (<c>kimi</c> on the person's own Kimi Code plan) as a reviewer — S4's code half (E4.4 of
-/// <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>; D1–D20 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>). The measurements are
-/// <c>research/RESULTS_kimi_confinement.md</c>'s; all of them Windows, Kimi 2.1.1.
+/// the "vibe and kimi runtimes E4" plan; D1–D20 of the "vibe and kimi runtimes" plan). The measurements are
+/// the "kimi confinement" measurement's; all of them Windows, Kimi 2.1.1.
 /// </summary>
 /// <remarks>
 /// <para><b>The adapter starts THIS binary.</b> The executor launches <c>coai-mcp --ask-acp --profile kimi</c> like any CLI, times it out and kills its

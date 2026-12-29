@@ -1,5 +1,5 @@
 /**
- * The `api` runtime on the panel's side (PLAN_feature_review.md, story S1.2): a hosted
+ * The `api` runtime on the panel's side: a hosted
  * OpenAI-compatible endpoint reached directly by `coai-mcp --ask-api`, with a key from the vault
  * and no CLI in between.
  *

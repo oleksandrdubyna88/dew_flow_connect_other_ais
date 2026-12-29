@@ -41,7 +41,7 @@ public static class CompletionReader
 
     /// <summary>
     /// The one sentence for an answer its ceiling cut — the api shim's and the local shim's
-    /// (research/PLAN_local_effort_reaches_every_local_launch.md, S1.2): where it came from, the ceiling the request carried,
+    /// (S1.2): where it came from, the ceiling the request carried,
     /// what was generated and how much of it arrived as content, then the caller's own cure.
     /// </summary>
     /// <param name="source">What answered, as the caller names it — an endpoint, or "the local engine at …".</param>
@@ -173,7 +173,7 @@ public static class CompletionReader
 /// module, because every module measured so far answers the same shapes.
 /// </summary>
 /// <remarks>
-/// <para><b>A 400 whose error says the key is wrong is a refused key</b> (PLAN_feature_review.md §9.11).
+/// <para><b>A 400 whose error says the key is wrong is a refused key</b>.
 /// Measured, not documented: S0.5's probe sent a key that was wrong on purpose on 2026-09-26 and xAI
 /// answered <c>400</c> with <c>"error": "Incorrect API key provided: …"</c>, where OpenAI answers 401. Read
 /// as a plain 400, a revoked Grok key was reported as a malformed request and never sent anybody to the

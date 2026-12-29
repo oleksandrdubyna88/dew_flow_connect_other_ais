@@ -43,7 +43,7 @@ export interface ReviewerState {
   /**
    * What the launch control WARNED about this reviewer's launch, whatever its status — today a Vibe version coai has
    * not measured, which runs anyway (the owner's decision of 2026-10-13). Absent for every other reviewer, and in every
-   * file a server older than the field wrote (research/module_server.md, *A launch the control WARNED about*).
+   * file a server older than the field wrote (*A launch the control WARNED about*).
    */
   readonly warning?: string;
 }
@@ -82,7 +82,7 @@ export interface RoundRecord {
   readonly caller?: CallerDeclaration;
   /**
    * Why a SKIPPED round did not run — the server's reason, empty for every round that ran. Absent in
-   * files written before the feature stage (S2.1 of `todo/PLAN_feature_review.md`).
+   * files written before the feature stage.
    */
   readonly note?: string;
   /**
@@ -92,12 +92,12 @@ export interface RoundRecord {
   readonly repeats?: number;
   /**
    * What a PLAN round reviewed — where its text came from, the commit, the blob and the id of the text sent (E1 of
-   * `todo/PLAN_the_plan_gate_reads_the_committed_plan.md`). Absent for a code, document or feature round, a skipped one,
+   * the "plan gate reads the committed plan" plan). Absent for a code, document or feature round, a skipped one,
    * and every plan round written by a server older than the field.
    */
   readonly planSource?: PlanSourceRecord;
   /**
-   * Who wrote the code a settled plan or code round reviewed (E5 of `research/PLAN_a_round_records_who_wrote_the_code_and_how_much_E5.md`) —
+   * Who wrote the code a settled plan or code round reviewed —
    * the snapshot the server keeps on the round. Absent for a round written before it, a skipped, interrupted or running round and every
    * feature or document round. `unknown` because nothing off the disk has been validated: `writtenWith` reads it member by member.
    */
@@ -155,7 +155,7 @@ export interface SessionFile {
   readonly caller?: CallerDeclaration;
   /**
    * The plan this session is building, repo-relative, and the epic of it (`k/N`) — as the caller declared
-   * them to `review_plan` / `review_code` (research/PLAN_consult_on_a_cadence.md). Absent in files written
+   * them to `review_plan` / `review_code`. Absent in files written
    * before the cadence, and empty in a session nobody declared a plan for: either way, no cadence line.
    */
   readonly plan?: string;

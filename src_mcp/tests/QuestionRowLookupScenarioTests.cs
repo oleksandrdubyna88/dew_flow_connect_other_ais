@@ -14,7 +14,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// An antigravity question row asks coai to look — a <c>coai-lookup</c> block — and coai serves it read-only and continues
-/// the SAME conversation with the result (research/PLAN_agy_searches_through_coai.md, S2).
+/// the SAME conversation with the result (S2).
 /// </summary>
 /// <remarks>
 /// The fake CLI runs as a real child on the question row's minimal environment, steered by the file beside its binary (<c>FakeCliSteering</c>); it
@@ -182,7 +182,7 @@ public sealed class QuestionRowLookupScenarioTests : IAsyncLifetime
     public async Task AWatchedRootChangedByALookupTurn_IsNotContinued_AndTheRowSaysWhy()
     {
         // code round 2, gemini: the consult loop asked the tree before every continuation, the row loop did not — and agy
-        // in plan mode CAN write (research/RESULTS_agy_searches_through_coai.md §3).
+        // in plan mode CAN write.
         Steer(Stream("Looking.\n" + Block("list ."), 100, 5), Stream("never reached", 200, 9));
         var written = Path.Combine(_repo, "written-by-the-row.txt");
         _steering = FakeCliSteering.Write(new Dictionary<string, string>(FakeCliSteering.ReadBack()) { ["FAKECLI_SIDE_EFFECT"] = written });

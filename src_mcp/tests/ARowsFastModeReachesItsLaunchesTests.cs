@@ -8,7 +8,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// A row's <c>fast</c> crosses from the settings file to every launch of the row (research/PLAN_fast_mode.md, Story A):
+/// A row's <c>fast</c> crosses from the settings file to every launch of the row (Story A):
 /// parsed by the reviewer row's parser, absent or unknown read as Off (the owner's default), carried by the reviewer
 /// roster, the consultation and the question row alike — and listed in <c>--features</c> as <c>fastMode</c>, so the
 /// extension sends it only to a binary that reads it.

@@ -56,7 +56,7 @@ internal sealed record StageRun(
     /// </summary>
     /// <remarks>
     /// The code stage asks it whether there is anything to review (S1 of
-    /// research/PLAN_a_failed_round_can_be_retried.md): a round over an empty diff used to launch every
+    /// the "a failed round can be retried" plan): a round over an empty diff used to launch every
     /// reviewer and answer <c>proceed</c>. Here rather than inside <see cref="MakeWork"/> because by
     /// then a tree has already been checked out for nothing, and because nothing about the session
     /// has been written yet — a refusal leaves it exactly as it was.

@@ -13,7 +13,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// A persistent consultant home has a BOUNDED life (D20 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>): a conversation's
+/// A persistent consultant home has a BOUNDED life: a conversation's
 /// folder under <c>coai-vibe/</c> or <c>coai-kimi/</c> is removed on the consultation sweep's beat and at server start once
 /// its conversation is over, unknown to the store, or idle past the window — never while a turn could still run in it
 /// (its locks, its turn's ceiling), never a folder another store made, never through a link, and never as the reason the

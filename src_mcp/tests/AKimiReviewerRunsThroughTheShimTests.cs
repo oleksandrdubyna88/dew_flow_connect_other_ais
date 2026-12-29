@@ -12,7 +12,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// A Kimi reviewer end to end — the real adapter, the real launch control over a fake person's home (a real junction, a real lock), the real
-/// executor — with the launcher playing <c>kimi</c> and the shim (E4.4, S4.11's line, <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>). What is
+/// executor — with the launcher playing <c>kimi</c> and the shim (E4.4, S4.11's line). What is
 /// asserted is what the launcher was asked: the version in the built environment on the owned home, then the shim with the seven built names.
 /// </summary>
 public sealed class AKimiReviewerRunsThroughTheShimTests : IDisposable

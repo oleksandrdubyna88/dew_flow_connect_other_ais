@@ -4,10 +4,10 @@
  *
  * <p>`.agents/PROJECT.md`: a wire field added on one side must be measured against the OLD other
  * side before it ships. `COAI_CONSULTANTS` gained three members per entry (runtime, baseUrl,
- * executablePath — `PLAN_the_consultant_has_its_own_vendors`); this drives a server built BEFORE
+ * executablePath — the "consultant has its own vendors" plan); this drives a server built BEFORE
  * them over stdio, exactly as `run-seam.mjs` drives the current one, and records the `consult` reply
  * verbatim for each cell. Run 2026-09-15 against mcp-v0.22.0 (4fe3cb02), the last released server;
- * the replies are in `research/module_server.md`, and the panel's `consultantSkewNote` says what they
+ * the replies are in the server module notes, and the panel's `consultantSkewNote` says what they
  * mean while such a server is installed.</p>
  *
  * <p><b>The input is the PRODUCT's</b>: every `COAI_VENDORS` / `COAI_CONSULTANTS` value below comes

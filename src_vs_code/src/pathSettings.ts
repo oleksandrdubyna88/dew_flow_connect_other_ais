@@ -1,5 +1,5 @@
 /**
- * Every setting that holds a PATH on this machine — the registry `research/PLAN_paths_per_side.md` E1.1 asks for.
+ * Every setting that holds a PATH on this machine — the registry the "paths per side" plan E1.1 asks for.
  *
  * <p><b>Why a registry.</b> VS Code's user settings are shared by a WSL window and a plain Windows window on one machine,
  * and each side runs its own `coai-mcp` (operator, 2026-10-09). A path written on one side is read on the other, so each
@@ -84,7 +84,7 @@ export const QCONSULT_ROOTS: PathSetting = {
 /**
  * Where coai keeps Mistral Vibe's homes (`coai-vh`, `coai-vibe`) — drawn on the Consultants page beside the Vibe rows. The server
  * judges it (a full local path that exists; coai makes its folders there private) and the extension relays its answer, so the
- * value is a folder the person made, short and local (D8 of `research/PLAN_vibe_live_round_fixes.md`).
+ * value is a folder the person made, short and local.
  */
 export const VIBE_HOMES: PathSetting = {
   id: 'coai.vibeHomesDirectory', setting: 'coai.vibeHomesDirectory', kind: 'folder', mustExist: true, saidBy: 'server',
@@ -113,7 +113,7 @@ export const DATA_DIRECTORY: PathSetting = {
 };
 
 /**
- * Where the data folder is backed up to (D2 of `research/PLAN_data_folder_backup.md`). The server judges it (it must not be, or contain, the data folder; it is not checked at every start: a check of a NAS can hang, so
+ * Where the data folder is backed up to. The server judges it (it must not be, or contain, the data folder; it is not checked at every start: a check of a NAS can hang, so
  * the verdict is the last backup attempt's) and the extension relays `--backup-status`. It must exist to be of use, but coai never creates it, only its own folders inside.
  */
 export const BACKUP_DIRECTORY: PathSetting = {

@@ -15,7 +15,7 @@ public enum RefusalCause
 /// has been read), or a refusal with the sentence the reviewer's failure carries.
 /// </summary>
 /// <remarks>
-/// <para><b>Why the executor asks at all</b> (D17 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>). <c>Build</c> is pure, and
+/// <para><b>Why the executor asks at all</b>. <c>Build</c> is pure, and
 /// some decisions cannot be: Vibe's coai-owned home must be checked on the disk, against the INSTALLED Vibe's version,
 /// immediately before every launch, and two turns on one home must not run at once. A check made when the work was built
 /// would be a check of a moment that has passed by the time a repair or a retry starts. Every launch passes through
@@ -42,7 +42,7 @@ public sealed class LaunchTurn : IDisposable
     public static LaunchTurn Free => new(string.Empty, null);
 
     /// <summary>Do not start it — the sentence names what was found and what cures it.</summary>
-    /// <param name="cause">REQUIRED, with no default: every caller states WHY (D5 of <c>research/PLAN_vibe_live_round_fixes.md</c>). A default
+    /// <param name="cause">REQUIRED, with no default: every caller states WHY. A default
     /// would make an adapter's refusal read as coai's own launch check saying no to an installed CLI, whatever it really was.</param>
     public static LaunchTurn Refused(string reason, RefusalCause cause) => new(reason, null, cliMissing: cause == RefusalCause.CliMissing);
 

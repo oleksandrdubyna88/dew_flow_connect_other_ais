@@ -145,18 +145,18 @@ export class ServerSettingsSync {
     private readonly installedServerVersion: () => string = () => '',
     /**
      * What an `api` row's model costs by the list, read at every sync: the price crosses to the server
-     * with the row (PLAN_feature_review.md S3.7), and the lists arrive after activation, so the lookup is
+     * with the row (the "feature review" plan S3.7), and the lists arrive after activation, so the lookup is
      * asked when the file is written rather than captured when this was built. Nothing prices nothing.
      */
     private readonly priceOf: () => RowPriceLookup = () => () => undefined,
     /**
      * What the installed `coai-mcp` last settled on listing in `--features`, read at every sync without spawning
-     * (PLAN_one_model_catalog.md E2): a catalog field crosses into the file only when listed. `undefined` until the
+     * (the "one model catalog" plan E2): a catalog field crosses into the file only when listed. `undefined` until the
      * answer has settled — an EMPTY list is an older binary, which Auto is not sent to (`onExhaustedWire.ts`).
      */
     private readonly features: () => readonly string[] | undefined = () => undefined,
     /**
-     * Whether the NAMED data root is missing, asked before every write (research/PLAN_paths_per_side.md E5.7, D3): a
+     * Whether the NAMED data root is missing, asked before every write (the "paths per side" plan E5.7, D3): a
      * settings file written into a root that is not there would create it — in a bare `/mnt/z` mount point, hiding the
      * one condition the page and the notice report. `no-data-root` is a terminal outcome the schedule neither retries
      * nor reports: the missing-path notice already says it, and two toasts for one folder is what it must not be.

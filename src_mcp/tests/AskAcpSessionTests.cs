@@ -7,12 +7,12 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The shim's load path (E5.2 of <c>todo/PLAN_vibe_and_kimi_runtimes_E5.md</c>): <c>coai-mcp --ask-acp … --session &lt;id&gt;</c> continues a
+/// The shim's load path: <c>coai-mcp --ask-acp … --session &lt;id&gt;</c> continues a
 /// session with <c>session/load</c> on the same working folder, checks the model against what the LOAD announced, keeps the replayed history
 /// out of the answer, and ends <c>session_lost</c> (exit 70) when the agent no longer holds the session — in-process, over the scripted agent.
 /// </summary>
 /// <remarks>
-/// What the agent does on a load is what M-K16 measured on Kimi 2.1.1 (<c>research/RESULTS_kimi_confinement.md</c> §33): the load's result
+/// What the agent does on a load is what M-K16 measured on Kimi 2.1.1: the load's result
 /// announces the <c>model</c> option, the history is replayed as <c>session/update</c> BEFORE the load is answered, and an unknown id is a
 /// JSON-RPC error. Nothing here starts a real <c>kimi</c>.
 /// </remarks>

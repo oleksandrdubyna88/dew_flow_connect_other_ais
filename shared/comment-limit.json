@@ -2,7 +2,7 @@
   "why": [
     "The most a person's comment on a review pair may be, in UTF-16 code units: `string.Length` in C#,",
     "`.length` in TypeScript, the one measure both halves already share (story 4.2 of",
-    "PLAN_a_comment_crosses_the_machine_boundary.md, decision 1).",
+    "the \"a comment crosses the machine boundary\" plan, decision 1).",
     "",
     "Two halves hold this number: the server's CommentRule.MostChars, which refuses a longer comment,",
     "and the review page's maxlength, which stops the next character being typed at all. If they drift,",

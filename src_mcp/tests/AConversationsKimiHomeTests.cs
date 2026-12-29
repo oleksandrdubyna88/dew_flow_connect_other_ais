@@ -14,7 +14,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// A Kimi conversation's ONE owned home, kept across its turns (E5.3 decisions a–e, j, k and judgement R1, R2, R8 of
-/// <c>todo/PLAN_vibe_and_kimi_runtimes_E5.md</c>; S5.3.1–S5.3.4, S5.3.12, S5.3.13, S5.3.15, S5.3.16): the root is <c>&lt;folder&gt;\kh-&lt;10 hex&gt;</c>
+/// the "vibe and kimi runtimes E5" plan; S5.3.1–S5.3.4, S5.3.12, S5.3.13, S5.3.15, S5.3.16): the root is <c>&lt;folder&gt;\kh-&lt;10 hex&gt;</c>
 /// and never the conversation folder whose turn the place holds; made at the first turn and written by nobody after; validated before
 /// every turn, where the sign-in really is included; and serialised on the sign-in's gate with every other coai Kimi launch.
 /// </summary>

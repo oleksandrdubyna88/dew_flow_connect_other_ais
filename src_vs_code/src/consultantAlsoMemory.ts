@@ -5,7 +5,7 @@ import { MAX_CONSULTANTS, rawEntriesOf, valueOfEntries } from './consultantList'
 
 /**
  * The last `also` list this extension wrote for each caller, kept in its own state — the guard against an OLDER extension
- * (D14 of todo/PLAN_cons_asks_several_consultants.md, from the plan gate of 2026-12-10).
+ * (from the plan gate of 2026-12-10).
  *
  * <p>An extension from before `also` saves a pick by writing a NEW object for that caller, `{ vendor }`, and the `also` the entry
  * carried is gone. Measured against the released 2.3.0 (`consultantPickWrites`): only the caller whose pick was changed loses its

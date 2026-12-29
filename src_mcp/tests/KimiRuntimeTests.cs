@@ -11,7 +11,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The Kimi adapter (E4.4, S4.1–S4.4, S4.10, S4.11's card and the registration of S4.2 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>): the request it
+/// The Kimi adapter (E4.4, S4.1–S4.4, S4.10, S4.11's card and the registration of S4.2 of the "vibe and kimi runtimes E4" plan): the request it
 /// builds for the shim, what it reads from the shim's REPORT, the version probe that never touches the person's home, and where it is registered.
 /// </summary>
 /// <remarks>

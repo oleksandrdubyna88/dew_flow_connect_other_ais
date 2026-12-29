@@ -7,7 +7,7 @@ namespace CoaiServer.Tests;
 
 /// <summary>The pure half of the slot machinery: what to launch with, and which account to pick.</summary>
 /// <remarks>
-/// <c>CooldownParserTests</c> lived here until story 5.3b of research/PLAN_every_round_is_counted.md moved
+/// <c>CooldownParserTests</c> lived here until story 5.3b of the "every round is counted" plan moved
 /// <c>CooldownParser</c> to the shared runners library; its tests moved with it, to
 /// <c>src_mcp/tests/CooldownParserTests.cs</c>.
 /// </remarks>

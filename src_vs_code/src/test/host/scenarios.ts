@@ -10,7 +10,7 @@ import { thePermissionIsGivenAndWithdrawnThroughTheRealStores } from './terminal
 /**
  * The scenarios that run INSIDE a real extension host, against the extension as it ships.
  *
- * <p><b>The gap this begins to close.</b> `research/module_tests.md` mentions an extension host
+ * <p><b>The gap this begins to close.</b> the tests module notes mentions an extension host
  * fourteen times, and twelve of those are table rows ending <i>"NOT covered … which is the row
  * below"</i>. That row says there is no harness here, calls it the largest single gap in the
  * repository, and names `@vscode/test-electron` as what would close it. This is that.</p>
@@ -99,7 +99,7 @@ const SCENARIOS: readonly Scenario[] = [
       // shell/ids.ts, read from the extension under test, never a copy here.
       const sessionsModuleCommands = ids(extension.extensionPath).SESSIONS_COMMANDS;
       assert.ok(sessionsModuleCommands.includes('coai.createSession'), `SESSIONS_COMMANDS was not read from ${extension.extensionPath}/shell/ids.ts`);
-      // The three page commands (coai.openPage, coai.openPromptsPage, coai.showPlans) are redirects to the Settings page since research/PLAN_settings_tabs.md: the old activation owns Settings, so it hands
+      // The three page commands (coai.openPage, coai.openPromptsPage, coai.showPlans) are redirects to the Settings page since the "settings tabs" plan: the old activation owns Settings, so it hands
       // the shell a handler for them like for every other command, and only the sessions commands are left out.
       const declared = manifest.contributes.commands.map((one) => one.command).filter((one) => !sessionsModuleCommands.includes(one)).sort((a, b) => a.localeCompare(b));
       for (const command of ['coai.openPage', 'coai.openPromptsPage', 'coai.showPlans']) {

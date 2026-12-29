@@ -9,7 +9,7 @@ using CoaiMcp.Runners.Reviewers;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// What the shim PRINTS and a launcher that plays it (E4.4 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>): the report is made by the shim's own
+/// What the shim PRINTS and a launcher that plays it: the report is made by the shim's own
 /// <c>AskAcpMode.Report</c>, so the parent's reader (<c>KimiReport</c>) is proved against the writer and not against a hand-typed copy of it.
 /// </summary>
 internal static class KimiShimScripts

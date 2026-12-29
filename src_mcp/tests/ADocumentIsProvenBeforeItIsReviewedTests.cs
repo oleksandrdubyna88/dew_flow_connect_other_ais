@@ -31,7 +31,7 @@ public sealed class ADocumentIsProvenBeforeItIsReviewedTests : IDisposable
     /// <summary>
     /// Somewhere that is not the repository, and is this test's own: the documents the refusals point at live here, never at a fixed name in the machine's
     /// shared temp folder, where a second run (or a person) using the same name changes the result (C10 of
-    /// <c>todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp.md</c>).
+    /// the "suite is deterministic and leaves no temp" plan).
     /// </summary>
     private readonly string _elsewhere = TempDir.For("doc-elsewhere-").Path;
 

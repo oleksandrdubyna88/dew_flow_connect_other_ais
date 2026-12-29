@@ -1,5 +1,5 @@
 // node --test "scripts/**/*.test.mjs" — the scripts that run a measurement SERIES on the native Linux host safely (E1.S1 of
-// todo/PLAN_kimi_and_vibe_on_native_linux_E1.md; scenario S-N15 of the parent plan, DN11): scripts/native/run-template.sh (rendered by
+// the "kimi and vibe on native linux E1" plan; scenario S-N15 of the parent plan, DN11): scripts/native/run-template.sh (rendered by
 // scripts/lib/native-run.mjs), make-series.sh, abort.sh, remove-series.sh.
 //
 // The scripts are bash over /proc and setsid, so every behavioural case here is "[Linux only …]" in its NAME and SKIPS elsewhere

@@ -7,7 +7,7 @@ namespace CoaiMcp.Core.Api;
 /// <c>shared/api-dialects.json</c>.
 /// </summary>
 /// <remarks>
-/// <para><b>Dialects are data</b> (PLAN_feature_review.md §4.10). The local body's every value was
+/// <para><b>Dialects are data</b>. The local body's every value was
 /// measured against a real engine, and a hosted vendor's will be measured through
 /// <c>coai-mcp --probe-api</c> before it is written down; a dialect that lives in a JSON file is one
 /// the probe's rows can be copied into without a release deciding anything on its own. The

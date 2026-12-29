@@ -31,7 +31,7 @@ public abstract record ResolvedConsultant
 /// reference (absent — everything written before 2026-09-15, and the shipped pairs). A definition is
 /// itself: a <see cref="ProviderSettings"/> built from the entry alone, with <c>settings.Providers</c>
 /// never read. That is what makes a consultant's URL, model and CLI path independent of the reviewers
-/// — the operator's ruling behind <c>PLAN_the_consultant_has_its_own_vendors</c>, and the move the chat
+/// — the operator's ruling behind the "consultant has its own vendors" plan, and the move the chat
 /// had already made for the same reason. A legacy reference resolves, identically on both halves, in
 /// this order:</para>
 /// <list type="number">
@@ -212,7 +212,7 @@ public static class ConsultantResolver
         : new ResolvedConsultant.Definition(WithOptions(AsProvider(choice with { Runtime = runtime }), options));
 
     /// <summary>
-    /// The entry's catalog row, read by the reviewer row's own parser (research/PLAN_one_model_catalog.md, C2): a row with no
+    /// The entry's catalog row, read by the reviewer row's own parser (C2): a row with no
     /// options when the entry carries none; null when it carries one that does not read — refused by name, never a quiet
     /// fall back to the five fields.
     /// </summary>
@@ -246,7 +246,7 @@ public static class ConsultantResolver
         SystemPrompt = options.SystemPrompt,
         TimeoutMinutes = options.TimeoutMinutes,
         CliEffort = options.CliEffort,
-        // The row's fast mode too (research/PLAN_fast_mode.md): a consultant runs on the tier its row says.
+        // The row's fast mode too: a consultant runs on the tier its row says.
         Fast = options.Fast,
     };
 

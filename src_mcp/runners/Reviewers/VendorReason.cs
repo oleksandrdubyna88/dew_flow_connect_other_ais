@@ -6,12 +6,12 @@ namespace CoaiMcp.Runners.Reviewers;
 /// How much of a vendor's own reason the ledger and the log keep: all of it, redacted, up to a safety cap.
 /// </summary>
 /// <remarks>
-/// <para>Story 3.3 of research/PLAN_every_round_is_counted.md. A refusal is read back from the ledger and the log long after
+/// <para>Story 3.3 of the "every round is counted" plan. A refusal is read back from the ledger and the log long after
 /// the round, and both used to carry the summary's cut — 160 characters of agy's
 /// <c>AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): … Resets in 110h12m4…</c>, which is exactly the half
 /// the plan's measurement needed. A table cell may still shorten what it SHOWS; what is WRITTEN is whole.</para>
 /// <para><b>Why a cap at all, and why this one.</b> The longest vendor reason recorded in this repository is agy's
-/// structured refusal, under 300 characters (research/RESULTS_vendor_quota_gauges.md §3.1). A cap ten times past that
+/// structured refusal, under 300 characters. A cap ten times past that
 /// costs nothing for a real sentence and still stops a runaway — a stack trace or a whole JSON body printed on one line
 /// — from making every ledger line it lands on kilobytes long. It sits just under <see cref="Redaction.DetailLimit"/>,
 /// the redactor's own bound for "exception text, an HTTP body, a stack", so the two caps never disagree about a line.</para>

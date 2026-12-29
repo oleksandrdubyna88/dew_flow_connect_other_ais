@@ -8,8 +8,8 @@ namespace CoaiMcp.Core.Rounds;
 /// <para><b>The last twelve lenses were MEASURED before they were shipped, and the measurement
 /// changed what shipped.</b> Each was drafted three times, and the three drafts turned out to be
 /// three SHAPES rather than three wordings — a question list, a task to enact, a rule with
-/// exceptions — held constant across all twelve. Seventy-two runs later
-/// (<c>research/RESULTS_focused_prompts.md</c>): the shapes find the same AMOUNT (6.6–6.9 findings,
+/// exceptions — held constant across all twelve. Seventy-two runs later:
+/// the shapes find the same AMOUNT (6.6–6.9 findings,
 /// 79–82 % gating, flat) and differ in whether they find the same thing TWICE — 42 % against 32 %.
 /// So a lens is written as a task to perform wherever the subject has a sequence to enact ("run it
 /// twice, a millisecond apart, and narrate both"), and as a question list only where it does not.

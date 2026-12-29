@@ -2,7 +2,7 @@ import { EFFORT, EffortRow } from './featureAvailability.generated';
 import { Runtime } from './models';
 
 /**
- * Whether a runtime accepts an effort, judged by `shared/feature-availability.json` (PLAN_one_model_catalog.md
+ * Whether a runtime accepts an effort, judged by `shared/feature-availability.json` (the "one model catalog" plan
  * D4, E1.2) — `''` when it does, else the sentence a person can act on, naming what IS legal.
  *
  * <p>An empty effort is always legal: absent means the vendor's or module's own default (D6), and that is

@@ -4,7 +4,7 @@ using CoaiMcp.Runners.Reviewers;
 namespace CoaiMcp.Server;
 
 /// <summary>
-/// The round's cancellation, and WHICH of its sources ended it FIRST (E3.S2 of todo/PLAN_the_round_counter_tail_E3.md).
+/// The round's cancellation, and WHICH of its sources ended it FIRST.
 /// </summary>
 /// <remarks>
 /// <para>The first version read <c>IsCancellationRequested</c> of every token when the ledger line was written, which answers "which have

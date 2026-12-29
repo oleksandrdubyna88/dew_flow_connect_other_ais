@@ -10,7 +10,7 @@ import { pageTree, selectorsOf } from './pageTree';
 import { runPageHtml } from './pageScriptHarness';
 
 /**
- * The page's half of the typing hold (`typingScript.ts`, `research/PLAN_typing_keeps_the_text.md`, points 2, 3 and 6): every text control says
+ * The page's half of the typing hold (`typingScript.ts`, points 2, 3 and 6): every text control says
  * when somebody types in it, the page has the last word before a repaint, and the caret comes back into the right box — the
  * page's script RUN over the page as drawn.
  */

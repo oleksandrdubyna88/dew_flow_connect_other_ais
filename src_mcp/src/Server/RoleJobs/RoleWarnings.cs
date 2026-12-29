@@ -9,7 +9,7 @@ namespace CoaiMcp.Server.RoleJobs;
 /// <remarks>
 /// <para>A warning is added to the envelope the ROLE built — the scout's, the judge's, the BA's, the coder's — in one place, after the work ended, so no role carries its own copy. It never changes a state, a stop or a field the role wrote:
 /// the key <c>warnings</c> is absent when there is nothing to warn about, so a result without one reads as it always did.</para>
-/// <para><b>model-mismatch</b> (the port of PR #1065, research/RESULTS_haiku_alias_in_plan_mode.md): the CLI's own result named another model family than the one the route asked for. The answer was valid and was paid for, so the job
+/// <para><b>model-mismatch</b> (the port of PR #1065): the CLI's own result named another model family than the one the route asked for. The answer was valid and was paid for, so the job
 /// succeeds; the warning says which model ran, which is the one the money was spent on.</para>
 /// </remarks>
 internal static class RoleWarnings

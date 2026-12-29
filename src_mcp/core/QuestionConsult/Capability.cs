@@ -2,7 +2,7 @@ namespace CoaiMcp.Core.QuestionConsult;
 
 /// <summary>
 /// What a question-consultant prompt NEEDS of its runtime: nothing, this machine's disk, or the web
-/// (PLAN_question_consultant.md, A3). Every prompt declares exactly one.
+/// (A3). Every prompt declares exactly one.
 /// </summary>
 public enum Capability
 {

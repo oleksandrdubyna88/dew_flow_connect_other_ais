@@ -1,7 +1,7 @@
 {
   "why": [
     "What each runtime can be trusted with when it answers a QUESTION for the question consultant",
-    "(todo/PLAN_question_consultant.md, D3): one row per runtime x capability, and every row cites the",
+    "(D3): one row per runtime x capability, and every row cites the",
     "cells of the full probe run that measured it. Neither half owns this file: coai-mcp embeds it",
     "(CoaiMcp.Core, RuntimeCapabilities.Builtin) and the extension generates",
     "src/runtimeCapabilities.generated.ts from it (node src_vs_code/scripts/generate-runtime-capabilities.mjs);",
@@ -16,9 +16,9 @@
     "unmeasured refuse. A row is never softened from here: a new measurement is a new cell in the record.",
     "",
     "Every cell id of the first five runtimes is from run 01a0f8c7-18db-739b-8b83-3165e82cd42c (105 cells,",
-    "2026-10-01), recorded in research/RESULTS_question_consultant_capabilities.md; the vibe rows cite the M-V",
-    "cells of research/RESULTS_vibe_confinement.md (Windows, 3 of 3, vibe 2.26.1); the kimi rows cite the M-K cells of",
-    "research/RESULTS_kimi_confinement.md (Windows, 3 of 3, kimi 2.1.1). `cells` may be empty only",
+    "2026-10-01), recorded in the \"question consultant capabilities\" measurement; the vibe rows cite the M-V",
+    "cells of the \"vibe confinement\" measurement (Windows, 3 of 3, vibe 2.26.1); the kimi rows cite the M-K cells of",
+    "the \"kimi confinement\" measurement (Windows, 3 of 3, kimi 2.1.1). `cells` may be empty only",
     "when `note` says why (a standing that holds by construction, or a pair nobody measured)."
   ],
   "runtimes": ["claude", "codex", "antigravity", "local", "api", "vibe", "kimi"],

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // scripts/probe-kimi-tree-hold.mjs — M-K15: how long the shim's inheritable tree hold lives with the REAL Kimi 2.1.1.
-// Plan: todo/PLAN_vibe_and_kimi_runtimes_E4.md (E4.2 decision 10, E4.3 S3.17). Results: research/RESULTS_kimi_confinement.md §27.
+// Plan: the "vibe and kimi runtimes E4" plan (E4.2 decision 10, E4.3 S3.17). Results: the "kimi confinement" measurement §27.
 //
 // The product's own path and nothing else: the SHIPPED `coai-mcp --ask-acp --profile kimi` on an OWNED home (`<root>/home` holding
 // the `credentials` junction and the one coai-written config.toml, `<root>/os` empty), in the environment the runtime hands it
@@ -36,7 +36,7 @@
 //
 //   node scripts/probe-kimi-tree-hold.mjs [--shim <coai-mcp.exe>] [--scratch <dir>] [--repeats 3] [--arms normal,normal-tools,killed,killed-hard,killed-rg]
 //
-// Linux (E1 of research/PLAN_kimi_and_vibe_on_linux.md, §5; the cells it serves are E4's L-K4/L-K6): the process list is read from
+// Linux (the cells it serves are E4's L-K4/L-K6): the process list is read from
 // /proc (lib/proc.mjs — pid, parent, comm and the product's name; read-only), a lock file's state is asked of flock(1) — .NET turns FileShare.None into
 // an advisory flock there, which a plain open does not see — the shim is `coai-mcp` without `.exe`, the sign-in link is a
 // symlink (DL6), the shim's environment is MinimalUnix with HOME alone redirected (DL11), and the killed-rg arm searches /usr.

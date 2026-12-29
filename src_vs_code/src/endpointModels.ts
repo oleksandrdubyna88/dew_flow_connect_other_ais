@@ -9,7 +9,7 @@ import type { ModelChoice } from './modelChoice';
  * with a base URL is the same kind of row (the Codex CLI pointed at an OpenAI-compatible endpoint through
  * `CustomCodexRuntime`) and fell through to the cache, so an OpenRouter reviewer was offered ten OpenAI
  * slugs that endpoint refuses, captioned "the Codex CLI has cached for this machine". Reported from a
- * screenshot on 2026-10-01 (research/PLAN_custom_endpoint_model_list.md). {@link asksAnEndpoint} is now the one
+ * screenshot on 2026-10-01. {@link asksAnEndpoint} is now the one
  * predicate and this file the one place that answers for both.</p>
  *
  * <p><b>Asked on demand, never per repaint.</b> The endpoint is asked through `coai-mcp --probe-api` —

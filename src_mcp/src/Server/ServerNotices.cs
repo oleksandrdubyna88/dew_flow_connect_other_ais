@@ -39,7 +39,7 @@ public static class ServerNotices
     /// <remarks>
     /// <para>It takes the directory rather than the environment on purpose: every caller here
     /// already holds one, and a second function that resolved it would be a second resolver — which
-    /// is exactly the defect <c>PLAN_the_settings_file_ignores_the_side.md</c> was written to fix,
+    /// is exactly the defect the "settings file ignores the side" plan was written to fix,
     /// four days before this file existed.</para>
     /// <para><b>An empty directory is refused rather than combined.</b>
     /// <c>Path.Combine("", "server-notices.jsonl")</c> is the bare file name, which resolves against

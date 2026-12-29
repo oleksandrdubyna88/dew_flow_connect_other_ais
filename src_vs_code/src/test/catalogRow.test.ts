@@ -5,7 +5,7 @@ import { reviewsAnything } from '../catalogRules';
 import { DEFAULT_VENDORS, vendorsFrom } from '../vendors';
 
 /**
- * A reviewer row grows into a catalog row (PLAN_one_model_catalog.md D1, E1.1): a name, the non-review
+ * A reviewer row grows into a catalog row (the "one model catalog" plan D1, E1.1): a name, the non-review
  * features it may serve, a system prompt, its own time limit and a chat starting prompt — each only
  * when said, so every row written before the catalog stays byte-identical.
  */

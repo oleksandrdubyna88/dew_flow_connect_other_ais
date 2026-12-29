@@ -9,7 +9,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The coai-owned Kimi home (E4.2 brief sections 8 and 14, S2.15–S2.21, S2.36–S2.38, S2.40 and S2.44 of
-/// <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>): made as the junction to the person's <c>credentials</c> plus ONE coai-written
+/// the "vibe and kimi runtimes E4" plan): made as the junction to the person's <c>credentials</c> plus ONE coai-written
 /// <c>config.toml</c> beside an empty <c>os/</c>; checked as an ALLOWLIST before every launch; disposed junction-first, with the
 /// person's folder verified, and never under a live tree.
 /// </summary>

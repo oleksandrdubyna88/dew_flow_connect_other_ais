@@ -5,7 +5,7 @@ namespace CoaiMcp.Core.Feature;
 /// </summary>
 /// <remarks>
 /// <para><b>Corrected by the feature-pack trial</b> (2026-09-26, 21 real features of this repository;
-/// <c>research/RESULTS_feature_pack_trial.md</c>). The plan's first figures (§4.9) were 48 KB a turn
+/// the "feature pack trial" measurement). The plan's first figures (§4.9) were 48 KB a turn
 /// and 128 KB a reviewer; in the trial the 48 KB per-turn budget refused more requests than anything
 /// else, so a turn is <see cref="TurnBytes">64 KB</see> now, a reviewer's total stays
 /// <see cref="ReviewerBytes">128 KB</see> — two full turns — and <see cref="RequestsPerTurn">eight</see>

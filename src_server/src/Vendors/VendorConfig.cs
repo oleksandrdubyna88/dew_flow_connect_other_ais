@@ -34,7 +34,7 @@ public sealed record VendorConfig(
     /// <see cref="ReviewerRuntimeSelector.MachineOnlyRuntimes"/>. <c>local</c> points at a model
     /// endpoint on the machine that configured it, which is not a subscription and has no account to
     /// sign in; <c>api</c> reaches a hosted endpoint with a key from that person's vault, and the Team
-    /// server does not take part in v1 (PLAN_feature_review.md, D10). A Team server exists to share paid
+    /// server does not take part in v1 (D10). A Team server exists to share paid
     /// CLIs; naming either would configure something this server cannot run.</para>
     /// <para>It used to subtract the literal <c>"local"</c>. The library now names the machine-only set
     /// beside the runtimes themselves, so the next runtime added on the client side is refused here by

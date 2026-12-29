@@ -495,7 +495,7 @@ function keeperOf(context: vscode.ExtensionContext, folder: string, changed: () 
 }
 
 /**
- * What another window wrote is seen by this window as a write of its own is (F1 of `todo/PLAN_accounts_tab_follow_ups_after_r12.md`): a watch of this
+ * What another window wrote is seen by this window as a write of its own is: a watch of this
  * side's hosts folder and the focus of the window both nudge ONE look (`remoteHostsLook.ts`), and the look is `look`, the change signal the keeper gives
  * for a write of this window. The glob is under the PARENT of the folder, which may not exist until the first write (as `consultantHealthPanel.ts` does); and the
  * extension's storage folder is made by nothing at activation, so the watch starts only after `hostsFolderMade` (the one maker of `remoteRefusalsDisk.ts`) has made

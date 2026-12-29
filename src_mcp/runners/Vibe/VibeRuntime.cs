@@ -10,8 +10,8 @@ namespace CoaiMcp.Runners.Vibe;
 
 /// <summary>
 /// Mistral Vibe (<c>vibe</c>, the Python CLI, on the person's own Mistral subscription) as a reviewer — S2 of
-/// <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>. Every flag and every check below cites the cell of
-/// research/RESULTS_vibe_confinement.md it rests on; all of them are Windows, 3 of 3, Vibe 2.26.1.
+/// the "vibe and kimi runtimes" plan. Every flag and every check below cites the cell of
+/// the "vibe confinement" measurement it rests on; all of them are Windows, 3 of 3, Vibe 2.26.1.
 /// </summary>
 /// <remarks>
 /// <para><b>Read-only, twice, by Vibe's own handling</b> (D2): <c>--agent plan --enabled-tools read_file</c>, both, always —
@@ -94,7 +94,7 @@ public sealed class VibeRuntime(string id, VibeHost host, VibePathBudget? budget
     /// </summary>
     /// <remarks>
     /// <para><b>Windows:</b> <c>%USERPROFILE%\.local\bin\vibe.exe</c> when it is there, else bare <c>vibe</c>.</para>
-    /// <para><b>WSL (and a Linux host):</b> (DL5 of <c>research/PLAN_kimi_and_vibe_on_linux.md</c>) the folders <c>uv tool install</c> puts an
+    /// <para><b>WSL (and a Linux host):</b> the folders <c>uv tool install</c> puts an
     /// executable in, in UV'S OWN order — <c></c>, <c></c>, <c>/../bin</c>, <c>~/.local/bin</c>
     /// (<c>uv tool dir --bin</c>, read from uv 0.13.0's own help) — each counting only when <c>vibe</c> is THERE and executable; then
     /// bare <c>vibe</c> (the <c>PATH</c> walk); then the install cure when starting it fails. <b>The installer's folder comes before
@@ -102,7 +102,7 @@ public sealed class VibeRuntime(string id, VibeHost host, VibePathBudget? budget
     /// one the panel's install and update buttons maintain — a <c>PATH</c> hit may be an older or foreign install. A person who wants
     /// another <c>vibe</c> sets the row's CLI path, which wins.</para>
     /// <para>Paths are spelled with <c>/</c> or <c>\</c> by the host's own rule, never <c>Path.Combine</c> — a Windows path is judged the same
-    /// on a Linux test host (the Kimi profile's test went red on Linux and macOS CI for exactly that, research/module_tests.md, 2026-10-12).</para>
+    /// on a Linux test host (the Kimi profile's test went red on Linux and macOS CI for exactly that, 2026-10-12).</para>
     /// </remarks>
     public static string InstalledExecutableFor(HostKind host, string userProfile, Func<string, string?> environment, Func<string, bool> exists) => host switch
     {
@@ -166,7 +166,7 @@ public sealed class VibeRuntime(string id, VibeHost host, VibePathBudget? budget
     /// <summary>
     /// The <c>providers</c> probe's <c>--version</c>, in the launch control's BUILT environment on a coai-owned home made
     /// for it and deleted after it — never the person's own <c>~/.vibe</c>, which a bare start writes <c>vibehistory</c>
-    /// into (research/RESULTS_vibe_confinement.md §24; D17: the person's home gains nothing from coai).
+    /// into (D17: the person's home gains nothing from coai).
     /// </summary>
     public async Task<ProcessResult> ProbeVersionAsync(IProcessLauncher launcher, string executable, TimeSpan timeout, CancellationToken ct)
     {
@@ -223,7 +223,7 @@ public sealed class VibeRuntime(string id, VibeHost host, VibePathBudget? budget
         (int)Math.Max(1, Math.Floor((timeout - LimitMargin).TotalSeconds));
 
     /// <summary>
-    /// The reviewer's own home: a SHORT name (a deep home broke on a >260-character path, research/RESULTS_vibe_and_kimi_first_probe.md
+    /// The reviewer's own home: a SHORT name (a deep home broke on a >260-character path, the "vibe and kimi first probe" measurement
     /// §4), from the vendor and the role, so a repair or a retry of the same reviewer starts on the home its first launch left.
     /// </summary>
     internal static string HomeFor(string scratch, string provider, string role) =>

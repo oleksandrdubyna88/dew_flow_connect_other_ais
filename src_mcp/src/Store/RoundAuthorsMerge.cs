@@ -81,7 +81,7 @@ public static class RoundAuthorsMerge
     public static string SourceIdOf(string dataDir) => HashOf(Canonical(dataDir));
 
     /// <summary>
-    /// The id of a store named by its HOST as well as its directory (<c>todo/PLAN_the_round_counter_tail_E6.md</c> D1): the hash of
+    /// The id of a store named by its HOST as well as its directory (the "round counter tail E6" plan D1): the hash of
     /// <c>&lt;platform&gt;|&lt;wslDistro&gt;|&lt;canonical dataDir&gt;</c>. Two WSL distributions share the default <c>/home/&lt;user&gt;/.local/share/coai-mcp</c>,
     /// so the directory alone would make two stores one. Computed by the store's OWNER from its own spelling; a reader never recomputes it.
     /// </summary>

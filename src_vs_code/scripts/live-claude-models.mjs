@@ -4,7 +4,7 @@
  *
  * <p>The ordinary suite cannot ask this. Each candidate is a BILLED request against whoever's
  * subscription is signed in here, so a test that ran it would fail on an account whose allowance is
- * spent and would spend one that is not — and `research/module_tests.md` says so as a limit. The
+ * spent and would spend one that is not — and the tests module notes says so as a limit. The
  * limit is real; the gap it leaves is that a change to `--output-format json` would leave the whole
  * suite green while every candidate quietly became unverified. This script is that gap's only
  * closer, and it is run by hand.</p>
@@ -136,5 +136,5 @@ if (broken.length === 0) {
   process.exit(0);
 }
 console.log(`The contract has CHANGED: ${broken.length} assertion(s) failed.`);
-console.log('Read `research/module_extension.md` (The Claude list is ASKED, not listed) before changing the parser.');
+console.log('The Claude list is ASKED, not listed: read the parser\'s own comment before changing it.');
 process.exit(1);

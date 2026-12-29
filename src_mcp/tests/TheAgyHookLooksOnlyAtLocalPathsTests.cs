@@ -9,7 +9,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The agy hook never looks at a network or device path: not for <c>Path</c>, a root, the payload's <c>cwd</c>, the coai folder, or a link
-/// target met on the way. Looking is what offers the user's credentials to a host (research/PLAN_the_agy_hook_on_windows_folds_dot_dot_as_text_E1_S2_spec.md, W2).
+/// target met on the way. Looking is what offers the user's credentials to a host (W2).
 /// </summary>
 /// <remarks>
 /// <para>The decision is <c>deny</c> whether or not the look was made, so every row asserts BOTH the decision and what the reader was handed:

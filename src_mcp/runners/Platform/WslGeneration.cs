@@ -10,14 +10,14 @@ public enum WslGeneration
     Wsl2,
 
     /// <summary>
-    /// A Linux host whose <c>/proc/version</c> is absent, throws or is empty (DN6 of <c>todo/PLAN_kimi_and_vibe_on_native_linux.md</c>): coai cannot tell a native Linux host from WSL1. Produced ONLY by
+    /// A Linux host whose <c>/proc/version</c> is absent, throws or is empty: coai cannot tell a native Linux host from WSL1. Produced ONLY by
     /// <see cref="WslGenerations.Current"/> on Linux — <see cref="WslGenerations.Of(string)"/> never answers it, so the shared banner vectors do not move.
     /// </summary>
     Unreadable,
 }
 
 /// <summary>
-/// WSL2 is not WSL1 (DL1 of <c>research/PLAN_kimi_and_vibe_on_linux.md</c>, cadence consult a3933362): <see cref="VendorDiagnosis.NamesWsl"/>
+/// WSL2 is not WSL1 (cadence consult a3933362): <see cref="VendorDiagnosis.NamesWsl"/>
 /// answers yes for ANY banner holding <c>microsoft</c> or <c>WSL</c>, so a WSL1 kernel (<c>4.4.0-…-Microsoft</c>, no real <c>/proc</c>
 /// process tree or <c>flock</c> semantics of its own) reads as <see cref="HostKind.Wsl"/>. "Measured on WSL2" must mean WSL2, so a
 /// runtime's admission asks this second, narrower predicate. <see cref="VendorDiagnosis.NamesWsl"/> itself is NOT narrowed: its other

@@ -11,7 +11,7 @@ import { Editor, Preparation } from './callHierarchyAsk';
  * file over the limit is not a place to put anything new.</p>
  *
  * <p><b>A file the checkout does not have makes `openTextDocument` THROW</b> — measured, not assumed
- * (`research/module_tests.md`, story 3.3's gate). That throw is what separates *the file is gone*
+ * (story 3.3's gate). That throw is what separates *the file is gone*
  * from *there is no provider*, so it is caught here and turned into an absent line rather than
  * allowed to look like a provider failure.</p>
  *

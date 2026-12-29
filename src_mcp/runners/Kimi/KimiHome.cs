@@ -19,15 +19,15 @@ public abstract record Disposal
 }
 
 /// <summary>
-/// The coai-owned Kimi home (D19 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>; E4.2 brief sections 8 and 14): <c>home/</c> — the
+/// The coai-owned Kimi home (E4.2 brief sections 8 and 14): <c>home/</c> — the
 /// <c>credentials</c> junction to the person's own folder plus ONE coai-written <c>config.toml</c> — beside an empty <c>os/</c>.
 /// Made once, checked as an ALLOWLIST before EVERY launch, and disposed junction-first with the person's folder verified.
 /// </summary>
 /// <remarks>
 /// <para><b>The check is the <c>VibeHome</c> walk with one rule inverted.</b> Vibe's home is checked against what Vibe writes; Kimi's
-/// against what Kimi 2.1.1 writes into its home (research/RESULTS_kimi_confinement.md section 18): the folders <c>cache</c>,
+/// against what Kimi 2.1.1 writes into its home: the folders <c>cache</c>,
 /// <c>logs</c>, <c>sessions</c>, <c>user-history</c>, <c>file-history</c>, <c>telemetry</c>, <c>updates</c>; the files
-/// <c>session_index.jsonl</c> and <c>workspaces.json</c>, and — found by E4.3's live measurement (M-K15, research/RESULTS_kimi_confinement.md section 27) —
+/// <c>session_index.jsonl</c> and <c>workspaces.json</c>, and — found by E4.3's live measurement (M-K15) —
 /// <c>device_id</c>, which Kimi writes when a launch's token refresh rotates the sign-in; <c>workspace-trust</c> only EMPTY. Everything else is refused by name — an
 /// allowlist, so a <c>mcp.json</c>, a <c>hooks.toml</c>, <c>skills/</c>, <c>AGENTS.md</c> or a name nobody listed never reaches a
 /// launch. At <c>credentials</c> the rule inverts: it must be a link to the person's folder and is never descended. Reads only; never
@@ -320,7 +320,7 @@ public static class KimiHome
     private static string Relative(KimiPlaces places, string path) => Path.GetRelativePath(places.Home, path).Replace('\\', '/');
 
     private static string Sentence(KimiPlaces places, string problem) =>
-        $"the coai-owned Kimi home {places.OwnedRoot}: {problem} — coai refuses to start Kimi on it (D19 of todo/PLAN_vibe_and_kimi_runtimes.md); "
+        $"the coai-owned Kimi home {places.OwnedRoot}: {problem} — coai refuses to start Kimi on it (D19); "
         + $"delete {places.OwnedRoot} and the next launch makes a fresh home";
 
     // ---------- the disposal ----------

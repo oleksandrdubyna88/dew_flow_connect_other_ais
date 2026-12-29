@@ -6,7 +6,7 @@ namespace CoaiMcp.Server;
 /// <summary>
 /// What one round's roster is built from — fixed before the first reviewer is added. It was the set of locals
 /// <c>RosterBuilder.BuildWork</c>'s local functions closed over; a record of its own since the method was taken down to
-/// the doctrine's cyclomatic complexity of 4 (S2 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>, a pure refactor).
+/// the doctrine's cyclomatic complexity of 4 (a pure refactor).
 /// </summary>
 /// <param name="LaunchDir">Where a review launch starts — the worktree, or an empty folder for the <c>none</c> workspace.</param>
 /// <param name="HasCheckout">Whether a reviewer stands in a mounted checkout — not the same question as which folder it was pointed at.</param>

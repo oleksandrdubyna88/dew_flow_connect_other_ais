@@ -22,8 +22,8 @@
 //
 // WHERE IT RUNS: the `mcp-draft` job, immediately after the checkout — as early as a step can read
 // this file, and before the draft release exists. A refusal there costs nothing: no draft, no
-// uploaded asset, nothing published. **The entry goes onto the release pull request BEFORE it merges**
-// (research/PLAN_the_release_guards_contradict.md), so the tag release-please cuts is already green. If one
+// uploaded asset, nothing published. **The entry goes onto the release pull request BEFORE it merges**,
+// so the tag release-please cuts is already green. If one
 // is missed anyway, the repair is to write the entry in a commit that ALSO touches `src_mcp/` and put
 // the tag there: the tag's commit is the anchor release-please counts the next release from, and one
 // that does not touch the package makes it open an empty release (2026-09-26, three times).
@@ -31,8 +31,7 @@
 //
 // WHY NODE, when its three siblings in this folder are bash: they drive `gh`, and this one is a text
 // check over a file. A gate whose refusals cannot be exercised by a test is a gate nobody has seen
-// close — `promote-release.mjs` in the conventions repository makes the same argument for the same
-// reason, and it is why `changelogNamesTheRelease.test.ts` can spawn this and read its exit code.
+// close, and that is why `changelogNamesTheRelease.test.ts` can spawn this and read its exit code.
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -185,7 +184,7 @@ export function verdict(tag, read) {
       + `  Write a "## ${line.word} ${version} — <date>" section saying what this release does for `
       + 'a person.');
   }
-  // The release's OWN row is not demanded here (way out A, research/PLAN_the_release_guards_contradict.md).
+  // The release's OWN row is not demanded here (way out A).
   // The phantom test refuses a row whose version has no tag, so demanding it before the tag left no
   // order at all — and the recovery that deadlock forced moved the tag off the release commit, which
   // is the anchor release-please counts the next release from: it opened an empty mcp 0.39.0 three

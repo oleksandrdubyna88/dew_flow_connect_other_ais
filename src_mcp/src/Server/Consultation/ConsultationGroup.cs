@@ -2,7 +2,7 @@ using CoaiMcp.Runners.Consultation;
 
 namespace CoaiMcp.Server;
 
-/// <summary>The words of a consultant's own <c>status</c> in the reply of a call that asked several (D6 of <c>todo/PLAN_cons_asks_several_consultants.md</c>).</summary>
+/// <summary>The words of a consultant's own <c>status</c> in the reply of a call that asked several.</summary>
 public static class ConsultantStatuses
 {
     public const string Answered = "answered";
@@ -70,7 +70,7 @@ internal sealed record GroupMember(string Consultant, string Id, string Vendor, 
 }
 
 /// <summary>
-/// The pure rules of a call that asks several consultants (E1.S3 of <c>todo/PLAN_cons_asks_several_consultants.md</c>): the status, the order of the
+/// The pure rules of a call that asks several consultants: the status, the order of the
 /// fences, the cost, the give-back, and the reply — functions of how the members ended, so each is a table test and the fan-out does only the IO.
 /// </summary>
 internal static class ConsultationGroup

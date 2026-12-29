@@ -47,7 +47,7 @@ const ADAPTERS: Readonly<Partial<Record<Vendor['runtime'], { readonly adapter: C
 };
 
 /**
- * The runtimes a chat can speak to — `shared/feature-availability.json`'s `chat` list (PLAN_one_model_catalog.md
+ * The runtimes a chat can speak to — `shared/feature-availability.json`'s `chat` list (the "one model catalog" plan
  * D4, E1.2), typed as the vendor's own union.
  *
  * <p>It was `Object.keys(ADAPTERS)`, which kept the list beside the code that provides it; the shared file
@@ -324,7 +324,7 @@ function commandLineFor(argv: readonly string[], shell: boolean): { readonly arg
 
 /**
  * The launch a chat process is started with — what it resumes, its model, its access, and the row's effort where the
- * server would hand this runtime one (PLAN_one_model_catalog.md E4.6c): claude takes the level coai-mcp sends a claude
+ * server would hand this runtime one (the "one model catalog" plan E4.6c): claude takes the level coai-mcp sends a claude
  * reviewer (`RosterBuilder.EffortFor`), and only one the CLI accepts (`effortRefusal`, the TS mirror of the server's
  * check), so a refused level is never on its command line. codex and agy are handed none, as the server hands none.
  */
@@ -339,7 +339,7 @@ export function chatLaunchFor(
 }
 
 /**
- * The tier a chat forces (research/PLAN_fast_mode.md, Story C) — by the review launch's rule: the row's state where the row
+ * The tier a chat forces (Story C) — by the review launch's rule: the row's state where the row
  * has a tier, judged by the CONVERSATION's model; nothing As the CLI is set. A claude chat also gets its settings file.
  */
 function fastOf(vendor: Vendor, model: string, fastFile: (on: boolean) => string): Pick<ChatLaunch, 'fast' | 'fastSettings'> {

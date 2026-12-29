@@ -6,7 +6,7 @@
  * token as an object in the body of POST /api/session while the server authorises that route from
  * the Authorization header alone. Both suites were green — the server's posting a header and a
  * null body, the extension's asserting the token was in the body — and sign-in was impossible for
- * everybody. See research/PLAN_contract_across_the_seam.md.</p>
+ * everybody.</p>
  *
  * <p>So this file calls the REAL createSession and ask against a REAL server. It does not start
  * one: the address arrives in COAI_CONTRACT_URL, so the same test covers a dotnet process started

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { owned } from '../../scripts/owned.mjs';
 
 /**
- * A test file started DIRECTLY refuses (E5 S4, `todo/PLAN_test_leftovers_E5_S4_brief.md` § 4.3, G1-G6; plan P1): its FIRST import checks the marker the runner sets
+ * A test file started DIRECTLY refuses (E5 S4, G1-G6; plan P1): its FIRST import checks the marker the runner sets
  * (`COAI_TEST_RUN_FOLDER`, K1) and the three temp variables against it (K6), and ends the process with ONE line and exit 78 before the file's other imports
  * and its tests run. `node --test x` reports that file as failed, so no direct start passes quietly.
  *

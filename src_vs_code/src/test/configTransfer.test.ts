@@ -30,7 +30,7 @@ const declared: Declared = {
 const base = (values: Record<string, unknown>) => (key: string): unknown => values[key];
 
 test('the per-side CLI paths of a row leave with the legacy one, and an import puts both back from the entry this machine has', () => {
-  // research/PLAN_paths_per_side.md E3.1: `executablePathBySide` holds a Windows and a WSL path of the machine that wrote the
+  // the "paths per side" plan E3.1: `executablePathBySide` holds a Windows and a WSL path of the machine that wrote the
   // file — as much a path on that machine as `executablePath`, and as wrong on another.
   const bySide = { windows: 'C:/tools/codex.cmd', posix: '/opt/codex', mirrored: 'C:/tools/codex.cmd' };
   const out = exportedSettings(declared, base({ vendors: [{ id: 'codex', model: 'm', executablePath: 'C:/tools/codex.cmd', executablePathBySide: bySide }] }));

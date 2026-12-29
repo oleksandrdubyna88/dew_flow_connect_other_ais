@@ -68,7 +68,7 @@ AppDomain.CurrentDomain.UnhandledException += (_, e) =>
 //                          not read for it. Unset: the help prints nothing useful and exits 0
 //   FAKECLI_VERSION_STDOUT / FAKECLI_VERSION_EXIT / FAKECLI_VERSION_SLEEP_MS
 //                        — what a bare `--version` prints, exits with, and waits first (a codex's tier probe,
-//                          research/PLAN_codex_tier_floor.md, and the health probe). Each falls back to the bare
+//                          the "codex tier floor" plan, and the health probe). Each falls back to the bare
 //                          variable EXCEPT the wait: a launch's FAKECLI_SLEEP_MS is how a test makes the REVIEW
 //                          slow, and a probe that slept on it would spend the probe's whole timeout before every
 //                          launch of every such test. A `--version` is never recorded and never reads stdin.
@@ -76,7 +76,7 @@ AppDomain.CurrentDomain.UnhandledException += (_, e) =>
 //   FAKECLI_VERSION_PID   — a file a `--version` writes its own process id into before it waits (how "the hung
 //                           child was killed" is checked rather than assumed)
 //   FAKECLI_EXPORT_TEXT   — Vibe's `--output-dir <folder>`: this text is written there as export.json (D7 of
-//                           todo/PLAN_vibe_and_kimi_runtimes.md); {{env:NAME}} in it is the value NAME had in THIS child
+//                           the "vibe and kimi runtimes" plan); {{env:NAME}} in it is the value NAME had in THIS child
 //   FAKECLI_MODEL_MAP     — one JSON file: model name (the value after --model or -m) -> {stdout, stderr, exit, sleepMs, outfileText}; "*" is any other model
 //                           (epoch 3 E1 s3: a whole failover route scripted in one place). An entry beats the FAKECLI_* variables for that launch
 //   FAKECLI_RECORD_ENV    — a file this launch writes every environment variable NAME it was started with into, one per
@@ -104,7 +104,7 @@ AppDomain.CurrentDomain.UnhandledException += (_, e) =>
 //                          — turn n's steering, each falling back to the un-numbered variable
 //   FAKECLI_TURN<n>_REPAIR_STDOUT / _OUTFILE_TEXT / _EXIT / _STDERR / _SLEEP_MS
 //                          — the same for turn n's repair launch, falling back to turn n's, then the bare one
-// A child started with the MINIMAL environment (a question row, PLAN_question_consultant.md S1 acceptance 6)
+// A child started with the MINIMAL environment (a question row, the "question consultant" plan S1 acceptance 6)
 // sees no FAKECLI_* variable at all — TEMP is on the list and nothing of a test's is — so the vendor mode
 // can also be steered by a FILE in the temp directory, read only when the environment says nothing and the
 // argv is a vendor's shape. The same names as the variables, so one test scripts both roads alike.
@@ -751,7 +751,7 @@ static class MinimalSteering
 
     /// <summary>
     /// A vendor launch's shape — or a bare <c>--version</c>, which a codex question row's tier probe asks with the
-    /// SERVER's environment, where a test that steers by this file has set nothing (research/PLAN_codex_tier_floor.md).
+    /// SERVER's environment, where a test that steers by this file has set nothing.
     /// </summary>
     private static bool IsVendorShape(string[] args) =>
         VendorFirstArguments.Contains(args[0]) || args.Contains("--ask-api", StringComparer.Ordinal) || args is ["--version"];
@@ -806,7 +806,7 @@ static class VersionAnswer
 }
 
 /// <summary>
-/// What a Vibe-shaped launch leaves behind (D7, D17 of todo/PLAN_vibe_and_kimi_runtimes.md): its export in
+/// What a Vibe-shaped launch leaves behind (D7): its export in
 /// <c>--output-dir</c>, the environment it was started with, and a file in its home.
 /// </summary>
 static class VibeShape
@@ -932,7 +932,7 @@ static class Placeholders
             {
                 "cwd-file" => Read(Path.Combine(Environment.CurrentDirectory, match.Groups[2].Value)),
                 // A file in the folder this launch was given with --add-dir: how agy reaches a checkout it does not run
-                // from (research/PLAN_agy_cannot_write_its_roots.md — agy runs from coai's read-only folder).
+                // from (the "agy cannot write its roots" plan — agy runs from coai's read-only folder).
                 "adddir-file" => Read(AddedDir() is { Length: > 0 } added ? Path.Combine(added, match.Groups[2].Value) : string.Empty),
                 "prompt-path" => Read(NamedIn(prompt, match.Groups[2].Value)),
                 // The PATH itself, with forward slashes, so it sits in a JSON string unescaped on any platform.

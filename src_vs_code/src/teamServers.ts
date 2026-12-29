@@ -20,6 +20,16 @@ export interface TeamServer {
   readonly url: string;
 }
 
+/** Trailing slashes off, by index: a `/+$` pattern backtracks quadratically over a long run of slashes that does not end the text. */
+function withoutTrailingSlashes(text: string): string {
+  let end = text.length;
+  while (end > 0 && text[end - 1] === '/') {
+    end--;
+  }
+
+  return text.slice(0, end);
+}
+
 /**
  * One canonical spelling of a server URL.
  *
@@ -39,13 +49,13 @@ export function canonicalTeamServerUrl(url: string): string {
   try {
     parsed = new URL(text);
   } catch {
-    return text.replace(/\/+$/, '').toLowerCase();
+    return withoutTrailingSlashes(text).toLowerCase();
   }
 
   const scheme = parsed.protocol.replace(/:$/, '').toLowerCase();
   // WHATWG URL already drops a default port, which is the same rule `Uri.IsDefaultPort` applies.
   const port = parsed.port.length > 0 ? `:${parsed.port}` : '';
-  const path = parsed.pathname.replace(/\/+$/, '');
+  const path = withoutTrailingSlashes(parsed.pathname);
 
   return `${scheme}://${parsed.hostname.toLowerCase()}${port}${path}`;
 }

@@ -9,7 +9,7 @@ namespace CoaiMcp.Runners.Consultation;
 /// </summary>
 /// <remarks>
 /// <para>Built from what already reads a vendor's words, never a second copy of them
-/// (PLAN_the_consultant_works_on_every_vendor.md, E2.1): the launch's own <see cref="ReviewerOutcome"/>,
+/// (E2.1): the launch's own <see cref="ReviewerOutcome"/>,
 /// <see cref="RateLimit.Hopeless"/> for a spent allowance against a throttle, <see cref="VendorDiagnosis"/>
 /// for a sentence with a known cure, <c>ReviewerExecutor.Complaint</c> for the stderr line an empty answer
 /// left, <see cref="VendorDiagnosis.InstallCure"/> for a CLI that is not there, and the adapter's own
@@ -70,7 +70,7 @@ public static class ConsultFailures
     /// <summary>
     /// A clean exit with nothing in it, said with the CLI's own last word and NOT read for a refusal — what a launch that
     /// was never continued is, because an adapter's refusal sentence (agy's "did not answer even when told") claims a
-    /// follow-up that did not happen (research/PLAN_a_question_row_on_agy_is_continued_once.md, plan round).
+    /// follow-up that did not happen (plan round).
     /// </summary>
     public static ConsultFailure.Empty EmptyOf(ReviewerLaunch final) =>
         new(Safe(ReviewerExecutor.Complaint(EvidenceOf(final))));
@@ -83,7 +83,7 @@ public static class ConsultFailures
         ReviewerOutcome.NotStarted n => new ConsultFailure.CliNotFound(Safe(n.Reason), InstallCureFor(runtime, linux)),
         // Both are a KILLED launch, and the caller decided from the tokens what killed it (the summary above): the
         // executor's own word for the kill — the launch's budget, or the caller's token (story 3.2 of
-        // research/PLAN_every_round_is_counted.md) — is not read here either way.
+        // the "every round is counted" plan) — is not read here either way.
         ReviewerOutcome.TimedOut or ReviewerOutcome.Cancelled => killedAs,
         ReviewerOutcome.RateLimited r => RateLimit.Hopeless(r.Reason) ? new ConsultFailure.Quota(Safe(r.Reason)) : new ConsultFailure.RateLimited(Safe(r.Reason)),
         ReviewerOutcome.NonZeroExit e => Exited(e, runtime, linux),
@@ -111,7 +111,7 @@ public static class ConsultFailures
     /// <summary>
     /// What an exit with nothing recognised said, in the scheduler's precedence (`ReviewerSummaryFactory.Because`): a stderr line that
     /// ANNOUNCES a failure first — a vendor writing `error:` means it — then what the adapter recovered (Vibe's export outcome as
-    /// coai's sentence, D6 of research/PLAN_vibe_live_round_fixes.md), which beats a stderr line that announces nothing (a label such as
+    /// coai's sentence, D6 of the "vibe live round fixes" plan), which beats a stderr line that announces nothing (a label such as
     /// `Stopped: turn_limit`).
     /// </summary>
     private static string Told(ReviewerOutcome.NonZeroExit exit, string said) =>

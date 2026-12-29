@@ -63,7 +63,7 @@ const NO_PARENT: PageParent = {
 
 /**
  * Just enough of a control for the script's `dataset`, `value` and caret reads — and, since the list search box
- * (research/PLAN_model_search_and_busy_marks.md, Epic 2), for a select's options to be moved, removed and re-added.
+ * (Epic 2), for a select's options to be moved, removed and re-added.
  *
  * <p>Stricter than a DOM wherever the two can differ, never more permissive (`testing.md`): a select
  * refuses a value none of its options carries (a DOM selects nothing and answers `''`), `removeChild` of a node that is
@@ -275,7 +275,7 @@ function withChoice(control: Control, html: string, at: number): Control {
  * binds a click to. A button is not a `data-setting` control, so it is not in `controlsOf`.
  */
 function commandsOf(html: string): readonly Control[] {
-  // A button, or a box that posts a command when ticked (the Models tab's uses, PLAN_one_model_catalog.md E3.2) — the
+  // A button, or a box that posts a command when ticked (the Models tab's uses, the "one model catalog" plan E3.2) — the
   // page binds every `[data-command]`, whatever element carries it, and so does this.
   return [...html.matchAll(/<(button|input)\b([^>]*)>([^<]*)/g)]
     .filter(([, , attributes]) => attributes!.includes('data-command="'))
@@ -415,8 +415,8 @@ function regionsOf(html: string): Map<string, Region> {
 
 /**
  * The page that holds the section a fixture opens: the Settings page, opened on the place that holds that section
- * now (`OLD_TAB_PLACES`; research/PLAN_one_model_catalog.md, E5.1 step 3 — the new page, the one a person sees), when the
- * section moved there (`research/PLAN_settings_page.md`) — the sidebar otherwise. A place of the new page named as
+ * now (`OLD_TAB_PLACES`, E5.1 step 3 — the new page, the one a person sees), when the
+ * section moved there — the sidebar otherwise. A place of the new page named as
  * itself (`models`, `reviews/commands`) opens there too, as `render-page.mjs` reads it (E5.1's code round, finding 4):
  * otherwise a test of the new page would run the sidebar's markup and pass or fail about the wrong page.
  */
@@ -437,7 +437,7 @@ function placeNamed(id: string): string {
 export interface RunOptions {
   /** What a previous document of the same webview saved with `setState` — `undefined` for a first load. */
   readonly saved?: unknown;
-  /** A page to run in place of the one holding the fixture's section — the new Settings page, say (PLAN_one_model_catalog.md E3). */
+  /** A page to run in place of the one holding the fixture's section — the new Settings page, say (the "one model catalog" plan E3).*/
   readonly html?: string;
 }
 
@@ -626,7 +626,7 @@ export function click(page: Page, command: string, id: string): void {
 
 /**
  * The ONE button of a command that carries no `data-id`, clicked as a person clicks it — Add a Team server, the MCP
- * server's Install and Check again, the data folder's two moves (research/PLAN_one_model_catalog.md E5.1b). {@link click}
+ * server's Install and Check again, the data folder's two moves (the "one model catalog" plan E5.1b). {@link click}
  * matches a command AND an id, and these have no id to match. Refused when the page draws none of them or several: a
  * press of "the first of two" would pass for whichever one happened to be wired.
  */

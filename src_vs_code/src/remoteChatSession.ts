@@ -50,7 +50,7 @@ export interface RemoteVendor {
   /** The vendor id the SERVER knows — not the row's id, which is `<server>-<vendor>`. */
   readonly vendor: string;
   readonly model: string;
-  /** The row's effort, sent for the server to judge (PLAN_one_model_catalog.md E4.6c); absent sends none. */
+  /** The row's effort, sent for the server to judge (the "one model catalog" plan E4.6c); absent sends none.*/
   readonly effort?: string;
 }
 

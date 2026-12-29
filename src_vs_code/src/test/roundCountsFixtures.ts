@@ -33,7 +33,7 @@ export const ANSWER_JSON = JSON.stringify({
   modelsKnownSince: at(200),
 });
 
-/** The ids of the merged fixture's two stores and its two round keys (the 4.4 document of todo/PLAN_the_round_counter_tail_E6.md). */
+/** The ids of the merged fixture's two stores and its two round keys (the 4.4 document of the "round counter tail E6" plan).*/
 export const THIS_STORE = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
 export const WSL_STORE = '3f9c2b7e1a4d5c6f8e9a0b1c2d3e4f50';
 export const KEY_A = '9b1f6e2d4c8a7b5e3f1d0c9a8b7e6d5c';

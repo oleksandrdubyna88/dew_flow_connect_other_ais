@@ -10,7 +10,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S6 of <c>todo/PLAN_the_plan_gate_reads_the_committed_plan_E1.md</c>: every completed PLAN round records what it
+/// E1.S6 of the "plan gate reads the committed plan E1" plan: every completed PLAN round records what it
 /// reviewed — where the text came from, the commit, the blob, the bytes and the id of the text sent — in its session file,
 /// and <c>status</c> shows it. A round that reviewed no plan, or was written before the field, has none.
 /// </summary>

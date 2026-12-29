@@ -1,5 +1,5 @@
 /**
- * Phase 0 of `todo/PLAN_a_picture_in_the_question.md`: can a vendor CLI be handed a picture at all,
+ * Phase 0 of the "a picture in the question" plan: can a vendor CLI be handed a picture at all,
  * in the mode this extension runs it, and how?
  *
  * <p>`ChatSession.send` takes `text: string` and nothing else. Whether each CLI accepts an image in a

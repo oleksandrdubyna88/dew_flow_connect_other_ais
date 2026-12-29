@@ -15,11 +15,11 @@ namespace CoaiMcp.Core.Consultation;
 /// </param>
 /// <param name="RowInstruction">
 /// The consultant's catalog row's system prompt — the person's own instruction for that model
-/// (research/PLAN_one_model_catalog.md, C2). Empty for none.
+/// (C2). Empty for none.
 /// </param>
 /// <param name="Checkout">
 /// The checkout's absolute path, said in the prompt — an antigravity consultant runs from coai's read-only folder, not
-/// from the checkout (research/PLAN_agy_cannot_write_its_roots.md). Empty says "your working directory", as before.
+/// from the checkout. Empty says "your working directory", as before.
 /// </param>
 public sealed record ConsultantPromptInput(
     string Instruction,

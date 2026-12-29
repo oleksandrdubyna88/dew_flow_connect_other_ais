@@ -1,6 +1,6 @@
 {
   "why": [
-    "The three base prompts the question consultant ships with (todo/PLAN_question_consultant.md, S2):",
+    "The three base prompts the question consultant ships with (S2):",
     "one per capability, the operator's own three examples. A row pairs a model with exactly one of",
     "these, or with a prompt the operator added (COAI_QCONSULT_PROMPTS).",
     "",

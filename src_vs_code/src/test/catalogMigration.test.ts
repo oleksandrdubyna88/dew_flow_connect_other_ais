@@ -6,7 +6,7 @@ import { envBlock, settingsFrom } from '../settingsShape';
 import { DEFAULT_VENDORS, vendorsFrom } from '../vendors';
 
 /**
- * The one-time move of every model DEFINITION into the catalog (PLAN_one_model_catalog.md D3, E1.3).
+ * The one-time move of every model DEFINITION into the catalog (the "one model catalog" plan D3, E1.3).
  *
  * <p>A consultant or question-consultant entry that carries its own runtime becomes a catalog row, and the
  * entry becomes a reference to it. Judged where it matters: the env block coai-mcp reads must be the
@@ -72,7 +72,7 @@ test('the env block coai-mcp reads is byte-identical after the migration', () =>
 });
 
 test('a row\'s per-side CLI paths survive the migration, and the env block still names only this side\'s one', () => {
-  // research/PLAN_paths_per_side.md E3.1: the migration rewrites the rows it moves definitions into; every other field of
+  // the "paths per side" plan E3.1: the migration rewrites the rows it moves definitions into; every other field of
   // every row rides along, `executablePathBySide` included — and the wire carries the resolved `executablePath` alone.
   const bySide = { windows: 'C:\\tools\\codex.cmd', posix: '/opt/codex', mirrored: 'C:\\tools\\codex.cmd' };
   const layer: CatalogLayer = { ...OPERATOR, vendors: [{ ...REVIEWERS[0]!, executablePathBySide: bySide }, REVIEWERS[1]!] };
@@ -137,4 +137,4 @@ test('a layer with no rows anywhere starts from the shipped ones', () => {
   assert.deepEqual(vendorsFrom(after.vendors).slice(0, DEFAULT_VENDORS.length).map((row) => row.id), DEFAULT_VENDORS.map((row) => row.id));
 });
 
-// ---------------------------------------------------------------- the Bugz model (PLAN_one_model_catalog.md E2.1)
+// ---------------------------------------------------------------- the Bugz model (the "one model catalog" plan E2.1)

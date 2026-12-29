@@ -30,7 +30,7 @@ import { test } from 'node:test';
  * enough to survive that would be a fiction whose agreement with VS Code nobody checks. This asks
  * the one question a stub can answer honestly: does the module graph come up, and is the entry point
  * a function. The honest gap — that no behaviour is exercised — is
- * `research/module_tests.md`'s largest, and this does not close it.</p>
+ * the tests module notes's largest, and this does not close it.</p>
  */
 
 const HERE = dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/u, '$1'));

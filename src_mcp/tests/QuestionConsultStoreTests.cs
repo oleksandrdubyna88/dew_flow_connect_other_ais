@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The question record (PLAN_question_consultant.md, S2 acceptance 3 and D14 d): written whole, read back
+/// The question record (S2 acceptance 3 and D14 d): written whole, read back
 /// null-normalised, ended by the sweep only when its heartbeat is stale AND its server is dead, gone seven
 /// days after it ended, and the directory held under 500 files.
 /// </summary>

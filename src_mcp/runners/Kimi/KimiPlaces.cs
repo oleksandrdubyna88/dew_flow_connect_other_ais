@@ -6,7 +6,7 @@ namespace CoaiMcp.Runners.Kimi;
 
 /// <summary>
 /// Where everything of a Kimi launch is — the person's folders and coai's owned ones — resolved ONCE, in the unredirected
-/// parent, and carried down (D19 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>; E4.2 decision 4 and brief section 2).
+/// parent, and carried down (E4.2 decision 4 and brief section 2).
 /// </summary>
 /// <remarks>
 /// <para><b>Why once, and why in the parent.</b> The shim's own environment is the redirected one — inside it <c>USERPROFILE</c>
@@ -35,7 +35,7 @@ public sealed record KimiPlaces(string OwnedRoot, string PersonsHome, string Per
     public string Os => Path.Combine(OwnedRoot, "os");
 
     /// <summary>
-    /// The cache folder <c>XDG_CACHE_HOME</c> points at on Linux and WSL (DL11 of <c>research/PLAN_kimi_and_vibe_on_linux.md</c>): beside <c>os/</c> and NOT inside <c>home/</c> (whose shape <see cref="KimiHome"/> judges), so Kimi's
+    /// The cache folder <c>XDG_CACHE_HOME</c> points at on Linux and WSL: beside <c>os/</c> and NOT inside <c>home/</c> (whose shape <see cref="KimiHome"/> judges), so Kimi's
     /// native-file extraction (about 2 MB per launch, measured by L-K3) lands here and <c>os/</c> stays empty. Made <c>0700</c> with the home, deleted with the owned root.
     /// </summary>
     public string Cache => Path.Combine(OwnedRoot, "cache");

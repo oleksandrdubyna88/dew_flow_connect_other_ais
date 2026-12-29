@@ -17,7 +17,7 @@ namespace CoaiMcp.Tests;
 /// vocabulary both halves of the product hold.
 /// </summary>
 /// <remarks>
-/// Epic 2 of PLAN_the_consultant_works_on_every_vendor.md, E2.1 and E2.2. The scenario half — the words
+/// Epic 2 of the "consultant works on every vendor" plan, E2.1 and E2.2. The scenario half — the words
 /// reaching the caller, the record, the database and the health files through the real flow — is
 /// <see cref="ConsultFailureScenarioTests"/> and <see cref="ConsultAntigravityDenialScenarioTests"/>.
 /// </remarks>

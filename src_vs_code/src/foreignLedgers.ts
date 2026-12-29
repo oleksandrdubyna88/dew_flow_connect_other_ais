@@ -6,7 +6,7 @@ import type { OtherLedger, StoredLine } from './roundCountsCache';
 import type { UsageEntry } from './usage';
 
 /**
- * The OTHER stores' ledger tails, read beside this side's (E6.S2 of todo/PLAN_the_round_counter_tail_E6.md).
+ * The OTHER stores' ledger tails, read beside this side's.
  *
  * <p><b>What crosses the boundary is an append-only text file, read from its end</b> — never the other side's `coai.db`, which
  * is WAL and not coordinated across `\\wsl.localhost` / drvfs. A line is tagged with the STORE it came from, in memory only:

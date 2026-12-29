@@ -12,10 +12,10 @@ import type { PathFinding } from './pathFindings';
  *
  * <p>The extension writes `notifications.jsonl`; `coai-mcp` writes `server-notices.jsonl` beside it;
  * the page merges them in memory. The first draft of the plan had one file both halves append to and
- * called that "the established shape here" — it is the opposite. `research/architecture.md` records
+ * called that "the established shape here" — it is the opposite. the architecture notes record
  * that chat rows inside the server's `usage.jsonl` were REJECTED on this gate's plan round, *"its two
  * writers release on different days… a format shared by two programs that ship separately is a
- * contract nobody wrote down"*, and `research/module_extension.md` records the same refusal a second
+ * contract nobody wrote down"*, and the extension module notes records the same refusal a second
  * time for `chat-doors.jsonl` — *"the gate refused that twice, independently."* The established shape
  * is two files and one merge, and it is what lets either half move alone. On this machine the halves
  * demonstrably do.</p>
@@ -66,7 +66,7 @@ export async function recordNotification(
   record: NotificationRecord,
   onFailure?: (reason: unknown) => void,
 ): Promise<LedgerOutcome> {
-  // The storage-write policy (research/PLAN_paths_per_side.md E5.0): while this window's NAMED data root is missing, this
+  // The storage-write policy (the "paths per side" plan E5.0): while this window's NAMED data root is missing, this
   // ledger writes nothing under it — the append's own mkdir would create the folder the notice reports missing, and
   // hide the condition. The notice about a missing path is HELD in memory; anything else is a lost record, counted into
   // the gap exactly as a disk that refused would be. Decided once the data root has been asked about, never before.

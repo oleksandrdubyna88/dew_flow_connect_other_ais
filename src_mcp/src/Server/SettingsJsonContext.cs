@@ -56,14 +56,14 @@ internal sealed record VendorDto(
     /// <summary>For an `api` row: the whole-review limit a person set, in minutes. Absent is the module's default.</summary>
     int? ReviewMinutes = null,
     /// <summary>
-    /// The person's own instruction for this row (PLAN_one_model_catalog.md E2.2) — delivered inside the prompt body after
+    /// The person's own instruction for this row (the "one model catalog" plan E2.2) — delivered inside the prompt body after
     /// the product's reviewer instruction, never on a command line. Absent is none.
     /// </summary>
     string? SystemPrompt = null,
-    /// <summary>A CLI row's own reviewer timeout, in whole minutes (PLAN_one_model_catalog.md E2.2). Absent is the round's.</summary>
+    /// <summary>A CLI row's own reviewer timeout, in whole minutes (the "one model catalog" plan E2.2). Absent is the round's.</summary>
     int? TimeoutMinutes = null,
     /// <summary>
-    /// The most this row's reviewer is sent in its FIRST prompt, in whole KiB (PLAN_a_reviewer_is_not_sent_more_than_it_can_read.md
+    /// The most this row's reviewer is sent in its FIRST prompt, in whole KiB (the "a reviewer is not sent more than it can read" plan
     /// D1). Written by the operator after the row was seen to fail; the product ships none. Absent is no cap.
     /// </summary>
     /// <remarks>
@@ -72,13 +72,13 @@ internal sealed record VendorDto(
     /// a value, a cap that is not a whole number in range is no cap, and the row's neighbours survive.
     /// </remarks>
     System.Text.Json.JsonElement? MaxPromptKib = null,
-    /// <summary>For an `api` row: ask for the answer as a stream (research/PLAN_api_streaming.md). Absent or false is today's call.</summary>
+    /// <summary>For an `api` row: ask for the answer as a stream. Absent or false is today's call.</summary>
     bool? Stream = null,
-    /// <summary>The row's fast mode (research/PLAN_fast_mode.md): `off`, `on` or `cli`. Absent is Off — the owner's default.</summary>
+    /// <summary>The row's fast mode: `off`, `on` or `cli`. Absent is Off — the owner's default.</summary>
     string? Fast = null);
 
 /// <summary>
-/// One vendor row's price on the wire — dollars per million tokens (PLAN_feature_review.md S3.7).
+/// One vendor row's price on the wire — dollars per million tokens (the "feature review" plan S3.7).
 /// </summary>
 /// <remarks>
 /// Every field NULLABLE, for the doctrine's reason (<see cref="ConsultantDto"/>): an omitted field arrives
@@ -108,7 +108,7 @@ internal sealed record PriceDto(
 /// <param name="BaseUrl">For a vendor riding the codex CLI. Empty = the CLI's own endpoint.</param>
 /// <param name="ExecutablePath">Where the CLI is. Empty = look it up on PATH.</param>
 /// <remarks>
-/// <para>Three fields more since 2026-09-15 (<c>PLAN_the_consultant_has_its_own_vendors</c>, story B3),
+/// <para>Three fields more since 2026-09-15,
 /// and every one of them NULLABLE — by the family's doctrine, not by taste. A deserializer does not run
 /// initializers, so a field the client omitted arrives as null whatever the declaration says; this
 /// family paid for that twice on one day, in two repositories, each found by an <c>.http</c> suite and
@@ -124,14 +124,14 @@ internal sealed record ConsultantDto(
     string? BaseUrl = null,
     string? ExecutablePath = null,
     /// <summary>
-    /// The consultant's WHOLE catalog row, as the extension writes a reviewer's (research/PLAN_one_model_catalog.md, C2) —
+    /// The consultant's WHOLE catalog row, as the extension writes a reviewer's (C2) —
     /// written only to a binary that lists <c>consultantRow</c>. Absent is the five fields above and nothing more.
     /// </summary>
     System.Text.Json.JsonElement? Row = null,
     /// <summary>
     /// FURTHER consultants for this caller — entries of this same shape, asked after the entry itself (E1.S1 of
-    /// <c>todo/PLAN_cons_asks_several_consultants.md</c>, D1). Absent is the file of today. A reader older than this member
-    /// skips it and asks the first consultant; that is measured, and recorded in <c>research/module_server.md</c>.
+    /// the "cons asks several consultants" plan, D1). Absent is the file of today. A reader older than this member
+    /// skips it and asks the first consultant; that is measured, and recorded in the server module notes.
     /// </summary>
     System.Collections.Generic.List<ConsultantDto?>? Also = null);
 

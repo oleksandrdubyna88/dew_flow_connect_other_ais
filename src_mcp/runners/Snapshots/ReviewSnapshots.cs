@@ -7,11 +7,11 @@ namespace CoaiMcp.Runners.Snapshots;
 
 /// <summary>
 /// Makes sanitised snapshots: a fresh coai-owned copy of a tree, with every path the reviewed branch could use to
-/// configure the CLI left out (D6 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>).
+/// configure the CLI left out.
 /// </summary>
 /// <remarks>
 /// <para><b>Why a copy at all.</b> Vibe's reads are bounded to its working folder — M-V11 measured 3 of 3 <c>tool_denied</c>
-/// for a <c>read_file</c> outside it (research/RESULTS_vibe_confinement.md §1) — so an empty working folder cannot
+/// for a <c>read_file</c> outside it — so an empty working folder cannot
 /// read the checkout, and the checkout itself carries whatever <c>.vibe/</c>, skills and <c>AGENTS.md</c> the reviewed
 /// branch wrote. A copy that holds neither is the second independent block beside the CLI's own flags: M-V14 measured
 /// 3 of 3 that a copy deliberately TRUSTED still fired no hook from the source tree or the copy's parent (§2).</para>

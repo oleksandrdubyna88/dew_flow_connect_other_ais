@@ -11,7 +11,7 @@ namespace CoaiMcp.Server;
 /// </summary>
 /// <remarks>
 /// Extracted from <see cref="ConsultationService"/> when the consultant check (epic 4 of
-/// PLAN_the_consultant_works_on_every_vendor.md) came to run the SAME turn without a consultation record: a second
+/// the "consultant works on every vendor" plan) came to run the SAME turn without a consultation record: a second
 /// copy of either would be a check that tests a launch no consultation makes — the one thing a check must not be.
 /// </remarks>
 internal static class ConsultantTurnInputs
@@ -25,13 +25,13 @@ internal static class ConsultantTurnInputs
     /// <param name="panel">
     /// The panel this launch runs under — its data directory, its api overrides (an api row runs with its module's view of
     /// them, as a reviewer does), and the local engine's effort and ceiling, which a local row is told exactly as a local
-    /// reviewer is (research/PLAN_local_effort_reaches_every_local_launch.md).
+    /// reviewer is.
     /// </param>
     public static ReviewerSettings Settings(ProviderSettings row, string model, TimeSpan timeout, PanelSettings panel, VaultKeys keys) =>
         RuntimeResolution.NameOf(row.Identity()) == "api" ? WithModule(Plain(row, model, timeout, panel, keys), row, panel.ApiOverrides) : Plain(row, model, timeout, panel, keys);
 
     /// <summary>
-    /// The row's own timeout, else the caller's (research/PLAN_one_model_catalog.md, C2) — the reviewers' rule
+    /// The row's own timeout, else the caller's (C2) — the reviewers' rule
     /// (<c>RosterBuilder.TimeoutFor</c>): an api row keeps the caller's, its own limit being the whole conversation's
     /// (<c>reviewMinutes</c>). Bounds the launch AND the turn's backstop, so neither cuts the other short.
     /// </summary>
@@ -40,7 +40,7 @@ internal static class ConsultantTurnInputs
 
     /// <summary>
     /// The texts a consultation or question launch must not hand back into a record — the row's system prompt, when it has
-    /// one (research/PLAN_one_model_catalog.md, C2), as a reviewer's (<c>ReviewerInvocation.Redact</c>).
+    /// one (C2), as a reviewer's (<c>ReviewerInvocation.Redact</c>).
     /// </summary>
     /// <remarks>Trimmed as the composers trim it before sending (epic 4's code round): a CLI echoes what it was SENT, and
     /// whitespace alone is no text — redacting it would rewrite every gap in the child's output.</remarks>
@@ -76,7 +76,7 @@ internal static class ConsultantTurnInputs
         DataDir = panel.DataDir,
         // A consultant starts no MCP server either (issue #514).
         McpServersToSwitchOff = NoMcpServers.CodexConfigured(Environment.GetEnvironmentVariable),
-        // The row's fast mode, as for a reviewer (research/PLAN_fast_mode.md).
+        // The row's fast mode, as for a reviewer.
         Fast = row.Fast,
         // May a Kimi sign-in folder on network storage be used (DL6, coai.kimiAllowNetworkSignIn) — the panel's answer, as the roster
         // and the question fan-out hand it; only a Kimi launch reads it.
@@ -85,7 +85,7 @@ internal static class ConsultantTurnInputs
 
     /// <summary>
     /// A row that authenticates with a vault key when it consults: an api row, or a codex row on somebody else's endpoint
-    /// (PLAN_one_model_catalog.md E2.3). Every other runtime signs in through its own CLI.
+    /// (the "one model catalog" plan E2.3). Every other runtime signs in through its own CLI.
     /// </summary>
     public static bool TakesAKey(ProviderSettings row) => RuntimeResolution.NameOf(row.Identity()) switch
     {

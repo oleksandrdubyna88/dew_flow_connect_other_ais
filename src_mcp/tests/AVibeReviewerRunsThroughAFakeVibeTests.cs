@@ -14,7 +14,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// A Vibe reviewer end to end through a FAKE <c>vibe</c> — a real child process, started by the real launcher, so what is
-/// asserted is what crossed the process boundary (S2 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>): the built environment
+/// asserted is what crossed the process boundary: the built environment
 /// with the Python CLI pinned and no inherited <c>VIBE_*</c>, the export read and then gone, a home the run left something in
 /// refused before the next launch, and — through a real code round — a reviewer started in the round's snapshot, which is
 /// gone with the round.

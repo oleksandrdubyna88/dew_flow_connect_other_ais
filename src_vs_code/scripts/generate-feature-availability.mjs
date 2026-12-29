@@ -1,6 +1,6 @@
 // Regenerates src/featureAvailability.generated.ts and src/fastMode.generated.ts from shared/feature-availability.json.
 //
-// The file belongs to neither half (PLAN_one_model_catalog.md, D4). The panel cannot read it at run time —
+// The file belongs to neither half (D4). The panel cannot read it at run time —
 // the settings tab is drawn before any server has started — so it gets a generated copy, and
 // `featureAvailability.test.ts` reads the seed itself and asserts the copy still matches. `--check` is run
 // by `generatedFilesAreCurrent.test.ts`, which catches a file behind the GENERATOR rather than the seed.
@@ -61,10 +61,10 @@ const LEVEL = /^[a-z][a-z0-9-]{0,31}$/u;
 // Thinking (D12): whether a runtime has an on/off switch — no `list`: a switch has two positions, not levels.
 const THINKING_FIELDS = ['runtime', 'source', 'note'];
 const THINKING_SOURCES = ['probe', 'unmeasured', 'none'];
-// Fast mode (research/PLAN_fast_mode.md): a tier on every model of the runtime, on the listed models only, or none.
+// Fast mode: a tier on every model of the runtime, on the listed models only, or none.
 const FAST_FIELDS = ['runtime', 'source', 'models', 'measuredWith', 'note', 'refusesStandard'];
 const FAST_SOURCES = ['every-model', 'models', 'none'];
-// The codex releases that refuse to be told the standard tier (research/PLAN_codex_tier_floor.md): `{ from, through }`, both
+// The codex releases that refuse to be told the standard tier: `{ from, through }`, both
 // ends included, each a release as `codex --version` prints it. coai-mcp reads it (`FeatureAvailability.RangeOf`) and
 // checks it exactly as below; this half does not use it yet, and does not generate it — it only refuses a range the
 // server would refuse, so neither half can ship a file the other cannot start with.
@@ -248,7 +248,7 @@ const thinkingRow = (row) => [
 const file = `// GENERATED FILE — do not edit by hand.
 //
 // Written by \`node scripts/generate-feature-availability.mjs\` from \`shared/feature-availability.json\`
-// (PLAN_one_model_catalog.md, D4). Edit the seed and run the script; \`featureAvailability.test.ts\` fails
+//. Edit the seed and run the script; \`featureAvailability.test.ts\` fails
 // if this file and the seed disagree, and \`generatedFilesAreCurrent.test.ts\` fails if this file and the
 // generator do.
 import type { Runtime } from './models';
@@ -299,10 +299,10 @@ ${thinking.map(thinkingRow).join('\n')}
 const fastFile = `// GENERATED FILE — do not edit by hand.
 //
 // Written by \`node scripts/generate-feature-availability.mjs\` from the \`fastMode\` block of
-// \`shared/feature-availability.json\` (research/PLAN_fast_mode.md). Edit the seed and run the script;
+// \`shared/feature-availability.json\`. Edit the seed and run the script;
 // \`generatedFilesAreCurrent.test.ts\` fails if this file and the generator disagree. It imports nothing, on purpose.
 
-/** Where a runtime's fast tier is (research/PLAN_fast_mode.md): on every model, on the listed models, or none. */
+/** Where a runtime's fast tier is: on every model, on the listed models, or none. */
 export type FastSource = ${FAST_SOURCES.map(lit).join(' | ')};
 
 /** One runtime's fast tier — and, always, why. */

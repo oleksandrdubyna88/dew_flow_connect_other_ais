@@ -1,5 +1,5 @@
 /**
- * The panel's renders, numbered — so a write knows when one has carried it (research/PLAN_model_search_and_busy_marks.md
+ * The panel's renders, numbered — so a write knows when one has carried it (the "model search and busy marks" plan
  * §3.9, §3.14 as shipped).
  *
  * <p>A setting's busy mark settles once a render that STARTED after the write was queued has finished: every render

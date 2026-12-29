@@ -4,14 +4,14 @@ import * as path from 'node:path';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import * as mount from '../../../.agents/conventions/tools/lib/owned.mjs';
+import * as mount from '../../scripts/leftovers/owned.mjs';
 import * as ownedModule from '../../scripts/owned.mjs';
 import * as runner from '../../scripts/run-tests.mjs';
 
 const { startOfRunSweep } = runner;
 
 /**
- * The extension runner's start-of-run sweep (E5 S2-B, `todo/PLAN_test_leftovers_E5_S2_spec.md` B.4 N-S1..N-S9, L5): the MOUNTED reference with this
+ * The extension runner's start-of-run sweep (E5 S2-B, the "test leftovers E5 S2 spec" plan B.4 N-S1..N-S9, L5): the MOUNTED reference with this
  * repository's token bound LAST, behind the ONE switch `shared/leftovers-sweep.json`, over the REAL temp root, before the runner makes anything.
  *
  * The private roots here are owned folders of the wrap (`ownedDir`, claimed first), inside the run folder (this file is outside `src_mcp/tests/Leftovers`).

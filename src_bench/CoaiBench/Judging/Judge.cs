@@ -10,8 +10,8 @@ namespace CoaiBench.Judging;
 /// </summary>
 /// <remarks>
 /// <para><b>Separate from the run on purpose.</b> Counting findings ranks noise above insight — read
-/// one at a time against the code they name, the ranking by count inverted outright
-/// (<c>research/RESULTS_findings_that_are_worth_something.md</c>). So the bench records everything
+/// one at a time against the code they name, the ranking by count inverted outright.
+/// So the bench records everything
 /// and says nothing about worth, and this decides afterwards, over data that is already on disk. A
 /// judgement that changes can be re-run without paying for the rounds again.</para>
 /// <para>The judge is Fable through the Claude Code CLI — a model that did not write the findings and

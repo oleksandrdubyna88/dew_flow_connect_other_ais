@@ -7,8 +7,7 @@
  * because each compares its own list against itself, and that is not a hypothetical here: for the
  * whole life of the `remote` runtime the extension never wrote `remoteVendor` into `COAI_VENDORS`
  * while the server parsed it faithfully, so every Team-server reviewer was dropped from every round
- * and 1600 tests said nothing. `.agents/conventions/common/testing.md` names exactly that failure
- * and asks for exactly this: one check that exercises the two implementations against each other.</p>
+ * and 1600 tests said nothing. That failure asks for exactly this: one check that exercises the two implementations against each other.</p>
  *
  * <p>So this produces the file with the EXTENSION's own `serverSettingsJson` — no fixture, no
  * hand-written JSON, no second copy of the shape — and hands it to the REAL binary through
@@ -291,8 +290,8 @@ async function sideSeam() {
   const seen = (answer.providers ?? []).map((p) => p.provider);
   if (!seen.includes(row.id)) {
     fail(`the extension wrote ${written} and the server did not read it. It saw: ${seen.join(', ') || '(nothing)'}.
-This is the two halves disagreeing about where a side's settings live - the defect
-PLAN_the_settings_file_ignores_the_side.md exists for, caught live rather than by a fixture.`);
+This is the two halves disagreeing about where a side's settings live - the settings file
+ignoring the side, caught live rather than by a fixture.`);
   }
 
   // And the other direction, which is what makes the first half mean something: the ROOT file must
@@ -356,7 +355,7 @@ await sideSeam();
 const consultantRow = await consultantRowSeam({ binary, fail, timeoutMs: TIMEOUT_MS });
 console.log(`  ok  a consultant's catalog row (effort ${consultantRow.effort}) crosses to a server that lists consultantRow, and it keeps the consultant available`);
 
-// The ELEVENTH leg: the binary lists every capability the extension knows (PLAN_one_model_catalog.md E2) — a field
+// The ELEVENTH leg: the binary lists every capability the extension knows (the "one model catalog" plan E2) — a field
 // is sent only when `--features` lists it, so the two lists must agree on the real binary.
 const olderForFeatures = (process.env['COAI_MCP_DLL'] ?? '').length > 0 && process.env['COAI_SEAM_OLDER_SERVER'] === '1';
 const capabilities = await featuresSeam({ binary, olderExpected: olderForFeatures, fail, timeoutMs: TIMEOUT_MS });
@@ -592,7 +591,7 @@ if (!String(consulted.advice).includes('token stream')) {
 // ----------------------------------------------------------------------------------------------
 // The FOURTH leg: the DEFINITION crosses — a consultant with NO reviewer row answers.
 //
-// Story B4 of PLAN_the_consultant_has_its_own_vendors. Before it `COAI_CONSULTANTS` carried
+// Story B4 of the "consultant has its own vendors" plan. Before it `COAI_CONSULTANTS` carried
 // `{vendor, model}` and the server looked the vendor up among the REVIEWER rows, so a consultant
 // nobody had a row for was refused "not configured" — the second leg above leans on exactly that
 // refusal. A DEFINITION carries its own runtime and CLI path, and a server that reads them needs no

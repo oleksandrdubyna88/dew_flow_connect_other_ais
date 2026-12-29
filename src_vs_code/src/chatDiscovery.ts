@@ -196,7 +196,7 @@ export function catalogUsing(
     // models the panel was already refusing to show. This side cannot ask the CLI its version without
     // spawning a process per chat, so what it can honestly do is refuse an answer that is out of
     // date at all. The residual window — a CLI upgraded within the week, before the next panel
-    // render — is named in `module_extension.md`. (codex Consistency, round 2.)
+    // render — is named in the extension module notes. (codex Consistency, round 2.)
     claudeProbe: stillFresh(discovery.claude, now),
     localEngine: undefined,
     teamServers: servers.map((server): TeamServerState => ({

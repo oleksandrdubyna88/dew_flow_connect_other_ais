@@ -6,7 +6,7 @@ using CoaiMcp.Runners.Reviewers;
 namespace CoaiMcp.Runners.Consultation;
 
 /// <summary>
-/// A hosted OpenAI-compatible API as a QUESTION consultant (PLAN_question_consultant.md, S1): one
+/// A hosted OpenAI-compatible API as a QUESTION consultant (S1): one
 /// completion through <c>coai-mcp --ask-api</c>, on a <c>none</c> grant only, given the question, the
 /// checked context and the outline of what exists — and, when asked, source from the committed HEAD.
 /// </summary>
@@ -32,7 +32,7 @@ public sealed class ApiConsultant(IReviewerRuntime inner, string vendor, string 
     : IConsultantRuntime, IAnsweringFollowUps
 {
     /// <summary>
-    /// How much earlier conversation travels into each stuck-consultation turn (PLAN_one_model_catalog.md E2.3). Twice the
+    /// How much earlier conversation travels into each stuck-consultation turn (the "one model catalog" plan E2.3). Twice the
     /// local route's: a hosted model's context window is far larger than a local card's, and the prompt already carries
     /// the working-tree diff at up to 64 KB. The record freezes whatever this build declared when the consultation opened.
     /// </summary>

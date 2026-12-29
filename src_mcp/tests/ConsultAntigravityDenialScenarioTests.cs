@@ -22,13 +22,13 @@ namespace CoaiMcp.Tests;
 /// <para>The DENIED stream is real: <c>fixtures/antigravity/consult-denied.ndjson</c> (+ its stderr) is the
 /// 2026-10-02 consultation that came back empty, its paths redacted and its conversation id replaced by a
 /// synthetic one. <c>consult-advice.ndjson</c> is a real follow-up that answered, from the WSL side of the
-/// E1.1 measurement (research/RESULTS_agy_consult_follow_up.md) — a different conversation, RE-KEYED to the
+/// E1.1 measurement — a different conversation, RE-KEYED to the
 /// same synthetic id so the two read as one thread. The fake CLI tells the follow-up apart by
 /// <see cref="AntigravityFollowUps.StaysDenied"/> on its stdin — the phrase the shipped follow-up carries
 /// and the turn's own prompt must not (its own test,
 /// <c>AntigravityStreamContinueTests.TheToolbox_NamesOnlyTheObservedTool_AndNeverTheFollowUpMarker</c>).</para>
 /// <para>What these do NOT prove: the wording of a failed turn. Classifying a failure (<c>command-denied</c>
-/// and the rest) is epic 2 of PLAN_the_consultant_works_on_every_vendor.md; here a twice-denied turn still
+/// and the rest) is epic 2 of the "consultant works on every vendor" plan; here a twice-denied turn still
 /// ends in today's sentence, and only the NUMBER of launches is asserted about it.</para>
 /// </remarks>
 [Collection("fakecli-env")]

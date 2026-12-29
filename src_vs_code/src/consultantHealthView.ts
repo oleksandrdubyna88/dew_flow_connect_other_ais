@@ -2,7 +2,7 @@ import { escapeHtml } from './escapeHtml';
 import type { CheckLine, FailureLine, LimitationLine, RowHealth, SideBlock, SnippetBlock } from './consultantHealthState';
 
 /**
- * Each Consultant row's health block, as markup — E5.2 of `research/PLAN_the_consultant_works_on_every_vendor.md`.
+ * Each Consultant row's health block, as markup — E5.2 of the "consultant works on every vendor" plan.
  *
  * <p>Renders a decided value (`consultantHealthState.ts`) and decides nothing: whether a failure is shown, whether a
  * Check exists and whether it is disabled were answered before this was called, where a test could see them without a

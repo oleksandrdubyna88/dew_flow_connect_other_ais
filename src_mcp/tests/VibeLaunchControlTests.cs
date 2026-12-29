@@ -14,7 +14,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The ONE Vibe launch control, through the real executor (D8b, D10, D17, D18 of
-/// <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>): every launch — a review, its repair, a retry — is checked immediately
+/// the "vibe and kimi runtimes" plan): every launch — a review, its repair, a retry — is checked immediately
 /// before it starts, against the host, the built environment, the curated model, the owned home and the installed Vibe's
 /// version; a refusal starts nothing; a turn on a home is held until the launch has been read.
 /// </summary>

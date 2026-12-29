@@ -19,7 +19,7 @@ namespace CoaiMcp.Core.Api;
 /// review prompt first (2,448 / 12,108 / 25,917 reasoning tokens and 36 / 153 / 333 s at low / medium /
 /// high — the 948-token probe prompt does not discriminate); at <c>medium</c> the mid-size task took 9.0
 /// minutes with both planted seeds found and the largest 12.2 over four turns, at 9–19K reasoning tokens a
-/// turn. Recorded in <c>RESULTS_feature_reviewer_models.md</c>.</para>
+/// turn. Recorded in the "feature reviewer models" measurement.</para>
 /// </remarks>
 public sealed class XaiVendor : IApiVendor
 {

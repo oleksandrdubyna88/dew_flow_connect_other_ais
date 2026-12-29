@@ -228,6 +228,6 @@ test('an issuance nobody heard the answer to points at the newest row', () => {
   assert.deepEqual(page.posted.map((m) => m.type), ['ready', 'dismiss']);
 });
 
-// ---- The busy mark (research/PLAN_busy_marks_on_every_webview.md, E2) ----
+// ---- The busy mark (E2) ----
 // Every action on this tab ends in a network round trip to the bugs server. `Turns` disables the buttons at once, which
 // says "wait"; the bar says "working", once the trip outlasts half a second.

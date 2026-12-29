@@ -9,8 +9,8 @@ namespace CoaiMcp.Runners.Git;
 /// lie between the base and the head.
 /// </summary>
 /// <remarks>
-/// <para>Two facts the feature review's history needs from git and nowhere else
-/// (<c>todo/PLAN_feature_review.md</c> §4.8): <c>T0</c>, the committer time of the base, which opens
+/// <para>Two facts the feature review's history needs from git and nowhere else:
+/// <c>T0</c>, the committer time of the base, which opens
 /// the window a round must fall in; and <c>S</c>, <c>rev-list base..head</c>, which a round's
 /// <c>head_sha</c> must be in for rule (a) to tie it to the work.</para>
 /// <para><b>Absent is not empty.</b> A range git could not read and a range with no commits are

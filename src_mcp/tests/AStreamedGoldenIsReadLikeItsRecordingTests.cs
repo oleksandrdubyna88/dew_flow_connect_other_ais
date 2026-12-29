@@ -9,7 +9,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Parity (research/PLAN_api_streaming.md, S4): a streamed answer and an unstreamed one are judged by ONE reader. Every
+/// Parity (S4): a streamed answer and an unstreamed one are judged by ONE reader. Every
 /// recorded golden answer (<c>fixtures/api-goldens/*.response.json</c>) is read twice through each module that answers
 /// in its shape — once whole, as it was recorded, and once RE-TOLD AS A STREAM — and both give the same exit, the same
 /// usage line (the streamed one adding only <c>"streamed":true</c>) and the same answer file.
@@ -17,7 +17,7 @@ namespace CoaiMcp.Tests;
 /// <remarks>
 /// The streams are SYNTHETIC, built here from the recorded answer: its reasoning as one delta, its content as two, its
 /// <c>finish_reason</c> on a closing chunk, then the recorded <c>usage</c> object verbatim on a <c>choices: []</c> chunk
-/// and <c>[DONE]</c> — the order the vendors' streams use (research/RESULTS_api_streaming_vendors.md). A recorded live
+/// and <c>[DONE]</c> — the order the vendors' streams use. A recorded live
 /// stream waits for the owner's key export; this holds the reader, not the vendor.
 /// </remarks>
 public sealed class AStreamedGoldenIsReadLikeItsRecordingTests : IDisposable

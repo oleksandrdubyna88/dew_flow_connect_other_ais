@@ -6,12 +6,12 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// A streamed completion (<c>"stream": true</c>, server-sent events) assembled into the ONE answer shape the
-/// non-streaming path reads (research/PLAN_api_streaming.md, S4 and S5): <see cref="SseEvents"/> turns lines into
+/// non-streaming path reads (S4 and S5): <see cref="SseEvents"/> turns lines into
 /// payloads by the SSE rules, <see cref="StreamAssembler"/> turns payloads into a completion that
 /// <see cref="CompletionReader"/> reads unchanged — or into a failure, or a broken stream, never an answer it is not.
 /// </summary>
 /// <remarks>
-/// The chunk shapes are the vendors' documented ones (research/RESULTS_api_streaming_vendors.md): usage in a last
+/// The chunk shapes are the vendors' documented ones: usage in a last
 /// <c>choices: []</c> chunk (OpenAI, Alibaba, Ollama), in every chunk (xAI), beside the <c>finish_reason</c> (Z.ai);
 /// reasoning as <c>reasoning_content</c> (Alibaba, DeepSeek, Z.ai) or <c>reasoning</c> (OpenRouter, Ollama); keep-alive
 /// comments (DeepSeek, OpenRouter); an error inside a 200 stream (OpenRouter). Synthetic until a live stream is recorded.

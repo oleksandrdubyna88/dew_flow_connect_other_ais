@@ -145,7 +145,7 @@ internal sealed class RoundEngine(
         }
 
         // One mutating call per session, held for the whole round (S4 of
-        // research/PLAN_a_failed_round_can_be_retried.md). Taken BEFORE the session is read: two rounds
+        // the "a failed round can be retried" plan). Taken BEFORE the session is read: two rounds
         // that both read it first would both compute the next round from the same file.
         using var claim = SessionClaim.TryTake(_settings.DataDir, repoPath, branch, stage.Document, stage.Feature);
         if (claim is null)
@@ -236,7 +236,7 @@ internal sealed class RoundEngine(
             // feature-review plan). The counter keeps counting rounds for the budget; this is the
             // round's name.
             var number = RoundNumber.Next(session.Rounds, stage.Stage);
-            // And the identity it carries across the wire (story 4.1 of research/PLAN_every_round_is_counted.md): minted
+            // And the identity it carries across the wire: minted
             // here, once per round that RUNS — `again`, the ladder and a person's Continue/Fix each come through here
             // again and so get a new one — stamped on every launch of the round below, and kept on its record.
             var key = RoundKeys.Mint();
@@ -261,8 +261,8 @@ internal sealed class RoundEngine(
             var workingDir = lease?.Path ?? scratch!.Path;
             // Every launch the stage built — the round's reviewers, their repairs, the security lane — in this round.
             var roundWork = (await stage.MakeWork(session, workingDir, sha, cancellation.Token)).InRound(key);
-            // The round's own scratch — its sanitised snapshot and its Vibe homes — goes with the round, however it ends
-            // (D6 and D17 of todo/PLAN_vibe_and_kimi_runtimes.md); a crash leaves it to the six-hour scratch sweep.
+            // The round's own scratch — its sanitised snapshot and its Vibe homes — goes with the round, however it ends;
+            // a crash leaves it to the six-hour scratch sweep.
             using var scratchOfTheRound = roundWork.Scratch;
             var work = roundWork.Reviewers;
 
@@ -309,7 +309,7 @@ internal sealed class RoundEngine(
             // operator asked for a bound after one passed ten minutes.
             //
             // What a plan reviewer's answer is READ AS is settled once, where the reviewer finishes — before the ledger, the
-            // live view, the audit and the stand-down below are told (D8 of research/PLAN_a_reviewer_is_not_sent_more_than_it_can_read.md).
+            // live view, the audit and the stand-down below are told.
             var results = await _scheduler.RunAllAsync(work, _executor, cancellation.Token, progress =>
             {
                 live.Report(progress);
@@ -641,7 +641,7 @@ internal sealed class RoundEngine(
 
     /// <summary>
     /// WHY a cancelled reviewer's turn was cancelled — the FIRST of the round's three cancellation sources to fire, if it fired by the
-    /// moment the outcome landed, else <c>unknown</c> — or empty for any other ending (E3.S2 of todo/PLAN_the_round_counter_tail_E3.md,
+    /// moment the outcome landed, else <c>unknown</c> — or empty for any other ending (E3.S2 of the "round counter tail E3" plan,
     /// <see cref="RoundCancellation"/>).
     /// </summary>
     private static string EndCauseOf(ReviewerOutcome finished, RoundCancellation cancellation, long landedAt) =>

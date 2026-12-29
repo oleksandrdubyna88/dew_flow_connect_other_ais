@@ -113,10 +113,10 @@ export const CURATED_CLAUDE_MODELS: readonly ModelChoice[] = [
 
 /**
  * Mistral Vibe's aliases — curated, because Vibe lists none without spending a model turn
- * (todo/PLAN_vibe_and_kimi_runtimes.md D10).
+ * (the "vibe and kimi runtimes" plan D10).
  *
  * <p><b>The list coai-mcp checks a launch against, not a suggestion.</b> Vibe does not refuse an alias
- * it does not know: it exits 0 and answers on its routed default (research/RESULTS_vibe_confinement.md
+ * it does not know: it exits 0 and answers on its routed default (the "vibe confinement" measurement
  * §11), so coai-mcp refuses any alias outside its own list (`VibeModels.Curated`) before the launch.
  * The panel offers exactly those; a typed one stays in its dropdown, and the caption says the server
  * will refuse it. Seen accepted on Vibe {@link VIBE_MODELS_SEEN_ON}.</p>
@@ -131,7 +131,7 @@ export const VIBE_MODELS_SEEN_ON = '2.26.1';
 
 /**
  * Kimi Code's model ids — curated, because Kimi's ACP session lists the plan's models only after a session is open
- * (todo/PLAN_vibe_and_kimi_runtimes.md D10; RESULTS_kimi_confinement.md §22).
+ * (the "vibe and kimi runtimes" plan D10).
  *
  * <p><b>The list coai-mcp checks a launch against, not a suggestion.</b> It EQUALS `KimiModels.Curated` on the server —
  * the ids of `shared/kimi-model-blocks.json`, in that order, the first being what a row that names none runs on — and a
@@ -195,7 +195,7 @@ export function modelsFor(
   // A hosted endpoint's list is neither discovered on every repaint nor curated: the panel does not
   // spend a call per repaint, and a list shipped with this extension would be wrong for every vendor a
   // person can point the row at. What the endpoint listed when the person pressed ≡, else the one they
-  // typed — never the Codex cache (PLAN_feature_review.md, S1.2). This arm used to ask `runtime ===
+  // typed — never the Codex cache (S1.2). This arm used to ask `runtime ===
   // 'api'` alone, so a `codex` row on OpenRouter fell through to that cache (2026-10-01).
   if (asksAnEndpoint(runtime, endpoint.baseUrl)) {
     return endpointModels(current, endpoint);

@@ -2,7 +2,7 @@ import { canonicalTeamServerUrl } from './teamServers';
 
 /**
  * What the Bugz key flows say and offer — decided here, as values, so every branch is a unit test; `bugzKeyFlows.ts`
- * only shows them (research/PLAN_bugz_keys_per_server.md, its code round, coai session d5cdb1b2).
+ * only shows them (its code round, coai session d5cdb1b2).
  */
 
 /** The command that settles keys saved before they were filed per server — the way back to them, not only a toast. */

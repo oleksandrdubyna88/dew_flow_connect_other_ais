@@ -72,7 +72,7 @@ public sealed class FilesystemInvariant(IProcessLauncher launcher)
     /// cancelled token — it kills the tree and reports <c>TimedOut: true, Cancelled: true</c> — so a
     /// <c>git status</c> killed by the consultation turn's deadline used to surface as a
     /// <see cref="ContextException"/>, and the turn told its caller "the answer could not be recorded: git
-    /// status:" about a turn that had simply run out of time (PLAN_the_consultant_works_on_every_vendor.md,
+    /// status:" about a turn that had simply run out of time (the "consultant works on every vendor" plan,
     /// E2.3). And a token cancelled before the call still started a process and returned a full snapshot,
     /// a wait nobody asked for. Both now throw <see cref="OperationCanceledException"/>, so the caller's
     /// own arms decide — by the token's STATE — whether it was the caller or the deadline.

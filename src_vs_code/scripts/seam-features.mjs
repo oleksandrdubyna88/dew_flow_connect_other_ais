@@ -1,5 +1,5 @@
 /**
- * The capability leg of the settings seam (PLAN_one_model_catalog.md, epic 2: "capability, not version numbers").
+ * The capability leg of the settings seam (epic 2: "capability, not version numbers").
  *
  * <p>The extension sends a catalog field, or passes a flag, only when the installed coai-mcp lists it in `--features`.
  * That rule is only as good as the two lists agreeing: a capability the extension knows (`FEATURES` in

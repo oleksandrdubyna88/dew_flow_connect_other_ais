@@ -4,7 +4,7 @@ namespace CoaiMcp.Runners.Consultation;
 
 /// <summary>
 /// A vendor that can ANSWER a prompt in one shot: the base of <see cref="IConsultantRuntime"/>, and
-/// what a question row is launched through (PLAN_question_consultant.md, §4).
+/// what a question row is launched through.
 /// </summary>
 /// <remarks>
 /// <para>Extracted from the consultant seam rather than widened out of it: a question row is one

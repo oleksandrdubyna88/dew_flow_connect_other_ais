@@ -9,7 +9,7 @@ namespace CoaiMcp;
 /// <c>consult</c> is a hidden alias (<see cref="RenamedTools"/>) that hands out the same message.
 /// </summary>
 /// <remarks>
-/// <para>Four of the five triggers in <c>PLAN_consultant.md</c> are the assistant's own to notice —
+/// <para>Four of the five triggers in the "consultant" plan are the assistant's own to notice —
 /// the same test red after two fix attempts, two sources contradicting, an unmeasured design fork,
 /// the person saying "not fixed" twice. The fifth is the person simply SAYING so, and a sentence in
 /// a chat is a weak carrier for it: it competes with everything else in the conversation, and it

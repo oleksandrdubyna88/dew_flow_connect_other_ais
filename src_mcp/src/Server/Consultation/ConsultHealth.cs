@@ -62,7 +62,7 @@ public sealed record ConsultHealthFailure
 /// <remarks>
 /// The shape <see cref="CheckOnDisk"/> has for the check, for the same reason (doctrine 4: absent is not unreadable): a
 /// torn or locked file read as null was indistinguishable from a consultant that never failed, and the tab showed it as
-/// healthy (the whole-branch review of PLAN_the_consultant_works_on_every_vendor.md, 2026-10-03, A4).
+/// healthy (the whole-branch review of the "consultant works on every vendor" plan, 2026-10-03, A4).
 /// </remarks>
 public abstract record HealthOnDisk<T>
     where T : class
@@ -96,7 +96,7 @@ public sealed record ConsultantIdentity(string Vendor, string Model)
 /// Nothing is deleted when a consultant recovers: the failure stays on disk beside the newer answer, and the reader
 /// decides. Every server reader goes through this — the survey and every refresh of <c>consultants.json</c>
 /// (<see cref="ConsultantsFile"/>) — and the panel shows the server's verdict rather than deciding it a second time
-/// (PLAN_the_consultant_works_on_every_vendor.md, E2.5; the whole-branch review, A3).
+/// (E2.5; the whole-branch review, A3).
 /// </remarks>
 public static class ConsultHealth
 {

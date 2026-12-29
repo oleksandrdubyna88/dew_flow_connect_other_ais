@@ -46,7 +46,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
  * </ol>
  *
  * <p>Both follow from reconstructing an identity instead of recording one, so the fix is server-side
- * and is planned as `todo/PLAN_a_session_records_which_project_it_was.md`: a `project_id` on
+ * and is planned as the "a session records which project it was" plan: a `project_id` on
  * `sessions`, written where git already runs. This rule then stays as the fallback for legacy rows,
  * which is 100 % of the 106 sessions that exist today.</p>
  *

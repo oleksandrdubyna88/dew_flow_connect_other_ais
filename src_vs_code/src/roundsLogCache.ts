@@ -18,7 +18,7 @@ import { DEFAULT_PERIOD, LogPeriod, sinceOf } from './logPeriod';
  * What the rounds log page reads, and the few seconds it is allowed to remember.
  *
  * <p><b>The second extraction from `panelProvider.ts`</b>, per
- * `research/PLAN_the_panel_provider_is_too_big.md`. Two fields and four methods, and the seam is one
+ * the "panel provider is too big" plan. Two fields and four methods, and the seam is one
  * thing: `context.globalStorageUri`, which every one of them turns into a server path. Nothing else
  * in the class touches `roundsLogCache` or `roundsLogAt`.</p>
  *

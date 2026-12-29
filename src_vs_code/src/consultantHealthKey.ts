@@ -1,5 +1,5 @@
 /**
- * The key a consultant's health files are filed under (D13 of todo/PLAN_cons_asks_several_consultants.md): the caller kind for a caller's
+ * The key a consultant's health files are filed under: the caller kind for a caller's
  * FIRST consultant — today's files, unchanged — and `also-<kind>-<name>` for each further one, beside the `model-<row id>` of a catalog row's
  * own check.
  *

@@ -6,7 +6,7 @@ namespace CoaiMcp.Server;
 /// <remarks>
 /// <para><b>Why a union and not an empty dictionary.</b> <see cref="SettingsFile.Read(string)"/> answers EMPTY for every
 /// failure, so a file its writer still held open read as "no settings" and the host published the defaults under
-/// the new stamp (C14 of <c>todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp.md</c>). A reload has to tell
+/// the new stamp. A reload has to tell
 /// "nothing is written there" from "somebody is writing it right now".</para>
 /// <para><see cref="Busy"/> is ONLY a sharing or lock violation. A permission denial, a malformed file and an empty file
 /// are <see cref="Unusable"/> (they give the defaults, and a note): the person who locked a file down by mistake, or

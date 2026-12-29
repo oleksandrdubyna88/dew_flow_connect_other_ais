@@ -17,7 +17,7 @@ namespace CoaiMcp.Tests;
 /// repeat count when consecutive identical skips coalesced into one row.</para>
 /// <para><b>The reader asks the schema, never the version.</b> <c>--log</c> opens the file read-only,
 /// so the step never runs for it; selecting the column unconditionally is exactly how a new column
-/// once emptied the whole rounds list (<c>PLAN_consultant.md</c>). Absent means <c>''</c> — the one
+/// once emptied the whole rounds list. Absent means <c>''</c> — the one
 /// spelling of no data.</para>
 /// </remarks>
 public sealed class ASkippedRoundIsWrittenDownTests : IDisposable

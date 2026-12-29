@@ -5,8 +5,8 @@
 > accounting, and the build. If you arrived looking for what this is and how to run it, that is
 > [README.md](README.md) — this is the deep dive it links to.
 >
-> The measurement write-ups themselves live in [research/](research/): every `RESULTS_*.md` is one
-> campaign with its data beside it under `research/data/`.
+> The measurement write-ups this document names were plan and result files in the repository until
+> 2026-12-29; they are in its git history.
 
 A multi-model review gate. Your main AI writes the plan and the code; **other vendors' models** —
 Codex, Antigravity (Gemini/Claude/GPT-OSS), a second Claude, DeepSeek — review both in rounds,
@@ -67,8 +67,8 @@ chat. `ask_consultants` is unchanged — it asks other vendors' models, never a 
 A data folder written by an older build can hold sessions that were held, cards that were open and
 settings keys the v2 server no longer reads. The server converts them itself — the first start of a v2
 build runs the migration, a load of a session that is still held converts it, and `coai-mcp
---migrate-v2` shows or runs the same work by hand. See `research/module_server.md`, *The v2 data
-migration*.
+--migrate-v2` shows or runs the same work by hand. The full contract is
+`v2/epoch-1/e1-gate-simplify/stories/s4-migrate-v2/SPEC.md`.
 
 An answer a person had already given to a held gate, and v1 never applied, is overridden by the
 conversion (the gate becomes `good_enough`); the person is told once, by a server notice, before the
@@ -248,7 +248,7 @@ There is no `start_coder` tool: the coder is one role case of `start_role`, with
 - *What the unit of agy and of codex can read of the person's home.* The program of the vendor, and coai's own program as agy's hook handler, are bound read-only by their WHOLE folder. Where that folder is wide (`~/bin`, `~/.local/bin`), everything in it is shown to the unit — and for codex its shell can read it. A program that lies directly in the home is refused; keep the program in a narrow folder of its own (the measured codex install is `~/.codex/packages/standalone/releases/<release>/bin`).
 - *The check boundary* (`CheckBoundary`): every build and test step runs in its own unit with the same properties, plus `Nice=10`, the job's own `HOME`, `TMPDIR`, NuGet and npm folders under the job folder, and a clean environment (`env -i` with an allow-list). The test step has `PrivateNetwork=yes`; the build step has the host network, because this repository's build restores and audits NuGet online and failed in 8 s with only a loopback device. Both choices and their reasons are in every step's record. A preflight (a probe of each property: a write to the worktree works; a write to the main checkout, to `.git` and to the real home is refused; no user manager and no sockets inside; a Windows `.exe` does not run) must pass before a step starts, else the job ends `coder-boundary`.
 
-**Submodules.** git leaves an empty folder where a submodule is, so a repository whose rules or tests live in one (this one: `.agents/conventions`) could not be green in a coder worktree. coai provides each submodule's content AT THE BASE COMMIT, offline: it reads `.gitmodules` and the gitlinks of the base, finds the submodule's own git folder in the main checkout (`.git/modules`, never its working copy), writes the pinned tree into a folder of its own beside the job folder (`<job folder>.mounts/m<n>`; no fetch, no URL read, global and system git config off), and binds it READ-ONLY onto the worktree's empty folder in every check unit and in the coder's unit, one more `BindReadOnlyPaths=<source>:<target>` and nothing else. The worktree itself is never written, a submodule that cannot be provided (never initialised in the main checkout, an unsafe path, a link in its tree) is named in the job's log and record and the job goes on without it, the preflight has a `submodules-readonly` row only for a job with a mount, and a coder's diff that touches `.gitmodules` or a submodule's path is refused (`coder-commit`, nothing committed). The properties of every coder launch's unit are kept in `attempts/<n>/unit-<part>.json` (names and non-secret values; an environment or credential property by name only).
+**Submodules.** git leaves an empty folder where a submodule is, so a repository whose rules or tests live in one could not be green in a coder worktree. coai provides each submodule's content AT THE BASE COMMIT, offline: it reads `.gitmodules` and the gitlinks of the base, finds the submodule's own git folder in the main checkout (`.git/modules`, never its working copy), writes the pinned tree into a folder of its own beside the job folder (`<job folder>.mounts/m<n>`; no fetch, no URL read, global and system git config off), and binds it READ-ONLY onto the worktree's empty folder in every check unit and in the coder's unit, one more `BindReadOnlyPaths=<source>:<target>` and nothing else. The worktree itself is never written, a submodule that cannot be provided (never initialised in the main checkout, an unsafe path, a link in its tree) is named in the job's log and record and the job goes on without it, the preflight has a `submodules-readonly` row only for a job with a mount, and a coder's diff that touches `.gitmodules` or a submodule's path is refused (`coder-commit`, nothing committed). The properties of every coder launch's unit are kept in `attempts/<n>/unit-<part>.json` (names and non-secret values; an environment or credential property by name only).
 
 **Platforms.** The boundary exists on Linux and WSL only (it needs a systemd user manager and `systemd-run --user`). Native Windows and macOS have no OS write boundary and no write probe: a coder job is refused there before any process starts, with a sentence that says to run it in WSL (Windows) or on Linux with a systemd user manager (macOS). Not measured: a Linux host that is not WSL, a cold NuGet cache, what the CLI does when the sign-in token expires inside the unit, and the peak memory of a check step.
 
@@ -283,7 +283,7 @@ flowchart LR
 
 ## The claude key pool (v2, epoch 3)
 
-Role jobs do not run claude on the person’s own sign-in. They run it on a **pool of `claude setup-token` tokens** kept per device in `<data>/keys/claude/` (the coder first, then the BA and every role after them). The consultants, the gate reviewers and the Team server slots are unchanged. Spec: `v2/epoch-3/e2-coder-one-task/KEY_POOL_SPEC.md`; code notes: `research/module_server.md`.
+Role jobs do not run claude on the person’s own sign-in. They run it on a **pool of `claude setup-token` tokens** kept per device in `<data>/keys/claude/` (the coder first, then the BA and every role after them). The consultants, the gate reviewers and the Team server slots are unchanged. Spec: `v2/epoch-3/e2-coder-one-task/KEY_POOL_SPEC.md`.
 
 - **Entry.** `coai-mcp --keys list|add|import|relabel|disable|enable|remove|scan|sync`. A token is ONE line on stdin, never an argument. Keys also come from `COAI_CLAUDE_KEY_<label>` variables and a keys file (`COAI_CLAUDE_KEYS_FILE`). The store is write-only: no verb gives a token back.
 - **Round robin.** A fresh session takes the next usable key after a cursor kept in `pool.json`; a resumed turn keeps the key of its session. A limit puts the key in cooldown (the stated reset, else 30 minutes doubled, 5 hours at most) and the SAME model runs again on the next key, at most 3 switches per job. A refused key is `dead`. A key whose text appears in a model’s output or in the worktree is `dead (exposed)`, for good, and the job ends `key-in-output`; the mark waits up to a minute for the pool’s lock, and when it still cannot be written one `claude-key-exposed` notice says the key is still enabled and how to disable it. With no usable key nothing waits: the next vendor of the route runs, or the job fails `limit`; `start_role` refuses a claude-only route at once. `role_status` names the key of each attempt (`keyId`).
@@ -409,7 +409,7 @@ away made every hosted model find MORE useful defects — Gemini 3.7 Flash 4→8
 finding from any of the three. Three real defects surfaced that no run WITH a checkout had reached.
 A reviewer given a repository spends its attention deciding where to look; a reviewer given a diff
 reads the diff. The evidence is in
-[RESULTS_findings_that_are_worth_something.md](research/RESULTS_findings_that_are_worth_something.md).
+the "findings that are worth something" measurement.
 
 The prompt is told which of the two it got, and this is not decoration. Eighteen of the twenty-five
 prompt files used to open by claiming a read-only checkout was present — in Fast, the default, it was
@@ -434,20 +434,19 @@ an orphan from a killed session is pruned by the next `open`.
 ## Build and test
 
 ```bash
-node .agents/conventions/tools/low-priority.mjs dotnet build dew_flow_connect_other_ais.slnx -c Debug -m:4
-node .agents/conventions/tools/low-priority.mjs ./src_mcp/tests/bin/Debug/net10.0/CoaiMcp.Tests.exe     # never `dotnet test` — MTP, no VSTest host
+node scripts/low-priority.mjs dotnet build dew_flow_connect_other_ais.slnx -c Debug -m:4
+node scripts/low-priority.mjs ./src_mcp/tests/bin/Debug/net10.0/CoaiMcp.Tests.exe     # never `dotnet test` — MTP, no VSTest host
 (cd src_vs_code && npm ci && npm test)   # subshell: the next line runs from the repo root
-node .agents/conventions/tools/plan-lifecycle.mjs
 ```
 
-Local runs are capped and lowered (the family rule `common.local-cpu-budget`):
+Local runs are capped and lowered:
 
 - `npm test` and `test:contract` give `node --test` at most 8 workers (`min(8, CPUs - 1)`, so a small machine keeps
   node's own default) and lower themselves through
-  `scripts/lower-priority.mjs`, a copy of the mount's template;
+  `scripts/lower-priority.mjs`;
 - each xUnit project reads `maxParallelThreads: 8` from its copied `xunit.runner.json`. The copy is skipped when
   `CI=true`, because an exact 8 would RAISE a 4-vCPU runner;
-- the executables run through the mount's `low-priority.mjs`.
+- the executables run through `scripts/low-priority.mjs`.
 
 CI is exempt and unchanged. `localCpuBudget.test.mjs` pins all of it.
 
@@ -457,9 +456,8 @@ against the **published** one.
 
 ## Documentation
 
-`research/architecture.md` is the entry point; `module_core`, `module_runners`, `module_server` and
-`module_extension` deep-dive each half. Plans live in `todo/` while open and move to `research/`
-with an `IMPLEMENTED` status when they ship — a rule this repository's CI enforces.
+This file is the deep dive; [README.md](README.md) says what the product is and how to run it. Work that is planned
+is tracked as GitHub issues of this repository.
 
 ## Prompts: a universal question, and twenty narrow lenses
 
@@ -488,7 +486,7 @@ gone. It is a real trade and the default is the conservative half of it.
 **The last twelve were measured before they shipped**, and the measurement found something better
 than a winning sentence. Each was drafted three times, and the three drafts turned out to be three
 SHAPES held constant across all twelve — a question list, a task to enact, a rule with exceptions.
-Seventy-two runs later ([RESULTS_focused_prompts.md](research/RESULTS_focused_prompts.md)): the
+Seventy-two runs later (the "focused prompts" measurement): the
 shapes find the same AMOUNT (6.6–6.9 findings, 79–82 % gating, flat) and differ in whether they find
 the same thing TWICE — **42 % against 32 %**. So a lens here is written as a task to perform wherever
 its subject has a sequence to enact, and as a question list only where it does not. Five of the

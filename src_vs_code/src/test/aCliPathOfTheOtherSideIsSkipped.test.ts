@@ -13,7 +13,7 @@ useFileProbe(fileAt(statSyncForProbe));
 
 /**
  * A CLI path spelled for the OTHER operating system is skipped — the runtime's CLI is looked up on PATH — never launched
- * and never sent to the server (research/PLAN_paths_per_side.md E1.2). VS Code's settings are shared by a WSL window and a
+ * and never sent to the server (the "paths per side" plan E1.2). VS Code's settings are shared by a WSL window and a
  * Windows window, so a reviewer row's `C:\…\codex.cmd` reaches the WSL side, whose server probed it as a file, found
  * nothing, and the card said "cannot review" for a row that is right on the side that wrote it.
  */

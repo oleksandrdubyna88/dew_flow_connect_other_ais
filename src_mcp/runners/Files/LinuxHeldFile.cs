@@ -6,7 +6,7 @@ namespace CoaiMcp.Runners.Files;
 
 /// <summary>
 /// The INHERITABLE take of a lock file on Linux, native: <c>open</c> with <c>O_CLOEXEC</c>, <c>flock(LOCK_EX | LOCK_NB)</c>, and the flag cleared once the take has succeeded — behind the unchanged <see cref="Hold"/> union (DL8 of
-/// <c>research/PLAN_kimi_and_vibe_on_linux.md</c>, A2 §3.4).
+/// the "kimi and vibe on linux" plan, A2 §3.4).
 /// </summary>
 /// <remarks>
 /// <para><b>Why not .NET's.</b> On Unix .NET turns a share mode into an advisory <c>flock</c> and chooses <c>LOCK_EX</c> only when the share mode is exactly <see cref="FileShare.None"/>;

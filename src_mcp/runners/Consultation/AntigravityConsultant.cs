@@ -25,7 +25,7 @@ namespace CoaiMcp.Runners.Consultation;
 /// <param name="lookup">
 /// coai's own read-only list and search over the row's granted roots — attached by the question fan-out to a
 /// <c>disk</c> row (<see cref="With"/>), as an api row is handed its source resolver; null everywhere else, and then a
-/// turn's answer is the advice as it was (research/PLAN_agy_searches_through_coai.md, S2).
+/// turn's answer is the advice as it was (S2).
 /// </param>
 /// <param name="prepare">
 /// What prepares the read-only folder every launch runs from (<see cref="AntigravityReadOnly"/>) — the real one unless a
@@ -44,7 +44,7 @@ public sealed class AntigravityConsultant(
     public AntigravityConsultant With(IWorkspaceLookup withLookup) => new(inner, vendor, withLookup, prepare);
 
     /// <summary>
-    /// The read-only folder first (research/PLAN_agy_cannot_write_its_roots.md): a consultation whose folder cannot be
+    /// The read-only folder first: a consultation whose folder cannot be
     /// prepared is REFUSED here, with the reason, before anything is launched — never launched without its block.
     /// </summary>
     public Task<ConsultantPreparation> PrepareAsync(ConsultantLaunch launch, IProcessLauncher launcher, CancellationToken ct) =>
@@ -163,7 +163,7 @@ public sealed class AntigravityConsultant(
 
     /// <summary>
     /// The one read tool observed working headless in <c>--mode plan</c>, the shell's standing — and, when coai may look for
-    /// this consultant (<see cref="With"/>), the <c>coai-lookup</c> block (research/PLAN_agy_searches_through_coai.md, S3).
+    /// this consultant (<see cref="With"/>), the <c>coai-lookup</c> block (S3).
     /// </summary>
     public string Toolbox => lookup is null ? AntigravityFollowUps.Toolbox : AntigravityFollowUps.Toolbox + "\n\n" + LookupToolbox;
 
@@ -254,7 +254,7 @@ public sealed class AntigravityConsultant(
                 "--add-dir", launch.RepoPath,
             ],
             // Never the checkout: agy runs from the folder holding its reader agent and hook, and reads the checkout
-            // through --add-dir (research/RESULTS_agy_write_block.md).
+            // through --add-dir.
             AntigravityReadOnly.Home());
 
         return new ReviewerInvocation(vendor, ConsultantRoles.Consult, request, string.Empty, inner, Model: launch.Settings.Model);

@@ -53,12 +53,12 @@ delete may touch — go through `src_mcp/runners/Files/RealPath.cs`. A few other
 - **`WorktreePaths.Real` and `Same`** (git's `realpath` against a spelled path): `Real` throws `IOException` for a path
   that cannot be resolved; `Same`, a predicate, answers `false`. Neither falls back to the spelling.
 - **The agy hook's path check** (`AntigravityReadOnly.Decide`, answered by `coai-mcp --agy-hook` and `coai-server --agy-hook`; measured in
-  `research/RESULTS_agy_read_file.md` §6 and §7): a `read_file` or `view_file` call is allowed only when its `Path` is fully qualified
+  the "agy read file" measurement §6 and §7): a `read_file` or `view_file` call is allowed only when its `Path` is fully qualified
   and its real path (`RealPath.Resolve`, links and `..` followed) is inside the real path of a granted root from the payload's
   `workspacePaths`, and not inside the real path of the coai folder. A relative path, a missing or
   malformed field, a second spelling of `Path`, a duplicate JSON property and any resolution failure deny. It fails closed and never
   falls back to the spelling. The reason does not echo the path. On the Team server this keeps one job's reviewer out of another
-  job's folder under `/tmp`, which agy's own boundary allows. Since 2026-11-18 (the plan `research/PLAN_the_agy_hook_on_windows_folds_dot_dot_as_text.md`):
+  job's folder under `/tmp`, which agy's own boundary allows. Since 2026-11-18 (the "agy hook on windows folds dot dot as text" plan):
   - **The hook knows its own folder.** The coai folder is the parent of the hook process's own working folder, which agy sets to the
     `.agents` folder that holds the hook script. The payload's `cwd` names nothing: agy sorts `workspacePaths` and sends its first entry as
     `cwd`, so `cwd` can be a granted root. A hook that does not run from a folder named `.agents`, or whose folder does not resolve,
@@ -97,7 +97,7 @@ delete may touch — go through `src_mcp/runners/Files/RealPath.cs`. A few other
     NT applies them to the text `b\..\..` and lands above `R`. Preconditions: symbolic links (not junctions: a junction cannot hold a
     relative or dotted text) inside the root, which need Developer Mode or administrator rights, or a git checkout with
     `core.symlinks=true` that holds such a link. The follow-up plan is
-    `todo/PLAN_the_agy_hook_on_windows_judges_a_links_dot_text.md`. History, kept: until 2026-11-18 this limit read "A dot segment in a
+    the "agy hook on windows judges a links dot text" plan. History, kept: until 2026-11-18 this limit read "A dot segment in a
     link's own text is not judged. What NT does with an absolute link target that holds `..` is not measured." The absolute-target case is
     still not measured.
   - **Another spelling of one entry** (an 8.3 short name, a trailing dot or space, an NTFS stream name) is a different string, and it
@@ -109,8 +109,8 @@ delete may touch — go through `src_mcp/runners/Files/RealPath.cs`. A few other
   - Windows measured 2026-11-18 on one build (10.0.26300) with agy 1.5.11: the payload has the same fields as on Linux, agy denies a read
     in the user profile by itself and allows a read under the temp folder, and the model sent no `.` or `..` in 11 ordinary runs. Whether
     agy cleans a path before it opens it is not measured. That Windows sends no NTLM handshake is shown by a recording reader in the tests;
-    no packet capture was taken (`pktmon` needs administrator rights; the real run in `research/RESULTS_agy_read_file.md` §7 says so).
-  - **Windows, closed by the plan `research/PLAN_the_agy_hook_on_windows_folds_dot_dot_as_text.md` (2026-11-18), see `research/RESULTS_agy_read_file.md` §7.**
+    no packet capture was taken (`pktmon` needs administrator rights; the real run in the "agy read file" measurement §7 says so).
+  - **Windows, closed by the "agy hook on windows folds dot dot as text" plan (2026-11-18), see the "agy read file" measurement §7.**
     Before it, this item read (kept as history): "Windows, not closed here: (a) `..` after a link or junction. `RealPath` applies `..` to the
     path resolved so far, the Unix rule. Win32 folds `..` as text before it follows links. A path such as
     `<root>\node_modules\junction\..\..\..\..\Users\me\.ssh\id_rsa` can pass the hook and be read outside the root, if agy itself allows
@@ -163,7 +163,7 @@ fails for a new one. The ones that remain, each with its reason:
   accept. Open limit on macOS for the document reader; not widened here.
 - **A check at one moment.** A folder swapped for a link between the check and the read or delete that follows is not seen. The two
   recursive deletes (`WorktreeManager`, `ReviewTreeRoot`) act on the real path they judged, which narrows the window and does not close it; a
-  handle-pinned `openat`/`unlinkat` delete would ([todo/PLAN_a_delete_is_pinned_to_the_folder_it_judged.md](todo/PLAN_a_delete_is_pinned_to_the_folder_it_judged.md)).
+  handle-pinned `openat`/`unlinkat` delete would ([#1138](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1138)).
 - **Length.** A path over 32 KiB is refused at once. A 200,000-segment path took 36 s in a quadratic walk in the sibling
   `dew_flow_mcp`; this resolver does not walk after a missing name and refuses long input first.
 - A Windows reparse point with no link target (a cloud-file placeholder) is read as a plain entry; it redirects no path.
@@ -175,7 +175,7 @@ The ConnectOtherAIs extension (`src_vs_code`) makes **two kinds of ssh call**, b
 1. **A press.** **CoAI: take the question**, **CoAI: add the question** and *Asked* of that terminal's chat read the Claude session that runs in tmux session `<session>` on `<host>`. With no permission (below) the first press asks the one question and reads nothing; after *Allow reading* the person presses again.
 2. **A timer.** With **no permission nothing is armed and nothing is called**. After the person's *Allow reading*, a round of the AI accounts tab starts at once; a window that starts with the permission already in force and an eligible terminal makes its first round 30 seconds after activation; and then 10 minutes after the END of each round, with **no press**, and calls each host of the open `Creds:` terminals (the ones open now and the ones opened later) that is not refused, one at a time, and reads which Claude Code, Codex and Antigravity accounts are signed in there. The usage of Claude Code is not read in this build, and WSL on this PC is not read in this build (the tab says so).
 
-This section says what the extension PASSES and does there. Where it says "we pass", it states what is sent, not what the other side does with it: the effect of each option on a real server is observed only where `research/module_extension.md` says so (M-O1…M-O7 are owed, below). **What a usage read writes and starts on a VM (W6 and W7 of the accounts plan) is not judged here**: it is measured in E2, and this section is completed from what was seen. E1 ships the Claude usage read OFF.
+This section says what the extension PASSES and does there. Where it says "we pass", it states what is sent, not what the other side does with it: the effect of each option on a real server is observed only where it was measured (M-O1…M-O7 are owed, below). **What a usage read writes and starts on a VM (W6 and W7 of the accounts plan) is not judged here**: it is measured in E2, and this section is completed from what was seen. E1 ships the Claude usage read OFF.
 
 - **No host is contacted before the person's one permission, by either door.** One function, `HostKeeper.may` (`remoteKeeper.ts`), says whether a host may be contacted, the round asks it before every call and before every result, and the session road asks it before EVERY spawn. Its answer is `yes` only when the folder can be read, nothing waits unsaved, the permission is in force, the host is not refused and (for the round) the round is not stopped; it never asks a person. A per-host "yes" row, a person's or an automatic one of an older version, is never an answer: an answer "Read" given in an earlier version is no longer used and the person is asked once more. A "no" always wins, whichever window or round comes next. The host is taken from the LIVE name of the terminal, and the name is checked again just before every spawn; a name is a request, never proof.
 - **What a terminal's name can set off (the plan's finding F1, in plain words).** After the permission, **a terminal's name chooses a host that the extension logs in to**: any program that can open a terminal in the window can call it `Creds: <host> / x`, and within 10 minutes the extension would log in to that host as the person and run the fixed script, and again every 10 minutes while the terminal is open; every host the person has ever logged in to with a key could be reached this way. The person said so in the one question ("the ones open now and the ones you open later"). What limits it: the name chooses the host and nothing else (an alphabet with no option and no shell character, never an option or an operand); `StrictHostKeyChecking=yes`, `BatchMode=yes` and `ForwardAgent=no` below (the effect on a real host is owed, M-O3); nothing of the reply goes back to whoever opened the terminal; and the person's own *Not this host*, *Stop the round* and *Withdraw the permission*. Before the permission a name causes no contact at all.

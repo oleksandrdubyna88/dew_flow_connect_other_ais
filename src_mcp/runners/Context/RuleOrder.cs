@@ -53,37 +53,11 @@ public sealed record RuleOrder
     /// <c>testing.md</c>, <c>security.md</c>, <c>reuse-first.md</c> and every language doctrine reached
     /// no reviewer at all — and it worked, at the price of a gate whose answer changed between two
     /// rounds of ONE fix. That price is what the whole plan was opened to stop paying.</para>
-    /// <para><b>Why the branch, and not simply a fixed order.</b> The tier fills the budget: measured
-    /// against the real corpus on 2026-09-15, at 13 files and 78 672 of the then-80 000-byte budget
-    /// (<c>research/RESULTS_rules_selection_budget.md</c>), which left the other 24 rules shown to
-    /// nobody, ever, on the path a code round took then. The draw covered them by rotating.
-    /// A BRANCH is what a round is about, and it does not change while a developer fixes what the last
-    /// round found — so rotating the tail by it removes the instability without giving up the draw's
-    /// coverage in principle.</para>
-    /// <para><b>In principle, and measured: at 80 KB the rotation reached nothing; at 90 KB it
-    /// reaches one to three rules.</b> Until 2026-10-16 the base and the tier spent 79 944 of an 80 000-byte
-    /// budget (77 562 when this was first measured, 2026-09-16), leaving 56 bytes against a smallest
-    /// non-tier rule of 2 197 — so the tail took NO rule on any branch, and the new
-    /// <c>common/test-leftovers.md</c> (4 706 bytes) could not reach a reviewer at all. The operator
-    /// raised the budget to 90 000 that day: the same base and tier now leave 10 002 bytes (9 976 until 2026-11-01, when the conventions pin moved to release `105d53c` and the tier became 62 035; 10 056 until 2026-10-18, 10 033 until 2026-10-19 and 10 014 until 2026-10-20 and 9 992 until 2026-10-21, as `.agents/PROJECT.md` gained 23, 19, 22 and then 16 characters), and the tail
-    /// takes one rule on 35 % of branches, two on 58 % and three on 7 % (mean 1.72, over 3 000 branch
-    /// names; 30 / 62 / 8 % and 1.78 at 9 976). <c>common/test-leftovers.md</c> (an 8 403-character core since 2026-11-01) is drawn on about 5 % of them (147 of 3 000; 7 of the 100 fixed names) — a real but partial
-    /// reach, which is what a rotation over 29 candidates and about 10 KB can give. The number is the
-    /// same on every platform since 2026-09-18, when <c>RuleFiles.Read</c> stopped spending the budget on
-    /// carriage returns. The tail is still a lottery by design: what would make a rule reach EVERY
-    /// reviewer is a place in the tier (<see cref="TierRules"/>), rule modularization or the resolver.
-    /// <c>research/RESULTS_rules_selection_budget.md</c> carries the numbers and
-    /// <c>StageRulesTests.AtTheDefaultBudget_TheRotatedTail_IsExactlyTheMeasuredRules</c> fails the day this
-    /// changes.</para>
-    /// <para><b>Re-measured 2026-11-06, at the owner's 93 301-character budget (pin <c>37b9aa5</c>).</b> The pin grew the tier to 65 336 (from 62 035) and the pair
-    /// with the base (17 988) to 83 324; the owner raised the budget from 90 000 to 93 301, so the free tail is again 9 977, as it was before the pin. The
-    /// tail takes one rule on 1 102 of 3 000 branch names (36.7 %), two on 1 655 (55.2 %) and three on 243 (8.1 %), never four; the narrowest of the
-    /// hundred fixed names is one rule and the widest three. <c>common/test-leftovers.md</c> is an 8 794-character core (8 403 until 2026-11-02) and is drawn on 153 of 3 000
-    /// names (5.1 %; 7 of the 100 fixed names, the same seven), as the first rule a branch draws. The figures above stay as the earlier record; at 90 000 the
-    /// rule would have reached no reviewer.</para>
-    /// <para><b>Re-measured 2026-12-01 (pin <c>a7a08b5</c>, budget 93 301): the tail is wide now.</b> The shared rules were cleaned up and the tier is 24 486 (it was 65 336), so the free
-    /// tail is 50 746. The tail takes 7 to 19 rules on the hundred fixed names (11 on the canary branch; 6 to 20 over 3 000 names, mean about 13), and
-    /// <c>common/test-leftovers.md</c> is drawn on 42 of the 100. The "one to three rules" figures above are the record of the earlier pins. The order is unchanged.</para>
+    /// <para><b>Why the branch, and not simply a fixed order.</b> With a fixed order a budget that the tier nearly fills shows the
+    /// same rules for ever and the rest to nobody. A BRANCH is what a round is about, and it does not change while a developer fixes
+    /// what the last round found — so rotating the tail by it removes the instability without giving up the coverage of a draw.
+    /// The budget is spent on line-ending-normalised text, so the number is the same on every platform. The tail is still a lottery
+    /// by design: what would make a rule reach EVERY reviewer is a place in the tier (<see cref="TierRules"/>).</para>
     /// <para><b>Why SHA-256 and not <see cref="object.GetHashCode"/>.</b> .NET randomises string
     /// hashing per PROCESS, so a GetHashCode-ordered tail would differ between two rounds of one fix
     /// on one machine — the exact defect this removes, reintroduced by its own fix. This is a pure
@@ -126,7 +100,7 @@ public sealed record RuleOrder
     /// <para>Entries are mount-relative and matched EXACTLY, so one entry names one rule; a name the
     /// table has never heard of ranks last and is ordered alphabetically rather than dropped.</para>
     /// <para><b>Public because a second copy of this list is the defect it would cause.</b> A code
-    /// round found the canary in <c>StageRulesTests</c> classifying rules against a hand-typed tier
+    /// round found a test classifying rules against a hand-typed tier
     /// — a DIFFERENT list from this one — so a genuinely reachable tail rule was read as tier and never counted. Anything that must tell tier from tail asks
     /// <see cref="IsTier"/> rather than keeping its own list.</para>
     /// </remarks>

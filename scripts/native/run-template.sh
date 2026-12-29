@@ -1,5 +1,5 @@
 #!/bin/bash
-# run-template.sh — the run script of ONE phase of a native-Linux series (plan: todo/PLAN_kimi_and_vibe_on_native_linux.md §6,
+# run-template.sh — the run script of ONE phase of a native-Linux series (plan: the "kimi and vibe on native linux" plan §6,
 # DN11). It is a TEMPLATE: scripts/lib/native-run.mjs `renderRunScript` fills the three @…@ marks (a series folder and a phase that
 # passed their patterns, and the probe command made from a probe file name and arguments that passed theirs) and the lead copies the
 # result to <series>/run/<phase>.sh with scp. It is started BY ITS PATH, never as an inline `bash -c` string:

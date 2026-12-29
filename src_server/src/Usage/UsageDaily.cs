@@ -34,7 +34,7 @@ public sealed record DailyDto(DateTimeOffset FromUtc, DateTimeOffset ToUtc, IRea
 /// The chart's own range and its buckets — pure functions over parsed lines, like <see cref="UsageTotals"/>.
 /// </summary>
 /// <remarks>
-/// <para>Story 2.2 of <c>PLAN_team_usage_by_person.md</c> (D7). The chart has ITS OWN range, whatever
+/// <para>Story 2.2 of the "team usage by person" plan (D7). The chart has ITS OWN range, whatever
 /// window the summary was asked for: a page on <i>Today</i> still wants to see the month behind it,
 /// and the reader used to keep only the selected window, so a chart built from that read would have
 /// shown one bar. The endpoint reads the union of the two ranges once and hands this the whole scan,

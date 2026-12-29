@@ -2,7 +2,7 @@ import { stat } from 'node:fs/promises';
 import type { Run } from './roundsDbRead';
 
 /**
- * What the installed coai-mcp says it accepts — its `--features` answer (research/PLAN_one_model_catalog.md, epic 2, as
+ * What the installed coai-mcp says it accepts — its `--features` answer (the "one model catalog" plan, epic 2, as
  * revised by its plan round: "capability, not version numbers").
  *
  * <p>The extension sends a catalog field, or passes a flag, only when the binary lists it. A `*_SINCE` constant would
@@ -28,30 +28,30 @@ export const FEATURES = {
   cliEffort: 'cliEffort',
   /** E2.3: a consultant on an api row, or a codex row on somebody else's endpoint. */
   apiConsultant: 'apiConsultant',
-  /** An api row's `stream`: its answer asked for as a stream (research/PLAN_api_streaming.md). */
+  /** An api row's `stream`: its answer asked for as a stream.*/
   apiStream: 'apiStream',
   /** C2 (the epics 1–3 consultation): a consultant entry's and a question row's `row` — the whole catalog row. */
   consultantRow: 'consultantRow',
-  /** A row's `fast`: its fast mode for codex and claude launches, Off by default (research/PLAN_fast_mode.md). */
+  /** A row's `fast`: its fast mode for codex and claude launches, Off by default.*/
   fastMode: 'fastMode',
   /**
    * `--providers` carries `settingProblems` — which setting and which stored value a refusal is about, by kind
-   * (research/PLAN_paths_per_side.md E5.2). The page prefers that answer to its own probe of the roots only from a server
+   * (the "paths per side" plan E5.2). The page prefers that answer to its own probe of the roots only from a server
    * that lists it; an older one gets the generic toast and the page's own stat, as before.
    */
   settingProblems: 'settingProblems',
   /**
    * A row's `maxPromptKib`: the most its reviewer is sent in a first prompt; an over-cap reviewer is left out of the round, said
-   * in the reply (research/PLAN_a_reviewer_is_not_sent_more_than_it_can_read.md D6). An older binary skips the member and would
+   * in the reply (the "a reviewer is not sent more than it can read" plan D6). An older binary skips the member and would
    * launch the reviewer anyway, so the field crosses only to a binary that lists this.
    */
   maxPromptKib: 'maxPromptKib',
   /**
-   * A consultant entry's `also`: the further consultants of the same caller, asked beside the first (todo/PLAN_cons_asks_several_consultants.md
+   * A consultant entry's `also`: the further consultants of the same caller, asked beside the first (the "cons asks several consultants" plan
    * D3). An older binary skips the member without a word and asks the first alone, so `also` crosses only to a binary that lists this.
    */
   consultantsMany: 'consultantsMany',
-  /** The data folder backup: the `--backup`, `--backup-status` and `--backup-restore` modes (research/PLAN_data_folder_backup.md D13). An older binary exits 64 on them. */
+  /** The data folder backup: the `--backup`, `--backup-status` and `--backup-restore` modes (the "data folder backup" plan D13). An older binary exits 64 on them.*/
   dataBackup: 'dataBackup',
 } as const;
 

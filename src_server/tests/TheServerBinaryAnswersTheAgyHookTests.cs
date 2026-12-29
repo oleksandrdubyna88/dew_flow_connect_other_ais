@@ -13,7 +13,7 @@ namespace CoaiServer.Tests;
 /// </summary>
 /// <remarks>
 /// <para>agy 1.5.9 renamed its read tool from <c>view_file</c> to <c>read_file</c> (#995), and the hook now also checks WHERE a reader
-/// reads (research/PLAN_the_agy_hook_checks_the_path.md). An agy reviewer started by the Team server runs from the read-only
+/// reads. An agy reviewer started by the Team server runs from the read-only
 /// folder whose hook starts THIS server binary with the hook argument (<c>Program.cs</c> routes it before the web host), and the server
 /// shares the library that holds <c>Decide</c>, so the guarantee reaches a Team-server reviewer only in a server release that carries it.
 /// This test pins it where the server answers it: a server that still denied <c>read_file</c> would leave every agy 1.5.9 review unable to

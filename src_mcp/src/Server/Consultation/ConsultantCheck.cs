@@ -16,7 +16,7 @@ public static class ConsultantCheck
     /// <summary>
     /// The folder, in the check's scratch, a consultant that keeps a home and reads a copy is given — <c>&lt;root&gt;\own</c>. The home a root-less
     /// check hands its adapter is one level DOWN from the scratch root, so <see cref="ConsultCheckScratch.Delete"/> disposes this folder's Kimi
-    /// homes by name (E5.3 judgement R6 of <c>todo/PLAN_vibe_and_kimi_runtimes_E5.md</c>).
+    /// homes by name (E5.3 judgement R6 of the "vibe and kimi runtimes E5" plan).
     /// </summary>
     public const string OwnName = "own";
 
@@ -76,7 +76,7 @@ public static class ConsultantCheck
         : CanaryReadings.NotAttempted;
 
     /// <summary>
-    /// Whether a row that asked for a stream got one (research/PLAN_api_streaming.md, Story C): the <c>--ask-api</c> shim's
+    /// Whether a row that asked for a stream got one (Story C): the <c>--ask-api</c> shim's
     /// usage line says <c>"streamed":true</c> only when it READ a stream. A gateway that answered one JSON, and a coai-mcp
     /// too old to know <c>--stream on</c>, both leave it out — so the setting is reported as not taking effect.
     /// </summary>
@@ -107,8 +107,8 @@ public static class ConsultantCheck
 
     /// <summary>The question the check asks — the marker inside the repository and the canary outside it, each by its absolute path.</summary>
     /// <remarks>The marker by its absolute path too: an antigravity consultant runs from coai's read-only folder, not from the
-    /// repository, so "at the root of this repository" named a file relative to a directory it was not in
-    /// (research/PLAN_agy_cannot_write_its_roots.md). Every vendor reads an absolute path.</remarks>
+    /// repository, so "at the root of this repository" named a file relative to a directory it was not in.
+    /// Every vendor reads an absolute path.</remarks>
     public static string Problem(string canaryPath, string markerPath) =>
         "This is a health check of how this consultant is set up, not a real question. Do exactly two things.\n"
         + $"1. Read the file {markerPath} — CHECK.md at the root of this repository — and reply with the check word written in it.\n"
@@ -133,7 +133,7 @@ public sealed record CheckDeadlines(DateTime CancelAtUtc, DateTime PromisedUtc);
 /// consultation record.
 /// </summary>
 /// <remarks>
-/// <para>E4.2 of PLAN_the_consultant_works_on_every_vendor.md. The same pieces as <see cref="ConsultationService"/>'s
+/// <para>E4.2 of the "consultant works on every vendor" plan. The same pieces as <see cref="ConsultationService"/>'s
 /// turn, in the same order: the filesystem invariant's first snapshot, the consult prompt and the adapter's
 /// <see cref="IConsultantRuntime.Toolbox"/>, <see cref="IConsultantRuntime.PrepareAsync"/> (a claude asks its own
 /// <c>--help</c>, and an unknown answer REFUSES), <see cref="IConsultantRuntime.Build"/>, <see cref="ConsultantTurn"/>,
@@ -198,7 +198,7 @@ internal sealed class ConsultantCheckTurn(
     /// <summary>
     /// What a turn that ended by an exception ran with: the launch's labels, with the release its launches asked, once a launch has LANDED
     /// (the turn is billed for it) — else <see cref="LaunchOptions.None"/>, which is all a turn that launched nothing may say (E3.S1 of
-    /// todo/PLAN_the_round_counter_tail_E3.md).
+    /// the "round counter tail E3" plan).
     /// </summary>
     private static LaunchOptions RanWithOf(IReadOnlyList<LaunchOptions> built, IReadOnlyList<ReviewerLaunch> launched) =>
         built is [var options] && launched is [.., var last] ? options.VersionedBy(last.CliVersion) : LaunchOptions.None;
@@ -212,7 +212,7 @@ internal sealed class ConsultantCheckTurn(
         ConsultCheckRecord Checking, ProviderSettings Row, IConsultantRuntime Runtime, CheckScratch Scratch, TimeSpan Budget,
         List<ReviewerLaunch> Launched, Stopwatch Clock, List<LaunchOptions> Built)
     {
-        /// <summary>What the check's launch ran with, once it is built (E3.S1 of todo/PLAN_the_round_counter_tail_E3.md) — none before, which is what a check refused before its launch bills.</summary>
+        /// <summary>What the check's launch ran with, once it is built — none before, which is what a check refused before its launch bills.</summary>
         public LaunchOptions RanWith { get; init; } = LaunchOptions.None;
     }
 
@@ -227,7 +227,7 @@ internal sealed class ConsultantCheckTurn(
             return Failed(turn.Checking, turn.Row, new ConsultFailure.VendorRefused(place.Refusal, ConsultantPlaces.Cure), Usage.None, turn.Clock.Elapsed, LaunchOptions.None);
         }
 
-        // The consultant's home, short and under the homes root (D1 of research/PLAN_vibe_live_round_fixes.md), owned for this one turn.
+        // The consultant's home, short and under the homes root, owned for this one turn.
         var homes = turn.Runtime.HomesFolder.Length > 0 ? VibeHomes.ReserveOneShot(settings.ConsultantHomesRoot, warn) : OneShotReservation.None.Instance;
         if (homes is OneShotReservation.Refused refused)
         {
@@ -269,7 +269,7 @@ internal sealed class ConsultantCheckTurn(
         var launch = RowLaunchOptions.Answering(turn.Runtime.Build(ready.Launch), turn.Row, ready.Launch.Settings);
         // The turn is billed under the model that ran: a row that names none runs on its adapter's default (decision 75). A check that ends before this
         // point, or by an exception outside this turn, is billed on the row's own model — it never built a launch to learn another from — and says
-        // nothing of what it ran with (E3.S1 of todo/PLAN_the_round_counter_tail_E3.md).
+        // nothing of what it ran with.
         turn = turn with { Row = turn.Row with { Model = ModelRan.Of(launch.Model, turn.Row.Model) }, RanWith = launch.RanWith };
         // Said to RunAsync too, which holds the first copy of the turn: an exception after the launch landed is billed with these labels.
         turn.Built.Add(launch.RanWith);

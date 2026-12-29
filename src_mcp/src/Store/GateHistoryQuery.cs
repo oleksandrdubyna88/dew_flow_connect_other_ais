@@ -9,8 +9,7 @@ namespace CoaiMcp.Store;
 
 /// <summary>
 /// The gate's own history of one piece of work — what earlier rounds rejected and why, and what the
-/// implementer asked a consultant — attached to a feature review as EVIDENCE, never as proof
-/// (<c>todo/PLAN_feature_review.md</c> §4.8, story S2.3).
+/// implementer asked a consultant — attached to a feature review as EVIDENCE, never as proof.
 /// </summary>
 /// <remarks>
 /// <para><b>There is no work id.</b> Sessions are repository+branch, epics live on their own branches,

@@ -5,7 +5,7 @@ namespace CoaiMcp.Server;
 
 /// <summary>
 /// Whether THIS start takes the consultants survey, or one already taken stands for it — one survey per window per
-/// build, side and effective settings, however many servers start (<c>todo/PLAN_an_idle_server_is_idle_and_starts_at_once.md</c>, D2).
+/// build, side and effective settings, however many servers start (D2).
 /// </summary>
 /// <remarks>
 /// <para><b>Why.</b> Every stdio-server start probed four CLIs for <c>consultants.json</c>. Seven editor sessions

@@ -16,7 +16,7 @@ namespace CoaiMcp.Tests;
 /// The key here is a real-looking <c>sk-</c> string on purpose: the redaction pass recognises that shape,
 /// and a stub that echoes the request's <c>Authorization</c> back in an error body is exactly what some
 /// gateways do. Every test asserts both streams are clean, so a new sentence that quoted the wrong thing
-/// would go red in the test that added it. (PLAN_feature_review.md §4.10, the plan round of 2026-09-25.)
+/// would go red in the test that added it. (the plan round of 2026-09-25.)
 /// </remarks>
 public sealed class AskApiModeTests : IDisposable
 {

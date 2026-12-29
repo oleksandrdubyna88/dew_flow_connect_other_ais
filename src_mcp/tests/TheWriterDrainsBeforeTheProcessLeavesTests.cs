@@ -18,7 +18,7 @@ namespace CoaiMcp.Tests;
 /// road — and neither waited for the queue. A refusal answered as the client disconnects was a
 /// refusal the panel never showed.</para>
 ///
-/// <para><b>And two documents contradicted each other.</b> The plan and <c>module_server.md</c> both
+/// <para><b>And two documents contradicted each other.</b> The plan and the server module notes both
 /// said "every refusal now leaves a line" while <c>NoticeWriter</c>'s own docstring said a full queue
 /// drops. §8 of the parent plan is about exactly that: a claim a list can make and a codebase can
 /// quietly break. The promise is one paragraph now, and it says what is delivered.</para>

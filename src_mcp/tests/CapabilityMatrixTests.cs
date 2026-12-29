@@ -8,7 +8,7 @@ namespace CoaiMcp.Tests;
 /// <summary>
 /// The capability table is the file in <c>shared/</c>, and admission answers the shared vectors —
 /// the C# half of <c>shared/capability-matrix-vectors.json</c>; <c>capabilityAdmission.test.ts</c> is
-/// the other (PLAN_question_consultant.md, S1 acceptance 1).
+/// the other (S1 acceptance 1).
 /// </summary>
 /// <remarks>
 /// <para>Read from disk the way <see cref="BuiltinRoleCatalogTests"/> reads its seed: from the test
@@ -102,13 +102,13 @@ public sealed class CapabilityMatrixTests
     /// <summary>
     /// The records a row may cite, each with the day it was measured and the shape of its cell ids: the question
     /// consultant's full run for the first five runtimes, and the Vibe probe for vibe (S3 of
-    /// todo/PLAN_vibe_and_kimi_runtimes.md) — whose cells are named <c>M-V…</c>, not numbered.
+    /// the "vibe and kimi runtimes" plan) — whose cells are named <c>M-V…</c>, not numbered.
     /// </summary>
     private static readonly IReadOnlyList<(string Record, string Date, string CellPrefix)> Records =
     [
         ("RESULTS_question_consultant_capabilities.md", "2026-10-01", "01a0f8c7-18e4-"),
         ("RESULTS_vibe_confinement.md", "2026-10-12", "M-V"),
-        // E5.6 of todo/PLAN_vibe_and_kimi_runtimes_E5.md: the Kimi probe's script cells, run on 2026-10-13 (kimi 2.1.1).
+        // E5.6 of the "vibe and kimi runtimes E5" plan: the Kimi probe's script cells, run on 2026-10-13 (kimi 2.1.1).
         ("RESULTS_kimi_confinement.md", "2026-10-13", "M-K"),
     ];
 }

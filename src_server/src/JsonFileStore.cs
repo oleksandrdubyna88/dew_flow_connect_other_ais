@@ -32,7 +32,7 @@ namespace CoaiServer;
 /// is unreadable for exactly as long as another process holds it — a backup, an editor, this server's
 /// own rename of it under a last-used stamp — so a sweep that met one at that moment deleted a LIVE
 /// session, and an hourly sweep made that an hourly exposure. Found by the risk consultation on story
-/// 2.1 of <c>PLAN_team_usage_by_person.md</c>, 2026-10-10.</para>
+/// 2.1 of the "team usage by person" plan, 2026-10-10.</para>
 /// <para>A closed hierarchy, so a caller that decides anything on the outcome has to say what it does
 /// with each case; the one that must never be confused with the others is <see cref="Unreadable"/>,
 /// which is a statement about THIS attempt and nothing about the file.</para>

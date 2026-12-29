@@ -12,7 +12,7 @@
  * while and then quietly do not.</p>
  *
  * <p>Six choices per section, and the last twelve of them were MEASURED before they were shipped:
- * three drafts each, two runs each, seventy-two runs — `research/RESULTS_focused_prompts.md`. The
+ * three drafts each, two runs each, seventy-two runs — the "focused prompts" measurement. The
  * `purpose` strings are what a person picks from, so they say what the lens DOES rather than what
  * it is about.</p>
  */

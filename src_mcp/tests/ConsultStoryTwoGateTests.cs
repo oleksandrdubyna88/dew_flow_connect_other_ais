@@ -52,7 +52,7 @@ public sealed class ConsultStoryTwoGateTests : IDisposable
 /// <summary>The cumulative-usage rule itself, in the core, where the service reads it from.</summary>
 /// <remarks>
 /// Against the running total the record keeps (<see cref="ConsultationBilled"/>) since epic 2 of
-/// PLAN_the_consultant_works_on_every_vendor.md — it was a list of the answered turns, which billed a failed
+/// the "consultant works on every vendor" plan — it was a list of the answered turns, which billed a failed
 /// or interrupted turn again inside the next answer — and through the one subtraction, <c>Less</c>.
 /// </remarks>
 public sealed class CumulativeUsageTests

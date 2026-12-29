@@ -185,7 +185,7 @@ public static class LocalAsk
     /// this side, and failing before the request costs nothing and says so.
     /// </exception>
     /// <remarks>
-    /// <para><b>One writer, one row of data.</b> Since story S1.2 of <c>PLAN_feature_review.md</c> the
+    /// <para><b>One writer, one row of data.</b> Since story S1.2 of the "feature review" plan the
     /// body is spelled by <see cref="ChatRequest.Body"/> from the <c>local</c> row of
     /// <c>shared/api-dialects.json</c>, and <c>LocalRequestBodyIsPinnedTests</c> holds it byte for
     /// byte to what shipped before the move. Every decision the old inline writer carried is now a
@@ -270,7 +270,7 @@ public static class LocalAsk
     /// The refusal of an answer the engine CUT at its ceiling — with content or without — or null for one that was not.
     /// </summary>
     /// <remarks>
-    /// <para>research/PLAN_local_effort_reaches_every_local_launch.md, S1.2. Measured 2026-10-13: a Gemma4 consultant check
+    /// <para>the "local effort reaches every local launch" plan, S1.2. Measured 2026-10-13: a Gemma4 consultant check
     /// generated exactly 8 192 tokens of thinking and no content, twice, and this shim — which did not read
     /// <c>finish_reason</c> — said only that no content came back. A cut WITH content was written as the answer: a
     /// schema-whole <c>{"findings":[]}</c> cut before its findings is a clean review nobody gave, the defect the api

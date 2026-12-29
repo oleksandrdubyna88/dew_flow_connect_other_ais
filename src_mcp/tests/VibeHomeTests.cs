@@ -8,7 +8,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// A coai-owned <c>VIBE_HOME</c> holds only what Vibe itself writes, or the launch is refused naming the path (D17 of
-/// <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>; the inventory is research/RESULTS_vibe_confinement.md §22 and §24).
+/// the "vibe and kimi runtimes" plan; the inventory is the "vibe confinement" measurement §22 and §24).
 /// </summary>
 /// <remarks>
 /// The manifest is built here from the SHIPPED one's own lists (its pinned prefix and varying names), with one pinned
@@ -67,7 +67,7 @@ public sealed class VibeHomeTests : IDisposable
     /// <summary>
     /// What turn 1 of a conversation adds to §24's inventory (workc4-inv-after-turn1.json, vibe 2.26.1, 77 entries): the
     /// session store's chunks, generations and journals — all under `unified/*/**` — and the two EMPTY folders the manifest
-    /// never saw, a plugin's per-session data folder and the plugin store's staging folder (PLAN_vibe_live_round_fixes.md §1).
+    /// never saw, a plugin's per-session data folder and the plugin store's staging folder.
     /// </summary>
     private void TheExtrasTurnOneLeaves()
     {
@@ -197,7 +197,7 @@ public sealed class VibeHomeTests : IDisposable
         VibeHome.Refusal(_home, Manifest).Should().Contain($"holds {Package}{file},").And.Contain("start");
     }
 
-    // ---- the ONE admitted link (DL2 of research/PLAN_kimi_and_vibe_on_linux.md; A1 spec section 3.4; S-V2, S-V3, S-V4)
+    // ---- the ONE admitted link (A1 spec section 3.4; S-V2, S-V3, S-V4)
 
     private const string Persons = "/home/p/.vibe/.env";
 

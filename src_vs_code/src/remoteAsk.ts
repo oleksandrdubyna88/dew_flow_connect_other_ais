@@ -41,7 +41,7 @@ export const CHAT_ROLE = '';
 /**
  * What this job IS, said out loud rather than left for an absence to imply.
  *
- * <p>The server reads this field since Team server 0.5.6 — `research/PLAN_the_server_knows_a_chat_from_a_review.md`
+ * <p>The server reads this field since Team server 0.5.6 — the "server knows a chat from a review" plan
  * records the contract, in which `review` is the default so no existing client changes behaviour.
  * The client shipped FIRST, in 0.31.15, and that was the whole point: the day the server requires a role for
  * a job it reads as a review, a client sending a blank role and no `kind` stops working with a
@@ -98,7 +98,7 @@ const REVIEW_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 /**
  * The body a submit carries. Shaped by `RemoteRequest` on the server's side.
  *
- * @param effort the row's effort (PLAN_one_model_catalog.md E4.6c) — the server applies it to a vendor with measured
+ * @param effort the row's effort (the "one model catalog" plan E4.6c) — the server applies it to a vendor with measured
  *   levels and drops it, said, otherwise; empty sends no field
  * @param idempotencyKey this TURN's own name, so a retry after a lost answer finds the job the first
  *   attempt made instead of starting a second one on a shared account. Empty accepts a duplicate,

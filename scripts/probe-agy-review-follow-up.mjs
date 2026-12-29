@@ -1,4 +1,4 @@
-// Probe M1 of todo/PLAN_the_round_counter_tail.md (the "M1" row of "What is measured first"; epic E1): is an agy
+// Probe M1 of the "round counter tail" plan (the "M1" row of "What is measured first"; epic E1): is an agy
 // REVIEWER's follow-up (a second launch in the same conversation) reported CUMULATIVELY or PER LAUNCH?
 // PAID: every launch is a real `agy` turn on the owner's Google subscription. Run it only in a window with the Team
 // server's agy slot idle, and never beside another `agy`.
@@ -15,7 +15,7 @@
 // configuration and `%LOCALAPPDATA%\coai-agy` are not touched.
 //
 // STEP 1 (<= 4 first launches): a reviewer prompt that cannot be answered without a shell command (the method of
-//   research/RESULTS_agy_consult_follow_up.md section 2/3, cited for the METHOD only). The first launch that shows ALL THREE of a
+//   the "agy consult follow up" measurement section 2/3, cited for the METHOD only). The first launch that shows ALL THREE of a
 //   denial (`denied_actions`), a conversation id and an EMPTY answer is the capture: saved, redacted, as
 //   src_mcp/tests/fixtures/antigravity/review-denied.json, and it becomes turn 1 of run 1 (step 2a).
 // STEP 2a (elicited): 3 runs, each ONE conversation of 3 launches: turn 1 the denied launch, turn 2 the follow-up exactly

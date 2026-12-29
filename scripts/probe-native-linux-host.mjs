@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// scripts/probe-native-linux-host.mjs — the host's FACTS (N-H1, N-V0, N-K0 of todo/PLAN_kimi_and_vibe_on_native_linux.md §5, E1.S1).
+// scripts/probe-native-linux-host.mjs — the host's FACTS (N-H1, N-V0, N-K0 of the "kimi and vibe on native linux" plan §5, E1.S1).
 //
 // Read-only, free, one reading. It prints ONE JSON record to stdout (and writes it to <scratch>/host-facts.json when --scratch is
 // named): the kernel banner and whether it names WSL, the OS, glibc, node, the uid, fs.protected_symlinks, the file-system type under

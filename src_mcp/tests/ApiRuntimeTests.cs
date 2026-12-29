@@ -12,7 +12,7 @@ namespace CoaiMcp.Tests;
 /// key in the child's environment and nowhere else, no engine to wait for.
 /// </summary>
 /// <remarks>
-/// Story S1.2 of <c>PLAN_feature_review.md</c>. The three things this adapter must get right are the
+/// Story S1.2 of the "feature review" plan. The three things this adapter must get right are the
 /// three things a wrong adapter gets silently wrong: a key on a command line is in every process
 /// listing; a shared resource would queue Grok behind a local GPU; and a dialect that is not passed
 /// spells the request the way a local engine wants it, which a hosted reasoning model refuses.

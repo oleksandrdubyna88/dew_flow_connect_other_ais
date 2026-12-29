@@ -45,7 +45,7 @@ export const MENU_BASE_CSS = `
   /* The ROOT carries the text size, and the small print below is measured from it in rem — 13 of them
      to the old pixel, so at the theme's default 13px every line is exactly the size it was. The Settings
      tab roots it in its size control instead, which is how the notes follow that control: rem is measured
-     from the root alone, so no nested size compounds (research/PLAN_every_page_reads_alike.md, D5). */
+     from the root alone, so no nested size compounds. */
   html { font-size: var(--vscode-font-size); }
   body {
     font-family: var(--vscode-font-family); font-size: var(--vscode-font-size);

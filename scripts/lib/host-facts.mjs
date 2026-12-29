@@ -1,5 +1,5 @@
 // lib/host-facts.mjs — the pure core of scripts/probe-native-linux-host.mjs: the host's facts (N-H1, N-V0, N-K0 of
-// todo/PLAN_kimi_and_vibe_on_native_linux.md §5), read by this script's OWN raw reading and recorded as data — no verdict.
+// the "kimi and vibe on native linux" plan §5), read by this script's OWN raw reading and recorded as data — no verdict.
 //
 // The probe runs on import and cannot be imported by a test (the reason lib/vibe.test.mjs:214 gives), so everything it decides is
 // here and takes its world INJECTED: `fsx` (lstat/stat/readdir/readFile/mkdir), `run` (a process runner), `listing` (a process
@@ -194,7 +194,7 @@ function uvToolFolders(env, home) {
   return [absoluteDir(env.UV_TOOL_BIN_DIR), absoluteDir(env.XDG_BIN_HOME), xdgData.includes('/') ? `${xdgData.slice(0, xdgData.lastIndexOf('/'))}/bin` : '', posix.join(home, '.local', 'bin')].filter((dir) => dir !== '');
 }
 
-/** The tool lookups in the product's own order (DL5 of research/PLAN_kimi_and_vibe_on_linux.md); each answers `{ found, path, index }`. */
+/** The tool lookups in the product's own order; each answers `{ found, path, index }`.*/
 function toolsOf(fsx, env, home, pathText) {
   const onPath = pathDirs(pathText);
   const kimiBin = posix.join(env.KIMI_INSTALL_DIR || posix.join(home, '.kimi-code'), 'bin');

@@ -68,7 +68,7 @@ export interface QconsultWriteHooks {
 }
 
 /**
- * The host half of the Question consultant section (todo/PLAN_question_consultant.md, S4): the buttons, the
+ * The host half of the Question consultant section (S4): the buttons, the
  * routed writes, the shipped prompts' override files and this machine's places a disk root may not be.
  *
  * <p>Its own module so `panelProvider.ts` — far past the 800 lines `coding-style.md` allows, with a plan to
@@ -147,7 +147,7 @@ export class QconsultHost {
   }
 
   /**
-   * A folder typed into the OTHER side's box (research/PLAN_paths_per_side.md E4.2): admitted only when this window would
+   * A folder typed into the OTHER side's box (the "paths per side" plan E4.2): admitted only when this window would
    * group it as the other side's (`typedRootRefusal`, the disk asked only at this machine's own spelling of it) and then
    * appended to the one shared list; refused BESIDE the box — the text kept, the reason under it — never as a toast.
    *

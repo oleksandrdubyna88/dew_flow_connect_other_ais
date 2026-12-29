@@ -46,7 +46,7 @@ internal sealed record TurnFailure(ConsultationRecord Record, string Vendor, str
 /// </remarks>
 /// <param name="ResetsUtc">
 /// The reset the refusal STATED, for the ledger row — empty unless the turn's final launch was a rate limit that named a
-/// time (epic 5's code round of research/PLAN_every_round_is_counted.md).
+/// time (epic 5's code round of the "every round is counted" plan).
 /// </param>
 /// <param name="KeptOpen">
 /// Nothing was launched and the conversation had already gone on, so the record went back to its status: the answer says the conversation is
@@ -62,7 +62,7 @@ internal sealed record ConsultationFailed(
 /// <para>They were four branches inside <c>ConsultationService</c> — the empty answer, the breach, the
 /// terminal launch and the fault after the launch — each building its own record, its own ledger word and
 /// its own sentence, inline, in a file already past the 800-line ceiling
-/// (PLAN_the_consultant_works_on_every_vendor.md, E2.2). Here each is a function of the facts, so every
+/// (E2.2). Here each is a function of the facts, so every
 /// record transition and every sentence is a unit test, and the service does only the IO: write, give back,
 /// bill, note the health, answer.</para>
 /// <para><b>Resumable is narrow</b> (epic 2's review): a TRANSIENT failure (<see cref="ConsultFailure.Transient"/>)
@@ -97,7 +97,7 @@ internal static class ConsultationFailing
     /// <param name="ledgerOutcome">The executor's own description of the ending — the ledger's word since before epic 2.</param>
     /// <remarks>
     /// <b>A launch coai's own control refused</b> (<see cref="ConsultFailure.LaunchRefused"/>) on a conversation that had already gone on leaves the
-    /// record as it was (E5.3 decision c, S5.4.16 of <c>todo/PLAN_vibe_and_kimi_runtimes_E5.md</c>): nothing was launched, so nothing about the
+    /// record as it was (E5.3 decision c): nothing was launched, so nothing about the
     /// CONVERSATION went wrong — the rule <see cref="BeforeTheLaunch"/>'s caller applies, for the refusal that comes from inside the executor. The
     /// record goes back to its status, the failure is recorded beside it, and <c>close_consult</c> can still end it (and take its home with it).
     /// A first turn refused so is ended as before: there is no conversation to keep.

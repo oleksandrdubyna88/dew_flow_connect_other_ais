@@ -5,7 +5,7 @@ namespace CoaiMcp.Runners.Vibe;
 
 /// <summary>
 /// What one Vibe run said about itself in <c>--output-dir</c>'s <c>export.json</c> (D7, D8 of
-/// <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>) — read, never trusted to be there.
+/// the "vibe and kimi runtimes" plan) — read, never trusted to be there.
 /// </summary>
 /// <param name="Exists">Whether an export was written and could be read as a JSON object.</param>
 /// <param name="Outcome"><c>finished</c>, <c>deadline</c>, <c>config_error</c> … — what coai reads, never <c>stop_reason</c>, which is null on a deadline (§18).</param>
@@ -80,7 +80,7 @@ public sealed record VibeExport(bool Exists, string Outcome, string Error, strin
 
 /// <summary>
 /// The answer out of <c>--output json</c>'s stdout: an array of session entries, the answer being the LAST
-/// <c>role: assistant</c> message's text (D7; the shape in research/RESULTS_vibe_confinement.md's probe runs).
+/// <c>role: assistant</c> message's text (D7; the shape in the "vibe confinement" measurement's probe runs).
 /// </summary>
 public static class VibeStdout
 {

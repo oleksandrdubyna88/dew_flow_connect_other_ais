@@ -394,7 +394,7 @@ export function chatInstruction(role: string, task: string): string {
 export const ROW_INSTRUCTION_HEADING = '## What the person asked of this model';
 
 /**
- * The turn as SENT with the row's system prompt before it (PLAN_one_model_catalog.md E4.6c, D8) — as coai-mcp places it
+ * The turn as SENT with the row's system prompt before it (the "one model catalog" plan E4.6c, D8) — as coai-mcp places it
  * in a reviewer's prompt (`PersonInstruction.Section`): inside the text, never a flag, so it is in no process listing.
  * What is shown and stored stays what the person typed.
  *

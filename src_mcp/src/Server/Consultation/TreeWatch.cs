@@ -49,7 +49,7 @@ internal sealed class CallGate
 }
 
 /// <summary>
-/// The tree as the CALL has watched it (E1.S3 of <c>todo/PLAN_cons_asks_several_consultants.md</c>, D11): one sticky state that keeps the first
+/// The tree as the CALL has watched it (D11): one sticky state that keeps the first
 /// non-empty list of changes any comparison of the call saw, and hands it back for every comparison after it.
 /// </summary>
 /// <remarks>

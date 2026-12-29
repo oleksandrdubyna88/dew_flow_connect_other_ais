@@ -30,7 +30,7 @@ public sealed record RowLaunchInput(
 
     /// <summary>
     /// The prompt naming the folders a row whose plan stands in a COPY of its roots (<see cref="CwdKind.Snapshot"/>, D6 of
-    /// todo/PLAN_vibe_and_kimi_runtimes.md) actually reads — the copies' paths, known only once the launch has made them.
+    /// the "vibe and kimi runtimes" plan) actually reads — the copies' paths, known only once the launch has made them.
     /// Every other row's prompt is <see cref="Prompt"/> as composed, and this is never asked.
     /// </summary>
     public Func<CopiedRoots, string> PromptNaming { get; init; } = NamesNoCopies;
@@ -42,7 +42,7 @@ public sealed record RowLaunchInput(
 
 /// <summary>The copies a row stands in, as the prompt that names them needs them: where they are, and what they do not hold.</summary>
 /// <param name="Paths">The absolute root of each copy, in the order of the granted roots they were made from.</param>
-/// <param name="Limitations">What the copies left out (D9 of <c>research/PLAN_vibe_reads_a_folder_of_repositories.md</c>: the linked worktrees whose main checkouts are copied) — sentences the model reads too.</param>
+/// <param name="Limitations">What the copies left out (D9 of the "vibe reads a folder of repositories" plan: the linked worktrees whose main checkouts are copied) — sentences the model reads too.</param>
 public sealed record CopiedRoots(IReadOnlyList<string> Paths, IReadOnlyList<string> Limitations)
 {
     /// <summary>Nothing copied yet — what a prompt composed before the launch has made its copies names.</summary>
@@ -80,7 +80,7 @@ internal sealed record RowTurn(IReadOnlyList<ReviewerLaunch> Launches, IReadOnly
 /// apart from the caller's cancellation by the token's STATE, never the exception's type; a contract
 /// violation in <c>Build</c> — a plan this adapter cannot take — is <c>failed</c> with the sentence, so a
 /// misconfigured row never takes the fan-out down.</para>
-/// <para><b>The follow-up</b> (research/PLAN_a_question_row_on_agy_is_continued_once.md): an antigravity <c>question-disk</c>
+/// <para><b>The follow-up</b>: an antigravity <c>question-disk</c>
 /// row reaches for <c>run_command</c> first, headless agy auto-denies it and the turn ends empty — measured 3 of 3 on
 /// 2026-10-07, and 3 of 3 answered when continued with the adapter's follow-up. The conditions, "never a third launch"
 /// and the lesser timeout are <see cref="ConsultantTurn"/>'s, not a second copy here.</para>
@@ -89,12 +89,12 @@ internal sealed record RowTurn(IReadOnlyList<ReviewerLaunch> Launches, IReadOnly
 /// </remarks>
 /// <param name="launcher">What a codex row's release is asked through before it launches (<see cref="TierProbedAsync"/>).</param>
 /// <param name="homesRoot">Where a home-keeping row's one-shot home is reserved (<c>PanelSettings.ConsultantHomesRoot</c>, D1 of
-/// <c>research/PLAN_vibe_live_round_fixes.md</c>); empty — settings built by hand — keeps the home in the row's own scratch folder.</param>
+/// the "vibe live round fixes" plan); empty — settings built by hand — keeps the home in the row's own scratch folder.</param>
 public sealed class QuestionRowLaunch(ReviewerExecutor executor, UsageLedger ledger, Serilog.ILogger log, Runners.Processes.IProcessLauncher launcher, string homesRoot = "")
 {
     public const string ScratchPrefix = "coai-question-";
 
-    /// <summary>The lock file a row holds in its scratch folder for its whole life — what tells the scratch sweep the row is alive (D8 of <c>research/PLAN_vibe_reads_a_folder_of_repositories.md</c>).</summary>
+    /// <summary>The lock file a row holds in its scratch folder for its whole life — what tells the scratch sweep the row is alive.</summary>
     public const string LockName = ".coai-question.lock";
 
     /// <summary>Makes a row's scratch folder; a test's seam for a folder that cannot be made.</summary>
@@ -107,7 +107,7 @@ public sealed class QuestionRowLaunch(ReviewerExecutor executor, UsageLedger led
     private readonly ConsultantPlaces _places = new(string.Empty, string.Empty, launcher, note => log.Information("question row: {Note}", note));
 
     /// <remarks>
-    /// <para><b>A question row is one-shot</b> (S3 of todo/PLAN_vibe_and_kimi_runtimes.md), so a runtime that keeps a
+    /// <para><b>A question row is one-shot</b>, so a runtime that keeps a
     /// coai-owned home (<see cref="IConsultantRuntime.HomesFolder"/>, Vibe) keeps it in the ROW's own <c>coai-question-*</c>
     /// folder, and a plan that stands in a copy of its roots (<see cref="CwdKind.Snapshot"/>) has the copies made there:
     /// one per granted root, through git, the prompt naming those copies' paths. Both go with the folder in
@@ -163,7 +163,7 @@ public sealed class QuestionRowLaunch(ReviewerExecutor executor, UsageLedger led
     }
 
     /// <summary>
-    /// The row's lock in its scratch folder, held until the row ends (D8 of <c>research/PLAN_vibe_reads_a_folder_of_repositories.md</c>): the
+    /// The row's lock in its scratch folder, held until the row ends: the
     /// scratch sweep keeps a <c>coai-question-*</c> folder whose lock it cannot take, because the row's budget has no upper bound and age
     /// alone would delete the copies a live row is reading. A lock that cannot be taken is said, never a reason to refuse the row.
     /// </summary>
@@ -200,10 +200,10 @@ public sealed class QuestionRowLaunch(ReviewerExecutor executor, UsageLedger led
 
     /// <summary>
     /// A CODEX row's launch with its installed release asked first, through the codex adapter's own preparation — the
-    /// stuck consultant's road, so the rule lives once (research/PLAN_codex_tier_floor.md): an Off row on 0.110–0.130, which
+    /// stuck consultant's road, so the rule lives once: an Off row on 0.110–0.130, which
     /// refuse <c>service_tier=default</c> at config load, is sent no tier. Inside the row's deadline, so a probe that hangs
     /// is bounded like the launch. Every other runtime's launch is unchanged — a claude row's own preparation is a
-    /// separate open plan (todo/PLAN_a_question_row_on_an_old_claude.md), and a codex preparation never refuses.
+    /// separate open plan, and a codex preparation never refuses.
     /// </summary>
     private async Task<ConsultantLaunch> TierProbedAsync(IConsultantRuntime runtime, ConsultantLaunch launch, CancellationToken ct) =>
         runtime is CodexConsultant codex && await codex.PrepareAsync(launch, launcher, ct) is ConsultantPreparation.Ready ready
@@ -306,7 +306,7 @@ public sealed class QuestionRowLaunch(ReviewerExecutor executor, UsageLedger led
     /// <summary>
     /// Why a ready continuation (an agy lookup) must not run — a watched root that changed since before the rows launched —
     /// or empty. The consult loop asks the same before every continuation (<c>ConsultationLookups</c>); a model in plan mode
-    /// CAN write (research/RESULTS_agy_searches_through_coai.md §3), so a row after which a root changed gets no next turn.
+    /// CAN write, so a row after which a root changed gets no next turn.
     /// </summary>
     private static async Task<string> StoppedBeforeContinuingAsync(RowLaunchInput input, CancellationToken ct) =>
         await input.ChangesSoFar(ct) is { Count: > 0 } changes
@@ -323,10 +323,10 @@ public sealed class QuestionRowLaunch(ReviewerExecutor executor, UsageLedger led
     private async Task<RowTurn> TurnAsync(RowLaunchInput input, ConsultantLaunch launch, ReviewerInvocation? ready, ConsultationBilled counter, CancellationToken ct)
     {
         var consultant = input.Row.Runtime;
-        // The row's system prompt is redacted from what the child says, as a reviewer's is (research/PLAN_one_model_catalog.md, C2)
+        // The row's system prompt is redacted from what the child says, as a reviewer's is (C2)
         // — on the follow-up too: an adapter continues `first with { … }`, which keeps it.
         // And labelled with what it runs with, from the settings the launch was built with — a codex row's tier probe is in them (E3.S1 of
-        // todo/PLAN_the_round_counter_tail_E3.md); a ready continuation keeps its first launch's labels the same way it keeps the redaction.
+        // the "round counter tail E3" plan); a ready continuation keeps its first launch's labels the same way it keeps the redaction.
         var invocation = ready ?? (RowLaunchOptions.Answering(consultant.Build(launch), input.Row.Provider, launch.Settings)
             with
         { Redact = ConsultantTurnInputs.Redacted(input.Row.Provider.SystemPrompt) });
@@ -381,7 +381,7 @@ public sealed class QuestionRowLaunch(ReviewerExecutor executor, UsageLedger led
 
     /// <remarks>
     /// The vendor's reason WHOLE and redacted (<see cref="ReviewerSummaryFactory.DescribeWhole"/>, story 3.3 of
-    /// research/PLAN_every_round_is_counted.md): it was the summary's 160-character cut, unredacted — the record lost a
+    /// the "every round is counted" plan): it was the summary's 160-character cut, unredacted — the record lost a
     /// bearer token that the ledger line beside it kept.
     /// </remarks>
     private static string Outcome(ReviewerLaunch final) =>
@@ -462,7 +462,7 @@ public sealed class QuestionRowLaunch(ReviewerExecutor executor, UsageLedger led
     /// </summary>
     /// <remarks>The whole <see cref="Usage"/>, not its three scalars: the cached count and the not-captured / no-price
     /// markers belong on the line too (PR #692, CodeRabbit). And the reset a refused turn STATED (epic 5's code round of
-    /// research/PLAN_every_round_is_counted.md) — empty for an answer, an interrupted turn, and a refusal that named no time.</remarks>
+    /// the "every round is counted" plan) — empty for an answer, an interrupted turn, and a refusal that named no time.</remarks>
     private void Record(RowLaunchInput input, string ranOn, LaunchOptions ranWith, string outcome, Usage usage, TimeSpan elapsed, string resetsUtc) =>
         ledger.RecordJob(
             string.Empty, input.Row.Provider.Provider, ModelRan.Of(ranOn, input.Settings.Model), ConsultantRoles.Question,

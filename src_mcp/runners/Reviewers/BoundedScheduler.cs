@@ -104,7 +104,7 @@ public sealed class BoundedScheduler(
 {
     /// <summary>
     /// The clock a stated reset is read against — injected, so a vendor that names a clock time can be tested on a pinned
-    /// one (story 5.3c of research/PLAN_every_round_is_counted.md). A stated DURATION needs no clock at all.
+    /// one. A stated DURATION needs no clock at all.
     /// </summary>
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
@@ -468,7 +468,7 @@ public sealed class BoundedScheduler(
         try
         {
             // Settled HERE, before anybody is told: the ledger, the live view, the audit, the stand-down count and the
-            // round's results all read this one outcome (D8 of research/PLAN_a_reviewer_is_not_sent_more_than_it_can_read.md).
+            // round's results all read this one outcome.
             var outcome = settle(await loop.RunAsync(w, ct));
             Report(onProgress, w.Invocation, outcome is ReviewerOutcome.Ok ? "done" : "failed", outcome, watch.Elapsed, TurnLoop.Note(outcome));
             return (w.Invocation, outcome);
@@ -600,7 +600,7 @@ public sealed class BoundedScheduler(
         CancellationToken ct)
     {
         // Every attempt of this turn reads the same prompt file, so it goes when the turn does — however it ended
-        // (research/PLAN_one_model_catalog.md, epic 2). A later turn of a conversation builds files of its own.
+        // (epic 2). A later turn of a conversation builds files of its own.
         try
         {
             return await LadderAsync(w, executor, onProgress, ct);
@@ -622,7 +622,7 @@ public sealed class BoundedScheduler(
         var attempts = 1;
         var outcome = await executor.RunAsync(w.Invocation, w.Repair, ct);
         // Every launch of every step, for the ledger's one line per launch (story 3.3 of
-        // research/PLAN_every_round_is_counted.md) — set on the outcome only once a step was retried.
+        // the "every round is counted" plan) — set on the outcome only once a step was retried.
         var launches = LaunchLines.StepOf(outcome, watch.Elapsed, LaunchAttempts.First);
 
         while (outcome is ReviewerOutcome.RateLimited limited && !Hopeless(limited, watch.Elapsed, budget))
@@ -646,8 +646,8 @@ public sealed class BoundedScheduler(
 
             attempts += 1;
             var started = watch.Elapsed;
-            // What is LEFT of the deadline, never the whole of it again — and the launch stamped as the retry it is
-            // (story 4.1 of research/PLAN_every_round_is_counted.md); its repair stays a repair, which the executor stamps.
+            // What is LEFT of the deadline, never the whole of it again — and the launch stamped as the retry it is;
+            // its repair stays a repair, which the executor stamps.
             var next = await executor.RunAsync(
                 RetryLadder.WithinRemaining(w.Invocation, watch.Elapsed, budget) with { Attempt = LaunchAttempts.Retry },
                 w.Repair is null ? null : RetryLadder.WithinRemaining(w.Repair, watch.Elapsed, budget),
@@ -670,7 +670,7 @@ public sealed class BoundedScheduler(
     /// the vendor STATED beyond what is left of the reviewer's budget (<see cref="RetryLadder.ResetOutlasts"/>).
     /// </summary>
     /// <remarks>
-    /// The second half is story 5.3c of research/PLAN_every_round_is_counted.md: agy's <i>"Resets in 88h49m9s"</i> said none
+    /// The second half is story 5.3c of the "every round is counted" plan: agy's <i>"Resets in 88h49m9s"</i> said none
     /// of the spent words, and the ladder climbed four launches into a reset days away. A stated reset inside the budget
     /// is still waited out by the ladder's own steps.
     /// </remarks>
@@ -681,7 +681,7 @@ public sealed class BoundedScheduler(
     /// <summary>
     /// Waits out one step of the ladder; <c>false</c> when the round ended first. Never throws the cancellation — the
     /// launches the turn already paid for live only in the ladder's locals, and a throw would drop them from the ledger
-    /// (the epic-3 code round of research/PLAN_every_round_is_counted.md).
+    /// (the epic-3 code round of the "every round is counted" plan).
     /// </summary>
     private static async Task<bool> WaitedOut(TimeSpan wait, CancellationToken ct)
     {
@@ -745,7 +745,7 @@ public static class ReviewerSummaryFactory
 
     /// <summary>
     /// The same sentence with the vendor's line WHOLE — for the ledger's outcome and the log's reason, which are where a
-    /// refusal is read back later (story 3.3 of research/PLAN_every_round_is_counted.md).
+    /// refusal is read back later.
     /// </summary>
     /// <remarks>
     /// The cut at <see cref="ReasonLength"/> is right for a cell and was wrong here: agy's weekly refusal reached the
@@ -763,7 +763,7 @@ public static class ReviewerSummaryFactory
     private static string Described(ReviewerOutcome outcome, int cap) => outcome switch
     {
         ReviewerOutcome.TimedOut => "timeout",
-        // Its own word (story 3.2 of research/PLAN_every_round_is_counted.md): the caller's token killed it, and "timeout"
+        // Its own word: the caller's token killed it, and "timeout"
         // sent a person to look at a vendor that was never slow.
         ReviewerOutcome.Cancelled => "cancelled",
         // The real number, because after the ladder it is not always one — and a round that says
@@ -856,7 +856,7 @@ public static class ReviewerSummaryFactory
     /// The vendor's own line that a diagnosis matched, after the cure: ` — the vendor said: …`, or nothing.
     /// </summary>
     /// <remarks>
-    /// <para>D4 of todo/PLAN_a_spent_kimi_quota_is_not_a_lost_sign_in.md. A cure alone threw away the one line the capture step
+    /// <para>D4 of the "a spent kimi quota is not a lost sign in" plan. A cure alone threw away the one line the capture step
     /// needs — what Kimi actually said about a spent quota. Only the FIRST line that holds the table's marker is kept (never a
     /// stack frame or a version banner), without our shim's tag.</para>
     /// <para><b>Redacted first, cut second.</b> A cut made first can leave the head of an account id that no pattern then matches.

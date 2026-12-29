@@ -16,7 +16,7 @@ namespace CoaiMcp.Api;
 /// </summary>
 /// <remarks>
 /// <para><b>Why it exists.</b> A dialect row in <c>shared/api-dialects.json</c> is written from what
-/// a vendor ANSWERED, never from its documentation (PLAN_feature_review.md §4.10, §6 S0.5). This mode
+/// a vendor ANSWERED, never from its documentation. This mode
 /// is the product's own key path used as the instrument: it reads the vault exactly as every mode does,
 /// through <see cref="KeyVault.ReadFromConfigurationAsync"/> — <c>COAI_CREDS_KEY</c> from the settings
 /// file the panel writes, with this process's environment outranking it — runs
@@ -73,7 +73,7 @@ internal static class ProbeApiMode
         HttpMessageHandler? handler = null)
     {
         // A probe that spends writes its usage line into the data directory (UsageLedger), and that write made a NAMED
-        // data folder that is missing (research/PLAN_names_and_a_missing_root.md, measured: `usage.jsonl`). Refused before
+        // data folder that is missing (measured: `usage.jsonl`). Refused before
         // anything is read or spent — the dispatch refuses it too; this entry point takes its own environment.
         if (PanelSettings.NamedRootMissing(env, File.GetAttributes) is { Length: > 0 } missing)
         {
@@ -140,7 +140,7 @@ internal static class ProbeApiMode
         // No client-wide timeout: each call carries its own, below.
         http.Timeout = Timeout.InfiniteTimeSpan;
         // Every completion sent with the real key is written down as it is spent (story 3.3 of
-        // research/PLAN_every_round_is_counted.md) — into this machine's one ledger, under the row it probed.
+        // the "every round is counted" plan) — into this machine's one ledger, under the row it probed.
         var ledger = new UsageLedger(SettingsFile.DataDirFrom(env).Path);
         var report = await ProbeAsync(probe, key, http, note, (variant, spent) => Written(ledger, row?.Provider ?? vendor, probe.Model, variant, spent));
         await output.WriteLineAsync(Render(probe, report));
@@ -270,11 +270,11 @@ internal static class ProbeApiMode
 
     /// <summary>
     /// One completion as a ledger line — kind <c>probe</c>, stage <c>Probe</c>, the variant as its role, the model it
-    /// asked, and what the endpoint reported (story 3.3 of research/PLAN_every_round_is_counted.md).
+    /// asked, and what the endpoint reported.
     /// </summary>
     /// <remarks>
     /// <para>Before this the matrix spent ten completions per run against a metered key and wrote nothing — row 7 of the
-    /// paid-path census (research/RESULTS_vendor_quota_gauges.md §5.1): a probe's money sat in the vendor's bill and in
+    /// paid-path census: a probe's money sat in the vendor's bill and in
     /// no record here. A probe is not a round, so it is its own kind and has no turn and no attempt.</para>
     /// <para>The outcome is the ALLOWLIST's words only — <c>ok</c>, <c>HTTP 400 (refused frequency_penalty)</c>,
     /// <c>no answer</c> — never the vendor's text, which this mode prints only after redaction and a cap: the ledger
@@ -288,7 +288,7 @@ internal static class ProbeApiMode
 
     /// <summary>
     /// What a probe's request ran with: <c>api</c>, and the effort the variant SENT labelled <c>row</c> — "sent, from what coai fills
-    /// in" (decision D3 of todo/PLAN_the_round_counter_tail_E3.md). No version and no tier: nothing here asked or sent either.
+    /// in". No version and no tier: nothing here asked or sent either.
     /// </summary>
     private static LaunchOptions RanWith(Variant variant) =>
         LaunchOptions.Of("api", string.Empty, new OptionChoice(variant.Effort, OptionSources.Row), new OptionChoice(string.Empty, string.Empty), CliDefaults.None);

@@ -77,7 +77,7 @@ import { type ChatModuleDoor, hostRuntime, loadShellModule, MODULE_CHAT } from '
 
 /**
  * What activation hands back. Read-only, and read by the `test:host` scenarios — a host cannot reach this extension's
- * `globalState` any other way (research/PLAN_paths_per_side.md E2.4: activation leaves a `coai.sideSeen@` record).
+ * `globalState` any other way (the "paths per side" plan E2.4: activation leaves a `coai.sideSeen@` record).
  */
 export interface CoaiExports {
   /** The sides this profile has been used on, as Setup › This side lists them. */
@@ -142,7 +142,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
   const cliPathKeep = startCliPathKeep(context);
   measureMark('oldPathWatch');
   // The review roles know this window's side from the start: the Settings page edits them as well as the Review
-  // roles tab, and either can be the first (PLAN_one_model_catalog.md E4.3).
+  // roles tab, and either can be the first (the "one model catalog" plan E4.3).
   bindRoles(context);
   // The chat reads this side's catalog rows (E4.6a).
   bindChatSide(context);
@@ -168,7 +168,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
     // The spending tab's two commands go to the sidebar's provider, which owns the window choice,
     // the price cache and the "forget" marks — one owner, whichever surface shows the numbers.
     // A window press re-asks the Team servers too: their figures are cached per window, and the new one's are not
-    // fresh (todo/PLAN_team_usage_by_person.md, 1.1).
+    // fresh (1.1).
     onUsageWindow: async (window) => {
       panelRef.setUsageWindow(window);
       await askTheTeamServers(roundsLog, panelRef);
@@ -259,7 +259,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
         await roundsLog.tell(key, 'failed', []);
       }
     },
-    // The Team server tab (todo/PLAN_team_usage_by_person.md, 1.3): each of these changes what the host asks for,
+    // The Team server tab (1.3): each of these changes what the host asks for,
     // pushes the tab at once — "Asking <server>…" — and asks; the answer pushes it again when it lands.
     onTeamWindow: async (id) => {
       panelRef.setTeamWindow(id);
@@ -315,7 +315,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
   // Whatever a page is still waiting on is settled as not done when the window goes away (inFlight.ts).
   context.subscriptions.push({ dispose: () => { panel.dispose(); } });
   // A Team-server answer landing repaints the rounds log too, not only the sidebar — the page is where the company
-  // figures are, and it may be open with the sidebar closed (todo/PLAN_team_usage_by_person.md, 1.1).
+  // figures are, and it may be open with the sidebar closed (1.1).
   panel.onTeamUsageChanged = () => { void refreshRoundsLog(roundsLog, panel); };
   // The Rounds page draws from the cached store reach and does not wait for the probe; when the probe changes the cache it repaints.
   // `refreshRoundsLog` returns at once when the page is closed, so a probe landing late never paints a disposed webview.
@@ -340,7 +340,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
   // the last update is still running the build it started with. One of those reverted a
   // Team-server reviewer on 2026-09-07 by rewriting a runtime it did not know. An older build now
   // stands down and says so, once.
-  // What the installed coai-mcp accepts (`--features`, PLAN_one_model_catalog.md E2) — one cache for the window: the
+  // What the installed coai-mcp accepts (`--features`, the "one model catalog" plan E2) — one cache for the window: the
   // settings file reads its last settled answer without spawning, and the catalog migration asks it per run. Every
   // settled answer writes the file again — the first one this session, and an updated binary's.
   // A settled answer means a binary answered — after an install, an update, a restart — and the file is written again:
@@ -362,9 +362,9 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
     underSettingsLock,
     // Read at every sync, never spawned: the last `--version` answer the panel's probe cached for
     // this side's binary, else the install record. It gates an `api` row out of the file of a
-    // server too old to know the runtime (PLAN_feature_review.md §4.13).
+    // server too old to know the runtime.
     () => knownServerVersion(context.globalStorageUri, context.globalState),
-    // An api row's price crosses with the row (PLAN_feature_review.md S3.7): the window's shared book,
+    // An api row's price crosses with the row (the "feature review" plan S3.7): the window's shared book,
     // asking the row's own provider first when its endpoint names one.
     () => (vendor) => PRICE_BOOK.priceOf(vendor.model, vendor.baseUrl),
     // A catalog field crosses only when the binary lists it; what it last settled on, never a spawn per write.
@@ -387,7 +387,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
   onDataRootBack(() => { mirrorSettings(settingsSync); });
   // When each new control of the Settings page was first seen here, so its "new" mark lasts a week (newTags.ts).
   void context.globalState.update(FIRST_SEEN_KEY, seenNow(context.globalState.get(FIRST_SEEN_KEY), NEW_CONTROLS, Date.now()));
-  // The sides this profile has been used on (research/PLAN_paths_per_side.md E2.2): this side stamped at most once a day,
+  // The sides this profile has been used on (the "paths per side" plan E2.2): this side stamped at most once a day,
   // the sides gone for 90 days pruned — never awaited, so a slow store never delays a window's start.
   // A refusal is logged to the extension host, never a toast: the side is tried again at the next start.
   void stampThisSide(context.globalState, sideHereOf(thisSide(context.globalStorageUri), process.platform), Date.now(), (error) => {
@@ -396,7 +396,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
   // Ask once now: the settled answer writes the file again (above) — so a system prompt crosses this session.
   void askFeatures();
   // Every consultant and question-consultant model DEFINITION moves into the catalog once, per settings layer
-  // (PLAN_one_model_catalog.md E1.3). The env block it leads to is the one written above, byte for byte, so the
+  // (the "one model catalog" plan E1.3). The env block it leads to is the one written above, byte for byte, so the
   // mirror after it is a no-op unless something was left; the panel is redrawn so a section reads the new rows.
   // The Bugz model moves into the catalog only for a binary that ranks by the row's runtime (E2.1).
   void startCatalogMigration(context, () => {
@@ -475,13 +475,13 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
     // must be able to remove either. A command as well as a button for the reason the admin key has
     // one: a door that exists only behind the thing it unlocks is not a door.
     // Bugz keys saved before they were filed per server: the way back to them is this command, which the toast below
-    // only opens — nothing is filed by guessing which server issued them (research/PLAN_bugz_keys_per_server.md).
+    // only opens — nothing is filed by guessing which server issued them.
     bridge.registerCommand('coai.settleOldBugzKeys', () => settleOldBugzKeys(context.secrets, () => bugzServerThisSide(context))),
     bridge.registerCommand('coai.setBugsContributorKey', async () => {
       await askForContributorKey(context.secrets, bugzServerThisSide(context));
       await panel.render();
     }),
-    // The three tabs these opened are gone (PLAN_one_model_catalog.md E5.1 step 4): each command opens the Settings
+    // The three tabs these opened are gone (the "one model catalog" plan E5.1 step 4): each command opens the Settings
     // page at the place that holds its editor now, for one more release.
     ...editorRedirects((command, run) => bridge.registerCommand(command, run), (place) => { openSettings(panel, place); }),
     bridge.registerCommand('coai.editPhrases', () => { openPhrases(context); }),
@@ -517,14 +517,14 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
       await deleteTheOldDataFolder(context, (directory) => countStorage(context, directory));
       await panel.render();
     }),
-    // The data folder's backup (E4.S3 of research/PLAN_data_folder_backup.md): each press is the panel's own flow, so the palette and the Backup block are one road.
+    // The data folder's backup: each press is the panel's own flow, so the palette and the Backup block are one road.
     bridge.registerCommand('coai.backupNow', () => panel.backupNow()),
     // The argument is the move's own (`backupOfferAfterMove`), never a person's: a palette press has none and asks with the picker.
     bridge.registerCommand('coai.changeBackupDirectory', (offer?: unknown) => panel.changeBackupDirectory(backupOfferOf(offer))),
     bridge.registerCommand('coai.restoreBackup', () => panel.restoreBackup()),
     bridge.registerCommand('coai.help', showHelp),
     // The gear in the panel's title bar: everything configured once, in an editor tab of its own, painted by
-    // the same provider as the sidebar (research/PLAN_settings_page.md). The argument, when there is one, is a
+    // the same provider as the sidebar. The argument, when there is one, is a
     // tab id; the title bar and the palette pass none, and anything that is not a tab changes nothing.
     bridge.registerCommand('coai.openSettings', (tab?: unknown) => { openSettings(panel, tab); }),
     // `coai.installServer` is the install module's (v2 E4, s5-install-module). Both doors still repaint: the module announces a (re)installed server, and this
@@ -780,7 +780,7 @@ async function writeSettingsFile(json: string): Promise<void> {
   const target = vscode.Uri.joinPath(dataDir(), 'settings.json');
   const temp = vscode.Uri.joinPath(dataDir(), `settings.json.${process.pid}.tmp`);
   // Node's write and rename, never VS Code's: those make missing parent folders, so a named data root removed after
-  // `createDataDirectory` asked for it was made again by the write (research/PLAN_paths_per_side.md E5.7, risk item F).
+  // `createDataDirectory` asked for it was made again by the write (the "paths per side" plan E5.7, risk item F).
   await fsp.writeFile(temp.fsPath, json, 'utf8');
 
   // The last thing before the rename: are we still the holder? A process suspended past the stale
@@ -847,7 +847,7 @@ async function underSettingsLock(work: () => Promise<void>): Promise<boolean> {
  * The ONE road by which this file makes the data directory — for the settings file and for its lock.
  *
  * <p>It makes the default location, and a side folder inside a named root that exists; it REFUSES a named root that is
- * missing (research/PLAN_paths_per_side.md E5.7, decided with the operator as D3): creating `/mnt/z/coai` while the drive is
+ * missing (the "paths per side" plan E5.7, decided with the operator as D3): creating `/mnt/z/coai` while the drive is
  * not mounted wrote the server's settings into a bare mount point, and hid the one condition the page and the notice
  * now report. The refusal is the finding's sentence; the mirror reads it as a write it must not retry
  * (`no-data-root`), and the person is told once per start by the notice, never twice for one folder.</p>
@@ -913,7 +913,7 @@ function isAlreadyThere(e: unknown): boolean {
  * <p>The token is read before and after the staleness decision, so a lock that was RELEASED and
  * re-taken while this looked at it is left alone rather than deleted out from under its new owner.
  * That narrows the window; it does not close it, and the limit is recorded honestly in
- * `module_extension.md` — deleting a file by path is check-then-act, and there is no
+ * the extension module notes — deleting a file by path is check-then-act, and there is no
  * compare-and-unlink to be had.</p>
  */
 async function breakIfStale(): Promise<string> {

@@ -27,19 +27,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # Only the rules submodule — never `submodules: recursive`, which would drag whatever
-      # code submodules appear later into a markdown walk (conventions ROLLOUT.md).
-      - name: Conventions submodule
-        run: git submodule update --init --depth 1 .agents/conventions
-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-
-      - name: Shared instruction dependencies and pin verification
-        run: |
-          npm ci --ignore-scripts --prefix .agents/conventions
-          node .agents/conventions/tools/rules.mjs check --repo .
 
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
@@ -55,8 +45,8 @@ jobs:
         run: dotnet build dew_flow_connect_other_ais.slnx -c Release
 
       # xUnit v3 on Microsoft Testing Platform: the test project builds into a self-contained
-      # runner executable. `dotnet test` has no VSTest host here and would abort — never use it
-      # (.agents/conventions/common/testing.md). No `.exe` suffix on Linux.
+      # runner executable. `dotnet test` has no VSTest host here and would abort — never use it.
+      # No `.exe` suffix on Linux.
       - name: Test
         run: ./src_mcp/tests/bin/Release/net10.0/CoaiMcp.Tests
 
@@ -101,8 +91,6 @@ jobs:
       - name: Test the ingest server
         run: ./src_bugs/tests/bin/Release/net10.0/CoaiBugs.Tests
 
-      # The rules that check themselves: a misfiled plan and a stale pin are red builds,
-      # not discoveries.
       # The server ships as Native AOT and now carries a native dependency (SQLite). A trim or IL
       # warning that only appears at publish time used to be discovered by a release; it is a
       # pull-request check now, which is what the review gate asked for on 2026-09-05.
@@ -188,45 +176,6 @@ jobs:
           fi
           node .github/scripts/suppressions-only-shrink.mjs ${ABSENT:+"$ABSENT"} \
             src_vs_code/eslint-suppressions.json "$RUNNER_TEMP/base-suppressions.json"
-      # The raw-temp baseline only shrinks (E5 S6; common/test-leftovers-baseline.md, The ratchet). Never the creation flag here. PR 945 was the file's one creation and S7's first drain PR (the bench suite) removed its bypass. The file was drained to zero and deleted by S7-d (E5 S7, the coai-mcp suite's drain PR): this step now answers "absent now — drained" and still refuses a re-creation.
-      - name: The raw-temp baseline only shrinks
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          set -euo pipefail
-          git fetch --depth 1 origin "$BASE_SHA"
-          node .agents/conventions/tools/leftovers-check.mjs --repo . --baseline-shrinks --base "$BASE_SHA"
-      - name: Plan lifecycle
-        run: node .agents/conventions/tools/plan-lifecycle.mjs
-
-      # A pull request only REPORTS a lagging pin (`--warn`): a Dependabot bump PR is usually on its way,
-      # and the weekly `conventions-pin-schedule` run is the strict alarm. A push to main stays strict.
-      - name: Pin check
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-        run: |
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            node .agents/conventions/tools/pin-check.mjs --warn
-          else
-            node .agents/conventions/tools/pin-check.mjs
-          fi
-
-      # The Claude host adapter, which nothing else can notice going wrong: a session that never
-      # received the rules behaves exactly like one that received them and chose badly.
-      - name: Adapter check
-        run: node .agents/conventions/tools/adapter-check.mjs .
-
-      # This product's own gate rule is the shared one now, and this repository is where the text
-      # comes from — so a copy here would be the source disagreeing with itself.
-      - name: Gate snippet
-        run: node .agents/conventions/tools/gate-snippet-check.mjs
-
-      # The half of `csharp/dotnet-build.md` no file can enforce is a PreToolUse hook, and a hook is
-      # a thing that can silently stop being wired. This asks the repository instead: the response
-      # file is there, and it says what it has to say.
-      - name: Build flags
-        run: node .agents/conventions/tools/build-flags-check.mjs
 
   # THE SAME SUITES ON macOS, on every pull request.
   #
@@ -251,11 +200,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      # `StageRulesTests` reads the mounted rules; without the submodule it fails, as it once failed
-      # two releases (see release.yml's note on the same step).
-      - name: Conventions submodule
-        run: git submodule update --init --depth 1 .agents/conventions
 
       # E5 S4 (must-not-copy #12, the plan's P12): the Node run folder on macOS, where `os.tmpdir()` is /var/folders/… and a link into /private/var. The proofs of the run
       # folder and the runner's refusals run here. Seconds, not minutes; no `npm ci`.
@@ -346,14 +290,11 @@ jobs:
           if ($fileOwner.Equals($caller)) { throw 'step 0: the file owner equals the caller SID — the kernel-owner key would not separate the two fixtures (#6)' }
           exit 0
 
-      - name: Conventions submodule
-        run: git submodule update --init --depth 1 .agents/conventions
-
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 22
-      # E5 S2-B (plan Q6, D8): the extension's start-of-run sweep is the MOUNTED reference with the coai token; on Windows it
-      # must list and change nothing (F16 interim). The test file runs the real wrapper against the real reference here, with a
+      # E5 S2-B (plan Q6, D8): the extension's start-of-run sweep is `scripts/leftovers/leftovers-sweep.mjs` with the coai token; on Windows it
+      # must list and change nothing (F16 interim). The test file runs the real wrapper against the real sweep here, with a
       # fixture that is collectible on every other key — a valid owner-form claim of this owner, an old mtime, a gone owner,
       # inside the profile — so that survival can come only from the Windows gate, never from a malformed claim. It needs no
       # `npm ci`: its import graph is node: modules and repository files only (L5 of the same file pins that).
@@ -398,22 +339,9 @@ jobs:
           persist-credentials: false
           fetch-tags: true
 
-      # The snippet the ⋯ menu hands out and the shared rule six repositories load must be the same
-      # text, and the only test that can compare them reads the rule out of this submodule. Without
-      # this step that test has nothing to read — and it FAILS here rather than skipping, because a
-      # skip in CI is how a changed snippet merges behind a green tick. One submodule, depth 1: the
-      # job needs a markdown file, not a history.
-      - name: Conventions submodule
-        run: git submodule update --init --depth 1 .agents/conventions
-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-
-      - name: Shared instruction dependencies and pin verification
-        run: |
-          npm ci --ignore-scripts --prefix .agents/conventions
-          node .agents/conventions/tools/rules.mjs check --repo .
 
       # `npm ci` needs the lockfile to match; the extension has zero runtime dependencies,
       # so this installs only the build/test toolchain. The token-bearing install runs no lifecycle script (SonarCloud
@@ -462,7 +390,7 @@ jobs:
           npm run bundle
           ./node_modules/.bin/vsce package --no-dependencies
 
-  # The one job that runs a REAL VS Code. `research/module_tests.md` carried twelve rows ending
+  # The one job that runs a REAL VS Code. the tests module notes carried twelve rows ending
   # "NOT covered … needs an extension host" and called the absence its largest single gap.
   #
   # NOT REQUIRED TO MERGE, and that is deliberate rather than timid: it downloads a 325 MB editor and
@@ -484,15 +412,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Conventions submodule
-        run: git submodule update --init --depth 1 .agents/conventions
-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 22
-
-      - name: Shared instruction dependencies
-        run: npm ci --ignore-scripts --prefix .agents/conventions
 
       # No lifecycle script while the token is in the environment (S6505); they run in the next step, without it.
       - name: Install
@@ -538,15 +460,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Conventions submodule
-        run: git submodule update --init --depth 1 .agents/conventions
-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 22
-
-      - name: Shared instruction dependencies
-        run: npm ci --ignore-scripts --prefix .agents/conventions
 
       # `--ignore-scripts` (SonarCloud githubactions:S6505): the cold-start run needs `tsc` and the editor download of `@vscode/test-electron`, no dependency postinstall;
       # the sonarcloud job already builds and tests the extension this way.
@@ -668,11 +584,6 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-
-      # The process-tree test makes its temp folder through the repository's owned-folder helper, which imports the shared rules.
-      - name: Conventions submodule
-        if: steps.changed.outputs.run == 'true'
-        run: git submodule update --init --depth 1 .agents/conventions
 
       # No install script runs: the native binary is in the optional dependency of the platform.
       - name: Install (no install script)

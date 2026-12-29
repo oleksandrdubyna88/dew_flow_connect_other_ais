@@ -80,7 +80,7 @@ public abstract record SnapshotReading
 
 /// <summary>
 /// The last seven days of a store's rounds as a plain JSON file beside <c>coai.db</c>, written by the OWNING side after every round it records
-/// (E6.S1 of <c>todo/PLAN_the_round_counter_tail_E6.md</c>) — what the OTHER side's counter reads instead of opening a database across the
+/// — what the OTHER side's counter reads instead of opening a database across the
 /// <c>\\wsl.localhost</c> / drvfs boundary, where SQLite's WAL locks are not coordinated.
 /// </summary>
 /// <remarks>

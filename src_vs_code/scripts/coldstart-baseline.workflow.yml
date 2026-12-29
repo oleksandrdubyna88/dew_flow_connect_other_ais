@@ -1,6 +1,6 @@
 # The cold-start measurement of the v1 baseline (v2 epic E2 story S2). NOT a workflow of the current tree: `scripts/coldstart-overlay.mjs` copies this file to
 # `.github/workflows/cold-start-baseline.yml` of the OLD checkout (commit c24e5141 has no cold-start job in its ci.yml), so a pull request from the branch
-# `measure/v1-baseline` measures the old extension with the same harness and prints the numbers. See research/RESULTS_v2_start.md § 2.
+# `measure/v1-baseline` measures the old extension with the same harness and prints the numbers.
 #
 # The old extension activates itself at start-up (`onStartupFinished`), so it is measured with `--record-only`: three cold launches, no limits, and whether
 # the extension was already active at the clock is in the result. The log has the summary line, the per-step table and the row; the `cold-start-baseline-<os>`
@@ -28,15 +28,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Conventions submodule
-        run: git submodule update --init --depth 1 .agents/conventions
-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 22
-
-      - name: Shared instruction dependencies
-        run: npm ci --ignore-scripts --prefix .agents/conventions
 
       - name: Install
         working-directory: src_vs_code

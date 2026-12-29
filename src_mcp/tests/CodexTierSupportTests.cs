@@ -8,10 +8,10 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// Whether the installed codex can be told the standard tier is read off its own <c>--version</c>, on every ask, against
-/// the range in <c>shared/feature-availability.json</c> (research/PLAN_codex_tier_floor.md, change 3).
+/// the range in <c>shared/feature-availability.json</c> (change 3).
 /// </summary>
 /// <remarks>
-/// <para>Why it is asked at all (research/RESULTS_codex_service_tier_versions_2026-10-07.md): codex 0.110.0 through 0.130.0
+/// <para>Why it is asked at all: codex 0.110.0 through 0.130.0
 /// refuse <c>-c service_tier=default</c> at config load and fail the whole launch; 0.107.0 and older ignore the key, 0.131.0
 /// and newer accept it.</para>
 /// <para>Driven through the REAL fake CLI and the real launcher, as <see cref="VendorProbeTests"/> is: what is being tested

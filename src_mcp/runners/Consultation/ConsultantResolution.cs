@@ -16,7 +16,7 @@ public static class ConsultantResolution
 {
     /// <summary>
     /// The runtimes this build can hold a consultation with — the shared file's list itself, not a copy of it
-    /// (research/PLAN_one_model_catalog.md D4), so the panel offers exactly what this answers.
+    /// (the "one model catalog" plan D4), so the panel offers exactly what this answers.
     /// </summary>
     public static IReadOnlyList<string> Consulting => FeatureAvailability.Builtin.Consultant;
 
@@ -34,16 +34,16 @@ public static class ConsultantResolution
     private static IConsultantRuntime? OnACli(string runtime, VendorIdentity vendor) => runtime switch
     {
         // A custom endpoint riding the codex CLI (OpenRouter, DeepSeek) consults with ITS provider: the consultant
-        // carries the runtime's own -c overrides and key variable on every turn (PLAN_one_model_catalog.md E2.3).
+        // carries the runtime's own -c overrides and key variable on every turn (the "one model catalog" plan E2.3).
         "codex" => CodexOn(vendor),
         "claude" =>
             new ClaudeConsultant(RuntimeResolution.For(vendor) ?? new ClaudeRuntime(vendor.Provider), vendor.Provider),
         "antigravity" =>
             new AntigravityConsultant(RuntimeResolution.For(vendor) ?? new AntigravityRuntime(vendor.Provider), vendor.Provider),
-        // Mistral Vibe on the person's own subscription (S3 of todo/PLAN_vibe_and_kimi_runtimes.md), on the reviewer
+        // Mistral Vibe on the person's own subscription, on the reviewer
         // adapter its row resolves to — the one launch control and the export reading live there.
         "vibe" => VibeOn(vendor),
-        // Kimi Code on the person's own sign-in (E5.4 of todo/PLAN_vibe_and_kimi_runtimes_E5.md), composed over the reviewer adapter its row
+        // Kimi Code on the person's own sign-in, composed over the reviewer adapter its row
         // resolves to — the one launch control (KimiLaunch) and the report's reading live there.
         "kimi" => KimiOn(vendor),
         _ => null,
@@ -77,7 +77,7 @@ public static class ConsultantResolution
             RuntimeResolution.For(vendor) ?? new LocalRuntime(vendor.Provider, vendor.BaseUrl),
             vendor.Provider),
         // A hosted completion keeps no conversation either: the same shape as the local engine's, through the api shim
-        // (PLAN_one_model_catalog.md D9) — the adapter that already answered question rows, widened.
+        // (the "one model catalog" plan D9) — the adapter that already answered question rows, widened.
         "api" => new ApiConsultant(RuntimeResolution.For(vendor) ?? new ApiRuntime(vendor.Provider, vendor.BaseUrl), vendor.Provider, vendor.VaultName),
         _ => null,
     };

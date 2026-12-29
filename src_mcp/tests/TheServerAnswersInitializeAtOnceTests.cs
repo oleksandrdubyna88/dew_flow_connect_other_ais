@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The restart storm of 2026-10-06 (<c>todo/PLAN_an_idle_server_is_idle_and_starts_at_once.md</c>, D2): a client gives a
+/// The restart storm of 2026-10-06 (D2): a client gives a
 /// server about thirty seconds to answer <c>initialize</c>, and this server first read the vault (<c>creds config</c>, a
 /// thirty-second timeout of its own) and then built its service with every startup sweep, all before it read a byte of
 /// stdin. That took 19–32 s in the logs and 30–62 s on a copy of the data; the client killed it, started another, and seven sessions did it together.

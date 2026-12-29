@@ -8,7 +8,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// E1.S3 of <c>todo/PLAN_cons_asks_several_consultants.md</c>, T1: the pure rules of a call that asks several consultants — the status, the order
+/// E1.S3 of the "cons asks several consultants" plan, T1: the pure rules of a call that asks several consultants — the status, the order
 /// of the fences, the cost sum, the give-back — as tables, so the fan-out has only IO left in it.
 /// </summary>
 public sealed class ConsultationGroupRulesTests

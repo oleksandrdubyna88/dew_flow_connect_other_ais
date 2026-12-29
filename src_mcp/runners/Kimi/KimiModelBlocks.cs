@@ -33,7 +33,7 @@ public abstract record BlocksLoad
 
 /// <summary>
 /// <c>shared/kimi-model-blocks.json</c>, embedded: the model block coai writes into an owned Kimi home when the person has
-/// none of their own for the model a launch names (D10 and D19 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>; E4.2).
+/// none of their own for the model a launch names (E4.2).
 /// </summary>
 /// <remarks>
 /// <para>One entry per CURATED id, in D10's order, the first being the default: <see cref="KimiModels.Curated"/> IS this

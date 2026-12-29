@@ -3,12 +3,12 @@ import { thisSideLabel } from './consultantSides';
 import { familyOf, type PathFamily } from './pathFamily';
 
 /**
- * The sides this profile has been used on (research/PLAN_paths_per_side.md, design (a) option A, E2.1).
+ * The sides this profile has been used on (design (a) option A, E2.1).
  *
  * <p><b>Why a record at all.</b> A path setting can hold a Windows value and a WSL value only once something says both
  * sides are in use — and nothing in VS Code says it: user settings are shared by a WSL window and a plain Windows window
  * on one machine, and neither is told the other exists. So every window stamps ITS side into `globalState`, the one store
- * all windows of a profile share (measured: `research/RESULTS_side_registry_reaches_the_other_window.md` — a stamp from
+ * all windows of a profile share (measured: the "side registry reaches the other window" measurement — a stamp from
  * one side is seen by the other side's already-open window at its next read, no reload). `globalState` is not synced by
  * Settings Sync (no `setKeysForSync`), so another MACHINE's sides never appear here.</p>
  *

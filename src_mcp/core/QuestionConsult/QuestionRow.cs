@@ -4,8 +4,7 @@ using System.Text.RegularExpressions;
 namespace CoaiMcp.Core.QuestionConsult;
 
 /// <summary>
-/// One row of the question consultant: a model and exactly one base prompt, on or off
-/// (PLAN_question_consultant.md, §0 item 3 and the accepted defaults).
+/// One row of the question consultant: a model and exactly one base prompt, on or off.
 /// </summary>
 /// <param name="Id">The row's own id — what the record, the ledger and the reply name it by.</param>
 /// <param name="Vendor">The vendor id: a definition's own, or a reviewer row's to borrow runtime and path from.</param>
@@ -17,7 +16,7 @@ namespace CoaiMcp.Core.QuestionConsult;
 /// <param name="Prompt">The id of the ONE base prompt this row runs — the same prompt may sit on several rows.</param>
 /// <param name="Enabled">Whether the row runs. At most <see cref="QuestionRows.MaxActive"/> rows may be on.</param>
 /// <param name="Row">The catalog row this row refers to, as the extension wrote it — its options (effort, system prompt,
-/// timeout, price) for the launch (research/PLAN_one_model_catalog.md, C2). Raw JSON, read where <c>ProviderSettings</c> is
+/// timeout, price) for the launch (C2). Raw JSON, read where <c>ProviderSettings</c> is
 /// known; empty when the row carries none.</param>
 public sealed record QuestionRow(
     string Id,

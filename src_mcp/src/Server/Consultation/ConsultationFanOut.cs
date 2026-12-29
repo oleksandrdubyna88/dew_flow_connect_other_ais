@@ -14,7 +14,7 @@ internal sealed record GroupCall(TurnCaller Caller, IReadOnlyList<ConsultantChoi
 internal sealed record GroupFollowUp(TurnCaller Caller, string Group, string Repo, string Problem, IReadOnlyList<string> Files);
 
 /// <summary>
-/// ONE <c>cons</c> call that asks several consultants at once (E1.S3 of <c>todo/PLAN_cons_asks_several_consultants.md</c>, D4 to D7, D10, D11) —
+/// ONE <c>cons</c> call that asks several consultants at once (D4 to D7, D10, D11) —
 /// each on its own conversation, all in parallel, each with its own deadline — and the one reply that tells how each of them ended.
 /// </summary>
 /// <remarks>

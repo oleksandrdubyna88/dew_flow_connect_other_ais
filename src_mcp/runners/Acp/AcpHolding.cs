@@ -4,7 +4,7 @@ namespace CoaiMcp.Runners.Acp;
 
 /// <summary>
 /// What taking a profile's hold on its sign-in came to — a closed union, so "somebody else holds it" and "cannot be held at all" are
-/// never one answer (E4.3, the shim's side of decision 10 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>).
+/// never one answer (E4.3, the shim's side of decision 10 of the "vibe and kimi runtimes E4" plan).
 /// </summary>
 public abstract record AcpHolding
 {

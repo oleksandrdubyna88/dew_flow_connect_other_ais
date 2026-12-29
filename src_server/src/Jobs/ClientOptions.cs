@@ -4,7 +4,7 @@ using CoaiMcp.Core.Catalog;
 
 namespace CoaiServer;
 
-/// <summary>The operator's say over a request's contract-2 fields (research/PLAN_one_model_catalog.md E2.5).</summary>
+/// <summary>The operator's say over a request's contract-2 fields (the "one model catalog" plan E2.5).</summary>
 /// <param name="AcceptSystemPrompt">
 /// <c>Coai:AcceptClientSystemPrompt</c>, off by default: a client's text in a prompt that runs on the company's accounts is
 /// the operator's decision, not the client's.
@@ -19,7 +19,7 @@ public sealed record ClientOptionsPolicy(bool AcceptSystemPrompt = false, string
 /// <param name="EffortFrom">
 /// What became of the request's effort, in the ledger's words (<see cref="CoaiMcp.Runners.Reviewers.OptionSources"/>):
 /// <c>row</c> taken as asked, <c>server</c> lowered to the cap, <c>dropped</c> refused — empty when the request asked none.
-/// The job carries it to its ledger line (story 3.4 of research/PLAN_every_round_is_counted.md), because by the time the line
+/// The job carries it to its ledger line, because by the time the line
 /// is written the notes the client was answered with are long gone.
 /// </param>
 public sealed record TakenOptions(
@@ -60,7 +60,7 @@ public static class ClientOptions
 
     /// <summary>
     /// What became of the request's effort, in the ledger's words — read off the same notes the client is answered with,
-    /// so the line and the answer cannot tell two stories (story 3.4 of research/PLAN_every_round_is_counted.md).
+    /// so the line and the answer cannot tell two stories.
     /// </summary>
     private static string EffortFromOf(string asked, FieldNoteDto[] dropped, FieldNoteDto[] clamped) => asked.Length switch
     {

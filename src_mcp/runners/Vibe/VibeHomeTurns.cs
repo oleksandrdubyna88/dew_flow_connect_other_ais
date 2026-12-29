@@ -1,7 +1,7 @@
 namespace CoaiMcp.Runners.Vibe;
 
 /// <summary>
-/// One Vibe turn at a time per coai-owned home (D17 of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>: "turns sharing a home
+/// One Vibe turn at a time per coai-owned home (D17 of the "vibe and kimi runtimes" plan: "turns sharing a home
 /// are serialised").
 /// </summary>
 /// <remarks>

@@ -8,7 +8,7 @@ namespace CoaiMcp.Server;
 /// runtime, the turn cap, the memory mode, the carry budget and the row's instruction.
 /// </summary>
 /// <remarks>
-/// Moved out of <see cref="ConsultationService"/> by E1.S3 of <c>todo/PLAN_cons_asks_several_consultants.md</c>, because a call that asks
+/// Moved out of <see cref="ConsultationService"/> by E1.S3 of the "cons asks several consultants" plan, because a call that asks
 /// several consultants builds one record per consultant from ONE read of the head (D4) and the service must not grow. It is pure: the head
 /// and the clock are arguments.
 /// </remarks>

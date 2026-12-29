@@ -1,5 +1,5 @@
 /**
- * A "?" clicked in a real browser flips nothing — research/PLAN_consult_limits_kinds_and_help.md.
+ * A "?" clicked in a real browser flips nothing — the "consult limits kinds and help" plan.
  *
  * <p>A click anywhere inside a `<label>` activates the control it labels, so a "?" inside a checkbox's
  * label turned the setting on or off when somebody only wanted to read what it does. Whether a click

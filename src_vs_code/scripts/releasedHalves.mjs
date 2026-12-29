@@ -152,11 +152,11 @@ function git(cwd, args) {
  * tag's source compiled by its own `tsconfig.json` is the same code without the minifier; the rounds-log
  * page, the one place minification has ever changed behaviour here, is bundled again by the caller.</p>
  *
- * <p><b>A local clone, not a worktree.</b> `prepare-gate.mjs` runs the conventions resolver's `check`,
- * which needs a real repository with its submodule at the pin; a `git clone --shared` gives it one
- * without registering a worktree other sessions would see. The submodule is cloned from THIS checkout's
- * mount, so no network is used when the pin is already here, and dependencies are linked from this
- * checkout when the lock files are byte-identical (installed otherwise).</p>
+ * <p><b>A local clone, not a worktree.</b> A release tagged before the gate rules moved into this repository
+ * builds them from the rules submodule it pinned, which needs a real repository; a `git clone --shared` gives
+ * it one without registering a worktree other sessions would see. That submodule is fetched from the URL the
+ * tag's own `.gitmodules` names. Dependencies are linked from this checkout when the lock files are
+ * byte-identical (installed otherwise).</p>
  */
 export function releasedExtension(into, tag = '') {
   const wanted = tag === '' ? newestPublished('extension-v') : tag;
@@ -167,8 +167,8 @@ export function releasedExtension(into, tag = '') {
   const steps = [
     () => git(into, ['clone', '-q', '--shared', '--no-checkout', HERE, root]),
     () => git(root, ['checkout', '-q', '--detach', wanted]),
-    () => git(root, ['config', 'submodule..claude/rules/shared.url', path.join(HERE, '.agents', 'conventions')]),
-    () => git(root, ['-c', 'protocol.file.allow=always', 'submodule', 'update', '--init', '-q', '.agents/conventions']),
+    // Only a tag that still mounted the rules has a submodule to fill.
+    () => (existsSync(path.join(root, '.gitmodules')) ? git(root, ['submodule', 'update', '--init', '-q']) : { status: 0, stderr: '' }),
   ];
   for (const step of steps) {
     const done = step();
@@ -178,8 +178,9 @@ export function releasedExtension(into, tag = '') {
       return undefined;
     }
   }
+  const mount = path.join(root, '.agents', 'conventions');
   const linked = [
-    dependencies(path.join(HERE, '.agents', 'conventions'), path.join(root, '.agents', 'conventions')),
+    !existsSync(path.join(mount, 'package.json')) || dependencies(mount, mount),
     dependencies(path.join(HERE, 'src_vs_code'), path.join(root, 'src_vs_code')),
   ];
   if (linked.some((ok) => !ok)) {

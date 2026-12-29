@@ -13,7 +13,7 @@ namespace CoaiMcp.Server;
 /// record, the ledger and the health file — ending in a <see cref="TurnOutcome"/> rather than in a reply.
 /// </summary>
 /// <remarks>
-/// <para>Moved out of <see cref="ConsultationService"/> by E1.S2 of <c>todo/PLAN_cons_asks_several_consultants.md</c>, with no
+/// <para>Moved out of <see cref="ConsultationService"/> by E1.S2 of the "cons asks several consultants" plan, with no
 /// change of behaviour: the service wrote the reply from inside the turn, and a call that asks several consultants needs the
 /// turn as a unit that returns a value (the service now writes today's reply from it). Two things the turn used to do for
 /// itself are handed in by its caller instead (<see cref="TurnStart"/>): the first snapshot of the checkout and the shaped tree.</para>
@@ -52,7 +52,7 @@ internal sealed class ConsultationTurnRunner(
     {
         var nonce = Guid.NewGuid().ToString("N")[..8];
         // An antigravity consultant cannot list or search in plan mode: coai does it for it, read-only, inside this
-        // checkout (research/PLAN_agy_searches_through_coai.md, S3) — the prompt then teaches the block, the turn serves it.
+        // checkout (S3) — the prompt then teaches the block, the turn serves it.
         consultant = consultant.Runtime is AntigravityConsultant agy ? consultant with { Runtime = agy.With(new WorkspaceLookup([repo])) } : consultant;
         // A consultant that must not stand in the checkout (Vibe, D6) stands in the conversation's ONE snapshot of the live
         // tree, refreshed now, on its own coai-owned home (D17) — held until the turn is read; every other one: the checkout.
@@ -69,10 +69,10 @@ internal sealed class ConsultationTurnRunner(
 
         var ready = (ConsultantPreparation.Ready)prepared;
         // The row's system prompt is redacted from what the child says, as a reviewer's is: a CLI echoes its prompt, and a
-        // failing one quotes it into the reason that reaches the record and the reply (research/PLAN_one_model_catalog.md, C2).
+        // failing one quotes it into the reason that reaches the record and the reply (C2).
         var launch = RowLaunchOptions.Answering(consultant.Runtime.Build(ready.Launch), consultant.Row, ready.Launch.Settings) with { Redact = ConsultantTurnInputs.Redacted(record.RowInstruction) };
         // From here the turn is BILLED and fenced under the model that ran: a row that names none runs on its adapter's default (decision 75),
-        // and says what it ran with (E3.S1 of todo/PLAN_the_round_counter_tail_E3.md).
+        // and says what it ran with.
         consultant = consultant with { Model = ModelRan.Of(launch.Model, consultant.Model), RanWith = launch.RanWith };
         // What the turn is SENT rides the record from here on, so every ending — answered or failed — carries it.
         var asking = record with { Status = ConsultationStatuses.Asking, RunnerPid = Environment.ProcessId, UpdatedUtc = ConsultationStore.Stamp(DateTime.UtcNow), Confinement = ready.Confinement };
@@ -186,7 +186,7 @@ internal sealed class ConsultationTurnRunner(
             Toolbox: shows.Toolbox,
             // The consultant's row's own instruction, FROZEN when the consultation opened (C2) — from the record, like the rest.
             RowInstruction: record.RowInstruction,
-            // By its path: an antigravity consultant does not run from the checkout (research/PLAN_agy_cannot_write_its_roots.md),
+            // By its path: an antigravity consultant does not run from the checkout,
             // and a Vibe one reads the conversation's snapshot, never the checkout it cannot reach (M-V11).
             Checkout: shows.Checkout));
     }

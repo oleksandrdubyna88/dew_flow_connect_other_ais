@@ -10,7 +10,7 @@ import { DEFAULTS, envBlock } from '../settingsShape';
 import { DEFAULT_VENDORS, Vendor } from '../vendors';
 
 /**
- * The `api` runtime's version gate and its dialect (PLAN_feature_review.md §4.13, S1.2 part iv).
+ * The `api` runtime's version gate and its dialect (S1.2 part iv).
  *
  * <p><b>The seam is the settings FILE, not the panel.</b> An older `coai-mcp` reads the file and turns a
  * runtime it does not know into codex WITH the base URL — a Grok review through the Codex CLI against

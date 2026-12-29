@@ -36,7 +36,7 @@ public static class ConsultationMemories
 /// <summary>One answered turn, as the record keeps it.</summary>
 /// <param name="FollowedUp">
 /// The answer came from a SECOND launch that continued the first in the same conversation, because the
-/// first answered nothing past a denied permission (<c>ConsultantTurn</c>, PLAN_the_consultant_works_on_every_vendor.md
+/// first answered nothing past a denied permission (<c>ConsultantTurn</c>, the "consultant works on every vendor" plan
 /// E1.3). Trailing and defaulted, so every record already on disk reads as the one launch it was.
 /// </param>
 /// <param name="Confinement">
@@ -140,7 +140,7 @@ public sealed record ConsultationRecord(
 
     /// <summary>
     /// What the consultation was FOR — <c>stuck</c>, <c>cadence</c> or <c>risk</c>
-    /// (<c>research/PLAN_consult_on_a_cadence.md</c>). Absent on every record older than the cadence, which
+    /// Absent on every record older than the cadence, which
     /// reads as <c>stuck</c> because that is what every one of them was.
     /// </summary>
     public string Kind { get => field ?? Core.Consultation.ConsultKinds.Stuck; init; } = Core.Consultation.ConsultKinds.Stuck;
@@ -175,7 +175,7 @@ public sealed record ConsultationRecord(
     public string WorkItem { get => field ?? string.Empty; init; } = string.Empty;
 
     /// <summary>
-    /// The consultant's row's system prompt as it stood when this consultation opened (research/PLAN_one_model_catalog.md, C2)
+    /// The consultant's row's system prompt as it stood when this consultation opened (C2)
     /// — frozen with the model and the runtime, because a turn's prompt is composed from the record alone: an edit made
     /// today never reaches a conversation opened yesterday. Empty for none, and for a record written before it existed.
     /// </summary>
@@ -183,7 +183,7 @@ public sealed record ConsultationRecord(
 
     /// <summary>
     /// The id of the call that asked several consultants at once, when this conversation is one of them (E1.S3 of
-    /// <c>todo/PLAN_cons_asks_several_consultants.md</c>, D7); empty on a conversation asked alone and on every record written before it.
+    /// the "cons asks several consultants" plan, D7); empty on a conversation asked alone and on every record written before it.
     /// </summary>
     /// <remarks>
     /// There is no group file: the consultants of one call are the records that carry the same group id. Each record is still ONE
@@ -207,7 +207,7 @@ public sealed record ConsultationRecord(
     /// <remarks>
     /// <para>Three fields beside <see cref="Reason"/> rather than inside it, because a sentence is for a
     /// person and these are for a reader: the panel draws the kind's label and the cure, an export counts
-    /// kinds, and none of them should parse English to do it (PLAN_the_consultant_works_on_every_vendor.md,
+    /// kinds, and none of them should parse English to do it (the "consultant works on every vendor" plan,
     /// E2.4). An old record has none of them and reads empty — the null-normalising accessor, like every
     /// field here.</para>
     /// </remarks>

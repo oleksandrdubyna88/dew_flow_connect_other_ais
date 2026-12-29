@@ -1,7 +1,7 @@
 // GENERATED FILE — do not edit by hand.
 //
 // Written by `node scripts/generate-feature-availability.mjs` from `shared/feature-availability.json`
-// (PLAN_one_model_catalog.md, D4). Edit the seed and run the script; `featureAvailability.test.ts` fails
+//. Edit the seed and run the script; `featureAvailability.test.ts` fails
 // if this file and the seed disagree, and `generatedFilesAreCurrent.test.ts` fails if this file and the
 // generator do.
 import type { Runtime } from './models';
@@ -80,14 +80,14 @@ export const EFFORT: readonly EffortRow[] = [
     source: 'unmeasured',
     levels: [],
     measuredWith: '',
-    note: 'Mistral Vibe 2.26.1 has no effort flag, and nothing has been shown setting one per launch (todo/PLAN_vibe_and_kimi_runtimes.md, S2).',
+    note: 'Mistral Vibe 2.26.1 has no effort flag, and nothing has been shown setting one per launch.',
   },
   {
     runtime: 'kimi',
     source: 'unmeasured',
     levels: [],
     measuredWith: '',
-    note: "Kimi Code 2.1.1's k3 models carry thinking levels (low, high, max) in the session's own model list (M-K7), but nothing has been shown taking effect, so no level is sent (todo/PLAN_vibe_and_kimi_runtimes.md, S4).",
+    note: "Kimi Code 2.1.1's k3 models carry thinking levels (low, high, max) in the session's own model list (M-K7), but nothing has been shown taking effect, so no level is sent.",
   },
 ];
 
@@ -141,11 +141,11 @@ export const THINKING: readonly ThinkingRow[] = [
   {
     runtime: 'vibe',
     source: 'unmeasured',
-    note: 'Vibe’s models carry thinking levels in its own config, but no launch flag was shown taking effect (todo/PLAN_vibe_and_kimi_runtimes.md, S2).',
+    note: 'Vibe’s models carry thinking levels in its own config, but no launch flag was shown taking effect.',
   },
   {
     runtime: 'kimi',
     source: 'unmeasured',
-    note: 'Kimi’s k3 models announce thinking levels (low, high, max) in the session, but nothing was shown setting one per launch (todo/PLAN_vibe_and_kimi_runtimes.md, S4, M-K7).',
+    note: 'Kimi’s k3 models announce thinking levels (low, high, max) in the session, but nothing was shown setting one per launch (M-K7).',
   },
 ];

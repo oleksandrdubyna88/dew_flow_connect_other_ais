@@ -23,7 +23,7 @@ public sealed class NoGaugeCapture : IGaugeCapture
 }
 
 /// <summary>
-/// The codex gauge read (story 6.1a of research/PLAN_every_round_is_counted.md): <c>codex app-server</c> ·
+/// The codex gauge read: <c>codex app-server</c> ·
 /// <c>account/rateLimits/read</c>, run on the slot's own token set — under the lease the caller already holds, with the
 /// containment the epic-6 risk consultation fixed, in its order.
 /// </summary>
@@ -43,7 +43,7 @@ public sealed class NoGaugeCapture : IGaugeCapture
 /// slot that succeeds lifts the suspension (<c>SlotRegistry.MarkSucceeded</c>).</para>
 /// <para><b>What it logs.</b> Fixed codes and allow-listed numbers — the slot's name from <c>vendors.json</c>, a
 /// percentage, a window length, a code. Never a line of stdout or stderr, never an account id, never a machine name
-/// (research/RESULTS_vendor_quota_gauges.md §2.6: the raw stream carries all three).</para>
+/// (the "vendor quota gauges" measurement §2.6: the raw stream carries all three).</para>
 /// </remarks>
 /// <param name="launchers">
 /// Makes the launcher the reader runs through, given the tracker that records the reader's identity on the slot —

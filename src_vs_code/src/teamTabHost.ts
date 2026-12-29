@@ -4,7 +4,7 @@ import { USAGE_FRESH_MS, UsageWant } from './teamUsageCache';
 
 /**
  * The Review rounds page as the Team-server cache sees it — open or closed, in front or behind, showing the Team
- * server tab or not — and the clock it runs while open (todo/PLAN_team_usage_by_person.md, story 1.1).
+ * server tab or not — and the clock it runs while open.
  *
  * <p>Its own unit, free of `vscode`, because the defect it fixes lived in the wiring: only the page's own
  * `teamTab` message ever changed what the host asked for, a closing page sends no message, and a fresh page starts on

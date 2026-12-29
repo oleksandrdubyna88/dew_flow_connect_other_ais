@@ -90,7 +90,7 @@ the raw answers were still there when the metric turned out to be wrong.
 
 It says nothing about which findings were **worth having**, and that is deliberate. Counting findings
 ranks noise above insight: read one at a time against the code they name, the ranking by count
-inverted outright ([RESULTS_findings_that_are_worth_something.md](../research/RESULTS_findings_that_are_worth_something.md)).
+inverted outright (the "findings that are worth something" measurement).
 So worth is a second pass, over data already on disk — a change of mind about it costs a judgement,
 not another evening of rounds.
 

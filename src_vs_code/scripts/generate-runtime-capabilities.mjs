@@ -1,6 +1,6 @@
 // Regenerates src/runtimeCapabilities.generated.ts from shared/runtime-capabilities.json.
 //
-// The table belongs to neither half (PLAN_question_consultant.md, D3). coai-mcp EMBEDS it as a
+// The table belongs to neither half (D3). coai-mcp EMBEDS it as a
 // manifest resource and refuses a table that leaves a runtime × capability pair undecided; the panel
 // cannot embed anything, because the settings tab is drawn before any server has been started — so
 // the panel gets a generated copy, and `capabilityAdmission.test.ts` reads the seed itself and asserts
@@ -158,7 +158,7 @@ const union = (words) => words.map(lit).join(' | ');
 const file = `// GENERATED FILE — do not edit by hand.
 //
 // Written by \`node scripts/generate-runtime-capabilities.mjs\` from \`shared/runtime-capabilities.json\`,
-// the table coai-mcp embeds (PLAN_question_consultant.md, D3). Edit the seed and run the script;
+// the table coai-mcp embeds. Edit the seed and run the script;
 // \`capabilityAdmission.test.ts\` fails if this file and the seed disagree, and
 // \`generatedFilesAreCurrent.test.ts\` fails if this file and the generator do.
 

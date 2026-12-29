@@ -9,7 +9,7 @@ namespace CoaiMcp.Tests;
 /// <summary>
 /// The shared deleter of coai's own trees (<see cref="GitScratch.DeleteEvenIfReadOnly"/>) removes a link by its own name and
 /// never walks through it — so a tree holding a junction to somebody else's folder (a Kimi home's <c>credentials</c>, D19
-/// of <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>) is gone afterwards while the folder it pointed at keeps every file, its
+/// of the "vibe and kimi runtimes" plan) is gone afterwards while the folder it pointed at keeps every file, its
 /// bytes AND its read-only attribute.
 /// </summary>
 /// <remarks>
@@ -98,7 +98,7 @@ public sealed class DeletingAnOwnedTreeNeverEntersALinkTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// Vibe unpacks its plugin package with the ReadOnly attribute on its FOLDERS (research/RESULTS_vibe_confinement.md §26):
+    /// Vibe unpacks its plugin package with the ReadOnly attribute on its FOLDERS:
     /// a deleter that cleared files only removed every file and then failed on the first read-only folder, so a round's
     /// <c>vh-*</c> home was left for ever — the six-hour sweep calls the same deleter.
     /// </summary>

@@ -1,4 +1,4 @@
-// lib/native-run.mjs — the Windows half of the safe remote run (DN11 of todo/PLAN_kimi_and_vibe_on_native_linux.md, E1.S1): the lead
+// lib/native-run.mjs — the Windows half of the safe remote run (E1.S1): the lead
 // renders ONE run script per phase from scripts/native/run-template.sh and builds every ssh argument array. Pure — nothing here
 // starts a process or touches a file but the template read — so it is tested everywhere (native-run.test.mjs).
 //

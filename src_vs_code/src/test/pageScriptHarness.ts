@@ -8,7 +8,7 @@ import { camel } from './datasetName';
  *
  * <p>Moved out of `rolesPageHarness.ts`, where it was written for the roles page and then widened for every other page
  * (issue #467), because the new Settings page's tests run on it too and epic 5 deletes the roles page that file is
- * named for (research/PLAN_one_model_catalog.md, E5 prerequisite (b)). What the roles page alone needs, `runRolesPage`
+ * named for (E5 prerequisite (b)). What the roles page alone needs, `runRolesPage`
  * in `rolesPageHarness.ts`, stays there and is built on this. A second DOM shim is two shims that drift, and the one
  * thing a shim must be is the same for everybody asserting against it.</p>
  *
@@ -186,14 +186,14 @@ export interface Page {
   readonly body: Style;
   /** What the page wrote to `document.documentElement.style` — the root, which `rem` is measured from. */
   readonly root: Style;
-  /** The busy bar, when the page was run on a clock and drew one (research/PLAN_busy_marks_on_every_webview.md, E3). */
+  /** The busy bar, when the page was run on a clock and drew one (E3).*/
   readonly bar: Control | null;
 }
 
 /**
  * What the person's presses posted: every post but the page's own load-time `ready`, without the busy mark's `seq` and
  * `doc`. Whether a press is NUMBERED is rolesBusyMark.test.ts's question; these tests ask what it SAYS
- * (research/PLAN_busy_marks_on_every_webview.md, E3).
+ * (E3).
  */
 export function presses(page: Page): readonly Record<string, unknown>[] {
   return page.posted.filter((one) => one['type'] !== 'ready').map(({ seq: _seq, doc: _doc, ...rest }) => rest);

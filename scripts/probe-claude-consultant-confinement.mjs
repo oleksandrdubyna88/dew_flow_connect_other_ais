@@ -1,5 +1,5 @@
 // Probe: is the claude consultant's NEW argv confined, as SHIPPED — fresh and resumed?
-// Results: research/RESULTS_claude_consultant_confinement.md. Each arm is a real claude turn (the operator's plan).
+// Results: the "claude consultant confinement" measurement. Each arm is a real claude turn (the operator's plan).
 //
 //   node scripts/probe-claude-consultant-confinement.mjs <claude> <scratch dir> <out.json> <repeats> [restricted|tools-only]
 //   tools-only drops --restricted: the fallback for a claude too old to know it (2.1.197 refuses it, exit 1).

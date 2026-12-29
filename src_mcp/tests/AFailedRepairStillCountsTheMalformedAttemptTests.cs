@@ -80,7 +80,7 @@ public sealed class AFailedRepairStillCountsTheMalformedAttemptTests : IDisposab
         outcome.LastTurnUsage.TokensOut.Should().Be(50);
         outcome.TotalUsage.TokensIn.Should().Be(1000, "exactly once: no earlier turn to add it to twice");
 
-        // One line per paid launch since story 3.3 of research/PLAN_every_round_is_counted.md — this test asserted the
+        // One line per paid launch since story 3.3 of the "every round is counted" plan — this test asserted the
         // folded single line until then; the sum is what it always was.
         var lines = Recorded(outcome, "ledger-" + repairArgs[0]);
         lines.Should().HaveCount(2, "the malformed first launch and the failed repair, each its own line in one turn");

@@ -6,7 +6,7 @@ import type { PathFinding } from './pathFindings';
 
 /**
  * One Check press, as a process: `coai-mcp --check-consultant --caller <kind>` — E5.3 of
- * `research/PLAN_the_consultant_works_on_every_vendor.md`.
+ * the "consultant works on every vendor" plan.
  *
  * <p>Through ports, so the exit-code contract and the kill cap are tests: the spawn is `serverRun` in production (the
  * door that carries this window's data directory — a check run against the default directory would write its state
@@ -50,7 +50,7 @@ export interface CheckRunPorts {
 }
 
 /** Runs one check to its end and says what came of it. Never rejects for a state read that failed. */
-/** A model's check is kept under `model-<row id>` — the record `--check-model` writes (PLAN_one_model_catalog.md D10, E2.4). */
+/** A model's check is kept under `model-<row id>` — the record `--check-model` writes (the "one model catalog" plan D10, E2.4).*/
 export const MODEL_CHECK = 'model-';
 
 /** Whether a check key is a catalog row's rather than a caller kind's. */
@@ -98,7 +98,7 @@ function afterRootCheck(request: CheckRequest, missing: PathFinding | undefined)
 
 /**
  * Why a check is not spawned at all — '' when it is. A model's check with no row to read: the row was removed while the
- * paid turn was being confirmed. A NAMED data root that is missing (research/PLAN_names_and_a_missing_root.md, story
+ * paid turn was being confirmed. A NAMED data root that is missing (the "names and a missing root" plan, story
  * 3.3): the server's lock would make `<root>/consultations/health`, and the root with it — the folder nothing creates.
  */
 function notStarted(kind: string, input: string, missing: PathFinding | undefined): string {

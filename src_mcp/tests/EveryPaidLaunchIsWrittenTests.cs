@@ -11,7 +11,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Every paid launch is written, and written whole — story 3.3 of <c>research/PLAN_every_round_is_counted.md</c>, the
+/// Every paid launch is written, and written whole — story 3.3 of the "every round is counted" plan, the
 /// local half: one ledger line per launch of a reviewer turn, each saying what it was and sharing its turn's id, and a
 /// vendor's reason kept whole in the ledger and the log.
 /// </summary>
@@ -20,7 +20,7 @@ namespace CoaiMcp.Tests;
 /// rate-limit ladder were folded into the line of their turn (<c>ReviewerExecutor.AfterTheRepair</c>,
 /// <c>first.Usage.Add(second.Usage)</c>; <c>BoundedScheduler.LadderAsync</c>), so how many retries, repairs and
 /// follow-ups a week took could only be inferred from sums — the paid-path census in
-/// <c>research/RESULTS_vendor_quota_gauges.md</c> §5.1 lists every fold. And a vendor's refusal reached the ledger and
+/// the "vendor quota gauges" measurement §5.1 lists every fold. And a vendor's refusal reached the ledger and
 /// the log through the summary's 160-character cut: agy's weekly line arrived as <c>…Resets in 110h12m4…</c>.</para>
 /// <para><b>What must hold.</b> One line per launch; the lines of one turn share a non-empty turn id and name their
 /// attempt; their tokens add up to EXACTLY what the folded line said, so no total anywhere moves; a split that would
@@ -34,7 +34,7 @@ public sealed class EveryPaidLaunchIsWrittenTests : IDisposable
     /// <summary>A vendor that answers prose and reports its usage beside it — billed, and malformed.</summary>
     private const string ProseWithUsage = """{"note":"prose, not findings","input_tokens":1000,"output_tokens":50}""";
 
-    /// <summary>agy 1.3.3's refusal on stderr, verbatim but for the error id (RESULTS_vendor_quota_gauges.md §3.1).</summary>
+    /// <summary>agy 1.3.3's refusal on stderr, verbatim but for the error id.</summary>
     private const string AgyQuotaLine =
         "error: Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 88h49m9s.";
 

@@ -5,7 +5,7 @@ using CoaiMcp.Runners.Acp;
 namespace CoaiMcp.Runners.Kimi;
 
 /// <summary>
-/// The shim's one JSON object (<c>AskAcpMode.Report</c>) as the parent reads it — Kimi's OWN reader (E4.4 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>):
+/// The shim's one JSON object (<c>AskAcpMode.Report</c>) as the parent reads it — Kimi's OWN reader:
 /// the ACP report nests the usage under <c>usage</c>, where <c>ApiRuntime.ReadUsage</c> looks for it at the root.
 /// </summary>
 /// <remarks>

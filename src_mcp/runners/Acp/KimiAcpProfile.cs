@@ -5,12 +5,12 @@ using CoaiMcp.Runners.Processes;
 namespace CoaiMcp.Runners.Acp;
 
 /// <summary>
-/// Kimi Code over <c>kimi acp</c> — the one ACP profile (D15 of <c>PLAN_vibe_and_kimi_runtimes.md</c>).
+/// Kimi Code over <c>kimi acp</c> — the one ACP profile.
 /// </summary>
 /// <remarks>
 /// <para><b>Why ACP and not prompt mode.</b> <c>kimi -p</c> takes the prompt only as an argument (<c>-p -</c> is
-/// a literal dash), a review prompt is over Windows' command line, and prompt mode runs with no approval at all
-/// (<c>research/RESULTS_kimi_confinement.md</c> §1). Over ACP the prompt rides on stdin and coai is the CLIENT:
+/// a literal dash), a review prompt is over Windows' command line, and prompt mode runs with no approval at all.
+/// Over ACP the prompt rides on stdin and coai is the CLIENT:
 /// every write-kind tool asks <c>session/request_permission</c> first and the client's refusal leaves nothing
 /// written (§2.1, 3 of 3), and with <c>fs.readTextFile</c> offered every <c>Read</c> — the asked files AND Kimi's
 /// own search for its instruction files — comes through <c>fs/read_text_file</c>, where the boundary decides (§2.2).</para>
@@ -108,7 +108,7 @@ public sealed class KimiAcpProfile(ForeignKimiWatch watch) : IAcpProfile
         string.Join(" or ", Failures.Where(failure => failure.Kind == AcpFailureKind.Spent && failure.Name == name).Select(failure => failure.Phrase));
 
     /// <summary>
-    /// The Kimi versions coai has measured. Every number in <c>research/RESULTS_kimi_confinement.md</c> — the write refusals, the
+    /// The Kimi versions coai has measured. Every number in the "kimi confinement" measurement — the write refusals, the
     /// owned home's inventory (section 18), the OS-home redirect (section 19), the model pin (section 20) — is 2.1.1's; a version
     /// joins this list when the whole probe (<c>scripts/probe-kimi-confinement.mjs</c>, whose shim arms speak the shim's <c>--home</c>/<c>--persons-bin</c>/<c>--locks</c> flags on the owned-root layout since E4.5 — proved by <c>scripts/lib/kimi-shim.test.mjs</c> without a paid run, the cells themselves not re-run on it yet) and <c>scripts/probe-kimi-tree-hold.mjs</c> have run on it. Any other version is run
     /// with a warning (the owner's decision of 2026-10-13), never refused.
@@ -167,7 +167,7 @@ public sealed class KimiAcpProfile(ForeignKimiWatch watch) : IAcpProfile
     /// (RESULTS header) — when it is there, else bare <c>kimi</c>, which <see cref="ExecutableResolver"/> walks the
     /// PATH for at launch. The same rule <c>agy</c> follows on Windows: an MCP server is usually started by an editor
     /// whose PATH predates the install.</para>
-    /// <para>Linux and WSL (DL5 of <c>research/PLAN_kimi_and_vibe_on_linux.md</c>, measured on WSL2 by E4): <c>~/.kimi-code/bin/kimi</c> when it is there and
+    /// <para>Linux and WSL (measured on WSL2 by E4): <c>~/.kimi-code/bin/kimi</c> when it is there and
     /// executable — the VS Code server's <c>PATH</c> often lacks it, and only a shell started after Moonshot's installer edited an rc file has it —
     /// else bare <c>kimi</c> for the operating system's own <c>PATH</c> walk. (<c>KIMI_INSTALL_DIR</c> is <see cref="KimiPlaces"/>'s.)</para>
     /// <para>Every other host (macOS, anything else) gets bare <c>kimi</c> and no guess: nothing here has run Kimi there,

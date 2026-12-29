@@ -45,11 +45,11 @@ internal static class ConsultantTurnBooks
     /// (the whole-branch review, C) — for a consultation (<c>consult</c>) and a check (<c>consult-check</c>) alike.
     /// <para><paramref name="ranWith"/> is what the turn's launch ran with — <see cref="RowLaunchOptions.Answering"/>'s labels, with the release the
     /// turn's launches already asked (<see cref="LaunchOptions.VersionedBy"/>); <see cref="LaunchOptions.None"/> for a turn refused before any
-    /// launch (E3.S1 of todo/PLAN_the_round_counter_tail_E3.md).</para>
+    /// launch.</para>
     /// <para><paramref name="consultation"/> is the id of the consultation the turn belongs to (E3.S4): empty for a check and for a turn refused
-    /// before its record existed (decision D8 of todo/PLAN_the_round_counter_tail_E3.md).</para>
+    /// before its record existed.</para>
     /// <para><paramref name="resetsUtc"/> is the reset a refused turn STATED (<see cref="UsageLedger.StatedResetOf"/>), or
-    /// empty — epic 5's code round of research/PLAN_every_round_is_counted.md: a consultation refused with
+    /// empty — epic 5's code round of the "every round is counted" plan: a consultation refused with
     /// <i>Resets in 88h49m9s</i> wrote no reset, so the extension could not say when the vendor comes back.</para>
     /// </remarks>
     public static void Billed(

@@ -14,7 +14,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// A hosted API as a QUESTION consultant (PLAN_question_consultant.md, S1 acceptance 4): it composes
+/// A hosted API as a QUESTION consultant (S1 acceptance 4): it composes
 /// <c>ApiRuntime</c> the way <c>LocalConsultant</c> composes <c>LocalRuntime</c>, answers one shot on a
 /// <c>none</c> grant only, is given the context after the secret check plus the outline of what exists
 /// at HEAD, and serves a symbol request from the committed HEAD — never from the working tree (A9).

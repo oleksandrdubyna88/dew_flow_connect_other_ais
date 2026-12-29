@@ -36,9 +36,9 @@
  * `vscode` and cannot be loaded outside an extension host, so a reset which failed to call `ended()`,
  * leaked a thread id or reused the directory would pass this script every time. `chatFreshWiring.test.ts`
  * pins that half by reading the source, and closing the gap properly is the open tail of
- * `research/PLAN_go_to_conversation.md`. Nor does it prove the old CLI's process tree is gone on
+ * the "go to conversation" plan. Nor does it prove the old CLI's process tree is gone on
  * every platform: on WSL and Linux a grandchild can outlive its parent, which
- * `PLAN_closing_a_chat_ends_its_whole_tree.md` owns and the orphan ledger collects. An orphan holds
+ * the "closing a chat ends its whole tree" plan owns and the orphan ledger collects. An orphan holds
  * its own context and nothing speaks to it — a process leak, not a leak of context BETWEEN
  * conversations.</p>
  *

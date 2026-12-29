@@ -36,7 +36,7 @@ const built = fs.existsSync(server());
 
 /**
  * The mode that makes the database a seed fills: a WRITER. `--bugs-json` did it until E5.7, when every mode the
- * extension launches to READ stopped creating the database and its folder (research/PLAN_paths_per_side.md, risk item C;
+ * extension launches to READ stopped creating the database and its folder (the "paths per side" plan, risk item C;
  * `AReaderModeNeverMakesTheDataDirectoryTests.cs`). `--requeue-refused` opens for writing — creating and migrating — and
  * on an empty database changes nothing.
  */
@@ -60,7 +60,7 @@ const MAKES_THE_DATABASE = ['--requeue-refused'];
  * quietly.</p>
  *
  * <p><b>What it does not prove:</b> that a populated row survives the round trip. Only a seeded
- * corpus could, and `research/module_tests.md` records that gap rather than implying it is closed.</p>
+ * corpus could, and the tests module notes records that gap rather than implying it is closed.</p>
  */
 test('both halves of the wire name the same sixteen fields', () => {
   const read = (from: string): string => {

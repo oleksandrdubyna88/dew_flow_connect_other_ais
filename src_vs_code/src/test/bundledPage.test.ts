@@ -67,7 +67,7 @@ test('the page script the bundle produces parses and runs', () => {
 });
 
 /* ------------------------------------------------------------------------------------------------
- * A SKIPPED round, run rather than matched (story S3.3 of todo/PLAN_feature_review.md).
+ * A SKIPPED round, run rather than matched.
  *
  * The feature gate records a round nobody could serve as `skipped` with its reason (D1), and that
  * round does not block the release. Drawn as `done` it read as a review that happened; opened, it said
@@ -407,7 +407,7 @@ test('the chat page the bundle produces runs, and its Send button sends exactly 
 });
 
 test('the Settings page bundles without the host, and the shipped page switches a tab on a press', async () => {
-  // The Settings page is the catalog page (research/PLAN_one_model_catalog.md; the only one since E5.1 step 5).
+  // The Settings page is the catalog page (the only one since E5.1 step 5).
   const bundle = bundleOf('catalogPage.ts', 'catalogHtml');
 
   assert.doesNotMatch(bundle, /require\("vscode"\)/u, 'the Settings page imports the vscode API, which a webview does not have');
@@ -437,14 +437,14 @@ test('the Settings page bundles without the host, and the shipped page switches 
 });
 
 /* ------------------------------------------------------------------------------------------------
- * The Logs page's Questions tab (todo/PLAN_question_consultant.md, S4 acceptance 5), as it SHIPS: the
+ * The Logs page's Questions tab (S4 acceptance 5), as it SHIPS: the
  * modules bundled and minified together, the table drawn by the bundled renderer from a `--log` answer the
  * bundled parser read, the page's own script run over a stub DOM — a press on the tab, a push into it.
  * --------------------------------------------------------------------------------------------- */
 
 /* ------------------------------------------------------------------------------------------------
  * What a PLAN round reviewed, run rather than matched (E2.S3 of
- * todo/PLAN_the_plan_gate_reads_the_committed_plan_E2.md, contract C3).
+ * the "plan gate reads the committed plan E2" plan, contract C3).
  *
  * The line is built by `reviewedFromHtml`, embedded in the page by its source text — so only the page as it SHIPS can say
  * whether the minifier left the function standing and whether opening a row draws it. A round with no recorded source draws
@@ -453,7 +453,7 @@ test('the Settings page bundles without the host, and the shipped page switches 
 
 /* ------------------------------------------------------------------------------------------------
  * Who WROTE what a round reviewed, run rather than matched (E5.S6 of
- * research/PLAN_a_round_records_who_wrote_the_code_and_how_much_E5.md).
+ * the "a round records who wrote the code and how much E5" plan).
  *
  * The line is built by `writtenWithHtml`, embedded in the page by its source text, and `detail(row)` adds it to the `asked`
  * expression — so a deleted term there leaves every unit test green and the opened row without the line. Only the page as it

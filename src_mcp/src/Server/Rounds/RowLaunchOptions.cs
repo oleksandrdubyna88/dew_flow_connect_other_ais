@@ -5,7 +5,7 @@ namespace CoaiMcp.Server;
 
 /// <summary>
 /// What a review launch of one ROW ran with, labelled for its ledger line — story 3.4 of
-/// research/PLAN_every_round_is_counted.md, the local half.
+/// the "every round is counted" plan, the local half.
 /// </summary>
 /// <remarks>
 /// <para><b>Here, and not in the adapters.</b> An adapter's <c>Build</c> knows what it put on the argv
@@ -26,7 +26,7 @@ internal static class RowLaunchOptions
 
     /// <summary>
     /// A CONSULTANT's invocation (a consultation turn, a consultant check, a question row) with its <see cref="ReviewerInvocation.RanWith"/>
-    /// filled, for <paramref name="row"/> — E3.S1 of todo/PLAN_the_round_counter_tail_E3.md, decision D1: the SAME labeller as a review's.
+    /// filled, for <paramref name="row"/> — E3.S1 of the "round counter tail E3" plan, decision D1: the SAME labeller as a review's.
     /// </summary>
     /// <remarks>An <c>IConsultantRuntime</c> is not an <see cref="IReviewerRuntime"/>, but every consultant carries the reviewer adapter it
     /// wraps (<see cref="ReviewerInvocation.Adapter"/>), and that is what decides whether the CLI's own configuration is read.</remarks>

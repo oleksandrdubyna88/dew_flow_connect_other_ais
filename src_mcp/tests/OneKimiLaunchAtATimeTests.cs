@@ -9,7 +9,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// One Kimi launch of a round at a time (S4.9 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>, D19 until M-K14): the refresh token rotates, so two
+/// One Kimi launch of a round at a time (D19 until M-K14): the refresh token rotates, so two
 /// reviewers of one round must not refresh one sign-in together. The scheduler asks the adapter (<see cref="IReviewerRuntime.LaunchesOneAtATime"/>),
 /// never an <c>if</c> on a vendor name; every other provider keeps its per-provider cap.
 /// </summary>

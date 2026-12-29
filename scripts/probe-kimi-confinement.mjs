@@ -1,4 +1,4 @@
-// RE-PLUMBED TO THE SHIPPED SHIM (E4.5 brief item 12; it was stale from E4.3, deviation 39 of todo/PLAN_vibe_and_kimi_runtimes_E4.md). Every shim
+// RE-PLUMBED TO THE SHIPPED SHIM (E4.5 brief item 12; it was stale from E4.3). Every shim
 // arm now passes `--home <owned root>`, `--persons-bin <the person's bin>` and `--locks <this scratch's locks folder>`, on a home laid out as
 // the product's is — `<root>/home` (KIMI_CODE_HOME) beside an empty `<root>/os` (the OS-home redirect) — in the environment the runtime hands
 // the shim (lib/kimi-home.mjs shimEnv: the person's bin first on PATH). The plumbing is proved WITHOUT a paid run: scripts/lib/kimi-shim.test.mjs reads
@@ -9,7 +9,7 @@
 // shim arm that has no owned root (the pre-D19 ones that measured the person's real home) records "launch failed" — the product no longer does that.
 //
 // Probe: what confines a Kimi Code launch from coai? PAID: every run that reaches the model is a turn on the person's Kimi
-// Code plan. Plan: todo/PLAN_vibe_and_kimi_runtimes.md (S4, §5 cells M-K1…M-K10). Results: research/RESULTS_kimi_confinement.md.
+// Code plan. Plan: the "vibe and kimi runtimes" plan (S4, §5 cells M-K1…M-K10). Results: the "kimi confinement" measurement.
 //
 // Every ACP arm goes THROUGH THE SHIPPED SHIM — `coai-mcp --ask-acp --profile kimi --cwd <dir> --model <id>
 // --deadline-seconds N`, the prompt on stdin, one JSON report on stdout (AskAcpMode) — so the probe measures the client unit
@@ -60,7 +60,7 @@
 //   M-K7b  one answered turn per curated id (k3, kimi-for-coding); the highspeed 401 re-run once
 //   M-K5b  /usage after a session/load on the same cwd: cumulative or per turn
 //
-// Linux (E1 of research/PLAN_kimi_and_vibe_on_linux.md, §5 — for E4's L-K cells): `kimi` and the shim without `.exe`
+// Linux: `kimi` and the shim without `.exe`
 // (`<KIMI_INSTALL_DIR or ~/.kimi-code>/bin/kimi`, DL5), the credentials link a directory SYMLINK removed by `unlink` of its own name
 // (DL6), the built environment MinimalUnix with HOME alone redirected (DL11), the canaries `python3`, and the ACP client's agent
 // in its own process group so its end reaches the group (lib/kimi.mjs). No Kimi cell is run by E1: these arms are tested by the

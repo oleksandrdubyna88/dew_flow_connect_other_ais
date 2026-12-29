@@ -10,7 +10,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// What a Kimi CONSULTANT launch is (E5.4 of <c>todo/PLAN_vibe_and_kimi_runtimes_E5.md</c>, S5.4.1–S5.4.6): the reviewer's own shim request,
+/// What a Kimi CONSULTANT launch is (S5.4.1–S5.4.6): the reviewer's own shim request,
 /// composed from <see cref="KimiRuntime"/> and never a second builder (decision 1) — standing in the conversation's snapshot on the conversation's
 /// home (decision 2), continued with <c>--session</c> by the report's session id (decision 3), dropped only on the shim's END word (decision 5).
 /// </summary>

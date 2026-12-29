@@ -40,7 +40,7 @@ public sealed class RoundsDb : IDisposable
     /// Where a stamp comes from.
     /// </summary>
     /// <remarks>
-    /// Injected rather than read off the machine, per `.agents/conventions/common/utc-timestamps.md`:
+    /// Injected rather than read off the machine:
     /// a clock a test cannot control is a column a test cannot assert. It was ambient until the code
     /// round said so, and the story after this one turns `resolved_utc` into a duration on screen —
     /// which is exactly when an uncontrollable clock stops being a style question.
@@ -94,7 +94,7 @@ public sealed class RoundsDb : IDisposable
     /// </summary>
     /// <remarks>
     /// <para>No <c>Directory.CreateDirectory</c> and no create mode: a mode the extension launches to READ must never make
-    /// the data directory it reads (research/PLAN_paths_per_side.md E5.7, D3). <see cref="Open"/>'s first line makes it, so
+    /// the data directory it reads (the "paths per side" plan E5.7, D3). <see cref="Open"/>'s first line makes it, so
     /// <c>--bugs-json</c>, <c>--pairs-json</c> and the three pair reads created a NAMED data directory that was missing —
     /// into a bare mount point when a drive was not mounted — and hid the condition the extension reports. The caller asks
     /// <see cref="PresenceOf"/> first and answers empty only when the file is CONFIRMED absent; a file removed between that

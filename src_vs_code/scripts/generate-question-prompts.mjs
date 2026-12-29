@@ -1,7 +1,7 @@
 // Regenerates src/questionPrompts.generated.ts from shared/question-prompts.json.
 //
 // The three base prompts the question consultant ships with belong to neither half
-// (todo/PLAN_question_consultant.md, S2): coai-mcp EMBEDS the file (`QuestionPromptSet.Shipped`), and the
+// (S2): coai-mcp EMBEDS the file (`QuestionPromptSet.Shipped`), and the
 // panel gets a generated copy so the Question consultant tab can SHOW the shipped text — which is what makes
 // Restore default put the same words back on both halves. `questionPrompts.test.ts` reads the seed and
 // asserts the copy matches it field for field; `generatedFilesAreCurrent.test.ts` runs `--check`, which is
@@ -73,7 +73,7 @@ const lit = (text) => (/['\\\r\n]/.test(text) ? JSON.stringify(text) : `'${text}
 const file = `// GENERATED FILE — do not edit by hand.
 //
 // Written by \`node scripts/generate-question-prompts.mjs\` from \`shared/question-prompts.json\`, the
-// prompts coai-mcp embeds (todo/PLAN_question_consultant.md, S2). Edit the seed and run the script;
+// prompts coai-mcp embeds. Edit the seed and run the script;
 // \`questionPrompts.test.ts\` fails if this file and the seed disagree, and
 // \`generatedFilesAreCurrent.test.ts\` fails if this file and the generator do.
 

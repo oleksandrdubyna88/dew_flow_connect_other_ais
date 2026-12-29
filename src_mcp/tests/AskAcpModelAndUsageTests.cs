@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The shim's two E4.3 duties about the SESSION (S3.4–S3.10 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>): the asked model is checked against
+/// The shim's two E4.3 duties about the SESSION (S3.4–S3.10 of the "vibe and kimi runtimes E4" plan): the asked model is checked against
 /// what the session announced before any prompt is spent (D10), and after an answered turn <c>/usage</c> is asked and its totals reported (D15,
 /// M-K2) — without the second prompt ever changing the first one's end, answer or exit.
 /// </summary>

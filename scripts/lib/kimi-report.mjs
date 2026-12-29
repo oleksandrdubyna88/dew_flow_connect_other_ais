@@ -1,4 +1,4 @@
-// lib/kimi-report.mjs — the Kimi probe's results tables (research/RESULTS_kimi_confinement.md), rendered from its rows.
+// lib/kimi-report.mjs — the Kimi probe's results tables, rendered from its rows.
 //
 // Moved out of scripts/probe-kimi-confinement.mjs, where `table` had grown to a cognitive complexity of 64 (SonarCloud on
 // #803). The split is mechanical: every column of a row is its own small function, with the same expression it had, and

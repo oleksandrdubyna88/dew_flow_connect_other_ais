@@ -13,7 +13,7 @@ namespace CoaiMcp.Tests;
 /// the usage line and the exit code, and what each HTTP refusal is classified as.
 /// </summary>
 /// <remarks>
-/// <para>The grok-4.7 and qwen3.8-max calibrations of 2026-09-26/27 (<c>RESULTS_feature_reviewer_models.md</c>)
+/// <para>The grok-4.7 and qwen3.8-max calibrations of 2026-09-26/27
 /// were measured through <c>--ask-api</c> as it was on that day. A refactor that changed one byte of a
 /// request, one number of a usage line or one exit code would silently invalidate them — so the whole of
 /// it is written down here first, and the refactor is held to it. The same discipline as

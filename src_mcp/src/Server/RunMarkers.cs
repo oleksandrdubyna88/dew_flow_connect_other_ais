@@ -9,7 +9,7 @@ namespace CoaiMcp.Server;
 /// One run's claim to be alive: who it is, where it runs, since when, and when it last said so.
 /// </summary>
 /// <remarks>
-/// The plan's own field list (section 5 of PLAN_the_server_says_what_it_did.md), written as
+/// The plan's own field list, written as
 /// <c>runs/{run}.json</c> beside <c>server-notices.jsonl</c>. It carries a run IDENTITY rather than a
 /// pid: a pid is reused, and on a shared data directory it may name a process on another machine.
 /// </remarks>

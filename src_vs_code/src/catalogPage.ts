@@ -12,7 +12,7 @@ import { type TabMark, tabStrip } from './tabStrip';
 import { textControlsHtml, textOf } from './textControls';
 
 /**
- * The Settings page (research/PLAN_one_model_catalog.md, E3) — painted in the ONE Settings slot, the only page there since
+ * The Settings page (E3) — painted in the ONE Settings slot, the only page there since
  * E5.1 step 5 removed the page it replaced and the preview switch between them. It is drawn into the panel's document
  * (`pageDocument`: its policy, its writes, its commands, its busy marks and focus restore) with its own body, sheet and
  * script.
@@ -33,7 +33,7 @@ function subStrip(tab: CatalogTab, findings: readonly PathFinding[]): string {
 }
 
 /**
- * The count badge a tab carries for the MISSING paths under its place (research/PLAN_paths_per_side.md E5.5) — nothing for
+ * The count badge a tab carries for the MISSING paths under its place (the "paths per side" plan E5.5) — nothing for
  * none, so a page with no finding is the page it always was. The top tab counts every sub-place under it.
  */
 function markFor(place: string, findings: readonly PathFinding[]): { readonly mark?: TabMark } {
@@ -61,7 +61,7 @@ function paneBody(tab: CatalogTab, state: PanelState): string {
   return tab.id === 'models' ? modelsTabHtml(state) : placesBody(tab, state);
 }
 
-/** An embedded page (research/PLAN_settings_tabs.md): an empty root until the tab is first shown, then the page's own script fills it (`embeddedPageScript.ts`). Nothing of the page is in this markup, which is the paint key. */
+/** An embedded page: an empty root until the tab is first shown, then the page's own script fills it (`embeddedPageScript.ts`). Nothing of the page is in this markup, which is the paint key.*/
 const embeddedRoot = (module: string): string => `<div class="embedded" data-module="${module}"></div>`;
 
 function placesBody(tab: CatalogTab, state: PanelState): string {

@@ -6,7 +6,7 @@ namespace CoaiMcp.FakeCli;
 /// </summary>
 /// <remarks>
 /// <para>It was <c>Path.GetTempPath()</c>, and that is one folder per Windows user: two test runs from two worktrees wrote and deleted
-/// each other's file, so one run's fake answered as another run's agy (<c>todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp.md</c>,
+/// each other's file, so one run's fake answered as another run's agy (the "suite is deterministic and leaves no temp" plan,
 /// C1). The folder of the fake's binary is the test project's own output folder — one per checkout and configuration — and
 /// <see cref="AppContext.BaseDirectory"/> of the child IS the <see cref="AppContext.BaseDirectory"/> of the test that started it.</para>
 /// <para>Public, because the test project reads it too: ONE definition of the name and the place, in the assembly that reads the file.</para>

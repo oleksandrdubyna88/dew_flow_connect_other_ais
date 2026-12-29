@@ -2,7 +2,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// What the test run does about the machine's old <c>coai-*</c> folders at its start: it COUNTS them and says so — the ONE entry point the
-/// assembly fixture calls (<c>todo/PLAN_test_leftovers_E5_S2_spec.md</c>, E5 S2-A).
+/// assembly fixture calls (E5 S2-A).
 /// </summary>
 /// <remarks>
 /// <para>Since E5 S2-A nothing in the test start takes a folder: the age-only <c>coai-</c> sweep that stood here is retired, and a count reads NAMES ONLY — no age, no
@@ -21,7 +21,7 @@ internal static class StartOfRun
     internal static string Sentence(int count, string tempRoot) =>
         count == 0
             ? $"run: no old coai-* leftovers in {tempRoot}"
-            : $"run: {count} old coai-* director{(count == 1 ? "y" : "ies")} in {tempRoot} — no test sweep takes them (E5 S2-A); see research/module_tests.md § The one-off clean-up";
+            : $"run: {count} old coai-* director{(count == 1 ? "y" : "ies")} in {tempRoot} — no test sweep takes them (E5 S2-A); list them with `node scripts/old-coai-leftovers.mjs list`";
 
     private static bool IsOldTestName(string name, SweepRule rule) =>
         name.StartsWith("coai-", StringComparison.Ordinal)

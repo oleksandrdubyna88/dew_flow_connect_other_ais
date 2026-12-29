@@ -4,7 +4,7 @@ import { DATABASE_FILE } from './dataDir';
 
 /**
  * Whether the other installations' stores are THERE — a cached answer the render reads, refreshed in the background (E6.S4 of
- * todo/PLAN_the_round_counter_tail_E6.md, the render path of its risk paragraph).
+ * the "round counter tail E6" plan, the render path of its risk paragraph).
  *
  * <p>The panel used to ask `existsSync(<dir>/coai.db)` while it drew. Against a share that is not answering (WSL stopped, a
  * NAS unplugged) a synchronous probe blocks the extension host for the SMB timeout, and the 8 s spawn cap of the counts cannot

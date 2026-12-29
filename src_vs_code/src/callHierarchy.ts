@@ -6,7 +6,7 @@
  * never substituted for callers.</p>
  *
  * <p><b>Three facts were measured in a real editor before any of this was written</b>
- * (`research/module_tests.md`, story 3.3's gate), and each one is a rule here:</p>
+ * (story 3.3's gate), and each one is a rule here:</p>
  * <ul>
  *   <li>a language with no provider prepares NOTHING, so <i>unavailable</i> is distinguishable from
  *       <i>zero</i> at the first call;</li>

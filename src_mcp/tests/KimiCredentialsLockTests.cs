@@ -9,7 +9,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The sign-in's two locks (E4.2 decisions 1, 9 and 10, S2.27–S2.28 and S2.41–S2.43 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>):
+/// The sign-in's two locks (E4.2 decisions 1, 9 and 10, S2.27–S2.28 and S2.41–S2.43 of the "vibe and kimi runtimes E4" plan):
 /// the server's GATE serialises launchers per sign-in, keyed by the folder's IDENTITY as the kernel names it and never by its
 /// spelling; the shim's TREE HOLD outlives its opener while any process that inherited it lives.
 /// </summary>

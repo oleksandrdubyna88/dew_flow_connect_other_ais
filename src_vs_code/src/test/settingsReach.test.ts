@@ -24,12 +24,12 @@ const CHANGED_CALLERS: Readonly<Record<string, ConsultantChoice>> = {
 const CHANGED: { readonly [K in keyof CoaiSettings]: CoaiSettings[K] } = {
   bugzModel: 'local/qwen',
   bugzServer: 'https://bugs.example/',
-  // D8 of PLAN_vibe_live_round_fixes.md: a folder the person made, short and local; reaches the server as COAI_CONSULTANT_HOMES.
+  // D8 of the "vibe live round fixes" plan: a folder the person made, short and local; reaches the server as COAI_CONSULTANT_HOMES.
   vibeHomesDirectory: 'C:/coai-homes',
-  // D2 of research/PLAN_data_folder_backup.md: a schedule word the server accepts and a folder; they reach it as COAI_BACKUP_SCHEDULE and COAI_BACKUP_DIR.
+  // D2 of the "data folder backup" plan: a schedule word the server accepts and a folder; they reach it as COAI_BACKUP_SCHEDULE and COAI_BACKUP_DIR.
   backupSchedule: 'every12h',
   backupDirectory: 'V:/backups',
-  // DL6 of PLAN_kimi_and_vibe_on_linux.md (E6): the default-off admission of a Kimi sign-in folder on network storage; reaches the server as COAI_KIMI_ALLOW_NETWORK_SIGNIN.
+  // DL6 of the "kimi and vibe on linux" plan (E6): the default-off admission of a Kimi sign-in folder on network storage; reaches the server as COAI_KIMI_ALLOW_NETWORK_SIGNIN.
   kimiAllowNetworkSignIn: true,
   rounds: { PlanCritique: 5, Architecture: 4, SecurityReliability: 4, UxDxPerformance: 4 },
   thresholds: { PlanCritique: 1, Architecture: 5, SecurityReliability: 5, UxDxPerformance: 5 },
@@ -56,7 +56,7 @@ const CHANGED: { readonly [K in keyof CoaiSettings]: CoaiSettings[K] } = {
     idleMinutes: 30,
     enabled: false,
   },
-  // The question consultant (todo/PLAN_question_consultant.md, S4): six settings in one, every one changed;
+  // The question consultant (S4): six settings in one, every one changed;
   // `qconsultSettings.test.ts` changes each alone and checks its key.
   qconsult: {
     enabled: false,
@@ -73,7 +73,7 @@ const CHANGED: { readonly [K in keyof CoaiSettings]: CoaiSettings[K] } = {
 /**
  * The settings that are the PANEL's, not the server's, each with why — a list a field joins only with a reason.
  *
- * <p>`bugzModel` (research/PLAN_one_model_catalog.md T7, E5.1): the collector takes the ranking model as `--model`, which
+ * <p>`bugzModel` (the "one model catalog" plan T7, E5.1): the collector takes the ranking model as `--model`, which
  * the panel passes when it starts a collect, and nothing in coai-mcp reads an environment key for it. It was written as
  * `COAI_BUGZ_MODEL` until E5.1 — a key that looked wired and was read by nobody, which is the silent failure this walk
  * exists to catch, seen from the other side. `bugzPicksFromTheCatalog.test.ts` holds that it is gone.</p>
@@ -95,8 +95,7 @@ test('every setting, changed on its own, reaches the server file', () => {
 });
 
 // The walk above changes `consult` as one object, so dropping any ONE of its three caps from the env block
-// would stay green there. Each cap is changed alone here and must arrive as its own key with its own value
-// (research/PLAN_consult_limits_kinds_and_help.md, story 1).
+// would stay green there. Each cap is changed alone here and must arrive as its own key with its own value.
 for (const [cap, key, value] of [
   ['turns', 'COAI_CONS_TURNS', 3],
   ['callsPerSession', 'COAI_CONS_CALLS_PER_SESSION', 4],
@@ -132,7 +131,7 @@ test('the file the panel writes is the shape the server parses', () => {
  * row, its usage history and its vault key. What `--vendor` must carry is the SERVER's own
  * spelling. `vendorsEnv` wrote only the first for the whole life of the `remote` runtime, so every
  * Team-server review was refused as a vendor the server "does not offer", which reads exactly like
- * a typo in a name nobody typed. `research/architecture.md` predicted this failure in those words
+ * a typo in a name nobody typed. the architecture notes predicted this failure in those words
  * before it happened.</p>
  */
 const REMOTE_ROW = {

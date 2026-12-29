@@ -4,7 +4,7 @@ import { storedForThisSide, type PathFamily } from './pathFamily';
 import { cliPathFields, type Vendor } from './vendors';
 
 /**
- * What a catalog row's LAUNCH is, said once (PLAN_one_model_catalog.md E1.3/E1.4; PR #681's code round).
+ * What a catalog row's LAUNCH is, said once (the "one model catalog" plan E1.3/E1.4; PR #681's code round).
  *
  * <p>The migration asks "may this definition join that row?" and the panel's save asks "did this edit change the
  * row it owns?" — the same question, and it was answered twice, with different fields: the save's copy left out

@@ -1,7 +1,7 @@
 // GENERATED FILE — do not edit by hand.
 //
 // Written by `node scripts/generate-runtime-capabilities.mjs` from `shared/runtime-capabilities.json`,
-// the table coai-mcp embeds (PLAN_question_consultant.md, D3). Edit the seed and run the script;
+// the table coai-mcp embeds. Edit the seed and run the script;
 // `capabilityAdmission.test.ts` fails if this file and the seed disagree, and
 // `generatedFilesAreCurrent.test.ts` fails if this file and the generator do.
 

@@ -6,7 +6,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The person's OWN Kimi beside a coai launch (decision 74 of <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>, the epic 4 code gate): coai's sign-in locks
+/// The person's OWN Kimi beside a coai launch (the epic 4 code gate): coai's sign-in locks
 /// serialise coai's launches only, so a <c>kimi</c> the person runs near the token's expiry could refresh the rotating token at the same time as coai's
 /// agent. Before the hold is taken and the agent started the shim looks — through a fake process list here — and waits within the deadline.
 /// </summary>

@@ -579,7 +579,7 @@ test('a provider label that is markup is escaped', () => {
  * `ignore` and nothing happened.</p>
  *
  * <p><b>Both suites were green about opposite wire formats</b>, which is the exact failure
- * `PLAN_contract_across_the_seam.md` was written for after 0.31.1 shipped a sign-in nobody could use:
+ * the "contract across the seam" plan was written for after 0.31.1 shipped a sign-in nobody could use:
  * `chatPage.test.ts` asserted the page posts the pair, `chatMessages.test.ts` asserted the parser
  * takes an id, and neither ever met the other. This test is where they meet.</p>
  */

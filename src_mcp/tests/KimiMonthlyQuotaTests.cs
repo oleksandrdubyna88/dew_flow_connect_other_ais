@@ -14,7 +14,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// A spent MONTHLY Kimi quota is a spent quota too (story 5 of <c>todo/PLAN_a_spent_kimi_quota_is_not_a_lost_sign_in.md</c>, D8–D10): the table row, the
+/// A spent MONTHLY Kimi quota is a spent quota too (D8–D10): the table row, the
 /// observed phrase and the reset clause's second opening. The line is the release session's own capture on Kimi 2.3.0 in PROMPT mode (three of three
 /// launches, 2026-10-21); the ACP envelope around it is the plan's hypothesis, still unmeasured.
 /// </summary>

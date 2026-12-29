@@ -23,7 +23,7 @@ public enum LimitationStanding
 
 /// <summary>Why a limitation row says what it says — a measurement, or a sentence saying it is not one.</summary>
 /// <remarks>
-/// A closed pair, because requirement 12 of PLAN_the_consultant_works_on_every_vendor.md is that a limitation never
+/// A closed pair, because requirement 12 of the "consultant works on every vendor" plan is that a limitation never
 /// claims more than was measured: a row is either backed by cells somebody ran, or says in words that it was not
 /// measured and why we believe it. The loader refuses a row that is neither.
 /// </remarks>
@@ -164,7 +164,7 @@ public static class ConsultantLimitations
 
     /// <summary>
     /// The snippet and its warning — both or neither, and only on linux/wsl, where a prefix rule was measured to work
-    /// (requirement 13; research/RESULTS_agy_allow_rule.md: on Windows only exact command lines ran).
+    /// (requirement 13; the "agy allow rule" measurement: on Windows only exact command lines ran).
     /// </summary>
     private static (string Snippet, string Warning) SnippetOf(LimitationRow row, HostKind platform, int at) =>
         (row.Snippet ?? string.Empty, row.SnippetWarning ?? string.Empty) switch

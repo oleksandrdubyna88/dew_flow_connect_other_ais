@@ -8,9 +8,9 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The <c>providers</c> health probe asks Vibe its version WITHOUT touching the person's own <c>~/.vibe</c> (D17 of
-/// <c>todo/PLAN_vibe_and_kimi_runtimes.md</c>: the person's home gains nothing from coai). A bare <c>vibe --version</c>
+/// the "vibe and kimi runtimes" plan: the person's home gains nothing from coai). A bare <c>vibe --version</c>
 /// writes <c>vibehistory</c> into whatever <c>VIBE_HOME</c> it is given — the person's own when it is given none
-/// (research/RESULTS_vibe_confinement.md §24) — so the probe runs in the launch control's BUILT environment on a
+/// — so the probe runs in the launch control's BUILT environment on a
 /// coai-owned home made for the probe and deleted after it.
 /// </summary>
 public sealed class TheVibeProbeLeavesThePersonsHomeAloneTests

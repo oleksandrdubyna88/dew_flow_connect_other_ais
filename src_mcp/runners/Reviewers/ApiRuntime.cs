@@ -17,8 +17,8 @@ namespace CoaiMcp.Runners.Reviewers;
 /// scheduler, the usage parser and the failure classification see a process like every other
 /// reviewer. Unlike the local runtime it declares NO shared resource: a vendor's fleet is bounded by
 /// its rate limit, not by a card on this machine, so an api reviewer takes the machine lane and its
-/// per-provider cap and never waits on <see cref="EngineLease"/> or the GPU stand-down
-/// (PLAN_feature_review.md §4.10).</para>
+/// per-provider cap and never waits on <see cref="EngineLease"/> or the GPU stand-down.
+/// </para>
 /// <para><b>The key travels in the child's ENVIRONMENT and nowhere else.</b> Never in argv — a
 /// command line is visible to every process listing on the machine and ends up in logs — and never in
 /// the prompt file. <c>ApiRuntimeTests</c> asserts no argv element equals the key.</para>
@@ -41,7 +41,7 @@ public sealed class ApiRuntime(string id, string baseUrl) : IReviewerRuntime
     /// <summary>The shim's spelling of a row's thinking switch turned off.</summary>
     private static readonly string[] ThinkingOff = ["--thinking", "off"];
 
-    /// <summary>A key WITH a value — the shim's flag reader drops a bare flag (research/PLAN_api_streaming.md).</summary>
+    /// <summary>A key WITH a value — the shim's flag reader drops a bare flag.</summary>
     private static readonly string[] StreamOn = ["--stream", "on"];
 
     public string Provider => id;

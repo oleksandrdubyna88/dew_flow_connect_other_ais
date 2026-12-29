@@ -5,7 +5,7 @@ import {
 import { asOfWords, storeLabel } from './storeWords';
 
 /**
- * What the Rounds block draws for a vendor row over TWO stores or more (E6.S4 of todo/PLAN_the_round_counter_tail_E6.md): the
+ * What the Rounds block draws for a vendor row over TWO stores or more: the
  * tooltip on a count cell that lists each store's part, and one sub-row per store.
  *
  * <p><b>Stores, never accounts.</b> A sub-row is labelled *store · <name>* — coai cannot tell whether two stores sign in to one

@@ -2,7 +2,7 @@ namespace CoaiMcp.Core.QuestionConsult;
 
 /// <summary>
 /// What an ADMITTED pair carries beside its standing: nothing, or the caveat shown on the row and beside
-/// every answer it gives (PLAN_question_consultant.md, D13, revised 2026-10-03: nothing to acknowledge).
+/// every answer it gives (D13, revised 2026-10-03: nothing to acknowledge).
 /// </summary>
 public enum AdmissionFlag
 {
@@ -94,7 +94,7 @@ public static class CapabilityMatrix
 
     /// <summary>
     /// A row with no runtime: its pick is gone, or it picks nothing — never "'' is not a runtime"
-    /// (research/PLAN_names_and_a_missing_root.md story 2.2). Refused as before; only the words changed, so
+    /// (the "names and a missing root" plan story 2.2). Refused as before; only the words changed, so
     /// <c>shared/capability-matrix-vectors.json</c> still holds.
     /// </summary>
     private static Admission.Refused NoRuntime => new("this row has no model to run on — pick one");
@@ -103,22 +103,6 @@ public static class CapabilityMatrix
         $"'{row.Runtime}' cannot do '{row.Capability.Spelled()}': {row.MeasuredWith.Note} — give this row a prompt of another capability, or this prompt another runtime";
 
     private static string Unmeasured(RuntimeCapabilityRow row) =>
-        $"'{row.Runtime}' has not been measured for '{row.Capability.Spelled()}' ({row.MeasuredWith.Note}) — a measured cell in {RecordOf(row)} is what admits it; until then give this row a prompt of another capability";
+        $"'{row.Runtime}' has not been measured for '{row.Capability.Spelled()}' ({row.MeasuredWith.Note}) — a measured cell is what admits it; until then give this row a prompt of another capability";
 
-    /// <summary>The record a pair's measurement belongs in when nothing else is cited — the first run's.</summary>
-    private const string FirstRunRecord = "research/RESULTS_question_consultant_capabilities.md";
-
-    /// <summary>
-    /// The record a row's <c>resultRef</c> cites — the file a measurement of that pair would land in (the Vibe rows cite
-    /// research/RESULTS_vibe_confinement.md, S3 of todo/PLAN_vibe_and_kimi_runtimes.md) — read off the row, never a
-    /// second sentence per runtime; the first run's record when the row names none.
-    /// </summary>
-    internal static string RecordOf(RuntimeCapabilityRow row)
-    {
-        var cited = row.MeasuredWith.ResultRef;
-        var at = cited.IndexOf("research/RESULTS_", StringComparison.Ordinal);
-        var end = at < 0 ? -1 : cited.IndexOf(".md", at, StringComparison.Ordinal);
-
-        return end < 0 ? FirstRunRecord : cited[at..(end + 3)];
-    }
 }

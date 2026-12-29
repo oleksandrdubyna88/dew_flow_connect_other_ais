@@ -12,7 +12,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// The <c>ask_consultants</c> flow (PLAN_question_consultant.md, S2 acceptance 5): the argument checks, the
+/// The <c>ask_consultants</c> flow (S2 acceptance 5): the argument checks, the
 /// switch, nobody to ask, the per-session quota, and every answer fenced <c>advisory_only</c> and returned
 /// separately — over a scripted launcher, with real git for the checkout.
 /// </summary>

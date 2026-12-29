@@ -19,7 +19,7 @@ namespace CoaiMcp.Core.Api;
 /// 65,536 total. One of the two calibration reviews needed a schema repair: the first answer was JSON but
 /// not the schema (bare strings in <c>findings</c>, an invented key) under <c>json_object</c>, and the
 /// product's repair launch corrected it at the cost of one more billed call; whether that is the model's
-/// habit or the prompt's doing is not established. Recorded in <c>RESULTS_feature_reviewer_models.md</c>.</para>
+/// habit or the prompt's doing is not established. Recorded in the "feature reviewer models" measurement.</para>
 /// </remarks>
 public sealed class GlmVendor : IApiVendor
 {

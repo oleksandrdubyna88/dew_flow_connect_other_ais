@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// S27 of <c>todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp.md</c> (E3): a writer killed between its temp file and the
+/// S27 of the "suite is deterministic and leaves no temp" plan (E3): a writer killed between its temp file and the
 /// move leaves that temp file behind. The owner of the clean-up is the NEXT writer of the same record: before it writes, it
 /// removes this record's temp files that are older than one hour AND whose writer's pid (carried in the name,
 /// <c>&lt;record&gt;.&lt;pid&gt;.&lt;guid&gt;.tmp</c>) is not alive. Age alone is scope, not proof: a writer suspended

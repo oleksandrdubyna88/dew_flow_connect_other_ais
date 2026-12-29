@@ -13,7 +13,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The ONE Kimi launch control, over a fake <c>kimi</c> (E4.2 brief section 10, S2.25–S2.31, S2.34–S2.35 and S2.42 of
-/// <c>todo/PLAN_vibe_and_kimi_runtimes_E4.md</c>): every check before anything starts, in order; the home's in-process turn and the
+/// the "vibe and kimi runtimes E4" plan): every check before anything starts, in order; the home's in-process turn and the
 /// sign-in's gate held until the launch has been read; the version asked in the BUILT environment on the owned home; the shape
 /// checked again after it; and everything given back on every way out.
 /// </summary>

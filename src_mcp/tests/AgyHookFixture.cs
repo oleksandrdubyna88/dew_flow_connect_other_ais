@@ -9,7 +9,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// The fixture and the helpers the agy hook's test classes share: the hook's place check
-/// (research/PLAN_the_agy_hook_checks_the_path.md) and the stories of research/PLAN_the_agy_hook_on_windows_folds_dot_dot_as_text.md.
+/// and the stories of the "agy hook on windows folds dot dot as text" plan.
 /// </summary>
 /// <remarks>
 /// <para>The fixture stands the coai folder in as <c>W/home</c> (the hook's own folder — <see cref="HookSite.CoaiFolder"/>); the roots are

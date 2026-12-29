@@ -5,7 +5,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// A test that makes a temp folder removes it (<c>todo/PLAN_the_suite_is_deterministic_and_leaves_no_temp.md</c>, D6): the C# sites.
+/// A test that makes a temp folder removes it (D6): the C# sites.
 /// </summary>
 /// <remarks>
 /// <para>Found by reading the folder the tests share: <c>coai-plan-said-</c> (196 folders) and <c>coai-check-model-</c> (30) were made and never
@@ -14,7 +14,7 @@ namespace CoaiMcp.Tests;
 /// still wrong: it grows the folder during the run and leaves it behind when a run is killed.</para>
 /// <para>Each arm RUNS the named test method in this process, on a fresh instance, and compares the folders of its prefix before and after. The class is in
 /// <c>fakecli-env</c>: the tests it runs set <c>FAKECLI_*</c> variables, and that collection runs alone, so nothing else makes a folder of these prefixes
-/// between the two listings. <b>Limit:</b> it names the sites; a NEW leaking site is not found by it — the real-temp counts of <c>research/module_tests.md</c> are that check.</para>
+/// between the two listings. <b>Limit:</b> it names the sites; a NEW leaking site is not found by it — the real-temp counts of the tests module notes are that check.</para>
 /// </remarks>
 [Collection("fakecli-env")]
 public sealed class TheLeakingTestSitesRemoveWhatTheyMadeTests

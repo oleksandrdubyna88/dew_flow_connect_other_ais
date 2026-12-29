@@ -1,7 +1,7 @@
 namespace CoaiMcp.Core.QuestionConsult;
 
 /// <summary>
-/// How one row of a question ended, as a word (PLAN_question_consultant.md §4) — the vocabulary the
+/// How one row of a question ended, as a word — the vocabulary the
 /// fan-out writes (S2), the sidebar and the log read (S4). Here, in the core, so the writer and every
 /// reader spell it from one list.
 /// </summary>

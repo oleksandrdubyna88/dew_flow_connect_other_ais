@@ -27,8 +27,7 @@ namespace CoaiMcp.Store;
 /// defect this type exists to end wearing a different hat. The factories never take a finding: they
 /// take the round's pending list and a number, and read the finding OUT of it, so the two cannot
 /// disagree. A number that names nothing is <c>null</c> rather than an exception, because a bad
-/// index is an expected answer from a caller, not a fault of ours
-/// (<c>.agents/conventions/csharp/doctrine.md</c> §3). (Code round, codex, two reviewers.)</para>
+/// index is an expected answer from a caller, not a fault of ours. (Code round, codex, two reviewers.)</para>
 /// </remarks>
 public sealed record DecisionAt
 {

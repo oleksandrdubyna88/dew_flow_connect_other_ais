@@ -3,7 +3,7 @@ import { DailyBucket, DailyUsage } from './teamServerApi';
 import { VendorPalette } from './vendorColour';
 
 /**
- * The Team server tab's 30-day launches-per-day chart (todo/PLAN_team_usage_by_person.md, story 3.3, D7) — an inline
+ * The Team server tab's 30-day launches-per-day chart (D7) — an inline
  * SVG, drawn to scale from the company answer's `daily`, coloured through the vendor palette (the editor's own theme
  * colours), so nothing here names a colour of its own.
  *
