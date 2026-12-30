@@ -46,7 +46,7 @@ import { chatProvidersFromPresets, type ChatProviderList } from './chatModels';
 import { mainPrompt } from './chatPresets';
 import { ON_EXHAUSTED_CHOICES, gateNotes } from './onExhaustedPanel';
 import { CoaiSettings, LANGUAGES, OnExhausted, enabledCodeRoles, keptPerSide, roleIsOn } from './settingsShape';
-import { type GatesRead, gatesBody } from './gatesList';
+import { type GatesRead, gatesBody, LOOK_BUTTON, type OtherGates } from './gatesList';
 import { HELP, HelpKey } from './help';
 import { DEFAULT_API_DIALECT, dialectChoices } from './apiRuntime';
 import { featureNote, reviewsFeatures } from './featureGate';
@@ -157,6 +157,8 @@ export interface PanelState {
    * first read lands; the sections then say they are reading.
    */
   readonly gates?: GatesRead | undefined;
+  /** The gate files of the other sides of this window (issue #1217); absent, there are no other sides. */
+  readonly otherGates?: OtherGates | undefined;
   /**
    * The question consultant's shipped prompts' override files as they are ON DISK, by prompt id — read at paint
    * time like {@link consultPrompt} (S4). Absent or empty = the shipped words.
@@ -519,8 +521,8 @@ export const PANEL_SECTIONS: readonly SectionSpec<PanelState>[] = [
   // its files from `coai-mcp --gates-json`, waiting ones first; a running round is in the Rounds log and the mod band.
   // The cadence section is gone (owner, 2026-11-23: removed in v2). The titles and the order are `sidebarMenu.ts`'s: the
   // shell's own menu draws the same headers before this code has loaded.
-  { id: 'designGates', title: menuTitle('designGates'), surface: 'sidebar', body: (_state, live) => liveRegion('designGates', live) },
-  { id: 'architectureGates', title: menuTitle('architectureGates'), surface: 'sidebar', body: (_state, live) => liveRegion('architectureGates', live) },
+  { id: 'designGates', title: menuTitle('designGates'), surface: 'sidebar', tool: LOOK_BUTTON, body: (_state, live) => liveRegion('designGates', live) },
+  { id: 'architectureGates', title: menuTitle('architectureGates'), surface: 'sidebar', tool: LOOK_BUTTON, body: (_state, live) => liveRegion('architectureGates', live) },
   { id: 'phrases', title: menuTitle('phrases'), surface: 'sidebar', body: (state) => phrasesBody(state.phrases ?? []) },
   { id: 'bugz', title: menuTitle('bugz'), surface: 'sidebar', body: (state) => bugzSection(state) },
 ];
@@ -2697,8 +2699,8 @@ export function liveRegions(
 ): { qconsults: string; designGates: string; architectureGates: string; notifications: string } {
   return {
     qconsults: activeQuestionsBody(state.qconsults ?? [], nowMs),
-    designGates: gatesBody(state.gates, 'design'),
-    architectureGates: gatesBody(state.gates, 'architecture'),
+    designGates: gatesBody(state.gates, 'design', state.otherGates),
+    architectureGates: gatesBody(state.gates, 'architecture', state.otherGates),
     notifications: notificationsBody(state),
   };
 }
@@ -2921,6 +2923,12 @@ ${MENU_SECTION_CSS}
   .gate-file { margin: 0 0 6px; }
   .gate-file .subject { font-weight: 600; }
   .gate-file .line { white-space: normal; overflow-wrap: anywhere; }
+  /* A side that was not read, at the end of the list: small, in the warning colour. */
+  .gate-side { font-size: calc(11rem / 13); margin: 0 0 6px; overflow-wrap: anywhere; }
+  /* ⟳ at the right of a gate section's header, in the header's own colour. */
+  summary .look { width: auto; margin: 0 0 0 auto; padding: 0 4px; background: transparent; color: inherit; line-height: inherit; }
+  summary .look:hover { background: var(--vscode-toolbar-hoverBackground, transparent); }
+  summary .look:disabled { opacity: .4; cursor: progress; }
   /* A running round is a block: nothing to open, so nothing to point at. */
   .round { margin: 0 0 4px; }
   .round .subject { font-weight: 600; }
@@ -3036,6 +3044,8 @@ ${BUSY_CSS}
 export const PANEL_COMMANDS = [
   'showNotifications',
   'openGate',
+  // ⟳ in the header of the two gate sections: read the gate files of this side and the others now (issue #1217).
+  'refreshGates',
   'addVendor',
   'removeVendor',
   'runVendor',

@@ -285,6 +285,9 @@ internal static class Program
         /// <summary>A person's choice at a gate (issue #1174): 0 recorded, 65 a bad request, 75 stale. See <see cref="Server.Gates.GatesMode.Choose"/>.</summary>
         GateChoose,
 
+        /// <summary>The stored page of a gate file, for a window on another side (issue #1217). See <see cref="Server.Gates.GatesMode.Page"/>.</summary>
+        GatePage,
+
         /// <summary>
         /// ONE paid check of a catalog row read on stdin — the consultant's check, of any row. See
         /// <see cref="Server.ConsultantCheckMode.AnswerModelAsync"/>.
@@ -512,6 +515,7 @@ internal static class Program
                 "--features" => Startup.Features,
                 "--gates-json" => Startup.GatesJson,
                 "--gate-choose" => Startup.GateChoose,
+                "--gate-page" => Startup.GatePage,
                 "--check-model" => Startup.CheckModel,
                 "--migrate-v2" => Startup.MigrateV2,
                 "--role-run" => Startup.RoleRun,
@@ -539,6 +543,31 @@ internal static class Program
         {
             return HostCrash.Unlogged(crash, Console.Error, HostCrash.Redacted);
         }
+    }
+
+    /// <summary>The gates' one-shot modes: the list, the choice and the page (0; 65 a bad request; 74 the folder or the page cannot be read; 75 stale; never 64). A sentence goes to stderr.</summary>
+    private static int Gates(Startup startup, string[] args)
+    {
+        // First of all: the notices below, like the settings, read the data folder of this process.
+        var (rest, ofClaude, refusal) = Server.Gates.GatesMode.Folder(args[1..], Environment.GetEnvironmentVariable);
+        if (refusal.Length > 0)
+        {
+            Note(refusal);
+            return Server.Gates.GatesMode.NotRead;
+        }
+
+        if (startup == Startup.GatePage)
+        {
+            using var page = Console.OpenStandardOutput();
+            return Server.Gates.GatesMode.Page(rest, Environment.GetEnvironmentVariable, page, Note);
+        }
+
+        var notices = MigrationNotices(Environment.GetEnvironmentVariable, NoticeWriter.Shared, Serilog.Core.Logger.None, RunIds.New());
+
+        // One JSON object on stdout; the list turns a pick that cannot finish any more to waiting on the way, with its notice.
+        return startup == Startup.GatesJson
+            ? Server.Gates.GatesMode.List(ofClaude, Environment.GetEnvironmentVariable, Console.Out, TimeProvider.System, notices)
+            : Server.Gates.GatesMode.Choose(rest, Environment.GetEnvironmentVariable, Console.OpenStandardInput, Console.Out, Note, TimeProvider.System, notices);
     }
 
     internal static async Task<int> RunAsync(string[] args)
@@ -768,14 +797,9 @@ internal static class Program
                 return await Server.FeaturesMode.RunAsync();
 
             case Startup.GatesJson:
-                // One JSON object on stdout; a pick that cannot finish any more is turned to waiting on the way, with its notice.
-                return Server.Gates.GatesMode.List(Environment.GetEnvironmentVariable, Console.Out, TimeProvider.System,
-                    MigrationNotices(Environment.GetEnvironmentVariable, NoticeWriter.Shared, Serilog.Core.Logger.None, RunIds.New()));
-
             case Startup.GateChoose:
-                // One JSON object on stdout, the sentence on stderr; 0 recorded, 65 a bad request, 75 stale — never 64.
-                return Server.Gates.GatesMode.Choose(args[1..], Environment.GetEnvironmentVariable, Console.Out, Note, TimeProvider.System,
-                    MigrationNotices(Environment.GetEnvironmentVariable, NoticeWriter.Shared, Serilog.Core.Logger.None, RunIds.New()));
+            case Startup.GatePage:
+                return Gates(startup, args);
 
             case Startup.CheckModel:
                 return await Server.ConsultantCheckMode.RunAsync(args, Server.Noticing.None);
@@ -2872,6 +2896,11 @@ internal static class Program
         (only denied-by-cli is observed confinement), or the classified failure. Exits 0 for every
         outcome (already-checking included), 65 without a known --caller, 74 when the data directory or
         the check's lock cannot be opened.
+        `--gates-json` prints the design and architecture gate files; `--gate-page --file <id> --sha256 <hex>` prints the page of one;
+        `--gate-choose --file <id> --sha256 <hex> --choice <v1|v2|v3|neither> [--note-file <path>]` records a person's choice
+        (`--note-file -` reads the note from stdin). `--claude-folder` after any of them reads the data folder that Claude Code's `coai` entry
+        names on this machine, and the list then says it as `dataDir`. Exits 0 done, 65 a bad argument, 74 the folder or the page
+        cannot be read, 75 the file is no longer current — never 64.
         `--features` prints the capabilities this build has as {"features":[...]} — what the extension asks
         before it sends a catalog field. A build too old for it exits 64.
         `--band-json` prints ONE JSON object {"phrases":[],"consultations":[],"failures":[]} for the Claude mod's band, read

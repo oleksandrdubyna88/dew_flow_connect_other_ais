@@ -6,7 +6,8 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
-import { GATE_CHANGED, GATE_GONE, type GateRow, type GatesRead } from './gatesList';
+import { GATE_CHANGED, GATE_GONE, type GateRow, gateKey } from './gatesList';
+import { type GateSides, isOther } from './gateSides';
 import { chooseArgs, chooseResult, type GateChooseResult, gatePanelHtml } from './gatePanelPage';
 import { serverRun } from './roundsDbRead';
 import { webviewNonce } from './webviewNonce';
@@ -25,6 +26,8 @@ interface OpenPanel {
 }
 
 const panels = new Map<string, OpenPanel>();
+/** The files being opened: the page of another side takes a while, and a second press meanwhile is the same Open. */
+const opening = new Map<string, Promise<void>>();
 
 interface ChooseMessage {
   readonly type?: unknown;
@@ -39,12 +42,16 @@ export interface GatePanelHost {
   /** The installed `coai-mcp`, or '' when none is. */
   readonly executable: () => string;
   /** Called after a click was answered, so the sidebar reads the files again. */
-  readonly onChoice: () => void;
+  readonly onChoice: (row: GateRow) => void;
+  /** The row of a file as the last listing had it. */
+  readonly latest: (key: string) => GateRow | undefined;
+  /** The other sides: a file of one is read and chosen there (issue #1217). */
+  readonly others: Pick<GateSides, 'page' | 'choose'>;
 }
 
 /** Reveals the open panel of this file, drawn for this row, when there is one. */
 function revealed(row: GateRow): boolean {
-  const existing = panels.get(row.fileId);
+  const existing = panels.get(gateKey(row));
   if (existing === undefined) {
     return false;
   }
@@ -57,20 +64,34 @@ function revealed(row: GateRow): boolean {
 const panelTitle = (row: GateRow): string => `${row.gate === 'design' ? 'Design gate' : 'Architecture gate'} · ${row.title}`;
 
 /** The page the server built for this file, or nothing (and a message) when it cannot be read. */
-async function pageOf(row: GateRow): Promise<string | undefined> {
+async function pageOf(row: GateRow, others: GatePanelHost['others']): Promise<string | undefined> {
+  if (isOther(row)) {
+    const page = await others.page(row);
+    if ('why' in page) {
+      void vscode.window.showErrorMessage(`ConnectOtherAIs: the gate page of ${row.side.label} could not be read: ${page.why}`);
+    }
+    return 'html' in page ? page.html : undefined;
+  }
   return readFile(row.path, 'utf8').catch((error: unknown) => {
     void vscode.window.showErrorMessage(`ConnectOtherAIs: the gate page ${row.path} could not be read: ${String(error)}`);
     return undefined;
   });
 }
 
-export async function openGatePanel(row: GateRow, host: GatePanelHost): Promise<void> {
+export function openGatePanel(row: GateRow, host: GatePanelHost): Promise<void> {
+  const key = gateKey(row);
+  const running = opening.get(key) ?? openPanel(row, host).finally(() => { opening.delete(key); });
+  opening.set(key, running);
+
+  return running;
+}
+
+async function openPanel(row: GateRow, host: GatePanelHost): Promise<void> {
   if (revealed(row)) {
     return;
   }
-  const gateHtml = await pageOf(row);
-  // A second Open while the first read the page: the panel the first one opened is the one.
-  if (gateHtml === undefined || revealed(row)) {
+  const gateHtml = await pageOf(row, host.others);
+  if (gateHtml === undefined) {
     return;
   }
   const panel = vscode.window.createWebviewPanel(
@@ -80,8 +101,10 @@ export async function openGatePanel(row: GateRow, host: GatePanelHost): Promise<
     { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] },
   );
   const open: OpenPanel = { panel, row, gateHtml, sending: false };
-  panels.set(row.fileId, open);
+  panels.set(gateKey(row), open);
   panel.webview.html = gatePanelHtml({ nonce: webviewNonce(), row, gateHtml });
+  // A listing that landed while the page was read found no panel to redraw, and the next one may say nothing new.
+  redraw(open, host.latest(gateKey(row)) ?? row);
   // The row a click is checked against is the one the panel was LAST drawn from: a redrawn panel takes clicks for its new state.
   const handlers: Readonly<Record<string, (message: ChooseMessage) => void>> = {
     choose: (message) => { void choose(message, open, host); },
@@ -89,8 +112,8 @@ export async function openGatePanel(row: GateRow, host: GatePanelHost): Promise<
   };
   panel.webview.onDidReceiveMessage((message: ChooseMessage | undefined) => { handlers[String(message?.type)]?.(message!); });
   panel.onDidDispose(() => {
-    if (panels.get(row.fileId) === open) {
-      panels.delete(row.fileId);
+    if (panels.get(gateKey(row)) === open) {
+      panels.delete(gateKey(row));
     }
   });
 }
@@ -109,13 +132,9 @@ function redraw(open: OpenPanel, fresh: GateRow): void {
   open.panel.webview.html = gatePanelHtml({ nonce: webviewNonce(), row, gateHtml: open.gateHtml });
 }
 
-/** Every open panel is reconciled with a fresh listing (the sidebar's 5-second read). */
-export function refreshGatePanels(read: GatesRead): void {
-  if (read.kind !== 'rows') {
-    return;
-  }
-  const rows = read.rows;
-  for (const open of panels.values()) {
+/** Every open panel of ONE side is reconciled with that side's fresh listing: a listing of another side says nothing about it. */
+export function refreshGatePanels(rows: readonly GateRow[], side?: string): void {
+  for (const open of [...panels.values()].filter((one) => one.row.side?.key === side)) {
     redraw(open, rows.find((row) => row.fileId === open.row.fileId) ?? { ...open.row, state: GATE_GONE });
   }
 }
@@ -146,18 +165,17 @@ const isChoiceOf = (row: GateRow, choice: string): boolean => choice === 'neithe
 const noteOf = (note: unknown): string => (typeof note === 'string' ? note : '');
 
 /** Why a click cannot be sent, said to the person; nothing when it can. */
-function refusal(row: GateRow, message: ChooseMessage, executable: string): string | undefined {
+function refusal(row: GateRow, message: ChooseMessage, host: GatePanelHost): string | undefined {
   if (clickOf(row, message) === undefined) {
     return 'This click was for a page that is no longer shown. Choose again.';
   }
-  return executable.length === 0 ? 'No coai-mcp is installed on this side.' : undefined;
+  return row.side === undefined && host.executable().length === 0 ? 'No coai-mcp is installed on this side.' : undefined;
 }
 
 /** One click, one `--gate-choose`: a second Send while the first runs is not sent. */
 async function choose(message: ChooseMessage, open: OpenPanel, host: GatePanelHost): Promise<void> {
   const row = open.row;
-  const executable = host.executable();
-  const refused = refusal(row, message, executable);
+  const refused = refusal(row, message, host);
   if (open.sending) {
     return;
   }
@@ -167,10 +185,11 @@ async function choose(message: ChooseMessage, open: OpenPanel, host: GatePanelHo
   }
   open.sending = true;
   try {
-    await send(open, row, clickOf(row, message)!, executable);
+    const click = clickOf(row, message)!;
+    await (isOther(row) ? host.others.choose(row, click.choice, click.note).then((said) => { tell(open, said); }) : send(open, row, click, host.executable()));
   } finally {
     open.sending = false;
-    host.onChoice();
+    host.onChoice(row);
   }
 }
 

@@ -45,6 +45,8 @@ export interface SectionSpec<S> {
   readonly id: string;
   readonly title: string;
   readonly surface: SurfaceId;
+  /** Ready HTML at the right of the section's header (`disclosure`). */
+  readonly tool?: string;
   /** The body, given the live regions to embed — blank when a key is being built. */
   readonly body: (state: S, live: Regions) => string;
 }
@@ -59,9 +61,10 @@ export function sectionsOn<S>(specs: readonly SectionSpec<S>[], surface: Surface
   return specs.filter((spec) => spec.surface === surface);
 }
 
-export function disclosure(id: string, title: string, open: boolean, body: string): string {
+/** @param tool ready HTML at the right of the header: a control that belongs to the whole section */
+export function disclosure(id: string, title: string, open: boolean, body: string, tool = ''): string {
   return `<details class="section sec-${id}" data-section="${id}"${open ? ' open' : ''}>
-  <summary>${escapeHtml(title)}</summary>
+  <summary>${escapeHtml(title)}${tool}</summary>
 ${body}
 </details>`;
 }
@@ -79,7 +82,7 @@ export function sidebarBody<S>(
 ): string {
   return [
     liveRegion('qconsults', live),
-    ...sectionsOn(specs, 'sidebar').map((spec) => disclosure(spec.id, spec.title, open.includes(spec.id), spec.body(state, live))),
+    ...sectionsOn(specs, 'sidebar').map((spec) => disclosure(spec.id, spec.title, open.includes(spec.id), spec.body(state, live), spec.tool)),
   ].join('\n');
 }
 
