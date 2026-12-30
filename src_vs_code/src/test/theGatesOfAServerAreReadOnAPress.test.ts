@@ -63,7 +63,7 @@ function homeWith(config: string): string {
 
 /** `ssh -G` over a table of names; a name that is not in it is its own address. */
 const resolver = (places: Record<string, string>): SshResolve => (words) => {
-  const target = words.at(-1)!;
+  const target = words[words.indexOf('--') + 1]!;
   const [user, host] = target.includes('@') ? target.split('@') : ['me', target];
   const [place, port = '22', as] = (places[host!] ?? host!).split(':');
 
@@ -110,7 +110,7 @@ test('a server is asked only on a press, over plain ssh where exactly one Host l
   }
 
   places['roses'] = '10.9.9.9:2222:root';
-  assert.deepEqual(await sides.choose(row!, 'v1', NOTE), { type: 'result', done: false, sentence: 'rose garden: its entry in the SSH configuration has changed; look for gate files again.' });
+  assert.deepEqual(await sides.choose(row!, 'v1', NOTE), { type: 'result', done: false, sentence: 'rose garden: its entry in the SSH configuration leads elsewhere now; look for gate files again.' });
   assert.equal(calls.length, 3, 'an alias that leads to another server now is not followed');
 });
 
@@ -145,11 +145,11 @@ test('a server that the SSH configuration does not name for certain goes through
   const lane = new SessionsLane({ setTimeout }, [0]);
   const sides = new GateSides([serversRoad({
     // Two lines lead to tulips, which has a plain Connect terminal too; lilies has only such a one, whose words nobody can read.
-    terminals: () => [{ name: 'Creds SSH: farm / tulips', ended: false, creationOptions: { shellPath: '/bin/bash' } }, session('not opened to agents', 'root@10.0.0.3'), session('tulips', 'root@10.0.0.3'), { name: 'Creds SSH: farm / lilies', ended: false, creationOptions: { shellPath: '/bin/bash' } }],
+    terminals: () => [{ name: 'Creds SSH: farm / tulips', ended: false, creationOptions: { shellPath: '/bin/bash' } }, session('not opened to agents', 'root@10.0.0.3'), session('tulips', 'root@10.0.0.3'), session('not opened either', 'root@10.0.0.4'), { name: 'Creds SSH: farm / lilies', ended: false, creationOptions: { shellPath: '/bin/bash' } }],
     creds: (...call) => credsInTurn(lane, creds, ...call),
     ssh: () => { throw new Error('no line of the configuration is certain'); },
-    resolve: resolver({ one: '10.0.0.3:22:root', two: '10.0.0.3:22:root', lilies: '10.0.0.4:22:root' }),
-    home: homeWith('Host one\nHost two\nHost lilies\n'),
+    resolve: resolver({ one: '10.0.0.3:22:root', two: '10.0.0.3:22:root', lilies: '10.0.0.4:22:gardener' }),
+    home: homeWith("Host one # the first\nHost 'two'\nHost lilies\n"),
   })], () => undefined);
 
   // A session is being opened: its window of creds stands, and creds would refuse a second one.

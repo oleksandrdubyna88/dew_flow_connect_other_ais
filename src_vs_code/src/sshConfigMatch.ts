@@ -38,6 +38,7 @@ export const realResolve: SshResolve = async (words) => {
 
 const DESTINATION = /^(?:[A-Za-z0-9_][A-Za-z0-9_.+-]{0,63}@)?[A-Za-z0-9_][A-Za-z0-9_.-]{0,252}$/;
 const ALIAS = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,252}$/;
+const PATTERN = /^[A-Za-z0-9_.*?-]*[*?][A-Za-z0-9_.*?-]*$/;
 const PORT = /^\d{1,5}$/;
 
 /** The settings that say which machine ssh reaches, and as whom. */
@@ -56,8 +57,12 @@ async function resolved(words: readonly string[], resolve: SshResolve): Promise<
   return printed === undefined ? undefined : placeOf(printed);
 }
 
-/** The address of an alias as ssh uses it NOW: the configuration may have changed since the alias was matched. */
-export const aliasAddress = (alias: string, resolve: SshResolve = realResolve): Promise<string | undefined> => resolved(['--', alias], resolve);
+/**
+ * The address of an alias as ssh uses it NOW: the configuration may have changed since the alias was matched. With the options and the remote command of a call it is the address of THAT call: a `Match command` of the
+ * configuration can send one command elsewhere.
+ */
+export const aliasAddress = (alias: string, resolve: SshResolve = realResolve, options: readonly string[] = [], command: readonly string[] = []): Promise<string | undefined> =>
+  resolved([...options, '--', alias, ...command], resolve);
 
 /** One name of a `Host` line. `line` tells the lines apart: two names of one line that lead to one place are one entry. */
 interface Named {
@@ -72,7 +77,14 @@ const MAX_NAMES = 200;
 const AT_ONCE = 8;
 
 const KEYWORD = /^\s*(host|include)(?:\s*=\s*|\s+)(.*)$/i;
-const wordsOf = (text: string): readonly string[] => [...text.matchAll(/"([^"]*)"|([^\s"]+)/g)].map((one) => one[1] ?? one[2]!);
+
+/** The words of a line up to its comment, without their quotes. */
+function wordsOf(text: string): readonly string[] {
+  const words = [...text.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((one) => ({ plain: one[3], word: one[1] ?? one[2] ?? one[3]! }));
+  const comment = words.findIndex((one) => one.plain?.startsWith('#'));
+
+  return words.slice(0, comment < 0 ? undefined : comment).map((one) => one.word);
+}
 
 /** The `Host` and `Include` lines of a file, with their words. */
 const settingsOf = (text: string): readonly { readonly index: number; readonly keyword: string; readonly words: readonly string[] }[] =>
@@ -85,14 +97,17 @@ const settingsOf = (text: string): readonly { readonly index: number; readonly k
 /** What is not there is no gap: ssh passes it over too. Any other failure is. */
 const noneThere = (error: NodeJS.ErrnoException): [] | undefined => (error.code === 'ENOENT' ? [] : undefined);
 
+/** Brackets, variables and tokens, a pattern before the last part, and more stars than a name can be tried against in no time. */
+const UNCLEAR = /[[\]{}$%]|[*?].*[\\/]|\*[^*]+\*[^*]+\*/;
+
 const smallFile = async (path: string): Promise<string | undefined> => ((await stat(path)).size > MAX_BYTES ? undefined : readFile(path, 'utf8'));
 
-/** The files an `Include` word names, or nothing when that cannot be said (a folder that is there but could not be read, a pattern in a folder's name, brackets): `~` is the home, a relative one is beside the user's file, and `*` and `?` stand for characters of the file name. */
+/** The files an `Include` word names, or nothing when that cannot be said (a folder that is there but could not be read, a pattern in a folder's name, brackets, more than two `*`): `~` is the home, a relative one is beside the user's file, and `*` and `?` stand for characters of the file name. */
 async function included(word: string, folder: string): Promise<readonly string[] | undefined> {
   const path = word.startsWith('~') ? join(dirname(folder), word.slice(1)) : word;
   const whole = isAbsolute(path) ? path : join(folder, path);
 
-  return /[[\]{}$%]|[*?].*[\\/]/.test(whole) ? undefined : fitting(dirname(whole), basename(whole));
+  return UNCLEAR.test(whole) ? undefined : fitting(dirname(whole), basename(whole).replace(/\*+/g, '*'));
 }
 
 async function fitting(folder: string, name: string): Promise<readonly string[] | undefined> {
@@ -135,9 +150,11 @@ class Names {
     }
   }
 
-  /** The literal names; a pattern (`*`, `!`) names no single place. */
+  /** The literal names; a pattern names no single place. A line that takes names out again (`!`), or holds a word that is neither, is a gap. */
   private name(words: readonly string[], line: string): void {
-    this.found.push(...words.filter((one) => ALIAS.test(one)).map((alias) => ({ alias, line })));
+    const clear = words.every((one) => ALIAS.test(one) || PATTERN.test(one));
+    this.partial ||= !clear;
+    this.found.push(...words.filter((one) => clear && ALIAS.test(one)).map((alias) => ({ alias, line })));
   }
 
   private async textOf(path: string): Promise<string> {

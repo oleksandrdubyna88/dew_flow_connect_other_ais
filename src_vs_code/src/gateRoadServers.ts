@@ -154,9 +154,9 @@ function lineOf(args: readonly string[], around: (script: string) => string = (s
 const EX_SSH = 255;
 const withSshWords = (run: SideRun): SideRun => (run.code === EX_SSH ? { ...run, why: short(lastLineOf(run.stderrTail ?? '')) || 'ssh could not connect' } : run);
 
-const NO_CHANGES: readonly string[] = ['-o', 'UpdateHostKeys=no', '-o', 'PermitLocalCommand=no'];
+const CALL_OPTIONS: readonly string[] = [...SSH_OPTIONS, '-o', 'UpdateHostKeys=no', '-o', 'PermitLocalCommand=no'];
 
-/** Plain ssh to an alias of the configuration. The alias must still lead where it led when it was matched: the person may have changed the file since. */
+/** Plain ssh to an alias of the configuration. With this very command the alias must still lead where it led when it was matched: the person may have changed the file since. */
 function overSsh(match: SshMatch, { ssh = realSsh, resolve = realResolve }: ServersPorts): GateSide['run'] {
   return async (args, call) => {
     const line = lineOf(args);
@@ -164,9 +164,9 @@ function overSsh(match: SshMatch, { ssh = realSsh, resolve = realResolve }: Serv
       return REFUSED;
     }
 
-    return await aliasAddress(match.alias, resolve) === match.address
-      ? withSshWords(await ssh([...SSH_OPTIONS, ...NO_CHANGES, '--', match.alias, line], call))
-      : answerless('its entry in the SSH configuration has changed; look for gate files again');
+    return await aliasAddress(match.alias, resolve, CALL_OPTIONS, [line]) === match.address
+      ? withSshWords(await ssh([...CALL_OPTIONS, '--', match.alias, line], call))
+      : answerless('its entry in the SSH configuration leads elsewhere now; look for gate files again');
   };
 }
 
@@ -266,13 +266,11 @@ function credsSide(one: Open, entries: readonly Entry[] | string, ports: Servers
 }
 
 /** A terminal that does not say its place is known by its entry, and by where that one leads. */
-const entryKey = (one: Open, entry: Entry): string => (one.target === undefined ? `${entry.id} ${entry.place}` : keyOf(one));
+const entryKey = (one: Open, entry: Entry): string => (one.target === undefined ? `${entry.place} ${entry.id}` : keyOf(one));
 
 /** Two servers may have one name: then each says its place too. */
 const toldApart = (sides: readonly GateSide[]): readonly GateSide[] =>
-  sides.map((one) => (sides.filter((other) => other.label === one.label).length === 1 ? one : { ...one, label: `${one.label} (${one.key.split(' ').at(-1)!.replace(/^server:(?:title:)?/, '')})` }));
-
-const NOWHERE: ReadonlySet<string> = new Set();
+  sides.map((one) => (sides.filter((other) => other.label === one.label).length === 1 ? one : { ...one, label: `${one.label} (${one.key.split(' ', 1)[0]!.replace(/^server:/, '')})` }));
 
 /** The servers that only creds reaches. */
 async function credsSides(open: readonly Open[], places: ReadonlySet<string>, ports: ServersPorts, last: Map<string, GateSide>): Promise<readonly GateSide[]> {
@@ -283,12 +281,20 @@ async function credsSides(open: readonly Open[], places: ReadonlySet<string>, po
   const found = open.map((one) => ({ one, ...credsSide(one, entries, ports, last) }));
   found.forEach(({ one, side }) => { last.set(one.title, side); });
 
-  return found.filter(({ one, entry }, index) => one.target !== undefined || !isThere(entry, one.elsewhere ? NOWHERE : places, found.slice(0, index))).map(({ side }) => side);
+  return found.filter((each, index) => !(each.one.target === undefined ? isThere(each, places, found.filter((other, at) => at < index || other.one.target !== undefined)) : isCovered(each, found))).map(({ side }) => side);
 }
 
-/** Whether the entry of a terminal that does not say its place is a server that is asked already. */
-const isThere = (entry: Entry | undefined, places: ReadonlySet<string>, before: readonly { readonly entry?: Entry }[]): boolean =>
-  entry !== undefined && (places.has(entry.place) || before.some((one) => one.entry?.id === entry.id));
+interface Found {
+  readonly one: Open;
+  readonly entry?: Entry;
+}
+
+/** Whether the entry of a terminal that does not say its place is a server that is asked already: directly, or through an entry. */
+const isThere = ({ one, entry }: Found, places: ReadonlySet<string>, others: readonly Found[]): boolean =>
+  entry !== undefined && ((!one.elsewhere && places.has(entry.place)) || others.some((other) => other.entry?.id === entry.id));
+
+/** Whether a terminal that says its place, but has no entry, is a server that another terminal's entry reads. */
+const isCovered = ({ one, entry }: Found, all: readonly Found[]): boolean => entry === undefined && all.some((other) => !other.one.elsewhere && other.entry?.place === keyOf(one));
 
 export function serversRoad(ports: ServersPorts): GateRoad {
   /** The side of each title as the last press found it. */
@@ -301,8 +307,8 @@ export function serversRoad(ports: ServersPorts): GateRoad {
       const open = once(openServers(ports.terminals()));
       const config = new SshConfig(ports.resolve, ports.home);
       const matched = await Promise.all(open.map(async (one) => ({ one, match: one.target === undefined ? undefined : await config.match(one.target) })));
-      const direct = matched.flatMap(({ one, match }) => (match === undefined ? [] : [sideOf(keyOf(one), nameOf(one), overSsh(match, ports))]));
-      const places = new Set(open.flatMap((one) => (one.target === undefined ? [] : [placeKey(one.target)])));
+      const direct = matched.flatMap(({ one, match }) => (match === undefined ? [] : [sideOf(`${keyOf(one)} ${match.address}`, nameOf(one), overSsh(match, ports))]));
+      const places = new Set(matched.flatMap(({ one, match }) => (match === undefined ? [] : [keyOf(one)])));
 
       return toldApart([...direct, ...await credsSides(matched.filter(({ match }) => match === undefined).map(({ one }) => one), places, ports, last)]);
     },
