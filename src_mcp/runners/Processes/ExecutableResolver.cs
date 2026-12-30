@@ -33,7 +33,7 @@ public static class ExecutableResolver
         Func<string, bool> fileExists)
     {
         // An explicit path is the person's decision; never second-guess it.
-        if (!isWindows || command.Contains('/') || command.Contains('\\'))
+        if (!isWindows || !IsBareName(command))
         {
             return command;
         }
@@ -49,7 +49,7 @@ public static class ExecutableResolver
         // platform it is resolving for, and a test that says `isWindows: true` on a Linux runner
         // must get Windows behaviour. Using Path.PathSeparator here made the suite pass locally
         // and fail in CI, which is the least useful place to learn it.
-        foreach (var directory in (pathVariable ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (var directory in WindowsFolders(pathVariable))
         {
             if (In(directory, candidates, isWindows: true, fileExists) is { Length: > 0 } found)
             {
@@ -59,6 +59,19 @@ public static class ExecutableResolver
 
         return command;
     }
+
+    /// <summary>
+    /// The folders of a Windows <c>PATH</c> that a name is looked for in: the absolute ones, without the pair of quotes an entry may stand in.
+    /// What a relative entry means depends on a current folder, this process's or a drive's, which can be a project, so it is passed over.
+    /// </summary>
+    internal static IEnumerable<string> WindowsFolders(string? pathVariable) =>
+        (pathVariable ?? string.Empty)
+            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(static entry => entry is ['"', .. var inside, '"'] ? inside : entry)
+            .Where(static folder => folder is [_, ':', '\\' or '/', ..] or ['\\' or '/', '\\' or '/', ..]);
+
+    /// <summary>Whether <paramref name="command"/> is a name without a folder, which the OS would look up by its own rules.</summary>
+    internal static bool IsBareName(string command) => !command.Contains('/') && !command.Contains('\\');
 
     /// <summary>
     /// The first of <paramref name="candidates"/> that exists in ONE <paramref name="directory"/>, as the path to start, or empty —
@@ -103,7 +116,12 @@ public static class ExecutableResolver
     public static bool IsInstalledFile(string path) =>
         File.Exists(path) && (OperatingSystem.IsWindows() || (File.GetUnixFileMode(path) & (UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute)) != 0);
 
-    /// <summary>The same, against this machine.</summary>
+    /// <summary>The same, against this machine — on Windows also in its two system folders, which <c>CreateProcess</c> searches whatever <c>PATH</c> says.</summary>
     public static string Resolve(string command) =>
-        Resolve(command, OperatingSystem.IsWindows(), Environment.GetEnvironmentVariable("PATH"), File.Exists);
+        Resolve(command, OperatingSystem.IsWindows(), SearchPath(), File.Exists);
+
+    private static string? SearchPath() =>
+        OperatingSystem.IsWindows()
+            ? $"{Environment.GetEnvironmentVariable("PATH")};{Environment.SystemDirectory};{Environment.GetFolderPath(Environment.SpecialFolder.Windows)}"
+            : Environment.GetEnvironmentVariable("PATH");
 }

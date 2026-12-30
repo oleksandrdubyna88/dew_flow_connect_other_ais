@@ -27,4 +27,11 @@ public sealed class ExecutableResolverTests
     public void BareName_ResolvesToTheCmdShim_NotTheExtensionlessScript() =>
         Resolve("codex").Should().Be(@$"{Path1}\codex.cmd",
             "the extensionless file is a shell script Process.Start cannot execute");
+
+    [Theory]
+    [InlineData(".")]
+    [InlineData("C:")]
+    public void ARelativeFolderOfPath_IsPassedOver(string relative) =>
+        Resolve("codex", $"{relative};\"{Path1}\"", [.. NpmDir, $@"{relative}\codex.cmd"]).Should().Be(@$"{Path1}\codex.cmd",
+            "what a relative entry means depends on a current folder, which can be a project");
 }

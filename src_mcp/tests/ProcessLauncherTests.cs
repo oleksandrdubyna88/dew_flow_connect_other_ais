@@ -65,6 +65,45 @@ public sealed class ProcessLauncherTests
     private static ProcessRequest Request(params string[] args) =>
         new(FakeCliInvocations.Exe, args, AppContext.BaseDirectory);
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OnWindows_AShimRunsTheProgramFromPath_NotAFileOfTheWorkingFolder(bool inheritsEnvironment)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "cmd.exe and its search in the current folder exist only on Windows");
+        var root = Path.Combine(TempDir.Root, "coai-search-" + Guid.NewGuid().ToString("N")[..8]);
+        string Script(string folder, string name, string line)
+        {
+            var file = Path.Combine(Directory.CreateDirectory(Path.Combine(root, folder)).FullName, name);
+            File.WriteAllText(file, $"@{line}\r\n");
+
+            return file;
+        }
+
+        var shim = Script("cli", "cli.cmd", "helper");
+        var installed = Script("path", "helper.cmd", "echo installed");
+        var project = Script("project", "helper.cmd", "echo project");
+
+        try
+        {
+            var result = await new ProcessLauncher().RunAsync(
+                new ProcessRequest(shim, [], Path.GetDirectoryName(project)!)
+                {
+                    InheritsEnvironment = inheritsEnvironment,
+                    // The variable is taken out, so a test run started by a program that sets it proves the launcher's own.
+                    Environment = new Dictionary<string, string?> { ["PATH"] = Path.GetDirectoryName(installed), ["NoDefaultCurrentDirectoryInExePath"] = null },
+                    Timeout = NoBudgetPressure,
+                },
+                TestContext.Current.CancellationToken);
+
+            result.StdOut.Trim().Should().Be("installed", result.StdErr);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     [Fact]
     public async Task AConfinedChildDoesNotInheritTheParentsEnvironment()
     {

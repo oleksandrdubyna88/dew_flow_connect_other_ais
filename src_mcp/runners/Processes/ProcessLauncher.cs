@@ -208,6 +208,9 @@ public sealed class ProcessLauncher : IProcessLauncher
     /// </summary>
     private static readonly TimeSpan EndedProbe = TimeSpan.FromMilliseconds(100);
 
+    /// <summary>Win32's <c>ERROR_FILE_NOT_FOUND</c>.</summary>
+    private const int FileNotFound = 2;
+
     private readonly IProcessTracker _tracker;
 
     private readonly Func<Process, DateTime> _startTimeOf;
@@ -276,7 +279,7 @@ public sealed class ProcessLauncher : IProcessLauncher
     {
         // Resolved here, at the one place a process is started, so every caller — reviewers, git,
         // the creds probe — gets the npm-shim fix without knowing it exists.
-        var info = new ProcessStartInfo(ExecutableResolver.Resolve(request.Executable))
+        var info = new ProcessStartInfo(Resolved(request.Executable))
         {
             WorkingDirectory = request.WorkingDirectory,
             RedirectStandardOutput = true,
@@ -317,6 +320,19 @@ public sealed class ProcessLauncher : IProcessLauncher
         }
 
         return process;
+    }
+
+    /// <summary>
+    /// What to start for <paramref name="executable"/>. On Windows a name that the resolver did not find is refused here, with the
+    /// exception a missing file gives: <c>CreateProcess</c> would look for it by its own rules, this process's current folder included.
+    /// </summary>
+    private static string Resolved(string executable)
+    {
+        var resolved = ExecutableResolver.Resolve(executable);
+
+        return OperatingSystem.IsWindows() && ExecutableResolver.IsBareName(resolved)
+            ? throw new System.ComponentModel.Win32Exception(FileNotFound, $"'{executable}' was not found in the absolute folders of PATH; add its folder there by its full path, or name the program by its full path")
+            : resolved;
     }
 
     /// <summary>
@@ -435,6 +451,16 @@ public sealed class ProcessLauncher : IProcessLauncher
         }
 
         WithoutPoolKeys(environment);
+        WithoutCurrentFolderSearch(environment);
+    }
+
+    /// <summary>Adds <see cref="ProcessEnvironment.NoCurrentFolderSearch"/> on Windows, after the allowlist and the request's names; a value the child already has stays.</summary>
+    private static void WithoutCurrentFolderSearch(IDictionary<string, string?> environment)
+    {
+        if (OperatingSystem.IsWindows() && (!environment.TryGetValue(ProcessEnvironment.NoCurrentFolderSearch, out var value) || value is null))
+        {
+            environment[ProcessEnvironment.NoCurrentFolderSearch] = "1";
+        }
     }
 
     /// <summary>
