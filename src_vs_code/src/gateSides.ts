@@ -290,13 +290,14 @@ export class GateSides {
       return;
     }
     const answers = road.onRequest ? [this.inTurn(sides)] : sides.map((side) => this.read(side));
-    this.keepOnly(road, last, sides);
+    this.keepOnly(road, sides);
     await Promise.all(answers);
     this.settle(road, sides);
   }
 
   /** A side that is not up leaves the lists at once, before the others have answered. On the first look nothing is known yet, and that is said by landing nothing. */
-  private keepOnly(road: GateRoad, last: readonly SideGates[], sides: readonly GateSide[]): void {
+  private keepOnly(road: GateRoad, sides: readonly GateSide[]): void {
+    const last = this.known.get(road.name.key) ?? []; // of now: a choice may have been recorded while the road looked for its sides
     if (last.length > 0) {
       this.land(road, last.filter((one) => sides.some((side) => side.key === one.side.key)));
     }

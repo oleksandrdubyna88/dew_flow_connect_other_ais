@@ -285,7 +285,7 @@ const refreshIfChanged = (changed: boolean, open: Window): void => {
   }
 };
 
-export const credsCall: import('../../../src/hostRuntime').SessionsModuleDoor['credsCall'] = (context, tool, args) => credsInTurn(windowOf(context).lane, windowOf(context).client, tool, args);
+export const credsCall: import('../../../src/hostRuntime').SessionsModuleDoor['credsCall'] = (context, ...call) => credsInTurn(windowOf(context).lane, windowOf(context).client, ...call);
 
 /** The name and the optional resume id of a new session. A cancel at either question ends it with nothing sent. */
 async function askNameAndResume(host: HostChoice): Promise<CreateInput | undefined> {

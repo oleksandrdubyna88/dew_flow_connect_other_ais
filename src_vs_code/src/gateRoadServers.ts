@@ -31,7 +31,8 @@ export interface OpenTerminal {
 
 export interface ServersPorts {
   readonly terminals: () => readonly OpenTerminal[];
-  readonly creds: (tool: string, args: Readonly<Record<string, string>>) => Promise<CredsOutcome>;
+  /** One call of creds. `before` is asked right before it is sent, which may be minutes later when another dialog stands: its sentence says why it may not be sent. */
+  readonly creds: (tool: string, args: Readonly<Record<string, string>>, before?: () => Promise<string | undefined>) => Promise<CredsOutcome>;
   /** The seams of the tests: ssh itself, `ssh -G`, and the home folder with the configuration. */
   readonly ssh?: (args: readonly string[], call: SideCall) => Promise<SideRun>;
   readonly resolve?: SshResolve;
@@ -51,8 +52,9 @@ const REFUSED = answerless('the call was refused');
 
 /** A server that is open in a terminal. */
 interface Open {
-  /** The terminal's title without creds' prefix. */
+  /** The title of its terminal without creds' prefix; of each of its terminals, when they say one place under several names. */
   readonly title: string;
+  readonly titles: readonly string[];
   /** Where its own ssh goes, when its words say it for certain. */
   readonly target: SshTarget | undefined;
   /** Its own ssh runs here, but with words that may lead elsewhere (a jump host): an equal address is no proof of the same server. */
@@ -79,7 +81,9 @@ const openServers = (terminals: readonly OpenTerminal[]): readonly Open[] =>
   terminals.filter((one) => !one.ended && one.name.startsWith(TITLE_PREFIX)).map((one) => {
     const target = targetOf(one.creationOptions);
 
-    return { title: one.name.slice(TITLE_PREFIX.length), target, elsewhere: target === undefined && startsSsh(one.creationOptions) };
+    const title = one.name.slice(TITLE_PREFIX.length);
+
+    return { title, titles: [title], target, elsewhere: target === undefined && startsSsh(one.creationOptions) };
   });
 
 /** One text for one place; the same for a terminal's words and for an entry of creds. */
@@ -87,7 +91,8 @@ const placeKey = (target: SshTarget): string => `${target.destination}:${target.
 const keyOf = (one: Open): string => (one.target === undefined ? `title:${nameOf(one)}` : placeKey(one.target));
 
 /** Each server once, in the order of the terminals. Two terminals of one title that do not say their place are one: the title is all that is known of either. */
-const once = (all: readonly Open[]): readonly Open[] => all.filter((one, index) => all.findIndex((other) => keyOf(other) === keyOf(one)) === index);
+const once = (all: readonly Open[]): readonly Open[] =>
+  all.filter((one, index) => all.findIndex((other) => keyOf(other) === keyOf(one)) === index).map((one) => ({ ...one, titles: all.filter((other) => keyOf(other) === keyOf(one)).map((other) => other.title) }));
 
 // ---- the entries of creds
 
@@ -112,8 +117,8 @@ const short = (said: string): string => said.replace(/\p{Cc}/gu, ' ').split(/\.\
 
 const refusalOf = (outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): string => short(outcome.kind === 'refused' ? outcome.error : outcome.sentence);
 
-const askCreds = (ports: ServersPorts, tool: string, args: Readonly<Record<string, string>>): Promise<CredsOutcome> =>
-  ports.creds(tool, args).catch((): CredsOutcome => ({ kind: 'refused', error: 'the creds client could not be started', hint: '' }));
+const askCreds = (ports: ServersPorts, ...call: Parameters<ServersPorts['creds']>): Promise<CredsOutcome> =>
+  ports.creds(...call).catch((): CredsOutcome => ({ kind: 'refused', error: 'the creds client could not be started', hint: '' }));
 
 /** The entries that creds opened to agents; this list opens no window. Or why there is none. */
 async function entriesOf(ports: ServersPorts): Promise<readonly Entry[] | string> {
@@ -125,14 +130,15 @@ async function entriesOf(ports: ServersPorts): Promise<readonly Entry[] | string
   return Array.isArray(outcome.body) ? outcome.body.flatMap(entryOf) : 'the list of creds could not be read';
 }
 
-/** The one entry that the terminal is of: its title fits, and so does its address where the terminal says one. */
-function entryFor(one: Open, entries: readonly Entry[]): Entry | undefined {
-  const session = one.title.slice(nameOf(one).length);
-  const { target } = one;
+/** The one entry that the server's terminal is of: its title fits, and so does its address where the terminal says one. */
+const entryFor = (one: Open, entries: readonly Entry[]): Entry | undefined => one.titles.flatMap((title) => entryOfTitle(title, one.target, entries) ?? [])[0];
+
+function entryOfTitle(title: string, target: SshTarget | undefined, entries: readonly Entry[]): Entry | undefined {
+  const session = title.slice(title.replace(SESSION, '').length);
   const there = target === undefined ? entries : entries.filter((entry) => entry.place === placeKey(target));
   const claims = there.flatMap((entry) => [...new Set([entry.name, `${entry.name}${session}`])].map((terminal) => ({ terminal, folder: entry.folder, hostEntryId: entry.id, entry })));
 
-  return uniqueTitleMatch(`${TITLE_PREFIX}${one.title}`, claims, [])?.entry;
+  return uniqueTitleMatch(`${TITLE_PREFIX}${title}`, claims, [])?.entry;
 }
 
 // ---- the two ways
@@ -185,13 +191,19 @@ function unpacked(body: unknown, maxBytes: number): SideRun {
 /** What creds says of a call that it stopped: whatever came of it is not an answer. */
 const CUTS: readonly (readonly [string, string])[] = [['timedOut', 'it did not answer in time'], ['stdoutTruncated', 'its answer was too large']];
 
-/** With no exit line the command did not come to its end there: ssh could not connect, or a program is missing. */
+/** An exit of 0 without its exit line is no success: nobody knows how the server's own call ended. */
+const failureOf = (exit: unknown): number => Number(exit) || -1;
+
+/** Only as the very last line. */
+const EXIT_LINE = /(?:^|\n)coai-exit:(\d{1,3})\s*$/;
+
+/** With no exit line at the end the command did not come to its end there: ssh could not connect, or a program is missing. */
 function endedWell(said: Readonly<Record<string, unknown>>, stderr: string, maxBytes: number): SideRun {
-  const exit = /^coai-exit:(\d{1,3})\s*$/m.exec(stderr)?.[1];
+  const exit = EXIT_LINE.exec(stderr)?.[1];
 
   return exit === undefined
-    ? withSshWords({ code: Number(said['exitCode'] ?? -1), output: '', stderrTail: stderr })
-    : { ...contentOf(said, maxBytes, Number(exit)), stderrTail: stderr.replace(/^coai-exit:.*$/m, '') };
+    ? withSshWords({ code: failureOf(said['exitCode']), output: '', stderrTail: stderr })
+    : { ...contentOf(said, maxBytes, Number(exit)), stderrTail: stderr.replace(EXIT_LINE, '') };
 }
 
 /** An answer unpacks whole or not at all. */
@@ -215,11 +227,7 @@ function throughCreds(entry: Entry, ports: ServersPorts): GateSide['run'] {
 }
 
 async function exec(entry: Entry, command: string, call: SideCall, ports: ServersPorts): Promise<SideRun> {
-  const changed = await changedSince(entry, ports);
-  if (changed !== undefined) {
-    return answerless(changed);
-  }
-  const outcome = await askCreds(ports, 'creds_exec', { entry: entry.id, command });
+  const outcome = await askCreds(ports, 'creds_exec', { entry: entry.id, command }, () => changedSince(entry, ports));
 
   return outcome.kind === 'ok' ? unpacked(outcome.body, call.maxBytes) : answerless(refusalOf(outcome));
 }
@@ -243,8 +251,8 @@ const sideOf = (key: string, label: string, run: GateSide['run']): GateSide => (
 
 const unasked = (one: Open, why: string): GateSide => sideOf(keyOf(one), nameOf(one), () => Promise.resolve(answerless(why)));
 
-/** creds could not be read: the server keeps the key of the last press, so its files stay beside the reason. */
-const unlisted = (one: Open, why: string, last: ReadonlyMap<string, GateSide>): GateSide => ({ ...unasked(one, why), ...named(last.get(one.title)) });
+/** creds could not be read: the server keeps its key of the last press, so its files stay beside the reason. A terminal that says its place has the same key always. */
+const unlisted = (one: Open, why: string, last: ReadonlyMap<string, GateSide>): GateSide => ({ ...unasked(one, why), ...named(one.target === undefined ? last.get(one.title) : undefined) });
 const named = (side: GateSide | undefined): Partial<GateSideName> => (side === undefined ? {} : { key: side.key, label: side.label });
 
 /** A server that creds must be asked for, as its entry, or as the reason why nobody can ask it. */

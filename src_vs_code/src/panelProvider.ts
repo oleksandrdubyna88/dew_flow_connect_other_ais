@@ -1108,7 +1108,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   /** The servers that are open in this window's terminals (issue #1218). The module with the creds client is loaded only when a press needs it. */
   private readonly serversRoad = serversRoad({
     terminals: () => vscode.window.terminals.map((one) => ({ name: one.name, ended: one.exitStatus !== undefined, creationOptions: one.creationOptions })),
-    creds: (tool, args) => loadShellModule<SessionsModuleDoor>(MODULE_SESSIONS).then((sessions) => sessions.credsCall(this.context, tool, args)),
+    creds: (...call) => loadShellModule<SessionsModuleDoor>(MODULE_SESSIONS).then((sessions) => sessions.credsCall(this.context, ...call)),
   });
 
   /** The gate files of the other sides: the running WSL distros of a Windows window (issue #1217), and the servers of the last press of ⟳. */

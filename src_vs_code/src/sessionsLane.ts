@@ -71,10 +71,13 @@ let turns = 0;
 /**
  * One call of creds for the gate files of a server (issue #1218), in the lane when it may open a dialog: creds would refuse it beside the dialog of a session, and the session beside this one. Each has a key of its own,
  * because it belongs to no session. The list opens no dialog and waits for nobody.
+ *
+ * @param before asked right before each sending, a busy retry included, because the turn may come minutes later: its sentence says why the call may not be sent any more
  */
-export async function credsInTurn(lane: SessionsLane, creds: CredsPort, tool: string, args: Readonly<Record<string, string>>): Promise<CredsOutcome> {
+export async function credsInTurn(lane: SessionsLane, creds: CredsPort, tool: string, args: Readonly<Record<string, string>>, before: () => Promise<string | undefined> = () => Promise.resolve(undefined)): Promise<CredsOutcome> {
   const call = async (): Promise<{ readonly outcome: CredsOutcome; readonly busy: boolean }> => {
-    const outcome = await creds.call(tool, args).result;
+    const why = await before();
+    const outcome: CredsOutcome = why === undefined ? await creds.call(tool, args).result : { kind: 'refused', error: why, hint: '' };
 
     return { outcome, busy: outcome.kind !== 'ok' && isBusy(outcome) };
   };

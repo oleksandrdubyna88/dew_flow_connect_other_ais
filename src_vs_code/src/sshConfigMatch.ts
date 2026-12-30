@@ -2,11 +2,11 @@
  * Whether the operating system's own SSH configuration already leads to a server (issue #1218): then coai goes there with plain ssh, and the person is asked nothing.
  *
  * <p>The answer is `ssh -G`'s, never a reading of the settings by this code: it prints what ssh WOULD use and connects to nowhere. This code only finds the literal names of the `Host` lines. An alias matches when ssh uses
- * the same host name, port, user and jump for it as for the target. The alias that IS the target's host wins. Else all that match must stand on one line, and every name must have been read and resolved: nothing here guesses.</p>
+ * the same host name, port, user and jump for it as for the target. The alias that IS the target's host wins, whatever else the configuration says. Else all that match must stand on one line, and every name must have been read and resolved: nothing here guesses.</p>
  */
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, isAbsolute, join } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 import { sshExecutable } from './remoteSsh';
 import { capture } from './versionProbe';
 
@@ -85,16 +85,20 @@ const settingsOf = (text: string): readonly { readonly index: number; readonly k
 /** What is not there is no gap: ssh passes it over too. Any other failure is. */
 const noneThere = (error: NodeJS.ErrnoException): [] | undefined => (error.code === 'ENOENT' ? [] : undefined);
 
-/** The files an `Include` word names, or nothing when a folder is there and could not be read: `~` is the home, a relative one is beside the user's file, and `*` and `?` stand for characters of the file name. */
+const smallFile = async (path: string): Promise<string | undefined> => ((await stat(path)).size > MAX_BYTES ? undefined : readFile(path, 'utf8'));
+
+/** The files an `Include` word names, or nothing when that cannot be said (a folder that is there but could not be read, a pattern in a folder's name, brackets): `~` is the home, a relative one is beside the user's file, and `*` and `?` stand for characters of the file name. */
 async function included(word: string, folder: string): Promise<readonly string[] | undefined> {
   const path = word.startsWith('~') ? join(dirname(folder), word.slice(1)) : word;
   const whole = isAbsolute(path) ? path : join(folder, path);
-  const name = whole.slice(dirname(whole).length).replace(/^[\\/]/, '');
 
-  return /[*?]/.test(name) ? fitting(dirname(whole), name) : [whole];
+  return /[[\]{}$%]|[*?].*[\\/]/.test(whole) ? undefined : fitting(dirname(whole), basename(whole));
 }
 
 async function fitting(folder: string, name: string): Promise<readonly string[] | undefined> {
+  if (!/[*?]/.test(name)) {
+    return [join(folder, name)];
+  }
   const fits = new RegExp(`^${name.replace(/[.+^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*').replaceAll('?', '.')}$`);
   const files = await readdir(folder).catch(noneThere);
 
@@ -137,11 +141,10 @@ class Names {
   }
 
   private async textOf(path: string): Promise<string> {
-    const text = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => noneThere(error)?.join(''));
-    const sound = text !== undefined && text.length <= MAX_BYTES;
-    this.partial ||= !sound;
+    const text = await smallFile(path).catch((error: NodeJS.ErrnoException) => noneThere(error)?.join(''));
+    this.partial ||= text === undefined;
 
-    return sound ? text : '';
+    return text ?? '';
   }
 
   private async include(words: readonly string[], depth: number): Promise<void> {

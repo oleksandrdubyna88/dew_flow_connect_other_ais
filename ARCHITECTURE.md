@@ -64,12 +64,12 @@ the choice (`--gates-json`, `--gate-choose`). The extension reads the page of it
 also asks, over `wsl.exe`, the `coai-mcp` of every running WSL distro (issue #1217): the list, the page (`--gate-page`) and
 the choice, each with `--claude-folder`, which takes the data folder from Claude Code's `coai` entry there. How a side is reached is its road (`gateRoadWsl.ts`); the rest
 (`gateSides.ts`) is the same for every road. The servers with a CredsForDevs terminal open in the window are a second road
-(`gateRoadServers.ts`, issue #1218) with one rule more: only the person's press of ⟳ asks them, one after another. No timer,
-no view and no choice does. A session's terminal says where its own ssh goes. When the user's SSH configuration leads to the
+(`gateRoadServers.ts`, issue #1218) with one rule more: only the person's press of ⟳ lists their files, one server after
+another. No timer and no view does; Open fetches the page, and Send records the choice without a new list. A session's terminal says where its own ssh goes. When the user's SSH configuration leads to the
 same place (`ssh -G`, `sshConfigMatch.ts`) by that very host name, or by exactly one `Host` line, the server is asked over
 plain ssh, which never asks anything. Any other server, and always one behind a jump host or in a plain Connect terminal, goes
 through `creds_exec`, and CredsForDevs asks the person as it is set to. That call takes its turn in the lane of the session calls
-(`sessionsLane.ts`), so two windows of creds never stand at once. It has no stdin and a 256 KB limit, so the note
+(`sessionsLane.ts`), so one VS Code window never asks for two dialogs of creds at once. It has no stdin and a 256 KB limit, so the note
 travels in the command and the answer comes back packed.
 
 ## Who decides at the end of a round (v2)

@@ -145,8 +145,8 @@ test('a server that the SSH configuration does not name for certain goes through
   const lane = new SessionsLane({ setTimeout }, [0]);
   const sides = new GateSides([serversRoad({
     // Two lines lead to tulips, which has a plain Connect terminal too; lilies has only such a one, whose words nobody can read.
-    terminals: () => [{ name: 'Creds SSH: farm / tulips', ended: false, creationOptions: { shellPath: '/bin/bash' } }, session('tulips', 'root@10.0.0.3'), { name: 'Creds SSH: farm / lilies', ended: false, creationOptions: { shellPath: '/bin/bash' } }],
-    creds: (tool, args) => credsInTurn(lane, creds, tool, args),
+    terminals: () => [{ name: 'Creds SSH: farm / tulips', ended: false, creationOptions: { shellPath: '/bin/bash' } }, session('not opened to agents', 'root@10.0.0.3'), session('tulips', 'root@10.0.0.3'), { name: 'Creds SSH: farm / lilies', ended: false, creationOptions: { shellPath: '/bin/bash' } }],
+    creds: (...call) => credsInTurn(lane, creds, ...call),
     ssh: () => { throw new Error('no line of the configuration is certain'); },
     resolve: resolver({ one: '10.0.0.3:22:root', two: '10.0.0.3:22:root', lilies: '10.0.0.4:22:root' }),
     home: homeWith('Host one\nHost two\nHost lilies\n'),
