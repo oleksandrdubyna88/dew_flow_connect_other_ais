@@ -31,8 +31,10 @@ internal sealed class SubmodulePopulator(IProcessLauncher launcher, bool lfs)
     {
         var mounts = GitModules.In(worktreePath);
         IReadOnlyList<string> filters = [];
-        // Asked once for all of them. Without the answer nothing is checked out: every mount stays empty.
-        if (mounts.Count == 0 || !await TriedAsync(async () => filters = await TreeGit.FiltersOffAsync(launcher, worktreePath, lfs)))
+        // Asked once for all of them, in both folders, because an include can depend on the branch or the git folder. Without
+        // the answer nothing is checked out: every mount stays empty.
+        if (mounts.Count == 0 || !await TriedAsync(async () => filters =
+            [.. await TreeGit.FiltersOffAsync(launcher, repoPath, lfs), .. await TreeGit.FiltersOffAsync(launcher, worktreePath, lfs)]))
         {
             return;
         }
@@ -85,7 +87,8 @@ internal sealed class SubmodulePopulator(IProcessLauncher launcher, bool lfs)
                 // invocation, never for a repository.
                 "-c", "protocol.file.allow=always",
                 "-c", $"submodule.{mount.Name}.url={source}",
-                "submodule", "update", "--init", "--", mount.Path,
+                // --checkout, whatever way of updating is configured: that one can be a command.
+                "submodule", "update", "--init", "--checkout", "--", mount.Path,
             ]));
     }
 

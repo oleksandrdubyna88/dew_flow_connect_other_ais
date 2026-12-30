@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using CoaiMcp.Runners.Processes;
 
 namespace CoaiMcp.Runners.Worktrees;
@@ -21,7 +22,7 @@ namespace CoaiMcp.Runners.Worktrees;
 /// <para><b>Windows only.</b> The key belongs to Git for Windows, and "git elsewhere ignores it" is a claim
 /// about every git a Linux or macOS user might run. The argv there stays exactly what it was.</para>
 /// </remarks>
-internal static class TreeGit
+internal static partial class TreeGit
 {
     private static readonly string[] LongPaths = ["-c", "core.longpaths=true"];
 
@@ -70,7 +71,7 @@ internal static class TreeGit
     internal static async Task<IReadOnlyList<string>> FiltersOffAsync(IProcessLauncher launcher, string folder, bool lfs, CancellationToken ct = default)
     {
         var asked = await launcher.RunAsync(
-            Request(folder, ReviewTreeRoot.Asking, ["config", "--null", "--get-regexp", @"^(filter|lfs)\."]), ct);
+            Request(folder, ReviewTreeRoot.Asking, ["config", "--null", "--get-regexp", @"^(filter|lfs|credential)\.|^core\.(sshcommand|askpass|gitproxy)$"]), ct);
         var off = DriversToSwitchOff(asked.StdOut, lfs);
 
         if (off.FirstOrDefault(static driver => driver.Contains('=')) is { } unspellable)
@@ -78,18 +79,20 @@ internal static class TreeGit
             throw new WorktreeException("config", $"'{unspellable}' could not be switched off: git takes no '=' in a name given by -c");
         }
 
-        // 1 is git's "no such key".
-        return !asked.TimedOut && !asked.Cancelled && asked.ExitCode is 0 or 1
+        return Answered(asked)
             ? [.. off.SelectMany(static driver => (string[])["-c", $"{driver}.clean=", "-c", $"{driver}.smudge=", "-c", $"{driver}.process=", "-c", $"{driver}.required=false"])]
             : throw new WorktreeException("config", $"the repository's filters could not be read, so they could not be switched off: {asked.StdErr.Trim()}");
     }
+
+    /// <summary>Whether git said what is configured. 1 is its "no such key".</summary>
+    private static bool Answered(ProcessResult asked) => !asked.TimedOut && !asked.Cancelled && asked.ExitCode is 0 or 1;
 
     /// <summary>The drivers of the listing, as <c>filter.name</c>, but git-LFS when it is wanted and starts no further program.</summary>
     private static IReadOnlyList<string> DriversToSwitchOff(string listing, bool lfs)
     {
         // An entry is "key\nvalue", or the key alone when it has no value.
         var entries = listing.Split('\0', StringSplitOptions.RemoveEmptyEntries).Select(static entry => entry.Split('\n', 2)).ToList();
-        var keepsLfs = lfs && !entries.Any(static entry => StartsMore(entry[0]));
+        var keepsLfs = lfs && !entries.Any(StartsMore);
 
         return [.. entries.Where(static entry => entry[0].StartsWith("filter.", StringComparison.Ordinal))
             .GroupBy(static entry => entry[0][..entry[0].LastIndexOf('.')], StringComparer.Ordinal)
@@ -97,9 +100,21 @@ internal static class TreeGit
             .Select(static driver => driver.Key)];
     }
 
-    /// <summary>A setting that makes git-LFS itself start a program somebody configured.</summary>
-    private static bool StartsMore(string key) =>
-        key.StartsWith("lfs.extension.", StringComparison.OrdinalIgnoreCase) || key.StartsWith("lfs.customtransfer.", StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// A setting that makes git-LFS itself start a program somebody configured: an extension or a custom transfer, or, for its
+    /// downloads, an ssh, proxy, credential or password program given by a relative path.
+    /// </summary>
+    private static bool StartsMore(string[] entry) =>
+        entry[0].StartsWith("lfs.extension.", StringComparison.OrdinalIgnoreCase)
+        || entry[0].StartsWith("lfs.customtransfer.", StringComparison.OrdinalIgnoreCase)
+        || (IsOfTransport(entry[0]) && entry.Length == 2 && RelativeProgram.IsMatch(entry[1]));
+
+    private static bool IsOfTransport(string key) =>
+        key.StartsWith("core.", StringComparison.Ordinal) || (key.StartsWith("credential.", StringComparison.Ordinal) && key.EndsWith(".helper", StringComparison.Ordinal));
+
+    /// <summary>A command whose program is a relative path with a folder in it, or that names <c>./</c> or <c>../</c> in any word.</summary>
+    [GeneratedRegex("""^[!"']*[^\s/\\:~$"'!]+[/\\]|(?:^|[\s=])[!"']*\.{1,2}[/\\]""")]
+    private static partial Regex RelativeProgram { get; }
 
     /// <summary>Whether one setting of a driver is git-LFS's own: one of its commands, or <c>required</c>, which names none.</summary>
     private static bool IsOfLfs(string[] entry) =>

@@ -46,7 +46,7 @@ public abstract class FakeCliRoundTests : IAsyncLifetime
         Environment.SetEnvironmentVariable("COAI_CALLER_SESSION", _caller);
     }
 
-    public ValueTask DisposeAsync()
+    public virtual ValueTask DisposeAsync()
     {
         foreach (var name in (string[])["FAKECLI_MODE", "FAKECLI_STDOUT", "FAKECLI_OUTFILE_TEXT", "FAKECLI_EXIT", "COAI_CALLER_SESSION"])
         {
