@@ -10,7 +10,7 @@ namespace CoaiMcp.Core.Rounds;
 /// </remarks>
 public enum ReaderMaterial
 {
-    /// <summary>A read-only copy of the committed files in the working directory, and the change in the prompt — a code or tests round in the full mode.</summary>
+    /// <summary>A read-only copy of the committed files, and the change in the prompt — a code or tests round in the full mode.</summary>
     Checkout,
 
     /// <summary>The material in the prompt — the change, the plan, the rules — and nothing else.</summary>

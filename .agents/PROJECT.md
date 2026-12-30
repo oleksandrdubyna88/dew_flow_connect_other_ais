@@ -96,8 +96,9 @@ cd src_vs_code && npm ci && npm test
   Source assertions stay legitimate where there is no program to run — a nonce, a CSP header, a
   value appearing escaped. And executing is not sufficient on its own: ask what the assertion would
   SEE if the behaviour were deleted, because this rule's own first tests stayed green when it was.
-- **Reviewers are read-only, in a worktree pinned to a SHA** — one worktree per round, outside the
-  repository, pruned on `open`, removed in `finally`.
+- **Reviewers are read-only and never start in the reviewed branch's own tree.** The server reads from one worktree per round,
+  pinned to a SHA, outside the repository, pruned on `open`, removed in `finally`. A reviewer gets an empty folder, or — in the
+  full mode and at the gates — a copy of the committed files without the files that configure an AI CLI (issue #1201).
 - **A REVIEW tree (`--tree-at`) is a person's, under its own root and `coai-review-` prefix:
   `PruneOursAsync` deletes by prefix on every `open`, and its cap refuses rather than evicts.**
 - **No secret ever reaches argv or a log line.** Vendor keys come from one CredsForDevs `config`

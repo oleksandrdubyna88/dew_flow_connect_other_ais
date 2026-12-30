@@ -32,7 +32,7 @@ public sealed class EveryReviewerThatReadsFilesStartsInTheCopyTests : FakeCliRou
 
     private readonly Looking _looking = new();
 
-    /// <summary>One reviewer at the moment it started: its CLI, what it was told, and the files of every folder it was given.</summary>
+    /// <summary>One reviewer at the moment it started: its CLI, what it was told, the files of the folder it was given for the code, and for agy the text of the file list.</summary>
     private sealed record Seen(string Cli, string Prompt, IReadOnlyList<string> Files, string ListedForIt);
 
     /// <summary>The real launcher, which writes down what each reviewer was given; with <see cref="NoCopy"/> git does not list the tree the copy is made from.</summary>

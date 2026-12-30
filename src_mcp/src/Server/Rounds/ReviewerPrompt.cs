@@ -89,7 +89,7 @@ internal sealed partial class ReviewerPrompt(RolePrompts prompts)
     /// <summary>The sentence for each truth — a material with none throws when the prompt is composed, rather than a silent default.</summary>
     internal static string WhatYouHave(ReaderMaterial material, int followUps, string codeCommit = "", string whyNoCode = "") => material switch
     {
-        ReaderMaterial.Checkout => ACopyOfTheCode(codeCommit) + " A change to one of those files is in the change below. The copy has no "
+        ReaderMaterial.Checkout => ACopyOfTheCode(codeCommit) + " If the change touches one of those files, you see it in the change below. The copy has no "
             + "git history, so git commands do not work in it. Review the change, not the codebase.",
         ReaderMaterial.Change when whyNoCode.Length > 0 => "## What you have\n\nThe material below — the change, the plan and this "
             + "project's written rules — and NOTHING else. You were to have a copy of the project's code too, but it could not be made: "
@@ -109,8 +109,8 @@ internal sealed partial class ReviewerPrompt(RolePrompts prompts)
 
     /// <summary>What the copy in a reviewer's folder is, for every stage that gives one (issues #1199, #1201).</summary>
     private static string ACopyOfTheCode(string commit) =>
-        $"## What you have\n\nA READ-ONLY copy of the project's committed files at commit {commit} in your working directory, and the "
-        + "material below. Work that is not committed is not in the copy, and files that configure an AI tool (AGENTS.md, CLAUDE.md, "
+        $"## What you have\n\nA READ-ONLY copy of the project's committed files at commit {commit} — in your working directory, or in the folder that "
+        + "the end of this prompt names — and the material below. Work that is not committed is not in the copy, and files that configure an AI tool (AGENTS.md, CLAUDE.md, "
         + ".claude, .codex and the like) were left out of it.";
 
     /// <summary>

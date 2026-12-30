@@ -113,8 +113,18 @@ internal sealed class RoundScratch : IDisposable
             throw;
         }
 
-        // The reason is read by the reviewers too, and the tree's path must not be: it is the one folder they are kept out of.
-        return With(made is SnapshotOutcome.Refused refused ? new SnapshotOutcome.Refused(refused.Reason.Replace(tree, "the project's files", StringComparison.Ordinal)) : made, commit);
+        return With(made is SnapshotOutcome.Refused refused ? new SnapshotOutcome.Refused(ForTheReviewers(refused.Reason, tree)) : made, commit);
+    }
+
+    /// <summary>
+    /// A refusal as the reviewers read it, in their prompt: one short line, because it may quote a file name of the branch, and
+    /// without the tree's path, because that is the one folder they are kept out of.
+    /// </summary>
+    private static string ForTheReviewers(string reason, string tree)
+    {
+        var line = string.Concat(reason.Replace(tree, "the project's files", StringComparison.Ordinal).Select(static c => char.IsControl(c) ? ' ' : c));
+
+        return line.Length > 300 ? line[..300] + "…" : line;
     }
 
     /// <summary>This scratch with the round's snapshot outcome.</summary>

@@ -127,12 +127,17 @@ internal sealed class RosterBuilder(
     /// </summary>
     /// <remarks>
     /// Every runnable row, not only the ones serving the stage: the security lane names its own vendors, and one more
-    /// distinct executable asked costs half a second where a missed one fails every launch on 0.110–0.130. Asked from the
-    /// temporary folder: the round's own may be the reviewed branch's tree, and no reviewer CLI starts there (issue #1201).
+    /// distinct executable asked costs half a second where a missed one fails every launch on 0.110–0.130. Asked from an
+    /// empty folder of its own: the round's may be the reviewed branch's tree, and no reviewer CLI starts there (issue #1201).
     /// </remarks>
-    internal Task<CodexTiers> CodexTiersAsync(Runners.Processes.IProcessLauncher launcher, CancellationToken ct) =>
-        CodexTiers.AskAsync(
-            _settings.Providers.Where(_canRun).SelectMany(RuntimeRow), launcher, Path.GetTempPath(), log, ct);
+    internal async Task<CodexTiers> CodexTiersAsync(Runners.Processes.IProcessLauncher launcher, CancellationToken ct)
+    {
+        using var scratch = RoundScratch.Reserve(note => log.Warning("{Note}", note));
+        var empty = Directory.CreateTempSubdirectory("coai-noworkspace-").FullName;
+        scratch.Owns(empty);
+
+        return await CodexTiers.AskAsync(_settings.Providers.Where(_canRun).SelectMany(RuntimeRow), launcher, empty, log, ct);
+    }
 
     private IEnumerable<(ProviderSettings Provider, IReviewerRuntime Runtime)> RuntimeRow(ProviderSettings provider) =>
         _runtimeFor(provider) is { } runtime ? [(provider, runtime)] : [];
