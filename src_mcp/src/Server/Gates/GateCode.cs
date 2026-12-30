@@ -58,7 +58,7 @@ internal sealed class GateCode(IProcessLauncher launcher, string treeRoot, ILogg
 
     /// <param name="readers">The runtimes about to be asked: with none that reads files, no copy is made.</param>
     /// <param name="scratch">The round's own scratch; disposed here only when a cancellation leaves with it.</param>
-    /// <param name="at">The branch or the commit to copy.</param>
+    /// <param name="at">The commit to copy — empty when the review round recorded none.</param>
     /// <param name="owner">Names the tree. A round and a pick of one session differ, so neither sweeps the other's.</param>
     /// <param name="empty">The empty folder the reviewers start in when there is no copy.</param>
     public async Task<GateCopy> CopyAsync(
@@ -68,6 +68,11 @@ internal sealed class GateCode(IProcessLauncher launcher, string treeRoot, ILogg
         {
             // The configuration, not a failure: said in the answer, no warning in the log.
             return new GateCopy(scratch, empty, string.Empty, "none of the models asked here reads files (an API, local or Team server reviewer gets the prompt only)");
+        }
+
+        if (at.Length == 0)
+        {
+            return Without(scratch, empty, "the review round recorded no commit");
         }
 
         try

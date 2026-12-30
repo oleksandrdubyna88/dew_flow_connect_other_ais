@@ -41,8 +41,8 @@ public sealed record SnapshotOptions
     public bool LeavesLinksOut { get; init; }
 
     /// <summary>
-    /// The copy every reviewer of a design or architecture gate starts in (issue #1199), whatever its CLI: what any of them
-    /// would load from its working folder is left out.
+    /// The options of the copy that a gate's file-reading reviewers start in when it can be made (issue #1199), whatever their
+    /// CLI: what any of them would load from its working folder is left out.
     /// </summary>
     public static SnapshotOptions Gates { get; } = new() { Exclusions = SnapshotExclusions.EveryCli, LeavesLinksOut = true };
 
@@ -79,7 +79,7 @@ public sealed record SnapshotExclusions(IReadOnlyList<string> Names)
     /// and is a secret more often than not). The whole of <c>.agents</c>, because agy reads its hooks there.
     /// </summary>
     public static SnapshotExclusions EveryCli { get; } = new(
-        [.. Default.Names, ".agents", ".claude", "CLAUDE.md", "CLAUDE.local.md", ".codex", "AGENTS.override.md", ".gemini", "GEMINI.md", ".env", ".env.local"]);
+        [.. Default.Names, ".agents", ".claude", "CLAUDE.md", "CLAUDE.local.md", ".codex", "AGENTS.override.md", ".gemini", ".geminiignore", "GEMINI.md", ".env", ".env.local"]);
 
     /// <summary>The first exclusion <paramref name="relativePath"/> (forward slashes) meets at any depth, or empty.</summary>
     /// <remarks>

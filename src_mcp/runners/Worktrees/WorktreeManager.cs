@@ -63,8 +63,9 @@ internal sealed partial class TreeOwnerContext : System.Text.Json.Serialization.
 /// touches a tree it did not create — a person's checkout, or a review tree (<c>coai-review-</c>).</para>
 /// </remarks>
 /// <param name="guarded">
-/// True runs every git command of these trees — the add, the submodules, the removal — with hooks, the file monitor and filter
-/// drivers off, so that no script of the reviewed branch can run (the gates, issue #1199).
+/// True runs every git command of these trees with hooks and the file monitor off, and the two that check files out — the add
+/// and the submodules — with the configured filter drivers off as well, so that no script of the reviewed branch runs (the
+/// gates, issue #1199).
 /// </param>
 public sealed class WorktreeManager(IProcessLauncher launcher, string storageRoot, Action<string>? note = null, bool guarded = false)
 {
