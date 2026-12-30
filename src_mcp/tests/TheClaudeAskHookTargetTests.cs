@@ -82,7 +82,9 @@ public sealed class TheClaudeAskHookTargetTests
             {
                 ["coai"] = new JsonObject
                 {
-                    ["type"] = "stdio", ["command"] = world.Binary, ["args"] = new JsonArray(),
+                    ["type"] = "stdio",
+                    ["command"] = world.Binary,
+                    ["args"] = new JsonArray(),
                     ["env"] = new JsonObject { ["COAI_DATA_DIR"] = inUse, ["COAI_DATA_SIDE"] = "side-a" },
                 },
             },
