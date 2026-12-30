@@ -22,7 +22,7 @@ import { filledSidebarState, paintSidebarInStages, sidebarState, type SidebarRea
 import { chooseSettingsTab, heldSettingsTab, type SettingsHost } from './settingsPanel';
 import { moduleOfPlace } from './catalogPlaces';
 import { EmbeddedPages, type EmbeddedDoor } from './embeddedPages';
-import { loadShellModule, MODULE_PAGES } from './hostRuntime';
+import { loadShellModule, MODULE_PAGES, MODULE_SESSIONS, type SessionsModuleDoor } from './hostRuntime';
 import { catalogHtml, catalogKey, type EmbeddedSource } from './catalogPage';
 import { FIRST_SEEN_KEY } from './newTags';
 import { forgetSide, pathFieldsModeOf, sideHereOf, sidesIn, type SideHere } from './sidesSeen';
@@ -118,6 +118,7 @@ import { NOT_INSTALLED, pressClearMarker } from './kimiMarker';
 import { Found, FoundRound, keysFileIn, readBugs, readFileAt, readPairs, readRealMethod, RoundKey, serverRun, uploadRun, writeDecisions } from './roundsDbRead';
 import { allRows, GATES_ARGS, type GateRow, type GatesRead, gateKey, keepsLastList, readGates } from './gatesList';
 import { GateSides, isOther } from './gateSides';
+import { serversRoad } from './gateRoadServers';
 import { wslRoad } from './gateRoadWsl';
 import { gatePanelsOpen, openGatePanel, refreshGatePanels } from './gatePanel';
 import { BinaryFeatures, FEATURES, FeaturesCache, hasFeature, settledFeatures } from './binaryFeatures';
@@ -1104,21 +1105,27 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     void this.render();
   }
 
-  /** The gate files of the other sides (issue #1217): the running WSL distros of a Windows window; any other window has none. */
-  private readonly otherGates = new GateSides(hostPlatform() === 'win32' ? [wslRoad()] : [], (one) => {
+  /** The servers that are open in this window's terminals (issue #1218). The module with the creds client is loaded only when a press needs it. */
+  private readonly serversRoad = serversRoad({
+    terminals: () => vscode.window.terminals.map((one) => ({ name: one.name, ended: one.exitStatus !== undefined, creationOptions: one.creationOptions })),
+    creds: (tool, args) => loadShellModule<SessionsModuleDoor>(MODULE_SESSIONS).then((sessions) => sessions.credsCall(this.context, tool, args)),
+  });
+
+  /** The gate files of the other sides: the running WSL distros of a Windows window (issue #1217), and the servers of the last press of ⟳. */
+  private readonly otherGates = new GateSides([...(hostPlatform() === 'win32' ? [wslRoad()] : []), this.serversRoad], (one) => {
     if (one !== undefined && one.unread === undefined) {
       refreshGatePanels(one.rows, one.side.key);
     }
     void this.render();
   });
 
-  /** ⟳: every side now, also an older server of this side, which the timer leaves alone. The press stays pending until each of them has answered. */
+  /** ⟳: every side now, also an older server of this side, which the timer leaves alone, and the servers in the terminals, which nothing else reads. The press stays pending until each of them has answered. */
   private async refreshGates(): Promise<void> {
     if (this.gates?.kind === 'old') {
       this.gates = undefined;
     }
     this.readGates();
-    await Promise.all([this.gatesReading, this.otherGates.look()]);
+    await Promise.all([this.gatesReading, this.otherGates.look(), this.otherGates.request()]);
   }
 
   /** Opens one gate file's panel from the last listing; a click reads the files again. */

@@ -268,8 +268,11 @@ own questions are asked in its chat:
 - **Design gates** and **Architecture gates** — the files of variants that an AI drew for you to choose from, waiting ones
   first. **Open** shows the page and takes your choice. In a Windows window the lists also hold the files made in every
   running WSL distro; such a line starts with its side (`WSL: Ubuntu`), and the choice is recorded there. A side that could
-  not be read is named with the reason, and one with an old `coai-mcp` with "Update coai-mcp in …". The other sides are read
-  every 30 seconds while the sidebar is on screen; **⟳** in the header reads all of them now. Running and finished rounds are
+  not be read is named with the reason, and one with an old `coai-mcp` with "Update coai-mcp in …". The WSL sides are
+  read every 30 seconds while the sidebar is on screen. **⟳** in the header reads all of them now, and only this button also
+  reads the **servers** that have a CredsForDevs terminal open in this window; their files start with the server's name and
+  stay until you press it again. A server that your own SSH configuration (`~/.ssh/config`) leads to is read without a
+  question; for any other, CredsForDevs shows its usual window. Running and finished rounds are
   in the log — **Show review rounds**, the list icon in the title bar — which sorts, filters, and **exports to CSV**, one
   round or a selection of them.
 - **Phrases** — the sentences you stopped wanting to retype, one button each. Press one and it is

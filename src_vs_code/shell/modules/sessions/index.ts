@@ -783,6 +783,8 @@ export const children: SessionsModule['children'] = (element, changed, context) 
   return element === undefined ? windowOf(context).controller.items().then((rows) => [...rows]) : Promise.resolve([...(element as ViewItem).children]);
 };
 
+export const credsCall: import('../../../src/hostRuntime').SessionsModuleDoor['credsCall'] = (context, tool, args) => windowOf(context).client.call(tool, args).result;
+
 export const item: SessionsModule['item'] = (element) => treeItem(element as ViewItem);
 
 /** The window ends: the subscriptions go, and the answer waits (a few seconds at most) until the child's tree has ended, SIGKILL included. */

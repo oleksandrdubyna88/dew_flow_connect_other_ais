@@ -1,0 +1,159 @@
+import '../../scripts/inRunFolder.cjs';
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import type { CredsOutcome } from '../credsMcpWire';
+import { type OpenTerminal, serversRoad } from '../gateRoadServers';
+import { GateSides, type OtherRow } from '../gateSides';
+import { allRows, gatesBody } from '../gatesList';
+import type { SshResolve } from '../sshConfigMatch';
+import { capture } from '../versionProbe';
+
+/**
+ * Issue #1218: a session on a server waits at a gate. The person presses ⟳, and only then is a server asked: without a press nothing may connect and no window of CredsForDevs may open. Going to the wrong server, or a page
+ * or a note that arrives cut, is a choice in the wrong place. The remote command is the real text, run by a real `/bin/sh` in the scratch home of that server.
+ */
+
+const SHA = 'c'.repeat(64);
+const FILE = 'def456.design-1';
+/** Larger than what creds lets through as it is (256 KB). */
+const PAGE = `<!DOCTYPE html><p>Приклад</p>${randomBytes(3000).toString('hex').repeat(60)}`;
+const CREDS_CUT = 256 * 1024;
+const NOTE = 'ширші кнопки "please"; $(exit 1) \'x\'\n';
+const own = { kind: 'rows', rows: [] } as const;
+const POSIX = { skip: process.platform === 'win32' && 'the words of a call are run by /bin/sh' };
+
+/** A server: its home with a `coai-mcp` where Claude Code's user file says it is. */
+class Server {
+  readonly home = mkdtempSync(join(tmpdir(), 'coai-server-'));
+  constructor(title: string) {
+    const bin = join(this.home, 'coai-mcp');
+    const file = { fileId: FILE, gate: 'design', repo: '/work/garden', branch: 'feat/plants', title, created: '2026-12-30T10:00:00Z', state: 'waiting', path: '/data/gate.html', sha256: SHA,
+      pageScriptHash: `sha256-${'A'.repeat(43)}=`, frameScriptHash: `sha256-${'B'.repeat(43)}=`, cards: [{ id: 'v1', name: 'One', summary: 's', good: [], bad: [], effort: 'S', risk: 'Low' }], recommended: 'v1' };
+    writeFileSync(join(this.home, 'listing'), JSON.stringify({ dataDir: '/data', files: [file] }));
+    writeFileSync(join(this.home, 'page'), PAGE);
+    writeFileSync(join(this.home, '.claude.json'), JSON.stringify({ mcpServers: { coai: { command: bin } } }, null, 2));
+    writeFileSync(bin, `#!/bin/sh\necho "$1" >> "$HOME/asked"\ncase "$1" in\n  --gates-json) cat "$HOME/listing" ;;\n  --gate-page) cat "$HOME/page" ;;\n  --gate-choose) cat > "$HOME/note"; printf %s '{"sentence":"Recorded."}' ;;\nesac\n`, { mode: 0o755 });
+  }
+  /** What the login shell of the server does with a command line. */
+  run = (line: string, input = '') => capture('/bin/sh', ['-c', line], false, 10_000, undefined, { HOME: this.home }, input, { cwd: tmpdir() });
+  asked = (): string[] => (existsSync(join(this.home, 'asked')) ? readFileSync(join(this.home, 'asked'), 'utf8').trim().split('\n') : []);
+  note = (): string => readFileSync(join(this.home, 'note'), 'utf8');
+}
+
+/** The terminal of a session as creds starts it. */
+const session = (entry: string, destination: string, port?: string): OpenTerminal => ({
+  name: `Creds SSH: ${entry} [work]`, ended: false,
+  creationOptions: { shellPath: 'C:\\Windows\\System32\\OpenSSH\\ssh.exe', shellArgs: ['-t', ...(port === undefined ? [] : ['-p', port]), '--', destination, "tmux attach-session -t '=work'"] },
+});
+
+/** A person's home with this SSH configuration. */
+function homeWith(config: string): string {
+  const home = mkdtempSync(join(tmpdir(), 'coai-home-'));
+  mkdirSync(join(home, '.ssh', 'more'), { recursive: true });
+  writeFileSync(join(home, '.ssh', 'config'), 'Include more/*.conf\nHost *\n  ForwardAgent yes\n');
+  writeFileSync(join(home, '.ssh', 'more', 'servers.conf'), config);
+
+  return home;
+}
+
+/** `ssh -G` over a table of names; a name that is not in it is its own address. */
+const resolver = (places: Record<string, string>): SshResolve => (words) => {
+  const target = words.at(-1)!;
+  const [user, host] = target.includes('@') ? target.split('@') : ['me', target];
+  const [place, port = '22', as] = (places[host!] ?? host!).split(':');
+
+  return Promise.resolve(`user ${as ?? user}\nhostname ${place}\nport ${words.includes('-p') ? words[words.indexOf('-p') + 1] : port}\n`);
+};
+
+test('a server is asked only on a press, over plain ssh where exactly one Host line leads to it, and never asked again by a choice', POSIX, async () => {
+  const roses = new Server('Roses');
+  const places: Record<string, string> = { roses: '10.0.0.1:2222:root', other: '10.0.0.2:22:root' };
+  const calls: (readonly string[])[] = [];
+  const terminals: OpenTerminal[] = [session('rose garden', 'root@10.0.0.1', '2222'), { ...session('closed', 'root@10.0.0.2'), ended: true }];
+  const sides = new GateSides([serversRoad({
+    terminals: () => terminals,
+    creds: () => { throw new Error('creds is not needed'); },
+    ssh: (args, call) => { calls.push(args); return roses.run(args.at(-1)!, call.input); },
+    resolve: resolver(places),
+    home: homeWith('Host roses\nHost other\nHost web-?\n'),
+  })], () => undefined);
+
+  assert.match(gatesBody(own, 'design', sides.state()), /No design gate files\. /, 'before a press the lists wait for no server');
+  await sides.look();
+  sides.lookIfDue(0);
+  assert.equal(calls.length, 0, 'the timer and the view connect to nothing');
+
+  await Promise.all([sides.request(), sides.request()]);
+  assert.match(gatesBody(own, 'design', sides.state()), /<b>rose garden · garden · feat\/plants · Waiting for you<\/b>/);
+  const [row] = allRows(own, sides.state()) as OtherRow[];
+  assert.deepEqual(await sides.page(row!), { html: PAGE });
+  terminals.pop();
+  assert.deepEqual(await sides.choose(row!, 'v1', NOTE), { type: 'result', done: true, sentence: 'Recorded.' });
+  await sides.again(row!);
+  assert.equal(roses.note(), NOTE);
+  assert.match(gatesBody(own, 'design', sides.state()), /rose garden · garden · feat\/plants · Chosen: Variant 1 \(you\)/);
+  assert.deepEqual(roses.asked(), ['--gates-json', '--gate-page', '--gate-choose'], 'one call for each, and no read after the choice');
+  for (const args of calls) {
+    assert.deepEqual(args.slice(-3, -1), ['--', 'roses']);
+    for (const option of ['-T', 'BatchMode=yes', 'ConnectTimeout=5', 'StrictHostKeyChecking=yes', 'UpdateHostKeys=no', 'ClearAllForwardings=yes', 'ForwardAgent=no', 'RequestTTY=no']) {
+      assert.ok(args.includes(option), option);
+    }
+  }
+
+  places['roses'] = '10.9.9.9:2222:root';
+  assert.deepEqual(await sides.choose(row!, 'v1', NOTE), { type: 'result', done: false, sentence: 'rose garden: its entry in the SSH configuration has changed; look for gate files again.' });
+  assert.equal(calls.length, 3, 'an alias that leads to another server now is not followed');
+});
+
+test('a server that the SSH configuration does not name for certain goes through creds: whole answers, a note, and a refusal in one line', POSIX, async () => {
+  const servers: Record<string, Server> = { t: new Server('Tulips'), l: new Server('Lilies') };
+  const list = [
+    { id: 't', kind: 'ssh', name: 'tulips', folder: 'farm', user: 'root', host: '10.0.0.3', port: 22 },
+    { id: 'l', kind: 'ssh', name: 'lilies', folder: 'farm', user: 'root', host: '10.0.0.4' },
+    { id: 'x', kind: 'ssh', name: 'tulips', folder: 'old', user: 'root', host: '10.0.0.9' },
+  ];
+  const asked: string[] = [];
+  let declined = false;
+  const exec = async (id: string, command: string): Promise<CredsOutcome> => {
+    asked.push(id);
+    if (declined && id === 't') {
+      return { kind: 'refused', error: 'The person declined this request.', hint: 'Do not try again.' };
+    }
+    assert.ok(command.length <= 8000);
+    const run = await servers[id]!.run(command);
+
+    return { kind: 'ok', body: { exitCode: run.code, stdout: run.output.slice(0, CREDS_CUT), stderr: run.stderrTail ?? '', stdoutTruncated: run.output.length > CREDS_CUT, stderrTruncated: false, timedOut: false, durationMs: 1 } };
+  };
+  const sides = new GateSides([serversRoad({
+    // Two lines lead to tulips; the terminal of lilies is a plain Connect one, whose words nobody can read.
+    terminals: () => [session('tulips', 'root@10.0.0.3'), { name: 'Creds SSH: farm / lilies', ended: false, creationOptions: { shellPath: '/bin/bash' } }],
+    creds: (tool, args) => (tool === 'creds_list' ? Promise.resolve({ kind: 'ok', body: list }) : exec(args['entry']!, args['command']!)),
+    ssh: () => { throw new Error('no line of the configuration is certain'); },
+    resolve: resolver({ one: '10.0.0.3:22:root', two: '10.0.0.3:22:root', lilies: '10.0.0.4:22:root' }),
+    home: homeWith('Host one\nHost two\nHost lilies\n'),
+  })], () => undefined);
+
+  await sides.request();
+  const body = gatesBody(own, 'design', sides.state());
+  assert.match(body, /tulips · garden · feat\/plants · Waiting for you/);
+  assert.match(body, /lilies · garden · feat\/plants · Waiting for you/);
+  assert.deepEqual(asked, ['t', 'l'], 'each server once');
+  const [row] = allRows(own, sides.state()) as OtherRow[];
+  assert.deepEqual(await sides.page(row!), { html: PAGE });
+  const long = await sides.choose(row!, 'neither', 'x'.repeat(8000));
+  assert.equal(long.done, false);
+  assert.deepEqual(await sides.choose(row!, 'neither', NOTE), { type: 'result', done: true, sentence: 'Recorded.' });
+  assert.equal(servers['t']!.note(), NOTE);
+  assert.match(gatesBody(own, 'design', sides.state()), /tulips · garden · feat\/plants · Redraw asked/);
+
+  declined = true;
+  asked.length = 0;
+  await sides.request();
+  await sides.look();
+  assert.match(gatesBody(own, 'architecture', sides.state()), /No architecture gate files here or in lilies\. [^\n]*\n<div class="gate-side warn">tulips was not read: The person declined this request\.<\/div>/);
+  assert.deepEqual(asked, ['t', 'l'], 'asked once, not again, and the next server had its turn');
+});

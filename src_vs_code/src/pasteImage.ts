@@ -69,7 +69,7 @@ interface Matched {
   readonly address?: HostAddress | undefined;
 }
 
-const PROGRAM = /(?:^|[\\/])ssh(?:\.exe)?$/iu;
+export const PROGRAM = /(?:^|[\\/])ssh(?:\.exe)?$/iu;
 
 /** The remote command of creds for exactly this tmux session: an attach, or a new session, alone or with creds' start (a folder, then the program). */
 function opensSession(command: unknown, session: string): boolean {
@@ -88,14 +88,14 @@ const PLAIN_OPTION = /^(?:StrictHostKeyChecking|UserKnownHostsFile|BatchMode|Num
 const taken = ([flag, value]: readonly unknown[]): number => (ALONE.has(flag) ? 1 : Number(isPair(flag, value)) * 2);
 
 /** Whether every word before the destination is one that creds writes there. */
-function onlyCredsWords(words: readonly unknown[]): boolean {
+export function onlyCredsWords(words: readonly unknown[]): boolean {
   const count = taken(words);
 
   return words.length === 0 || (count > 0 && onlyCredsWords(words.slice(count)));
 }
 
 /** The ports that the words before the destination name. */
-const portsOf = (words: readonly unknown[]): readonly unknown[] => words.flatMap((word, at) => (word === '-p' ? [words[at + 1]] : []));
+export const portsOf = (words: readonly unknown[]): readonly unknown[] => words.flatMap((word, at) => (word === '-p' ? [words[at + 1]] : []));
 
 const isPair = (flag: unknown, value: unknown): boolean => WITH_VALUE.has(flag) && typeof value === 'string' && (flag !== '-o' || PLAIN_OPTION.test(value));
 
