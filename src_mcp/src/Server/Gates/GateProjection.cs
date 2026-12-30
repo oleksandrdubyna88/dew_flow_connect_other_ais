@@ -13,12 +13,15 @@ internal sealed class GateProjection(string dataDir, Serilog.ILogger log)
 {
     private readonly Projection _projection = new(dataDir, log);
 
-    /// <summary>Records the shown file in <paramref name="folder"/> as it stands on disk now. False when the database did not take it.</summary>
+    /// <summary>A file that was shown, and whose meta says enough for a row. One damaged by hand is passed over, so that it does not stand in the way of the others.</summary>
+    private static bool HasRow(GateMeta meta) => meta.FinalSha256 is { Length: > 0 } && meta.Cards is not null && GateFiles.GateOf(meta.Gate) is not null;
+
+    /// <summary>Records the shown file in <paramref name="folder"/> as it stands on disk now. False when it is not in the database: that did not take it, or the folder could not be read.</summary>
     public bool Write(string folder)
     {
-        if (GateFiles.ReadMeta(folder) is not { FinalSha256.Length: > 0 } meta)
+        if (GateFiles.ReadMeta(folder) is not { } meta || !HasRow(meta))
         {
-            return true; // not shown, so there is no row to write
+            return false;
         }
 
         var written = false;
@@ -37,7 +40,7 @@ internal sealed class GateProjection(string dataDir, Serilog.ILogger log)
     /// </summary>
     public int CatchUp(CancellationToken ct = default)
     {
-        var shown = GateFiles.All(dataDir).Where(file => file.Meta.FinalSha256.Length > 0).ToList();
+        var shown = GateFiles.All(dataDir).Where(file => HasRow(file.Meta)).ToList();
         var recorded = 0;
         if (shown.Count == 0)
         {
