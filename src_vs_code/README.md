@@ -277,7 +277,7 @@ own questions are asked in its chat:
 - **Notifications** — how many messages are new since you last looked, and the page that keeps every
   one of them after its toast has gone.
 - **Design gates** and **Architecture gates** — the files of variants that an AI drew and that wait for your choice.
-  **Open** shows the page and takes the choice. Every other file is on the **Gates** tab of **Show review rounds**, with what was
+  **Open** shows the page and takes the choice. The others, those decided last, are on the **Gates** tab of **Show review rounds**, with what was
   chosen, by whom, the note and what else was offered. In a Windows window the lists also hold the files made in every
   running WSL distro; such a line starts with its side (`WSL: Ubuntu`), and the choice is recorded there. A side that could
   not be read is named with the reason, and one with an old `coai-mcp` with "Update coai-mcp in …". The WSL sides are

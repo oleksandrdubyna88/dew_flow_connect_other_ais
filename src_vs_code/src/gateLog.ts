@@ -78,7 +78,7 @@ export const GATE_TAB_CSS = `  .gate-tools { display: flex; align-items: center;
   table.gates .took { font-weight: 600; color: color-mix(in srgb, var(--vscode-charts-green) 75%, var(--vscode-foreground)); }
   table.gates .note { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }`;
 
-/** The tab's script: a title folds its row, and a push keeps what is unfolded. */
+/** The tab's script: a title folds its row, and a push keeps what is unfolded and where the keyboard is. */
 export const GATE_TAB_SCRIPT = `  function unfoldGate(button, on) {
     button.setAttribute('aria-expanded', String(on));
     Array.prototype.forEach.call(document.getElementById('gates-body').querySelectorAll('[data-unfolded]'), function (one) {
@@ -88,7 +88,12 @@ export const GATE_TAB_SCRIPT = `  function unfoldGate(button, on) {
   function gatesPushed(html) {
     var body = document.getElementById('gates-body');
     var open = Array.prototype.map.call(body.querySelectorAll('[data-unfold][aria-expanded="true"]'), function (one) { return one.getAttribute('data-unfold'); });
+    var name = function (one) { return [one.getAttribute('data-unfold'), one.getAttribute('data-command'), one.getAttribute('data-id')].join('|'); };
+    var on = document.activeElement ? name(document.activeElement) : '';
     body.innerHTML = html;
+    Array.prototype.forEach.call(body.querySelectorAll('button'), function (one) {
+      if (name(one) === on) { one.focus(); }
+    });
     Array.prototype.forEach.call(body.querySelectorAll('[data-unfold]'), function (one) {
       if (open.indexOf(one.getAttribute('data-unfold')) >= 0) { unfoldGate(one, true); }
     });

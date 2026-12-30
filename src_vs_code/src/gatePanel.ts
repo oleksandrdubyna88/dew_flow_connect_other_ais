@@ -6,7 +6,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
-import { decidedRow, GATE_CHANGED, GATE_GONE, type GateRow, gateKey, isDecided } from './gatesList';
+import { decidedRow, GATE_CHANGED, GATE_GONE, type GateRow, gateKey, isDecided, whenText } from './gatesList';
 import { type GateSides, isOther } from './gateSides';
 import { chooseArgs, chooseResult, type GateChooseResult, gatePanelHtml } from './gatePanelPage';
 import { serverRun } from './roundsDbRead';
@@ -118,8 +118,11 @@ async function openPanel(row: GateRow, host: GatePanelHost): Promise<void> {
   });
 }
 
+/** Whether a listing says the decision's time otherwise than the panel, which drew its own clock right after Send. */
+const otherTime = (shown: GateRow, row: GateRow): boolean => row.decided !== undefined && whenText(row.decided) !== whenText(shown.decided);
+
 /** Whether a panel stays as it is drawn. */
-const leaves = (shown: GateRow, row: GateRow): boolean => shown.state === row.state || (isDecided(shown) && row.state !== GATE_CHANGED);
+const leaves = (shown: GateRow, row: GateRow): boolean => (shown.state === row.state ? !otherTime(shown, row) : isDecided(shown) && row.state !== GATE_CHANGED);
 
 /**
  * A panel drawn from an older row is drawn again when the file's state changed (a file the models were picking now waits

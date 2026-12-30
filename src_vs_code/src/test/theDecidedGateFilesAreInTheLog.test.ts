@@ -46,8 +46,10 @@ test('a decided file is in the log with what was chosen and what else was offere
   page.document.dispatch('click', mine);
   assert.equal(under('Mine.design-1').hidden, false);
   assert.match(under('Mine.design-1').textContent, /^Variant 1 · Two lists · Effort: S · Risk: Low · Recommended✓ Variant 2 · One list · Effort: M · Risk: HighNote: mind <the> gap$/);
+  mine.focus();
   page.message({ type: 'gates', html: gateLogHtml(own, sides) });
   assert.equal(under('Mine.design-1').hidden, false, 'a new listing folds nothing');
+  assert.equal(page.document.activeElement, body.querySelectorAll('.unfold')[1], 'and leaves the keyboard where it was');
 
   page.document.dispatch('click', body.querySelector('[data-command="openGate"]')!);
   assert.equal(page.sent.at(-1)!['id'], 'wsl:Garden/Theirs.design-1');

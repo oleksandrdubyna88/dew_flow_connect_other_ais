@@ -175,6 +175,8 @@ test('right after Send the panel shows the recorded choice, and a listing from b
   panels.refreshGatePanels([row], 'server:one');
   panels.refreshGatePanels([], 'server:one');
   assertDecided(new DomDocument(webview.html), 'v2', says);
+  panels.refreshGatePanels([{ ...row, state: 'chosen', chosen: 'v2', by: 'person', note: 'bigger', decided: '2026-01-02T12:00:00Z' }], 'server:one');
+  assert.match(webview.html, /chosen by you on 2 Jan 2026/, 'the time is the one its side recorded');
 });
 
 test('the panel\'s CSP and the frame\'s sandbox: only its own nonce and the two kit hashes stored for this file run', () => {
