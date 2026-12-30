@@ -51,14 +51,19 @@ export class LocalUsers {
     }
   }
 
+  /** Whether the window lives and a record of the target still lacks a user: it may have been removed, or an attach may have filled it. */
+  private isWanted(id: string): boolean {
+    return this.deps.live() && this.deps.records.list().some((one) => one.hostEntryId === id && this.isAsked(one));
+  }
+
   private lookAgain(id: string, count: number): void {
-    if (this.deps.live()) {
+    if (this.isWanted(id)) {
       void this.look(id, count).catch(() => undefined);
     }
   }
 
   private async ask(id: string): Promise<void> {
-    if (!this.deps.live()) {
+    if (!this.isWanted(id)) {
       return;
     }
     const user = await localUserOf(id, this.deps.here, this.deps.exec);

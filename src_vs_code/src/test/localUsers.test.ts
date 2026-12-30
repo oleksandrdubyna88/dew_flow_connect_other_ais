@@ -1,7 +1,7 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LocalUsers, LOOKS } from '../localUsers';
+import { LocalUsers } from '../localUsers';
 import { localIdOf } from '../sessionLocalId';
 import { SavedRecords } from '../sessionRecords';
 import type { LocalHere, LocalRun } from '../sessionsLocal';
@@ -17,21 +17,20 @@ const saved = (hostEntryId: string, sessionName: string, user?: string) => ({ ho
 const ran = (stdout: string, code = 0): LocalRun => ({ code, stdout, stderr: '' });
 const settled = (): Promise<void> => new Promise((resolve) => { setImmediate(resolve); });
 
-/** A Windows window with these records; `listed` are the running distros, `ids` what `id -un` prints in each. */
-function windowWith(records: readonly object[], ids: Readonly<Record<string, LocalRun>>) {
-  const world = { stored: records as unknown, listed: '', live: true, drawn: 0, runs: [] as string[], timers: [] as (() => void)[], hold: Promise.resolve() };
+/** A window (of Windows, when none is given) with these records; `listed` are the running distros, `ids` what `id -un` prints in each. */
+function windowWith(records: readonly object[], ids: Readonly<Record<string, LocalRun>>, here = WINDOWS) {
+  const world = { stored: records as unknown, listed: '', live: true, drawn: 0, runs: [] as string[], timers: [] as (() => void)[], delays: [] as number[], hold: Promise.resolve() };
   const users = new LocalUsers({
-    here: WINDOWS,
+    here,
     records: new SavedRecords({ get: <T>() => world.stored as T, update: (_key, next) => { world.stored = next; return Promise.resolve(); } }),
     exec: async (_file, args) => {
       const of = args[args.indexOf('-d') + 1] ?? '';
       world.runs.push(args.includes('--running') ? 'list' : `${of}: ${args.slice(-2).join(' ')}`);
-      if (args.includes('--running')) return ran(world.listed);
       await world.hold;
 
-      return ids[of] ?? ran('', 1);
+      return args.includes('--running') ? ran(world.listed) : ids[of] ?? ran('', 1);
     },
-    clock: { setTimeout: (action) => world.timers.push(action), clearTimeout: () => undefined },
+    clock: { setTimeout: (action, ms) => { world.delays.push(ms); world.timers.push(action); }, clearTimeout: () => undefined },
     live: () => world.live,
     changed: () => { world.drawn += 1; },
   });
@@ -45,7 +44,7 @@ function windowWith(records: readonly object[], ids: Readonly<Record<string, Loc
   };
 }
 
-test('drawn rows get the user of a running distro with no attach, asked once and kept in all its records without one; a distro that is not running is looked for a few times and never started', async () => {
+test('drawn rows get the user of a running distro with no attach, asked once and kept in all its records without one; a distro that stays off the running list is looked for four times and never sent `id -un`', async () => {
   const others = [saved(distro('Ubuntu'), 'named', 'bob'), saved(distro('Ubuntu', 'ffffffff'), 'other-pc'), saved('host-1', 'ssh'), saved(distro('Broken'), 'odd')];
   const { world, draw, later } = windowWith([saved(distro('Ubuntu'), 'one'), saved(distro('Ubuntu'), 'two'), ...others], { Ubuntu: ran('alice\n'), Broken: ran('no\nname\n') });
 
@@ -62,14 +61,20 @@ test('drawn rows get the user of a running distro with no attach, asked once and
   assert.deepEqual(world.stored, [saved(distro('Ubuntu'), 'one', 'alice'), saved(distro('Ubuntu'), 'two', 'alice'), ...others]);
   assert.equal(world.drawn, 1);
 
-  // A distro that stays stopped: the looks end, and it was never started.
+  // A distro that stays stopped while another runs: the looks end, and it was never started.
   const stopped = windowWith([saved(distro('Ubuntu'), 'one')], { Ubuntu: ran('alice\n') });
+  stopped.world.listed = 'Debian\r\n';
   await stopped.draw();
-  for (let more = 0; more < LOOKS + 1; more += 1) {
+  for (let more = 0; more < 5; more += 1) {
     await stopped.later();
     await stopped.draw();
   }
-  assert.deepEqual(stopped.world.runs, Array<string>(LOOKS).fill('list'));
+  assert.deepEqual([stopped.world.runs, stopped.world.delays], [['list', 'list', 'list', 'list'], [20_000, 20_000, 20_000]]);
+
+  // A window that runs on the target itself knows its own user: no process.
+  const own = windowWith([saved(distro('Ubuntu'), 'one')], {}, { ...WINDOWS, window: { kind: 'wsl', distro: 'Ubuntu' }, user: 'me' });
+  await own.draw();
+  assert.deepEqual([own.world.runs, own.world.stored], [[], [saved(distro('Ubuntu'), 'one', 'me')]]);
 });
 
 test('a window that ended while coai waited or read: nothing more is started, written or drawn', async () => {
@@ -79,13 +84,23 @@ test('a window that ended while coai waited or read: nothing more is started, wr
   await waiting.later();
   assert.deepEqual(waiting.world.runs, ['list']);
 
-  let answer = (): void => undefined;
-  const reading = windowWith([saved(distro('Ubuntu'), 'one')], { Ubuntu: ran('alice\n') });
-  Object.assign(reading.world, { listed: 'Ubuntu\r\n', hold: new Promise<void>((resolve) => { answer = resolve; }) });
-  await reading.draw();
-  assert.deepEqual(reading.world.runs, ['list', 'Ubuntu: id -un']);
-  reading.world.live = false;
-  answer();
-  await settled();
-  assert.deepEqual([reading.world.stored, reading.world.drawn], [[saved(distro('Ubuntu'), 'one')], 0]);
+  // The answer to the last of these runs comes only after the window has ended.
+  for (const runs of [['list'], ['list', 'Ubuntu: id -un']]) {
+    const { world, draw } = windowWith([saved(distro('Ubuntu'), 'one')], { Ubuntu: ran('alice\n') });
+    let answer = (): void => undefined;
+    const hold = (): void => { world.hold = new Promise<void>((resolve) => { answer = resolve; }); };
+    world.listed = 'Ubuntu\r\n';
+    hold();
+    await draw();
+    if (runs.length === 2) {
+      const listed = answer;
+      hold();
+      listed();
+      await settled();
+    }
+    world.live = false;
+    answer();
+    await settled();
+    assert.deepEqual([world.runs, world.stored, world.drawn], [runs, [saved(distro('Ubuntu'), 'one')], 0]);
+  }
 });
