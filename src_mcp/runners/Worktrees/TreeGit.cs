@@ -102,19 +102,25 @@ internal static partial class TreeGit
 
     /// <summary>
     /// A setting that makes git-LFS itself start a program somebody configured: an extension or a custom transfer, or, for its
-    /// downloads, an ssh, proxy, credential or password program given by a relative path.
+    /// downloads, an ssh, proxy, credential or password command with a relative path in it.
     /// </summary>
     private static bool StartsMore(string[] entry) =>
         entry[0].StartsWith("lfs.extension.", StringComparison.OrdinalIgnoreCase)
         || entry[0].StartsWith("lfs.customtransfer.", StringComparison.OrdinalIgnoreCase)
-        || (IsOfTransport(entry[0]) && entry.Length == 2 && RelativeProgram.IsMatch(entry[1]));
+        || (IsOfTransport(entry[0]) && entry.Length == 2 && NamesARelativePath(entry[1]));
 
     private static bool IsOfTransport(string key) =>
         key.StartsWith("core.", StringComparison.Ordinal) || (key.StartsWith("credential.", StringComparison.Ordinal) && key.EndsWith(".helper", StringComparison.Ordinal));
 
-    /// <summary>A command whose program is a relative path with a folder in it, or that names <c>./</c> or <c>../</c> in any word.</summary>
-    [GeneratedRegex("""^[!"']*[^\s/\\:~$"'!]+[/\\]|(?:^|[\s=])[!"']*\.{1,2}[/\\]""")]
-    private static partial Regex RelativeProgram { get; }
+    /// <summary>Whether a word of a command is a path that starts at the current folder. A space inside a path is escaped or in quotes.</summary>
+    private static bool NamesARelativePath(string command) =>
+        RelativeWord.IsMatch(AbsoluteInQuotes.Replace(command.Replace("\\ ", "_", StringComparison.Ordinal), "_"));
+
+    [GeneratedRegex("""(["'])(?:[A-Za-z]:|[/\\~$])[^"']*\1""")]
+    private static partial Regex AbsoluteInQuotes { get; }
+
+    [GeneratedRegex("""(?:^|[\s=])[!"']*[^\s/\\:~$"'!=][^\s/\\:"'=]*[/\\]""")]
+    private static partial Regex RelativeWord { get; }
 
     /// <summary>Whether one setting of a driver is git-LFS's own: one of its commands, or <c>required</c>, which names none.</summary>
     private static bool IsOfLfs(string[] entry) =>
