@@ -24,7 +24,7 @@ import { SessionsController, type HostChoice } from '../../../src/sessionsContro
 import { createBusySentence, LateOpens } from '../../../src/sessionsLate';
 import { SessionsReconnector, type SayWhy } from '../../../src/sessionsReconnector';
 import { LOCAL_DISTRO_CLASS, isLocalId } from '../../../src/sessionLocalId';
-import { LocalPort, localChoices, openableHere, realLocalExec, runningSessions, type LocalChoice, type LocalHere, type LocalLaunch, type LocalWindow, type RunningSessions } from '../../../src/sessionsLocal';
+import { keepLocalUser, LocalPort, localChoices, localUserOf, openableHere, realLocalExec, runningSessions, type LocalChoice, type LocalHere, type LocalLaunch, type LocalWindow, type RunningSessions } from '../../../src/sessionsLocal';
 import { system32 } from '../../../src/processLauncher';
 import type { SessionLeaf } from '../../../src/sessionsTree';
 import { waitingCallOf, type ViewItem } from '../../../src/sessionsView';
@@ -290,15 +290,15 @@ function report(result: CommandResult, open: Window): void {
     void notify({ as: 'warning', class: 'refusal', source: 'sessions', code: 'sessions-creds-update', title: 'Saved sessions need a newer creds:', shown: result.sentence });
   } else if (end === 'done') {
     void notify({ as: 'information', class: 'outcome', source: 'sessions', code: 'sessions-command-done', title: 'Saved sessions:', shown: result.sentence });
-    refreshIfChanged(result, open);
+    refreshIfChanged(result.changed, open);
   } else {
     void notify({ as: 'warning', class: 'refusal', source: 'sessions', code: 'sessions-command-refused', title: 'Saved sessions, not done:', shown: result.sentence });
   }
 }
 
 /** A record was added or removed: the view is built again from what creds answered, which is not asked again. */
-const refreshIfChanged = (result: CommandResult, open: Window): void => {
-  if (result.changed) {
+const refreshIfChanged = (changed: boolean, open: Window): void => {
+  if (changed) {
     open.controller.recordsChanged();
   }
 };
@@ -365,10 +365,11 @@ type LocalPick = vscode.QuickPickItem & { readonly adopt?: string };
 
 /** A local target: a new tmux session, or one that runs there already (adopt). */
 async function localCommand(open: Window, choice: LocalChoice): Promise<void> {
-  const running = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: `Saved sessions: listing the tmux sessions of ${choice.label}…` }, () => runningSessions(choice.id, open.here, realLocalExec));
+  // The list starts a stopped distro, so the OS user (what the record shows) is read beside it.
+  const [running, user] = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: `Saved sessions: listing the tmux sessions of ${choice.label}…` }, () => Promise.all([runningSessions(choice.id, open.here, realLocalExec), localUserOf(choice.id, open.here, realLocalExec)]));
   const placeHolder = `${choice.label}: a new tmux session, or adopt a running one${running.kind === 'failed' ? `. ${running.sentence}` : ''}`;
   const picked = await vscode.window.showQuickPick(localPicks(open, choice.id, running), { placeHolder });
-  const host: HostChoice = { id: choice.id, name: choice.label, user: choice.user, folder: '' };
+  const host: HostChoice = { id: choice.id, name: choice.label, user, folder: '' };
   if (picked === undefined) {
     return;
   }
@@ -546,13 +547,14 @@ function finishNode(open: Window, session: SessionLeaf, result: CommandResult, k
   report(result, open);
 }
 
-/** What follows a node's command without a notice (also each session of "resume all"): the opened terminal is tracked by the reconnect, and a learned id is kept. */
+/** What follows a node's command without a notice (also each session of "resume all"): the opened terminal is tracked by the reconnect, and a learned id and the OS user of a local session are kept. */
 function afterNode(open: Window, session: SessionLeaf, result: CommandResult, key: string | undefined): void {
   const terminal = openedTerminal(result);
   if (terminal !== undefined && key !== undefined && !open.provisional.proving(session.hostEntryId, session.name, terminal)) {
     open.reconnector.attached(key, session.name, terminal, result.started === true);
   }
   void keepLearned(open, session, result);
+  void keepLocalUser(session, result, { here: open.here, exec: realLocalExec, records: open.records }).then((changed) => { refreshIfChanged(changed, open); }, () => undefined);
 }
 
 /** A resume that read the Claude session id of a session that has a coai record: the record keeps the id, and the view is drawn again when it changed. */

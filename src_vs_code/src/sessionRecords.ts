@@ -15,7 +15,7 @@ import { isLocalId } from './sessionLocalId';
 /** The ONE key of the store. */
 export const SAVED_RECORDS_KEY = 'coai.sessions.saved';
 
-/** What is stored of a session. `hostName` and `user` are shown; they are not trusted for any call. */
+/** What is stored of a session. `hostName` and `user` are shown; they are not trusted for any call. The `user` of a local target is the OS user that coai read there last (`localUserOf` of `sessionsLocal.ts`). */
 export interface SavedRecord {
   readonly hostEntryId: string;
   readonly sessionName: string;
@@ -177,14 +177,24 @@ export class SavedRecords {
   }
 
   /** A later resume or attach learned the Claude session id of a session: it is written into the record of the same session. `false` (and nothing written) when the id is not a UUID, the record is not there, or it holds this id already. What a newer coai wrote beside it stays. */
-  public async learn(hostEntryId: string, sessionName: string, id: string): Promise<boolean> {
+  public learn(hostEntryId: string, sessionName: string, id: string): Promise<boolean> {
+    return this.keep(hostEntryId, sessionName, 'claudeSessionId', isClaudeSessionId(id) ? id.toLowerCase() : '');
+  }
+
+  /** An open of a local session read the OS user on its target: the record of that session shows it from now on, cleaned as any shown text. `false` (and nothing written) when no text is left, the record is not there, or it holds this user already. */
+  public learnUser(hostEntryId: string, sessionName: string, user: string): Promise<boolean> {
+    return this.keep(hostEntryId, sessionName, 'user', shown(user));
+  }
+
+  /** Writes one checked field (empty: nothing to write) over the stored record as it is NOW: a record that was removed meanwhile is not written back, and its other fields stay. */
+  private async keep(hostEntryId: string, sessionName: string, key: 'claudeSessionId' | 'user', value: string): Promise<boolean> {
     const raw = this.raw();
-    const at = isClaudeSessionId(id) ? raw.findIndex((one) => sameKey(one, hostEntryId, sessionName)) : -1;
+    const at = raw.findIndex((one) => sameKey(one, hostEntryId, sessionName));
     const held = raw[at];
-    if (!isObject(held) || held.claudeSessionId === id.toLowerCase()) {
+    if (value === '' || !isObject(held) || held[key] === value) {
       return false;
     }
-    await this.store.update(SAVED_RECORDS_KEY, raw.map((one, index) => (index === at ? { ...held, claudeSessionId: id.toLowerCase() } : one)));
+    await this.store.update(SAVED_RECORDS_KEY, raw.map((one, index) => (index === at ? { ...held, [key]: value } : one)));
 
     return true;
   }

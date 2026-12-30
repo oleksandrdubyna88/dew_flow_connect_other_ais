@@ -21,7 +21,7 @@ import { readSavedStart, readTmux, type SavedStart, type TmuxReading } from './s
  *   <li><b>VM</b>: the one <code>ssh</code> host entry that the terminal entry depends on (<code>dependsOn</code> holds names); else the
  *       folder of the terminal entry when that folder is a folder of another one (a folder of the sessions folder). A session whose
  *       VM is not that clear is shown as text with the reason: the tree does not guess a host.</li>
- *   <li><b>OS user</b>: the user of the terminal entry, else the user of the host entry, else "user not known".</li>
+ *   <li><b>OS user</b>: the user of the terminal entry, else the user of the host entry, else "user not known". A local target has no entry: the user that its record keeps.</li>
  * </ul>
  *
  * <p>A session whose VM name or tmux name does not pass the classes of `credsSession.ts` is a text node with the refusal of that
@@ -82,8 +82,10 @@ export interface UserNode {
   readonly kind: 'user';
   readonly id: string;
   readonly label: string;
-  /** False when neither the entry nor its host says the user. */
+  /** False when neither the entry nor its host says the user (or, for a local target, when coai has not read it). */
   readonly known: boolean;
+  /** True under a local target (`sessionLocalId.ts`): no creds entry says its user, coai reads it. */
+  readonly local: boolean;
   readonly sessions: readonly (SessionLeaf | TextLeaf)[];
 }
 
@@ -327,7 +329,7 @@ const leafLabel = (leaf: SessionLeaf | TextLeaf): string => (leaf.kind === 'sess
 
 function toUser(vmKey: string, userKey: string, user: UserGroup): UserNode {
   return {
-    kind: 'user', id: `user:${vmKey}/${userKey}`, label: user.label, known: user.known,
+    kind: 'user', id: `user:${vmKey}/${userKey}`, label: user.label, known: user.known, local: isLocalKey(vmKey),
     sessions: [...user.leaves].sort((a, b) => byLabel({ label: leafLabel(a) }, { label: leafLabel(b) })),
   };
 }
@@ -461,7 +463,10 @@ function treeOfPlaced(placed: Placed, unreadable: number): PlacedTree | undefine
 /** The VMs of local targets first (issue #1167), each part in the order it had. */
 const localFirst = (vms: readonly VmNode[]): VmNode[] => [...vms.filter(isLocalVm), ...vms.filter((vm) => !isLocalVm(vm))];
 
-const isLocalVm = (vm: VmNode): boolean => isLocalId(vm.id.slice('vm:host:'.length)) && vm.id.startsWith('vm:host:');
+/** Whether the key of a VM (`host:<id>`) is a local target's. What is left of a `folder:<id>` key starts with `r:`, which no local id does. */
+const isLocalKey = (key: string): boolean => isLocalId(key.slice('host:'.length));
+
+const isLocalVm = (vm: VmNode): boolean => isLocalKey(vm.id.slice('vm:'.length));
 
 /** The nodes in the order of their labels; the list that was given is sorted in place. */
 function sortedByLabel<T extends { readonly label: string }>(nodes: T[]): T[] {
