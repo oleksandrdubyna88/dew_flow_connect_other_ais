@@ -16,7 +16,7 @@ import { resolved } from '../.github/scripts/lib/resolved.mjs';
 // git is resolved once rather than named to the spawner (S4036): the probe uses the operator's own git, visibly.
 const GIT = resolved('git');
 
-const [exe, settings, scratchRoot, model = 'gemini-3.1-pro-high', out, armsJson = '[]'] = process.argv.slice(2);
+const [exe, settings, scratchRoot, model = 'gemini-4-neon-high', out, armsJson = '[]'] = process.argv.slice(2);
 if (!exe || !settings || !scratchRoot || !out) {
   console.error('usage: probe-agy-allow-rule.mjs <agy> <settings.json> <scratch dir> <model> <out.json> <arms json>');
   process.exit(65);

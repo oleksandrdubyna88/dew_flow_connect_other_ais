@@ -3336,7 +3336,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     const model = await askPerson(() => vscode.window.showInputBox({
       title: `Model for ${id}`,
       prompt: "The exact model id the CLI should be given. Empty keeps the CLI's default.",
-      placeHolder: 'e.g. gemini-2.5-flash, gpt-5.4-mini, haiku',
+      placeHolder: 'e.g. gemini-4-neon-low, gpt-5.4-mini, haiku',
     }));
     if (model === undefined) {
       return; // dismissed — the picker snaps back to the saved value on re-render

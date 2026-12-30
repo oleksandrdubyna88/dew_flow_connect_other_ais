@@ -439,9 +439,16 @@ public sealed class ReviewerExecutor(
     /// <see cref="VendorReason.SafetyCap"/> — never cut at the budget. It used to keep only its opening
     /// <see cref="StdErrTail"/> characters, which were then the most the ledger and the log could ever say about it;
     /// a summary still shortens what it shows.</para>
+    /// <para><b>One line is never lost to the cut:</b> agy's refusal of a model name, which stands above a model list longer than
+    /// the budget. The list is dropped for it (<see cref="VendorDiagnosis.UnknownModelLine"/>, issue #1194).</para>
     /// </remarks>
     public static string TailOf(string stdErr)
     {
+        if (VendorDiagnosis.UnknownModelLine(stdErr) is { Length: > 0 } refusedModel)
+        {
+            return VendorReason.Capped(refusedModel);
+        }
+
         var written = stdErr.Trim();
         if (written.Length <= StdErrTail)
         {

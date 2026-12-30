@@ -13,8 +13,8 @@ tasks: ["inspect","audit","plan","implement","docs","policy","test","git","pr","
 
 **A Claude model runs through the `claude` CLI. Never through `agy`, never through `codex`.**
 
-Antigravity's subscription bundles Gemini, Claude and GPT-OSS behind one CLI, so
-`claude-sonnet-4-6` and `claude-opus-4-6-thinking` are selectable there. They must not be selected
+Antigravity's subscription bundles Gemini and Claude behind one CLI, so
+`claude-sonnet-5-5-high` and `claude-opus-5-5-high` are selectable there. They must not be selected
 there. The same models are on this operator's own Claude subscription, which is unlimited, while
 every antigravity call is drawn against a quota that is neither unlimited nor cheap.
 
@@ -26,7 +26,7 @@ configuration and not an accident.
 |---|---|---|
 | Claude (haiku, sonnet, opus) | `claude` | `agy`, `codex` |
 | GPT-5.x (Terra, Sol, Luna, 5.5, 5.4) | `codex` | `agy` |
-| Gemini 3.x, GPT-OSS | `agy` | — |
+| Gemini | `agy` | — |
 
 ## What it cost to learn
 

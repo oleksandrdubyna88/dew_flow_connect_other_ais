@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using CoaiMcp.Runners.Acp;
 using CoaiMcp.Runners.Kimi;
 using CoaiMcp.Runners.Platform;
@@ -30,6 +31,9 @@ public enum DiagnosisKind
 
     /// <summary>The CLI does not know an option this product sends — it is older than this product.</summary>
     UnknownOption,
+
+    /// <summary>The CLI does not know the model it was asked for. Only that model is closed: another one of the same vendor may answer.</summary>
+    UnknownModel,
 }
 
 /// <summary>A recognised vendor sentence: what kind of failure it is, what to do about it, and the table's marker that matched it.</summary>
@@ -161,7 +165,26 @@ public static class VendorDiagnosis
             "the CLI does not know an option this product sends — it is older than this product expects: " +
             "update the CLI, then run it once by hand.",
             DiagnosisKind.UnknownOption),
+        // Measured 2026-11-23 (agy 1.5.14) and 2026-12-30 (1.6.5): exit 1 before any model call. The cure names the model (`CureOn`).
+        (AgyUnknownModelMarker, UnknownAgyModel("asked for"), DiagnosisKind.UnknownModel),
     ];
+
+    private const string AgyUnknownModelMarker = "is not recognized as a known model or custom model in settings";
+
+    /// <summary>agy's refusal sentence, the asked name in <c>model</c>. Not anchored: a Team server's shim puts its own words before it.</summary>
+    private static readonly Regex AgyUnknownModelLine = new(
+        "invalid model selection \\(--model \"(?<model>[^\"\\r\\n]*)\"[^\\r\\n]* " + AgyUnknownModelMarker,
+        RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
+    /// <summary>
+    /// The sentence in which agy refuses the model name, or empty. agy prints it FIRST and its whole model list after it, so a
+    /// tail of stderr holds only the list: <c>ReviewerExecutor.TailOf</c> asks here before it cuts (issue #1194).
+    /// </summary>
+    internal static string UnknownModelLine(string stdErr) => AgyUnknownModelLine.Match(stdErr).Value;
+
+    private static string UnknownAgyModel(string model) =>
+        $"this agy version does not know the model {model} — choose another model in the settings; `agy models` lists the ones it knows";
 
     /// <summary>
     /// A cure for what the vendor said, or nothing when this is not a failure we recognise.
@@ -221,6 +244,7 @@ public static class VendorDiagnosis
     {
         MistralMarker when host != HostKind.Windows => MistralSignedOutOffWindows,
         QuotaMarker => KimiQuotaWords.Said(text),
+        AgyUnknownModelMarker when AgyUnknownModelLine.Match(text) is { Success: true } line => UnknownAgyModel($"'{line.Groups["model"].Value}'"),
         _ => sentence,
     };
 
