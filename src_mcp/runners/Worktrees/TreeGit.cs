@@ -23,7 +23,15 @@ internal static class TreeGit
 {
     private static readonly string[] LongPaths = ["-c", "core.longpaths=true"];
 
+    /// <summary>No hook of the repository or of the reviewed branch runs: a relative <c>core.hooksPath</c> (husky) names a script of the branch itself.</summary>
+    private static readonly string[] NoHooks = ["-c", "core.hooksPath=/dev/null"];
+
     /// <summary>The arguments to start git with: <paramref name="args"/>, led by the long-path flag on Windows.</summary>
-    internal static IReadOnlyList<string> Argv(IReadOnlyList<string> args) =>
-        OperatingSystem.IsWindows() ? [.. LongPaths, .. args] : args;
+    /// <param name="hooks">False switches every git hook off for this one process (issue #1199: a gate round's tree).</param>
+    internal static IReadOnlyList<string> Argv(IReadOnlyList<string> args, bool hooks = true)
+    {
+        IReadOnlyList<string> asked = hooks ? args : [.. NoHooks, .. args];
+
+        return OperatingSystem.IsWindows() ? [.. LongPaths, .. asked] : asked;
+    }
 }

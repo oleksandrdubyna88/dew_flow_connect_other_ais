@@ -62,7 +62,11 @@ internal sealed partial class TreeOwnerContext : System.Text.Json.Serialization.
 /// <para>Paths carry the <c>coai-wt-</c> prefix and live under OUR storage root, so nothing here ever
 /// touches a tree it did not create — a person's checkout, or a review tree (<c>coai-review-</c>).</para>
 /// </remarks>
-public sealed class WorktreeManager(IProcessLauncher launcher, string storageRoot, Action<string>? note = null)
+/// <param name="hooks">
+/// False runs every git command of these trees — the add, the submodules, the removal — with git hooks off, so nothing the
+/// reviewed branch holds can run (the gates, issue #1199).
+/// </param>
+public sealed class WorktreeManager(IProcessLauncher launcher, string storageRoot, Action<string>? note = null, bool hooks = true)
 {
     private const string Prefix = "coai-wt-";
     private const string TrashPrefix = "coai-wt-trash-";
@@ -79,7 +83,7 @@ public sealed class WorktreeManager(IProcessLauncher launcher, string storageRoo
 
     private static readonly HashSet<string> TrashAlreadyNamed = new(StringComparer.OrdinalIgnoreCase);
 
-    private readonly SubmodulePopulator _submodules = new(launcher);
+    private readonly SubmodulePopulator _submodules = new(launcher, hooks);
 
     /// <summary>
     /// Where round trees live on a real server: machine-local, beside the review trees, and never
@@ -442,7 +446,7 @@ public sealed class WorktreeManager(IProcessLauncher launcher, string storageRoo
         ?? stderr.Trim();
 
     private Task<ProcessResult> Git(string repoPath, TimeSpan budget, params string[] args) =>
-        launcher.RunAsync(new ProcessRequest("git", TreeGit.Argv(args), repoPath)
+        launcher.RunAsync(new ProcessRequest("git", TreeGit.Argv(args, hooks), repoPath)
         {
             Timeout = budget,
         });

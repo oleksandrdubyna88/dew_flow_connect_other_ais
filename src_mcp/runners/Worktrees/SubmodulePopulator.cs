@@ -21,7 +21,7 @@ namespace CoaiMcp.Runners.Worktrees;
 /// silent either: <see cref="Context.RuleFiles"/> names a declared rules mount that stayed empty, in
 /// the prompt, where the reviewer can act on it.</para>
 /// </remarks>
-internal sealed class SubmodulePopulator(IProcessLauncher launcher)
+internal sealed class SubmodulePopulator(IProcessLauncher launcher, bool hooks = true)
 {
     /// <summary>A local clone that has not finished in a minute is not going to.</summary>
     private static readonly TimeSpan Budget = TimeSpan.FromSeconds(60);
@@ -72,7 +72,7 @@ internal sealed class SubmodulePopulator(IProcessLauncher launcher)
                 "-c", "protocol.file.allow=always",
                 "-c", $"submodule.{mount.Name}.url={source}",
                 "submodule", "update", "--init", "--", mount.Path,
-            ]),
+            ], hooks),
             worktreePath)
         {
             Timeout = Budget,

@@ -90,7 +90,7 @@ internal sealed class RosterBuilder(
     internal async Task<RoundScratch> ScratchAsync(
         Runners.Processes.IProcessLauncher launcher, Stage stage, string worktreePath, bool readsCheckout, CancellationToken ct)
     {
-        var scratch = RoundScratch.Reserve(note => log.Warning("{Note}", note), _settings.ConsultantHomesRoot, HomeKeepingRowRuns());
+        var scratch = ReserveScratch();
         if (!SnapshotWanted(stage, readsCheckout))
         {
             return scratch;
@@ -115,6 +115,10 @@ internal sealed class RosterBuilder(
 
         return scratch.With(made);
     }
+
+    /// <summary>The round's scratch with no tree in it: its path, and its one-shot folder when a runnable row keeps a home.</summary>
+    internal RoundScratch ReserveScratch() =>
+        RoundScratch.Reserve(note => log.Warning("{Note}", note), _settings.ConsultantHomesRoot, HomeKeepingRowRuns());
 
     /// <summary>A runnable row whose runtime writes a session into a coai-owned home — the round then reserves its one-shot folder (D1).</summary>
     private bool HomeKeepingRowRuns() => _settings.Providers.Where(_canRun).Any(p => _runtimeFor(p)?.KeepsAHome == true);
@@ -259,7 +263,7 @@ internal sealed class RosterBuilder(
         var outputDir = Directory.CreateTempSubdirectory("coai-answers-").FullName;
         _pruneOldAnswerDirs();
         var repairDir = Directory.CreateTempSubdirectory("coai-repair-").FullName;
-        var (launchDir, hasCheckout) = RosterFrame.Directories(_settings.CodeWorkspace, worktreePath, readsCheckout);
+        var (launchDir, hasCheckout) = RosterFrame.Directories(WorkspaceOf(row), worktreePath, readsCheckout);
         var roundScratch = scratch ?? RoundScratch.None;
         // D4: the two folders that are always empty are the round's to remove when it ends; `coai-answers-` keeps the six-hour sweep.
         roundScratch.Owns(repairDir);
@@ -268,6 +272,13 @@ internal sealed class RosterBuilder(
         return new RosterFrame(stage, row, context, schemaFile, outputDir, repairDir, launchDir, hasCheckout,
             source ?? Runners.Feature.SourceTurns.None, tiers, roundScratch);
     }
+
+    /// <summary>
+    /// The workspace this stage's reviewers get: the person's setting — except at the gates (issue #1199), whose reviewers
+    /// judge what a drawing says about the product and always get the code when there is a copy of it.
+    /// </summary>
+    private string WorkspaceOf(StageDescriptor row) =>
+        row.Reads == ReaderMaterial.WithoutCode ? "worktree" : _settings.CodeWorkspace;
 
     /// <summary>
     /// The CATALOG's spelling of each role, and nothing else, from here on. `RolesForRound` already answers with catalog
@@ -365,7 +376,7 @@ internal sealed class RosterBuilder(
         var material = ReviewerMaterial.For(frame.HasCheckout, runtime, frame.Row.Reads);
         var instruction = InstructionFor(provider, runtime);
         string Compose(string shared) =>
-            _reviewerPrompt.ComposePrompt(choice, shared + frame.Context, material, frame.Row.Answers, frame.FollowUps, instruction);
+            _reviewerPrompt.ComposePrompt(choice, shared + frame.Context, material, frame.Row.Answers, frame.FollowUps, instruction, frame.CodeCommit);
 
         if (PointedAtShared(frame, runtime))
         {
@@ -485,8 +496,11 @@ internal sealed class RosterBuilder(
     /// </summary>
     internal static LaunchPlace PlaceFor(IReviewerRuntime runtime, string launchDir, bool hasCheckout, RoundScratch scratch) =>
         runtime.KeepsAHome && scratch.HomesRefusal.Length > 0 ? new LaunchPlace.Refused(scratch.HomesRefusal)
-        : runtime.NeedsASanitisedSnapshot && hasCheckout ? InTheSnapshot(scratch.Tree)
+        : hasCheckout && (runtime.NeedsASanitisedSnapshot || StartsInTheSnapshot(launchDir, scratch.Tree)) ? InTheSnapshot(scratch.Tree)
         : new LaunchPlace.At(launchDir, CitedAsWritten.Instance);
+
+    /// <summary>Whether the stage itself starts everybody in the snapshot (the gates), so every citation is mapped back through its manifest.</summary>
+    private static bool StartsInTheSnapshot(string launchDir, RoundTree tree) => tree is RoundTree.Made made && made.Snapshot.Root == launchDir;
 
     /// <summary>The round's snapshot as a launch directory — or why there is none to give.</summary>
     private static LaunchPlace InTheSnapshot(RoundTree tree) => tree switch

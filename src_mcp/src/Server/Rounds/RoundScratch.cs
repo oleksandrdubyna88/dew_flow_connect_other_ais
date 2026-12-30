@@ -86,9 +86,10 @@ internal sealed class RoundScratch : IDisposable
     internal static RoundScratch At(string directory, Action<string> note) => new(directory, new RoundTree.NotMade(), note, OneShotReservation.None.Instance, new());
 
     /// <summary>This scratch with the round's snapshot outcome.</summary>
-    public RoundScratch With(SnapshotOutcome outcome) => new(Directory, outcome switch
+    /// <param name="commit">The commit the snapshot was made from, when its reviewers are told it (the gates).</param>
+    public RoundScratch With(SnapshotOutcome outcome, string commit = "") => new(Directory, outcome switch
     {
-        SnapshotOutcome.Made made => new RoundTree.Made(made.Snapshot),
+        SnapshotOutcome.Made made => new RoundTree.Made(made.Snapshot) { Commit = commit },
         SnapshotOutcome.Refused refused => new RoundTree.Refused(refused.Reason),
         _ => throw new InvalidOperationException("the union is closed"),
     }, _note, Homes, _owned);
@@ -215,7 +216,11 @@ internal abstract record RoundTree
     /// <summary>Nothing was asked for — no runtime of this round needs a snapshot, or the stage reads no checkout.</summary>
     public sealed record NotMade : RoundTree;
 
-    public sealed record Made(ReviewSnapshot Snapshot) : RoundTree;
+    public sealed record Made(ReviewSnapshot Snapshot) : RoundTree
+    {
+        /// <summary>The commit it was made from, when the reviewers are told it — empty otherwise.</summary>
+        public string Commit { get; init; } = string.Empty;
+    }
 
     /// <summary>Asked for and refused; the rows that need it are left out with this sentence.</summary>
     public sealed record Refused(string Reason) : RoundTree;
