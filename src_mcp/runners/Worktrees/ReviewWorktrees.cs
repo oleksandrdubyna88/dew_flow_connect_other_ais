@@ -71,7 +71,7 @@ public sealed class ReviewWorktrees(IProcessLauncher launcher, GitHistory git, s
     /// <summary>How long to wait for another process to finish its own create before giving up.</summary>
     private static readonly TimeSpan ForTheSlot = TimeSpan.FromSeconds(5);
 
-    private readonly SubmodulePopulator _submodules = new(launcher);
+    private readonly SubmodulePopulator _submodules = new(launcher, lfs: true);
 
     /// <summary>The tree for this pair — made, reused, or refused with a reason. Always data.</summary>
     public async Task<ReviewTree> PrepareAsync(long findingId, TreePlace place, CancellationToken ct = default)
@@ -253,7 +253,7 @@ public sealed class ReviewWorktrees(IProcessLauncher launcher, GitHistory git, s
     /// </summary>
     private async Task<GitAnswer> CleanAsync(string path, CancellationToken ct)
     {
-        var answer = await _at.GitAsync(
+        var answer = await _at.OnFilesAsync(
             path, ["status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"], ReviewTreeRoot.Asking, ct);
 
         return answer.Ran && answer.Ok
@@ -345,7 +345,7 @@ public sealed class ReviewWorktrees(IProcessLauncher launcher, GitHistory git, s
     {
         string[] add = ["worktree", "add", "--detach", "--lock", "--reason", LockReason, path, place.Sha];
 
-        var added = await _at.GitAsync(place.RepoPath, add, ReviewTreeRoot.Checking, ct);
+        var added = await _at.OnFilesAsync(place.RepoPath, add, ReviewTreeRoot.Checking, ct);
         if (added.Ran && added.Ok || Directory.Exists(path))
         {
             return added;
@@ -364,7 +364,7 @@ public sealed class ReviewWorktrees(IProcessLauncher launcher, GitHistory git, s
 
         await _at.GitAsync(place.RepoPath, ["worktree", "prune"], ReviewTreeRoot.Asking, ct);
 
-        return await _at.GitAsync(place.RepoPath, add, ReviewTreeRoot.Checking, ct);
+        return await _at.OnFilesAsync(place.RepoPath, add, ReviewTreeRoot.Checking, ct);
     }
 
     /// <summary>Whether git still lists THIS path as a worktree although its directory is gone.</summary>

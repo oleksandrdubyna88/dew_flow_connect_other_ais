@@ -444,6 +444,13 @@ checkouts of a moving branch would be six different inputs to one comparison. Co
 `-s read-only --ephemeral`, Gemini `--approval-mode plan`. The tree is removed in a `finally`, and
 an orphan from a killed session is pruned by the next `open`.
 
+**No script of the reviewed branch runs while coai makes, reads or removes a tree** — of a round, of a gate, or a review
+tree a person opened from the panel (`TreeGit`, issues #1199 and #1201). coai's git commands there run with hooks, the
+file monitor and the configured filter drivers off, by flags of the one command: no configuration is written, and a
+person's own git in a review tree works as before. git-LFS stays on, except in a gate's copy, when its configuration is
+the one `git lfs install` writes and names no extension or custom transfer program. Files of any other filter are there as
+they were committed, and a `post-checkout` hook that prepares a new worktree is not run in a review tree.
+
 ## Build and test
 
 ```bash

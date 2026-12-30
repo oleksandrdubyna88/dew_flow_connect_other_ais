@@ -309,7 +309,7 @@ public sealed class ReviewTreeKeeper(ReviewTreeRoot root)
     /// </remarks>
     private async Task<Looked> LookedAtAsync(string path, bool withIgnored, CancellationToken ct)
     {
-        var status = await root.GitAsync(
+        var status = await root.OnFilesAsync(
             path,
             ["status", "--porcelain=v2", "--untracked-files=all", "--ignore-submodules=none", "--ignored=matching"],
             ReviewTreeRoot.Asking,
@@ -406,7 +406,7 @@ public sealed class ReviewTreeKeeper(ReviewTreeRoot root)
     /// <summary>One submodule's own view of itself, with its mount prefixed onto every path.</summary>
     private async Task<Looked> OneMountAsync(string path, string mount, CancellationToken ct)
     {
-        var status = await root.GitAsync(
+        var status = await root.OnFilesAsync(
             Path.Combine(path, mount),
             ["status", "--porcelain=v2", "--untracked-files=all", "--ignore-submodules=none", "--ignored=matching"],
             ReviewTreeRoot.Asking,

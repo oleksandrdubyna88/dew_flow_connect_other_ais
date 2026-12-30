@@ -61,13 +61,12 @@ internal sealed partial class TreeOwnerContext : System.Text.Json.Serialization.
 /// </list>
 /// <para>Paths carry the <c>coai-wt-</c> prefix and live under OUR storage root, so nothing here ever
 /// touches a tree it did not create — a person's checkout, or a review tree (<c>coai-review-</c>).</para>
+/// <para><b>No script of the reviewed branch runs</b> (issues #1199, #1201): every git command of these trees has hooks and the
+/// file monitor off, and the two that check files out — the add and the submodules — have the configured filter drivers off as
+/// well (<see cref="TreeGit"/>).</para>
 /// </remarks>
-/// <param name="guarded">
-/// True runs every git command of these trees with hooks and the file monitor off, and the two that check files out — the add
-/// and the submodules — with the configured filter drivers off as well, so that no script of the reviewed branch runs (the
-/// gates, issue #1199).
-/// </param>
-public sealed class WorktreeManager(IProcessLauncher launcher, string storageRoot, Action<string>? note = null, bool guarded = false)
+/// <param name="lfs">Whether git-LFS stays on, so that the tree holds the content of its files and not the pointers.</param>
+public sealed class WorktreeManager(IProcessLauncher launcher, string storageRoot, Action<string>? note = null, bool lfs = true)
 {
     private const string Prefix = "coai-wt-";
     private const string TrashPrefix = "coai-wt-trash-";
@@ -84,10 +83,7 @@ public sealed class WorktreeManager(IProcessLauncher launcher, string storageRoo
 
     private static readonly HashSet<string> TrashAlreadyNamed = new(StringComparer.OrdinalIgnoreCase);
 
-    private readonly SubmodulePopulator _submodules = new(launcher);
-
-    /// <summary>What every git of this manager starts with.</summary>
-    private readonly IReadOnlyList<string> _guards = guarded ? TreeGit.NoScripts : [];
+    private readonly SubmodulePopulator _submodules = new(launcher, lfs);
 
     /// <summary>
     /// Where round trees live on a real server: machine-local, beside the review trees, and never
@@ -112,7 +108,7 @@ public sealed class WorktreeManager(IProcessLauncher launcher, string storageRoo
         // not be removed. One mutating call per session at a time, so none of them is in use.
         await SweepAsync(repoPath, name => name.StartsWith($"{Prefix}{sessionId}-", StringComparison.Ordinal));
 
-        var filters = await FiltersOffAsync(repoPath);
+        var filters = await TreeGit.FiltersOffAsync(launcher, repoPath, lfs);
         var path = Path.Combine(storageRoot, $"{Prefix}{sessionId}-r{round}-{ShortId()}");
         // The owner BEFORE the tree: an add killed half-way leaves a marker naming its maker, so the
         // sweep can tell a half-made tree of a dead server from one being made right now.
@@ -132,7 +128,7 @@ public sealed class WorktreeManager(IProcessLauncher launcher, string storageRoo
         // that removes it: an exception escaping population would leave an orphan behind.
         try
         {
-            await _submodules.PopulateAsync(repoPath, path, [.. _guards, .. filters]);
+            await _submodules.PopulateAsync(repoPath, path);
         }
         catch
         {
@@ -141,22 +137,6 @@ public sealed class WorktreeManager(IProcessLauncher launcher, string storageRoo
         }
 
         return new WorktreeLease(this, repoPath, path, sha);
-    }
-
-    /// <summary>The flags that switch this repository's filter drivers off for a guarded checkout — none for any other.</summary>
-    private async Task<IReadOnlyList<string>> FiltersOffAsync(string repoPath)
-    {
-        if (!guarded)
-        {
-            return [];
-        }
-
-        var named = await Git(repoPath, ReviewTreeRoot.Asking, "config", "--null", "--name-only", "--get-regexp", @"^filter\.");
-
-        // 1 is git's "no such key". A name with '=' cannot be spelled in a -c flag, so that filter could not be switched off.
-        return named.ExitCode is 0 or 1 && !named.StdOut.Contains('=')
-            ? TreeGit.NoFilters(named.StdOut)
-            : throw new WorktreeException("config", $"the repository's filters could not be switched off: {named.StdErr.Trim()}");
     }
 
     /// <summary>A round's tree, given back. Never throws — see <see cref="WorktreeLease"/>.</summary>
@@ -467,8 +447,5 @@ public sealed class WorktreeManager(IProcessLauncher launcher, string storageRoo
         ?? stderr.Trim();
 
     private Task<ProcessResult> Git(string repoPath, TimeSpan budget, params string[] args) =>
-        launcher.RunAsync(new ProcessRequest("git", TreeGit.Argv([.. _guards, .. args]), repoPath)
-        {
-            Timeout = budget,
-        });
+        launcher.RunAsync(TreeGit.Request(repoPath, budget, args));
 }

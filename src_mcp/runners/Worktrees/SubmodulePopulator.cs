@@ -21,17 +21,17 @@ namespace CoaiMcp.Runners.Worktrees;
 /// silent either: <see cref="Context.RuleFiles"/> names a declared rules mount that stayed empty, in
 /// the prompt, where the reviewer can act on it.</para>
 /// </remarks>
-internal sealed class SubmodulePopulator(IProcessLauncher launcher)
+/// <param name="lfs">Whether git-LFS stays on in the submodules (<see cref="TreeGit.FiltersOffAsync"/>).</param>
+internal sealed class SubmodulePopulator(IProcessLauncher launcher, bool lfs)
 {
     /// <summary>A local clone that has not finished in a minute is not going to.</summary>
     private static readonly TimeSpan Budget = TimeSpan.FromSeconds(60);
 
-    /// <param name="guards">Flags every git of the population starts with — the ones that keep the branch's scripts from running, or none.</param>
-    public async Task PopulateAsync(string repoPath, string worktreePath, IReadOnlyList<string>? guards = null)
+    public async Task PopulateAsync(string repoPath, string worktreePath)
     {
         foreach (var mount in GitModules.In(worktreePath))
         {
-            await TryOneAsync(repoPath, worktreePath, mount, guards ?? []);
+            await TryOneAsync(repoPath, worktreePath, mount);
         }
     }
 
@@ -40,23 +40,24 @@ internal sealed class SubmodulePopulator(IProcessLauncher launcher)
     /// one mount may stop the next: a launcher that cannot start git, a path deleted underneath us,
     /// a permission — every one of them is a round with fewer rules, and the bundle says which.
     /// </summary>
-    private async Task TryOneAsync(string repoPath, string worktreePath, SubmoduleMount mount, IReadOnlyList<string> guards)
+    private async Task TryOneAsync(string repoPath, string worktreePath, SubmoduleMount mount)
     {
         try
         {
-            await OneAsync(repoPath, worktreePath, mount, guards);
+            await OneAsync(repoPath, worktreePath, mount);
         }
         catch (Exception e) when (e is IOException
             or UnauthorizedAccessException
             or InvalidOperationException
             or System.ComponentModel.Win32Exception
-            or OperationCanceledException)
+            or OperationCanceledException
+            or WorktreeException)
         {
             // Named to the reviewer by RuleFiles.MissingMounts, not lost here.
         }
     }
 
-    private async Task OneAsync(string repoPath, string worktreePath, SubmoduleMount mount, IReadOnlyList<string> guards)
+    private async Task OneAsync(string repoPath, string worktreePath, SubmoduleMount mount)
     {
         var source = LocalSource(repoPath, mount);
         if (source.Length == 0)
@@ -64,21 +65,18 @@ internal sealed class SubmodulePopulator(IProcessLauncher launcher)
             return;
         }
 
-        await launcher.RunAsync(new ProcessRequest(
-            "git",
-            TreeGit.Argv([
-                .. guards,
+        await launcher.RunAsync(TreeGit.Request(
+            worktreePath,
+            Budget,
+            [
+                .. await TreeGit.FiltersOffAsync(launcher, worktreePath, lfs),
                 // The mitigation this lifts (CVE-2022-39253) is about a submodule URL the REPOSITORY
                 // supplies; the URL below is one we computed and contained. It is set for this one
                 // invocation, never for a repository.
                 "-c", "protocol.file.allow=always",
                 "-c", $"submodule.{mount.Name}.url={source}",
                 "submodule", "update", "--init", "--", mount.Path,
-            ]),
-            worktreePath)
-        {
-            Timeout = Budget,
-        });
+            ]));
     }
 
     /// <summary>

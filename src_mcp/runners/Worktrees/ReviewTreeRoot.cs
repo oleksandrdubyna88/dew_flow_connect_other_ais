@@ -157,7 +157,7 @@ public sealed class ReviewTreeRoot(IProcessLauncher launcher, string path)
     public string TreeAt(string name) => System.IO.Path.Combine(path, name);
 
     /// <summary>
-    /// One git command, with a budget, answered as data.
+    /// One git command, with a budget, answered as data. No hook and no file monitor runs (<see cref="TreeGit.Request"/>).
     /// </summary>
     /// <remarks>
     /// <para><b>The working directory must exist.</b> Starting a process in a directory that has been
@@ -178,12 +178,29 @@ public sealed class ReviewTreeRoot(IProcessLauncher launcher, string path)
             return GitAnswer.Broken;
         }
 
-        var result = await launcher.RunAsync(
-            new ProcessRequest("git", TreeGit.Argv(args), workingDirectory) { Timeout = budget }, ct);
+        var result = await launcher.RunAsync(TreeGit.Request(workingDirectory, budget, args), ct);
 
         return result.TimedOut || result.Cancelled
             ? GitAnswer.Broken
             : new GitAnswer(true, result.ExitCode == 0, result.StdOut);
+    }
+
+    /// <summary>
+    /// One git command that reads or writes the files of a tree: <see cref="GitAsync"/> with the filter drivers off as well, git-LFS
+    /// excepted. Filters that cannot be switched off are "nothing ran".
+    /// </summary>
+    public async Task<GitAnswer> OnFilesAsync(string workingDirectory, string[] args, TimeSpan budget, CancellationToken ct)
+    {
+        try
+        {
+            return Directory.Exists(workingDirectory)
+                ? await GitAsync(workingDirectory, [.. await TreeGit.FiltersOffAsync(launcher, workingDirectory, lfs: true, ct), .. args], budget, ct)
+                : GitAnswer.Broken;
+        }
+        catch (WorktreeException)
+        {
+            return GitAnswer.Broken;
+        }
     }
 
     /// <summary>
