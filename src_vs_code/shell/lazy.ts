@@ -40,7 +40,7 @@ export interface ShellModule {
  * (`legacy().resolveView`) after the page has said the menu is ready. `legacy` is the entry's own loader, so there is one copy of the old code and one
  * registration. `startChat` loads the chat module and starts it (the entry's own loader again): the sidebar module asks for it once the menu is ready, so the
  * chat's context keys appear without anybody opening a chat. `startInstall` does the same for the install module (binary check, `--setup-clients`): asked
- * once, after `menuReady`, never before it.
+ * once, after `menuReady`, never before it. `startSessions` attaches the SSH sessions again that were open in this window (issue #1221), at the same moment and once.
  */
 export interface SidebarModule {
   readonly resolveSidebar: (
@@ -51,6 +51,7 @@ export interface SidebarModule {
     legacy: () => Promise<ShellModule>,
     startChat: () => Promise<unknown>,
     startInstall: () => Promise<unknown>,
+    startSessions: () => Promise<unknown>,
   ) => void;
 }
 
@@ -96,6 +97,8 @@ export interface PagesModule extends Pick<ShellModule, 'deactivate'> {
 export interface SessionsModule extends Pick<ShellModule, 'command' | 'deactivate'> {
   /** The rows under `element` (the root rows when it is `undefined`). `changed` asks the view to read its rows again; it is the same function every call. */
   readonly children: (element: object | undefined, changed: () => void, context: vscode.ExtensionContext) => Thenable<object[]>;
+  /** Attaches the SSH sessions again that were open in this window before it was reloaded; once for each start of the window. */
+  readonly restore: (context: vscode.ExtensionContext) => Promise<void>;
   /** The `TreeItem` of a row this module made. */
   readonly item: (element: object) => vscode.TreeItem;
 }

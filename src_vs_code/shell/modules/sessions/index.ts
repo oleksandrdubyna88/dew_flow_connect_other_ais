@@ -5,8 +5,8 @@
 // window's one creds MCP client and one controller on first use; opening the view is one `creds_folders` call and one `creds_list` call and no ssh connection.
 // The client's child (the creds MCP and its tree) ends in `deactivate`. This bundle holds no once-per-host state (`forbidInputs` of its bundle).
 import { mark } from '../../measure';
-import { createHash, randomUUID } from 'node:crypto';
-import { homedir, hostname, userInfo } from 'node:os';
+import { randomUUID } from 'node:crypto';
+import { homedir } from 'node:os';
 import * as vscode from 'vscode';
 import { CredsMcpClient } from '../../../src/credsMcpClient';
 import { realClock } from '../../../src/credsMcpSession';
@@ -15,7 +15,7 @@ import { GREET_FIELD, NAMED_START_FIELDS, NO_CLAUDE_ID_SENTENCE, updateCredsName
 import { SPIKE_FACTS } from '../../../src/credsSpikeFacts';
 import { notify, notifyAndAsk, notifyThen } from '../../../src/notify';
 import { hostPicks, hostsForNew, nameBoxProblem, resumeBoxProblem, type HostsAnswer } from '../../../src/sessionAsk';
-import { attachSession, createSession, noTargetSentence, reconnectAttach, removeAfterEnd, removeSession, resumeSession, rowIdOf, type CommandResult, type CreateInput, type PendingSaves, type SessionTarget } from '../../../src/sessionCommands';
+import { attachSession, createSession, noTargetSentence, removeAfterEnd, removeSession, resumeSession, rowIdOf, type CommandResult, type CreateInput, type PendingSaves, type SessionTarget } from '../../../src/sessionCommands';
 import { endSession, endThenRemove, isGone, type EndResult } from '../../../src/sessionEnd';
 import { batchSummary, LANE_BUSY_SENTENCE, laneKeyOf, resumeAllPlan, runBatch, SessionsLane, type BatchItem, type BatchOutcome } from '../../../src/sessionsLane';
 import { armAfterRefresh, ProvisionalRecords, type Confirmed } from '../../../src/sessionRecordConfirm';
@@ -23,13 +23,16 @@ import { keepRecordsInSync, SavedRecords, type SavedRecord } from '../../../src/
 import { SessionsController, type HostChoice } from '../../../src/sessionsController';
 import { createBusySentence, LateOpens } from '../../../src/sessionsLate';
 import { SessionsReconnector, type SayWhy } from '../../../src/sessionsReconnector';
-import { LOCAL_DISTRO_CLASS, isLocalId } from '../../../src/sessionLocalId';
-import { keepLocalUser, LocalPort, localChoices, localUserOf, openableHere, realLocalExec, runningSessions, type LocalChoice, type LocalHere, type LocalLaunch, type LocalWindow, type RunningSessions } from '../../../src/sessionsLocal';
-import { system32 } from '../../../src/processLauncher';
+import { isLocalId } from '../../../src/sessionLocalId';
+import { keepLocalUser, LocalPort, localChoices, localUserOf, openableHere, realLocalExec, runningSessions, type LocalChoice, type LocalHere, type RunningSessions } from '../../../src/sessionsLocal';
 import type { SessionLeaf } from '../../../src/sessionsTree';
 import { waitingCallOf, type ViewItem } from '../../../src/sessionsView';
+import type { OpenTabs } from '../../../src/openTabs';
+import type { RestoreTabs } from '../../../src/restoreTabs';
 import type { SessionsModule } from '../../lazy';
+import { editorTerminals, localHereOf } from './here';
 import { pasteImage } from './pasteImage';
+import { keeperOf, openTabsOf, reconnectInLane, restoreOf, trackOpen, type RestoreParts } from './restore';
 
 mark('sessionsBody');
 
@@ -50,6 +53,11 @@ interface Window {
   /** The local road (issue #1167): the sessions of a WSL distro or of this machine, with no creds. */
   readonly local: LocalPort;
   readonly here: LocalHere;
+  /** The SSH sessions that are open in a tab of this window (issue #1221), and the one pass that attaches them again at the start of the window. */
+  readonly tabs: OpenTabs;
+  readonly restore: RestoreTabs;
+  /** Whether this is still the window of the module. */
+  readonly live: () => boolean;
   readonly subscriptions: readonly vscode.Disposable[];
 }
 
@@ -77,6 +85,12 @@ const ATTACH_AGAIN = 'Attach again';
 
 /** The one message of a reconnect that ended: it gave up after its tries, the session ended by itself, or an attach that no retry mends was stopped (with the button for the manual attach). */
 function sayReconnect(message: string, why: SayWhy, key: string | undefined): void {
+  if (window?.restore.took(tabOfRow(key), why) !== true) {
+    sayAlone(message, why, key);
+  }
+}
+
+function sayAlone(message: string, why: SayWhy, key: string | undefined): void {
   if (why === 'stopped') {
     sayStopped(message, key);
   } else if (why === 'gave-up') {
@@ -84,6 +98,13 @@ function sayReconnect(message: string, why: SayWhy, key: string | undefined): vo
   } else {
     void notify({ as: 'warning', class: 'failure', source: 'sessions', code: 'sessions-reconnect-ended', title: 'A saved session ended and was not attached again.', shown: message });
   }
+}
+
+/** The host entry and session of the row `key`. */
+function tabOfRow(key: string | undefined): { readonly hostEntryId: string; readonly sessionName: string } | undefined {
+  const session = rowSession(key);
+
+  return session === undefined ? undefined : { hostEntryId: session.hostEntryId, sessionName: session.name };
 }
 
 /** The message of an attach that no retry mends, with its button. The button may be pressed long after: the session is followed to the row that shows it then, which is not always the row of now. */
@@ -126,6 +147,7 @@ function retire(old: Window): void {
 /** The window's listeners and timers end: the reconnect, the provisional records and the subscriptions. */
 function endListeners(open: Window): void {
   open.reconnector.dispose();
+  open.tabs.dispose();
   open.provisional.dispose();
   open.subscriptions.forEach((subscription) => { subscription.dispose(); });
 }
@@ -172,6 +194,7 @@ function windowOf(context: vscode.ExtensionContext): Window {
     const here = localHereOf();
     const local = new LocalPort({ here, terminals: editorTerminals, exec: realLocalExec });
     const controller = new SessionsController(client, { terminalNames: () => vscode.window.terminals.map((terminal) => terminal.name) }, () => { fire(); }, () => { window?.reconnector.sessionsChanged(); }, records, (id) => openableHere(id, here));
+    const tabs = openTabsOf(context);
     // The reconnect of a dropped session: attach only, through the attach of the node (SPEC section F). The signal is the close of the session terminal with ssh's exit code (255 = lost
     // connection; `sessionReconnect.ts`); the attach asks for `attach-only`, so a reconnect never makes a session that the host no longer has.
     const reconnector = new SessionsReconnector({
@@ -181,7 +204,8 @@ function windowOf(context: vscode.ExtensionContext): Window {
       hostOf: (key) => controller.hostOfRow(key),
       rowKeyOf: (hostEntryId, session) => controller.rowKeyOf(hostEntryId, session),
       hosts: () => controller.hostChoices(),
-      attach: (key) => { const target = controller.targetOf(key); return reconnectAttach(target !== undefined && isLocalId(target.hostEntryId) ? local : client, target); },
+      attach: (key) => (window === undefined ? Promise.resolve({ kind: 'failed' }) : reconnectInLane(window, local, key)),
+      tabs: keeperOf(tabs, controller),
       say: (message, why, key) => { sayReconnect(message, why, key); },
     });
     const provisional = new ProvisionalRecords({
@@ -194,60 +218,18 @@ function windowOf(context: vscode.ExtensionContext): Window {
       closedWhileConfirming: (terminal) => { reconnector.terminalClosed(terminal); },
     });
     const late = lateOpensOf(client, controller, reconnector, provisional);
+    const parts: RestoreParts = { client, controller, reconnector, provisional, tabs, lane: new SessionsLane(realClock), live: () => window?.client === client };
     window = {
-      client,
+      ...parts,
       roadFound: road.found,
-      controller, records, reconnector, provisional,
-      late, lane: new SessionsLane(realClock), local, here,
+      records, late, local, here,
+      restore: restoreOf(context, parts),
       subscriptions: subscriptionsOf(client, controller, late),
     };
   }
 
   return window;
 }
-
-/** 8 hex digits of a hash: what a local id keeps of the machine id and the host name (`sessionLocalId.ts`). */
-const digest = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 8);
-
-/** The kind of this window: Windows, a WSL distro (its own `WSL_DISTRO_NAME`), or another Linux or macOS. */
-function localWindowOf(): LocalWindow {
-  if (process.platform === 'win32') {
-    return { kind: 'windows', system32: system32() };
-  }
-  const distro = process.env['WSL_DISTRO_NAME'] ?? '';
-
-  return LOCAL_DISTRO_CLASS.test(distro) ? { kind: 'wsl', distro } : { kind: 'unix' };
-}
-
-/** The OS user of this window, when it is not a Windows window (a WSL distro's user is not known from Windows). */
-function ownUser(): string | undefined {
-  try {
-    return process.platform === 'win32' ? undefined : userInfo().username;
-  } catch {
-    return undefined;
-  }
-}
-
-/** What this window is for the local road: the editor's machine id (the same in a Windows window and in a WSL window of that PC) and the host name, both hashed; the shown host name; the window; home; user. */
-function localHereOf(): LocalHere {
-  const full = hostname();
-  const shown = (full.split('.')[0] ?? '').replace(/[^\w-]/gu, '').slice(0, 63);
-
-  return { machine: digest(vscode.env.machineId), host: digest(full), hostLabel: shown === '' ? 'this PC' : shown, window: localWindowOf(), home: homedir(), user: ownUser() };
-}
-
-/** The editor's terminals for the local road: the one of a title is shown, or a new one starts and is shown. */
-const editorTerminals = {
-  show: (name: string): boolean => {
-    const found = vscode.window.terminals.find((terminal) => terminal.name === name);
-    found?.show();
-
-    return found !== undefined;
-  },
-  open: (launch: LocalLaunch): void => {
-    vscode.window.createTerminal({ name: launch.name, shellPath: launch.shellPath, shellArgs: [...launch.shellArgs], ...(launch.cwd === undefined ? {} : { cwd: launch.cwd }), ...(launch.env === undefined ? {} : { env: { ...launch.env } }) }).show();
-  },
-};
 
 /** The port of a session's calls: the local road for a local id, creds for any other (a local id never reaches creds). */
 const portOf = (open: Window, hostEntryId: string): CredsMcpClient | LocalPort => (isLocalId(hostEntryId) ? open.local : open.client);
@@ -782,8 +764,26 @@ export const command: SessionsModule['command'] = (context, id, args) => {
 export const children: SessionsModule['children'] = (element, changed, context) => {
   fire = changed;
 
-  return element === undefined ? windowOf(context).controller.items().then((rows) => [...rows]) : Promise.resolve([...(element as ViewItem).children]);
+  return element === undefined ? rootRows(windowOf(context)) : Promise.resolve([...(element as ViewItem).children]);
 };
+
+/** The rows of the view. When they are there, the terminals that are open already are tracked, and the tabs of before a reload come back (once for each start of the window). */
+async function rootRows(open: Window): Promise<object[]> {
+  const rows = await open.controller.items();
+  setTimeout(() => { afterRows(open); }, 0);
+
+  return [...rows];
+}
+
+function afterRows(open: Window): void {
+  if (open.live()) {
+    trackOpen(open);
+    void open.restore.run();
+  }
+}
+
+/** The start of the window, asked for by the shell only when tabs are remembered: they are attached again (`src/restoreTabs.ts`), with or without the view. */
+export const restore: SessionsModule['restore'] = (context) => windowOf(context).restore.run();
 
 export const item: SessionsModule['item'] = (element) => treeItem(element as ViewItem);
 

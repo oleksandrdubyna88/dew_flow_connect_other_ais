@@ -471,7 +471,8 @@ childTest('E2S-3: the child gets only the allow-listed names of the environment:
   if (process.platform !== 'win32') {
     // Windows adds names of its own to a child's environment (HOMEDRIVE, SYSTEMDRIVE and the like); elsewhere the list is the whole of it.
     // Node itself puts NODE_V8_COVERAGE into the environment of every child when the run is under a coverage tool (the CI scan runs these tests through c8): the name is the harness's, not the client's.
-    const allowed = [...SPIKE_FACTS.envNames.map((name) => name.toLowerCase()), 'node_v8_coverage'];
+    // `CREDS_WINDOW` is the client's own: the pid of this window, by which creds-mcp asks the window that called (issue #1221).
+    const allowed = [...SPIKE_FACTS.envNames.map((name) => name.toLowerCase()), 'node_v8_coverage', 'creds_window'];
     assert.deepEqual(names.filter((name) => !allowed.includes(name)), [], 'nothing outside the list');
   }
 });

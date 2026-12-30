@@ -32,7 +32,7 @@
 //   --hold=<file>             a consent tool (creds_create, creds_run, creds_open_terminal, creds_exec) answers only when <file> exists:
 //                             the person has not answered the dialog until then
 //   --serialize               answers no second call while one waits (the fact S4 may record)
-//   --record=<file>           appends one JSON line per message it receives: method, tool name and the NAMES of the arguments only
+//   --record=<file>           appends one JSON line per message it receives: method, tool name and the NAMES of the arguments only (and the entry id, the session mode and the SHA-256 of a command)
 //                             (its first line, `start`, holds its pid, its working directory, its argv and the NAMES of its environment — never a value)
 //   --grandchild              starts a child of its own and records its pid (`grandchild`): a tree to end
 //   --ignore-term             ignores SIGTERM (it and its grandchild): only SIGKILL ends it
@@ -315,7 +315,7 @@ function onCall(id, params) {
   const args = params?.arguments ?? {};
   const fieldCommand = typeof args.fields?.command === 'string' ? args.fields.command : undefined;
   const command = typeof args.command === 'string' ? args.command : fieldCommand;
-  record({ method: 'tools/call', tool: name, argumentNames: Object.keys(args), ...(typeof args.entry === 'string' ? { entry: args.entry } : {}), ...(command === undefined ? {} : { commandSha256: createHash('sha256').update(command).digest('hex') }) });
+  record({ method: 'tools/call', tool: name, argumentNames: Object.keys(args), ...(typeof args.entry === 'string' ? { entry: args.entry } : {}), ...(typeof args.sessionMode === 'string' ? { sessionMode: args.sessionMode } : {}), ...(command === undefined ? {} : { commandSha256: createHash('sha256').update(command).digest('hex') }) });
   argsById.set(id, params?.arguments);
   if (dies(name)) {
     process.exit(3);
