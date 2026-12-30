@@ -66,7 +66,7 @@ public sealed class ABranchRunsNothingInItsReviewTreeTests : FakeCliRoundTests
     /// </summary>
     /// <remarks>
     /// On Windows the git-lfs of Git for Windows answers and the stand-in is not in PATH. Which of the two git finds first there depends on
-    /// the git.exe that is started: the one in cmd puts its own folders before PATH, the one that Git Bash finds does not. The pointer is
+    /// the shell the suite was started from: from PowerShell git puts its own folders before PATH, from Git Bash it does not. The pointer is
     /// therefore a genuine one and its object is in the repository: both programs give the same content.
     /// </remarks>
     private async Task ABranchWithScripts()
