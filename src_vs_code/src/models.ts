@@ -247,6 +247,12 @@ export function modelsFor(
   return base;
 }
 
+const LEVELS = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh' } as const;
+
+/** One `agy` model at each of its effort levels: the id and the label `agy models` prints for it. */
+const atLevels = (id: string, label: string, levels: readonly (keyof typeof LEVELS)[]): ModelChoice[] =>
+  levels.map((level) => ({ id: `${id}-${level}`, label: `${label} (${LEVELS[level]})` }));
+
 /**
  * What `agy models` of agy 1.6.5 listed on 2026-12-30, on one paid subscription.
  *
@@ -259,29 +265,14 @@ export function modelsFor(
  * discovered list comes first now.</p>
  */
 export const ANTIGRAVITY_MODELS: readonly ModelChoice[] = [
-  { id: 'gemini-4-neon-high', label: 'Gemini Neon (High)' },
-  { id: 'gemini-4-neon-xhigh', label: 'Gemini Neon (XHigh)' },
-  { id: 'gemini-4-neon-medium', label: 'Gemini Neon (Medium)' },
-  { id: 'gemini-4-neon-low', label: 'Gemini Neon (Low)' },
-  { id: 'gemini-4-carbon-medium', label: 'Gemini Carbon (Medium)' },
-  { id: 'gemini-4-carbon-high', label: 'Gemini Carbon (High)' },
-  { id: 'gemini-4-carbon-low', label: 'Gemini Carbon (Low)' },
-  { id: 'gemini-helium-high', label: 'Gemini Helium (High)' },
-  { id: 'gemini-helium-xhigh', label: 'Gemini Helium (XHigh)' },
-  { id: 'gemini-helium-medium', label: 'Gemini Helium (Medium)' },
-  { id: 'gemini-helium-low', label: 'Gemini Helium (Low)' },
-  { id: 'gemini-4-hydrogen-high', label: 'Gemini Hydrogen (High)' },
-  { id: 'gemini-4-hydrogen-xhigh', label: 'Gemini Hydrogen (XHigh)' },
-  { id: 'gemini-4-hydrogen-medium', label: 'Gemini Hydrogen (Medium)' },
-  { id: 'gemini-4-hydrogen-low', label: 'Gemini Hydrogen (Low)' },
+  ...atLevels('gemini-4-neon', 'Gemini Neon', ['high', 'xhigh', 'medium', 'low']),
+  ...atLevels('gemini-4-carbon', 'Gemini Carbon', ['medium', 'high', 'low']),
+  ...atLevels('gemini-helium', 'Gemini Helium', ['high', 'xhigh', 'medium', 'low']),
+  ...atLevels('gemini-4-hydrogen', 'Gemini Hydrogen', ['high', 'xhigh', 'medium', 'low']),
   { id: 'gemini-pro-orchestrator-neon', label: 'Orchestrator (Neon)' },
   { id: 'gemini-pro-orchestrator', label: 'Orchestrator (Carbon)' },
-  { id: 'claude-opus-5-5-low', label: 'Claude Opus 5.5 (Low)' },
-  { id: 'claude-opus-5-5-medium', label: 'Claude Opus 5.5 (Medium)' },
-  { id: 'claude-opus-5-5-high', label: 'Claude Opus 5.5 (High)' },
-  { id: 'claude-sonnet-5-5-low', label: 'Claude Sonnet 5.5 (Low)' },
-  { id: 'claude-sonnet-5-5-medium', label: 'Claude Sonnet 5.5 (Medium)' },
-  { id: 'claude-sonnet-5-5-high', label: 'Claude Sonnet 5.5 (High)' },
+  ...atLevels('claude-opus-5-5', 'Claude Opus 5.5', ['low', 'medium', 'high']),
+  ...atLevels('claude-sonnet-5-5', 'Claude Sonnet 5.5', ['low', 'medium', 'high']),
 ];
 
 /** Where the list came from, said in the panel so nobody mistakes curation for discovery. */
