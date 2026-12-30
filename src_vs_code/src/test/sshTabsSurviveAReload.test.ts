@@ -135,6 +135,8 @@ test('after a reload the SSH sessions that were open are attached again, one cal
   before.close(closed, PERSON);
   before.close(detached, PROCESS, 0);
   [a, b, c].forEach((one) => { before.close(one, SHUTDOWN); });
+  // A slow quit: the window lives on for a while after the editor closed its terminals.
+  await before.clock.advance(GRACE_MS);
 
   const after = startWindow(state);
   await after.start();
@@ -183,7 +185,7 @@ test('a session that is open already (the person was faster, or only the extensi
 
   await after.start();
 
-  assert.deepEqual(after.asked, []);
+  assert.deepEqual([after.asked, after.tabs.list()], [[], [tab('h1', 'a')]], 'and the next start still knows it');
 });
 
 // ── The wiring: the real entry and the real sessions module, a fake creds MCP child ─────────────────────────────────────────────────────────────────────────
