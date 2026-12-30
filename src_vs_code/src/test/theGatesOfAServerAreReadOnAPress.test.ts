@@ -36,7 +36,7 @@ class Server {
     writeFileSync(join(this.home, 'listing'), JSON.stringify({ dataDir: '/data', files: [file] }));
     writeFileSync(join(this.home, 'page'), PAGE);
     writeFileSync(join(this.home, '.claude.json'), JSON.stringify({ mcpServers: { coai: { command: bin } } }, null, 2));
-    writeFileSync(bin, `#!/bin/sh\necho "$1" >> "$HOME/asked"\ncase "$1" in\n  --gates-json) cat "$HOME/listing" ;;\n  --gate-page) cat "$HOME/page" ;;\n  --gate-choose) cat > "$HOME/note"; printf %s '{"sentence":"Recorded."}' ;;\nesac\n`, { mode: 0o755 });
+    writeFileSync(bin, `#!/bin/sh\necho "$*" >> "$HOME/asked"\ncase "$1" in\n  --gates-json) cat "$HOME/listing" ;;\n  --gate-page) cat "$HOME/page" ;;\n  --gate-choose) cat > "$HOME/note"; printf %s '{"sentence":"Recorded."}' ;;\nesac\n`, { mode: 0o755 });
   }
   /** What the login shell of the server does with a command line. */
   run = (line: string, input = '') => capture('/bin/sh', ['-c', line], false, 10_000, undefined, { HOME: this.home }, input, { cwd: tmpdir() });
@@ -96,7 +96,11 @@ test('a server is asked only on a press, over plain ssh where exactly one Host l
   await sides.again(row!);
   assert.equal(roses.note(), NOTE);
   assert.match(gatesBody(own, 'design', sides.state()), /rose garden · garden · feat\/plants · Chosen: Variant 1 \(you\)/);
-  assert.deepEqual(roses.asked(), ['--gates-json', '--gate-page', '--gate-choose'], 'one call for each, and no read after the choice');
+  assert.deepEqual(roses.asked(), [
+    '--gates-json --claude-folder',
+    `--gate-page --claude-folder --file ${FILE} --sha256 ${SHA}`,
+    `--gate-choose --claude-folder --file ${FILE} --sha256 ${SHA} --choice v1 --note-file -`,
+  ], 'one call for each, and no read after the choice');
   for (const args of calls) {
     assert.deepEqual(args.slice(-3, -1), ['--', 'roses']);
     for (const option of ['-T', 'BatchMode=yes', 'ConnectTimeout=5', 'StrictHostKeyChecking=yes', 'UpdateHostKeys=no', 'ClearAllForwardings=yes', 'ForwardAgent=no', 'RequestTTY=no']) {
@@ -117,10 +121,15 @@ test('a server that the SSH configuration does not name for certain goes through
     { id: 'x', kind: 'ssh', name: 'tulips', folder: 'old', user: 'root', host: '10.0.0.9' },
   ];
   const asked: string[] = [];
+  let windows = 0;
   let declined = false;
   let locked = false;
   const exec = async (id: string, command: string): Promise<CredsOutcome> => {
     asked.push(id);
+    windows += 1;
+    await new Promise((resolve) => { setTimeout(resolve, 5); });
+    assert.equal(windows, 1, 'never two windows of creds at once');
+    windows -= 1;
     if (declined && id === 't') {
       return { kind: 'refused', error: 'The person declined this request.', hint: 'Do not try again.' };
     }
