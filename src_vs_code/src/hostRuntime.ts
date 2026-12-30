@@ -56,7 +56,7 @@ export const MODULE_PAGES = 'pages';
 /** The id the shell loads the sessions module under (`shell/ids.ts`'s `MODULE_SESSIONS`): it owns the window's one client of the creds MCP. */
 export const MODULE_SESSIONS = 'sessions';
 
-/** What the sessions module offers the old code: one call through the window's creds client (the gate files of a server, `gateRoadServers.ts`). */
+/** What the sessions module offers the old code: one call through the window's creds client, in turn with the calls of the sessions (the gate files of a server, `gateRoadServers.ts`). */
 export interface SessionsModuleDoor {
   readonly credsCall: (context: import('vscode').ExtensionContext, tool: string, args: Readonly<Record<string, string>>) => Promise<import('./credsMcpWire').CredsOutcome>;
 }

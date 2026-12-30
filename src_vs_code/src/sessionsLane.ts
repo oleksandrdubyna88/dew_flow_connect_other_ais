@@ -1,5 +1,6 @@
 import type { Clock } from './credsMcpSession';
-import type { CommandResult } from './sessionCommands';
+import type { CredsOutcome } from './credsMcpWire';
+import { type CommandResult, type CredsPort, isBusy } from './sessionCommands';
 import type { SessionLeaf } from './sessionsTree';
 
 /**
@@ -63,6 +64,23 @@ export class SessionsLane {
 
     return this.tried(call, attempt + 1);
   }
+}
+
+let turns = 0;
+
+/**
+ * One call of creds for the gate files of a server (issue #1218), in the lane when it may open a dialog: creds would refuse it beside the dialog of a session, and the session beside this one. Each has a key of its own,
+ * because it belongs to no session. The list opens no dialog and waits for nobody.
+ */
+export async function credsInTurn(lane: SessionsLane, creds: CredsPort, tool: string, args: Readonly<Record<string, string>>): Promise<CredsOutcome> {
+  const call = async (): Promise<{ readonly outcome: CredsOutcome; readonly busy: boolean }> => {
+    const outcome = await creds.call(tool, args).result;
+
+    return { outcome, busy: outcome.kind !== 'ok' && isBusy(outcome) };
+  };
+  turns += 1;
+
+  return (await ((tool === 'creds_list' ? undefined : lane.run(`gates ${turns}`, call)) ?? call())).outcome;
 }
 
 /** One session of "resume all": its lane key, its name, and the resume. */

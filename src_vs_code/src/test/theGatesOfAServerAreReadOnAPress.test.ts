@@ -9,6 +9,7 @@ import type { CredsOutcome } from '../credsMcpWire';
 import { type OpenTerminal, serversRoad } from '../gateRoadServers';
 import { GateSides, type OtherRow } from '../gateSides';
 import { allRows, gatesBody } from '../gatesList';
+import { SessionsLane, credsInTurn } from '../sessionsLane';
 import type { SshResolve } from '../sshConfigMatch';
 import { capture } from '../versionProbe';
 
@@ -138,16 +139,27 @@ test('a server that the SSH configuration does not name for certain goes through
 
     return { kind: 'ok', body: { exitCode: run.code, stdout: run.output.slice(0, CREDS_CUT), stderr: run.stderrTail ?? '', stdoutTruncated: run.output.length > CREDS_CUT, stderrTruncated: false, timedOut: false, durationMs: 1 } };
   };
+  const creds = { call: (tool: string, args: Readonly<Record<string, unknown>>) => ({ result: tool === 'creds_list'
+    ? Promise.resolve<CredsOutcome>(locked ? { kind: 'refused', error: 'The vault is locked. Unlock it.', hint: '' } : { kind: 'ok', body: list })
+    : exec(String(args['entry']), String(args['command'])) }) };
+  const lane = new SessionsLane({ setTimeout }, [0]);
   const sides = new GateSides([serversRoad({
     // Two lines lead to tulips, which has a plain Connect terminal too; lilies has only such a one, whose words nobody can read.
     terminals: () => [{ name: 'Creds SSH: farm / tulips', ended: false, creationOptions: { shellPath: '/bin/bash' } }, session('tulips', 'root@10.0.0.3'), { name: 'Creds SSH: farm / lilies', ended: false, creationOptions: { shellPath: '/bin/bash' } }],
-    creds: (tool, args) => (tool === 'creds_list' ? Promise.resolve(locked ? { kind: 'refused', error: 'The vault is locked. Unlock it.', hint: '' } : { kind: 'ok', body: list }) : exec(args['entry']!, args['command']!)),
+    creds: (tool, args) => credsInTurn(lane, creds, tool, args),
     ssh: () => { throw new Error('no line of the configuration is certain'); },
     resolve: resolver({ one: '10.0.0.3:22:root', two: '10.0.0.3:22:root', lilies: '10.0.0.4:22:root' }),
     home: homeWith('Host one\nHost two\nHost lilies\n'),
   })], () => undefined);
 
-  await sides.request();
+  // A session is being opened: its window of creds stands, and creds would refuse a second one.
+  let opened = (): void => undefined;
+  void lane.run('a session', () => new Promise<object>((resolve) => { opened = () => { resolve({}); }; }));
+  const pressed = sides.request();
+  await new Promise((resolve) => { setTimeout(resolve, 20); });
+  assert.deepEqual(asked, []);
+  opened();
+  await pressed;
   const body = gatesBody(own, 'design', sides.state());
   assert.match(body, /tulips · garden · feat\/plants · Waiting for you/);
   assert.match(body, /lilies · garden · feat\/plants · Waiting for you/);

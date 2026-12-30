@@ -405,7 +405,7 @@ function problem(outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): Comma
 const BUSY_STARTS = ['Too many prompts too quickly', 'Another request holds this window\'s dialog place'] as const;
 
 /** Whether a refusal is creds' busy answer (read by the start of its error or hint, as `isOldWindowRefusal`). */
-const isBusy = (outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): boolean => outcome.kind === 'refused' && BUSY_STARTS.some((start) => outcome.error.startsWith(start) || outcome.hint.startsWith(start));
+export const isBusy = (outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): boolean => outcome.kind === 'refused' && BUSY_STARTS.some((start) => outcome.error.startsWith(start) || outcome.hint.startsWith(start));
 
 /** No creds MCP to ask: it was not found, or it did not start. */
 const NO_CREDS: ReadonlySet<string> = new Set(['absent', 'not-started']);

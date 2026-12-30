@@ -68,7 +68,8 @@ the choice, each with `--claude-folder`, which takes the data folder from Claude
 no view and no choice does. A session's terminal says where its own ssh goes. When the user's SSH configuration leads to the
 same place (`ssh -G`, `sshConfigMatch.ts`) by that very host name, or by exactly one `Host` line, the server is asked over
 plain ssh, which never asks anything. Any other server, and always one behind a jump host or in a plain Connect terminal, goes
-through `creds_exec`, and CredsForDevs asks the person as it is set to. That call has no stdin and a 256 KB limit, so the note
+through `creds_exec`, and CredsForDevs asks the person as it is set to. That call takes its turn in the lane of the session calls
+(`sessionsLane.ts`), so two windows of creds never stand at once. It has no stdin and a 256 KB limit, so the note
 travels in the command and the answer comes back packed.
 
 ## Who decides at the end of a round (v2)
