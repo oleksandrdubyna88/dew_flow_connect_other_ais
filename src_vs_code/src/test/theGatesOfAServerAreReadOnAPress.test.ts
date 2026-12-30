@@ -129,8 +129,8 @@ test('a server that the SSH configuration does not name for certain goes through
     return { kind: 'ok', body: { exitCode: run.code, stdout: run.output.slice(0, CREDS_CUT), stderr: run.stderrTail ?? '', stdoutTruncated: run.output.length > CREDS_CUT, stderrTruncated: false, timedOut: false, durationMs: 1 } };
   };
   const sides = new GateSides([serversRoad({
-    // Two lines lead to tulips; the terminal of lilies is a plain Connect one, whose words nobody can read.
-    terminals: () => [session('tulips', 'root@10.0.0.3'), { name: 'Creds SSH: farm / lilies', ended: false, creationOptions: { shellPath: '/bin/bash' } }],
+    // Two lines lead to tulips, which has a plain Connect terminal too; lilies has only such a one, whose words nobody can read.
+    terminals: () => [{ name: 'Creds SSH: farm / tulips', ended: false, creationOptions: { shellPath: '/bin/bash' } }, session('tulips', 'root@10.0.0.3'), { name: 'Creds SSH: farm / lilies', ended: false, creationOptions: { shellPath: '/bin/bash' } }],
     creds: (tool, args) => (tool === 'creds_list' ? Promise.resolve({ kind: 'ok', body: list }) : exec(args['entry']!, args['command']!)),
     ssh: () => { throw new Error('no line of the configuration is certain'); },
     resolve: resolver({ one: '10.0.0.3:22:root', two: '10.0.0.3:22:root', lilies: '10.0.0.4:22:root' }),
@@ -149,6 +149,10 @@ test('a server that the SSH configuration does not name for certain goes through
   assert.deepEqual(await sides.choose(row!, 'neither', NOTE), { type: 'result', done: true, sentence: 'Recorded.' });
   assert.equal(servers['t']!.note(), NOTE);
   assert.match(gatesBody(own, 'design', sides.state()), /tulips · garden · feat\/plants · Redraw asked/);
+
+  list[0]!.host = '10.0.0.8';
+  assert.deepEqual(await sides.choose(row!, 'v1', NOTE), { type: 'result', done: false, sentence: 'tulips: its entry in CredsForDevs has changed; look for gate files again.' });
+  list[0]!.host = '10.0.0.3';
 
   declined = true;
   asked.length = 0;

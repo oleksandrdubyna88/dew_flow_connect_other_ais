@@ -54,10 +54,14 @@ interface Open {
   readonly title: string;
   /** Where its own ssh goes, when its words say it for certain. */
   readonly target: SshTarget | undefined;
+  /** Its own ssh runs here, but with words that may lead elsewhere (a jump host): an equal address is no proof of the same server. */
+  readonly elsewhere: boolean;
 }
 
 const SESSION = / \[[^\]]*\]$/;
 const nameOf = (one: Open): string => one.title.replace(SESSION, '');
+
+const startsSsh = (started: { readonly shellPath?: unknown }): boolean => PROGRAM.test(String(started.shellPath));
 
 /** Where creds' own ssh of a session goes: `ssh … [-p port] … -- user@host '<tmux …>'`, and no word before the target that could send it elsewhere. */
 function targetOf(started: { readonly shellPath?: unknown; readonly shellArgs?: unknown }): SshTarget | undefined {
@@ -65,20 +69,24 @@ function targetOf(started: { readonly shellPath?: unknown; readonly shellArgs?: 
   const [dash, destination] = words.slice(-3);
   const before = words.slice(0, -3);
   const ports = portsOf(before);
-  const certain = [PROGRAM.test(String(started.shellPath)), dash === '--', typeof destination === 'string', onlyCredsWords(before), ports.length < 2].every(Boolean);
+  const certain = [startsSsh(started), dash === '--', typeof destination === 'string', onlyCredsWords(before), ports.length < 2].every(Boolean);
 
   return certain ? { destination: String(destination), port: ports.map(String)[0] } : undefined;
 }
 
 const openServers = (terminals: readonly OpenTerminal[]): readonly Open[] =>
-  terminals.filter((one) => !one.ended && one.name.startsWith(TITLE_PREFIX)).map((one) => ({ title: one.name.slice(TITLE_PREFIX.length), target: targetOf(one.creationOptions) }));
+  terminals.filter((one) => !one.ended && one.name.startsWith(TITLE_PREFIX)).map((one) => {
+    const target = targetOf(one.creationOptions);
+
+    return { title: one.name.slice(TITLE_PREFIX.length), target, elsewhere: target === undefined && startsSsh(one.creationOptions) };
+  });
 
 /** One text for one place; the same for a terminal's words and for an entry of creds. */
 const placeKey = (target: SshTarget): string => `${target.destination}:${target.port ?? '22'}`;
 const keyOf = (one: Open): string => (one.target === undefined ? `title:${nameOf(one)}` : placeKey(one.target));
 
-/** Each server once, in the order of the terminals. */
-const once = (all: readonly Open[]): readonly Open[] => [...new Map([...all].reverse().map((one) => [keyOf(one), one])).values()].reverse();
+/** Each server once, in the order of the terminals. Two terminals of one title that do not say their place are one: the title is all that is known of either. */
+const once = (all: readonly Open[]): readonly Open[] => all.filter((one, index) => all.findIndex((other) => keyOf(other) === keyOf(one)) === index);
 
 // ---- the entries of creds
 
@@ -168,22 +176,29 @@ const packed = (input: string | undefined) => (script: string): string =>
 
 function unpacked(body: unknown, maxBytes: number): SideRun {
   const said = Object(body) as Record<string, unknown>;
-  const stderr = text(said['stderr']);
-  const exit = /^coai-exit:(\d{1,3})\s*$/m.exec(stderr)?.[1];
+  const cut = CUTS.find(([flag]) => said[flag] === true);
 
-  return exit === undefined ? notRun(said, stderr) : { ...contentOf(said, maxBytes, Number(exit)), stderrTail: stderr.replace(/^coai-exit:.*$/m, '') };
+  return cut === undefined ? endedWell(said, text(said['stderr']), maxBytes) : answerless(cut[1]);
 }
 
-/** The command did not come to its end there: creds stopped it, or its ssh could not connect. */
-const notRun = (said: Readonly<Record<string, unknown>>, stderrTail: string): SideRun =>
-  (said['timedOut'] === true ? answerless('it did not answer in time') : withSshWords({ code: Number(said['exitCode'] ?? -1), output: '', stderrTail }));
+/** What creds says of a call that it stopped: whatever came of it is not an answer. */
+const CUTS: readonly (readonly [string, string])[] = [['timedOut', 'it did not answer in time'], ['stdoutTruncated', 'its answer was too large']];
 
-/** A cut answer never unpacks, so a page is whole or not shown. */
+/** With no exit line the command did not come to its end there: ssh could not connect, or a program is missing. */
+function endedWell(said: Readonly<Record<string, unknown>>, stderr: string, maxBytes: number): SideRun {
+  const exit = /^coai-exit:(\d{1,3})\s*$/m.exec(stderr)?.[1];
+
+  return exit === undefined
+    ? withSshWords({ code: Number(said['exitCode'] ?? -1), output: '', stderrTail: stderr })
+    : { ...contentOf(said, maxBytes, Number(exit)), stderrTail: stderr.replace(/^coai-exit:.*$/m, '') };
+}
+
+/** An answer unpacks whole or not at all. */
 function contentOf(said: Readonly<Record<string, unknown>>, maxBytes: number, code: number): SideRun {
   try {
     return { code, output: gunzipSync(Buffer.from(text(said['stdout']), 'base64'), { maxOutputLength: maxBytes }).toString('utf8') };
   } catch {
-    return answerless(said['stdoutTruncated'] === true ? 'its answer was too large' : 'its answer could not be read');
+    return answerless('its answer could not be read');
   }
 }
 
@@ -199,31 +214,52 @@ function throughCreds(entry: Entry, ports: ServersPorts): GateSide['run'] {
 }
 
 async function exec(entry: Entry, command: string, call: SideCall, ports: ServersPorts): Promise<SideRun> {
+  const changed = await changedSince(entry, ports);
+  if (changed !== undefined) {
+    return answerless(changed);
+  }
   const outcome = await askCreds(ports, 'creds_exec', { entry: entry.id, command });
 
   return outcome.kind === 'ok' ? unpacked(outcome.body, call.maxBytes) : answerless(refusalOf(outcome));
+}
+
+/** The entry must still lead where it led when it was found: the person may have edited it since, and a note is for one server. The list opens no window. */
+async function changedSince(entry: Entry, ports: ServersPorts): Promise<string | undefined> {
+  const now = await entriesOf(ports);
+  if (typeof now === 'string') {
+    return now;
+  }
+
+  return now.some((one) => one.id === entry.id && one.place === entry.place) ? undefined : 'its entry in CredsForDevs has changed; look for gate files again';
 }
 
 // ---- the road
 
 const SERVER = { key: 'server', label: 'Servers' } as const;
 
-const sideOf = (one: Open, label: string, run: GateSide['run']): GateSide => ({ key: `${SERVER.key}:${keyOf(one)}`, label, run });
+/** The key names the PLACE, so a file, or a panel that is still open, never belongs to another server that has the same name now. */
+const sideOf = (key: string, label: string, run: GateSide['run']): GateSide => ({ key: `${SERVER.key}:${key}`, label, run });
 
 /** A server that creds must be asked for, as its entry, or as the reason why nobody can ask it. */
 function credsSide(one: Open, entries: readonly Entry[] | string, ports: ServersPorts): { readonly side: GateSide; readonly entry?: Entry } {
   const entry = typeof entries === 'string' ? undefined : entryFor(one, entries);
-  if (entry !== undefined) {
-    return { side: sideOf(one, entry.name, throughCreds(entry, ports)), entry };
-  }
-  const why = typeof entries === 'string' ? entries : 'creds lists no entry that is this server for certain';
+  if (entry === undefined) {
+    const why = typeof entries === 'string' ? entries : 'creds lists no entry that is this server for certain';
 
-  return { side: sideOf(one, nameOf(one), () => Promise.resolve(answerless(why))) };
+    return { side: sideOf(keyOf(one), nameOf(one), () => Promise.resolve(answerless(why))) };
+  }
+
+  return { side: sideOf(entryKey(one, entry), entry.name, throughCreds(entry, ports)), entry };
 }
+
+/** A terminal that does not say its place is known by its entry, and by where that one leads. */
+const entryKey = (one: Open, entry: Entry): string => (one.target === undefined ? `${entry.id} ${entry.place}` : keyOf(one));
 
 /** Two servers may have one name: then each says its place too. */
 const toldApart = (sides: readonly GateSide[]): readonly GateSide[] =>
-  sides.map((one) => (sides.filter((other) => other.label === one.label).length === 1 ? one : { ...one, label: `${one.label} (${one.key.slice(SERVER.key.length + 1).replace(/^title:/, '')})` }));
+  sides.map((one) => (sides.filter((other) => other.label === one.label).length === 1 ? one : { ...one, label: `${one.label} (${one.key.split(' ').at(-1)!.replace(/^server:(?:title:)?/, '')})` }));
+
+const NOWHERE: ReadonlySet<string> = new Set();
 
 /** The servers that only creds reaches. */
 async function credsSides(open: readonly Open[], places: ReadonlySet<string>, ports: ServersPorts): Promise<readonly GateSide[]> {
@@ -233,7 +269,7 @@ async function credsSides(open: readonly Open[], places: ReadonlySet<string>, po
   const entries = await entriesOf(ports);
   const found = open.map((one) => ({ one, ...credsSide(one, entries, ports) }));
 
-  return found.filter(({ one, entry }, index) => one.target !== undefined || !isThere(entry, places, found.slice(0, index))).map(({ side }) => side);
+  return found.filter(({ one, entry }, index) => one.target !== undefined || !isThere(entry, one.elsewhere ? NOWHERE : places, found.slice(0, index))).map(({ side }) => side);
 }
 
 /** Whether the entry of a terminal that does not say its place is a server that is asked already. */
@@ -248,7 +284,7 @@ export function serversRoad(ports: ServersPorts): GateRoad {
       const open = once(openServers(ports.terminals()));
       const config = new SshConfig(ports.resolve, ports.home);
       const matched = await Promise.all(open.map(async (one) => ({ one, match: one.target === undefined ? undefined : await config.match(one.target) })));
-      const direct = matched.flatMap(({ one, match }) => (match === undefined ? [] : [sideOf(one, nameOf(one), overSsh(match, ports))]));
+      const direct = matched.flatMap(({ one, match }) => (match === undefined ? [] : [sideOf(keyOf(one), nameOf(one), overSsh(match, ports))]));
       const places = new Set(open.flatMap((one) => (one.target === undefined ? [] : [placeKey(one.target)])));
 
       return toldApart([...direct, ...await credsSides(matched.filter(({ match }) => match === undefined).map(({ one }) => one), places, ports)]);

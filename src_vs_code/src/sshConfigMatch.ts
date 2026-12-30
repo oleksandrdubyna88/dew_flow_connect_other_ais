@@ -2,7 +2,7 @@
  * Whether the operating system's own SSH configuration already leads to a server (issue #1218): then coai goes there with plain ssh, and the person is asked nothing.
  *
  * <p>The answer is `ssh -G`'s, never a reading of the settings by this code: it prints what ssh WOULD use and connects to nowhere. This code only finds the literal names of the `Host` lines. An alias matches when ssh uses
- * the same host name, port, user and jump for it as for the target. Two lines that both match are no answer: nothing here guesses.</p>
+ * the same host name, port, user and jump for it as for the target. The alias that IS the target's host wins. Else all that match must stand on one line, and every name must have been read and resolved: nothing here guesses.</p>
  */
 import { readdir, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -74,9 +74,9 @@ const AT_ONCE = 8;
 const KEYWORD = /^\s*(host|include)(?:\s*=\s*|\s+)(.*)$/i;
 const wordsOf = (text: string): readonly string[] => [...text.matchAll(/"([^"]*)"|([^\s"]+)/g)].map((one) => one[1] ?? one[2]!);
 
-/** The `Host` and `Include` lines of a file, with their words; nothing of a file that is far too large to be one. */
+/** The `Host` and `Include` lines of a file, with their words. */
 const settingsOf = (text: string): readonly { readonly index: number; readonly keyword: string; readonly words: readonly string[] }[] =>
-  (text.length > MAX_BYTES ? '' : text).split(/\r?\n/).flatMap((line, index) => {
+  text.split(/\r?\n/).flatMap((line, index) => {
     const found = KEYWORD.exec(line);
 
     return found === null ? [] : [{ index, keyword: found[1]!.toLowerCase(), words: wordsOf(found[2]!) }];
@@ -99,19 +99,29 @@ async function included(word: string, folder: string): Promise<readonly string[]
 /** Reads the names of a file and of the files it includes, each file once. */
 class Names {
   readonly found: Named[] = [];
+  /** Something was left out, so another name may lead to the same place. */
+  partial = false;
   private readonly read = new Set<string>();
 
   constructor(private readonly folder: string) {}
 
   async of(path: string, depth = 0): Promise<void> {
-    if (this.takes(path, depth)) {
+    if (!this.read.has(path) && this.hasRoom(depth)) {
       this.read.add(path);
       await this.lines(path, depth);
     }
   }
 
+  /** A file for which there is no room is a gap. */
+  private hasRoom(depth: number): boolean {
+    const room = depth <= MAX_DEPTH && this.read.size < MAX_FILES;
+    this.partial ||= !room;
+
+    return room;
+  }
+
   private async lines(path: string, depth: number): Promise<void> {
-    for (const { index, keyword, words } of settingsOf(await readFile(path, 'utf8').catch(() => ''))) {
+    for (const { index, keyword, words } of settingsOf(await this.textOf(path))) {
       await (keyword === 'host' ? this.name(words, `${path}:${index}`) : this.include(words, depth + 1));
     }
   }
@@ -121,7 +131,14 @@ class Names {
     this.found.push(...words.filter((one) => ALIAS.test(one)).map((alias) => ({ alias, line })));
   }
 
-  private readonly takes = (path: string, depth: number): boolean => depth <= MAX_DEPTH && this.read.size < MAX_FILES && !this.read.has(path);
+  /** A file that is not there is no gap: ssh passes it over too. */
+  private async textOf(path: string): Promise<string> {
+    const text = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => (error.code === 'ENOENT' ? '' : undefined));
+    const sound = text !== undefined && text.length <= MAX_BYTES;
+    this.partial ||= !sound;
+
+    return sound ? text : '';
+  }
 
   private async include(words: readonly string[], depth: number): Promise<void> {
     for (const path of (await Promise.all(words.map((one) => included(one, this.folder)))).flat()) {
@@ -130,13 +147,20 @@ class Names {
   }
 }
 
-/** The literal names of the user's configuration, each once, at the first line that has it. */
-async function namesIn(home: string): Promise<readonly Named[]> {
+interface Listed {
+  readonly names: readonly Named[];
+  readonly partial: boolean;
+}
+
+/** The literal names of the user's configuration, each once, at the first line that has it: two lines of one name are one entry for ssh. */
+async function namesIn(home: string): Promise<Listed> {
   const folder = join(home, '.ssh');
   const names = new Names(folder);
   await names.of(join(folder, 'config'));
 
-  return [...new Map([...names.found].reverse().map((one) => [one.alias, one])).values()].reverse().slice(0, MAX_NAMES);
+  const all = [...new Map([...names.found].reverse().map((one) => [one.alias, one])).values()];
+
+  return { names: all.reverse().slice(0, MAX_NAMES), partial: names.partial || all.length > MAX_NAMES };
 }
 
 const isSound = (target: SshTarget): boolean => DESTINATION.test(target.destination) && (target.port === undefined || PORT.test(target.port));
@@ -149,8 +173,8 @@ function onlyLine(names: readonly Named[]): string | undefined {
 
 /** The matches of ONE press: the configuration is read once, and each name is resolved once. */
 export class SshConfig {
-  private names: Promise<readonly Named[]> | undefined;
-  private places: Promise<ReadonlyMap<string, string | undefined>> | undefined;
+  private listed: Promise<Listed> | undefined;
+  private readonly places = new Map<string, Promise<string | undefined>>();
 
   constructor(private readonly resolve: SshResolve = realResolve, private readonly home: string = homedir()) {}
 
@@ -159,10 +183,10 @@ export class SshConfig {
     if (!isSound(target)) {
       return undefined;
     }
-    const names = await (this.names ??= namesIn(this.home));
-    const address = await this.addressOf(target, names);
+    const listed = await (this.listed ??= namesIn(this.home));
+    const address = await this.addressOf(target, listed.names);
 
-    return address === undefined ? undefined : this.leadingTo(address, hostOf(target), names);
+    return address === undefined ? undefined : this.leadingTo(address, hostOf(target), listed);
   }
 
   /** Where ssh goes for the terminal's own words; not asked when the configuration names nobody. */
@@ -170,20 +194,32 @@ export class SshConfig {
     return names.length === 0 ? Promise.resolve(undefined) : resolved([...(target.port === undefined ? [] : ['-p', target.port]), '--', target.destination], this.resolve);
   }
 
-  private async leadingTo(address: string, host: string, names: readonly Named[]): Promise<SshMatch | undefined> {
-    const places = await (this.places ??= this.placesOf(names));
-    const same = names.filter((one) => places.get(one.alias) === address);
-    const alias = same.some((one) => one.alias === host) ? host : onlyLine(same);
+  private async leadingTo(address: string, host: string, { names, partial }: Listed): Promise<SshMatch | undefined> {
+    if (await this.isPlace(host, address, names)) {
+      return { alias: host, address };
+    }
+    const alias = partial ? undefined : await this.onlyOneTo(address, names);
 
     return alias === undefined ? undefined : { alias, address };
   }
 
-  private async placesOf(names: readonly Named[]): Promise<ReadonlyMap<string, string | undefined>> {
-    const places = new Map<string, string | undefined>();
+  private readonly isPlace = async (host: string, address: string, names: readonly Named[]): Promise<boolean> => names.some((one) => one.alias === host) && await this.placeOf(host) === address;
+
+  /** The name of the only line that leads there; nobody when a name could not be resolved, because it may lead there too. */
+  private async onlyOneTo(address: string, names: readonly Named[]): Promise<string | undefined> {
+    const places: (string | undefined)[] = [];
     for (let at = 0; at < names.length; at += AT_ONCE) {
-      await Promise.all(names.slice(at, at + AT_ONCE).map(async (one) => { places.set(one.alias, await aliasAddress(one.alias, this.resolve)); }));
+      places.push(...await Promise.all(names.slice(at, at + AT_ONCE).map((one) => this.placeOf(one.alias))));
     }
 
-    return places;
+    return places.includes(undefined) ? undefined : onlyLine(names.filter((_one, index) => places[index] === address));
+  }
+
+  /** Each name is resolved once. */
+  private placeOf(alias: string): Promise<string | undefined> {
+    const place = this.places.get(alias) ?? aliasAddress(alias, this.resolve);
+    this.places.set(alias, place);
+
+    return place;
   }
 }

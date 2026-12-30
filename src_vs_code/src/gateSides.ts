@@ -4,7 +4,8 @@
  * <p>The `coai-mcp` of the side that owns a file answers for it: the list, the page and the choice. How a side is reached is its ROAD, and only that differs: `gateRoadWsl.ts` for the running distros, `gateRoadServers.ts`
  * for the servers that are open in this window's terminals (issue #1218). Everything here is the same for each of them, but one thing: a server is asked only when the person presses for it.</p>
  *
- * <p>No import of `vscode`, and nothing here starts by itself: the sidebar asks, and a side that hangs holds neither the sidebar nor another side.</p>
+ * <p>No import of `vscode`, and nothing here starts by itself: the sidebar asks, and a side that hangs holds neither the sidebar nor another distro. Servers are asked in turn: each waits for the one before
+ * it to answer or to run out of time.</p>
  */
 import { chooseArgs, chooseResult, type GateChooseResult } from './gatePanelPage';
 import { GATES_ARGS, type GateRow, type GateSideName, type OtherGates, readGates, sideDataDir, type SideGates } from './gatesList';
@@ -137,7 +138,7 @@ function unlisted(road: GateSideName, answer: NotListed, last: readonly SideGate
   return answer.maybeNone === true && known.length === 0 ? [] : [...known, { side: road, rows: [], unread: answer.why }];
 }
 
-const notUp = (road: GateRoad, side: GateSideName): { readonly why: string } => ({ why: `${side.label} ${road.onRequest ? 'is no longer open in a terminal of this window' : 'is not running'}` });
+const notUp = (road: GateRoad, side: GateSideName): { readonly why: string } => ({ why: `${side.label} ${road.onRequest ? 'was not found by the last look; look for gate files again' : 'is not running'}` });
 
 /** The side of a file is not there to be asked: nothing was sent. */
 const NOT_UP = 'not-up';
