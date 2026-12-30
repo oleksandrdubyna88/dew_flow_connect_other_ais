@@ -53,6 +53,14 @@ export const MODULE_CHAT = 'chat';
 /** The id the shell loads the pages module under (`shell/ids.ts`'s `MODULE_PAGES`): the Settings page's tabs talk to it (`embeddedPages.ts`). */
 export const MODULE_PAGES = 'pages';
 
+/** The id the shell loads the sessions module under (`shell/ids.ts`'s `MODULE_SESSIONS`): it owns the window's one client of the creds MCP. */
+export const MODULE_SESSIONS = 'sessions';
+
+/** What the sessions module offers the old code: one call through the window's creds client, in turn with the calls of the sessions (the gate files of a server, `gateRoadServers.ts`). */
+export interface SessionsModuleDoor {
+  readonly credsCall: (context: import('vscode').ExtensionContext, tool: string, args: Readonly<Record<string, string>>, before?: () => Promise<string | undefined>) => Promise<import('./credsMcpWire').CredsOutcome>;
+}
+
 /** What the chat module offers the old code: the review page's `Chat` on a bug. */
 export interface ChatModuleDoor {
   readonly chooseFromBug: (context: import('vscode').ExtensionContext, chat: unknown) => Promise<void>;

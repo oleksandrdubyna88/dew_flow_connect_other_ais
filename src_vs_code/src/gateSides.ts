@@ -1,10 +1,11 @@
 /**
  * The gate files of the OTHER sides of this window (issue #1217): a session in a WSL distro writes its gate file there, so this window's own `coai-mcp` never lists it.
  *
- * <p>The `coai-mcp` of the side that owns a file answers for it: the list, the page and the choice. How a side is reached is its ROAD, and only that differs: `gateRoadWsl.ts` is the one road today, and a server
- * over SSH (issue #1218) is another object of the same shape. Everything here is the same for each of them.</p>
+ * <p>The `coai-mcp` of the side that owns a file answers for it: the list, the page and the choice. How a side is reached is its ROAD, and only that differs: `gateRoadWsl.ts` for the running distros, `gateRoadServers.ts`
+ * for the servers that are open in this window's terminals (issue #1218). Everything here is the same for each of them, but one thing: a server is asked only when the person presses for it.</p>
  *
- * <p>No import of `vscode`, and nothing here starts by itself: the sidebar asks, and a side that hangs holds neither the sidebar nor another side.</p>
+ * <p>No import of `vscode`, and nothing here starts by itself: the sidebar asks, and a side that hangs holds neither the sidebar nor another distro. Servers are asked in turn: each waits for the one before
+ * it to answer or to run out of time.</p>
  */
 import { chooseArgs, chooseResult, type GateChooseResult } from './gatePanelPage';
 import { GATES_ARGS, type GateRow, type GateSideName, type OtherGates, readGates, sideDataDir, type SideGates } from './gatesList';
@@ -18,6 +19,8 @@ export interface SideRun {
   readonly output: string;
   readonly ended?: string | undefined;
   readonly stderrTail?: string | undefined;
+  /** The road's own words for why there is no answer (`Permission denied`, a declined window). They follow "was not read: ". */
+  readonly why?: string | undefined;
 }
 
 export interface SideCall {
@@ -42,6 +45,8 @@ export interface NotListed {
 export interface GateRoad {
   /** The road itself, for the line that says that its sides could not even be listed. */
   readonly name: GateSideName;
+  /** Its sides are asked only by {@link GateSides.request}, one after another: a call may open a window of CredsForDevs. No timer, no view and no choice reads them. */
+  readonly onRequest?: true;
   /** The sides that are up now, or why nobody can say. Never starts one. Never rejects. */
   readonly sides: () => Promise<readonly GateSide[] | NotListed>;
 }
@@ -80,7 +85,7 @@ const CHOICE: SideCall = { ms: 30_000, maxBytes: 64 * 1024 };
 const EX_NOT_READ = 74;
 const LAST_LINE_MAX = 300;
 
-const lastLineOf = (text: string): string => (text.trim().split('\n').at(-1) ?? '').replace(/\p{Cc}/gu, '').replace(/^\[coai-mcp\]\s*/, '').trim().slice(0, LAST_LINE_MAX);
+export const lastLineOf = (text: string): string => (text.trim().split('\n').at(-1) ?? '').replace(/\p{Cc}/gu, '').replace(/^\[coai-mcp\]\s*/, '').trim().slice(0, LAST_LINE_MAX);
 
 const ENDS: Readonly<Record<string, (call: { readonly ms: number }) => string>> = {
   timeout: (call) => `it did not answer in ${call.ms / 1000} seconds`,
@@ -95,6 +100,10 @@ const exitOf = (code: number): string => (code < 0 ? 'it did not answer' : `coai
 
 /** Why a call gave no answer, in words that follow "was not read: ". */
 export function whyNot(run: SideRun, call: { readonly ms: number }): string {
+  return run.why ?? unsaid(run, call);
+}
+
+function unsaid(run: SideRun, call: { readonly ms: number }): string {
   if (run.output.trim() === NOT_FOUND) {
     return 'no coai-mcp was found there';
   }
@@ -129,6 +138,35 @@ function unlisted(road: GateSideName, answer: NotListed, last: readonly SideGate
   return answer.maybeNone === true && known.length === 0 ? [] : [...known, { side: road, rows: [], unread: answer.why }];
 }
 
+const notUp = (road: GateRoad, side: GateSideName): { readonly why: string } => ({ why: `${side.label} ${road.onRequest ? 'was not found by the last look; look for gate files again' : 'is not running'}` });
+
+/** The side of a file is not there to be asked: nothing was sent. */
+const NOT_UP = 'not-up';
+
+/** What the person reads when the server did not answer a choice. Whether a call that was cut off had recorded it is not known, so only a side that is not up is "not sent". */
+function unanswered(side: GateSideName, run: SideRun): GateChooseResult | undefined {
+  if (run.why === undefined && run.code !== EX_NOT_READ) {
+    return undefined;
+  }
+
+  return { type: 'result', done: false, sentence: `${leadOf(side, run)}: ${whyNot(run, CHOICE).replace(/\.$/, '')}.` };
+}
+
+function leadOf(side: GateSideName, run: SideRun): string {
+  if (run.ended === NOT_UP) {
+    return 'Not sent';
+  }
+
+  return run.why === undefined ? 'Not recorded' : side.label;
+}
+
+/** The row after the person's choice was recorded, without asking its side again. */
+const decided = (row: GateRow, choice: string): GateRow => (choice === 'neither' ? { ...row, state: 'redraw' } : { ...row, state: 'chosen', chosen: choice, by: 'person' });
+
+/** Only the very file that was chosen: a newer one may have taken its id meanwhile. */
+const withChoice = (side: SideGates, row: GateRow, choice: string): SideGates =>
+  ({ ...side, rows: side.rows.map((one) => (one.fileId === row.fileId && one.sha256 === row.sha256 ? decided(one, choice) : one)) });
+
 const named = (side: GateSideName): GateSideName => ({ key: side.key, label: side.label });
 
 /** The other sides of this window, what each said last, and the calls that open and choose a file of one. */
@@ -138,6 +176,10 @@ export class GateSides {
   /** The newest read of each side: an older one that ends later is dropped, so a list from before a choice never lands after it. */
   private readonly turns = new Map<string, number>();
   private looking: Promise<void> | undefined;
+  /** The press that runs now. It is not {@link looking}: a window of CredsForDevs may stay open for minutes, and WSL does not wait for it. */
+  private requested: Promise<void> | undefined;
+  /** The sides of the last press: a file of one is opened and chosen along the road that found it. */
+  private asked: readonly GateSide[] = [];
   private lastLook = Number.NEGATIVE_INFINITY;
 
   /** @param landed called each time a side answered with something new, with that side's state */
@@ -145,17 +187,28 @@ export class GateSides {
 
   /** What the lists show, or `reading` until the first look brought something: until then nobody may say that there are no files. */
   state(): OtherGates {
-    return this.roads.every((road) => this.known.has(road.name.key)) ? this.roads.flatMap((road) => this.known.get(road.name.key) ?? []) : 'reading';
+    return this.timed().every((road) => this.known.has(road.name.key)) ? this.roads.flatMap((road) => this.known.get(road.name.key) ?? []) : 'reading';
   }
 
-  /** Asks every side now. While a look runs, a second one is that same look. */
+  /** Asks every side that may be asked without a press now. While a look runs, a second one is that same look. */
   look(): Promise<void> {
     if (this.looking === undefined) {
       this.lastLook = this.now();
-      this.looking = Promise.all(this.roads.map((road) => this.lookAlong(road))).then(() => { this.looking = undefined; });
+      this.looking = Promise.all(this.timed().map((road) => this.lookAlong(road))).then(() => { this.looking = undefined; });
     }
 
     return this.looking;
+  }
+
+  /** The person's press: asks the sides that are read only then. While one runs, a second press is that same one. */
+  request(): Promise<void> {
+    this.requested ??= Promise.all(this.roads.filter((road) => road.onRequest).map((road) => this.lookAlong(road))).then(() => undefined).finally(() => { this.requested = undefined; });
+
+    return this.requested;
+  }
+
+  private timed(): readonly GateRoad[] {
+    return this.roads.filter((road) => road.onRequest === undefined);
   }
 
   /** {@link look}, unless the last one started less than `everyMs` ago. */
@@ -168,29 +221,39 @@ export class GateSides {
   /** The page of a file, from its own side; a refusal is the sentence for the person. */
   async page(row: OtherRow): Promise<{ readonly html: string } | { readonly why: string }> {
     const run = await this.onSideOf(row, ['--gate-page', CLAUDE_FOLDER, '--file', row.fileId, '--sha256', row.sha256], PAGE);
-    if ('why' in run) {
-      return run;
-    }
-    if (run.code !== 0) {
-      return { why: run.code === 75 ? 'it changed since the list was read; look for gate files again' : whyNot(run, PAGE) };
+    if (run.code === 0) {
+      return { html: run.output };
     }
 
-    return { html: run.output };
+    return { why: run.code === 75 ? 'it changed since the list was read; look for gate files again' : whyNot(run, PAGE) };
   }
 
-  /** The person's click, recorded by the side that owns the file; then that side is read again. */
+  /** The person's click, recorded by the side that owns the file. */
   async choose(row: OtherRow, choice: string, note: string): Promise<GateChooseResult> {
     const [mode, ...rest] = chooseArgs(row, choice, '-');
     const run = await this.onSideOf(row, [mode!, CLAUDE_FOLDER, ...rest], { ...CHOICE, input: note });
-    if ('why' in run) {
-      return { type: 'result', done: false, sentence: `Not sent: ${run.why}.` };
+    if (run.code === 0) {
+      this.decide(row, choice);
     }
 
-    return run.code === EX_NOT_READ ? { type: 'result', done: false, sentence: `Not recorded: ${whyNot(run, CHOICE)}` } : chooseResult(run.code, run.output);
+    return unanswered(row.side, run) ?? chooseResult(run.code, run.output);
   }
 
-  /** Reads the side of one file again: the read that runs now may be from before the choice, so it is dropped. */
+  /** A side that is read only on a press shows the recorded choice at once; any other side is read again ({@link again}). */
+  private decide(row: OtherRow, choice: string): void {
+    const road = this.roadOf(row.side.key);
+    if (road.onRequest) {
+      this.turnOf(row.side.key);
+      const known = (this.known.get(road.name.key) ?? []).map((one) => (one.side.key === row.side.key ? withChoice(one, row, choice) : one));
+      this.land(road, known, known.find((one) => one.side.key === row.side.key));
+    }
+  }
+
+  /** Reads the side of one file again: the read that runs now may be from before the choice, so it is dropped. A side that is read only on a press is left alone. */
   async again(row: OtherRow): Promise<void> {
+    if (this.roadOf(row.side.key).onRequest) {
+      return;
+    }
     this.turnOf(row.side.key);
     const side = await this.sideOf(row);
     if ('run' in side) {
@@ -198,17 +261,18 @@ export class GateSides {
     }
   }
 
-  private async onSideOf(row: OtherRow, args: readonly string[], call: SideCall): Promise<SideRun | { readonly why: string }> {
+  private async onSideOf(row: OtherRow, args: readonly string[], call: SideCall): Promise<SideRun> {
     const side = await this.sideOf(row);
 
-    return 'run' in side ? ask(side, args, call) : side;
+    return 'run' in side ? ask(side, args, call) : { code: -1, output: '', ended: NOT_UP, why: side.why };
   }
 
-  /** The side of a file, when it is up now. */
+  /** The side of a file, when it is up now; of a road that is asked only on a press, as the last press found it. */
   private async sideOf(row: OtherRow): Promise<GateSide | { readonly why: string }> {
-    const sides = await this.roadOf(row.side.key).sides();
+    const road = this.roadOf(row.side.key);
+    const sides = road.onRequest ? this.asked : await road.sides();
 
-    return 'why' in sides ? sides : sides.find((one) => one.key === row.side.key) ?? { why: `${row.side.label} is not running` };
+    return 'why' in sides ? sides : sides.find((one) => one.key === row.side.key) ?? notUp(road, row.side);
   }
 
   /** A side's key starts with its road's. */
@@ -225,13 +289,26 @@ export class GateSides {
 
       return;
     }
-    const answers = sides.map((side) => this.read(side));
-    // A side that is not up leaves the lists at once, before the others have answered. On the first look nothing is known yet, and that is said by landing nothing.
+    const answers = road.onRequest ? [this.inTurn(sides)] : sides.map((side) => this.read(side));
+    this.keepOnly(road, sides);
+    await Promise.all(answers);
+    this.settle(road, sides);
+  }
+
+  /** A side that is not up leaves the lists at once, before the others have answered. On the first look nothing is known yet, and that is said by landing nothing. */
+  private keepOnly(road: GateRoad, sides: readonly GateSide[]): void {
+    const last = this.known.get(road.name.key) ?? []; // of now: a choice may have been recorded while the road looked for its sides
     if (last.length > 0) {
       this.land(road, last.filter((one) => sides.some((side) => side.key === one.side.key)));
     }
-    await Promise.all(answers);
-    this.settle(road, sides);
+  }
+
+  /** One after another: two windows of CredsForDevs at once would be two questions at once. */
+  private async inTurn(sides: readonly GateSide[]): Promise<void> {
+    this.asked = sides;
+    for (const side of sides) {
+      await this.read(side);
+    }
   }
 
   /** The look is over: the sides in the road's order, and an empty road as "no other sides". */

@@ -17,7 +17,7 @@ import { notify, notifyAndAsk, notifyThen } from '../../../src/notify';
 import { hostPicks, hostsForNew, nameBoxProblem, resumeBoxProblem, type HostsAnswer } from '../../../src/sessionAsk';
 import { attachSession, createSession, noTargetSentence, removeAfterEnd, removeSession, resumeSession, rowIdOf, type CommandResult, type CreateInput, type PendingSaves, type SessionTarget } from '../../../src/sessionCommands';
 import { endSession, endThenRemove, isGone, type EndResult } from '../../../src/sessionEnd';
-import { batchSummary, LANE_BUSY_SENTENCE, laneKeyOf, resumeAllPlan, runBatch, SessionsLane, type BatchItem, type BatchOutcome } from '../../../src/sessionsLane';
+import { batchSummary, credsInTurn, LANE_BUSY_SENTENCE, laneKeyOf, resumeAllPlan, runBatch, SessionsLane, type BatchItem, type BatchOutcome } from '../../../src/sessionsLane';
 import { armAfterRefresh, ProvisionalRecords, type Confirmed } from '../../../src/sessionRecordConfirm';
 import { keepRecordsInSync, SavedRecords, type SavedRecord } from '../../../src/sessionRecords';
 import { SessionsController, type HostChoice } from '../../../src/sessionsController';
@@ -284,6 +284,8 @@ const refreshIfChanged = (changed: boolean, open: Window): void => {
     open.controller.recordsChanged();
   }
 };
+
+export const credsCall: import('../../../src/hostRuntime').SessionsModuleDoor['credsCall'] = (context, ...call) => credsInTurn(windowOf(context).lane, windowOf(context).client, ...call);
 
 /** The name and the optional resume id of a new session. A cancel at either question ends it with nothing sent. */
 async function askNameAndResume(host: HostChoice): Promise<CreateInput | undefined> {

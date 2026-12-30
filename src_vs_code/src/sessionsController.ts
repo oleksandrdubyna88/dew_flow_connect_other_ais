@@ -80,7 +80,7 @@ const hostOf = (one: unknown): HostChoice | undefined => (isObject(one) && one.k
 const userOf = (one: Record<string, unknown>): { readonly user?: string } => (typeof one.user === 'string' && one.user !== '' ? { user: one.user } : {});
 
 /** The address of an entry; none without a host, or with a port that is not one. */
-function addressOf(entry: Record<string, unknown>): HostAddress | undefined {
+export function addressOf(entry: Record<string, unknown>): HostAddress | undefined {
   const port = Number(entry.port ?? 22);
 
   return isText(entry.host) && isPort(port) ? { destination: [...Object.values(userOf(entry)), entry.host].join('@'), port } : undefined;
