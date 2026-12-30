@@ -303,6 +303,8 @@ const refreshIfChanged = (changed: boolean, open: Window): void => {
   }
 };
 
+export const credsCall: import('../../../src/hostRuntime').SessionsModuleDoor['credsCall'] = (context, tool, args) => windowOf(context).client.call(tool, args).result;
+
 /** The name and the optional resume id of a new session. A cancel at either question ends it with nothing sent. */
 async function askNameAndResume(host: HostChoice): Promise<CreateInput | undefined> {
   const name = await vscode.window.showInputBox({ prompt: 'The name of the tmux session', validateInput: nameBoxProblem });
@@ -782,8 +784,6 @@ export const children: SessionsModule['children'] = (element, changed, context) 
 
   return element === undefined ? windowOf(context).controller.items().then((rows) => [...rows]) : Promise.resolve([...(element as ViewItem).children]);
 };
-
-export const credsCall: import('../../../src/hostRuntime').SessionsModuleDoor['credsCall'] = (context, tool, args) => windowOf(context).client.call(tool, args).result;
 
 export const item: SessionsModule['item'] = (element) => treeItem(element as ViewItem);
 
