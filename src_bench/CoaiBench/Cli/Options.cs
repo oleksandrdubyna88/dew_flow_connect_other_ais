@@ -148,12 +148,6 @@ public static class OptionsParser
             }
         }
 
-        // The id becomes a file name under the run's directory, and Path.Combine drops the directory for a rooted one.
-        if (prompts.Keys.FirstOrDefault(id => !id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')) is { } bad)
-        {
-            return (null, $"--prompt '{bad}': a prompt id has only letters, digits, '-' and '_', for example design-variants=<file>");
-        }
-
         return prompts.Count > 0 && !options.Isolate
             ? (null, "--prompt needs --isolate: in the real data directory it would change the operator's own reviews")
             : (options with { Models = models, Settings = settings, Prompts = prompts }, string.Empty);

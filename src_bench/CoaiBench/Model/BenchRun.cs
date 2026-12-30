@@ -6,7 +6,8 @@ namespace CoaiBench.Model;
 /// <param name="Commit">The commit to review, or empty for a plan-only case.</param>
 /// <param name="BaseRef">What that commit is read against — normally its parent.</param>
 /// <param name="Gate"><c>design</c> or <c>architecture</c> makes this a VARIANTS case: one <c>review_variants</c> round over
-/// <paramref name="VariantsFile"/>, on a checkout of <paramref name="Commit"/> (the product before the change). Empty is a plan or diff case.</param>
+/// <paramref name="VariantsFile"/>, at <paramref name="Commit"/> (the product before the change); the workspace setting decides whether
+/// the reviewer gets that code. Empty is a plan or diff case.</param>
 /// <param name="VariantsFile">The variants file of a variants case, as a path in the repository or an absolute one.</param>
 public sealed record Case(string Name, string PlanFile, string Commit = "", string BaseRef = "", string Gate = "", string VariantsFile = "");
 

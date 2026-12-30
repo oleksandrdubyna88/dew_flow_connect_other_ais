@@ -70,6 +70,17 @@ public static class Program
             return Refuse("no cases to run — the corpus is empty or the names matched nothing");
         }
 
+        if (string.Join("\n", corpus.Select(c => WrongCase(options.Repo, c)).Where(said => said.Length > 0)) is { Length: > 0 } wrongCases)
+        {
+            return Refuse(wrongCases);
+        }
+
+        var (prompts, wrongPrompts) = await PromptOverrides.ReadAsync(options.Prompts, WhichServer(options), ct);
+        if (wrongPrompts.Length > 0)
+        {
+            return Refuse(wrongPrompts);
+        }
+
         // The operator's OWN vendors. An id is not a vendor: the runtime and the model are, and a
         // bench that rebuilds them from names measures a machine nobody has — it ran the retired
         // Gemini CLI under a vendor configured for antigravity, and a local one with no model.
@@ -103,7 +114,7 @@ public static class Program
         var writing = new SemaphoreSlim(1, 1);
         var runs = await new Bench(
             options with { OutDir = outDir, Executable = WhichServer(options) },
-            corpus, configured, settings, Console.WriteLine)
+            corpus, configured, settings, prompts, Console.WriteLine)
             .RunAsync(already, async run =>
             {
                 await writing.WaitAsync(CancellationToken.None);
@@ -159,22 +170,13 @@ public static class Program
                 + "somebody's quota on a guess");
         }
 
-        wrong.AddRange(options.Prompts.Select(p => WrongPrompt(p.Key, p.Value)).Where(said => said.Length > 0));
-
         return string.Join("\n", wrong);
     }
 
-    /// <summary>The server's own limit for an override file (RolePrompts.OverrideCapBytes).</summary>
-    private const long OverrideCapBytes = 64 * 1024;
-
-    /// <summary>
-    /// Why a prompt override would not be used. The server skips such a file and takes the shipped prompt, so the campaign would
-    /// measure the wrong text.
-    /// </summary>
-    private static string WrongPrompt(string id, string path) =>
-        !File.Exists(path) ? $"--prompt {id}: no file at '{path}'"
-        : new FileInfo(path).Length > OverrideCapBytes ? $"--prompt {id}: '{path}' is larger than {OverrideCapBytes / 1024} KiB, and the server does not read it"
-        : string.IsNullOrWhiteSpace(File.ReadAllText(path)) ? $"--prompt {id}: '{path}' has no text, and the server would use the shipped prompt"
+    /// <summary>What would stop every run of this case, said before the first server starts.</summary>
+    private static string WrongCase(string repo, Case work) =>
+        work.Name.Contains("..", StringComparison.Ordinal) ? $"case '{work.Name}': a name is part of a path and of a branch, and cannot have '..'"
+        : work.Gate.Length > 0 && !File.Exists(Path.Combine(repo, work.VariantsFile)) ? $"case '{work.Name}': no variants file at '{Path.Combine(repo, work.VariantsFile)}'"
         : string.Empty;
 
     /// <summary>
