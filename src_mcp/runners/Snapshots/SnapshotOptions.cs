@@ -74,11 +74,12 @@ public sealed record SnapshotExclusions(IReadOnlyList<string> Names)
     public static SnapshotExclusions Default { get; } = new([".git", ".vibe", ".agents/skills", ".agents/agents", ".mcp.json", ".kimi-code", "AGENTS.md", "agents.md"]);
 
     /// <summary>
-    /// <see cref="Default"/> and what claude, codex, agy and gemini load from a project: settings, hooks, MCP servers and
-    /// instruction files. The whole of <c>.agents</c>, because agy reads its hooks there.
+    /// <see cref="Default"/> and what claude, codex, agy and gemini load from a project: settings, hooks, MCP servers,
+    /// instruction files and environment files (a committed <c>.env</c> can set <c>NODE_OPTIONS</c> for a CLI that loads it,
+    /// and is a secret more often than not). The whole of <c>.agents</c>, because agy reads its hooks there.
     /// </summary>
     public static SnapshotExclusions EveryCli { get; } = new(
-        [.. Default.Names, ".agents", ".claude", "CLAUDE.md", "CLAUDE.local.md", ".codex", "AGENTS.override.md", ".gemini", "GEMINI.md"]);
+        [.. Default.Names, ".agents", ".claude", "CLAUDE.md", "CLAUDE.local.md", ".codex", "AGENTS.override.md", ".gemini", "GEMINI.md", ".env", ".env.local"]);
 
     /// <summary>The first exclusion <paramref name="relativePath"/> (forward slashes) meets at any depth, or empty.</summary>
     /// <remarks>

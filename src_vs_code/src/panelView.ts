@@ -2298,7 +2298,7 @@ ${tests}
 </div>
 <div class="role-group">
   <div class="group-head">Design and architecture gates</div>
-  <div class="hint">What <code>review_variants</code> runs, after a plan that declared <code>UI change: yes</code> or <code>Architecture change: yes</code>: one review round of the variants Claude drew, before you choose. The models that review plans review the variants. Whatever \u201CWhat a reviewer gets\u201D says, they always get a read-only copy of the committed files, to check the drawings against the product.</div>
+  <div class="hint">What <code>review_variants</code> runs, after a plan that declared <code>UI change: yes</code> or <code>Architecture change: yes</code>: one review round of the variants Claude drew, before you choose. The models that review plans review the variants. Whatever \u201CWhat a reviewer gets\u201D says, a CLI reviewer gets a read-only copy of the committed files here, to check the drawings against the product. An API, local or Team server reviewer gets the prompt only.</div>
   <div class="field inline"><span class="label">Design gate</span>
     ${segmentedRadio('designGatePicker', s.designGatePicker, 'Who chooses at the design gate', GATE_PICKER_CHOICES)}</div>
   <div class="field inline"><span class="label">Architecture gate</span>

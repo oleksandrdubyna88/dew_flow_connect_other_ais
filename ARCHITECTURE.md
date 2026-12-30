@@ -52,8 +52,9 @@ The design gate and the architecture gate (issue #1174) sit between the plan sta
 round, `show_variants` builds the page (the server's own kit; nothing the agent wrote runs) and the person — or, when a
 setting says so, the models when they all agree — chooses one, read with `variant_choice`. "Neither" with a note asks for
 a new file. `review_code` refuses until a variant is chosen, and the choice goes into the code reviewers' scope.
-The reviewers of both gates, and the models that choose, always start in a read-only copy of the files committed on the branch
-(`GateCode`, issue #1199); `COAI_CODE_WORKSPACE` covers code and tests rounds only. The copy is made from a worktree added with
+Every reviewer of both gates that reads files, and every such model that chooses, starts in a read-only copy of the files
+committed on the branch (`GateCode`, issue #1199); an API, local or Team server reviewer gets the prompt only.
+`COAI_CODE_WORKSPACE` covers code and tests rounds only. The models choose over the commit the review round read. The copy is made from a worktree added with
 git hooks off, without `.git`, symbolic links and the files that configure an AI CLI, and the worktree goes before the first
 reviewer starts. The prompt names the commit and says to read only what a statement of the variants needs. When the copy
 cannot be made the round runs without it, and the prompt and the `reviewers` line say so.

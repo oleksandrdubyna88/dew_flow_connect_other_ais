@@ -56,12 +56,19 @@ internal sealed class GateCode(IProcessLauncher launcher, string treeRoot, ILogg
 {
     private readonly WorktreeManager _trees = new(launcher, treeRoot, message => log.Warning("gate worktrees: {Detail}", message), hooks: false);
 
+    /// <param name="readers">The runtimes about to be asked: with none that reads files, no copy is made.</param>
     /// <param name="scratch">The round's own scratch; disposed here only when a cancellation leaves with it.</param>
     /// <param name="at">The branch or the commit to copy.</param>
     /// <param name="owner">Names the tree. A round and a pick of one session differ, so neither sweeps the other's.</param>
     /// <param name="empty">The empty folder the reviewers start in when there is no copy.</param>
-    public async Task<GateCopy> CopyAsync(RoundScratch scratch, string repoPath, string at, string owner, string empty, CancellationToken ct)
+    public async Task<GateCopy> CopyAsync(
+        IReadOnlyList<IReviewerRuntime> readers, RoundScratch scratch, string repoPath, string at, string owner, string empty, CancellationToken ct)
     {
+        if (!readers.Any(runtime => runtime.ReadsTheCheckout))
+        {
+            return Without(scratch, empty, "none of the models asked here reads files (an API, local or Team server reviewer gets the prompt only)");
+        }
+
         try
         {
             var sha = await _trees.ResolveShaAsync(repoPath, at);

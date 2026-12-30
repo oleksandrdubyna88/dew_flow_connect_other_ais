@@ -57,7 +57,8 @@ public sealed partial class PanelService
                 var tiers = await _roster.CodexTiersAsync(_launcher, workingDir, roundToken);
                 // The budget is one round per FILE, held by the round machine; `round` only numbers the stage's rounds. A redraw is
                 // round 2 of the stage and the first of its file, so the roles are those of a first round.
-                var code = await _gateCode.CopyAsync(_roster.ReserveScratch(), repoPath, sha, $"gate-{session.State.SessionId}", workingDir, roundToken);
+                var code = await _gateCode.CopyAsync(
+                    _roster.RuntimesFor(stage), _roster.ReserveScratch(), repoPath, sha, $"gate-{session.State.SessionId}", workingDir, roundToken);
                 var work = _roster.BuildWork(_settings.Rounds.RolesForRound(stage, round: 1), code.Folder, context, round,
                     stage: stage, readsCheckout: code.Made,
                     seed: StableSeed(session.State.SessionId, round),
@@ -332,13 +333,20 @@ public sealed partial class PanelService
     private async Task<(string? Choice, IReadOnlyList<string> Why)> AskThePickersAsync(
         string repoPath, string branch, GateKind gate, Stage stage, GateMeta meta, string json, CancellationToken ct)
     {
+        var runtimes = _roster.RuntimesFor(stage);
+        if (runtimes.Count < 2)
+        {
+            return (null, [TooFewToPick(runtimes.Count)]);
+        }
+
         using var empty = new ScratchDirectory();
         var session = _store.Load(repoPath, branch);
         var context = VariantsContext(session?.PlanText ?? string.Empty, gate, session?.State.TrackOf(gate) ?? new GateTrack(), json, [], pick: true);
         var roles = _settings.Rounds.EnabledRolesOf(stage);
         var tiers = await _roster.CodexTiersAsync(_launcher, empty.Path, ct);
-        // The same material the reviewers judged on: the code at the branch's commit, or none and said so.
-        var code = await _gateCode.CopyAsync(_roster.ReserveScratch(), repoPath, branch, $"pick-{meta.SessionId}", empty.Path, ct);
+        // A fresh copy of the commit the review round read, so that nobody chooses over code the round never saw.
+        var reviewed = session?.Rounds.LastOrDefault(round => round.Stage == stage.ToString() && round.Sha.Length > 0)?.Sha ?? branch;
+        var code = await _gateCode.CopyAsync(runtimes, _roster.ReserveScratch(), repoPath, reviewed, $"pick-{meta.SessionId}", empty.Path, ct);
         var built = _roster.BuildWork(roles, code.Folder, context, 1, stage: stage, readsCheckout: code.Made,
             seed: StableSeed(meta.SessionId, 1), codexTiers: tiers,
             scratch: code.Scratch);
@@ -349,13 +357,15 @@ public sealed partial class PanelService
         return code.SeenByAll(built.Reviewers) ? (choice, why) : (choice, [$"{why[0]} ({code.Sentence(built.Reviewers)})", .. why.Skip(1)]);
     }
 
+    private static string TooFewToPick(int able) => $"the pick needs at least two models of the gate and every one of them able to run; {able} could run";
+
     /// <summary>The pick of a built roster: one valid variant from every model, and all the same — or the one reason it is not.</summary>
     private async Task<(string? Choice, IReadOnlyList<string> Why)> PickedByAsync(Stage stage, GateMeta meta, RoundWork built, CancellationToken ct)
     {
         var providers = built.Reviewers.Select(w => w.Invocation.Provider.ToString()).Distinct(StringComparer.OrdinalIgnoreCase).Count();
         if (providers < 2 || built.Excluded.Count > 0)
         {
-            return (null, [$"the pick needs at least two models of the gate and every one of them able to run; {providers} could run"]);
+            return (null, [TooFewToPick(providers)]);
         }
 
         var results = await _engine.AskUnrecordedAsync(stage, built.Reviewers, ct);

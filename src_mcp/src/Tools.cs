@@ -241,9 +241,9 @@ internal static class Tools
                     variants, plain-English texts, marked changes, well-formed XHTML mockups or one SVG diagram each — is checked
                     first; a bad file is refused with at most 10 errors and no round is spent.
 
-                    One reviewer per enabled provider reads the plan, the file and a read-only copy of the files COMMITTED on the branch
-                    (whatever COAI_CODE_WORKSPACE says; uncommitted work is not seen). `reviewers` names the commit, or says that
-                    the code was not seen and why. ONE round per file, whatever its verdict. Then `resolve` every finding as always (the session stays in the gate), fix the
+                    One reviewer per enabled provider reads the plan and the file. A reviewer that reads files (a CLI) also gets a
+                    read-only copy of the files COMMITTED on the branch, whatever COAI_CODE_WORKSPACE says; uncommitted work is not
+                    in it. `reviewers` names the commit and who had no code, or says why nobody saw it. ONE round per file, whatever its verdict. Then `resolve` every finding as always (the session stays in the gate), fix the
                     accepted ones in the file, and call show_variants with the final file.
                     """,
                 ReadOnly = true,

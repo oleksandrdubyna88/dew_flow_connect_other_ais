@@ -123,6 +123,10 @@ internal sealed class RosterBuilder(
     /// <summary>A runnable row whose runtime writes a session into a coai-owned home — the round then reserves its one-shot folder (D1).</summary>
     private bool HomeKeepingRowRuns() => _settings.Providers.Where(_canRun).Any(p => _runtimeFor(p)?.KeepsAHome == true);
 
+    /// <summary>The runtimes of the runnable rows that serve <paramref name="stage"/>, one per row — asked before anything costly is made for them.</summary>
+    internal IReadOnlyList<IReviewerRuntime> RuntimesFor(Stage stage) =>
+        [.. _settings.Providers.Where(p => p.Serves(stage)).Where(_canRun).Select(p => _runtimeFor(p)).OfType<IReviewerRuntime>()];
+
     /// <summary>A checkout this stage mounts, and a runnable row serving it on a runtime that must not start in it.</summary>
     private bool SnapshotWanted(Stage stage, bool readsCheckout) =>
         readsCheckout && _settings.CodeWorkspace != "none"
