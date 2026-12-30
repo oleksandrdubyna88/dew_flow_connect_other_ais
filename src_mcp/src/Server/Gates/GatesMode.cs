@@ -78,8 +78,8 @@ internal static class GatesMode
     /// <summary>How many finished files the long list holds at most, both gates together.</summary>
     public const int FinishedInHistory = 200;
 
-    /// <summary>How much JSON the long list may be, in bytes: a caller on another side reads at most 1 MB. A file that waits is listed whatever the size.</summary>
-    public const int HistoryBytes = 700 * 1024;
+    /// <summary>How much JSON the long list may be, in bytes: a caller on another side reads at most 1 MB, and one over CredsForDevs 256 KB packed. A file that waits is listed whatever the size.</summary>
+    public const int HistoryBytes = 600 * 1024;
 
     /// <summary><c>--gates-json [--history]</c>: every file that waits for a decision, and the newest finished ones.</summary>
     public static int List(bool ofClaude, bool history, Func<string, string?> env, TextWriter output, TimeProvider clock, Func<Core.Notices.ServerNotice, bool>? notice)
