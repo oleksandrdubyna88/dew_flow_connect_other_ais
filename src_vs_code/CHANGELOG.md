@@ -1,17 +1,31 @@
 # Changelog
 
-## Extension 3.1.1 — 2026-12-30
+## Extension 3.2.0 — 2026-12-30
 
-Install it together with Server 3.1.1.
+Install it together with Server 3.2.0.
+
+**A Windows window shows the gates of your WSL sessions (#1223).** **Design gates** and **Architecture gates** listed only the
+files of the window's own side, so a WSL session waited for a choice that the window did not show. The files of every running
+WSL distro are now in the same lists. Their line starts with the side, for example `WSL: Ubuntu`, and your choice is recorded
+where the session runs.
+
+- The new ⟳ in both headers reads all sides at once. Otherwise WSL is read every 30 seconds while the sidebar is visible.
+- A stopped distro is not started for this.
+- A side that could not be read is named with the reason. "Update coai-mcp in WSL: …" means that the coai-mcp there is older
+  than Server 3.2.0.
+- Sessions on servers are not listed yet.
 
 **A local saved session stands under its real user (#1213).** In **Saved sessions**, a session on a WSL distro made from a
 Windows window was listed under "user not known". It now shows the distro's user: new and adopted sessions at once, older
 ones after their next Attach or Resume.
 
 **The help says what a reviewer gets now (#1212).** The setting "What a reviewer gets" and the help describe the clean copy
-of Server 3.1.1.
+of Server 3.2.0.
 
-## Server 3.1.1 — 2026-12-30
+## Server 3.2.0 — 2026-12-30
+
+**Gate files can be read and chosen from another side (#1223).** `--claude-folder` makes `--gates-json`, `--gate-page` and
+`--gate-choose` use the data folder of Claude Code's own `coai` entry. The Windows sidebar uses it for WSL.
 
 **Settings and scripts of a reviewed branch do not run (#1207, #1212, #1214).** Update if you review branches of other people.
 In the full-project mode ("Full — with the code") every reviewer CLI now reads a clean copy of the committed files, without
