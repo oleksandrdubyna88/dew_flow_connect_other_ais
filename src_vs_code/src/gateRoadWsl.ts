@@ -46,8 +46,9 @@ function listedSides(output: string, exec: WslExec): readonly GateSide[] | NotLi
  * runs. When it does not, WSL is not installed or does not work now, and only a window that knew its distros can tell the two apart.
  */
 async function noList(run: SideRun, exec: WslExec): Promise<readonly GateSide[] | NotListed> {
-  if (run.ended === 'timeout') {
-    return { why: whyNot(run, RUNNING) };
+  if (run.ended !== undefined) {
+    // It did not end by itself. Not started is also a PC without `wsl.exe`; a hang or a cut answer is a WSL that is there.
+    return { why: whyNot(run, RUNNING), ...(run.ended === 'not-started' ? { maybeNone: true } : {}) };
   }
 
   return (await listCall(ALL, exec)).code === 0 ? [] : { why: 'the list of running distros could not be read', maybeNone: true };

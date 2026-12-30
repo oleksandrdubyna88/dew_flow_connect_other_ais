@@ -102,6 +102,20 @@ public sealed class TheGateModesReadTheFolderOfClaudeTests : IDisposable
         new SessionStore(data).Load("/work/repo", "feature")!.State.Stage.Should().Be(Stage.CodeReview, "the waiting agent goes on");
     }
 
+    [Fact]
+    public void A_damaged_user_file_is_a_refusal_and_without_one_the_default_folder_is_read()
+    {
+        Show(Path.Combine(_home, ".local", "share", "coai-mcp"));
+        var userFile = Path.Combine(_home, ".claude.json");
+        File.WriteAllText(userFile, "{ damaged");
+        Run("", "--gates-json", "--claude-folder").Should().Match<AskHookOutcome>(run => run.Code == 74 && run.Out.Length == 0 && run.Err.Contains("not readable"));
+
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "only Linux takes the default folder from HOME; elsewhere this would read the real one");
+        File.Delete(userFile);
+        var listed = Run("", "--gates-json", "--claude-folder");
+        listed.Out.Should().Contain(FileId, listed.Err);
+    }
+
     [Theory]
     [InlineData("coai-data", "relative")]
     [InlineData("{root}/unplugged", "not found")]

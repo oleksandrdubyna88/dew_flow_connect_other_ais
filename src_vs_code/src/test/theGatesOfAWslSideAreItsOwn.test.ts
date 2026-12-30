@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { GateSides, type OtherRow } from '../gateSides';
 import { wslRoad, type WslExec } from '../gateRoadWsl';
-import { allRows, gatesBody, type SideGates } from '../gatesList';
+import { allRows, gateKey, type GateRow, gatesBody, type SideGates } from '../gatesList';
 import { capture } from '../versionProbe';
 
 /**
@@ -42,6 +42,15 @@ class Distro {
   asked = (): string[] => readFileSync(join(this.home, 'asked'), 'utf8').trim().split('\n');
 }
 
+/** The same file, as this window's own side would list it. */
+const ownRow = ({ side: _side, ...row }: OtherRow): GateRow => row;
+
+async function until(done: () => boolean): Promise<void> {
+  while (!done()) {
+    await new Promise((resolve) => { setTimeout(resolve, 5); });
+  }
+}
+
 const SERVER = `case "$1" in
   --gates-json) cat "$HOME/listing" ;;
   --gate-page) printf %s '${PAGE}' ;;
@@ -58,10 +67,11 @@ test('the gate files of the running distros are listed, opened and chosen by the
   };
   writeFileSync(join(garden.home, 'listing'), listing('waiting'));
   let broken = false;
+  let held: Promise<unknown> = Promise.resolve();
   let running = ['Garden', 'Old', 'Relative', 'Bare', 'Hung'];
   const exec: WslExec = async (args, call) => {
     if (broken) {
-      return { code: 1, output: '' };
+      return args.includes('--running') ? { code: -1, output: '', ended: 'capped' } : { code: 0, output: 'Garden\n' };
     }
     if (args[0] === '--list') {
       assert.deepEqual(args, ['--list', '--running', '--quiet']);
@@ -73,7 +83,10 @@ test('the gate files of the running distros are listed, opened and chosen by the
     if (distro === 'Hung') {
       return { code: -1, output: '', ended: 'timeout' };
     }
-    return capture(file!, rest, false, call.ms, undefined, { HOME: distros[distro!]!.home }, call.input ?? '', { cwd: tmpdir() });
+    const late = held; // an answer that is on its way while the person chooses
+    const run = await capture(file!, rest, false, call.ms, undefined, { HOME: distros[distro!]!.home }, call.input ?? '', { cwd: tmpdir() });
+    await late;
+    return run;
   };
   const landed: SideGates[] = [];
   const sides = new GateSides([wslRoad(exec)], (one) => { if (one !== undefined) { landed.push(one); } });
@@ -94,6 +107,7 @@ test('the gate files of the running distros are listed, opened and chosen by the
   const key = /data-id="([^"]+)"/.exec(body)![1];
   const row = allRows(own, sides.state())[0] as OtherRow;
   assert.equal(key, `wsl:Garden/${FILE}`);
+  assert.notEqual(gateKey(ownRow(row)), key, 'a file of this window with the same id is another file: its panel and its choice are its own');
   assert.deepEqual(await sides.page(row), { html: PAGE });
   const note = 'ширші кнопки "please"; $(exit 1)\n';
   writeFileSync(join(garden.home, 'listing'), listing('chosen'));
@@ -106,6 +120,19 @@ test('the gate files of the running distros are listed, opened and chosen by the
   ], 'each call reads the folder of Claude Code on that side');
   await sides.again(row);
   assert.equal(landed.at(-1)!.rows[0]!.state, 'chosen', 'the open panel hears it');
+
+  // A list that was read before the choice and arrives after it must not offer the choice again.
+  writeFileSync(join(garden.home, 'listing'), listing('waiting'));
+  let release = (): void => undefined;
+  held = new Promise<void>((resolve) => { release = resolve; });
+  const older = sides.look();
+  await until(() => garden.asked().length === 5);
+  held = Promise.resolve();
+  writeFileSync(join(garden.home, 'listing'), listing('chosen'));
+  await sides.again(row);
+  release();
+  await older;
+  assert.equal(allRows(own, sides.state())[0]!.state, 'chosen');
 
   broken = true;
   await sides.look();
