@@ -86,9 +86,21 @@ export const KILLER = [
   'exit 0',
 ].join('\n')
 
-/** The argument vector of one call: the supervisor with the program by its full path, and the pid file ('' for none). No name is looked up in the current folder. */
-export function launchArgv(coaiPath: string, seconds: number = CALL_TIMEOUT_S, pidFile = ''): string[] {
-  return ['/bin/sh', '-c', SUPERVISOR, 'coai-band', String(seconds), pidFile, coaiPath, '--band-json']
+/** The data folder the person chose, as the installer wrote it into the mod config. */
+export type DataFolder = { dir: string; side: string }
+
+/**
+ * Starts a program with the data folder in its environment: a FIXED script like the supervisor, `$1` the folder, `$2` the side (may be empty,
+ * and then it also covers an inherited one), the rest the program and its arguments. The engine gives a call the session's environment, which has no
+ * folder of coai. (Not `env NAME=value program`: a program path that holds `=` would be read as one more variable.)
+ */
+export const IN_FOLDER = 'COAI_DATA_DIR=$1 COAI_DATA_SIDE=$2; export COAI_DATA_DIR COAI_DATA_SIDE; shift 2; exec "$@"'
+
+/** The argument vector of one call: the supervisor with the program by its full path, the data folder when there is one, and the pid file ('' for none). No name is looked up in the current folder. */
+export function launchArgv(coaiPath: string, seconds: number = CALL_TIMEOUT_S, pidFile = '', folder?: DataFolder): string[] {
+  const program = [coaiPath, '--band-json']
+  const started = folder === undefined ? program : ['/bin/sh', '-c', IN_FOLDER, 'coai-band-folder', folder.dir, folder.side, ...program]
+  return ['/bin/sh', '-c', SUPERVISOR, 'coai-band', String(seconds), pidFile, ...started]
 }
 
 /** The argument vector that ends the call that holds this pid file. */
@@ -97,6 +109,14 @@ export const killArgv = (pidFile: string): string[] => ['/bin/sh', '-c', KILLER,
 /** Whether the mod config holds a path the call may use: an absolute path with no control character. A name is never looked up. */
 export function isUsablePath(value: unknown): value is string {
   return typeof value === 'string' && /^\/[^\u0000-\u001f\u007f]+$/.test(value)
+}
+
+/**
+ * The data folder of the mod config, or undefined: then the call is started as before, with the session's own environment, as an MCP server without a
+ * folder in its entry is. The side goes on as it is written: coai-mcp judges the name, and refuses one it cannot use.
+ */
+export function folderOf(dir: unknown, side: unknown): DataFolder | undefined {
+  return isUsablePath(dir) ? { dir, side: typeof side === 'string' ? side : '' } : undefined
 }
 
 const OSC = new RegExp('\\u001b\\][^\\u0007\\u001b]*(?:\\u0007|\\u001b\\\\)?', 'g')

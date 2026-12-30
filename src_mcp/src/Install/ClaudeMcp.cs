@@ -7,7 +7,7 @@ namespace CoaiMcp.Install;
 
 /// <summary>
 /// Claude Code's user-scope MCP entry: <c>mcpServers.coai</c> in <c>${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json</c>, changed ONLY by <c>claude mcp add-json --scope user coai -</c>
-/// (the JSON on stdin; or, on a claude whose help says nothing of stdin and for an entry that holds no value, the JSON as the argument) and <c>claude mcp remove --scope user coai</c> — that file is live
+/// (the JSON on stdin; or, on a claude whose help says nothing of stdin and for an entry that holds nothing that could be a secret, the JSON as the argument) and <c>claude mcp remove --scope user coai</c> — that file is live
 /// state the running client rewrites, so nothing here edits it.
 /// </summary>
 /// <remarks>
@@ -16,7 +16,7 @@ namespace CoaiMcp.Install;
 /// <para>Measured 2026-11-22 on claude 2.1.330: an existing name makes <c>add-json</c> exit 1 and change nothing, so an update is a remove and an add — the window a killed run
 /// leaves, which the manifest's <c>removed</c> state closes. <c>claude mcp get</c> and <c>list</c> start the server for a health check and are never called here: the file is READ.</para>
 /// </remarks>
-internal sealed class ClaudeMcp : McpTarget
+internal sealed class ClaudeMcp(DataFolder? folder = null) : McpTarget
 {
     /// <summary>What a person is told when the installer runs inside a Claude Code session: the vendor's own refusal, met BEFORE the lock and the backup, not got round.</summary>
     internal const string SessionRefusal = "inside a Claude Code session the claude CLI refuses this registration; run the install from the extension or a normal terminal";
@@ -82,9 +82,18 @@ internal sealed class ClaudeMcp : McpTarget
         return new McpEntry(command, args, env, Text(body));
     }
 
-    /// <summary>A new entry for <paramref name="command"/>: stdio, no arguments, no environment.</summary>
-    public override McpEntry NewEntry(string command) =>
-        new(command, [], new Dictionary<string, string>(), Text(new JsonObject { ["type"] = "stdio", ["command"] = command, ["args"] = new JsonArray() }));
+    /// <summary>A new entry for <paramref name="command"/>: stdio, no arguments, and in its environment only the data folder the person chose, when there is one.</summary>
+    public override McpEntry NewEntry(string command)
+    {
+        var body = new JsonObject { ["type"] = "stdio", ["command"] = command, ["args"] = new JsonArray() };
+        var env = folder?.Env ?? new Dictionary<string, string>();
+        if (env.Count > 0)
+        {
+            body["env"] = new JsonObject(env.Select(pair => KeyValuePair.Create(pair.Key, (JsonNode?)JsonValue.Create(pair.Value))));
+        }
+
+        return new McpEntry(command, [], env, Text(body));
+    }
 
     /// <summary><paramref name="before"/> with <c>command</c> replaced and every other key kept as it was — the update of the contract.</summary>
     public override McpEntry WithCommand(McpEntry before, string command)
@@ -129,13 +138,16 @@ internal sealed class ClaudeMcp : McpTarget
 
     private static readonly string[] OnlyTheProgram = ["type", "command", "args", "env"];
 
+    /// <summary>Whether a value under this name may be a secret: every name but the two known not to be one.</summary>
+    private static bool IsSecret(string name) => !CodexMcp.NonSecretEnv.Contains(name, StringComparer.Ordinal);
+
     /// <summary>
-    /// Whether the entry is only the program path: no environment value, NO argument (an argument can carry a secret too — a token after a flag) and no other key (a header) that could hold one. The one
+    /// Whether the entry is only the program path and, at most, the data folder and its side (<see cref="CodexMcp.NonSecretEnv"/>: a path and a word, no secret): no other environment value, NO argument (an argument can carry a secret too — a token after a flag) and no other key (a header) that could hold one. The one
     /// condition under which the JSON may be an ARGUMENT of <c>claude mcp add-json</c> — a command line is readable by every process of the account, so nothing that could be a value goes there.
     /// </summary>
     private static bool CarriesNoValue(McpEntry entry)
     {
-        if (entry.Env.Count > 0 || entry.Args.Count > 0)
+        if (entry.Env.Keys.Any(IsSecret) || entry.Args.Count > 0)
         {
             return false;
         }
@@ -149,7 +161,7 @@ internal sealed class ClaudeMcp : McpTarget
         {
             return JsonNode.Parse(entry.RawJson) is JsonObject body
                 && body.All(pair => OnlyTheProgram.Contains(pair.Key, StringComparer.Ordinal))
-                && (body["env"] is null || body["env"] is JsonObject { Count: 0 })
+                && (body["env"] is null || (body["env"] is JsonObject env && !env.Any(pair => IsSecret(pair.Key))))
                 && (body["args"] is null || body["args"] is JsonArray { Count: 0 });
         }
         catch (JsonException)
@@ -184,7 +196,7 @@ internal sealed class ClaudeMcp : McpTarget
 
     /// <summary>
     /// The three roads: stdin when the CLI says it reads it (the road measured on 2.1.330, unchanged); the JSON as the one <c>&lt;json&gt;</c> argument when it does not,
-    /// (<see cref="System.Diagnostics.ProcessStartInfo.ArgumentList"/> quotes it — the launcher never joins a string) the entry is only the program path (no env, no args) and claude is not a <c>.cmd</c>/<c>.bat</c> shim;
+    /// (<see cref="System.Diagnostics.ProcessStartInfo.ArgumentList"/> quotes it — the launcher never joins a string) the entry holds nothing that could be a secret and claude is not a <c>.cmd</c>/<c>.bat</c> shim;
     /// otherwise nothing is run, and the answer says why.
     /// </summary>
     protected override async Task<VendorAnswer> AddAsync(McpEntry entry, ApplyContext context, CancellationToken ct)

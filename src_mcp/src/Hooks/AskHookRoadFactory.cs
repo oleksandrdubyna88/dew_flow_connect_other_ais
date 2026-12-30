@@ -19,6 +19,6 @@ internal static class AskHookRoadFactory
             settings, launcher, token => KeyVault.ForThisMachine(launcher, run.Env).ReadFromConfigurationAsync(configuration, token), Serilog.Core.Logger.None, run.Env);
 
         return Task.FromResult<IAskHookRoad>(
-            new AskHookRoad(new RolePrompts(settings.DataDir), settings.TranscriptHome, consultants, notices, run.WorkingDirectory, note));
+            new AskHookRoad(new RolePrompts(settings.DataDir), settings.TranscriptHome, consultants, notices, run.WorkingDirectory, settings.DataDir, note));
     }
 }

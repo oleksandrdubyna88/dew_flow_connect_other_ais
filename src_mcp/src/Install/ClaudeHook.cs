@@ -126,19 +126,25 @@ internal abstract class ClaudeSettingsHook : IInstallTarget
 
     public McpEntry NewEntry(string binary) => NewEntryOf(binary);
 
+    private JsonArray ArgsNode() => new([.. Args.Select(arg => (JsonNode)JsonValue.Create(arg)!)]);
+
     private McpEntry NewEntryOf(string binary)
     {
         var handler = new JsonObject
         {
             ["type"] = "command",
             ["command"] = binary,
-            ["args"] = new JsonArray([.. Args.Select(arg => (JsonNode)JsonValue.Create(arg)!)]),
+            ["args"] = ArgsNode(),
             ["timeout"] = Timeout,
         };
 
         return new McpEntry(binary, Args, new Dictionary<string, string>(), Written(handler, Compact));
     }
 
+    /// <summary>A handler of ours whose arguments are not the wanted ones (an older coai wrote it, or the data folder moved) is brought up to date.</summary>
+    public bool IsCurrent(McpEntry registered) => registered.Args.SequenceEqual(Args, StringComparer.Ordinal);
+
+    /// <summary><paramref name="before"/> with the command and the arguments of this target, and every other key of the handler kept.</summary>
     public McpEntry WithCommand(McpEntry before, string binary)
     {
         if (before.RawJson.Length == 0 || JsonNode.Parse(before.RawJson) is not JsonObject handler)
@@ -147,8 +153,9 @@ internal abstract class ClaudeSettingsHook : IInstallTarget
         }
 
         handler["command"] = binary;
+        handler["args"] = ArgsNode();
 
-        return new McpEntry(binary, before.Args, before.Env, Written(handler, Compact));
+        return new McpEntry(binary, Args, before.Env, Written(handler, Compact));
     }
 
     private static string Written(JsonNode node, JsonWriterOptions options)

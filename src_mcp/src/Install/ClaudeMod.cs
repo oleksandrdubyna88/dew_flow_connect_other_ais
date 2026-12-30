@@ -9,7 +9,7 @@ namespace CoaiMcp.Install;
 /// <summary>
 /// The third target of the Claude client, kind <c>mod</c> (v2 epoch 4, E3 s3; <c>v2/epoch-4/e3-claude-mod/SPEC.md</c> section E): the coai band mod, whose files are carried INSIDE the binary and are written to
 /// <c>&lt;claude dir&gt;/mods/coai-band</c>, then registered by the road B of the measure (<see cref="ClaudeModSettings"/>: one entry of <c>env.CLAUDE_CODE_PLUGIN_DIRS</c>, and the full path of <c>coai-mcp</c> in
-/// <c>pluginConfigs["coai-band"].options.coaiPath</c>).
+/// <c>pluginConfigs["coai-band"].options.coaiPath</c>, with the data folder the person chose beside it).
 /// </summary>
 /// <remarks>
 /// <para><b>One transaction over the folder and the registration.</b> The steps are written down in a record BEFORE anything is created (<see cref="ModRecord"/>, in the state folder):
@@ -27,7 +27,7 @@ namespace CoaiMcp.Install;
 /// <see cref="FileEdit.PutBackIfUnchanged"/>'s), with the mode they had, and are never deleted.</para>
 /// <para><b>Native Windows is skipped</b> (SPEC section H): the band needs <c>/bin/sh</c> and <c>setsid</c>, so the target plans nothing there and says why.</para>
 /// </remarks>
-internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarget
+internal sealed partial class ClaudeMod(InstallHost? host = null, DataFolder? folder = null) : IInstallTarget
 {
     internal const string KindWord = "mod";
 
@@ -145,12 +145,14 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
 
     public string Via(PlanAction action) => action == PlanAction.None ? string.Empty : "write of the mod folder and edit of settings.json (env.CLAUDE_CODE_PLUGIN_DIRS, pluginConfigs)";
 
-    public McpEntry NewEntry(string binary) => new(binary, [], new Dictionary<string, string>());
+    /// <summary>The registration this run wants: the path, and the data folder the person chose in <c>Env</c> under the names the band's program reads it by (issue #1206).</summary>
+    public McpEntry NewEntry(string binary) => new(binary, [], folder?.Env ?? new Dictionary<string, string>());
 
     /// <summary>A new binary replaces the path and the files: the marks of an old or stopped state are not carried over.</summary>
     public McpEntry WithCommand(McpEntry before, string binary) => NewEntry(binary);
 
-    public bool IsCurrent(McpEntry registered) => registered.Args.Count == 0;
+    /// <summary>No mark of an old or stopped state, and the data folder of this run.</summary>
+    public bool IsCurrent(McpEntry registered) => registered.Same(NewEntry(registered.Command));
 
     // ---------- reading ----------
 
@@ -221,7 +223,7 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
 
         var command = !string.IsNullOrEmpty(state.ConfigPath) ? state.ConfigPath : !string.IsNullOrEmpty(state.LegacyPath) ? state.LegacyPath : NoPathCommand;
 
-        return new ConfigRead.Found(new McpEntry(command, marks, new Dictionary<string, string>()), []);
+        return new ConfigRead.Found(new McpEntry(command, marks, state.Folder?.Env ?? new Dictionary<string, string>()), []);
     }
 
     /// <summary>A host for the pure read: the delimiter and the folder are not used when no host was given, but the signature needs one.</summary>
@@ -352,11 +354,13 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
             return Refused(plan, context, $"{host.ClaudeModDir} exists and this installer did not make it (it has no {MarkerName} file); it is not replaced, moved or deleted, and nothing was changed");
         }
 
-        return plan.After is null ? Remove(plan, context, ct) : Install(plan, context, plan.After.Command, ct);
+        return plan.After is null ? Remove(plan, context, ct) : Install(plan, context, plan.After, ct);
     }
 
-    private static TargetOutcome Install(PlannedTarget plan, ApplyContext context, string coaiPath, CancellationToken ct)
+    private static TargetOutcome Install(PlannedTarget plan, ApplyContext context, McpEntry wanted, CancellationToken ct)
     {
+        var coaiPath = wanted.Command;
+        var folder = DataFolder.Of(name => wanted.Env.GetValueOrDefault(name));
         var host = context.Host;
         var real = RealPath.Resolve(plan.File).Path;
         var before = File.Exists(real) ? File.ReadAllBytes(real) : null;
@@ -371,7 +375,7 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
             return Refused(plan, context, $"{plan.File} cannot be changed: {e.Message}");
         }
 
-        if (FolderIsCurrent(host) && stateNow.InDirs && stateNow.LegacyPath is null && string.Equals(stateNow.ConfigPath, coaiPath, StringComparison.Ordinal))
+        if (FolderIsCurrent(host) && stateNow.InDirs && stateNow.LegacyPath is null && string.Equals(stateNow.ConfigPath, coaiPath, StringComparison.Ordinal) && stateNow.Folder == folder)
         {
             return Done(plan, context);
         }
@@ -412,7 +416,7 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
             // The registration is FileEdit's: three reads against another writer, the temporary file beside, the read-back. Its `written` state is the seam for the step.
             record.Save(host, ModRecord.Registering);
             reached = ModRecord.Registering;
-            var outcome = FileEdit.ApplyAsync(new ClaudeMod(host), plan, context, (bytes, _) => write.Make(bytes, host, coaiPath), ct).GetAwaiter().GetResult();
+            var outcome = FileEdit.ApplyAsync(new ClaudeMod(host), plan, context, (bytes, _) => write.Make(bytes, host, coaiPath, folder), ct).GetAwaiter().GetResult();
             if (outcome.Kind != OutcomeKind.Done)
             {
                 return RolledBack(plan, context, host, record, write, "the registration", outcome, settingsMayBeWritten: false);
@@ -472,9 +476,9 @@ internal sealed partial class ClaudeMod(InstallHost? host = null) : IInstallTarg
 
         internal byte[]? Wrote { get; private set; }
 
-        internal byte[] Make(byte[]? bytes, InstallHost host, string coaiPath)
+        internal byte[] Make(byte[]? bytes, InstallHost host, string coaiPath, DataFolder? folder)
         {
-            var next = ClaudeModSettings.Register(bytes, host, coaiPath);
+            var next = ClaudeModSettings.Register(bytes, host, coaiPath, folder);
             Input = bytes;
             Wrote = next;
 

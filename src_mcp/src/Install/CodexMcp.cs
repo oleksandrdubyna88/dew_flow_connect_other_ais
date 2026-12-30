@@ -12,10 +12,10 @@ namespace CoaiMcp.Install;
 /// <see cref="NonSecretEnv"/> may cross: the names the extension writes into an entry, whose values are a data folder and a side name. An entry with any other key is REFUSED by
 /// <see cref="EnvRefusal"/> before any lock or backup, naming the key and never its value; an argument that is not text is refused the same way, never dropped.</para>
 /// </remarks>
-internal sealed class CodexMcp : McpTarget
+internal sealed class CodexMcp(DataFolder? folder = null) : McpTarget
 {
     /// <summary>The only environment names whose values may be passed to <c>codex mcp add --env</c>: what the extension writes into an entry (<c>pathSettings.ts</c>: the data folder and its side) — a path and a word, no secret.</summary>
-    internal static readonly IReadOnlyList<string> NonSecretEnv = ["COAI_DATA_DIR", "COAI_DATA_SIDE"];
+    internal static readonly IReadOnlyList<string> NonSecretEnv = [DataFolder.DirectoryKey, DataFolder.SideKey];
 
     /// <summary>The empty string when every env name of <paramref name="entry"/> may be passed on a command line, else the sentence that says which names stop it (names only, never a value).</summary>
     internal static string EnvRefusal(McpEntry? entry)
@@ -35,6 +35,9 @@ internal sealed class CodexMcp : McpTarget
     protected override bool RemoveBeforeAdd => false;
 
     public override ConfigRead Read(string? text) => ReadFile(text);
+
+    /// <summary>A new entry: the program, and in its environment only the data folder the person chose, when there is one.</summary>
+    public override McpEntry NewEntry(string binary) => new(binary, [], folder?.Env ?? new Dictionary<string, string>());
 
     /// <summary>The <c>coai</c> entry of a <c>config.toml</c> text. Codex has no project scope for its servers, so nothing shadows it.</summary>
     internal static ConfigRead ReadFile(string? text)

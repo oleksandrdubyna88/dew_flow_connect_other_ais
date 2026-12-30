@@ -10,6 +10,18 @@
       "title": "Path of coai-mcp",
       "description": "The full path of the coai-mcp program. The coai installer writes it; a name is never looked up.",
       "default": ""
+    },
+    "dataDir": {
+      "type": "string",
+      "title": "Data folder of coai",
+      "description": "The data folder chosen in the coai settings, when there is one. The coai installer writes it; empty means the folder of the session, else the default one.",
+      "default": ""
+    },
+    "dataSide": {
+      "type": "string",
+      "title": "Side of the data folder",
+      "description": "The name of this side inside the data folder, when there is one. The coai installer writes it.",
+      "default": ""
     }
   }
 }

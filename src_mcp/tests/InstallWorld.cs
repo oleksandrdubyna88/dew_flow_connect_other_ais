@@ -60,6 +60,11 @@ internal sealed class InstallWorld : IDisposable
     /// <summary>A value of <c>CLAUDE_CODE_PLUGIN_DIRS</c> in the (scratch) shell's environment, or none.</summary>
     internal string? ShellPluginDirs { get; set; }
 
+    /// <summary>The data folder and the side the extension gives the run in its environment, or none.</summary>
+    internal string? DataDir { get; set; }
+
+    internal string? DataSide { get; set; }
+
     /// <summary>The <c>coai-mcp</c> the installer registers (<c>--binary</c>).</summary>
     internal string Binary { get; }
 
@@ -103,6 +108,8 @@ internal sealed class InstallWorld : IDisposable
         // The test process may itself run inside a Claude Code session; the installer must meet the world this scratch machine describes, not the one the suite was started in.
         ["CLAUDE_CODE_CHILD_SESSION"] = ChildSession ? "1" : null,
         ["CLAUDE_CODE_PLUGIN_DIRS"] = ShellPluginDirs,
+        ["COAI_DATA_DIR"] = DataDir,
+        ["COAI_DATA_SIDE"] = DataSide,
     };
 
     /// <summary>Every file the installer could name in this world — what the guard test checks against the real home.</summary>

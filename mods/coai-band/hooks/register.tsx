@@ -4,8 +4,8 @@ import type { EngineInterface, Register, Timer } from 'claude-code'
 import type { BandData, Fault } from '../types'
 import { bandRows } from './band'
 import type { BandRow } from './band'
-import { BACKSTOP_MS, KILL_BACKSTOP_MS, isUsablePath, judge, killArgv, launchArgv, TICK_MS, UNSET_FAULT } from './coai'
-import type { Outcome } from './coai'
+import { BACKSTOP_MS, KILL_BACKSTOP_MS, folderOf, isUsablePath, judge, killArgv, launchArgv, TICK_MS, UNSET_FAULT } from './coai'
+import type { DataFolder, Outcome } from './coai'
 
 // The coai band (E3 s2 t2): phrase buttons, the consultations that run now and the failures that are open, drawn above the prompt from
 // `coai-mcp --band-json`, which a timer runs every 5 seconds by the full path that the installer wrote into the mod config.
@@ -57,12 +57,12 @@ const pathOf = (options: Readonly<Record<string, unknown>>): string | undefined 
 }
 
 /** One call of `--band-json`; never rejects. The engine's own timeout is a backstop beyond the supervisor's 3 seconds. */
-async function callBand($: EngineInterface, path: string): Promise<Outcome> {
+async function callBand($: EngineInterface, path: string, folder: DataFolder | undefined): Promise<Outcome> {
   try {
     const pidFile = await pidFileOf($)
     if (loop.isEnded) return { kind: 'refused', reason: 'aborted: the session ended' } // the end came while the data folder was read: no call starts
     loop.pidFile = pidFile === '' ? undefined : pidFile
-    const r = await $.process.run(launchArgv(path, undefined, pidFile), { timeoutMs: BACKSTOP_MS })
+    const r = await $.process.run(launchArgv(path, undefined, pidFile, folder), { timeoutMs: BACKSTOP_MS })
     return { kind: 'ran', exitCode: r.exitCode, stdout: r.stdout, isTruncated: r.isStdoutTruncated }
   } catch (error) {
     return { kind: 'refused', reason: String(error) }
@@ -87,7 +87,7 @@ async function endCall($: EngineInterface): Promise<void> {
  * call returns only after the supervisor has killed and reaped what it had to, so the next tick starts after that. A fault keeps the
  * data of the last good answer (the band stays) and is written once: the same fault again changes nothing.
  */
-async function tick($: EngineInterface, path: string | undefined): Promise<void> {
+async function tick($: EngineInterface, path: string | undefined, folder: DataFolder | undefined): Promise<void> {
   if (loop.isRunning || loop.isEnded) return
   loop.isRunning = true
   try {
@@ -95,7 +95,7 @@ async function tick($: EngineInterface, path: string | undefined): Promise<void>
       await update($, fault, () => UNSET_FAULT)
       return
     }
-    const judged = judge(await callBand($, path), path)
+    const judged = judge(await callBand($, path, folder), path)
     if (loop.isEnded) return
     if ('data' in judged) {
       await update($, data, () => judged.data)
@@ -110,8 +110,8 @@ async function tick($: EngineInterface, path: string | undefined): Promise<void>
   }
 }
 
-function startTimer($: EngineInterface, path: string | undefined): void {
-  loop.refresh = () => tick($, path)
+function startTimer($: EngineInterface, path: string | undefined, folder: DataFolder | undefined): void {
+  loop.refresh = () => tick($, path, folder)
   if (loop.timer === undefined) {
     loop.timer = $.clock.every(TICK_MS, () => {
       void loop.refresh?.().catch(() => undefined)
@@ -140,14 +140,15 @@ export const register: Register = (on, options) => {
   loop.fileName = newFileName()
   loop.pidFile = undefined
   const path = pathOf(options)
+  const folder = folderOf(options.dataDir, options.dataSide)
 
   on('session.start', async ($, e, next) => {
     const result = await next(e)
     loop.isEnded = false
     loop.mode = e.isInteractive && (await $.env.get('COAI_BAND')) !== '0' ? 'on' : 'off'
     if (loop.mode === 'on') {
-      startTimer($, path)
-      void tick($, path)
+      startTimer($, path, folder)
+      void tick($, path, folder)
     }
     return result
   })
@@ -165,9 +166,9 @@ export const register: Register = (on, options) => {
     if (e.props.hasSurvey || loop.mode === 'off' || (await $.env.get('COAI_BAND')) === '0') return below
     if (loop.mode === 'unknown' && !loop.isEnded) {
       loop.mode = 'on' // a session that draws without a session start (a resume) still ticks
-      startTimer($, path)
+      startTimer($, path, folder)
     } else if (loop.mode === 'on') {
-      loop.refresh = () => tick($, path) // the timer always works with the newest hook's `$`
+      loop.refresh = () => tick($, path, folder) // the timer always works with the newest hook's `$`
     }
     const [band, problem]: [BandData | null, Fault | null] = await Promise.all([read($, data), read($, fault)])
     const rows = bandRows(band, problem, e.props.maxRows)

@@ -8,6 +8,9 @@ internal sealed class SetupRun(string mode, SetupArgs args, InstallHost host, Se
 {
     private readonly ClientFinder _finder = new(host, ExecutableResolver.IsInstalledFile, deps.Launcher);
 
+    /// <summary>The data folder everything this run writes names, decided once.</summary>
+    private readonly DataFolder? _folder = DataFolder.Chosen(deps.Env, ClaudeEntry(host));
+
     internal async Task<int> ExecuteAsync(TextWriter output, CancellationToken ct)
     {
         var binary = await PrepareBinaryAsync(ct);
@@ -184,12 +187,25 @@ internal sealed class SetupRun(string mode, SetupArgs args, InstallHost host, Se
         return [.. found.Select(client => new ClientRun(client, !client.Found ? [] : binary.Missing.Length > 0 && client.Cli != Client.Agy ? RefusedTargets(client.Cli, binary.Missing) : PlanTargets(client.Cli, inputs, restore)))];
     }
 
+    /// <summary>Claude's own <c>coai</c> entry, or none when the file is missing or cannot be read: the target that changes that file says why, not this.</summary>
+    private static ConfigRead ClaudeEntry(InstallHost host)
+    {
+        try
+        {
+            return ClaudeMcp.ReadFile(File.Exists(host.ClaudeJson) ? File.ReadAllText(host.ClaudeJson) : null);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return ConfigRead.None;
+        }
+    }
+
     /// <summary>Every target of a client REFUSED with one sentence — the default binary is not there, so nothing may be registered, and nothing is locked, backed up or run.</summary>
     private IReadOnlyList<TargetRun> RefusedTargets(Client cli, string reason) =>
-        [.. InstallTargets.For(cli).Select(target => new TargetRun(target, PlannedTarget.Refused(cli, target.Kind, target.FileOf(host), reason), "planned", string.Empty))];
+        [.. InstallTargets.For(cli, _folder).Select(target => new TargetRun(target, PlannedTarget.Refused(cli, target.Kind, target.FileOf(host), reason), "planned", string.Empty))];
 
     private IReadOnlyList<TargetRun> PlanTargets(Client cli, PlanInputs inputs, ManifestRecord? restore) =>
-        [.. InstallTargets.For(cli).Select(target => new TargetRun(target, PlanTarget(target, inputs, restore), "planned", string.Empty))];
+        [.. InstallTargets.For(cli, _folder).Select(target => new TargetRun(target, PlanTarget(target, inputs, restore), "planned", string.Empty))];
 
     private PlannedTarget PlanTarget(IInstallTarget target, PlanInputs inputs, ManifestRecord? restore)
     {

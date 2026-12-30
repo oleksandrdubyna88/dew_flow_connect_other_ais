@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 // The temp folder is the shared rules' owned folder (the repository's one binding of the token); its removal is registered with the test file's own after().
 import { owned } from '../../../src_vs_code/scripts/owned.mjs'
 
-import { EXIT_TIMEOUT, killArgv, launchArgv } from '../hooks/coai.ts'
+import { EXIT_TIMEOUT, folderOf, killArgv, launchArgv } from '../hooks/coai.ts'
 
 const root = owned.ownedDir({ after }, 'band-tree')
 
@@ -19,6 +19,7 @@ const STAND_IN = `#!/bin/sh
 echo $$ > "$BAND_DIR/prog.pid"
 case "$BAND_MODE" in
   json) printf '%s' '{"phrases":[],"consultations":[],"failures":[]}' ;;
+  folder) printf '%s|%s|%s' "$COAI_DATA_DIR" "$COAI_DATA_SIDE" "$*" ;;
   old) exit 64 ;;
   sleep10) sleep 10 ;;
   tree)
@@ -66,6 +67,15 @@ test('the stand-in path holds a space, a semicolon and a command substitution, a
   assert.equal(r.stdout, '{"phrases":[],"consultations":[],"failures":[]}')
   assert.equal(existsSync(join(dir, 'injected')), false, 'a file name is data: `$(touch injected)` never ran')
   assert.equal(existsSync(join(process.cwd(), 'injected')), false)
+})
+
+test('the program gets the data folder of the mod config, and a side that the session has does not come with it', async () => {
+  const { dir, program } = standIn('folder=x')
+  const session = { BAND_DIR: dir, BAND_MODE: 'folder', COAI_DATA_DIR: '/of/the/session', COAI_DATA_SIDE: 'stale' }
+  const folder = join(dir, 'my data; $(touch injected)')
+  assert.equal((await run(launchArgv(program, 2, '', folderOf(folder, 'side a')), session)).stdout, `${folder}|side a|--band-json`)
+  assert.equal((await run(launchArgv(program, 2, '', folderOf(folder, undefined)), session)).stdout, `${folder}||--band-json`)
+  assert.equal((await run(launchArgv(program, 2, '', folderOf('', '')), session)).stdout, '/of/the/session|stale|--band-json', 'no folder in the config: the call is as before')
 })
 
 test('after the timeout the program, its child and its grandchild are gone — even when all of them ignore TERM — when the call returns', async () => {

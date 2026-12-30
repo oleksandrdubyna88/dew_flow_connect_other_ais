@@ -74,6 +74,13 @@ test('the band shows 2 phrases, the cons, the consask and 2 failures; the first 
   expect(e.calls[0]?.slice(6)).toEqual([PATH, '--band-json'])
 })
 
+test('the call names the data folder the installer wrote into the mod config', { options: { coaiPath: PATH, dataDir: '/data/mine', dataSide: 'side-a' } }, async ($, on) => {
+  const e = engine(on, {}, () => json(FIXTURE))
+  await start($)
+  await e.clock.advance(0)
+  expect(e.calls[0]?.slice(-4)).toEqual(['/data/mine', 'side-a', PATH, '--band-json'])
+})
+
 test('a phrase press fills the prompt with the exact text and sends nothing; the label is one clean line', OPTIONS, async ($, on) => {
   const e = engine(on, {}, () => json(FIXTURE))
   await start($)

@@ -77,13 +77,13 @@ internal sealed record InstallFaults(Action<Client, string, string> AfterState, 
     internal static InstallFaults None { get; } = new((_, _, _) => { });
 }
 
-/// <summary>The targets of each client, in the order they are applied.</summary>
+/// <summary>The targets of each client, in the order they are applied. Each one that starts a coai process names the data folder of the run, when there is one.</summary>
 internal static class InstallTargets
 {
-    internal static IReadOnlyList<IInstallTarget> For(Client client) => client switch
+    internal static IReadOnlyList<IInstallTarget> For(Client client, DataFolder? folder = null) => client switch
     {
-        Client.Claude => [new ClaudeMcp(), new ClaudeHook(), new ClaudeAskHook(), new ClaudeMod()],
-        Client.Codex => [new CodexMcp(), new CodexInstructions()],
+        Client.Claude => [new ClaudeMcp(folder), new ClaudeHook(), new ClaudeAskHook(folder), new ClaudeMod(folder: folder)],
+        Client.Codex => [new CodexMcp(folder), new CodexInstructions()],
         _ => [new AgyMcp()],
     };
 }

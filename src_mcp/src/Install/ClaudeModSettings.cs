@@ -27,6 +27,11 @@ internal static class ClaudeModSettings
 
     internal const string PathKey = "coaiPath";
 
+    /// <summary>The options that name the data folder the person chose and its side: absent when there is none, and the band then has the environment of the session, as before (issue #1206).</summary>
+    internal const string DirectoryKey = "dataDir";
+
+    internal const string SideKey = "dataSide";
+
     private static readonly byte[] Bom = [0xEF, 0xBB, 0xBF];
 
     /// <summary>The byte order mark as a decoded character: <c>Encoding.UTF8.GetString</c> keeps it at the start of the text.</summary>
@@ -36,8 +41,8 @@ internal static class ClaudeModSettings
 
     private const string OptionsKey = "options";
 
-    /// <summary>What the settings hold of ours: whether our folder is in the list, the path the mod option names (none when it names none), and the path of an OLDER install's key one level above <c>options</c> (none when absent).</summary>
-    internal sealed record State(bool InDirs, string? ConfigPath, string? LegacyPath = null);
+    /// <summary>What the settings hold of ours: whether our folder is in the list, the path the mod option names (none when it names none), the path of an OLDER install's key one level above <c>options</c> (none when absent), and the data folder the mod options name (none when they name none).</summary>
+    internal sealed record State(bool InDirs, string? ConfigPath, string? LegacyPath = null, DataFolder? Folder = null);
 
     /// <summary>The state in <paramref name="text"/> (a missing or blank file holds none of it).</summary>
     /// <exception cref="JsonException">The text is not a JSON object, or a key the mod uses holds a value of the wrong type — nothing may be written then.</exception>
@@ -56,7 +61,8 @@ internal static class ClaudeModSettings
         return new State(
             dirs is not null && Entries(dirs.Text!, host).Any(entry => IsOurFolder(entry, host)),
             path,
-            legacy);
+            legacy,
+            FolderOf(root));
     }
 
     private static JsonSpan Parse(byte[] bytes)
@@ -126,15 +132,34 @@ internal static class ClaudeModSettings
             throw new JsonException($"pluginConfigs.{Name}.{OptionsKey} is not an object");
         }
 
-        var path = Single(options, PathKey, $"pluginConfigs.{Name}.{OptionsKey}.{PathKey}");
-        if (path is not null && !path.IsString)
-        {
-            throw new JsonException($"pluginConfigs.{Name}.{OptionsKey}.{PathKey} is not a string");
-        }
+        var path = Option(options, PathKey);
+        _ = Option(options, DirectoryKey);
+        _ = Option(options, SideKey);
 
         var legacy = Single(mod, PathKey, $"pluginConfigs.{Name}.{PathKey}");
 
         return (path?.Text, legacy is { IsString: true } ? legacy.Text : null);
+    }
+
+    /// <summary>One option of the mod: a string, or none.</summary>
+    /// <exception cref="JsonException">The key holds a value of another type, or appears twice.</exception>
+    private static JsonSpan? Option(JsonSpan? options, string key)
+    {
+        var value = Single(options, key, $"pluginConfigs.{Name}.{OptionsKey}.{key}");
+        if (value is not null && !value.IsString)
+        {
+            throw new JsonException($"pluginConfigs.{Name}.{OptionsKey}.{key} is not a string");
+        }
+
+        return value;
+    }
+
+    /// <summary>The data folder the options name, or none. The shape was checked with the path.</summary>
+    private static DataFolder? FolderOf(JsonSpan root)
+    {
+        var options = root.Get("pluginConfigs")?.Get(Name)?.Get(OptionsKey);
+
+        return DataFolder.Of(name => options?.Get(name == DataFolder.DirectoryKey ? DirectoryKey : SideKey)?.Text);
     }
 
     /// <summary>The entries of a list value, split at the delimiter, every one as written (an empty one too).</summary>
@@ -164,9 +189,31 @@ internal static class ClaudeModSettings
 
     private static JsonObject FreshOptions(string coaiPath) => new() { [OptionsKey] = new JsonObject { [PathKey] = coaiPath } };
 
-    /// <summary><paramref name="original"/> with our folder in the list and <paramref name="coaiPath"/> in the mod option — nothing else touched. A missing file becomes a new one that holds only these two keys.</summary>
+    /// <summary>The two folder options as they must be: set, replaced, or taken out when the person has no folder of their own. Everything else in the options stays.</summary>
+    private static byte[] RegisterFolder(byte[] text, DataFolder? folder)
+    {
+        text = SetOption(text, SideKey, folder?.Side ?? string.Empty);
+
+        return SetOption(text, DirectoryKey, folder?.Directory ?? string.Empty);
+    }
+
+    private static byte[] SetOption(byte[] text, string key, string value)
+    {
+        var options = Parse(text).Get("pluginConfigs")!.Get(Name)!.Get(OptionsKey)!;
+        var now = options.Get(key);
+        if (value.Length == 0)
+        {
+            return now is null ? text : RemovePruning(text, ["pluginConfigs", Name, OptionsKey, key], pruneUp: false);
+        }
+
+        return now is null ? JsonSplice.InsertFirst(text, options, $"\"{key}\": {JsonSplice.StringLiteral(value)}")
+            : now.Text == value ? text
+            : JsonSplice.Replace(text, now, JsonSplice.StringLiteral(value));
+    }
+
+    /// <summary><paramref name="original"/> with our folder in the list and <paramref name="coaiPath"/> and the data folder in the mod options — nothing else touched. A missing file becomes a new one that holds only these keys.</summary>
     /// <exception cref="JsonException">The file is not the shape the mod needs.</exception>
-    internal static byte[] Register(byte[]? original, InstallHost host, string coaiPath)
+    internal static byte[] Register(byte[]? original, InstallHost host, string coaiPath, DataFolder? folder)
     {
         var hasBom = original is not null && original.AsSpan().StartsWith(Bom);
         if (IsBlank(original))
@@ -177,14 +224,14 @@ internal static class ClaudeModSettings
                 ["pluginConfigs"] = new JsonObject { [Name] = FreshOptions(coaiPath) },
             };
 
-            byte[] written = Encoding.UTF8.GetBytes(Written(fresh) + "\n");
+            var written = RegisterFolder(Encoding.UTF8.GetBytes(Written(fresh) + "\n"), folder);
 
             return hasBom ? [.. Bom, .. written] : written;
         }
 
         var text = hasBom ? original![Bom.Length..] : original!;
         text = RegisterDirs(text, host);
-        text = RegisterConfig(text, coaiPath);
+        text = RegisterFolder(RegisterConfig(text, coaiPath), folder);
 
         return hasBom ? [.. Bom, .. text] : text;
     }
@@ -352,6 +399,11 @@ internal static class ClaudeModSettings
         if (mod.Get(PathKey) is { IsString: true })
         {
             text = RemovePruning(text, ["pluginConfigs", Name, PathKey], pruneUp: true);
+        }
+
+        foreach (var key in new[] { DirectoryKey, SideKey })
+        {
+            text = RemovePruning(text, ["pluginConfigs", Name, OptionsKey, key], pruneUp: true);
         }
 
         return RemovePruning(text, ["pluginConfigs", Name, OptionsKey, PathKey], pruneUp: true);

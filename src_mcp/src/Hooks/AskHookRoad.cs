@@ -27,7 +27,7 @@ internal interface IAskHookRoad
 /// stdin payload is data and is never opened.
 /// </remarks>
 internal sealed class AskHookRoad(
-    RolePrompts prompts, ClaudeHome home, IAskHookConsultants consultants, AskHookNotices notices, string repoPath, Action<string> note) : IAskHookRoad
+    RolePrompts prompts, ClaudeHome home, IAskHookConsultants consultants, AskHookNotices notices, string repoPath, string dataDir, Action<string> note) : IAskHookRoad
 {
     public AskHookAsk Ask(AskHookCall call) => AskHookQuestion.Ask(call, prompts.For(AskHookQuestion.PromptId));
 
@@ -94,8 +94,7 @@ internal sealed class AskHookRoad(
     private AskHookAnswer? Unavailable(string reason)
     {
         note($"ask-hook: no answer, {reason}");
-        var failure = reason == AskHookFailures.Deadline ? AskHookFailures.Deadline : AskHookFailures.ConsaskUnavailable;
-        notices.Failed(failure, $"The hook could not ask the consultants ({reason}); the person got the widget.");
+        notices.Failed(reason, $"The hook could not ask the consultants ({reason}); the person got the widget. It read the settings in the data folder {dataDir}.");
 
         return null;
     }

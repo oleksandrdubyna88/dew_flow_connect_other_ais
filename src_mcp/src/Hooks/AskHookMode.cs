@@ -61,13 +61,15 @@ internal static class AskHookMode
     /// <see cref="RunAsync"/> starts — the working folder that is gone, a stdin that cannot be opened, a signal that cannot be registered, a stderr that is closed.
     /// <c>Program.Main</c>'s own catch would answer 70 (<c>HostCrash</c>), which this mode never does (security verify, the exit-70 question).
     /// </summary>
+    /// <param name="prepare">What the process does before anything is read: it takes the data folder of its command line into its environment. A fault of it is a fault of the mode.</param>
     public static async Task<int> StartAsync(
         Action<string> note, Func<Stream> openStdin, Func<TextWriter> openStdout, Func<string, string?> env, Func<string> currentDirectory, TimeProvider clock, Func<TimeSpan> processAge,
-        Func<AskHookRun, Task<IAskHookRoad>>? roadFor = null)
+        Func<AskHookRun, Task<IAskHookRoad>>? roadFor = null, Action? prepare = null)
     {
         var quiet = Quiet(note);
         try
         {
+            prepare?.Invoke();
             using var stopping = new CancellationTokenSource();
             using var signals = Runners.Processes.StopSignals.Into(stopping);
 
