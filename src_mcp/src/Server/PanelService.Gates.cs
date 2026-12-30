@@ -344,8 +344,9 @@ public sealed partial class PanelService
         var context = VariantsContext(session?.PlanText ?? string.Empty, gate, session?.State.TrackOf(gate) ?? new GateTrack(), json, [], pick: true);
         var roles = _settings.Rounds.EnabledRolesOf(stage);
         var tiers = await _roster.CodexTiersAsync(_launcher, empty.Path, ct);
-        // A fresh copy of the commit the review round read, so that nobody chooses over code the round never saw.
-        var reviewed = session?.Rounds.LastOrDefault(round => round.Stage == stage.ToString() && round.Sha.Length > 0)?.Sha ?? branch;
+        // Its own copy of the commit the file's review round recorded, so that nobody chooses over code the round never saw. A
+        // round with no commit on record means no code here, never another commit.
+        var reviewed = session?.Rounds.LastOrDefault(round => round.Stage == stage.ToString())?.Sha ?? string.Empty;
         var code = await _gateCode.CopyAsync(runtimes, _roster.ReserveScratch(), repoPath, reviewed, $"pick-{meta.SessionId}", empty.Path, ct);
         var built = _roster.BuildWork(roles, code.Folder, context, 1, stage: stage, readsCheckout: code.Made,
             seed: StableSeed(meta.SessionId, 1), codexTiers: tiers,

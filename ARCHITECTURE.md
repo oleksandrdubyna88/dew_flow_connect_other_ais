@@ -54,10 +54,11 @@ setting says so, the models when they all agree — chooses one, read with `vari
 a new file. `review_code` refuses until a variant is chosen, and the choice goes into the code reviewers' scope.
 Every reviewer of both gates that reads files, and every such model that chooses, starts in a read-only copy of the files
 committed on the branch (`GateCode`, issue #1199); an API, local or Team server reviewer gets the prompt only.
-`COAI_CODE_WORKSPACE` covers code and tests rounds only. The models choose over the commit the review round read. The copy is made from a worktree added with
-git hooks off, without `.git`, symbolic links and the files that configure an AI CLI, and the worktree goes before the first
-reviewer starts. The prompt names the commit and says to read only what a statement of the variants needs. When the copy
-cannot be made the round runs without it, and the prompt and the `reviewers` line say so.
+`COAI_CODE_WORKSPACE` covers code and tests rounds only. The models choose over the commit the review round recorded, in
+a copy of their own. The copy is made from a worktree added with git hooks and filters off, without `.git`, symbolic
+links and the files that configure an AI CLI, and the worktree goes before the first reviewer starts. The prompt names
+the commit and says to read only what a statement of the variants needs. When the copy cannot be made the round runs
+without it, and the prompt and the `reviewers` line say so.
 
 ## Who decides at the end of a round (v2)
 

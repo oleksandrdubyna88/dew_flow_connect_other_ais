@@ -84,7 +84,7 @@ internal sealed partial class ReviewerPrompt(RolePrompts prompts)
     /// <summary>The sentence for each truth, for a reviewer with no follow-up turn — every reviewer but a feature reviewer with the switch on.</summary>
     internal static string WhatYouHave(ReaderMaterial material) => WhatYouHave(material, followUps: 0);
 
-    /// <summary>The sentence for each truth — exhaustive, so a fourth material is a compile error here rather than a silent default.</summary>
+    /// <summary>The sentence for each truth — a material with none throws when the prompt is composed, rather than a silent default.</summary>
     internal static string WhatYouHave(ReaderMaterial material, int followUps, string codeCommit = "") => material switch
     {
         ReaderMaterial.Checkout => "## What you have\n\nA READ-ONLY checkout of the repository in your working "

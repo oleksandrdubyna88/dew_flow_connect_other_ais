@@ -41,20 +41,20 @@ internal sealed record GateCopy(RoundScratch Scratch, string Folder, string Comm
 }
 
 /// <summary>
-/// The project's code for a design or architecture gate (issue #1199): a read-only copy of the files of one commit, which every
-/// reviewer of the round and every model of the pick starts in, whatever <c>COAI_CODE_WORKSPACE</c> says about code rounds.
+/// The project's code for a design or architecture gate (issue #1199): a read-only copy of the files of one commit. When it can
+/// be made, every reviewer and every model of the pick that reads files starts in it, whatever <c>COAI_CODE_WORKSPACE</c> says.
 /// </summary>
 /// <remarks>
 /// <para><b>The copy, never the worktree.</b> A worktree carries the reviewed branch's own configuration, and three of the CLIs
 /// act on it: claude runs the project's hooks; codex loads the branch's <c>.codex/config.toml</c>, MCP servers included, when
 /// the person trusted the main repository (measured on 0.171); git itself runs a <c>post-checkout</c> script of the branch when
-/// <c>core.hooksPath</c> is relative. So the tree is made with hooks off, copied without those files
+/// <c>core.hooksPath</c> is relative, or a filter with a relative command. So the tree is made with both off, copied without those files
 /// (<see cref="SnapshotOptions.Gates"/>) into the round's scratch, and given back before the first reviewer starts.</para>
 /// <para><b>No copy is a reason, not an error.</b> The round runs in an empty folder, and its prompt and its answer say so.</para>
 /// </remarks>
 internal sealed class GateCode(IProcessLauncher launcher, string treeRoot, ILogger log)
 {
-    private readonly WorktreeManager _trees = new(launcher, treeRoot, message => log.Warning("gate worktrees: {Detail}", message), hooks: false);
+    private readonly WorktreeManager _trees = new(launcher, treeRoot, message => log.Warning("gate worktrees: {Detail}", message), guarded: true);
 
     /// <param name="readers">The runtimes about to be asked: with none that reads files, no copy is made.</param>
     /// <param name="scratch">The round's own scratch; disposed here only when a cancellation leaves with it.</param>
@@ -66,7 +66,8 @@ internal sealed class GateCode(IProcessLauncher launcher, string treeRoot, ILogg
     {
         if (!readers.Any(runtime => runtime.ReadsTheCheckout))
         {
-            return Without(scratch, empty, "none of the models asked here reads files (an API, local or Team server reviewer gets the prompt only)");
+            // The configuration, not a failure: said in the answer, no warning in the log.
+            return new GateCopy(scratch, empty, string.Empty, "none of the models asked here reads files (an API, local or Team server reviewer gets the prompt only)");
         }
 
         try
