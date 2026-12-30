@@ -115,7 +115,7 @@ public static class KimiTools
     /// <summary><paramref name="bin"/> first, then <c>PATH</c>'s entries, then <paramref name="localBin"/> when there is one — each without a trailing separator.</summary>
     private static IEnumerable<string> Directories(bool isWindows, string bin, string? path, string localBin) =>
         new[] { bin }
-            .Concat((path ?? string.Empty).Split(isWindows ? ';' : ':', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .Concat(isWindows ? ExecutableResolver.WindowsFolders(path) : (path ?? string.Empty).Split(':', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             .Concat(localBin.Length > 0 ? [localBin] : [])
             .Select(directory => Trimmed(directory, isWindows));
 

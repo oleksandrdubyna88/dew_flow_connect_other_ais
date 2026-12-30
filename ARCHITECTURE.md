@@ -463,6 +463,12 @@ commands are those `git lfs install` writes, no extension or custom transfer pro
 credential and password (`core.askPass`) commands name no relative path. Files of any other filter are there as they were
 committed, and a `post-checkout` hook that prepares a new worktree is not run in a review tree.
 
+**On Windows no child takes a program from its working folder by name alone** (issue #1201). cmd.exe, which runs the npm `.cmd`
+shims, looks in the current folder before `PATH`. `ProcessLauncher`, the one place that starts a CLI, a check or git, gives every
+child `NoDefaultCurrentDirectoryInExePath=1` unless it already has a value, and that leaves the current folder out. coai finds a
+CLI's name only in the absolute folders of `PATH` and the Windows system folders; a name that is not there is reported as not
+found. A script of a project that a coder or a check runs through cmd.exe names its neighbour as `.\name`.
+
 ## Build and test
 
 ```bash

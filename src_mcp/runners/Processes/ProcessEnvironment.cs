@@ -45,6 +45,13 @@ public static class ProcessEnvironment
     public static StringComparer ComparerFor(bool isWindows) =>
         isWindows ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
+    /// <summary>
+    /// The variable that makes Windows leave the current folder out when a program is looked up by its name. Every child gets it on
+    /// Windows (issue #1201): cmd.exe runs the npm <c>.cmd</c> shims, looks in the current folder before <c>PATH</c>, and a child's
+    /// working folder can hold the files of a project or of a reviewed branch. The extension sets the same for its agent chat.
+    /// </summary>
+    public const string NoCurrentFolderSearch = "NoDefaultCurrentDirectoryInExePath";
+
     /// <summary>The prefix of every variable of the claude key pool's sources (<c>COAI_CLAUDE_KEY_*</c>, <c>COAI_CLAUDE_ACCOUNT_*</c>, <c>COAI_CLAUDE_KEYS_FILE</c>).</summary>
     public const string PoolKeyPrefix = "COAI_CLAUDE_";
 
