@@ -75,6 +75,7 @@ test('a server is asked only on a press, over plain ssh where exactly one Host l
   const roses = new Server('Roses');
   const places: Record<string, string> = { roses: '10.0.0.1:2222:root', other: '10.0.0.2:22:root' };
   const calls: (readonly string[])[] = [];
+  let logOpen = true;
   const terminals: OpenTerminal[] = [session('rose garden', 'root@10.0.0.1', '2222'), { ...session('closed', 'root@10.0.0.2'), ended: true }];
   const sides = new GateSides([serversRoad({
     terminals: () => terminals,
@@ -82,12 +83,13 @@ test('a server is asked only on a press, over plain ssh where exactly one Host l
     ssh: (args, call) => { calls.push(args); return roses.run(args.at(-1)!, call.input); },
     resolve: resolver(places),
     home: homeWith('Host roses\nHost other\nHost web-?\n'),
-  })], () => undefined, () => true); // the log page is open, which asks for the finished files too
+  })], () => undefined, () => logOpen);
 
   assert.match(gatesBody(own, 'design', sides.state()), /No design gate file waits for you\. /, 'before a press the lists wait for no server');
   await sides.look();
   sides.lookIfDue(0);
   assert.equal(calls.length, 0, 'the timer, the view and the log page connect to nothing');
+  logOpen = false; // the press comes from the sidebar, and still asks for the finished files too: the page may be opened later, and asks nobody
 
   await Promise.all([sides.request(), sides.request()]);
   assert.match(gatesBody(own, 'design', sides.state()), /<b>rose garden · garden · feat\/plants · Waiting for you<\/b>/);
