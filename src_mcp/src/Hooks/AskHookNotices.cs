@@ -116,6 +116,7 @@ internal sealed class AskHookNotices(Func<ServerNotice, bool> write, QuestionWin
     private static string CureOf(string reason) => reason switch
     {
         HookConsulted.NoRepository => "Nothing is needed. The consultants read the committed files of a repository, so a question outside one always comes to you.",
+        HookConsulted.BadArguments => "Answer the question on your screen. The consultants take a question of at most 4 KB: a shorter one, or several smaller ones, reaches them.",
         HookConsulted.Off or HookConsulted.NoRow or HookConsulted.RowsUnreadable =>
             "Look at the consask settings. If your settings are in another data folder than the one named here, reload the VS Code window: coai then gives the hook the folder of your settings. COAI_ASK_HOOK=0 stops the hook.",
         _ => "Claude Code showed its own question to you, so nothing is lost. Look at the consask settings, or set COAI_ASK_HOOK to 0 to stop the hook.",

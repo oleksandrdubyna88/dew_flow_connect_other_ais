@@ -24,14 +24,15 @@ internal sealed record DataFolder(string Directory, string Side)
 
     /// <summary>
     /// The folder of one installer run: the run's own environment (the extension passes the folder chosen in its settings), else the environment of the <c>coai</c> entry in Claude's user file (a run by hand
-    /// follows the server the person really uses), else none. A relative directory of the run is made absolute, because a hook starts in the project folder; an entry's is kept as written.
+    /// follows the server the person really uses), else none. A relative directory of the run is made absolute. One in the entry names no folder at all: it means another place in every project Claude Code is started in, and
+    /// written into a hook of every project it would let a repository bring its own settings.
     /// </summary>
     internal static DataFolder? Chosen(Func<string, string?> env, ConfigRead claudeEntry) =>
         Of(env) is { } given ? given with { Directory = Path.GetFullPath(given.Directory) }
-        : claudeEntry is ConfigRead.Found { Entry: { IsOurs: true } entry } ? Of(name => entry.Env.GetValueOrDefault(name))
+        : claudeEntry is ConfigRead.Found { Entry: { IsOurs: true } entry } && Of(name => entry.Env.GetValueOrDefault(name)) is { } used && Path.IsPathFullyQualified(used.Directory) ? used
         : null;
 
-    /// <summary>The folder a command line names after its mode word, or none. A flag with no value and an unknown word are passed over: the mode that reads them fails open.</summary>
+    /// <summary>The folder a command line names after its mode word, or none. A flag that another flag or nothing follows has no value, and an unknown word is passed over.</summary>
     internal static DataFolder? FromArgs(IReadOnlyList<string> args) =>
         Of(name => ValueOf(args, name == DirectoryKey ? DirectoryFlag : SideFlag));
 
@@ -41,7 +42,7 @@ internal sealed record DataFolder(string Directory, string Side)
         {
             if (args[at] == flag)
             {
-                return args[at + 1];
+                return args[at + 1].StartsWith("--", StringComparison.Ordinal) ? null : args[at + 1];
             }
         }
 

@@ -111,9 +111,12 @@ export function isUsablePath(value: unknown): value is string {
   return typeof value === 'string' && /^\/[^\u0000-\u001f\u007f]+$/.test(value)
 }
 
-/** The data folder of the mod config, or undefined: then the call has none, and coai-mcp reads its default folder. A side is a word, never a path. */
+/**
+ * The data folder of the mod config, or undefined: then the call is started as before, with the session's own environment, as an MCP server without a
+ * folder in its entry is. The side goes on as it is written: coai-mcp judges the name, and refuses one it cannot use.
+ */
 export function folderOf(dir: unknown, side: unknown): DataFolder | undefined {
-  return isUsablePath(dir) ? { dir, side: typeof side === 'string' && /^[\w.-]+$/.test(side) ? side : '' } : undefined
+  return isUsablePath(dir) ? { dir, side: typeof side === 'string' ? side : '' } : undefined
 }
 
 const OSC = new RegExp('\\u001b\\][^\\u0007\\u001b]*(?:\\u0007|\\u001b\\\\)?', 'g')

@@ -581,10 +581,9 @@ internal static class Program
                 // Started by Claude Code from the project folder, the payload on stdin. SIGTERM and SIGINT reach the deadline's token, so the rows' process trees are killed before this ends.
                 // Every road, also one that fails before the mode starts, ends with exit 0: the mode owns the catch, so Main's crash exit (70) is never reached from here.
                 // The handler names the data folder on its command line: Claude Code starts a hook without the environment of the MCP entry (issue #1206).
-                Install.DataFolder.FromArgs(args)?.IntoThisProcess();
-
                 return await Hooks.AskHookMode.StartAsync(
-                    Note, Console.OpenStandardInput, () => Console.Out, Environment.GetEnvironmentVariable, Directory.GetCurrentDirectory, TimeProvider.System, Hooks.AskHookMode.ProcessAge);
+                    Note, Console.OpenStandardInput, () => Console.Out, Environment.GetEnvironmentVariable, Directory.GetCurrentDirectory, TimeProvider.System, Hooks.AskHookMode.ProcessAge,
+                    prepare: () => Install.DataFolder.FromArgs(args)?.IntoThisProcess());
 
             case Startup.AskApi:
                 // The key is read from THIS process's environment inside the mode, never from argv.

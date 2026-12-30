@@ -14,7 +14,7 @@
     "dataDir": {
       "type": "string",
       "title": "Data folder of coai",
-      "description": "The data folder chosen in the coai settings, when there is one. The coai installer writes it; empty means the default folder.",
+      "description": "The data folder chosen in the coai settings, when there is one. The coai installer writes it; empty means the folder of the session, else the default one.",
       "default": ""
     },
     "dataSide": {

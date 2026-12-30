@@ -27,7 +27,7 @@ internal static class ClaudeModSettings
 
     internal const string PathKey = "coaiPath";
 
-    /// <summary>The options that name the data folder the person chose and its side: absent when there is none, and the band then reads the default folder (issue #1206).</summary>
+    /// <summary>The options that name the data folder the person chose and its side: absent when there is none, and the band then has the environment of the session, as before (issue #1206).</summary>
     internal const string DirectoryKey = "dataDir";
 
     internal const string SideKey = "dataSide";

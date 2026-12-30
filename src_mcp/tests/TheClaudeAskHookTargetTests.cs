@@ -75,6 +75,7 @@ public sealed class TheClaudeAskHookTargetTests
     public async Task ANewMcpEntryNamesTheDataFolder_AnExistingOneKeepsItsOwn_AndARunByHandFollowsTheServerInUse()
     {
         using var world = InstallWorld.Create();
+        var inUse = Path.GetFullPath("/data/in-use");
         world.Put(world.ClaudeJson, new JsonObject
         {
             ["mcpServers"] = new JsonObject
@@ -82,21 +83,21 @@ public sealed class TheClaudeAskHookTargetTests
                 ["coai"] = new JsonObject
                 {
                     ["type"] = "stdio", ["command"] = world.Binary, ["args"] = new JsonArray(),
-                    ["env"] = new JsonObject { ["COAI_DATA_DIR"] = "/data/in-use", ["COAI_DATA_SIDE"] = "side-a" },
+                    ["env"] = new JsonObject { ["COAI_DATA_DIR"] = inUse, ["COAI_DATA_SIDE"] = "side-a" },
                 },
             },
         }.ToJsonString());
 
         await Install(world);
 
-        JsonNode.Parse(world.ClaudeJsonText)!["mcpServers"]!["coai"]!["env"]!["COAI_DATA_DIR"]!.GetValue<string>().Should().Be("/data/in-use");
+        JsonNode.Parse(world.ClaudeJsonText)!["mcpServers"]!["coai"]!["env"]!["COAI_DATA_DIR"]!.GetValue<string>().Should().Be(inUse);
         AskArgs(world).Should().Equal("--ask-hook", "--data-dir", "/data/in-use", "--data-side", "side-a");
         var codex = ((ConfigRead.Found)CodexMcp.ReadFile(world.CodexTomlText)).Entry!;
-        codex.Env.Should().Equal(new Dictionary<string, string> { ["COAI_DATA_DIR"] = "/data/in-use", ["COAI_DATA_SIDE"] = "side-a" });
+        codex.Env.Should().Equal(new Dictionary<string, string> { ["COAI_DATA_DIR"] = inUse, ["COAI_DATA_SIDE"] = "side-a" });
 
         using var fresh = InstallWorld.Create(codex: false);
         await Install(fresh, "/data/chosen");
-        JsonNode.Parse(fresh.ClaudeJsonText)!["mcpServers"]!["coai"]!["env"]!["COAI_DATA_DIR"]!.GetValue<string>().Should().Be("/data/chosen");
+        JsonNode.Parse(fresh.ClaudeJsonText)!["mcpServers"]!["coai"]!["env"]!["COAI_DATA_DIR"]!.GetValue<string>().Should().Be(Path.GetFullPath("/data/chosen"));
     }
 
     private static async Task Install(InstallWorld world, string? folder = null, string? side = null)

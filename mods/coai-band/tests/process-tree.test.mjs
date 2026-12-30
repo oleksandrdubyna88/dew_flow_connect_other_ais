@@ -73,7 +73,7 @@ test('the program gets the data folder of the mod config, and a side that the se
   const { dir, program } = standIn('folder=x')
   const session = { BAND_DIR: dir, BAND_MODE: 'folder', COAI_DATA_DIR: '/of/the/session', COAI_DATA_SIDE: 'stale' }
   const folder = join(dir, 'my data; $(touch injected)')
-  assert.equal((await run(launchArgv(program, 2, '', folderOf(folder, 'side-a')), session)).stdout, `${folder}|side-a|--band-json`)
+  assert.equal((await run(launchArgv(program, 2, '', folderOf(folder, 'side a')), session)).stdout, `${folder}|side a|--band-json`)
   assert.equal((await run(launchArgv(program, 2, '', folderOf(folder, undefined)), session)).stdout, `${folder}||--band-json`)
   assert.equal((await run(launchArgv(program, 2, '', folderOf('', '')), session)).stdout, '/of/the/session|stale|--band-json', 'no folder in the config: the call is as before')
 })
