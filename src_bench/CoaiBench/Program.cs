@@ -176,6 +176,8 @@ public static class Program
     /// <summary>What would stop every run of this case, said before the first server starts.</summary>
     private static string WrongCase(string repo, Case work) =>
         work.Name.Contains("..", StringComparison.Ordinal) ? $"case '{work.Name}': a name is part of a path and of a branch, and cannot have '..'"
+        : work.Gate is not ("" or "design" or "architecture") ? $"case '{work.Name}': the gate is design or architecture, not '{work.Gate}'"
+        : work.Gate.Length > 0 != work.VariantsFile.Length > 0 ? $"case '{work.Name}': a variants case needs both gate and variantsFile"
         : work.Gate.Length > 0 && !File.Exists(Path.Combine(repo, work.VariantsFile)) ? $"case '{work.Name}': no variants file at '{Path.Combine(repo, work.VariantsFile)}'"
         : string.Empty;
 

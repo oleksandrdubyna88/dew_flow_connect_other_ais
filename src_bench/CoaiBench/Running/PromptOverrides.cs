@@ -48,6 +48,12 @@ public static class PromptOverrides
     /// <remarks>Only for a data directory of the bench's own, and only the prompt files in it.</remarks>
     public static void Seed(string dataDir, IReadOnlyDictionary<string, string> texts)
     {
+        // A link would lead the clean-up below into somebody's real prompts.
+        if (new[] { dataDir, Path.Combine(dataDir, "prompts") }.FirstOrDefault(d => new DirectoryInfo(d).LinkTarget is not null) is { } link)
+        {
+            throw new IOException($"'{link}' is a link, and the bench writes only in directories of its own");
+        }
+
         // The directory itself too: the server refuses every tool while its data directory does not exist.
         var folder = Directory.CreateDirectory(Path.Combine(dataDir, "prompts")).FullName;
         foreach (var old in Directory.EnumerateFiles(folder, "*.md"))
