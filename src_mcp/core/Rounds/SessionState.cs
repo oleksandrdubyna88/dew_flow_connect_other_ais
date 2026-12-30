@@ -360,8 +360,9 @@ public sealed record ReviewerSummary(
     {
         get
         {
+            var all = Asked == 1 ? "1 of 1 reviewers answered" : $"all {Asked} reviewers answered";
             var answered = Answered == Asked
-                ? (Asked == 1 ? "1 of 1 reviewers answered" : $"all {Asked} reviewers answered")
+                ? all
                 : $"{Answered} of {Asked} reviewers answered; failed: {string.Join(", ", Failures)}";
             // The deadline clause comes FIRST of the two additions, because it explains the
             // failures the sentence has just listed: they were cut off, not incompetent.

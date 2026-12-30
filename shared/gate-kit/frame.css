@@ -2,9 +2,9 @@
 :root{--coai-add:#2ea043;--coai-addbg:rgba(46,160,67,.16);--coai-del:#f85149;--coai-delbg:rgba(248,81,73,.14);--coai-chg:#d29922;--coai-chgbg:rgba(210,153,34,.16)}
 html,body{margin:0}
 /* The frame is as large as its content and never scrolls: the pane around it does. The agent's CSS cannot change that. */
-html:root{overflow:hidden!important;height:auto!important;min-height:0!important;max-width:none!important}
+html:root{overflow:hidden!important;height:auto!important;min-height:0!important;max-width:none!important;
 /* Room at the left for the bar of a mark on an element that starts at the drawing's edge; the pane shows it only when used. */
-html:root{box-sizing:content-box!important;margin:0 0 0 12px!important;padding:0!important}
+box-sizing:content-box!important;margin:0 0 0 12px!important;padding:0!important}
 body.coai-frame{overflow:visible!important;height:auto!important;min-height:0!important;max-height:none!important}
 /* With a fixed element on the page: the body stands for the window (a transform makes it the place fixed elements go by). */
 body.coai-frame.coai-fixed{transform:translate(0)!important;min-height:var(--coai-height)!important;box-sizing:border-box!important}
