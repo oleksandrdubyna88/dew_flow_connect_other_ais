@@ -82,6 +82,10 @@ export interface CommandResult {
   readonly gaveUp?: boolean | undefined;
   /** True when creds refused because another dialog holds its one place (or too many prompts came too quickly): the same call may go through a little later. */
   readonly busy?: boolean | undefined;
+  /** Set when nothing may be asked again by itself: creds refused (the person said no, or a switch is off), or nobody answered its dialog, which then may still be open. Not for a busy creds, one that is not there, or a window that does not answer. */
+  readonly refused?: 'refused' | 'unanswered' | undefined;
+  /** The `window.pid` of creds' answer when it opened a terminal: the extension host of the window that has the tab. */
+  readonly windowPid?: number | undefined;
   /** True when there is no creds MCP to ask (it was not found, or did not start): nothing else can be asked either. */
   readonly noCreds?: boolean | undefined;
   /** True when a create or a resume opened a terminal with no Claude session id (none typed, kept, read or made): coai cannot continue that conversation later. */
@@ -342,7 +346,7 @@ const flag = (name: Flag, on: boolean): Partial<Record<Flag, true>> => (on ? { [
 /** What a read answer comes to: an opened terminal, or the sentence of why not (the "update creds" flag for an older creds). */
 function answered(answer: OpenAnswer, saved: SavedStart | undefined, started: boolean): CommandResult {
   return answer.kind === 'opened'
-    ? { sentence: openedSentence(answer.reused, saved), changed: false, opened: true, terminal: answer.terminal, ...flag('reused', answer.reused), ...flag('started', started), ...flag('greetSkipped', answer.greetSkipped === true) }
+    ? { sentence: openedSentence(answer.reused, saved), changed: false, opened: true, terminal: answer.terminal, windowPid: answer.window.pid, ...flag('reused', answer.reused), ...flag('started', started), ...flag('greetSkipped', answer.greetSkipped === true) }
     : { sentence: answer.sentence, changed: false, ...flag('update', answer.kind === 'old-creds') };
 }
 
@@ -356,7 +360,7 @@ const openedSentence = (reused: boolean, saved: SavedStart | undefined): string 
 export type ReconnectAttach =
   | { readonly kind: 'opened'; readonly terminal: string }
   | { readonly kind: 'failed' }
-  | { readonly kind: 'stopped'; readonly sentence: string };
+  | { readonly kind: 'stopped'; readonly sentence: string; readonly refused?: true; readonly busy?: true };
 
 /** What is said when the session of a reconnect is gone (removed, or its host is not one entry): nothing is tried again. */
 export const GONE_SENTENCE = 'This session is no longer in the list, or its host entry is not one that creds lists.';
@@ -376,8 +380,11 @@ function reconnectAnswer(attached: Attached): ReconnectAttach {
     return { kind: 'opened', terminal: result.terminal };
   }
 
-  return attached.stop ? { kind: 'stopped', sentence: result.sentence } : { kind: 'failed' };
+  return attached.stop ? { kind: 'stopped', sentence: result.sentence, ...stopFlags(result) } : { kind: 'failed' };
 }
+
+/** Why an attach was stopped, for the lane (a busy creds is asked again) and for the tabs that come back after a reload (a refused one does not). */
+const stopFlags = (result: CommandResult): { readonly refused?: true; readonly busy?: true } => ({ ...(result.refused === undefined ? {} : { refused: true }), ...(result.busy === true ? { busy: true } : {}) });
 
 /** The failures that a retry may mend: a deadline, a child of creds that ended, a child that did not answer. Everything else (a refusal, a cancel, no creds MCP, an older creds, an answer not understood) is not. */
 const TRANSIENT: ReadonlySet<string> = new Set(['deadline', 'closed', 'silent']);
@@ -391,7 +398,7 @@ const isTransient = (outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): b
 function problem(outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): CommandResult {
   const update = outcome.kind === 'failed' ? outcome.why === 'too-old-argument' : isOldWindowRefusal(outcome.error);
 
-  return { sentence: problemOf(outcome), changed: false, ...(update ? { update: true } : {}), ...(gaveUp(outcome) ? { gaveUp: true } : {}), ...whyFlags(outcome) };
+  return { sentence: problemOf(outcome), changed: false, ...(update ? { update: true } : {}), ...(gaveUp(outcome) ? { gaveUp: true } : {}), ...whyFlags(outcome), ...refusedFlag(outcome) };
 }
 
 /** The starts of creds' refusals that say another dialog holds its one place: its hint for too many prompts, and the window's busy answer. */
@@ -407,6 +414,30 @@ const NO_CREDS: ReadonlySet<string> = new Set(['absent', 'not-started']);
 const whyFlags = (outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): Pick<CommandResult, 'busy' | 'noCreds'> => ({
   ...(isBusy(outcome) ? { busy: true } : {}), ...(outcome.kind === 'failed' && NO_CREDS.has(outcome.why) ? { noCreds: true } : {}),
 });
+
+/** What creds-mcp says when no window took the call: nobody was asked. */
+const NO_WINDOW_START = 'No CredsForDevs window answered';
+
+/** The start of the error of a Deny (and of an Escape), and the start of the hint of a dialog that nobody answered: creds' own words (`brokerRequests.ts`, `UseTools.cs`). */
+const DENIED_START = 'The human did not allow';
+const UNANSWERED_START = 'Nobody answered the prompt';
+
+/** Whether a refusal says that nobody answered the dialog; an Escape has the same hint, and the error of a Deny. */
+const isUnanswered = (outcome: { readonly error: string; readonly hint: string }): boolean => outcome.hint.startsWith(UNANSWERED_START) && !outcome.error.startsWith(DENIED_START);
+
+/** Whether creds refused for a reason that a later call of the same kind would meet again: not a busy creds, and not a window that does not answer. */
+const isFinal = (outcome: { readonly kind: 'refused'; readonly error: string; readonly hint: string }): boolean => !isBusy(outcome) && !outcome.error.startsWith(NO_WINDOW_START);
+
+/** See `CommandResult.refused`. */
+function refusedFlag(outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): Pick<CommandResult, 'refused'> {
+  if (outcome.kind === 'failed') {
+    return gaveUp(outcome) ? { refused: 'unanswered' } : {};
+  }
+
+  return isFinal(outcome) ? { refused: whyRefused(outcome) } : {};
+}
+
+const whyRefused = (outcome: { readonly error: string; readonly hint: string }): 'refused' | 'unanswered' => (isUnanswered(outcome) ? 'unanswered' : 'refused');
 
 /** The result of an outcome that is not a success: for a caller of another tool of the session road (`sessionEnd.ts`). */
 export const problemResult = (outcome: Exclude<CredsOutcome, { readonly kind: 'ok' }>): CommandResult => problem(outcome);

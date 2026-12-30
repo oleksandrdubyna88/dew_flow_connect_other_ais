@@ -13,8 +13,8 @@ import { flushChatUsage } from '../../../src/chatUsageFile';
 import { loadShellModule } from '../../../src/hostRuntime';
 import { terminalAccountsTestDoorOf } from '../../../src/remoteAccountsHost';
 import { testDoorOf } from '../../../src/remoteSessionHost';
-import { CHAT_COMMANDS, MODULE_INSTALL, PANEL_CHAT } from '../../ids';
-import type { ChatModule, InstallModule } from '../../lazy';
+import { CHAT_COMMANDS, MODULE_INSTALL, MODULE_SESSIONS, PANEL_CHAT, remembersTabs } from '../../ids';
+import type { ChatModule, InstallModule, SessionsModule } from '../../lazy';
 import { type ChatRegistration, registerChat } from './register';
 
 type Handler = (...args: unknown[]) => unknown;
@@ -99,8 +99,16 @@ function askInstallLater(context: vscode.ExtensionContext): void {
     loadShellModule<InstallModule>(MODULE_INSTALL)
       .then((module) => module.start(context))
       .catch((error: unknown) => { console.error('ConnectOtherAIs: the install work could not be started after a chat restore', error); });
+    restoreTabs(context).catch((error: unknown) => { console.error('ConnectOtherAIs: the SSH sessions of this window could not be attached again after a chat restore', error); });
   }, INSTALL_AFTER_RESTORE_MS);
 }
+
+/** The SSH sessions that were open in this window (issue #1221): the sessions module attaches them once, whoever asks first; it is not loaded when none is remembered. */
+const restoreTabs = async (context: vscode.ExtensionContext): Promise<void> => {
+  if (remembersTabs(context.workspaceState)) {
+    await (await loadShellModule<SessionsModule>(MODULE_SESSIONS)).restore(context);
+  }
+};
 
 export const restorePanel: ChatModule['restorePanel'] = (context, panel, state) => {
   started(context);

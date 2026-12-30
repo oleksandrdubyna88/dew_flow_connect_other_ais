@@ -1,0 +1,289 @@
+import '../../scripts/inRunFolder.cjs';
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+import type { Plugin } from 'esbuild';
+import type { Clock } from '../credsMcpSession';
+import { GRACE_MS, OpenTabs, type OpenTab } from '../openTabs';
+import { RestoreTabs } from '../restoreTabs';
+import type { CommandResult } from '../sessionCommands';
+import type { RecordMemento } from '../sessionRecords';
+import { SessionsReconnector, type TerminalLike } from '../sessionsReconnector';
+import { ownedTemp } from './ownedTemp';
+import { reapOurs } from './reapOurs';
+import { bundleText, extensionContext, installEditor, LOADED, recordingEditor, writeProbe, writeShell } from './shellHarness';
+
+/**
+ * The SSH sessions that were open in a window come back after a reload (issue #1221). creds opens them as transient terminals, which the editor never revives, so coai remembers their names per window and attaches them
+ * again. Two windows share one store here, as they do in the editor: the first one's tabs open and close by the REAL reconnector, the second one runs the REAL pass; creds is a fake that keeps the order of its calls.
+ */
+
+/** The key as `shell/ids.ts` has it; the wiring test below fails when the two differ. */
+const OPEN_TABS_KEY = 'coai.sessions.openTabs';
+
+/** A clock whose waits pass at once, in order, when the test lets them. */
+class FastClock implements Clock {
+  private readonly timers = new Map<number, { readonly at: number; readonly action: () => void }>();
+  private now = 0;
+  private next = 1;
+
+  public setTimeout = (action: () => void, ms: number): unknown => { this.timers.set(this.next, { at: this.now + ms, action }); this.next += 1; return this.next - 1; };
+
+  public clearTimeout = (handle: unknown): void => { this.timers.delete(handle as number); };
+
+  public async advance(ms: number): Promise<void> {
+    const end = this.now + ms;
+    for (;;) {
+      await new Promise((resolve) => { setImmediate(resolve); });
+      const due = [...this.timers].filter(([, timer]) => timer.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
+      if (due === undefined) { break; }
+      this.timers.delete(due[0]);
+      this.now = due[1].at;
+      due[1].action();
+    }
+    this.now = end;
+  }
+}
+
+const SHUTDOWN = 1;
+const PROCESS = 2;
+const PERSON = 3;
+
+const tab = (host: string, name: string): OpenTab => ({ hostEntryId: host, sessionName: name });
+const keyOf = (one: OpenTab): string => `record:${one.hostEntryId}/${one.sessionName}`;
+const titleOf = (one: OpenTab): string => `Creds SSH: ${one.hostEntryId} [${one.sessionName}]`;
+
+/** The per-window state of the editor: what is in it when the window is gone is what the next start reads. */
+function windowState(): RecordMemento {
+  const held = new Map<string, unknown>();
+
+  return { get: <T>(key: string) => held.get(key) as T, update: (key, value) => { held.set(key, value); return Promise.resolve(); } };
+}
+
+type Answer = (one: OpenTab) => CommandResult;
+
+const OPENED: Answer = (one) => ({ sentence: '', changed: false, opened: true, terminal: `${one.hostEntryId} [${one.sessionName}]` });
+
+/** One start of a window over `state`: its terminals, the real reconnector and the real pass over them, and a creds that answers by `answer`. */
+function startWindow(state: RecordMemento, answer: Answer = OPENED) {
+  const clock = new FastClock();
+  const tabs = new OpenTabs(state, OPEN_TABS_KEY, clock);
+  const terminals = new Set<string>();
+  const asked: string[] = [];
+  const said: string[] = [];
+  const flight = { now: 0, most: 0 };
+  let listener: (terminal: TerminalLike) => void = () => undefined;
+  const hostOf = (key: string) => ({ hostEntryId: key.slice('record:'.length).split('/')[0], folder: '' });
+  const reconnector = new SessionsReconnector({
+    window: { onDidCloseTerminal: (heard) => { listener = heard; return { dispose: () => { listener = () => undefined; } }; } },
+    clock, isSaved: () => true, attach: () => Promise.resolve({ kind: 'failed' }), say: () => undefined, hostOf, rowKeyOf: () => undefined, hosts: () => [], tabs,
+  });
+  const open = (one: OpenTab): void => {
+    terminals.add(titleOf(one));
+    reconnector.attached(keyOf(one), one.sessionName, `${one.hostEntryId} [${one.sessionName}]`);
+  };
+  let tail: Promise<unknown> = Promise.resolve();
+  const restore = new RestoreTabs({
+    tabs, clock, live: () => true, notReady: () => Promise.resolve(undefined),
+    look: (one) => (terminals.has(titleOf(one)) ? 'open' : 'attach'),
+    // Like the real lane: the next call begins as soon as the one before has answered.
+    attach: (one, turn, answered) => {
+      const call = tail.then(async () => {
+        if (!turn()) { return undefined; }
+        asked.push(one.sessionName);
+        flight.now += 1;
+        flight.most = Math.max(flight.most, flight.now);
+        await new Promise((resolve) => { setImmediate(resolve); });
+        flight.now -= 1;
+
+        const result = answer(one);
+        answered(result);
+
+        return result;
+      });
+      tail = call;
+
+      return call;
+    },
+    track: (one) => { open(one); return 'here'; },
+    label: (one) => one.sessionName,
+    phase: (one) => reconnector.stateOf(keyOf(one))?.phase,
+    say: (message) => { said.push(message); },
+  });
+
+  return {
+    clock, tabs, asked, said, flight, open, tracked: () => [...reconnector.tracked()].sort(),
+    close: (one: OpenTab, reason: number, code?: number): void => { terminals.delete(titleOf(one)); listener({ name: titleOf(one), exitStatus: { code, reason } }); },
+    start: async (): Promise<void> => {
+      let done = false;
+      const run = restore.run().finally(() => { done = true; });
+      for (let second = 0; !done && second < 300; second += 1) { await clock.advance(1_000); }
+      assert.ok(done, 'the pass ends');
+      await run;
+    },
+  };
+}
+
+test('after a reload the SSH sessions that were open are attached again, one call at a time, and tracked; one that the person closed or detached from is not, and the window closing them is not the person', async () => {
+  const state = windowState();
+  const before = startWindow(state);
+  const [a, b, c, closed, detached] = [tab('h1', 'a'), tab('h1', 'b'), tab('h2', 'c'), tab('h1', 'closed'), tab('h2', 'detached')];
+  [a, b, c, closed, detached].forEach(before.open);
+  before.open(tab('wsl:Ubuntu', 'local'));
+  before.close(closed, PERSON);
+  before.close(detached, PROCESS, 0);
+  [a, b, c].forEach((one) => { before.close(one, SHUTDOWN); });
+  // A slow quit: the window lives on for a while after the editor closed its terminals.
+  await before.clock.advance(GRACE_MS);
+
+  const after = startWindow(state);
+  await after.start();
+
+  assert.deepEqual([...after.asked].sort(), ['a', 'b', 'c'], 'the three that the window closed, once each; never the local one, which the editor revives');
+  assert.ok(after.asked.indexOf('a') < after.asked.indexOf('b'), 'the sessions of one host follow one another');
+  assert.equal(after.flight.most, 1, 'never two calls, so never two dialogs');
+  assert.deepEqual(after.tracked(), ['record:h1/a', 'record:h1/b', 'record:h2/c'], 'the reconnect follows them as after a click');
+  assert.deepEqual(after.said, [], 'a success says nothing');
+});
+
+test('a process that dies as the PC restarts (an odd code just before the window is gone) keeps its session; the same end in a window that lives on forgets it', async () => {
+  const state = windowState();
+  const window = startWindow(state);
+  window.open(tab('h1', 'a'));
+  window.close(tab('h1', 'a'), PROCESS, 1_073_807_364);
+  assert.deepEqual(window.tabs.list(), [tab('h1', 'a')], 'the next start still knows it when the window ends here');
+
+  await window.clock.advance(GRACE_MS);
+  assert.deepEqual(window.tabs.list(), []);
+});
+
+test('a decline ends its host for good: no other session of it is asked for, now or at the next start, and another host still is; an unanswered dialog ends the whole pass and keeps the hosts that were not asked', async () => {
+  const state = windowState();
+  const before = startWindow(state);
+  [tab('h1', 'a'), tab('h1', 'b'), tab('h2', 'c')].forEach(before.open);
+
+  const declined = startWindow(state, (one) => (one.hostEntryId === 'h1' ? { sentence: 'The human did not allow this grant.', changed: false, refused: 'refused' } : OPENED(one)));
+  await declined.start();
+  assert.deepEqual(declined.asked, ['a', 'c']);
+  assert.deepEqual(declined.tabs.list(), [tab('h2', 'c')]);
+  assert.equal(declined.said.length, 1, 'one notice for both sessions of the host');
+
+  declined.open(tab('h3', 'd'));
+  const ignored = startWindow(state, () => ({ sentence: 'Nobody answered.', changed: false, refused: 'unanswered' }));
+  await ignored.start();
+  assert.deepEqual(ignored.asked, ['c'], 'the call of the other host waited in the lane and is not sent');
+  assert.deepEqual(ignored.tabs.list(), [tab('h3', 'd')]);
+});
+
+test('a session that is open already (the person was faster, or only the extension host restarted) is not opened a second time', async () => {
+  const state = windowState();
+  startWindow(state).open(tab('h1', 'a'));
+  const after = startWindow(state);
+  after.open(tab('h1', 'a'));
+
+  await after.start();
+
+  assert.deepEqual([after.asked, after.tabs.list()], [[], [tab('h1', 'a')]], 'and the next start still knows it');
+});
+
+test('SSH tabs that lose their connections together ask creds one after another: beside each other creds refuses all but one as busy, and a refused reconnect is not tried again', async () => {
+  const dir = ownedTemp('ssh-tabs-lane');
+  await writeProbe(dir, 'lane', "export { reconnectInLane } from './modules/sessions/restore'; export { SessionsLane } from '../src/sessionsLane';");
+  const restoreEditor = installEditor(recordingEditor());
+  try {
+    const { reconnectInLane, SessionsLane } = createRequire(__filename)(join(dir, 'modules', 'lane.js')) as { readonly reconnectInLane: (...args: unknown[]) => Promise<{ readonly kind: string }>; readonly SessionsLane: new (clock: Clock) => unknown };
+    let standing = 0;
+    // A creds with one place for a dialog: a second call while one stands is refused.
+    const answer = async (args: Record<string, unknown>): Promise<unknown> => {
+      standing += 1;
+      const busy = standing > 1;
+      await new Promise((resolve) => { setImmediate(resolve); });
+      standing -= 1;
+
+      return busy ? { kind: 'refused', error: 'Another request holds this window\'s dialog place.', hint: '' }
+        : { kind: 'ok', body: { opened: true, reused: false, session: args.session, sessionMode: args.sessionMode, terminal: `vm [${String(args.session)}]`, window: { pid: 1, remote: '' } } };
+    };
+    const open = {
+      client: { call: (_tool: string, args: Record<string, unknown>) => ({ result: answer(args) }) }, lane: new SessionsLane(new FastClock()),
+      controller: { targetOf: (key: string) => ({ hostEntryId: 'h1', session: key }) }, reconnector: { stateOf: () => ({ phase: 'attaching' }) },
+    };
+
+    const kinds = await Promise.all(['a', 'b', 'c'].map(async (key) => (await reconnectInLane(open, {}, key)).kind));
+
+    assert.deepEqual(kinds, ['opened', 'opened', 'opened']);
+  } finally {
+    restoreEditor();
+  }
+});
+
+// ── The wiring: the real entry and the real sessions module, a fake creds MCP child ─────────────────────────────────────────────────────────────────────────
+
+const FAKE = join(process.cwd(), 'src', 'test', 'fakeCredsMcp.mjs');
+const base64 = (value: unknown): string => Buffer.from(JSON.stringify(value)).toString('base64');
+const LIST = [{ id: 'h1', name: 'vm1', kind: 'ssh', folder: '' }, { id: 't1', name: 'work', kind: 'terminal', folder: '', command: 'tmux new -A -s work', dependsOn: ['vm1'] }];
+
+/** The sessions bundle with a road to the fake child (the same replacement as in `theSessionsModuleEndsItsChildAtDeactivate.test.ts`). */
+const roadTo = (record: string): Plugin => ({
+  name: 'resolver-with-a-road',
+  setup(build) {
+    build.onLoad({ filter: /credsRoad\.ts$/ }, (args) => {
+      const head = 'export function findCredsRoad(ports: RoadPorts): RoadAnswer {';
+      const text = readFileSync(args.path, 'utf8');
+      assert.ok(text.includes(head), 'the road resolver still has the signature that this test replaces');
+      const road = JSON.stringify({ target: process.execPath, args: [FAKE, `--record=${record}`, `--list=${base64(LIST)}`, `--window-pid=${process.pid}`] });
+
+      return { contents: text.replace(head, `${head}\n  if (ports.platform !== '') { return { found: true, road: ${road}, envNames: [] }; }`), loader: 'ts' };
+    });
+  },
+});
+
+const linesOf = (file: string): readonly Record<string, unknown>[] => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as Record<string, unknown>) : []);
+const opensOf = (file: string): readonly Record<string, unknown>[] => linesOf(file).filter((line) => line.tool === 'creds_open_terminal');
+
+test('what the shell gives the sidebar to start after its menu: with a remembered session it makes one attach-only call to creds for this window; with none the sessions module is not loaded', async () => {
+  const dir = ownedTemp('ssh-tabs-restore');
+  const record = join(dir, 'record.jsonl');
+  await writeShell(dir);
+  mkdirSync(join(dir, 'modules'), { recursive: true });
+  writeFileSync(join(dir, 'modules', 'sessions.js'), `globalThis[Symbol.for('coai.test.loaded')].push('sessions');\n${await bundleText('sessions', [roadTo(record)])}`);
+  // The sidebar of this test only keeps the function; that the real one calls it after `menuReady` is in `theSidebarDrawsItsRealMenu.test.ts`.
+  writeFileSync(join(dir, 'modules', 'sidebar.js'), 'exports.resolveSidebar = (...args) => { globalThis[Symbol.for("coai.test.startSessions")] = args[7]; };');
+  const context = extensionContext(dir, 3);
+  const note = join(dirname(join(dir, 'global-storage')), 'remsoftdev.creds-for-devs', 'endpoints', `window-${process.pid}.json`);
+  mkdirSync(dirname(note), { recursive: true });
+  writeFileSync(note, '{}');
+  process.env['COAI_DATA_DIR'] = join(dir, 'data');
+  mkdirSync(join(dir, 'data'));
+  const holder = globalThis as unknown as Record<symbol, unknown>;
+  holder[LOADED] = [];
+  holder[Symbol.for('coai.shell')] = undefined;
+  const editor = recordingEditor();
+  let active = false;
+  (editor.vscode.extensions as Record<string, unknown>).getExtension = () => ({ get isActive() { return active; }, activate: () => { active = true; return Promise.resolve(); } });
+  const restoreEditor = installEditor(editor);
+  const entry = createRequire(__filename)(join(dir, 'extension.js')) as { readonly activate: (context: unknown) => unknown; readonly deactivate: () => Thenable<void> | undefined };
+  try {
+    entry.activate(context);
+    await (editor.viewProviders.get('coai.panel') as { readonly resolveWebviewView: (...args: unknown[]) => Promise<void> }).resolveWebviewView({}, {}, {});
+    const start = holder[Symbol.for('coai.test.startSessions')] as () => Promise<void>;
+
+    await start();
+    assert.deepEqual([active, holder[LOADED]], [false, []], 'nothing is remembered: creds is not started and the module is not loaded');
+
+    await (context.workspaceState as RecordMemento).update(OPEN_TABS_KEY, [tab('h1', 'work')]);
+    await start();
+    assert.equal(active, true, 'creds does not start by itself in a window that does not show it');
+    assert.deepEqual(opensOf(record).map((line) => [line.entry, line.sessionMode]), [['h1', 'attach-only']], 'one open, and it can never make a session');
+    assert.ok((linesOf(record).find((line) => line.method === 'start')?.env as readonly string[]).includes('CREDS_WINDOW'), 'creds-mcp is told which window asks');
+  } finally {
+    try {
+      await entry.deactivate();
+    } finally {
+      reapOurs(linesOf(record));
+      restoreEditor();
+      delete process.env['COAI_DATA_DIR'];
+    }
+  }
+});
