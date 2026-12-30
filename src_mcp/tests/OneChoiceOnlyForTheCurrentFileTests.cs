@@ -136,13 +136,21 @@ public sealed class OneChoiceOnlyForTheCurrentFileTests : IDisposable
         var note = Path.Combine(_data, "note.txt");
         File.WriteAllText(note, "bigger buttons");
         var said = new List<string>();
+        using var answer = new StringWriter();
+        var answered = "";
 
         var exit = GatesMode.Choose(
             ["--file", meta.FileId, "--sha256", meta.FinalSha256, "--choice", "v2", "--note-file", note],
-            name => name == "COAI_DATA_DIR" ? _data : null, () => Stream.Null, TextWriter.Null, said.Add, TimeProvider.System, null);
+            name => name == "COAI_DATA_DIR" ? _data : null, () => Stream.Null, answer,
+            line =>
+            {
+                said.Add(line);
+                answered = answer.ToString();
+            }, TimeProvider.System, null);
 
         exit.Should().Be(GatesMode.Done);
         _store.Load(Repo, Branch)!.State.TrackOf(GateKind.Design).Choice.Should().Be("v2", "the agent goes on");
+        answered.Should().Contain("recorded", "the caller has its answer before the database is tried");
         said.Should().HaveCount(2).And.Contain(line => line.Contains("not in the database yet", StringComparison.Ordinal));
 
         broken.Delete();

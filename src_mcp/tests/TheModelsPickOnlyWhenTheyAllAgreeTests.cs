@@ -3,6 +3,7 @@ using CoaiMcp.Core.Notices;
 using CoaiMcp.Core.Rounds;
 using CoaiMcp.Server;
 using CoaiMcp.Server.Gates;
+using CoaiMcp.Store;
 using FluentAssertions;
 using Serilog.Core;
 using Xunit;
@@ -66,6 +67,13 @@ public sealed class TheModelsPickOnlyWhenTheyAllAgreeTests : FakeCliRoundTests
 
     private int Notices(string code) => _notices.Count(n => n.Code == code);
 
+    /// <summary>Where the file stands in the database now: nothing here was started again (issue #1228).</summary>
+    private (string State, string Chosen) InTheDatabase()
+    {
+        using var db = RoundsDb.OpenExisting(_data, Logger.None)!;
+        return GateFilesTable.Standing(db).Should().ContainSingle().Subject.Value;
+    }
+
     [Fact]
     public async Task Two_models_that_agree_record_the_choice_by_models()
     {
@@ -78,6 +86,7 @@ public sealed class TheModelsPickOnlyWhenTheyAllAgreeTests : FakeCliRoundTests
         State().Stage.Should().Be(Stage.CodeReview);
         State().TrackOf(GateKind.Design).ChoiceBy.Should().Be("models");
         Notices(ServerNoticeCodes.GateModelsPicked).Should().Be(1);
+        InTheDatabase().Should().Be((GateStates.Chosen, "v2"));
     }
 
     [Theory]
@@ -94,6 +103,7 @@ public sealed class TheModelsPickOnlyWhenTheyAllAgreeTests : FakeCliRoundTests
         State().Stage.Should().Be(Stage.DesignGate);
         Notices(ServerNoticeCodes.GateModelsDisagree).Should().Be(1);
         Notices(ServerNoticeCodes.GateWaitingForYou).Should().Be(1);
+        InTheDatabase().Should().Be((GateStates.Waiting, ""));
     }
 
     [Fact]
