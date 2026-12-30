@@ -37,7 +37,7 @@ public sealed class ABranchRunsNothingInItsReviewTreeTests : FakeCliRoundTests, 
         {
             if (request.Executable == FakeCliExe && request.StdIn.Length > 0)
             {
-                Assets.Enqueue(File.ReadAllText(Path.Combine(request.WorkingDirectory, "asset.bin")));
+                Assets.Enqueue(File.ReadAllText(Path.Combine(request.WorkingDirectory, "media.bin")));
             }
 
             return real.RunAsync(request, ct);
@@ -57,9 +57,9 @@ public sealed class ABranchRunsNothingInItsReviewTreeTests : FakeCliRoundTests, 
             await Write(_repo, script, script == "tools/filter.sh" ? note + "cat\n" : note);
         }
 
-        await Write(_repo, ".gitattributes", "zz.txt filter=x\nasset.bin filter=lfs\n");
+        await Write(_repo, ".gitattributes", "zz.txt filter=x\nmedia.bin filter=lfs\n");
         await Write(_repo, "zz.txt", "as committed\n");
-        await Write(_repo, "asset.bin", "pointer\n");
+        await Write(_repo, "media.bin", "pointer\n");
         await Git("add", ".");
         await Git(["update-index", "--chmod=+x", .. scripts]);
         await Git("commit", "-m", "the change");
@@ -121,7 +121,8 @@ public sealed class ABranchRunsNothingInItsReviewTreeTests : FakeCliRoundTests, 
         var made = await new ReviewWorktrees(_launcher, new GitHistory(_launcher), root).PrepareAsync(7, new TreePlace(_repo, sha), TestContext.Current.CancellationToken);
 
         made.Reason.Should().BeEmpty();
-        (await File.ReadAllTextAsync(Path.Combine(made.Path, "asset.bin"), TestContext.Current.CancellationToken)).Should().Be("content\n");
+        File.Exists(Ran).Should().BeFalse("no script of the branch ran while its tree was made");
+        (await File.ReadAllTextAsync(Path.Combine(made.Path, "media.bin"), TestContext.Current.CancellationToken)).Should().Be("content\n");
 
         // Written again, a file is read by the check before the removal — the moment a clean filter would run.
         var keeper = new ReviewTreeKeeper(new ReviewTreeRoot(_launcher, root));
@@ -130,6 +131,6 @@ public sealed class ABranchRunsNothingInItsReviewTreeTests : FakeCliRoundTests, 
         await Write(made.Path, "zz.txt", "as committed\n");
         (await keeper.RemoveAsync(Path.GetFileName(made.Path), ct: TestContext.Current.CancellationToken)).Reason.Should().Be(ReviewTreeRemovalReason.Removed);
 
-        File.Exists(Ran).Should().BeFalse("no script of the branch ran");
+        File.Exists(Ran).Should().BeFalse("no script of the branch ran while its tree was checked and removed");
     }
 }
