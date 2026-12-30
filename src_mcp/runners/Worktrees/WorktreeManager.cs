@@ -63,9 +63,9 @@ internal sealed partial class TreeOwnerContext : System.Text.Json.Serialization.
 /// touches a tree it did not create — a person's checkout, or a review tree (<c>coai-review-</c>).</para>
 /// <para><b>No script of the reviewed branch runs</b> (issues #1199, #1201): every git command of these trees has hooks and the
 /// file monitor off, and the two that check files out — the add and the submodules — have the configured filter drivers off as
-/// well (<see cref="TreeGit"/>).</para>
+/// well, but for git-LFS when <paramref name="lfs"/> says so (<see cref="TreeGit"/>).</para>
 /// </remarks>
-/// <param name="lfs">Whether git-LFS stays on, so that the tree holds the content of its files and not the pointers.</param>
+/// <param name="lfs">Whether a git-LFS set up as <c>git lfs install</c> does it stays on, with the person's own skip settings; false leaves pointers.</param>
 public sealed class WorktreeManager(IProcessLauncher launcher, string storageRoot, Action<string>? note = null, bool lfs = true)
 {
     private const string Prefix = "coai-wt-";

@@ -29,22 +29,31 @@ internal sealed class SubmodulePopulator(IProcessLauncher launcher, bool lfs)
 
     public async Task PopulateAsync(string repoPath, string worktreePath)
     {
-        foreach (var mount in GitModules.In(worktreePath))
+        var mounts = GitModules.In(worktreePath);
+        IReadOnlyList<string> filters = [];
+        // Asked once for all of them. Without the answer nothing is checked out: every mount stays empty.
+        if (mounts.Count == 0 || !await TriedAsync(async () => filters = await TreeGit.FiltersOffAsync(launcher, worktreePath, lfs)))
         {
-            await TryOneAsync(repoPath, worktreePath, mount);
+            return;
+        }
+
+        foreach (var mount in mounts)
+        {
+            await TriedAsync(() => OneAsync(repoPath, worktreePath, mount, filters));
         }
     }
 
     /// <summary>
-    /// One mount's worth of trying. Nothing thrown here may end the round, and nothing thrown by
+    /// One step's worth of trying, and whether it went through. Nothing thrown here may end the round, and nothing thrown by
     /// one mount may stop the next: a launcher that cannot start git, a path deleted underneath us,
     /// a permission — every one of them is a round with fewer rules, and the bundle says which.
     /// </summary>
-    private async Task TryOneAsync(string repoPath, string worktreePath, SubmoduleMount mount)
+    private static async Task<bool> TriedAsync(Func<Task> step)
     {
         try
         {
-            await OneAsync(repoPath, worktreePath, mount);
+            await step();
+            return true;
         }
         catch (Exception e) when (e is IOException
             or UnauthorizedAccessException
@@ -54,10 +63,11 @@ internal sealed class SubmodulePopulator(IProcessLauncher launcher, bool lfs)
             or WorktreeException)
         {
             // Named to the reviewer by RuleFiles.MissingMounts, not lost here.
+            return false;
         }
     }
 
-    private async Task OneAsync(string repoPath, string worktreePath, SubmoduleMount mount)
+    private async Task OneAsync(string repoPath, string worktreePath, SubmoduleMount mount, IReadOnlyList<string> filters)
     {
         var source = LocalSource(repoPath, mount);
         if (source.Length == 0)
@@ -69,7 +79,7 @@ internal sealed class SubmodulePopulator(IProcessLauncher launcher, bool lfs)
             worktreePath,
             Budget,
             [
-                .. await TreeGit.FiltersOffAsync(launcher, worktreePath, lfs),
+                .. filters,
                 // The mitigation this lifts (CVE-2022-39253) is about a submodule URL the REPOSITORY
                 // supplies; the URL below is one we computed and contained. It is set for this one
                 // invocation, never for a repository.

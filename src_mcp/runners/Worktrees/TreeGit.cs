@@ -65,7 +65,7 @@ internal static class TreeGit
     /// runs a script of the branch. A filtered file is then checked out as it was committed. git-LFS is the one exception, by
     /// its exact commands: whether any other command would run a file of the branch cannot be read from its text.
     /// </remarks>
-    /// <param name="lfs">Whether git-LFS stays on, so that the tree holds the content and not the pointers.</param>
+    /// <param name="lfs">Whether a git-LFS set up as <c>git lfs install</c> does it stays on, with the person's own skip settings; false leaves pointers.</param>
     /// <exception cref="WorktreeException">The filters could not be read, or one has a name that no flag can spell.</exception>
     internal static async Task<IReadOnlyList<string>> FiltersOffAsync(IProcessLauncher launcher, string folder, bool lfs, CancellationToken ct = default)
     {
@@ -73,10 +73,15 @@ internal static class TreeGit
             Request(folder, ReviewTreeRoot.Asking, ["config", "--null", "--get-regexp", @"^(filter|lfs)\."]), ct);
         var off = DriversToSwitchOff(asked.StdOut, lfs);
 
-        // 1 is git's "no such key". A name with '=' cannot be spelled in a -c flag, so that filter could not be switched off.
-        return !asked.TimedOut && !asked.Cancelled && asked.ExitCode is 0 or 1 && !off.Any(static driver => driver.Contains('='))
+        if (off.FirstOrDefault(static driver => driver.Contains('=')) is { } unspellable)
+        {
+            throw new WorktreeException("config", $"'{unspellable}' could not be switched off: git takes no '=' in a name given by -c");
+        }
+
+        // 1 is git's "no such key".
+        return !asked.TimedOut && !asked.Cancelled && asked.ExitCode is 0 or 1
             ? [.. off.SelectMany(static driver => (string[])["-c", $"{driver}.clean=", "-c", $"{driver}.smudge=", "-c", $"{driver}.process=", "-c", $"{driver}.required=false"])]
-            : throw new WorktreeException("config", $"the repository's filters could not be switched off: {asked.StdErr.Trim()}");
+            : throw new WorktreeException("config", $"the repository's filters could not be read, so they could not be switched off: {asked.StdErr.Trim()}");
     }
 
     /// <summary>The drivers of the listing, as <c>filter.name</c>, but git-LFS when it is wanted and starts no further program.</summary>
