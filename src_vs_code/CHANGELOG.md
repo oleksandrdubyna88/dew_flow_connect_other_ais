@@ -15,6 +15,15 @@ where the session runs.
   than Server 3.2.0.
 - Sessions on servers are not listed yet.
 
+**Your SSH sessions come back after a reload or a restart (#1224).** The tabs of saved sessions on SSH hosts were gone after a
+window was reloaded or VS Code was restarted. coai now attaches them again by itself, one after another, as soon as it is
+shown in that window (its sidebar, for example). CredsForDevs asks as usual: with a 12-hour answer once for each host.
+
+- A tab that you closed, or a session that you detached or ended, stays away. After a "no" the sessions of that host do too.
+- One notice at the end names what did not come back, and why.
+- Tabs that are open while you update to this version are not remembered yet; attach them once by hand.
+- Attach now opens the tab in the window that asked. Before, a newer window could get it.
+
 **A local saved session stands under its real user (#1213).** In **Saved sessions**, a session on a WSL distro made from a
 Windows window was listed under "user not known". It now shows the distro's user: new and adopted sessions at once, older
 ones after their next Attach or Resume.

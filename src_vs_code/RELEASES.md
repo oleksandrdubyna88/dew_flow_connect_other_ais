@@ -3,6 +3,20 @@
 > The next release of the extension is 2.0.0, requested by hand with a `Release-As: 2.0.0` footer: the v1 data migration runs only from major version 2 (v2 epoch 1, E5).
 > What changes for a person is in `RELEASE_NOTES_2.0.md` at the repository root.
 
+## [3.2.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/extension-v3.1.0...extension-v3.2.0) (2026-12-30)
+
+
+### Features
+
+* **gates:** a Windows window lists and decides the gate files of its WSL sides ([#1223](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1223)) ([b15a2d6](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/b15a2d6c86fc9064871c773ddc06d20fb29892fc))
+* **sessions:** SSH sessions come back after a reload or a restart of the window ([#1224](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1224)) ([cd2aca6](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/cd2aca689869a4a01b44f4638768784693bb5009))
+
+
+### Bug Fixes
+
+* **rounds:** in the full-project mode every reviewer reads a sanitised copy ([#1212](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1212)) ([a2b9b3d](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/a2b9b3de98a93fa098447eab487cbda2a340c81f))
+* **sessions:** a local saved session stands under its real OS user ([#1213](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1213)) ([9a02156](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/9a02156bf7161076ca2c873bb72749a2731dce4b))
+
 ## [3.1.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/extension-v3.0.0...extension-v3.1.0) (2026-12-30)
 
 
