@@ -5,10 +5,9 @@ import { PUT_IMAGE_TOOL } from './credsSpikeFacts';
 import type { SessionImage } from './imageFormat';
 import { isImagePath } from './imageStore';
 import type { CredsPort } from './sessionCommands';
-import { isLocalId, parseLocalId } from './sessionLocalId';
 import type { SavedRecord } from './sessionRecords';
 import type { HostAddress, TitledSession } from './sessionsController';
-import { localLabel, localTitle, openableHere, startedLocal, type LocalHere } from './sessionsLocal';
+import { localLabel, localTitle, startedLocal, targetHere, type LocalHere } from './sessionsLocal';
 
 /**
  * Paste an image into the Claude session of the active terminal (issue #1187): the clipboard's image is stored where the session runs, and its path goes into Claude's input. Enter is never sent.
@@ -127,7 +126,7 @@ function localMatch(terminal: PasteTerminal, deps: PasteDeps): Matched | string 
 
 /** The title of a record's local terminal, or `undefined` for a record of creds or of another machine. */
 function titleOf(record: SavedRecord, here: LocalHere): string | undefined {
-  const target = isLocalId(record.hostEntryId) && openableHere(record.hostEntryId, here) ? parseLocalId(record.hostEntryId) : undefined;
+  const target = targetHere(record.hostEntryId, here);
 
   return target === undefined ? undefined : localTitle(localLabel(target, here), record.sessionName);
 }

@@ -2,10 +2,10 @@ import { win32 } from 'node:path';
 import type { CredsArgs } from './credsMcpClient';
 import type { CredsOutcome } from './credsMcpWire';
 import { LOCAL_TITLE_PREFIX, SESSION_MODES, type SessionMode } from './credsSessionContract';
-import { LOCAL_DISTRO_CLASS, localIdOf, parseLocalId, type LocalTarget } from './sessionLocalId';
-import { isClaudeSessionId, isSessionNameOfRecord } from './sessionRecords';
+import { isLocalId, LOCAL_DISTRO_CLASS, localIdOf, parseLocalId, type LocalTarget } from './sessionLocalId';
+import { isClaudeSessionId, isSessionNameOfRecord, type SavedRecords } from './sessionRecords';
 import { PUT_IMAGE_TOOL } from './credsSpikeFacts';
-import type { CredsPort } from './sessionCommands';
+import type { CommandResult, CredsPort } from './sessionCommands';
 import { imageIn, type SessionImage } from './imageFormat';
 import { imageName, storedPath, storeScript } from './imageStore';
 import { wslDecoded, wslNames } from './remotePlaces';
@@ -154,12 +154,15 @@ export const localLabel = (target: LocalTarget, here: LocalHere): string => (tar
 /** The title of a local session's terminal: what the editor shows, and the WHOLE `terminal` text of the session (`credsSessionContract.ts`, LOCAL_TITLE_PREFIX). */
 export const localTitle = (label: string, session: string): string => `${LOCAL_TITLE_PREFIX}${label} [${session}]`;
 
-/** Whether this window can open the local target of `id`: the same PC, and a WSL distro from a Windows window or from a window of that distro; this machine from a window that runs on it. */
-export function openableHere(id: string, here: LocalHere): boolean {
+/** The local target of `id` when this window can open it, else `undefined`: the same PC, and a WSL distro from a Windows window or from a window of that distro; this machine from a window that runs on it. */
+export function targetHere(id: string, here: LocalHere): LocalTarget | undefined {
   const target = parseLocalId(id);
 
-  return target !== undefined && target.machine === here.machine && opensFrom(target, here);
+  return target?.machine === here.machine && opensFrom(target, here) ? target : undefined;
 }
+
+/** Whether this window can open the local target of `id`. */
+export const openableHere = (id: string, here: LocalHere): boolean => targetHere(id, here) !== undefined;
 
 /** A target of this PC, from this window: this machine from a window that runs on it; a WSL distro from a Windows window, or from a window of that distro. */
 const opensFrom = (target: LocalTarget, here: LocalHere): boolean => (target.kind === 'this' ? here.window.kind === 'unix' && target.host === here.host : opensWsl(target.distro, here.window));
@@ -214,10 +217,13 @@ export function onTarget(target: LocalTarget, here: LocalHere, words: readonly s
   return programOn(target, here, 'tmux', [...(socket === undefined ? [] : ['-S', socket]), ...words]);
 }
 
+/** The `wsl.exe` of Windows itself, never one that `PATH` finds. */
+const wslExe = (system32: string): string => win32.join(system32, 'wsl.exe');
+
 /** The program and the words that run `program <words>` on the target, from this window. */
-function programOn(target: LocalTarget, here: LocalHere, program: 'tmux' | '/bin/sh', words: readonly string[]): { readonly file: string; readonly args: readonly string[] } {
+function programOn(target: LocalTarget, here: LocalHere, program: 'tmux' | '/bin/sh' | 'id', words: readonly string[]): { readonly file: string; readonly args: readonly string[] } {
   if (target.kind === 'wsl' && here.window.kind === 'windows') {
-    return { file: win32.join(here.window.system32, 'wsl.exe'), args: ['-d', target.distro, '--cd', '~', EXEC, program, ...words] };
+    return { file: wslExe(here.window.system32), args: ['-d', target.distro, '--cd', '~', EXEC, program, ...words] };
   }
 
   return { file: program, args: words };
@@ -242,11 +248,7 @@ const BAD_SESSION = 'A session name has 1 to 64 letters, digits, “_” and “
 const BAD_START = 'The start of this session is not one that coai sends: claude only, ids that are UUIDs, a name of the session class, a folder of letters, digits, spaces and / . _ - + @. Nothing was started.';
 
 /** The target of a call's `entry`, when it is a local id that this window can open. */
-function targetOf(args: CredsArgs, here: LocalHere): LocalTarget | undefined {
-  const entry = typeof args.entry === 'string' ? args.entry : '';
-
-  return openableHere(entry, here) ? parseLocalId(entry) : undefined;
-}
+const targetOf = (args: CredsArgs, here: LocalHere): LocalTarget | undefined => targetHere(typeof args.entry === 'string' ? args.entry : '', here);
 
 const textOr = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
 
@@ -345,7 +347,7 @@ const NOT_STORED = 'The image could not be stored in the home folder of this ses
 
 /** Whether `run` was started with the words that open `session` on the target of the local id `id` from this window: the program, the distro, and tmux with exactly this session. */
 export function startedLocal(run: { readonly shellPath?: unknown; readonly shellArgs?: unknown }, id: string, session: string, here: LocalHere): boolean {
-  const target = openableHere(id, here) ? parseLocalId(id) : undefined;
+  const target = targetHere(id, here);
 
   return target !== undefined && Array.isArray(run.shellArgs) && OPEN_MODES.some((mode) => {
     const wanted = onTarget(target, here, tmuxOpenWords({ session, mode, start: undefined }));
@@ -455,11 +457,10 @@ export class LocalPort implements CredsPort {
 
 // ───────────────── the targets and the sessions on one ─────────────────
 
-/** A local target of the picker: its id, its label, and the OS user when it is known. */
+/** A local target of the picker: its id and its label. */
 export interface LocalChoice {
   readonly id: string;
   readonly label: string;
-  readonly user?: string | undefined;
   /** True for the machine the window runs on. */
   readonly own: boolean;
 }
@@ -480,7 +481,7 @@ const ownTarget = (here: LocalHere, window: Exclude<LocalWindow, { readonly kind
 
 /** The installed WSL distros (`wsl.exe --list --quiet`), Docker Desktop's left out. */
 async function wslChoices(here: LocalHere, system32: string, exec: LocalExec): Promise<{ readonly choices: readonly LocalChoice[]; readonly note: string }> {
-  const got = await exec(win32.join(system32, 'wsl.exe'), ['--list', '--quiet']);
+  const got = await exec(wslExe(system32), ['--list', '--quiet']);
   const names = got.ended === undefined ? wslNames(got.stdout) : 'undecodable';
   if (names === 'undecodable') {
     return { choices: [], note: listNote(got) };
@@ -493,14 +494,14 @@ const isWorkDistro = (name: string): boolean => LOCAL_DISTRO_CLASS.test(name) &&
 
 const listNote = (got: LocalRun): string => (got.ended === undefined ? 'The list of WSL distros could not be read.' : `WSL did not answer (${got.ended}).`);
 
-const choiceOf = (target: LocalTarget, here: LocalHere, own: boolean): LocalChoice => ({ id: localIdOf(target), label: localLabel(target, here), own, ...(own && here.user !== undefined ? { user: here.user } : {}) });
+const choiceOf = (target: LocalTarget, here: LocalHere, own: boolean): LocalChoice => ({ id: localIdOf(target), label: localLabel(target, here), own });
 
 /** The tmux sessions that run on a target, or why they could not be listed. No server (or no socket yet) is an empty list. */
 export type RunningSessions = { readonly kind: 'names'; readonly names: readonly string[] } | { readonly kind: 'failed'; readonly sentence: string };
 
 /** The names of the tmux sessions on the target of `id` (`tmux ls -F #{session_name}`); a name outside the session class is left out (coai could not name it safely). */
 export async function runningSessions(id: string, here: LocalHere, exec: LocalExec, socket?: string): Promise<RunningSessions> {
-  const target = openableHere(id, here) ? parseLocalId(id) : undefined;
+  const target = targetHere(id, here);
   if (target === undefined) {
     return { kind: 'failed', sentence: NOT_HERE };
   }
@@ -525,4 +526,52 @@ function listFailed(got: LocalRun): string {
   const reason = reasonOf(got.stderr);
 
   return `The tmux sessions could not be listed (exit ${got.code}${reason === '' ? '' : `: ${reason}`}).`;
+}
+
+// ───────────────── the OS user of a target ─────────────────
+
+/** What `id -un` prints: one line. More of it, or none, is no name. */
+const ONE_LINE = /^(.+)\r?\n$/u;
+
+const nameIn = (got: LocalRun): string | undefined => (got.code === 0 ? ONE_LINE.exec(got.stdout)?.[1] : undefined);
+
+/**
+ * The OS user that a session on the target of `id` runs as: a LABEL of the tree, never a word of an argv (`wsl.exe -u` is not used: a session runs as the distro's default user). The window's own user on the
+ * machine itself, with no process; from a Windows window what `id -un` prints in the distro, by the road of the sessions. `undefined` when it cannot be read.
+ *
+ * <p>That run would start a stopped distro, so a caller asks only when the distro is started anyway: beside the list of its tmux sessions, or after a terminal of it was opened ({@link keepLocalUser}).</p>
+ */
+export async function localUserOf(id: string, here: LocalHere, exec: LocalExec): Promise<string | undefined> {
+  const target = targetHere(id, here);
+  if (target === undefined || here.window.kind !== 'windows') {
+    return target && here.user;
+  }
+  const run = programOn(target, here, 'id', ['-un']);
+
+  return nameIn(await exec(run.file, run.args));
+}
+
+type Runner = Pick<LocalDeps, 'here' | 'exec'>;
+
+/** Whether the target runs now: this machine does; of a distro WSL is asked, which starts nothing (`false` when its list cannot be read). The id ends with `:` and the distro, whose class has no `:`. */
+async function isRunning(id: string, { here, exec }: Runner): Promise<boolean> {
+  if (here.window.kind !== 'windows') {
+    return true;
+  }
+  const names = wslNames((await exec(wslExe(here.window.system32), ['--list', '--running', '--quiet'])).stdout);
+
+  return names !== 'undecodable' && names.names.some((distro) => id.endsWith(`:${distro}`));
+}
+
+/** Whether the read starts nothing: a new terminal was opened on the local target, or it was only shown (which is no proof that its distro still runs) and the target runs. */
+const mayRead = async (id: string, result: CommandResult, on: Runner): Promise<boolean> => isLocalId(id) && result.opened === true && (result.reused !== true || isRunning(id, on));
+
+/**
+ * After an attach or a resume of a local session: the record keeps the OS user as it is now, so a record of an older coai gets one and a changed default user is corrected. `true` when the record changed.
+ * The session is open already, so a name that cannot be read changes nothing.
+ */
+export async function keepLocalUser(session: { readonly hostEntryId: string; readonly name: string }, result: CommandResult, deps: Runner & { readonly records: SavedRecords }): Promise<boolean> {
+  const user = await mayRead(session.hostEntryId, result, deps) ? await localUserOf(session.hostEntryId, deps.here, deps.exec) : undefined;
+
+  return user !== undefined && deps.records.learnUser(session.hostEntryId, session.name, user);
 }

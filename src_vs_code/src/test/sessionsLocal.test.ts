@@ -9,8 +9,10 @@ import type { CredsArgs } from '../credsMcpClient';
 import { endSession } from '../sessionEnd';
 import { attachSession, resumeSession, RESUME_NAMED_SENTENCE } from '../sessionCommands';
 import { localIdOf } from '../sessionLocalId';
-import { recordsIn } from '../sessionRecords';
-import { LocalPort, realLocalExec, runningSessions, startScript, type LocalHere, type LocalLaunch } from '../sessionsLocal';
+import { recordsIn, SavedRecords } from '../sessionRecords';
+import { keepLocalUser, LocalPort, realLocalExec, runningSessions, startScript, type LocalHere, type LocalLaunch, type LocalRun } from '../sessionsLocal';
+import { buildRecordsTree } from '../sessionsTree';
+import { viewItems } from '../sessionsView';
 
 /**
  * The local road of the saved sessions (issue #1167): the exact words a terminal is started with on each road, the refusals before anything starts, the start script as a real `/bin/sh` runs it,
@@ -166,4 +168,47 @@ test('a record of a local target is kept; a malformed local id is not a record (
     { hostEntryId: 'wsl:XYZ:Ubuntu', sessionName: 'work', hostName: 'x' },
   ]);
   assert.deepEqual(kept.map((one) => one.hostEntryId), [UBUNTU]);
+});
+
+test('a record without a user gets the OS user of its distro at Resume and stands under it; a name that cannot be read changes nothing, and a stopped distro is not started for it (#1211)', async () => {
+  let stored: unknown = [{ hostEntryId: UBUNTU, sessionName: 'work', hostName: 'WSL: Ubuntu', future: 7 }];
+  const records = new SavedRecords({ get: <T>() => stored as T, update: (_key, next) => { stored = next; return Promise.resolve(); } });
+  const userRow = (): string => {
+    const tree = buildRecordsTree(records.list(), []);
+    const row = tree === undefined ? undefined : viewItems([], { kind: 'ready', tree, foldersNote: '' })[1].children[0];
+
+    return `${row?.label}|${row?.description}`;
+  };
+  const ran = (stdout: string, code = 0): LocalRun => ({ code, stdout, stderr: '' });
+  /** Resume from a Windows window whose `wsl.exe` answers `id` and the list of the running distros; the words of every run. */
+  const resume = async (id: LocalRun, reused = false, running = ''): Promise<readonly string[]> => {
+    const runs: string[] = [];
+    const { port, opened } = portOn(WINDOWS, reused ? ['coai local: WSL: Ubuntu [work]'] : []);
+    const result = await resumeSession(port, { target: { hostEntryId: UBUNTU, session: 'work', recordId: UUID, recordKept: true, named: true }, readId: () => Promise.resolve(undefined) });
+    assert.equal(result.opened, true);
+    assert.equal(opened.length, reused ? 0 : 1);
+    await keepLocalUser({ hostEntryId: UBUNTU, name: 'work' }, result, { here: WINDOWS, records, exec: (file, args) => { runs.push([file, ...args].join(' ')); return Promise.resolve(args.includes('--running') ? ran(running) : id); } });
+
+    return runs;
+  };
+  const READ = 'C:\\Windows\\System32\\wsl.exe -d Ubuntu --cd ~ --exec id -un';
+  const RUNNING = 'C:\\Windows\\System32\\wsl.exe --list --running --quiet';
+
+  await resume({ code: -1, stdout: '', stderr: '', ended: 'timeout' });
+  assert.equal(userRow(), 'user not known|coai has not read the user yet');
+
+  assert.deepEqual(await resume(ran('alice\n')), [READ]);
+  assert.deepEqual(stored, [{ hostEntryId: UBUNTU, sessionName: 'work', hostName: 'WSL: Ubuntu', future: 7, user: 'alice' }]);
+  assert.equal(userRow(), 'alice|');
+
+  for (const bad of [ran(''), ran('\n'), ran('bob\neve\n'), ran('bob\n', 1)]) {
+    await resume(bad);
+    assert.equal(userRow(), 'alice|', JSON.stringify(bad));
+  }
+
+  // The tab is still there, and the distro may have been stopped since: `id` runs only when WSL lists it as running.
+  assert.deepEqual(await resume(ran('bob\n'), true, 'Debian\r\n'), [RUNNING]);
+  assert.equal(userRow(), 'alice|');
+  assert.deepEqual(await resume(ran('bob\n'), true, 'Debian\r\nUbuntu\r\n'), [RUNNING, READ]);
+  assert.equal(userRow(), 'bob|', 'the default user of the distro changed: the label follows');
 });
