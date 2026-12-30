@@ -5,7 +5,7 @@ using CoaiMcp.Install;
 
 namespace CoaiMcp.Server.Gates;
 
-/// <summary>One gate file as the sidebar and the gate panel read it.</summary>
+/// <summary>One gate file as the sidebar, the Logs page and the gate panel read it. <c>Decided</c> (UTC) is absent while nothing is chosen.</summary>
 public sealed record GateRow(
     string FileId,
     string Gate,
@@ -22,13 +22,15 @@ public sealed record GateRow(
     string PageScriptHash,
     string FrameScriptHash,
     IReadOnlyList<GateCard> Cards,
-    string Recommended);
+    string Recommended,
+    DateTime? Decided = null);
 
 /// <summary>What <c>--gate-choose</c> prints: <c>recorded</c>, <c>badrequest</c> or <c>stale</c>, and the sentence for the panel.</summary>
 public sealed record GateChooseAnswer(string Outcome, string Sentence);
 
-/// <summary>What <c>--gates-json</c> prints. <c>DataDir</c>, the folder that was read, is there only with <c>--claude-folder</c>: a caller on another side knows by it that the flag was understood (3.1.0 passes it over).</summary>
-public sealed record GatesListing(IReadOnlyList<GateRow> Files, string? DataDir = null);
+/// <summary>What <c>--gates-json</c> prints. <c>DataDir</c>, the folder that was read, is there only with <c>--claude-folder</c>: a caller on another side knows by it that the flag was understood (3.1.0 passes it over).
+/// <c>More</c> is there only with <c>--history</c>: whether older finished files exist that are not listed.</summary>
+public sealed record GatesListing(IReadOnlyList<GateRow> Files, string? DataDir = null, bool? More = null);
 
 /// <summary>
 /// The gates' three one-shot modes: <c>--gates-json</c> for the sidebar, <c>--gate-choose</c> for a person's click (issue #1174) and <c>--gate-page</c>, the page of a file, for a window on another side (issue #1217).
@@ -70,11 +72,20 @@ internal static class GatesMode
     /// <summary>How many finished files per gate are listed besides every one that waits.</summary>
     public const int FinishedPerGate = 20;
 
-    /// <summary><c>--gates-json</c>: every file that waits for a decision, and the newest finished ones per gate.</summary>
-    public static int List(bool ofClaude, Func<string, string?> env, TextWriter output, TimeProvider clock, Func<Core.Notices.ServerNotice, bool>? notice)
+    /// <summary>Asks <c>--gates-json</c> for the long list of the Logs page. A server before issue #1228 passes the word over and answers the short list.</summary>
+    public const string HistoryFlag = "--history";
+
+    /// <summary>How many finished files the long list holds at most, both gates together.</summary>
+    public const int FinishedInHistory = 200;
+
+    /// <summary>How much JSON the long list may be, in bytes: a caller on another side reads at most 1 MB. A file that waits is listed whatever the size.</summary>
+    public const int HistoryBytes = 700 * 1024;
+
+    /// <summary><c>--gates-json [--history]</c>: every file that waits for a decision, and the newest finished ones.</summary>
+    public static int List(bool ofClaude, bool history, Func<string, string?> env, TextWriter output, TimeProvider clock, Func<Core.Notices.ServerNotice, bool>? notice)
     {
         var settings = PanelSettings.FromEnvironment(Roles.RolesMode.Layered(env));
-        var listing = Listing(settings, clock, notice);
+        var listing = Listing(settings, clock, notice, history);
         output.WriteLine(JsonSerializer.Serialize(ofClaude ? listing with { DataDir = settings.DataDir } : listing, ServerJsonContext.Default.GatesListing));
         return Done;
     }
@@ -117,7 +128,7 @@ internal static class GatesMode
     }
 
     /// <summary>The listing itself, a stuck pick repaired on the way (plan section 9).</summary>
-    internal static GatesListing Listing(PanelSettings settings, TimeProvider clock, Func<Core.Notices.ServerNotice, bool>? notice)
+    internal static GatesListing Listing(PanelSettings settings, TimeProvider clock, Func<Core.Notices.ServerNotice, bool>? notice, bool history = false)
     {
         // A meta that says chosen or redraw was written after its choice.json, so only the newest of those are opened further; a
         // meta that still says waiting or picking is checked against its choice.json (a process may have died in between).
@@ -147,19 +158,46 @@ internal static class GatesMode
             }
         }
 
+        if (history)
+        {
+            var newest = History(open, done);
+            return new GatesListing([.. open.Concat(newest).OrderByDescending(r => r.Created)], More: newest.Count < done.Count);
+        }
+
         var finished = done.GroupBy(d => d.Meta.Gate)
             .SelectMany(g => g.OrderByDescending(d => d.Meta.Created).Take(FinishedPerGate))
             .Select(d => RowOf(d.Folder, d.Meta));
         return new GatesListing([.. open.Concat(finished).OrderByDescending(r => r.Created)]);
     }
 
+    /// <summary>The newest finished files that fit beside the open ones.</summary>
+    private static List<GateRow> History(List<GateRow> open, List<(string Folder, GateMeta Meta)> done)
+    {
+        var left = HistoryBytes - open.Sum(SizeOf);
+        var rows = new List<GateRow>();
+        foreach (var (folder, meta) in done.OrderByDescending(d => d.Meta.Created).Take(FinishedInHistory))
+        {
+            var row = RowOf(folder, meta);
+            left -= SizeOf(row);
+            if (left < 0)
+            {
+                break;
+            }
+
+            rows.Add(row);
+        }
+
+        return rows;
+    }
+
+    private static int SizeOf(GateRow row) => JsonSerializer.SerializeToUtf8Bytes(row, ServerJsonContext.Default.GateRow).Length;
+
     private static GateRow RowOf(string folder, GateMeta meta)
     {
         var choice = GateFiles.ReadChoice(folder);
-        var state = choice is null ? meta.State : choice.Choice == GateChoices.Neither ? GateStates.Redraw : GateStates.Chosen;
-        return new GateRow(meta.FileId, meta.Gate, meta.RepoPath, meta.Branch, meta.Title, meta.Created, state,
+        return new GateRow(meta.FileId, meta.Gate, meta.RepoPath, meta.Branch, meta.Title, meta.Created, GateStates.Of(meta, choice),
             choice?.Choice, choice?.By, choice is { Note.Length: > 0 } ? choice.Note : null, System.IO.Path.Combine(folder, "gate.html"),
-            meta.FinalSha256, meta.PageScriptHash, meta.FrameScriptHash, meta.Cards, meta.Recommended);
+            meta.FinalSha256, meta.PageScriptHash, meta.FrameScriptHash, meta.Cards, meta.Recommended, choice?.Time);
     }
 
     /// <summary><c>--gate-choose --file &lt;id&gt; --sha256 &lt;hex&gt; --choice &lt;v1|v2|v3|neither&gt; [--note-file &lt;path&gt;]</c>. A path <c>-</c> is stdin: a caller on another side has no file here.</summary>
@@ -206,6 +244,13 @@ internal static class GatesMode
         var answer = GateChoices.Record(settings.DataDir, store, file, sha, choice.Trim().ToLowerInvariant(), text, "person", [], clock, notice);
         output.WriteLine(JsonSerializer.Serialize(new GateChooseAnswer(answer.Outcome.ToString().ToLowerInvariant(), answer.Sentence), ServerJsonContext.Default.GateChooseAnswer));
         note(answer.Sentence);
+        // After the answer: the choice is recorded and the agent goes on, whatever becomes of its row in the database.
+        if (answer.Outcome == ChoiceOutcome.Recorded && GateFiles.FolderOf(settings.DataDir, file) is { } folder
+            && !new GateProjection(settings.DataDir, Serilog.Core.Logger.None).Write(folder))
+        {
+            note("The choice is recorded, but it is not in the database yet: the next start of coai-mcp writes it there.");
+        }
+
         return answer.Outcome switch
         {
             ChoiceOutcome.Recorded => Done,

@@ -20,6 +20,10 @@ public sealed partial class PanelService
 {
     private readonly TimeProvider _gateClock;
     private readonly GateCode _gateCode;
+    private readonly GateProjection _gateRows;
+
+    /// <summary>What <c>show_variants</c> came to: the reply, and the folder of the shown file (a refusal has none).</summary>
+    private readonly record struct ShownFile(string Reply, string Folder = "");
 
     /// <summary>The one review round of a variants file.</summary>
     public async Task<string> ReviewVariantsAsync(
@@ -75,18 +79,31 @@ public sealed partial class PanelService
     }
 
     /// <summary>Builds and stores the final page, then waits for the person or runs the models' pick.</summary>
+    /// <remarks>The file's row in the database is written last, when neither the session's claim nor the pick's lock is held.</remarks>
     public async Task<string> ShowVariantsAsync(
         string repoPath, string branch, string gateWord, string variantsPath, string variantsText, CancellationToken ct = default)
     {
+        var shown = await ShowAsync(repoPath, branch, gateWord, variantsPath, variantsText, ct);
+        if (shown.Folder.Length > 0)
+        {
+            _gateRows.Write(shown.Folder);
+        }
+
+        return shown.Reply;
+    }
+
+    private async Task<ShownFile> ShowAsync(
+        string repoPath, string branch, string gateWord, string variantsPath, string variantsText, CancellationToken ct)
+    {
         if (GateFiles.GateOf(gateWord.Trim().ToLowerInvariant()) is not { } gate)
         {
-            return Error("gate must be \"design\" or \"architecture\"");
+            return new(Error("gate must be \"design\" or \"architecture\""));
         }
 
         var (file, json, warnings, refusal) = ReadVariants(repoPath, gate, variantsPath, variantsText);
         if (file is null)
         {
-            return Error(refusal);
+            return new(Error(refusal));
         }
 
         GateMeta meta;
@@ -100,12 +117,12 @@ public sealed partial class PanelService
             {
                 if (claim is null)
                 {
-                    return Error(SessionClaim.Busy(branch));
+                    return new(Error(SessionClaim.Busy(branch)));
                 }
 
                 if (_store.Load(repoPath, branch) is not { } session)
                 {
-                    return Error("no session for this repo+branch — call open first");
+                    return new(Error("no session for this repo+branch — call open first"));
                 }
 
                 // A retry after the choice already moved the session on (a lost reply, a models' pick that finished): the stored answer.
@@ -118,7 +135,7 @@ public sealed partial class PanelService
 
                 if (RoundMachine.ShowRefusal(session.State, gate) is { Length: > 0 } notYet)
                 {
-                    return Error(notYet);
+                    return new(Error(notYet));
                 }
 
                 var track = session.State.TrackOf(gate);
@@ -129,8 +146,8 @@ public sealed partial class PanelService
                 {
                     if (stored.FinalSha256 != sha)
                     {
-                        return Error($"{GateFiles.Word(gate)} file {track.FileNumber} was already shown with other content — wait with "
-                            + "variant_choice. A changed drawing needs the person's 'Neither' and a new file");
+                        return new(Error($"{GateFiles.Word(gate)} file {track.FileNumber} was already shown with other content — wait with "
+                            + "variant_choice. A changed drawing needs the person's 'Neither' and a new file"));
                     }
 
                     // The same content again: the agent lost its reply. A pick that died runs again; a live one is left alone.
@@ -171,6 +188,7 @@ public sealed partial class PanelService
                         PickStarted = picker == GatePickers.Models ? _gateClock.GetUtcNow().UtcDateTime : null,
                         Cards = CardsOf(file),
                         Recommended = file.Recommended,
+                        Shown = _gateClock.GetUtcNow().UtcDateTime,
                     };
                     if (picker == GatePickers.Models)
                     {
@@ -388,15 +406,15 @@ public sealed partial class PanelService
             : (null, ["the models chose different variants: " + string.Join(", ", picks.Select(p => $"{p.Provider} {p.Choice}"))]);
     }
 
-    private string Shown(GateMeta meta, string folder, IReadOnlyList<string> warnings) =>
-        Json(new ShowVariantsAnswer(meta.FileId, meta.FinalSha256, Path.Combine(folder, "gate.html"), meta.Picker, meta.State,
+    private ShownFile Shown(GateMeta meta, string folder, IReadOnlyList<string> warnings) =>
+        new(Json(new ShowVariantsAnswer(meta.FileId, meta.FinalSha256, Path.Combine(folder, "gate.html"), meta.Picker, meta.State,
             meta.State switch
             {
                 GateStates.Chosen => "A variant was chosen. Call variant_choice to read it.",
                 GateStates.Picking => "The models are picking. Call variant_choice (it waits up to 50 s).",
                 _ => "The variants wait for the person in the coai sidebar. Call variant_choice (it waits up to 50 s) until it says chosen or redraw.",
             },
-            warnings.Count > 0 ? warnings : null), ServerJsonContext.Default.ShowVariantsAnswer);
+            warnings.Count > 0 ? warnings : null), ServerJsonContext.Default.ShowVariantsAnswer), folder);
 
     private (GateVariantsFile? File, string Json, IReadOnlyList<string> Warnings, string Refusal) ReadVariants(
         string repoPath, GateKind gate, string variantsPath, string variantsText)

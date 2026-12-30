@@ -81,6 +81,7 @@ public sealed partial class PanelService
             settings.WorktreeRoot,
             message => log.Warning("worktrees: {Detail}", message));
         _gateCode = new Gates.GateCode(launcher, settings.WorktreeRoot, log);
+        _gateRows = new Gates.GateProjection(settings.DataDir, log);
         _context = new ContextAssembler(launcher);
         var scheduler = new BoundedScheduler(
             settings.GlobalConcurrency,
