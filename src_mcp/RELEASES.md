@@ -3,6 +3,17 @@
 > The next release of coai-mcp is 2.0.0, requested by hand with a `Release-As: 2.0.0` footer: the v1 data migration runs only from major version 2 (v2 epoch 1, E5).
 > What changes for a person is in `RELEASE_NOTES_2.0.md` at the repository root.
 
+## [3.1.1](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/mcp-v3.1.0...mcp-v3.1.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **hooks:** the question hook and the band read the data folder that coai uses ([#1208](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1208)) ([ee0dbff](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/ee0dbffc0423c90397571c47b8fddbfdb9752f75))
+* **launch:** on Windows the programs coai-mcp starts leave the current folder out when they look for a program by name ([#1214](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1214)) ([67b1683](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/67b1683822bd1bafadb26348ff164c82047846f6))
+* **rounds:** in the full-project mode every reviewer reads a sanitised copy ([#1212](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1212)) ([a2b9b3d](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/a2b9b3de98a93fa098447eab487cbda2a340c81f))
+* **rounds:** no git hook or filter of the reviewed branch runs while its review tree is made or removed ([#1207](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1207)) ([24ef74b](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/24ef74b657bb7bb06cc391b098b71c512d32a050))
+* **rounds:** on Windows git-LFS leaves no hook files in coai's trees, and the suite is green there ([#1216](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1216)) ([323b22a](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/323b22abe1dbe12ba05f95b9b47934ad3c2754f8)), closes [#1201](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1201)
+
 ## [3.1.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/mcp-v3.0.0...mcp-v3.1.0) (2026-12-30)
 
 
