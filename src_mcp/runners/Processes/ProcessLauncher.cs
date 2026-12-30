@@ -331,7 +331,7 @@ public sealed class ProcessLauncher : IProcessLauncher
         var resolved = ExecutableResolver.Resolve(executable);
 
         return OperatingSystem.IsWindows() && ExecutableResolver.IsBareName(resolved)
-            ? throw new System.ComponentModel.Win32Exception(FileNotFound, $"'{executable}' was not found in the absolute folders of PATH")
+            ? throw new System.ComponentModel.Win32Exception(FileNotFound, $"'{executable}' was not found in the absolute folders of PATH; add its folder there by its full path, or name the program by its full path")
             : resolved;
     }
 

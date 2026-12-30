@@ -33,5 +33,5 @@ public sealed class ExecutableResolverTests
     [InlineData("C:")]
     public void ARelativeFolderOfPath_IsPassedOver(string relative) =>
         Resolve("codex", $"{relative};\"{Path1}\"", [.. NpmDir, $@"{relative}\codex.cmd"]).Should().Be(@$"{Path1}\codex.cmd",
-            "a relative entry is a folder below wherever coai-mcp runs, which can be a project");
+            "what a relative entry means depends on a current folder, which can be a project");
 }

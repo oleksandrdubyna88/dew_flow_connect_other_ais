@@ -61,13 +61,13 @@ public static class ExecutableResolver
     }
 
     /// <summary>
-    /// The folders of a Windows <c>PATH</c> that a name is looked for in: the absolute ones, without the quotes an entry may stand in.
-    /// A relative entry means a folder below wherever this process runs, which can be a project, so no program is taken from there.
+    /// The folders of a Windows <c>PATH</c> that a name is looked for in: the absolute ones, without the pair of quotes an entry may stand in.
+    /// What a relative entry means depends on a current folder, this process's or a drive's, which can be a project, so it is passed over.
     /// </summary>
     internal static IEnumerable<string> WindowsFolders(string? pathVariable) =>
         (pathVariable ?? string.Empty)
             .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(static entry => entry.Trim('"'))
+            .Select(static entry => entry is ['"', .. var inside, '"'] ? inside : entry)
             .Where(static folder => folder is [_, ':', '\\' or '/', ..] or ['\\' or '/', '\\' or '/', ..]);
 
     /// <summary>Whether <paramref name="command"/> is a name without a folder, which the OS would look up by its own rules.</summary>
