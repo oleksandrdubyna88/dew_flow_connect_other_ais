@@ -22,6 +22,11 @@ public sealed class ABranchRunsNothingInItsReviewTreeTests : FakeCliRoundTests
     private const string Scope =
         "The sidebar gets two new sections, one for the design gates and one for the architecture gates of every open session; both must be there after a restart. The old list of active gates goes away. No other section of the sidebar changes, and no setting is added.";
 
+    private const string Oid = "434728a410a78f56fc1b5899c3593436e61ab0c731e9072d95e96db290205e53";
+
+    /// <summary>The genuine pointer to "content\n".</summary>
+    private const string Pointer = "version https://git-lfs.github.com/spec/v1\noid sha256:" + Oid + "\nsize 8\n";
+
     private readonly string? _path = Environment.GetEnvironmentVariable("PATH");
 
     private string Ran => Path.Combine(_data, "script-ran");
@@ -59,6 +64,10 @@ public sealed class ABranchRunsNothingInItsReviewTreeTests : FakeCliRoundTests
     /// A branch that holds a script under every name the person's configuration gives by a relative path, each of which notes that
     /// it ran, and one git-LFS file. The person's own git-lfs is a stand-in outside the repository.
     /// </summary>
+    /// <remarks>
+    /// Git for Windows starts a filter with its own folders before PATH, and its own git-lfs is in them, so there the real program
+    /// answers in place of the stand-in. The pointer is therefore a genuine one and its object is in the repository: both give the same content.
+    /// </remarks>
     private async Task ABranchWithScripts()
     {
         var note = $"#!/bin/sh\necho ran >> '{Ran.Replace('\\', '/')}'\n";
@@ -70,7 +79,7 @@ public sealed class ABranchRunsNothingInItsReviewTreeTests : FakeCliRoundTests
 
         await Write(_repo, ".gitattributes", "zz.txt filter=x\nmedia.bin filter=lfs\n");
         await Write(_repo, "zz.txt", "as committed\n");
-        await Write(_repo, "media.bin", "pointer\n");
+        await Write(_repo, "media.bin", Pointer);
         await GitAlone("add", ".");
         await GitAlone(["update-index", "--chmod=+x", .. scripts]);
         await GitAlone("commit", "-m", "the change");
@@ -78,13 +87,20 @@ public sealed class ABranchRunsNothingInItsReviewTreeTests : FakeCliRoundTests
         await GitAlone("checkout", "--force", "main");
 
         var installed = Path.Combine(_data, "bin");
-        await Write(installed, "git-lfs", "#!/bin/sh\ncat > /dev/null\n[ \"$1\" = smudge ] && echo content || echo pointer\n");
+        await Write(installed, "git-lfs", $"#!/bin/sh\ncat > /dev/null\nif [ \"$1\" = smudge ]; then echo content; else cat <<'END'\n{Pointer}END\nfi\n");
+        await Write(_repo, $".git/lfs/objects/{Oid[..2]}/{Oid[2..4]}/{Oid}", "content\n");
         if (!OperatingSystem.IsWindows())
         {
             File.SetUnixFileMode(Path.Combine(installed, "git-lfs"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
 
         Environment.SetEnvironmentVariable("PATH", string.Join(Path.PathSeparator, ".", installed, _path));
+        if (OperatingSystem.IsWindows())
+        {
+            // Only the real program writes hooks of its own, which is what must leave no file in a tree.
+            (await GitAlone("lfs", "version")).Should().StartWith("git-lfs/", "this test needs the git-lfs that Git for Windows brings");
+        }
+
         await GitAlone("config", "filter.x.smudge", "./tools/filter.sh");
         await GitAlone("config", "filter.x.clean", "./tools/filter.sh");
         await GitAlone("config", "filter.x.required", "true");
@@ -103,10 +119,12 @@ public sealed class ABranchRunsNothingInItsReviewTreeTests : FakeCliRoundTests
         return new Reading(_launcher, empty);
     }
 
-    private async Task GitAlone(params string[] args)
+    private async Task<string> GitAlone(params string[] args)
     {
         var result = await Alone().RunAsync(new ProcessRequest("git", ["-c", "user.email=t@t", "-c", "user.name=t", .. args], _repo), TestContext.Current.CancellationToken);
         result.ExitCode.Should().Be(0, $"git {string.Join(' ', args)}: {result.StdErr}");
+
+        return result.StdOut;
     }
 
     private static async Task Write(string root, string relative, string text)

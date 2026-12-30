@@ -27,10 +27,17 @@ internal static partial class TreeGit
     private static readonly string[] LongPaths = ["-c", "core.longpaths=true"];
 
     /// <summary>
+    /// The setting that names no folder of hooks. On Windows it is not <c>/dev/null</c>: git-lfs writes its own hooks into the folder this
+    /// names, and there it reads that as <c>dev\null</c> below the tree and makes it, so the tree held files nobody committed and a review
+    /// tree could not be given back (measured 2026-12-30, Git for Windows 2.56.1). A device can be made into no folder on any system.
+    /// </summary>
+    internal static readonly string NoHooks = OperatingSystem.IsWindows() ? "core.hooksPath=//./NUL" : "core.hooksPath=/dev/null";
+
+    /// <summary>
     /// No hook and no file monitor runs: a relative path in either setting (husky's <c>core.hooksPath</c>) names a script of
     /// the reviewed branch itself (issue #1199).
     /// </summary>
-    private static readonly IReadOnlyList<string> NoScripts = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"];
+    private static readonly IReadOnlyList<string> NoScripts = ["-c", NoHooks, "-c", "core.fsmonitor=false"];
 
     /// <summary>
     /// One git command on a round tree or a review tree (issue #1201): no hook and no file monitor, and no relative folder in PATH,

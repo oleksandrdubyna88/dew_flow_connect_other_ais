@@ -51,6 +51,9 @@ public sealed class ChildEnvironmentTests
     /// </summary>
     internal static readonly string[] SetByTheChildItself = OperatingSystem.IsMacOS() ? ["__CF_USER_TEXT_ENCODING"] : [];
 
+    /// <summary>The one name the launcher itself gives every child, on Windows only (issue #1201). Shared like <see cref="SetByTheChildItself"/>.</summary>
+    internal static readonly string[] AddedByTheLauncher = OperatingSystem.IsWindows() ? [ProcessEnvironment.NoCurrentFolderSearch] : [];
+
     [Fact]
     public async Task AQuestionChild_SeesTheMinimalList_AndNothingElse()
     {
@@ -65,7 +68,7 @@ public sealed class ChildEnvironmentTests
         var names = result.StdOut.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd('\r')).ToList();
         names.Should().NotBeEmpty();
         names.Should().NotContain(canary.Name).And.NotContain(secret.Name);
-        var passed = names.Except(SetByTheChildItself).ToList();
+        var passed = names.Except(SetByTheChildItself).Except(AddedByTheLauncher).ToList();
         passed.Should().OnlyContain(name => ProcessEnvironment.Minimal.Contains(name),
             "the list and nothing else: {0}", string.Join(", ", passed.Where(n => !ProcessEnvironment.Minimal.Contains(n))));
         names.Should().Contain(name => string.Equals(name, "PATH", OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal));

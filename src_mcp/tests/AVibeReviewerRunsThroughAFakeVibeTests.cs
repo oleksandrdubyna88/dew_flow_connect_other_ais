@@ -102,7 +102,7 @@ public sealed class AVibeReviewerRunsThroughAFakeVibeTests : IAsyncLifetime
         // Less what the child's OWN runtime writes at start (macOS CoreFoundation's __CF_USER_TEXT_ENCODING) — the one
         // allowance every child-environment test shares, macOS only; the launcher passes none of it.
         seen.Should().Contain("PYTHONUTF8=1", "§26: UTF-8 mode crosses the process boundary, so a non-cp1252 answer prints");
-        seen.Where(line => !line.StartsWith("VIBE_", StringComparison.Ordinal) && line != "PYTHONUTF8=1").Except(ChildEnvironmentTests.SetByTheChildItself)
+        seen.Where(line => !line.StartsWith("VIBE_", StringComparison.Ordinal) && line != "PYTHONUTF8=1").Except(ChildEnvironmentTests.SetByTheChildItself).Except(ChildEnvironmentTests.AddedByTheLauncher)
             .Should().OnlyContain(name => ProcessEnvironment.Minimal.Contains(name), "nothing but the minimal set is inherited");
     }
 
