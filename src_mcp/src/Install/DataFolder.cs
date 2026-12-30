@@ -52,6 +52,10 @@ internal sealed record DataFolder(string Directory, string Side)
     /// <summary>The arguments that name it: what <see cref="FromArgs"/> reads back.</summary>
     internal IReadOnlyList<string> Args => Side.Length > 0 ? [DirectoryFlag, Directory, SideFlag, Side] : [DirectoryFlag, Directory];
 
+    /// <summary><paramref name="args"/> as the installer's output shows them: a value of the two flags is a value of the environment by another road, and the output never prints one.</summary>
+    internal static IReadOnlyList<string> Unnamed(IReadOnlyList<string> args) =>
+        [.. args.Select((arg, at) => at > 0 && args[at - 1] is DirectoryFlag or SideFlag ? "…" : arg)];
+
     /// <summary>The environment of an MCP entry that names it.</summary>
     internal IReadOnlyDictionary<string, string> Env => Side.Length > 0
         ? new Dictionary<string, string>(StringComparer.Ordinal) { [DirectoryKey] = Directory, [SideKey] = Side }

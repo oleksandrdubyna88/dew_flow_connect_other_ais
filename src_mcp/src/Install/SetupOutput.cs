@@ -4,11 +4,11 @@ using System.Text.Json.Serialization;
 
 namespace CoaiMcp.Install;
 
-/// <summary>An entry as the output shows it: the command, the arguments, and the environment's NAMES — never a value.</summary>
+/// <summary>An entry as the output shows it: the command, the arguments, and the environment's NAMES — never a value, and so not the data folder a hook of ours has in its arguments instead.</summary>
 internal sealed record EntryView(string Command, IReadOnlyList<string> Args, IReadOnlyList<string> EnvKeys)
 {
     internal static EntryView? Of(McpEntry? entry) =>
-        entry is null ? null : new EntryView(entry.Command, entry.Args, [.. entry.Env.Keys.Order(StringComparer.Ordinal)]);
+        entry is null ? null : new EntryView(entry.Command, DataFolder.Unnamed(entry.Args), [.. entry.Env.Keys.Order(StringComparer.Ordinal)]);
 }
 
 internal sealed record TargetView(string Kind, string File, string Action, string Via, EntryView? Before, EntryView? After, IReadOnlyList<string> ShadowedBy, string Reason);
