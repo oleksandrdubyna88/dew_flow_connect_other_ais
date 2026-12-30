@@ -44,8 +44,8 @@ public sealed class CoderChildEnvironmentTests
         var expected = ProcessEnvironment.Minimal.Where(name => Environment.GetEnvironmentVariable(name) is not null).ToList();
         expected.Should().Contain(name => Names.Equals(name, "PATH"), "the CLI is found through PATH, so the list must not be empty of it");
         // Windows spells some names its own way (Path, ComSpec): the names are compared as the host compares them.
-        names.Except(ChildEnvironmentTests.SetByTheChildItself, Names).Select(Folded).Should().BeEquivalentTo(expected.Select(Folded),
-            "exactly the names of the minimal list that the parent has — the list and nothing else, and every one of them");
+        names.Except(ChildEnvironmentTests.SetByTheChildItself, Names).Select(Folded).Should().BeEquivalentTo(expected.Concat(ChildEnvironmentTests.AddedByTheLauncher).Select(Folded),
+            "exactly the names of the minimal list that the parent has, and the launcher's own — nothing else, and every one of them");
     }
 
     private static string Folded(string name) => OperatingSystem.IsWindows() ? name.ToUpperInvariant() : name;

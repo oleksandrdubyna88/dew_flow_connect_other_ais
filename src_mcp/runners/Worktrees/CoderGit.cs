@@ -15,7 +15,7 @@ namespace CoaiMcp.Runners.Worktrees;
 /// </remarks>
 internal static class CoderGit
 {
-    private static readonly string[] Flags = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"];
+    private static readonly string[] Flags = ["-c", TreeGit.NoHooks, "-c", "core.fsmonitor=false"];
 
     /// <summary>The only options the readers of this product put before a verb. Anything else that starts with a dash is refused.</summary>
     private static readonly string[] AllowedBeforeTheVerb = ["--no-optional-locks", "--literal-pathspecs", "--no-replace-objects"];

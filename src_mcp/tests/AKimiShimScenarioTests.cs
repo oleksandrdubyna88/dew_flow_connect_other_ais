@@ -102,7 +102,7 @@ public sealed class AKimiShimScenarioTests : IDisposable
         variables["HOME"].Should().Be(places.Os);
         (variables["HOMEDRIVE"] + variables["HOMEPATH"]).Should().Be(places.Os);
         variables["PATH"].Split(Path.PathSeparator)[0].Should().Be(places.PersonsBin, "the person’s own bin comes first");
-        var allowed = ProcessEnvironment.Minimal.Concat(["KIMI_CODE_HOME", "KIMI_CODE_NO_AUTO_UPDATE", "HOME"]).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        variables.Keys.Where(name => !allowed.Contains(name)).Should().BeEmpty("only the minimal names and the seven the launch builds");
+        var allowed = ProcessEnvironment.Minimal.Concat(["KIMI_CODE_HOME", "KIMI_CODE_NO_AUTO_UPDATE", "HOME"]).Concat(ChildEnvironmentTests.AddedByTheLauncher).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        variables.Keys.Where(name => !allowed.Contains(name)).Should().BeEmpty("only the minimal names, the seven the launch builds and the launcher's own");
     }
 }
