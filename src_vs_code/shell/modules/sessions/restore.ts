@@ -94,7 +94,8 @@ async function notReady(context: vscode.ExtensionContext, parts: RestoreParts): 
     return NOT_INSTALLED;
   }
 
-  return announced(context) ? unread(parts) : NOT_ANNOUNCED;
+  // The window may have ended while creds started: a read now would start a creds MCP child that nobody ends.
+  return parts.live() && announced(context) ? unread(parts) : NOT_ANNOUNCED;
 }
 
 /** Reads the list of creds; the sentence of why it cannot be used. */

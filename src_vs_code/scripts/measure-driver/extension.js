@@ -1,6 +1,7 @@
 // The driver of the cold-start measurement, for a host where a test runner cannot go: a Remote-WSL window (scripts/measure-remote-wsl.ps1).
 // It runs the SAME steps as src/test/host/measureScenario.ts and writes the SAME raw record (schema 1; scripts/coldstart-lib.mjs reads it):
-//   1. the ConnectOtherAIs extension must not be active yet;  2. the clock starts HERE, just before the command is dispatched;
+//   1. wait for the step of the window's start (`startStep`: the editor activates ConnectOtherAIs after the start of every window, issue #1221; what was loaded
+//      before the clock is refused by coldstart-lib.mjs);     2. the clock starts HERE, just before the command is dispatched;
 //   3. `workbench.view.extension.coai` opens the sidebar;     4. wait for a `menuReady` mark (the real menu is shown and usable) made at or after the clock;
 //   5. read the marks through `coai.__measure` (registered because COAI_MEASURE=1 reached the extension host) and write the record.
 // The record goes to `coai-measure-result.json` in the first workspace folder, which the script opened and reads back over \\wsl.localhost.
@@ -31,29 +32,39 @@ async function marksNow() {
   }
 }
 
+/** The report once it holds a mark `name` made at or after `from`, or the last one that came within WAIT_MS. */
+async function reportWith(name, from) {
+  let report;
+  for (const deadline = Date.now() + WAIT_MS; Date.now() < deadline;) {
+    report = (await marksNow()) ?? report;
+    if (has(report, name, from)) {
+      break;
+    }
+    await sleep(25);
+  }
+
+  return report;
+}
+
+const has = (report, name, from) => report !== undefined && report.marks.some((one) => one.name === name && one.at >= from);
+
 async function measure() {
   const extension = vscode.extensions.getExtension(EXTENSION);
   if (extension === undefined) {
     throw new Error(`${EXTENSION} is not installed in this extension host (remoteName ${String(vscode.env.remoteName)})`);
   }
-  const startedActive = extension.isActive;
-  if (startedActive) {
-    throw new Error('the extension was already active before the clock started: this is not a cold start');
+  const started = await reportWith('startStep', 0);
+  if (started === undefined) {
+    throw new Error(`${MEASURE} never answered: COAI_MEASURE=1 did not reach this extension host (the variable must be in the environment of the remote VS Code server when it starts; see the -StopServers switch of the script), or the extension never activated`);
   }
+  if (!has(started, 'startStep', 0)) {
+    throw new Error('the step of the window\'s start did not run: the timer of the entry is gone');
+  }
+  const startedActive = extension.isActive;
 
   const t0 = clock();
   await vscode.commands.executeCommand(OPEN_SIDEBAR);
-  let report;
-  for (const deadline = Date.now() + WAIT_MS; Date.now() < deadline;) {
-    report = (await marksNow()) ?? report;
-    if (report !== undefined && report.marks.some((one) => one.name === 'menuReady' && one.at >= t0)) {
-      break;
-    }
-    await sleep(25);
-  }
-  if (report === undefined) {
-    throw new Error(`${MEASURE} never answered: COAI_MEASURE=1 did not reach this extension host (the variable must be in the environment of the remote VS Code server when it starts; see the -StopServers switch of the script), or the extension never activated`);
-  }
+  const report = await reportWith('menuReady', t0) ?? started;
 
   return {
     schema: 1,

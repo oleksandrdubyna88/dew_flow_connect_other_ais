@@ -242,8 +242,14 @@ const roadTo = (record: string): Plugin => ({
 const linesOf = (file: string): readonly Record<string, unknown>[] => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as Record<string, unknown>) : []);
 const opensOf = (file: string): readonly Record<string, unknown>[] => linesOf(file).filter((line) => line.tool === 'creds_open_terminal');
 
-test('what the shell gives the sidebar to start after its menu: with a remembered session it makes one attach-only call to creds for this window; with none the sessions module is not loaded', async () => {
-  const dir = ownedTemp('ssh-tabs-restore');
+/** What `activate` and its step set on a timer, run by the test: the delays tell them apart. */
+interface Timer { readonly run: () => void; readonly ms: number }
+
+const LONG = 1_000;
+
+/** One start of a window with the real entry and the real sessions module. The entry's own timers (a second or more) are kept for the test; every shorter one, and the sessions module's, is real. */
+async function startShell(name: string) {
+  const dir = ownedTemp(name);
   const record = join(dir, 'record.jsonl');
   await writeShell(dir);
   mkdirSync(join(dir, 'modules'), { recursive: true });
@@ -263,27 +269,77 @@ test('what the shell gives the sidebar to start after its menu: with a remembere
   let active = false;
   (editor.vscode.extensions as Record<string, unknown>).getExtension = () => ({ get isActive() { return active; }, activate: () => { active = true; return Promise.resolve(); } });
   const restoreEditor = installEditor(editor);
+  const realSetTimeout = globalThis.setTimeout;
+  const timers: Timer[] = [];
+  /** Runs `work` with the entry's long timers kept in `timers`. */
+  const keepingTimers = (work: () => void): void => {
+    globalThis.setTimeout = ((run: () => void, ms: number) => (ms >= LONG ? timers.push({ run, ms }) : realSetTimeout(run, ms))) as unknown as typeof setTimeout;
+    try { work(); } finally { globalThis.setTimeout = realSetTimeout; }
+  };
   const entry = createRequire(__filename)(join(dir, 'extension.js')) as { readonly activate: (context: unknown) => unknown; readonly deactivate: () => Thenable<void> | undefined };
+  keepingTimers(() => { entry.activate(context); });
+
+  return {
+    record, timers, loaded: () => holder[LOADED], credsRuns: () => active,
+    remember: (...tabs: OpenTab[]) => (context.workspaceState as RecordMemento).update(OPEN_TABS_KEY, tabs),
+    /** The timer that was set last fires. */
+    fire: () => { keepingTimers(() => { timers.at(-1)?.run(); }); },
+    /** The editor asks for the sidebar; the answer is what the sidebar starts after its menu. */
+    showSidebar: async (): Promise<() => Promise<void>> => {
+      await (editor.viewProviders.get('coai.panel') as { readonly resolveWebviewView: (...args: unknown[]) => Promise<void> }).resolveWebviewView({}, {}, {});
+
+      return holder[Symbol.for('coai.test.startSessions')] as () => Promise<void>;
+    },
+    /** Waits for the first open call to creds. */
+    opened: async (): Promise<void> => {
+      for (let look = 0; look < 500 && opensOf(record).length === 0; look += 1) { await new Promise((resolve) => { realSetTimeout(resolve, 10); }); }
+    },
+    end: async (): Promise<void> => {
+      // A pass that was asked for a moment ago (a failed test) makes its window first: only then does `deactivate` have a child to end.
+      await new Promise((resolve) => { setImmediate(resolve); });
+      try {
+        await entry.deactivate();
+      } finally {
+        reapOurs(linesOf(record));
+        restoreEditor();
+        delete process.env['COAI_DATA_DIR'];
+      }
+    },
+  };
+}
+
+test('the window starts and nobody opens anything of coai: the remembered session is attached by one attach-only call to creds for this window, and the sidebar that asks later makes no second one; with nothing remembered no module is loaded', async () => {
+  const shell = await startShell('ssh-tabs-start');
   try {
-    entry.activate(context);
-    await (editor.viewProviders.get('coai.panel') as { readonly resolveWebviewView: (...args: unknown[]) => Promise<void> }).resolveWebviewView({}, {}, {});
-    const start = holder[Symbol.for('coai.test.startSessions')] as () => Promise<void>;
+    shell.fire();
+    assert.deepEqual([shell.credsRuns(), shell.loaded(), shell.timers.length], [false, [], 1], 'nothing is remembered: creds is not started, no module is loaded, no more timer is set');
 
-    await start();
-    assert.deepEqual([active, holder[LOADED]], [false, []], 'nothing is remembered: creds is not started and the module is not loaded');
+    await shell.remember(tab('h1', 'work'));
+    shell.fire();
+    await shell.opened();
+    assert.equal(opensOf(shell.record).length, 1, 'by the start of the window alone');
+    await (await shell.showSidebar())();
 
-    await (context.workspaceState as RecordMemento).update(OPEN_TABS_KEY, [tab('h1', 'work')]);
-    await start();
-    assert.equal(active, true, 'creds does not start by itself in a window that does not show it');
-    assert.deepEqual(opensOf(record).map((line) => [line.entry, line.sessionMode]), [['h1', 'attach-only']], 'one open, and it can never make a session');
-    assert.ok((linesOf(record).find((line) => line.method === 'start')?.env as readonly string[]).includes('CREDS_WINDOW'), 'creds-mcp is told which window asks');
+    assert.equal(shell.credsRuns(), true, 'creds does not start by itself in a window that does not show it');
+    assert.deepEqual(opensOf(shell.record).map((line) => [line.entry, line.sessionMode]), [['h1', 'attach-only']], 'one open, and it can never make a session');
+    assert.ok((linesOf(shell.record).find((line) => line.method === 'start')?.env as readonly string[]).includes('CREDS_WINDOW'), 'creds-mcp is told which window asks');
   } finally {
-    try {
-      await entry.deactivate();
-    } finally {
-      reapOurs(linesOf(record));
-      restoreEditor();
-      delete process.env['COAI_DATA_DIR'];
-    }
+    await shell.end();
+  }
+});
+
+test('a sidebar that is on screen at the start goes first: the step loads nothing before its menu, and attaches the sessions later only because the sidebar did not', async () => {
+  const shell = await startShell('ssh-tabs-sidebar-first');
+  try {
+    await shell.remember(tab('h1', 'work'));
+    await shell.showSidebar();
+    shell.fire();
+    assert.deepEqual([shell.credsRuns(), shell.loaded()], [false, []], 'the menu is not ready yet, and the start of creds would hold it up');
+
+    shell.fire();
+    await shell.opened();
+    assert.equal(opensOf(shell.record).length, 1);
+  } finally {
+    await shell.end();
   }
 });

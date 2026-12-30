@@ -12,7 +12,7 @@
     2. installs the coai VSIX and the tiny driver VSIX (scripts/measure-driver; or the prebuilt one of -DriverVsix) with `code --remote wsl+<distro> --install-extension` into an ISOLATED
        extensions folder inside the distro's run folder (see the notes), never into the person's own ~/.vscode-server/extensions;
     3. launches `code --remote wsl+<distro> <fresh folder>` with COAI_MEASURE=1 (passed to the distro through WSLENV);
-    4. the driver extension, running in the remote extension host, checks that the coai extension is NOT active, starts the clock, runs
+    4. the driver extension, running in the remote extension host, waits for the step of the window's start (startStep), starts the clock, runs
        workbench.view.extension.coai, waits for a fresh `menuReady` (the real sidebar menu is shown and usable), reads the marks through `coai.__measure` and writes coai-measure-result.json
        in the workspace folder; the script reads it back over \\wsl.localhost\<distro>\...;
     5. closes the window; at the end it removes its run folder in the distro (which is where everything it installed lives).
