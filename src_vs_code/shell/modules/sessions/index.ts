@@ -554,7 +554,7 @@ function afterNode(open: Window, session: SessionLeaf, result: CommandResult, ke
     open.reconnector.attached(key, session.name, terminal, result.started === true);
   }
   void keepLearned(open, session, result);
-  void keepLocalUser(session, result, { here: open.here, exec: realLocalExec, records: open.records }).then((changed) => { refreshIfChanged(changed, open); });
+  void keepLocalUser(session, result, { here: open.here, exec: realLocalExec, records: open.records }).then((changed) => { refreshIfChanged(changed, open); }, () => undefined);
 }
 
 /** A resume that read the Claude session id of a session that has a coai record: the record keeps the id, and the view is drawn again when it changed. */

@@ -553,14 +553,15 @@ export async function localUserOf(id: string, here: LocalHere, exec: LocalExec):
 
 type Runner = Pick<LocalDeps, 'here' | 'exec'>;
 
-/** Whether the target runs now: this machine does; of a distro WSL is asked, which starts nothing (`false` when its list cannot be read). The id ends with `:` and the distro, whose class has no `:`. */
+/** Whether the target runs now: this machine does; of a distro WSL is asked, which starts nothing (`false` when its list fails or cannot be read). The id ends with `:` and the distro, whose class has no `:`. */
 async function isRunning(id: string, { here, exec }: Runner): Promise<boolean> {
   if (here.window.kind !== 'windows') {
     return true;
   }
-  const names = wslNames((await exec(wslExe(here.window.system32), ['--list', '--running', '--quiet'])).stdout);
+  const got = await exec(wslExe(here.window.system32), ['--list', '--running', '--quiet']);
+  const names = wslNames(got.stdout);
 
-  return names !== 'undecodable' && names.names.some((distro) => id.endsWith(`:${distro}`));
+  return got.code === 0 && names !== 'undecodable' && names.names.some((distro) => id.endsWith(`:${distro}`));
 }
 
 /** Whether the read starts nothing: a new terminal was opened on the local target, or it was only shown (which is no proof that its distro still runs) and the target runs. */

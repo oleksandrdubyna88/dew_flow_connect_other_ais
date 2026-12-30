@@ -463,8 +463,8 @@ function treeOfPlaced(placed: Placed, unreadable: number): PlacedTree | undefine
 /** The VMs of local targets first (issue #1167), each part in the order it had. */
 const localFirst = (vms: readonly VmNode[]): VmNode[] => [...vms.filter(isLocalVm), ...vms.filter((vm) => !isLocalVm(vm))];
 
-/** Whether the key of a VM (`host:<id>`) is a local target's. */
-const isLocalKey = (key: string): boolean => key.startsWith('host:') && isLocalId(key.slice('host:'.length));
+/** Whether the key of a VM (`host:<id>`) is a local target's. What is left of a `folder:<id>` key starts with `r:`, which no local id does. */
+const isLocalKey = (key: string): boolean => isLocalId(key.slice('host:'.length));
 
 const isLocalVm = (vm: VmNode): boolean => isLocalKey(vm.id.slice('vm:'.length));
 

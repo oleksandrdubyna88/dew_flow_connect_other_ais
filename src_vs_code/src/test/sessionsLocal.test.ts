@@ -181,13 +181,13 @@ test('a record without a user gets the OS user of its distro at Resume and stand
   };
   const ran = (stdout: string, code = 0): LocalRun => ({ code, stdout, stderr: '' });
   /** Resume from a Windows window whose `wsl.exe` answers `id` and the list of the running distros; the words of every run. */
-  const resume = async (id: LocalRun, reused = false, running = ''): Promise<readonly string[]> => {
+  const resume = async (id: LocalRun, reused = false, running = ran('')): Promise<readonly string[]> => {
     const runs: string[] = [];
     const { port, opened } = portOn(WINDOWS, reused ? ['coai local: WSL: Ubuntu [work]'] : []);
     const result = await resumeSession(port, { target: { hostEntryId: UBUNTU, session: 'work', recordId: UUID, recordKept: true, named: true }, readId: () => Promise.resolve(undefined) });
     assert.equal(result.opened, true);
     assert.equal(opened.length, reused ? 0 : 1);
-    await keepLocalUser({ hostEntryId: UBUNTU, name: 'work' }, result, { here: WINDOWS, records, exec: (file, args) => { runs.push([file, ...args].join(' ')); return Promise.resolve(args.includes('--running') ? ran(running) : id); } });
+    await keepLocalUser({ hostEntryId: UBUNTU, name: 'work' }, result, { here: WINDOWS, records, exec: (file, args) => { runs.push([file, ...args].join(' ')); return Promise.resolve(args.includes('--running') ? running : id); } });
 
     return runs;
   };
@@ -207,8 +207,10 @@ test('a record without a user gets the OS user of its distro at Resume and stand
   }
 
   // The tab is still there, and the distro may have been stopped since: `id` runs only when WSL lists it as running.
-  assert.deepEqual(await resume(ran('bob\n'), true, 'Debian\r\n'), [RUNNING]);
+  for (const stopped of [ran('Debian\r\n'), ran('Ubuntu\r\n', 1)]) {
+    assert.deepEqual(await resume(ran('bob\n'), true, stopped), [RUNNING]);
+  }
   assert.equal(userRow(), 'alice|');
-  assert.deepEqual(await resume(ran('bob\n'), true, 'Debian\r\nUbuntu\r\n'), [RUNNING, READ]);
+  assert.deepEqual(await resume(ran('bob\n'), true, ran('Debian\r\nUbuntu\r\n')), [RUNNING, READ]);
   assert.equal(userRow(), 'bob|', 'the default user of the distro changed: the label follows');
 });
