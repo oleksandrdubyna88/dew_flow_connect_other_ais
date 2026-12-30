@@ -232,11 +232,11 @@ public static class VendorDiagnosis
             return new Diagnosis(DiagnosisKind.EngineUnreachable, engine);
         }
 
-        if (UnknownAgyModel(text) is { } unknownModel)
-        {
-            return unknownModel;
-        }
+        return UnknownAgyModel(text) ?? InTheTable(text, host);
+    }
 
+    private static Diagnosis? InTheTable(string text, HostKind host)
+    {
         var known = Known.FirstOrDefault(k => text.Contains(k.Marker, StringComparison.OrdinalIgnoreCase));
 
         return known.Sentence is not null ? new Diagnosis(known.Kind, CureOn(known.Marker, known.Sentence, host, text), known.Marker) : null;
