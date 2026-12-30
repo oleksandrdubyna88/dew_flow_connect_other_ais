@@ -11,6 +11,12 @@ change marks, full screen and **Save a copy**. Choose a variant, or "Neither —
 **Send**; nothing is preselected. In **Reviews › Stages** each gate has **Wait for me** (default) or **Let the models
 pick**. With an older server both sections say to update coai-mcp.
 
+**The reviewers at both gates see your project's code (#1203).** Every reviewer that runs as a CLI, and every such model that
+picks a variant, gets a read-only copy of the committed files, checks the drawings against the real product and reads only
+what that check needs. This applies even when "What a reviewer gets" is set to Fast: that setting covers code and tests
+rounds only. A gate round takes longer and uses more input tokens, most of them cached. To keep the code from a vendor at
+the gates, switch that vendor or the gate's role off.
+
 **The snippet for `AGENTS.md` is now version 22.** It names the two lines every plan carries and the three gate tools. The
 extension offers **Update the snippet** for an older block.
 
