@@ -265,14 +265,13 @@ own questions are asked in its chat:
 
 - **Notifications** — how many messages are new since you last looked, and the page that keeps every
   one of them after its toast has gone.
-- **Active gates** — what is running right now, whole: the stage, the branch, and every reviewer
-  the round launched. Finished rounds live in the log —
-  **Show review rounds**, the list icon in the title bar — which sorts, filters, and **exports to CSV**,
-  one round or a selection of them.
-- **Active consultations** — every consultation being had: who is asking whom, on which model, which
-  turn it is on. Finished ones are in the same log.
-- **Consultation cadence** — a line per plan the cadence follows: how many of its epics are closed,
-  whether the consultation a group of epics owes was taken, and the risky pieces consulted on.
+- **Design gates** and **Architecture gates** — the files of variants that an AI drew for you to choose from, waiting ones
+  first. **Open** shows the page and takes your choice. In a Windows window the lists also hold the files made in every
+  running WSL distro; such a line starts with its side (`WSL: Ubuntu`), and the choice is recorded there. A side that could
+  not be read is named with the reason, and one with an old `coai-mcp` with "Update coai-mcp in …". The other sides are read
+  every 30 seconds while the sidebar is on screen; **⟳** in the header reads all of them now. Running and finished rounds are
+  in the log — **Show review rounds**, the list icon in the title bar — which sorts, filters, and **exports to CSV**, one
+  round or a selection of them.
 - **Phrases** — the sentences you stopped wanting to retype, one button each. Press one and it is
   on the clipboard; paste it where you were about to type it, usually the Claude Code box. Edit
   them in a tab of their own (**Edit phrases**) that saves as you type. Until you save a list of

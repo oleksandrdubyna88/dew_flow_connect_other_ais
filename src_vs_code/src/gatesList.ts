@@ -27,8 +27,16 @@ export interface GateCard {
   readonly risk: string;
 }
 
+/** Another side of this window (issue #1217): its key and the words a person reads, `WSL: Ubuntu`. */
+export interface GateSideName {
+  readonly key: string;
+  readonly label: string;
+}
+
 /** One gate file, as `--gates-json` lists it. */
 export interface GateRow {
+  /** The side that owns the file, when it is not this window's own. Set by `gateSides.ts`, never by a server. */
+  readonly side?: GateSideName;
   readonly fileId: string;
   readonly gate: GateKind;
   readonly repo: string;
@@ -47,6 +55,16 @@ export interface GateRow {
   readonly frameScriptHash: string;
   readonly cards: readonly GateCard[];
   readonly recommended: string;
+}
+
+/** What is known of one other side: its last files, and why it was not read when the last read failed. */
+export interface SideGates {
+  readonly side: GateSideName;
+  readonly rows: readonly GateRow[];
+  /** Why the last read gave nothing; the files of the read before it stay. */
+  readonly unread?: string;
+  /** Its `coai-mcp` does not know these modes. */
+  readonly old?: true;
 }
 
 /** What the last read said: the files, an older server, or why there is nothing to show. */
@@ -123,6 +141,16 @@ function listing(output: string): GatesRead {
   }
 }
 
+/** The folder a listing was read from, which the server says only when it was asked for Claude Code's folder. */
+export function sideDataDir(output: string): string | undefined {
+  const parsed: unknown = JSON.parse(output);
+
+  return isRecord(parsed) && text(parsed['dataDir']).length > 0 ? text(parsed['dataDir']) : undefined;
+}
+
+/** The key of a file across the sides: two sides may hold files of the same id. */
+export const gateKey = (row: GateRow): string => (row.side === undefined ? row.fileId : `${row.side.key}/${row.fileId}`);
+
 /** What `--gates-json` answered, read: exit 64 is an older server; anything else that is not the listing says why. */
 export function readGates(code: number, output: string): GatesRead {
   if (code === EX_UNKNOWN_MODE) {
@@ -158,10 +186,27 @@ export function gateStateText(row: GateRow): string {
   return STATE_WORDS[row.state] ?? row.state;
 }
 
-const EMPTY: Readonly<Record<GateKind, string>> = {
-  design: '<div class="empty">No design gate files. A plan that says <b>UI change: yes</b> brings one here after its plan round.</div>',
-  architecture: '<div class="empty">No architecture gate files. A plan that says <b>Architecture change: yes</b> brings one here after its plan round.</div>',
-};
+const PLAN_WORDS: Readonly<Record<GateKind, string>> = { design: 'UI change: yes', architecture: 'Architecture change: yes' };
+
+/** What the other sides said, or that none of them has answered yet. */
+export type OtherGates = readonly SideGates[] | 'reading';
+
+const notRead = (one: SideGates): boolean => one.unread !== undefined || one.old === true;
+
+/** An empty list. With other sides it names the ones that were read, and only them. */
+function emptyText(gate: GateKind, others: readonly SideGates[]): string {
+  const read = others.filter((one) => !notRead(one)).map((one) => one.side.label);
+  const where = others.length === 0 ? '' : ` here${read.length === 0 ? '' : ` or in ${read.join(', ')}`}`;
+
+  return `<div class="empty">No ${gate} gate files${escapeHtml(where)}. A plan that says <b>${PLAN_WORDS[gate]}</b> brings one here after its plan round.</div>`;
+}
+
+/** The line of a side that gave no list: it is never passed over, because its files may wait for the person. */
+function unreadLine(one: SideGates): string {
+  const said = one.old === undefined ? `${one.side.label} was not read: ${(one.unread ?? '').replace(/\.$/, '')}.` : `Update coai-mcp in ${one.side.label} to see its gate files.`;
+
+  return `<div class="gate-side warn">${escapeHtml(said)}</div>`;
+}
 
 /** What a list says instead of rows: still reading, an older server, or why there is nothing. */
 function notRows(read: Exclude<GatesRead, { kind: 'rows' }> | undefined): string {
@@ -175,29 +220,43 @@ function notRows(read: Exclude<GatesRead, { kind: 'rows' }> | undefined): string
 
 function fileRow(row: GateRow): string {
   const waiting = row.state === 'waiting';
-  const line = `${escapeHtml(repoNameOf(row.repo))} · ${escapeHtml(row.branch)} · ${escapeHtml(gateStateText(row))}`;
+  const line = `${row.side === undefined ? '' : `${escapeHtml(row.side.label)} · `}${escapeHtml(repoNameOf(row.repo))} · ${escapeHtml(row.branch)} · ${escapeHtml(gateStateText(row))}`;
   return `<div class="gate-file${waiting ? ' waiting' : ''}">
   <div class="subject">${escapeHtml(row.title)}</div>
   <div class="line">${waiting ? `<b>${line}</b>` : line}</div>
-  <button type="button" data-command="openGate" data-id="${escapeHtml(row.fileId)}">Open</button>
+  <button type="button" data-command="openGate" data-id="${escapeHtml(gateKey(row))}">Open</button>
 </div>`;
 }
 
 const isOpen = (row: GateRow): boolean => row.state === 'waiting' || row.state === 'picking';
 
-/** One sidebar list: open files first (waiting in bold), then the rest, newest first; an empty list says what fills it. */
-export function gatesBody(read: GatesRead | undefined, gate: GateKind): string {
-  if (read?.kind !== 'rows') {
-    return notRows(read);
-  }
-  const rows = read.rows
+/** The rows of a read, or none. */
+export const rowsOf = (read: GatesRead | undefined): readonly GateRow[] => (read?.kind === 'rows' ? read.rows : []);
+
+/**
+ * One sidebar list, of this window's own side and the others: open files first (waiting in bold), then the rest, newest first; an empty list says what fills it, and a side that was not read is named at the end.
+ *
+ * @param others the other sides, or `reading` until the first of them answered: an empty list may not be claimed yet
+ */
+export function gatesBody(read: GatesRead | undefined, gate: GateKind, others: OtherGates = []): string {
+  const rows = allRows(read, others)
     .filter((row) => row.gate === gate)
     .sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)) || b.created.localeCompare(a.created));
-  return rows.length === 0 ? EMPTY[gate] : rows.map(fileRow).join('\n');
+  const drawn = [...rows.map(fileRow), ...ownNotRead(read)];
+
+  return [...(drawn.length === 0 ? [emptyOf(gate, others)] : drawn), ...sidesOf(others).filter(notRead).map(unreadLine)].join('\n');
 }
 
-/** The rows of a read, or none. */
-export const rowsOf = (read: GatesRead): readonly GateRow[] => (read.kind === 'rows' ? read.rows : []);
+const ownNotRead = (read: GatesRead | undefined): readonly string[] => (read?.kind === 'rows' ? [] : [notRows(read)]);
+const sidesOf = (others: OtherGates): readonly SideGates[] => (others === 'reading' ? [] : others);
+
+/** The files of every side: this window's own first. */
+export const allRows = (read: GatesRead | undefined, others: OtherGates): readonly GateRow[] => [...rowsOf(read), ...sidesOf(others).flatMap((one) => one.rows)];
+
+const emptyOf = (gate: GateKind, others: OtherGates): string => (others === 'reading' ? notRows(undefined) : emptyText(gate, others));
+
+/** The ⟳ at the right of a gate section's header: look now, on this side and the others. Off while that look runs (`data-pending-label`). */
+export const LOOK_BUTTON = '<button type="button" class="look" data-command="refreshGates" data-pending-label="⟳" title="Look for gate files now" aria-label="Look for gate files now">⟳</button>';
 
 /**
  * Whether a new read leaves the last list on screen: a read that failed once (a slow disk, a cut answer) is not news, and

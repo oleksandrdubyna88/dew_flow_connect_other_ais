@@ -32,6 +32,38 @@ internal sealed record DataFolder(string Directory, string Side)
         : claudeEntry is ConfigRead.Found { Entry: { IsOurs: true } entry } && Of(name => entry.Env.GetValueOrDefault(name)) is { } used && Path.IsPathFullyQualified(used.Directory) ? used
         : null;
 
+    /// <summary>The flag of a one-shot mode that is started from outside this side (issue #1217) and must read the folder that Claude Code's server uses here.</summary>
+    internal const string ClaudeFlag = "--claude-folder";
+
+    /// <summary>
+    /// <see cref="Chosen"/> for a caller that lists what it finds: the folder (none: the default one), or why it cannot be known. An unreadable user file and a relative folder are refusals here, never the default folder: an
+    /// empty list of the wrong folder reads as "nothing waits".
+    /// </summary>
+    internal static (DataFolder? Folder, string Refusal) OfClaude(Func<string, string?> env, InstallHost host)
+    {
+        ConfigRead entry;
+        try
+        {
+            entry = ClaudeMcp.ReadFile(File.Exists(host.ClaudeJson) ? File.ReadAllText(host.ClaudeJson) : null);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return (null, $"Claude Code's user file {host.ClaudeJson} could not be read, so the data folder is not known.");
+        }
+
+        if (entry is ConfigRead.Unreadable)
+        {
+            return (null, $"Claude Code's user file {host.ClaudeJson} is not readable JSON, so the data folder is not known.");
+        }
+
+        var folder = Chosen(env, entry);
+        var named = entry is ConfigRead.Found { Entry: { IsOurs: true } own } ? Of(name => own.Env.GetValueOrDefault(name)) : null;
+
+        return folder is null && named is not null
+            ? (null, $"the coai entry in {host.ClaudeJson} names the relative data folder '{named.Directory}', which is another place in every project; write a full path there.")
+            : (folder, string.Empty);
+    }
+
     /// <summary>The folder a command line names after its mode word, or none. A flag that another flag or nothing follows has no value, and an unknown word is passed over.</summary>
     internal static DataFolder? FromArgs(IReadOnlyList<string> args) =>
         Of(name => ValueOf(args, name == DirectoryKey ? DirectoryFlag : SideFlag));

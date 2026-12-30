@@ -59,6 +59,11 @@ a copy of their own. The copy is made from a worktree added with git hooks and f
 links and the files that configure an AI CLI, and the worktree goes before the first reviewer starts. The prompt names
 the commit and says to read only what a statement of the variants needs. When the copy cannot be made the round runs
 without it, and the prompt and the `reviewers` line say so.
+The gate files live in the data folder of the side that made them, and only the `coai-mcp` of that side reads and changes
+them. A Windows window asks its own (`--gates-json`, `--gate-choose`) and, over `wsl.exe`, the one of every running WSL
+distro (issue #1217): the list, the page (`--gate-page`) and the choice, each with `--claude-folder`, which takes the data
+folder from Claude Code's `coai` entry there. How a side is reached is its road (`gateRoadWsl.ts`); the rest
+(`gateSides.ts`) is the same for every road.
 
 ## Who decides at the end of a round (v2)
 
