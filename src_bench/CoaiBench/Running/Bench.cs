@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CoaiBench.Cli;
 using CoaiBench.Model;
 
@@ -22,6 +23,7 @@ public sealed class Bench(
     IReadOnlyList<Case> corpus,
     IReadOnlyList<VendorConfig> configured,
     IReadOnlyDictionary<string, string> settings,
+    IReadOnlyDictionary<string, string> prompts,
     Action<string> say)
 {
     public IReadOnlyList<Cell> Cells() =>
@@ -62,12 +64,18 @@ public sealed class Bench(
                 + $"{todo.Count} to go, {lanes} in flight"
             : $"{cells.Count} run(s) over {options.Arms.Count} arm(s), {lanes} in flight");
 
+        if (options.Isolate && options.Parallel > 0)
+        {
+            // One directory for every lane: written once, here, because a server that is already up reads these files.
+            PromptOverrides.Seed(SharedDataDir, prompts);
+        }
+
         await Task.WhenAll(Enumerable.Range(1, lanes).Select(lane => Task.Run(async () =>
         {
             for (var at = Interlocked.Increment(ref next); at < todo.Count && !ct.IsCancellationRequested;
                  at = Interlocked.Increment(ref next))
             {
-                var run = await OneAsync(todo[at], lane, ct);
+                var run = (await OneAsync(todo[at], lane, ct)) with { Prompts = PromptOverrides.Digest(prompts) };
                 done[at] = run;
                 say(Line(run));
                 await finished(run);
@@ -84,7 +92,7 @@ public sealed class Bench(
             .Select(r => r!)];
     }
 
-    private static string KeyOf(Cell cell) => $"{cell.Arm}|{cell.Case.Name}|{cell.Repeat}";
+    private string KeyOf(Cell cell) => RunRecord.KeyOf(cell.Case, cell.Arm, cell.Repeat, PromptOverrides.Digest(prompts));
 
     /// <summary>
     /// The branch a run is reviewed on: a ref OF ITS OWN at the case's commit, or the checkout as it
@@ -181,8 +189,20 @@ public sealed class Bench(
         }
 
         Sessions.Reset(dataDir, options.Repo, BranchFor(cell));
+        if (options.Isolate && options.Parallel == 0)
+        {
+            PromptOverrides.Seed(dataDir, prompts);
+        }
+
+        var opening = Stopwatch.StartNew();
+        if (cell.Case.Gate.Length > 0
+            && await GateOpening.OpenAsync(options, cell.Case, dataDir, env, BranchFor(cell), ct) is { Length: > 0 } notOpened)
+        {
+            return new RunRecord(cell.Case, cell.Arm, cell.Repeat, lane) { HarnessError = notOpened };
+        }
+
         await using var client = new GateClient(options.Executable, dataDir, env);
-        var run = await new RoundRunner(client, options.Repo, options.Timeout)
+        var run = await new RoundRunner(client, options.Repo, Remaining(opening.Elapsed))
             .RunAsync(cell.Case, cell.Arm, cell.Repeat, lane, options.Stages, BranchFor(cell));
 
         // The disk, not the answer. They came apart once and nothing said so — and neither did
@@ -196,6 +216,10 @@ public sealed class Bench(
         };
     }
 
+    /// <summary>What opening the gate left of the run's one time limit.</summary>
+    private TimeSpan Remaining(TimeSpan spent) =>
+        options.Timeout > spent ? options.Timeout - spent : TimeSpan.Zero;
+
     /// <summary>
     /// A data directory per RUN by default, and one SHARED when the windows case is being measured.
     /// </summary>
@@ -208,8 +232,10 @@ public sealed class Bench(
         !options.Isolate
             ? RealDataDir
             : options.Parallel > 0
-                ? Path.Combine(options.OutDir, "data-shared")
+                ? SharedDataDir
                 : Path.Combine(options.OutDir, "data", $"{cell.Arm}-{cell.Case.Name}-{cell.Repeat}-{lane}");
+
+    private string SharedDataDir => Path.Combine(options.OutDir, "data-shared");
 
     /// <summary>The directory the panel reads — which is why the rounds appear in it.</summary>
     internal static string RealDataDir => Path.Combine(

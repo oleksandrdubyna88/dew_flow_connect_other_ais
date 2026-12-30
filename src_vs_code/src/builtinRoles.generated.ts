@@ -117,7 +117,7 @@ export const BUILTIN_ROLES: readonly RoleDefinition[] = [
     stage: 'architecture-gate',
     programmingTask: true,
     prompts: [
-      { id: 'architecture-variants', label: 'First draft', purpose: 'Today and the architecture variants Claude drew, before the person chooses: a plan requirement no variant meets, variants that are not really different, unmarked or wrong changes, wrong block names or explanations, a missing data flow, claims the diagrams do not support, hard text.' },
+      { id: 'architecture-variants', label: 'Universal', purpose: 'Today and the architecture variants Claude drew, before the person chooses: a plan requirement no variant meets, variants that are not really different, unmarked or wrong changes, wrong block names or explanations, a missing data flow, claims the diagrams do not support, hard text.' },
     ],
   },
   {
@@ -126,7 +126,7 @@ export const BUILTIN_ROLES: readonly RoleDefinition[] = [
     stage: 'design-gate',
     programmingTask: true,
     prompts: [
-      { id: 'design-variants', label: 'First draft', purpose: 'Today and the UI variants Claude drew, before the person chooses: a plan requirement no variant meets, variants that are not really different, unmarked or wrong changes, a removed element missing from Today, words or controls unlike the real product, claims the mockups do not support, hard text.' },
+      { id: 'design-variants', label: 'Universal', purpose: 'Today and the UI variants Claude drew, before the person chooses: a plan requirement no variant meets, variants that are not really different, unmarked or wrong changes, a removed element missing from Today, words or controls unlike the real product, claims the mockups do not support, hard text.' },
     ],
   },
 ];

@@ -81,6 +81,20 @@ policy — with `--set` on top, and the effective set is printed before the firs
 **Nothing runs that was not named.** There is no default vendor and no default model, because a
 default spends somebody's quota on a guess.
 
+**A variants case measures the design and architecture gates.** A corpus entry with `"gate": "design"` (or
+`"architecture"`) and a `"variantsFile"` is one `review_variants` round on its `commit`. Whether the
+reviewer gets a checkout of it is the product's own setting: `--set COAI_CODE_WORKSPACE=worktree` gives one, `none` (the
+product's default, and the example below) does not. The session gets to
+the gate through a plan round with one reviewer whose program does not exist, so no vendor is paid for a plan review that
+the case does not measure. `--prompt design-variants=<file>` writes a prompt override into the run's own data directory; it
+is refused without `--isolate`, because in the real one it would change the operator's own reviews. `judge` refuses variants
+runs: it shows its model only code, so it would judge these findings without the variants file.
+
+```bash
+$BENCH run --repo <checkout> --corpus variants.json --vendors-from vendors.json --arm codex --isolate \
+  --prompt design-variants=candidate.md --set COAI_CODE_WORKSPACE=none
+```
+
 ## What it records, and what it refuses to decide
 
 `artifacts/bench/<stamp>/runs.json` holds every finding **whole** — text, file, severity, who raised
