@@ -16,7 +16,7 @@ import type { Clock } from './credsMcpSession';
  *       names why and offers the manual attach (re-review finding 2, 2026-12-12).</li>
  *   <li><b>A session that stayed alive {@link ALIVE_RESET_MS}</b> resets the count. A terminal that closes earlier does not.</li>
  *   <li><b>No try</b> after exit code 0 (the person detached, or tmux ended), after any other code (it says why: {@link endedMessage}), after a close by the person, after a session the person removed.</li>
- *   <li>Nothing is stored: a window reload ends every machine and a restored terminal is not tracked; the person attaches the session again to arm the reconnect (SPEC section H).</li>
+ *   <li>Nothing is stored here: a window reload ends every machine. The tabs that were open are remembered by `openTabs.ts` and attached again by `restoreTabs.ts` (issue #1221), which arms a new machine for each.</li>
  * </ul>
  */
 
@@ -47,20 +47,22 @@ export interface CloseInfo {
   readonly code: number | undefined;
   /** The person closed the terminal (`exitStatus.reason` is User, or the person's own close command). */
   readonly byPerson: boolean;
+  /** The window is shutting down (a reload, a quit): the editor closes the terminal, not the person, and not the server. */
+  readonly byShutdown?: boolean;
   /** The person removed the session (the creds entry or the node). */
   readonly removed?: boolean;
 }
 
 /** How a close is read: `failed` is a number that is neither 0 nor a drop code (ssh or tmux ended with an error that a retry would not mend). */
-export type CloseKind = 'drop' | 'clean' | 'person' | 'removed' | 'failed' | 'no-signal';
+export type CloseKind = 'shutdown' | 'drop' | 'clean' | 'person' | 'removed' | 'failed' | 'no-signal';
 
 /**
  * Reads a close by the exit code of the session terminal, whose process is ssh (creds plan sections 1 and 6.2). A close by the person or of a removed session is never a drop; code 0 is a
  * clean end (tmux detached or exited); code 255 (or -1 from ssh.exe on Windows) is a lost connection, the only drop; any other number is a failure, and no retry is made for it (attach-only on a session the host
- * does not have ends with tmux's 1: trying again would end the same way). A close that carries no number is no signal.
+ * does not have ends with tmux's 1: trying again would end the same way). A close that carries no number is no signal; one that the window's shutdown made is none either, whatever its code.
  */
 export function classifyClose(info: CloseInfo): CloseKind {
-  return fixedKind(info) ?? codeKind(info.code);
+  return info.byShutdown === true ? 'shutdown' : (fixedKind(info) ?? codeKind(info.code));
 }
 
 /** The closes that no code can change: a removed session, a close by the person, and a clean end. */

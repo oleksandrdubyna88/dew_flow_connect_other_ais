@@ -104,8 +104,8 @@ const marksNow = (): string[] => ((globalThis as unknown as Record<symbol, { nam
 type HandOver = { readonly opened: readonly string[]; readonly closed: readonly string[] } | undefined;
 
 interface Sidebar {
-  readonly resolveWith: (seams: unknown, context: unknown, view: unknown, resolveContext: unknown, token: unknown, legacy: () => Promise<unknown>, chat: () => Promise<unknown>, install: () => Promise<unknown>) => void;
-  readonly resolveSidebar: (context: unknown, view: unknown, resolveContext: unknown, token: unknown, legacy: () => Promise<unknown>, chat: () => Promise<unknown>, install: () => Promise<unknown>) => void;
+  readonly resolveWith: (seams: unknown, context: unknown, view: unknown, resolveContext: unknown, token: unknown, legacy: () => Promise<unknown>, chat: () => Promise<unknown>, install: () => Promise<unknown>, sessions: () => Promise<unknown>) => void;
+  readonly resolveSidebar: (context: unknown, view: unknown, resolveContext: unknown, token: unknown, legacy: () => Promise<unknown>, chat: () => Promise<unknown>, install: () => Promise<unknown>, sessions: () => Promise<unknown>) => void;
   readonly FALLBACK_MS: number;
 }
 
@@ -162,7 +162,7 @@ test('the menu is written before anything is loaded; menuReady is marked before 
   const timers = manualTimers();
   const before = marksNow().length;
 
-  sidebar.resolveWith(SEAMS(timers), CONTEXT, fake.view, {}, {}, old.legacy, chat.chat, NO_INSTALL);
+  sidebar.resolveWith(SEAMS(timers), CONTEXT, fake.view, {}, {}, old.legacy, chat.chat, NO_INSTALL, NO_INSTALL);
 
   assert.deepEqual(fake.view.webview.options, { enableScripts: true }, 'the options are the old provider\'s own, so its later assignment is no change');
   assert.deepEqual(headersOf(runMenuPage(fake.view.webview.html).sections()), MENU_SECTIONS.map((one) => ({ id: one.id, title: one.title })), 'the page the view holds is the menu');
@@ -258,24 +258,26 @@ function fakeInstall(outcome: 'starts' | 'throws' = 'starts') {
   };
 }
 
-test('the install work starts AFTER menuReady, on a timer, never inside the message handler, and only once', async () => {
+test('the install work, and the SSH sessions that come back (issue #1221), start AFTER menuReady, on a timer, never inside the message handler, and only once', async () => {
   const sidebar = await loadSidebar();
   const fake = fakeView();
   const old = heldLegacy();
   const install = fakeInstall();
+  const sessions = fakeInstall();
   const timers = manualTimers();
 
-  sidebar.resolveWith(SEAMS(timers), CONTEXT, fake.view, {}, {}, old.legacy, fakeChat().chat, install.install);
-  assert.equal(install.started(), 0, 'nothing of the install work while the menu is written');
+  sidebar.resolveWith(SEAMS(timers), CONTEXT, fake.view, {}, {}, old.legacy, fakeChat().chat, install.install, sessions.install);
+  assert.equal(install.started() + sessions.started(), 0, 'nothing of either while the menu is written');
 
   showMenu(fake);
-  assert.equal(install.started(), 0, 'the message handler that carries menuReady started no install work: it is on a timer after it');
+  assert.equal(install.started() + sessions.started(), 0, 'the message handler that carries menuReady started neither: they are on a timer after it');
   timers.advance(0);
   assert.equal(install.started(), 1, 'the install work starts once the menu is ready');
-  assert.ok(install.startedAfter[0]?.includes('menuReady'), 'it was asked for AFTER the menuReady mark existed, so it is outside the M2 window');
+  assert.equal(sessions.started(), 1, 'and so do the sessions');
+  assert.ok([install, sessions].every((one) => one.startedAfter[0]?.includes('menuReady')), 'they were asked for AFTER the menuReady mark existed, so they are outside the M2 window');
 
   // A second menuReady (a page that says it twice) and the fallback timer start nothing more.
   fake.hear({ type: 'menuReady' });
   timers.advance(sidebar.FALLBACK_MS + 1000);
-  assert.equal(install.started(), 1, 'the install work runs once per activation, not once per message');
+  assert.deepEqual([install.started(), sessions.started()], [1, 1], 'each runs once per activation, not once per message');
 });

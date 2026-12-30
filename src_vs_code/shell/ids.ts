@@ -46,6 +46,16 @@ export const VIEW_PANEL = 'coai.panel';
 /** The saved-sessions view (`contributes.views`); a tree, registered by the entry with a provider that loads `MODULE_SESSIONS` on its first call. */
 export const VIEW_SESSIONS = 'coai.sessions';
 
+/** The key of `workspaceState` that holds the SSH sessions open in a tab of this window (`src/openTabs.ts`): the shell looks at it before it loads the sessions module at the start of a window (issue #1221). */
+export const OPEN_TABS_KEY = 'coai.sessions.openTabs';
+
+/** Whether tabs are remembered for this window. */
+export const remembersTabs = (state: { readonly get: (key: string) => unknown }): boolean => {
+  const tabs = state.get(OPEN_TABS_KEY);
+
+  return Array.isArray(tabs) && tabs.length > 0;
+};
+
 /** The chat tab's webview type, restored after a reload by a serializer. */
 export const PANEL_CHAT = 'coaiChat';
 

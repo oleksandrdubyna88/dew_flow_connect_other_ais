@@ -1,5 +1,6 @@
 import type { Clock } from './credsMcpSession';
 import { uniqueTitleMatch, type TitleHost, type TitleIdentity } from './credsSessionContract';
+import type { OpenTab } from './openTabs';
 import { classifyClose, endedMessage, SessionReconnect, stoppedMessage, type AttachResult, type CloseKind } from './sessionReconnect';
 
 /**
@@ -16,8 +17,14 @@ import { classifyClose, endedMessage, SessionReconnect, stoppedMessage, type Att
  * says why ({@link ReconnectDeps.say}).</p>
  */
 
+/** The exit code of an attach to a session that the server does not have. */
+const NO_SUCH_SESSION = 1;
+
 /** `vscode.TerminalExitReason.User`, as a number: this file imports no editor type. */
 export const EXIT_REASON_USER = 3;
+
+/** `vscode.TerminalExitReason.Shutdown`: the window closes the terminal because it reloads or quits. The editor sends it before the extension's `deactivate` (measured in 1.151.1), with no code. */
+export const EXIT_REASON_SHUTDOWN = 1;
 
 export interface TerminalLike {
   readonly name: string;
@@ -39,7 +46,7 @@ export type AttachAnswer =
   /** No terminal, and a retry may mend it (a deadline, a child of creds that ended). */
   | { readonly kind: 'failed' }
   /** No terminal, and no retry mends it (a refusal or decline, a cancel, no creds MCP, an older creds, a session that is gone): `sentence` says why. */
-  | { readonly kind: 'stopped'; readonly sentence: string };
+  | { readonly kind: 'stopped'; readonly sentence: string; readonly refused?: true };
 
 /** Why a message is said: the tries ran out, or the session ended with a code that no retry would mend. */
 export type SayWhy = 'gave-up' | 'ended' | 'stopped';
@@ -49,6 +56,15 @@ export interface RowHost {
   readonly hostEntryId: string;
   /** The folder of the host entry ('' for none); `undefined` when it is not known. */
   readonly folder: string | undefined;
+}
+
+/** Who keeps the tabs of this window for its next start (`openTabs.ts`). */
+export interface TabKeeper {
+  readonly opened: (tab: OpenTab) => void;
+  /** It is over for good. */
+  readonly forget: (tab: OpenTab) => void;
+  /** It ended by itself with an odd code: over, unless the window is going away too. */
+  readonly forgetSoon: (tab: OpenTab) => void;
 }
 
 export interface ReconnectDeps {
@@ -66,6 +82,8 @@ export interface ReconnectDeps {
   readonly rowKeyOf: (hostEntryId: string, session: string) => string | undefined;
   /** Every host entry that creds lists: the terminal of another host entry of the same name is not taken for a tracked session's because only that one is tracked. */
   readonly hosts: () => readonly TitleHost[];
+  /** Told which tabs are open and which are over; absent: nothing is kept. */
+  readonly tabs?: TabKeeper;
   /** See `ReconnectOptions.aliveMs`. */
   readonly aliveMs?: number;
 }
@@ -108,6 +126,9 @@ interface HeldClose {
   readonly attaches: number;
 }
 
+/** An end that neither the person nor the server's "no such session" explains. */
+const isOdd = (kind: CloseKind, code: number): boolean => kind === 'no-signal' || (kind === 'failed' && code !== NO_SUCH_SESSION);
+
 export class SessionsReconnector {
   private readonly machines = new Map<string, Tracked>();
   private readonly subscription: Subscription;
@@ -137,6 +158,14 @@ export class SessionsReconnector {
     tracked.started = started;
     tracked.handAttaches += 1;
     tracked.machine.openedByPerson();
+    this.keep(tracked, 'opened');
+  }
+
+  /** Tells the keeper of the tabs about a session that has a host entry. */
+  private keep(tracked: Tracked, what: keyof TabKeeper): void {
+    if (tracked.host !== undefined) {
+      this.deps.tabs?.[what]({ hostEntryId: tracked.host.hostEntryId, sessionName: tracked.label });
+    }
   }
 
   /**
@@ -232,6 +261,9 @@ export class SessionsReconnector {
   private recordAnswer(tracked: Tracked, answer: Exclude<AttachAnswer, { kind: 'failed' }>): AttachResult {
     if (answer.kind === 'stopped') {
       tracked.stoppedBecause = answer.sentence;
+      if (answer.refused === true) {
+        this.keep(tracked, 'forget');
+      }
 
       return 'stopped';
     }
@@ -274,9 +306,9 @@ export class SessionsReconnector {
   }
 
   private kindOf(key: string, tracked: Tracked, terminal: TerminalLike): CloseKind {
-    const status = terminal.exitStatus;
+    const { code, reason } = terminal.exitStatus ?? { code: undefined };
 
-    return classifyClose({ code: status?.code, byPerson: status?.reason === EXIT_REASON_USER || this.endingKeys.has(key), removed: !this.isSaved(key, tracked) });
+    return classifyClose({ code, byShutdown: reason === EXIT_REASON_SHUTDOWN, byPerson: reason === EXIT_REASON_USER || this.endingKeys.has(key), removed: !this.isSaved(key, tracked) });
   }
 
   /** A close of a terminal, as the window's own event gives it; also what the confirmation of a record hands over when the close came before the session was armed. */
@@ -302,10 +334,18 @@ export class SessionsReconnector {
     const kind = this.kindOf(key, tracked, terminal);
     tracked.machine.closed(kind);
     if (kind === 'failed') {
-      this.deps.say(endedMessage(tracked.label, codeOf(terminal), tracked.started), 'ended');
+      this.deps.say(endedMessage(tracked.label, codeOf(terminal), tracked.started), 'ended', key);
     }
     if (kind !== 'drop') {
+      this.over(tracked, kind, codeOf(terminal));
       this.forget(key, tracked);
+    }
+  }
+
+  /** A session whose tab is over, told to the keeper of the tabs: not when the window itself goes away, and later when its process ended by an odd code (`openTabs.ts`); 1 is the server's "no such session". */
+  private over(tracked: Tracked, kind: Exclude<CloseKind, 'drop'>, code: number): void {
+    if (kind !== 'shutdown') {
+      this.keep(tracked, isOdd(kind, code) ? 'forgetSoon' : 'forget');
     }
   }
 }

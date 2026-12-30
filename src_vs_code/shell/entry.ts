@@ -6,7 +6,7 @@
 // `./measure` FIRST: its first statement is the module-evaluation mark of the cold-start measurement.
 import { mark, registerMeasure } from './measure';
 import * as vscode from 'vscode';
-import { COMMANDS, MODULE_CHAT, MODULE_INSTALL, MODULE_LEGACY, MODULE_PAGES, MODULE_SESSIONS, MODULE_SIDEBAR, moduleOf, PANEL_CHAT, PANEL_PAGE, VIEW_PANEL, VIEW_SESSIONS } from './ids';
+import { COMMANDS, MODULE_CHAT, MODULE_INSTALL, MODULE_LEGACY, MODULE_PAGES, MODULE_SESSIONS, MODULE_SIDEBAR, moduleOf, PANEL_CHAT, PANEL_PAGE, remembersTabs, VIEW_PANEL, VIEW_SESSIONS } from './ids';
 import { type ChatModule, type InstallModule, lazy, loadedModule, type PagesModule, type SessionsModule, sessionsProvider, type ShellModule, type SidebarModule } from './lazy';
 
 /** What `activate` returns: doors for the test host, which starts the legacy module, the chat module and the install work on demand. */
@@ -33,7 +33,7 @@ function registerCommands(
   const afterFirstCommand = (): void => {
     if (!installAsked) {
       installAsked = true;
-      startInstall().catch((error: unknown) => { console.error('ConnectOtherAIs: the install work could not be started after the first command', error); });
+      startInstall().catch((error: unknown) => { console.error('ConnectOtherAIs: the work after the first command could not be started', error); });
     }
   };
 
@@ -60,8 +60,10 @@ export function activate(context: vscode.ExtensionContext): ShellExports {
   const pages = () => lazy<PagesModule>(MODULE_PAGES);
   // The saved-sessions module (v2 epoch 4 E2) loads when its view first asks for rows or one of its commands runs; the provider reads and starts nothing before.
   const sessions = () => lazy<SessionsModule>(MODULE_SESSIONS);
+  // The SSH sessions that were open in this window (issue #1221), asked for where the install work is; the module is not loaded for it when none is remembered.
+  const startSessions = () => (remembersTabs(context.workspaceState) ? sessions().then((module) => module.restore(context)) : Promise.resolve());
   context.subscriptions.push(
-    ...registerCommands(context, { legacy, chat, install, sessions }, startInstall),
+    ...registerCommands(context, { legacy, chat, install, sessions }, () => Promise.all([startInstall(), startSessions()])),
     vscode.window.registerTreeDataProvider(VIEW_SESSIONS, sessionsProvider(context)),
     vscode.window.registerWebviewViewProvider(VIEW_PANEL, {
       resolveWebviewView: (view, resolveContext, token) => {
@@ -69,7 +71,7 @@ export function activate(context: vscode.ExtensionContext): ShellExports {
         // The sidebar module (v2 E4) draws the sidebar's real menu NOW and, after the page says the menu is ready, loads the legacy module and hands it
         // this same view, and starts chat. If it cannot be loaded or throws, the legacy module resolves the view alone, as it did before it existed.
         return lazy<SidebarModule>(MODULE_SIDEBAR)
-          .then((sidebar) => sidebar.resolveSidebar(context, view, resolveContext, token, legacy, () => chat().then((module) => module.start(context)), startInstall))
+          .then((sidebar) => sidebar.resolveSidebar(context, view, resolveContext, token, legacy, () => chat().then((module) => module.start(context)), startInstall, startSessions))
           .catch(() => legacy().then((module) => module.resolveView(context, view, resolveContext, token)));
       },
     }),
