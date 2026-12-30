@@ -64,8 +64,8 @@ the approval the story is not done. The cost of such a change is in the section 
 
 `shell/modules/sessions/index.ts` → `dist/modules/sessions.js`, one more row in `scripts/bundle-entries.json` with a byte
 budget. The view `coai.sessions` is in `package.json` with the activation event `onView:coai.sessions`. The entry registers
-a tree provider whose first call loads the module. Activation does nothing else: `entryPurity.test.ts` and the entry
-firewall hold it. The 2 s budget is measured again in s4.
+a tree provider whose first call loads the module. Activation registers and sets one timer, the step of the window's
+start (section H, issue #1221), and does nothing else: `entryPurity.test.ts` and the entry firewall hold it. The 2 s budget is measured again in s4.
 
 ## C. The client of the creds MCP (`credsMcpClient.ts`)
 

@@ -47,7 +47,7 @@ function registerCommands(
 }
 
 /**
- * How long after `activate` the step of the window's start runs. Not zero, on purpose: when the sidebar is on screen at the start, the editor asks for it about 0.1 s AFTER `activate` (measured in 1.151.1), and a step
+ * How long after `activate` the step of the window's start runs. Not zero, on purpose: when the sidebar is on screen at the start, the editor asks for it about 0.1 s AFTER `activate` (one launch of 1.151.1 on Linux), and a step
  * before that would load the sessions module and start CredsForDevs, on the same thread, in front of the sidebar's menu.
  */
 const START_STEP_MS = 1_000;
