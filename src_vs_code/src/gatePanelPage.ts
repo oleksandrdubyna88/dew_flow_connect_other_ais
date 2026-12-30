@@ -66,6 +66,11 @@ function choiceButtons(row: GateRow): string {
 
 const orNothing = (said: string, before: string): string => (said.length === 0 ? '' : `${before}${said}`);
 
+/** The buttons with a label in front, in the same row: the tabs right below, in the drawing, have the same words. It names the group for a screen reader too. */
+const buttonGroup = (row: GateRow): string => `<div class="buttons" role="group" aria-labelledby="choice-label"><span id="choice-label">${row.by === 'models' ? 'The models’ choice:' : 'Your choice:'}</span>
+  ${choiceButtons(row)}
+  </div>`;
+
 /** The strip over the buttons once somebody chose: what, who, when, and the note. */
 function strip(row: GateRow): string {
   const what = row.state === 'redraw' ? 'Neither, new drawings were asked for' : chosenName(row);
@@ -74,9 +79,7 @@ function strip(row: GateRow): string {
 }
 
 /** The buttons, a note that opens when it is needed or asked for, and Send. */
-const openChoice = (row: GateRow): string => `<div class="buttons" role="group" aria-label="Your choice">
-  ${choiceButtons(row)}
-  </div>
+const openChoice = (row: GateRow): string => `${buttonGroup(row)}
   <button type="button" class="secondary" id="add-note" aria-expanded="false" aria-controls="note-row">Add a note</button>
   <button type="button" id="send" disabled>Send</button> <span id="said" role="status"></span>`;
 
@@ -86,7 +89,7 @@ const NOTE_ROW = `<div id="note-row" hidden><label for="note">Note (needed for "
 /** What the bar holds before the tools, its row still open: the choice, or, for a file nobody can choose at, its state. */
 function choice(row: GateRow): string {
   if (isDecided(row)) {
-    return `${strip(row)}<div class="row"><div class="buttons" role="group" aria-label="The choice that was made">${choiceButtons(row)}</div>`;
+    return `${strip(row)}<div class="row">${buttonGroup(row)}`;
   }
   if (row.state === 'waiting') {
     return `<div class="row">${openChoice(row)}`;
@@ -104,7 +107,8 @@ const PANEL_STYLE = `  html, body { height: 100%; margin: 0; }
   .strip { padding: 4px 10px; border-bottom: 1px solid var(--vscode-charts-green); background: color-mix(in srgb, var(--vscode-charts-green) 16%, var(--vscode-editor-background));
     white-space: pre-wrap; overflow-wrap: anywhere; max-height: 6em; overflow-y: auto; }
   .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 10px; }
-  .buttons { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+  #choice-label { font-weight: 600; margin-right: 2px; }
   .tools { display: flex; gap: 6px; margin-left: auto; }
 ${BUTTONS_CSS}
   button { border: 1px solid var(--vscode-button-border, var(--vscode-contrastBorder, transparent)); padding: 3px 9px; }

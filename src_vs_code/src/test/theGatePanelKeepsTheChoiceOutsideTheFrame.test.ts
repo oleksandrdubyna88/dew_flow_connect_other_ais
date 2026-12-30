@@ -75,6 +75,7 @@ test('nothing is preselected, Send posts the file, its hash, the choice and the 
   const choices = panel.doc.querySelectorAll('[data-choice]');
   assert.deepEqual(choices.map((one) => one.getAttribute('data-choice')), ['v1', 'v2', 'neither']);
   assert.ok(choices.every((one) => one.getAttribute('aria-pressed') === 'false'), 'no button is preselected');
+  assert.equal(panel.doc.querySelector('.buttons')!.textContent.trim().startsWith('Your choice:'), true, 'the tabs in the drawing have the same words, so the buttons say what they are');
   assert.equal(panel.send.disabled, true, 'Send waits for a choice');
   panel.send.click();
   assert.deepEqual(panel.posted, [], 'nothing is sent before a choice');
