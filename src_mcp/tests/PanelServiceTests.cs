@@ -244,7 +244,7 @@ public sealed class PanelServiceTests : IAsyncLifetime
 
             prompts.Should().NotBeEmpty("the round has to have launched something to have said anything");
             prompts.Should().OnlyContain(p => p.Contains("no tool you can call"));
-            prompts.Should().OnlyContain(p => !p.Contains("READ-ONLY checkout"));
+            prompts.Should().OnlyContain(p => !p.Contains("READ-ONLY copy"));
         }
         finally
         {

@@ -21,8 +21,8 @@ namespace CoaiMcp.Runners.Snapshots;
 /// deletes the partial directory and publishes nothing. A refresh in place (<see cref="ReviewSnapshot.RefreshAsync"/>)
 /// builds the new tree the same way, then swaps it under the SAME root path by two renames.</para>
 /// <para><b>One helper, several callers.</b> The round's launch directory, the consultant's launch and the question row
-/// are S2/S3's seams; this class knows none of them. Which runtimes ask for a snapshot is the adapter's
-/// <c>NeedsASanitisedSnapshot</c>, never a vendor name here.</para>
+/// are S2/S3's seams; this class knows none of them. Which runtimes get a snapshot is the adapter's word
+/// (<c>IReviewerRuntime.ReadsTheCheckout</c>, <c>IConsultantRuntime.NeedsASanitisedSnapshot</c>), never a vendor name here.</para>
 /// </remarks>
 /// <param name="note">Where a non-fatal event is said — a retry, a directory that would not delete. <see cref="Quiet"/> says nothing.</param>
 public sealed class ReviewSnapshots(IProcessLauncher launcher, SnapshotOptions options, SnapshotBudget budget, Action<string> note)

@@ -54,7 +54,7 @@ public sealed partial class PanelService
                 GateFiles.WriteMeta(folder, NewMeta(session, gate, track.FileNumber, file, json));
                 var context = VariantsContext(scope, gate, track, json, warnings, pick: false);
                 var round = session.State.RoundsRunThisStage + 1;
-                var tiers = await _roster.CodexTiersAsync(_launcher, workingDir, roundToken);
+                var tiers = await _roster.CodexTiersAsync(_launcher, roundToken);
                 // The budget is one round per FILE, held by the round machine; `round` only numbers the stage's rounds. A redraw is
                 // round 2 of the stage and the first of its file, so the roles are those of a first round.
                 var code = await _gateCode.CopyAsync(
@@ -343,7 +343,7 @@ public sealed partial class PanelService
         var session = _store.Load(repoPath, branch);
         var context = VariantsContext(session?.PlanText ?? string.Empty, gate, session?.State.TrackOf(gate) ?? new GateTrack(), json, [], pick: true);
         var roles = _settings.Rounds.EnabledRolesOf(stage);
-        var tiers = await _roster.CodexTiersAsync(_launcher, empty.Path, ct);
+        var tiers = await _roster.CodexTiersAsync(_launcher, ct);
         // Its own copy of the commit the file's review round recorded, so that nobody chooses over code the round never saw. A
         // round with no commit on record means no code here, never another commit.
         var reviewed = session?.Rounds.LastOrDefault(round => round.Stage == stage.ToString())?.Sha ?? string.Empty;

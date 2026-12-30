@@ -503,8 +503,9 @@ public sealed record PanelSettings
     /// 6→10, 6→7 — at a half to a third of the input tokens, with no wrong finding from any of
     /// them, and three real defects surfaced that NO run with a checkout had reached.
     /// <c>worktree</c> remains for a review
-    /// that genuinely needs the surrounding code.</para>
-    /// <para>Code and tests rounds only: the design and architecture gates give a reviewer that reads files a copy of the committed ones
+    /// that genuinely needs the surrounding code: a reviewer that reads files is then given a copy of the committed ones, without
+    /// the files that configure an AI CLI (<see cref="RosterBuilder.ScratchAsync"/>, issue #1201).</para>
+    /// <para>Code and tests rounds only: the design and architecture gates give such a reviewer that copy whatever is set here
     /// (<see cref="Gates.GateCode"/>, issue #1199).</para>
     /// </remarks>
     public string CodeWorkspace { get; init; } = "none";

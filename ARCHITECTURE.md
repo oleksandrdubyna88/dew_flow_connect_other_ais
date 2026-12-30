@@ -415,7 +415,7 @@ the prompt; what changes between the two positions is only whether there is a re
 | | what the reviewer gets | when |
 |---|---|---|
 | **Fast** *(default)* | the composed prompt, in an empty directory | almost always |
-| **Full** | the same prompt, plus one read-only checkout of the commit | when the meaning of a change depends on callers the diff does not show |
+| **Full** | the same prompt, plus — for a reviewer that reads files (a CLI) — one read-only copy of the committed files | when the meaning of a change depends on callers the diff does not show |
 
 **Fast is the default because it was measured, not preferred.** On one commit, taking the checkout
 away made every hosted model find MORE useful defects — Gemini 3.7 Flash 4→8, GPT-5.6-Luna
@@ -439,14 +439,24 @@ The sentence comes from `PanelService`, which is the only
 code that knows the mode — and the plan stage counts as no-checkout too, because its working
 directory is an empty scratch. Both no-checkout cases say outright that there is no tool to call.
 
-Full creates **one** detached `git worktree` pinned to a resolved SHA, outside your repository,
-shared by every reviewer in that round: the main AI keeps editing while a review runs, and six
-checkouts of a moving branch would be six different inputs to one comparison. Codex runs
-`-s read-only --ephemeral`, Gemini `--approval-mode plan`. The tree is removed in a `finally`, and
-an orphan from a killed session is pruned by the next `open`.
+A round creates **one** detached `git worktree` pinned to a resolved SHA, outside your repository: the main AI keeps
+editing while a review runs, and six checkouts of a moving branch would be six different inputs to one comparison. The
+server reads the project's rules there. The tree is removed in a `finally`, and an orphan from a killed session is pruned
+by the next `open`.
+
+**No reviewer starts in that worktree** (issue #1201). Every AI CLI loads settings from the project folder it is given, and
+there they are the reviewed branch's own. In Full the reviewers that read files share one copy of the tree's committed files
+(`RoundScratch.WithTheCodeAsync`, the same copy the gates use), without `.git`, symbolic links, `.env`, `.env.local` and the
+files that configure an AI CLI (`SnapshotExclusions.EveryCli`). The prompt names the commit and says that the copy has no git
+history; the project's rules are in the prompt, and a change to a file that was left out is in the diff. When the copy cannot
+be made (over 512 MB, 50,000 files or 60 s, or a disk error) the reviewers run without the code, and the prompt and the
+`reviewers` line give the reason. Codex runs `-s read-only --ephemeral`, Gemini `--approval-mode plan`.
+
+Antigravity (`agy`) starts in coai's own folder, with its read-only agent and hook, and gets the copy by `--add-dir`. Its
+agent opens a file by path and has no tool that lists or searches a folder, so it also gets a list of the copy's file names.
 
 **No git hook, file monitor or filter script of the reviewed branch runs while coai makes, reads or removes a tree** — of a
-round, of a gate, or a review tree a person opened from the panel (`TreeGit`, issues #1199 and #1201). coai's git commands
+round, of a gate, of a coder job, or a review tree a person opened from the panel (`TreeGit`, issues #1199 and #1201). coai's git commands
 there run with hooks, the file monitor and the configured filter drivers off, by flags of the one command: no configuration
 is written, and a person's own git in a review tree works as before. git-LFS stays on, except in a gate's copy, when its
 commands are those `git lfs install` writes, no extension or custom transfer program is configured, and git's ssh, proxy,

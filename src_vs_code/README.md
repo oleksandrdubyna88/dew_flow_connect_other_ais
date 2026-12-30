@@ -333,8 +333,9 @@ Every setting carries a **?** that explains what it does and why it exists.
   a Workspace account that still has it, and the panel labels it retired rather than letting you
   find out from a failed round.
 - **git** — a reviewer never touches your live checkout. By default it is given no checkout at all;
-  set *Full* and it reads a detached worktree pinned to the commit under review. At the design and
-  architecture gates a CLI reviewer always gets a read-only copy of the committed files.
+  set *Full* and a CLI reviewer reads a copy of the files committed on the branch, without git history, `.env` files and
+  the files that configure an AI tool. At the design and architecture gates it gets that copy whatever is set here. When the
+  copy cannot be made, the round runs without it and says why.
 - **Nothing at all, for a Team server reviewer** — that machine has the CLIs, you only sign in.
 - **An API key only for a vendor without a CLI** (DeepSeek, OpenRouter, any endpoint you add). Those
   live in one [CredsForDevs](https://marketplace.visualstudio.com/search?term=CredsForDevs) entry of
@@ -359,8 +360,9 @@ and the installer says so rather than downloading something that cannot run.
 - **It cannot edit your code.** Every reviewer runs read-only with the write tools explicitly denied.
   By default it is given no checkout at all — just the composed prompt, which measured better on
   every hosted model at a fraction of the input tokens. Switch **What a code reviewer is given** to
-  *Full* and it also gets a worktree pinned to the commit under review. At the design and
-  architecture gates a CLI reviewer always gets a read-only copy of the committed files.
+  *Full* and a CLI reviewer also gets a read-only copy of the committed files, without the branch's own AI-tool settings.
+  At the design and architecture gates it gets that copy whatever is set here. When the copy cannot be made, the round runs
+  without it and says why.
 
 ---
 

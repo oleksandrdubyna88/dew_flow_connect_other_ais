@@ -17,7 +17,7 @@ namespace CoaiMcp.Runners.Vibe;
 /// <para><b>Read-only, twice, by Vibe's own handling</b> (D2): <c>--agent plan --enabled-tools read_file</c>, both, always —
 /// together they denied 9 of 9 write attempts (§4) and every write under forced experiment variants (§23). They share one
 /// failure mode, so the second, independent block is not a flag: the working folder is a sanitised SNAPSHOT of the tree
-/// (<see cref="NeedsASanitisedSnapshot"/>, D6), which holds none of the branch's <c>.vibe/</c>, skills or
+/// (D6; every reviewer that reads files is given it), which holds none of the branch's <c>.vibe/</c>, skills or
 /// <c>AGENTS.md</c>, so whatever Vibe does with a trust decision, there is nothing of the branch's to load (§2, §19).</para>
 /// <para><b>Never <c>--trust</c> or <c>--add-dir</c></b> (D3): a trusted folder's <c>.vibe/hooks.toml</c> runs (§5's
 /// control), and <c>--add-dir</c> trusts its folder. Without them the headless run works and reads its cwd (§10).</para>
@@ -77,9 +77,6 @@ public sealed class VibeRuntime(string id, VibeHost host, VibePathBudget? budget
     /// </summary>
     public string DefaultExecutable =>
         InstalledExecutableFor(host.Kind, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.GetEnvironmentVariable, ExecutableResolver.IsInstalledFile);
-
-    /// <summary>D6: Vibe reads only its working folder (§10, §16), and loads its configuration from it — so a copy.</summary>
-    public bool NeedsASanitisedSnapshot => true;
 
     /// <summary>D17: every launch writes a session into a coai-owned <c>VIBE_HOME</c>.</summary>
     public bool KeepsAHome => true;

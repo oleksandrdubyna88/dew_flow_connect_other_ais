@@ -65,9 +65,10 @@ message's reasoning, or the conversation that produced it.
 
 The plan stage runs in an EMPTY directory: a plan reviewer that gets a repository goes exploring, and
 eight minutes later it is still reading files instead of judging a document (measured, on a 15 KB
-plan). The code stage gets one read-only worktree pinned to the branch's commit, because a diff
-cannot be judged without the code around it — but the diff and the scope are both in the prompt, so
-the worktree is for checking, not for discovery. The reviewer timeout bounds the rest.
+plan). The code stage runs in an empty directory too (`COAI_CODE_WORKSPACE=none`, the default): the diff and the scope
+are both in the prompt. With `worktree` a reviewer that reads files also gets a read-only copy of the files committed on the
+branch — for checking, not for discovery — and never the branch's own tree, whose AI-tool settings its CLI would load. When the
+copy cannot be made the round runs without it and says why. The reviewer timeout bounds the rest.
 
 ## Never
 

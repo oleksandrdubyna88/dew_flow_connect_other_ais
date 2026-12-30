@@ -269,7 +269,17 @@ public sealed partial class CoderWorktree(IProcessLauncher launcher, string root
     {
         var path = _at.TreeAt(FolderOf(jobId));
         var branch = BranchOf(jobId);
-        var added = await GitAsync(repoPath, ["worktree", "add", "-b", branch, path, baseSha], ReviewTreeRoot.Checking, ct);
+        IReadOnlyList<string> filtersOff;
+        try
+        {
+            filtersOff = await TreeGit.FiltersOffAsync(launcher, repoPath, lfs: true, ct);
+        }
+        catch (WorktreeException e)
+        {
+            return Refuse(CoderWorktreeRefusal.GitFailed, e.Message);
+        }
+
+        var added = await GitAsync(repoPath, [.. filtersOff, "worktree", "add", "-b", branch, path, baseSha], ReviewTreeRoot.Checking, ct);
         if (!added.TimedOut && !added.Cancelled && added.ExitCode == 0)
         {
             return new CoderWorktreeOutcome.Started(_at.Real(path) is { Ok: true } real ? real.Path : path, branch, baseSha);
@@ -342,7 +352,7 @@ public sealed partial class CoderWorktree(IProcessLauncher launcher, string root
     private static CoderWorktreeOutcome.Refused Refuse(CoderWorktreeRefusal reason, string sentence) => new(reason, sentence);
 
     private Task<ProcessResult> GitAsync(string repoPath, string[] args, TimeSpan budget, CancellationToken ct) =>
-        launcher.RunAsync(new ProcessRequest("git", TreeGit.Argv(args), repoPath) { Timeout = budget }, ct);
+        launcher.RunAsync(TreeGit.Request(repoPath, budget, args), ct);
 
     private sealed record Listing(IReadOnlyList<CoderWorktreeOutcome.Refused> Refusals, IReadOnlyList<ListedWorktree> Worktrees);
 }

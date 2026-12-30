@@ -2274,7 +2274,7 @@ ${roleSwitchSkew(state.server, s)}
   <div class="field">
     ${labelled('codeWorkspace', 'What a reviewer gets', 'codeWorkspace')}
     ${segmentedRadio('codeWorkspace', s.codeWorkspace, 'What a reviewer gets', [['none', 'Fast — diffs only'], ['worktree', 'Full — with the code']])}
-    <div class="hint">Fast sends the diff, the plan and this project’s rules — and nothing to explore. Measured on one commit: every hosted model found MORE that way, at a half to a third of the tokens. Full also hands them the checkout, for a review that needs the surrounding code.</div>
+    <div class="hint">Fast sends the diff, the plan and this project’s rules — and nothing to explore. Measured on one commit: every hosted model found MORE that way, at a half to a third of the tokens. Full also gives a CLI reviewer a read-only copy of the committed files, for a review that needs the surrounding code.</div>
   </div>
   <div class="hint"><b>Conventions</b> is a code role of its own, with one prompt: it judges the diff against the rules this project has written down \u2014 <code>CLAUDE.md</code>, <code>AGENTS.md</code>, <code>GEMINI.md</code>, <code>.claude/rules</code> \u2014 and nothing else, and it is skipped in a repository that wrote none. The other code roles spend every round on their own subject; a round you have not picked asks that role\u2019s universal question.</div>
 ${conventionsSkew(state.server)}

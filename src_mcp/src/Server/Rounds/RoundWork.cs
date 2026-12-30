@@ -63,6 +63,10 @@ internal sealed record RoundWork(
     /// </summary>
     public RoundScratch Scratch { get; init; } = RoundScratch.None;
 
+    /// <summary>What the reviewer line says when the round was to have a copy of the code and has none; empty otherwise.</summary>
+    internal string CodeNotSeen =>
+        Scratch.WhyNoCode is { Length: > 0 } why ? $"; no reviewer saw the project's code around the change: {why}" : string.Empty;
+
     public RoundWork(IReadOnlyList<ReviewerWork> reviewers, IReadOnlyList<SkippedRole> notAsked)
         : this(reviewers, notAsked, [])
     {

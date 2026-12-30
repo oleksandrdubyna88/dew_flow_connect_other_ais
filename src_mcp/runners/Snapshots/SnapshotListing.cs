@@ -165,7 +165,8 @@ internal sealed class SnapshotListing(IProcessLauncher launcher)
             return (false, string.Empty, $"{dir} does not exist");
         }
 
-        var result = await launcher.RunAsync(new ProcessRequest("git", args, dir) { Timeout = ReviewTreeRoot.Asking }, ct);
+        // Reading the index is enough for git to start the file monitor that is configured.
+        var result = await launcher.RunAsync(TreeGit.Request(dir, ReviewTreeRoot.Asking, args), ct);
 
         return result.ExitCode == 0 && !result.TimedOut
             ? (true, result.StdOut, string.Empty)

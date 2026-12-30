@@ -83,12 +83,13 @@ internal sealed class RosterBuilder(
 
     /// <summary>
     /// The round's own scratch (<see cref="RoundScratch"/>), prepared before the roster is built because a snapshot is made
-    /// asynchronously and <see cref="BuildWork"/> is not: a path for the round's Vibe homes (D17), and — when this stage
-    /// mounts a checkout and a runnable row of it runs on a runtime that asks (<see cref="IReviewerRuntime.NeedsASanitisedSnapshot"/>,
-    /// D6) — ONE sanitised snapshot of the pinned tree, shared by every such reviewer. Never a vendor name: the adapter says.
+    /// asynchronously and <see cref="BuildWork"/> is not: a path for the round's Vibe homes (D17), and — when this stage reads the
+    /// code and a runnable row of it reads files (<see cref="IReviewerRuntime.ReadsTheCheckout"/>) — ONE sanitised snapshot of the
+    /// pinned tree, shared by every such reviewer (issue #1201). Never a vendor name: the adapter says.
     /// </summary>
+    /// <param name="commit">The commit the tree stands at — empty for a stage that reads no code.</param>
     internal async Task<RoundScratch> ScratchAsync(
-        Runners.Processes.IProcessLauncher launcher, Stage stage, string worktreePath, bool readsCheckout, CancellationToken ct)
+        Runners.Processes.IProcessLauncher launcher, Stage stage, string worktreePath, bool readsCheckout, string commit, CancellationToken ct)
     {
         var scratch = ReserveScratch();
         if (!SnapshotWanted(stage, readsCheckout))
@@ -96,24 +97,13 @@ internal sealed class RosterBuilder(
             return scratch;
         }
 
-        Runners.Snapshots.SnapshotOutcome made;
-        try
+        var filled = await scratch.WithTheCodeAsync(launcher, worktreePath, commit, ct);
+        if (filled.WhyNoCode.Length > 0)
         {
-            made = await new Runners.Snapshots.ReviewSnapshots(launcher).MakeAsync(new Runners.Snapshots.SnapshotSource.Pinned(worktreePath), scratch.Directory, ct);
-        }
-        catch
-        {
-            // The engine disposes a scratch it was HANDED; this one never was, so its reservation would stay locked until a restart.
-            scratch.Dispose();
-            throw;
+            log.Warning("the round runs without the project's code: {Reason}", filled.WhyNoCode);
         }
 
-        if (made is Runners.Snapshots.SnapshotOutcome.Refused refused)
-        {
-            log.Warning("the round's sanitised snapshot was refused: {Reason}", refused.Reason);
-        }
-
-        return scratch.With(made);
+        return filled;
     }
 
     /// <summary>The round's scratch with no tree in it: its path, and its one-shot folder when a runnable row keeps a home.</summary>
@@ -127,10 +117,9 @@ internal sealed class RosterBuilder(
     internal IReadOnlyList<IReviewerRuntime> RuntimesFor(Stage stage) =>
         [.. _settings.Providers.Where(p => p.Serves(stage)).Where(_canRun).Select(p => _runtimeFor(p)).OfType<IReviewerRuntime>()];
 
-    /// <summary>A checkout this stage mounts, and a runnable row serving it on a runtime that must not start in it.</summary>
+    /// <summary>A stage that reads the code, in the full mode, and a runnable row serving it whose runtime reads files.</summary>
     private bool SnapshotWanted(Stage stage, bool readsCheckout) =>
-        readsCheckout && _settings.CodeWorkspace != "none"
-        && _settings.Providers.Where(p => p.Serves(stage)).Where(_canRun).Any(p => _runtimeFor(p)?.NeedsASanitisedSnapshot == true);
+        readsCheckout && _settings.CodeWorkspace != "none" && RuntimesFor(stage).Any(runtime => runtime.ReadsTheCheckout);
 
     /// <summary>
     /// Asks every runnable codex executable whose answer can change an argv whether it can be told the standard tier —
@@ -138,11 +127,17 @@ internal sealed class RosterBuilder(
     /// </summary>
     /// <remarks>
     /// Every runnable row, not only the ones serving the stage: the security lane names its own vendors, and one more
-    /// distinct executable asked costs half a second where a missed one fails every launch on 0.110–0.130.
+    /// distinct executable asked costs half a second where a missed one fails every launch on 0.110–0.130. Asked from an
+    /// empty folder of its own: the round's may be the reviewed branch's tree, and no reviewer CLI starts there (issue #1201).
     /// </remarks>
-    internal Task<CodexTiers> CodexTiersAsync(Runners.Processes.IProcessLauncher launcher, string workingDirectory, CancellationToken ct) =>
-        CodexTiers.AskAsync(
-            _settings.Providers.Where(_canRun).SelectMany(RuntimeRow), launcher, workingDirectory, log, ct);
+    internal async Task<CodexTiers> CodexTiersAsync(Runners.Processes.IProcessLauncher launcher, CancellationToken ct)
+    {
+        using var scratch = RoundScratch.Reserve(note => log.Warning("{Note}", note));
+        var empty = Directory.CreateTempSubdirectory("coai-noworkspace-").FullName;
+        scratch.Owns(empty);
+
+        return await CodexTiers.AskAsync(_settings.Providers.Where(_canRun).SelectMany(RuntimeRow), launcher, empty, log, ct);
+    }
 
     private IEnumerable<(ProviderSettings Provider, IReviewerRuntime Runtime)> RuntimeRow(ProviderSettings provider) =>
         _runtimeFor(provider) is { } runtime ? [(provider, runtime)] : [];
@@ -189,8 +184,8 @@ internal sealed class RosterBuilder(
         // The feature stage's source turns (S3.2): the round's one resolver and the follow-up cap. Absent
         // — every other stage, and the feature stage with the follow-ups switched off — is a single turn.
         Runners.Feature.SourceTurns? source = null,
-        // The round's own scratch (ScratchAsync): its snapshot and the folder its Vibe homes live in. Absent, a runtime that
-        // must not start in the checkout is LEFT OUT of a stage that mounts one, with its reason — never started in it.
+        // The round's own scratch (ScratchAsync): its snapshot and the folder its Vibe homes live in. Absent, or with no
+        // snapshot in it, every reviewer starts in an empty folder — never in the worktree (issue #1201).
         RoundScratch? scratch = null,
         // The shared conventions the stage read for this round (ConventionsCopy), frozen here into the round's scratch.
         // Absent — a caller that reads none — is no shared section at all.
@@ -267,11 +262,11 @@ internal sealed class RosterBuilder(
         var outputDir = Directory.CreateTempSubdirectory("coai-answers-").FullName;
         _pruneOldAnswerDirs();
         var repairDir = Directory.CreateTempSubdirectory("coai-repair-").FullName;
-        var (launchDir, hasCheckout) = RosterFrame.Directories(WorkspaceOf(row), worktreePath, readsCheckout);
         var roundScratch = scratch ?? RoundScratch.None;
+        var (launchDir, hasCheckout) = RosterFrame.Directories(WorkspaceOf(row), worktreePath, readsCheckout, roundScratch.Tree);
         // D4: the two folders that are always empty are the round's to remove when it ends; `coai-answers-` keeps the six-hour sweep.
         roundScratch.Owns(repairDir);
-        RosterFrame.OwnTheWorkspace(roundScratch, launchDir, worktreePath);
+        RosterFrame.OwnTheWorkspace(roundScratch, launchDir, worktreePath, hasCheckout);
 
         return new RosterFrame(stage, row, context, schemaFile, outputDir, repairDir, launchDir, hasCheckout,
             source ?? Runners.Feature.SourceTurns.None, tiers, roundScratch);
@@ -348,9 +343,7 @@ internal sealed class RosterBuilder(
     /// any. (codex and gemini, story B2's code round.)</para>
     /// <para>An api row's module may refuse its own settings — said here before any request is sent to be answered 400
     /// after a round trip.</para>
-    /// <para>Then the directory: the stage's, or — for a runtime that must not start in a checkout — the round's sanitised
-    /// snapshot, its citations mapped back through the snapshot's manifest (D6); left out, with the reason, when the round
-    /// has none to give it (<see cref="PlaceFor"/>).</para>
+    /// <para>Then the directory (<see cref="PlaceFor"/>).</para>
     /// </remarks>
     private LaunchPlace PlaceOf(
         RosterFrame frame, ProviderSettings provider, string role, IReviewerRuntime runtime, ApiRowView api, PromptChoice choice) =>
@@ -380,7 +373,8 @@ internal sealed class RosterBuilder(
         var material = ReviewerMaterial.For(frame.HasCheckout, runtime, frame.Row.Reads);
         var instruction = InstructionFor(provider, runtime);
         string Compose(string shared) =>
-            _reviewerPrompt.ComposePrompt(choice, shared + frame.Context, material, frame.Row.Answers, frame.FollowUps, instruction, frame.CodeCommit);
+            _reviewerPrompt.ComposePrompt(choice, shared + frame.Context, material, frame.Row.Answers, frame.FollowUps, instruction, frame.CodeCommit,
+                runtime.ReadsTheCheckout ? frame.Scratch.WhyNoCode : string.Empty);
 
         if (PointedAtShared(frame, runtime))
         {
@@ -493,27 +487,12 @@ internal sealed class RosterBuilder(
     private static IReadOnlyList<string> Redacting(string instruction) => instruction.Length == 0 ? [] : [instruction];
 
     /// <summary>
-    /// Where one runtime's review launch starts. A runtime that may start in the checkout starts where the stage says; one
-    /// that asks for a sanitised snapshot (D6) starts in the round's snapshot when the stage mounts a checkout — and is
-    /// refused, never started in the checkout, when the round has no snapshot to give it. Without a checkout (a plan
-    /// round's empty folder, the "none" workspace) there is nothing of the branch's to keep it from, and it starts there.
+    /// Where one runtime's review launch starts: the folder the round starts everybody in. When that is the round's snapshot
+    /// (<paramref name="hasCheckout"/>), the citations are mapped back through its manifest (D6).
     /// </summary>
     internal static LaunchPlace PlaceFor(IReviewerRuntime runtime, string launchDir, bool hasCheckout, RoundScratch scratch) =>
         runtime.KeepsAHome && scratch.HomesRefusal.Length > 0 ? new LaunchPlace.Refused(scratch.HomesRefusal)
-        : hasCheckout && (runtime.NeedsASanitisedSnapshot || StartsInTheSnapshot(launchDir, scratch.Tree)) ? InTheSnapshot(scratch.Tree)
-        : new LaunchPlace.At(launchDir, CitedAsWritten.Instance);
-
-    /// <summary>Whether the stage itself starts everybody in the snapshot (the gates), so every citation is mapped back through its manifest.</summary>
-    private static bool StartsInTheSnapshot(string launchDir, RoundTree tree) => tree is RoundTree.Made made && made.Snapshot.Root == launchDir;
-
-    /// <summary>The round's snapshot as a launch directory — or why there is none to give.</summary>
-    private static LaunchPlace InTheSnapshot(RoundTree tree) => tree switch
-    {
-        RoundTree.Made made => new LaunchPlace.At(made.Snapshot.Root, made.Snapshot),
-        RoundTree.Refused refused => new LaunchPlace.Refused(refused.Reason),
-        _ => new LaunchPlace.Refused(
-            "no sanitised snapshot of the tree was made for this round, and this runtime is never started in the checkout itself (D6)"),
-    };
+        : new LaunchPlace.At(launchDir, hasCheckout && scratch.Tree is RoundTree.Made made ? made.Snapshot : CitedAsWritten.Instance);
 
     /// <summary>A CLI row seen through no module: the generic defaults, which nothing below reads for it.</summary>
     private static readonly ApiRowView NotApi = new(
