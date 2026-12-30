@@ -1,20 +1,56 @@
 # Changelog
 
-## Unreleased
+## Extension 3.1.0 — 2026-12-30
+
+Install it together with Server 3.1.0.
+
+**Design gates and Architecture gates in the sidebar (#1184, #1195).** They replace **Active gates** and **Active
+consultations**; every round and consultation is still in **Show review rounds**. Each section lists the files where an agent
+drew variants of a change, the ones that wait for you first. **Open** shows the page: Today beside the variants, with zoom,
+change marks, full screen and **Save a copy**. Choose a variant, or "Neither — draw new ones" with a note, and press
+**Send**; nothing is preselected. In **Reviews › Stages** each gate has **Wait for me** (default) or **Let the models
+pick**. With an older server both sections say to update coai-mcp.
+
+**The snippet for `AGENTS.md` is now version 22.** It names the two lines every plan carries and the three gate tools. The
+extension offers **Update the snippet** for an older block.
 
 **Paste image into Claude session: a picture button in the terminal's title bar (#1187).** Claude Code on a server, or in
 tmux inside WSL, cannot see the clipboard of your computer. The new button (after **AI accounts and usage**, in a window
 on Windows; also in the command palette, and Ctrl+Shift+Alt+V in a terminal) takes the image from the clipboard, stores it
 as a private file on the machine where the saved session of the active terminal runs, and pastes its path into Claude
 Code, which shows it as `[Image #1]`. Enter is not pressed. The image goes only to the session that the terminal surely
-shows: when the title or the program of the terminal does not fit the saved session, nothing is sent. Sessions in a WSL
-distro of this computer work now. **Sessions on a server need a newer CredsForDevs that can take an image; until then the
-button says so and sends nothing.**
+shows: when the title or the program of the terminal does not fit the saved session, nothing is sent. It works for sessions
+in a WSL distro of this computer and for sessions on a server. **For a server you need CredsForDevs 1.31.0 and creds-mcp
+0.16.0 or newer**; CredsForDevs asks for your consent first. With an older one the button says so and sends nothing.
 
 **Better prompts for the design and architecture gates (#1175).** The two prompts that review the drawn variants are no
 longer first drafts. The reviewer now checks the file for one kind of problem at a time, tries to disprove every find,
 and reports only what is left. In a test on 16 files both prompts found every planted problem that the first drafts
 found, with about a third fewer findings that help nobody. A prompt that you edited yourself stays as you saved it.
+
+**The Antigravity default is Gemini Neon (low) (#1200).** See Server 3.1.0. A model you chose yourself is not changed.
+
+## Server 3.1.0 — 2026-12-30
+
+**The design gate and the architecture gate (#1176, #1179, #1195).** A plan now says whether it changes the UI or the
+architecture, in two lines: `UI change: yes|no — <reason>` and `Architecture change: yes|no — <reason>`.
+**`review_plan` refuses a plan without them**, before any round is spent, and shows the two lines to add. When the answer is
+yes, code review waits: the agent draws two or three variants beside today's state, other vendors' models review them once
+(`review_variants`), `show_variants` builds the page, and `variant_choice` waits for the decision. By default you choose.
+With `COAI_DESIGN_GATE_PICKER` or `COAI_ARCHITECTURE_GATE_PICKER` set to `models`, the models choose, and only when all of
+them agree; otherwise the file waits for you. The code reviewers then read the chosen variant and your note.
+
+**The reviewers of both gates see the project's code (#1203).** They, and the models that choose, get a read-only copy of
+the committed files, and read only what a check of the drawings needs. The setting "What a reviewer gets" covers code and
+tests rounds only. **To keep the code from a vendor at the gates, switch that vendor or the gate's role off.**
+
+**The review prompts of both gates are measured ones (#1198).** Against the first drafts they find the same planted defects
+with about a third fewer worthless findings. They were measured with Claude Sonnet and GPT, not yet with Gemini.
+
+**The Antigravity default is Gemini Neon (low), and a refused model says so (#1200).** agy 1.6.5 dropped
+`gemini-3.8-flash-low`, so an Antigravity reviewer with no model of its own failed at once. The default is now
+`gemini-4-neon-low`. When agy does not know a model, the answer names that model and tells you to choose another one in the
+settings; `agy models` lists the ones your agy knows.
 
 ## Extension 3.0.0 — 2026-12-29
 
