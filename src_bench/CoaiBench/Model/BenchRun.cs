@@ -102,9 +102,19 @@ public sealed record RunRecord(Case Case, string Arm, int Repeat, int Lane)
     /// <remarks>
     /// The lane is deliberately not part of it: which lane picked a cell up is an accident of
     /// scheduling, and a campaign resumed with a different lane count must still recognise its own
-    /// finished work.
+    /// finished work. A variants case adds its gate and its file, and prompt overrides add their digest: under the same name,
+    /// another file or another prompt text is another measurement.
     /// </remarks>
-    public string Key => $"{Arm}|{Case.Name}|{Repeat}";
+    public string Key => KeyOf(Case, Arm, Repeat, Prompts);
+
+    /// <summary>The key of a run that has not run yet, for the same comparison.</summary>
+    public static string KeyOf(Case work, string arm, int repeat, string prompts) =>
+        $"{arm}|{work.Name}|{repeat}"
+        + (work.Gate.Length > 0 ? $"|{work.Gate}|{work.VariantsFile}" : string.Empty)
+        + (prompts.Length > 0 ? $"|{prompts}" : string.Empty);
+
+    /// <summary>The digest of the prompt overrides this run was given, or empty when it had the shipped prompts.</summary>
+    public string Prompts { get; init; } = string.Empty;
 
     public DateTime StartedUtc { get; init; } = DateTime.UtcNow;
 

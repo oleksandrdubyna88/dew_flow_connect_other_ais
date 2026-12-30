@@ -43,7 +43,17 @@ public static class GateOpening
 
             var (resolved, _) = await client.CallAsync("resolve", Args(options.Repo, branch, ("decisions", "[]")), deadline.Token);
 
-            return RoundRunner.RefusalIn(resolved);
+            if (RoundRunner.RefusalIn(resolved) is { Length: > 0 } refused)
+            {
+                return refused;
+            }
+
+            // A plan that declares both changes opens the architecture gate first, and a design case would measure a refusal.
+            var stage = resolved?["stage"]?.GetValue<string>() ?? string.Empty;
+
+            return stage.Equals(work.Gate + "Gate", StringComparison.OrdinalIgnoreCase)
+                ? string.Empty
+                : $"the plan opened '{stage}', not the {work.Gate} gate that this case measures";
         }
         catch (Exception e) when (e is OperationCanceledException or IOException or InvalidOperationException)
         {

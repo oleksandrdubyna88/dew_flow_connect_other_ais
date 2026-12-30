@@ -87,7 +87,8 @@ reviewer gets a checkout of it is the product's own setting: `--set COAI_CODE_WO
 product's default, and the example below) does not. The session gets to
 the gate through a plan round with one reviewer whose program does not exist, so no vendor is paid for a plan review that
 the case does not measure. `--prompt design-variants=<file>` writes a prompt override into the run's own data directory; it
-is refused without `--isolate`, because in the real one it would change the operator's own reviews.
+is refused without `--isolate`, because in the real one it would change the operator's own reviews. `judge` refuses variants
+runs: it shows its model only code, so it would judge these findings without the variants file.
 
 ```bash
 $BENCH run --repo <checkout> --corpus variants.json --vendors-from vendors.json --arm codex --isolate \

@@ -159,8 +159,23 @@ public static class Program
                 + "somebody's quota on a guess");
         }
 
+        wrong.AddRange(options.Prompts.Select(p => WrongPrompt(p.Key, p.Value)).Where(said => said.Length > 0));
+
         return string.Join("\n", wrong);
     }
+
+    /// <summary>The server's own limit for an override file (RolePrompts.OverrideCapBytes).</summary>
+    private const long OverrideCapBytes = 64 * 1024;
+
+    /// <summary>
+    /// Why a prompt override would not be used. The server skips such a file and takes the shipped prompt, so the campaign would
+    /// measure the wrong text.
+    /// </summary>
+    private static string WrongPrompt(string id, string path) =>
+        !File.Exists(path) ? $"--prompt {id}: no file at '{path}'"
+        : new FileInfo(path).Length > OverrideCapBytes ? $"--prompt {id}: '{path}' is larger than {OverrideCapBytes / 1024} KiB, and the server does not read it"
+        : string.IsNullOrWhiteSpace(File.ReadAllText(path)) ? $"--prompt {id}: '{path}' has no text, and the server would use the shipped prompt"
+        : string.Empty;
 
     /// <summary>
     /// The server to drive: the one named, or the INSTALLED one.
@@ -210,6 +225,12 @@ public static class Program
         }
 
         var runs = await RunStore.LoadAsync(options.RunsFile, ct);
+        if (runs.FirstOrDefault(run => run.Case.Gate.Length > 0) is { } variants)
+        {
+            return Refuse($"'{variants.Case.Name}' is a variants run, and this judge shows only code: it would judge the findings "
+                + "without the variants file. Judge them outside the bench, with the plan and the variants file");
+        }
+
         var judge = new Judge("claude", options.Judge, options.Repo);
         var judged = await JudgePass.RunAsync(
             runs,

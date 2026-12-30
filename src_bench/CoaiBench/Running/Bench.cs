@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 using CoaiBench.Cli;
 using CoaiBench.Model;
 
@@ -63,12 +65,18 @@ public sealed class Bench(
                 + $"{todo.Count} to go, {lanes} in flight"
             : $"{cells.Count} run(s) over {options.Arms.Count} arm(s), {lanes} in flight");
 
+        if (options.Isolate && options.Parallel > 0)
+        {
+            // One directory for every lane: written once, here, because a server that is already up reads these files.
+            SeedPrompts(SharedDataDir);
+        }
+
         await Task.WhenAll(Enumerable.Range(1, lanes).Select(lane => Task.Run(async () =>
         {
             for (var at = Interlocked.Increment(ref next); at < todo.Count && !ct.IsCancellationRequested;
                  at = Interlocked.Increment(ref next))
             {
-                var run = await OneAsync(todo[at], lane, ct);
+                var run = (await OneAsync(todo[at], lane, ct)) with { Prompts = PromptsDigest() };
                 done[at] = run;
                 say(Line(run));
                 await finished(run);
@@ -85,7 +93,13 @@ public sealed class Bench(
             .Select(r => r!)];
     }
 
-    private static string KeyOf(Cell cell) => $"{cell.Arm}|{cell.Case.Name}|{cell.Repeat}";
+    private string KeyOf(Cell cell) => RunRecord.KeyOf(cell.Case, cell.Arm, cell.Repeat, PromptsDigest());
+
+    /// <summary>One digest over the ids and texts of the overrides, in a fixed order; empty without any.</summary>
+    private string PromptsDigest() => _prompts.Count == 0
+        ? string.Empty
+        : Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join(
+            '\0', _prompts.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}\0{p.Value}")))));
 
     /// <summary>
     /// The branch a run is reviewed on: a ref OF ITS OWN at the case's commit, or the checkout as it
@@ -182,7 +196,11 @@ public sealed class Bench(
         }
 
         Sessions.Reset(dataDir, options.Repo, BranchFor(cell));
-        SeedPrompts(dataDir);
+        if (options.Isolate && options.Parallel == 0)
+        {
+            SeedPrompts(dataDir);
+        }
+
         var opening = Stopwatch.StartNew();
         if (cell.Case.Gate.Length > 0
             && await GateOpening.OpenAsync(options, cell.Case, dataDir, env, BranchFor(cell), ct) is { Length: > 0 } notOpened)
@@ -213,13 +231,23 @@ public sealed class Bench(
     private readonly Dictionary<string, string> _prompts =
         options.Prompts.ToDictionary(p => p.Key, p => File.ReadAllText(p.Value), StringComparer.Ordinal);
 
-    /// <summary>The campaign's prompt overrides, where the server reads them.</summary>
+    /// <summary>
+    /// The campaign's prompt overrides, where the server reads them — and no others. Only for a directory of the bench's own.
+    /// </summary>
+    /// <remarks>An override that an earlier campaign left in the same directory would be measured in place of the shipped prompt.</remarks>
     private void SeedPrompts(string dataDir)
     {
+        var folder = Path.Combine(dataDir, "prompts");
+        if (Directory.Exists(folder))
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        // The directory itself too: the server refuses every tool while its data directory does not exist.
+        Directory.CreateDirectory(folder);
         foreach (var (id, text) in _prompts)
         {
-            Directory.CreateDirectory(Path.Combine(dataDir, "prompts"));
-            File.WriteAllText(Path.Combine(dataDir, "prompts", id + ".md"), text);
+            File.WriteAllText(Path.Combine(folder, id + ".md"), text);
         }
     }
 
@@ -235,8 +263,10 @@ public sealed class Bench(
         !options.Isolate
             ? RealDataDir
             : options.Parallel > 0
-                ? Path.Combine(options.OutDir, "data-shared")
+                ? SharedDataDir
                 : Path.Combine(options.OutDir, "data", $"{cell.Arm}-{cell.Case.Name}-{cell.Repeat}-{lane}");
+
+    private string SharedDataDir => Path.Combine(options.OutDir, "data-shared");
 
     /// <summary>The directory the panel reads — which is why the rounds appear in it.</summary>
     internal static string RealDataDir => Path.Combine(
