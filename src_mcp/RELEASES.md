@@ -3,6 +3,20 @@
 > The next release of coai-mcp is 2.0.0, requested by hand with a `Release-As: 2.0.0` footer: the v1 data migration runs only from major version 2 (v2 epoch 1, E5).
 > What changes for a person is in `RELEASE_NOTES_2.0.md` at the repository root.
 
+## [3.1.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/mcp-v3.0.0...mcp-v3.1.0) (2026-12-30)
+
+
+### Features
+
+* **gates:** the design and architecture gate stages, their three tools and the model pick ([#1179](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1179)) ([6e496a8](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/6e496a8de1bcab5d23b0002ca4f3141208e843d1))
+* **gates:** the reviewers of both gates see the project's committed code by default ([#1203](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1203)) ([2ffc7dd](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/2ffc7ddc124eb3c0b2b1b1b140cdc4acb6c7ddc0))
+
+
+### Bug Fixes
+
+* **agy:** the Antigravity default is Gemini Neon (low), and a refused model name says so ([#1200](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1200)) ([b84b580](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/b84b58052b3c69aa29e4b72730319c0acc92d533)), closes [#1194](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1194)
+* **gates:** review a redraw; show gate drawings whole, centred and readable ([#1195](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1195)) ([0c819c7](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/0c819c7f311a323f842656ff400ed4b53684b871))
+
 ## [3.0.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/mcp-v2.4.1...mcp-v3.0.0) (2026-12-29)
 
 
