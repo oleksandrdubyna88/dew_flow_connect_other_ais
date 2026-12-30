@@ -173,7 +173,9 @@ test('a decline ends its host for good: no other session of it is asked for, now
   declined.open(tab('h3', 'd'));
   const ignored = startWindow(state, () => ({ sentence: 'Nobody answered.', changed: false, refused: 'unanswered' }));
   await ignored.start();
-  assert.deepEqual(ignored.asked, ['c'], 'the call of the other host waited in the lane and is not sent');
+  // The start of the window, the sidebar and the sessions view each ask for the one pass.
+  await ignored.start();
+  assert.deepEqual([ignored.asked, ignored.said.length], [['c'], 1], 'the call of the other host waited in the lane and is not sent; the next one who asks starts no second pass and repeats no notice');
   assert.deepEqual(ignored.tabs.list(), [tab('h3', 'd')]);
 });
 
@@ -290,6 +292,11 @@ async function startShell(name: string, ...remembered: OpenTab[]) {
 
       return holder[Symbol.for('coai.test.startSessions')] as () => Promise<void>;
     },
+    /** Waits until creds is started, which is before the first call to it. */
+    credsStarted: async (): Promise<void> => {
+      for (let look = 0; look < 5_000 && !active; look += 1) { await new Promise((resolve) => { realSetTimeout(resolve, 1); }); }
+    },
+    remembered: () => (context.workspaceState as RecordMemento).get<readonly unknown[]>(OPEN_TABS_KEY),
     /** Waits for the first open call to creds. */
     opened: async (): Promise<void> => {
       for (let look = 0; look < 500 && opensOf(record).length === 0; look += 1) { await new Promise((resolve) => { realSetTimeout(resolve, 10); }); }
@@ -318,11 +325,14 @@ test('the window starts and nobody opens anything of coai: the remembered sessio
   const shell = await startShell('ssh-tabs-start', tab('h1', 'work'));
   try {
     shell.fire();
+    await shell.credsStarted();
+    assert.equal(shell.credsRuns(), true, 'the start of the window alone starts creds, which does not start by itself in a window that does not show it');
+    // The sidebar asks while the first pass is under way and the tab is still remembered: it makes no second open, and what it started has ended when its answer comes.
+    const fromSidebar = (await shell.showSidebar())();
+    assert.equal(shell.remembered()?.length, 1);
     await shell.opened();
-    assert.equal(opensOf(shell.record).length, 1, 'by the start of the window alone');
-    await (await shell.showSidebar())();
+    await fromSidebar;
 
-    assert.equal(shell.credsRuns(), true, 'a remembered session starts creds, which does not start by itself in a window that does not show it');
     assert.deepEqual(opensOf(shell.record).map((line) => [line.entry, line.sessionMode]), [['h1', 'attach-only']], 'one open, and it can never make a session');
     assert.ok((linesOf(shell.record).find((line) => line.method === 'start')?.env as readonly string[]).includes('CREDS_WINDOW'), 'creds-mcp is told which window asks');
   } finally {
