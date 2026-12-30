@@ -2,15 +2,13 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using CoaiMcp.Core.Notices;
+using CoaiMcp.Server;
 
 namespace CoaiMcp.Hooks;
 
 /// <summary>The reasons the hook could not try at all. Each is a closed code word, and the word is the subject of its notice.</summary>
 internal static class AskHookFailures
 {
-    /// <summary>consask is switched off, its rows cannot be read, none is on, or the quota is spent.</summary>
-    public const string ConsaskUnavailable = "consask-unavailable";
-
     /// <summary>The internal deadline came before the rows ended.</summary>
     public const string Deadline = "deadline";
 
@@ -20,7 +18,18 @@ internal static class AskHookFailures
     /// <summary>The road stopped on a fault nobody expected (a broken text, a store that failed): the person got the widget.</summary>
     public const string Unexpected = "unexpected";
 
-    public static readonly IReadOnlyList<string> All = [ConsaskUnavailable, Deadline, OutputNotWritten, Unexpected];
+    /// <summary>Why the rows could not be asked at all, each its own code word (<see cref="HookConsulted"/>), and what the notice says of it: the cause and nothing else (issue #1206).</summary>
+    public static readonly IReadOnlyDictionary<string, string> NotAsked = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        [HookConsulted.Off] = "consask is switched off",
+        [HookConsulted.RowsUnreadable] = "the consask rows in the settings cannot be read",
+        [HookConsulted.NoRow] = "no consask row is switched on",
+        [HookConsulted.QuotaSpent] = "the consask questions of this session are used up",
+        [HookConsulted.NoRepository] = "git finds no repository in the folder of the session",
+        [HookConsulted.BadArguments] = "the question is longer than consask takes",
+    };
+
+    public static readonly IReadOnlyList<string> All = [.. NotAsked.Keys, Deadline, OutputNotWritten, Unexpected];
 }
 
 /// <summary>
@@ -99,9 +108,18 @@ internal sealed class AskHookNotices(Func<ServerNotice, bool> write, QuestionWin
             Subject = reason,
             Title = TitleOf(reason),
             Detail = ServerNotice.Shortened(detail, Redaction.DetailLimit),
-            Cure = "Claude Code showed its own question to you, so nothing is lost. Look at the consask settings, or set COAI_ASK_HOOK to 0 to stop the hook.",
+            Cure = CureOf(reason),
         });
     }
+
+    /// <summary>What a person can do: the settings are named only for a cause they cure.</summary>
+    private static string CureOf(string reason) => reason switch
+    {
+        HookConsulted.NoRepository => "Nothing is needed. The consultants read the committed files of a repository, so a question outside one always comes to you.",
+        HookConsulted.Off or HookConsulted.NoRow or HookConsulted.RowsUnreadable =>
+            "Look at the consask settings. If your settings are in another data folder than the one named here, reload the VS Code window: coai then gives the hook the folder of your settings. COAI_ASK_HOOK=0 stops the hook.",
+        _ => "Claude Code showed its own question to you, so nothing is lost. Look at the consask settings, or set COAI_ASK_HOOK to 0 to stop the hook.",
+    };
 
     private bool FirstToday(string reason, string today)
     {
@@ -118,9 +136,9 @@ internal sealed class AskHookNotices(Func<ServerNotice, bool> write, QuestionWin
 
     private static string TitleOf(string reason) => reason switch
     {
-        AskHookFailures.ConsaskUnavailable => "The question hook could not ask the consultants: consask is off, has no row, or its quota is spent",
         AskHookFailures.Deadline => "The question hook ran out of time before the consultants answered",
         AskHookFailures.OutputNotWritten => "The question hook could not write its answer",
+        _ when AskHookFailures.NotAsked.TryGetValue(reason, out var cause) => $"The question hook could not ask the consultants: {cause}",
         _ => "The question hook stopped on a fault, so the person was asked",
     };
 

@@ -1,0 +1,68 @@
+namespace CoaiMcp.Install;
+
+/// <summary>
+/// The data folder a person chose, as everything the installer writes names it: the directory and the side of ONE source, never a directory of one and a side of another (issue #1206).
+/// </summary>
+/// <remarks>
+/// <para><b>Why the installer writes it.</b> Claude Code starts a hook and a mod's program with its own environment, not with the <c>env</c> of the MCP entry. Without the folder on their command line they read the default
+/// folder, where the person's settings and consask rows are not.</para>
+/// <para>A folder and a side name are not secret: they are the two names <see cref="CodexMcp.NonSecretEnv"/> lets on a command line.</para>
+/// </remarks>
+internal sealed record DataFolder(string Directory, string Side)
+{
+    internal const string DirectoryKey = "COAI_DATA_DIR";
+
+    internal const string SideKey = "COAI_DATA_SIDE";
+
+    internal const string DirectoryFlag = "--data-dir";
+
+    internal const string SideFlag = "--data-side";
+
+    /// <summary>The folder <paramref name="env"/> names, or none: a side with no directory names nothing (the rule of <c>PanelSettings</c>).</summary>
+    internal static DataFolder? Of(Func<string, string?> env) =>
+        env(DirectoryKey)?.Trim() is { Length: > 0 } directory ? new DataFolder(directory, env(SideKey)?.Trim() ?? string.Empty) : null;
+
+    /// <summary>
+    /// The folder of one installer run: the run's own environment (the extension passes the folder chosen in its settings), else the environment of the <c>coai</c> entry in Claude's user file (a run by hand
+    /// follows the server the person really uses), else none. A relative directory of the run is made absolute, because a hook starts in the project folder; an entry's is kept as written.
+    /// </summary>
+    internal static DataFolder? Chosen(Func<string, string?> env, ConfigRead claudeEntry) =>
+        Of(env) is { } given ? given with { Directory = Path.GetFullPath(given.Directory) }
+        : claudeEntry is ConfigRead.Found { Entry: { IsOurs: true } entry } ? Of(name => entry.Env.GetValueOrDefault(name))
+        : null;
+
+    /// <summary>The folder a command line names after its mode word, or none. A flag with no value and an unknown word are passed over: the mode that reads them fails open.</summary>
+    internal static DataFolder? FromArgs(IReadOnlyList<string> args) =>
+        Of(name => ValueOf(args, name == DirectoryKey ? DirectoryFlag : SideFlag));
+
+    private static string? ValueOf(IReadOnlyList<string> args, string flag)
+    {
+        for (var at = 1; at < args.Count - 1; at++)
+        {
+            if (args[at] == flag)
+            {
+                return args[at + 1];
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The arguments that name it: what <see cref="FromArgs"/> reads back.</summary>
+    internal IReadOnlyList<string> Args => Side.Length > 0 ? [DirectoryFlag, Directory, SideFlag, Side] : [DirectoryFlag, Directory];
+
+    /// <summary>The environment of an MCP entry that names it.</summary>
+    internal IReadOnlyDictionary<string, string> Env => Side.Length > 0
+        ? new Dictionary<string, string>(StringComparer.Ordinal) { [DirectoryKey] = Directory, [SideKey] = Side }
+        : new Dictionary<string, string>(StringComparer.Ordinal) { [DirectoryKey] = Directory };
+
+    /// <summary>
+    /// Makes it the data folder of THIS process, so its settings, notices and vault, and the <c>coai-mcp</c> modes it starts for its rows, all read one folder, as under the MCP server. An inherited side goes when this
+    /// folder has none.
+    /// </summary>
+    internal void IntoThisProcess()
+    {
+        Environment.SetEnvironmentVariable(DirectoryKey, Directory);
+        Environment.SetEnvironmentVariable(SideKey, Side.Length > 0 ? Side : null);
+    }
+}

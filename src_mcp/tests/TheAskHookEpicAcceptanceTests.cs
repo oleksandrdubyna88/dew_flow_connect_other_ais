@@ -105,4 +105,37 @@ public sealed class TheAskHookEpicAcceptanceTests : IAsyncLifetime
         answers[AskHookFixtures.AnimalQuestion]!.GetValue<string>().Should().Be("Dog");
         hook["updatedInput"]!["questions"]!.AsArray().Should().HaveCount(2, "the questions go back as received");
     }
+
+    /// <summary>
+    /// The hook reads the folder the person chose (issue #1206): Claude Code starts the handler with no COAI_* variable, so the installed command line is the only place the folder can come from. Everything here is what the installer
+    /// wrote: the arguments are read out of settings.json, and the rows exist only in the settings file of that folder and side.
+    /// </summary>
+    [Fact]
+    public async Task TheInstalledHandler_AsksTheRowsOfTheChosenDataFolder_WithNoVariableInItsEnvironment()
+    {
+        Steer(("gpt-fake-1", Answer((1, ["Blue"]), (2, ["Dog"]))));
+        using var world = InstallWorld.Create(codex: false);
+        world.DataDir = _data;
+        world.DataSide = "side-a";
+        world.Put(Path.Combine(_data, "side-a", "settings.json"), new JsonObject { ["COAI_CONSASK_ROWS"] = AskHookProcess.RowsJson(1) }.ToJsonString());
+        (await world.RunAsync("--binary", world.Binary)).Code.Should().Be(0);
+        var handler = ClaudeHookFixtures.Handlers(JsonNode.Parse(world.ClaudeSettingsText)!["hooks"]!["PreToolUse"]!.AsArray().Single()).Single()!;
+
+        var start = AskHookProcess.StartInfo(_data, _home, _repo.Path);
+        start.ArgumentList.Clear();
+        foreach (var arg in handler["args"]!.AsArray())
+        {
+            start.ArgumentList.Add(arg!.GetValue<string>());
+        }
+
+        start.Environment.Remove("COAI_DATA_DIR");
+        start.Environment.Remove("XDG_DATA_HOME");
+        start.Environment["LOCALAPPDATA"] = _home;
+        Directory.CreateDirectory(Path.Combine(_home, ".local", "share")); // the default folder is one a real home has
+        var run = AskHookProcess.Run(start, AskHookFixtures.Bytes(Call()));
+
+        run.Code.Should().Be(0, run.Err);
+        run.Out.Should().NotBeEmpty($"the row of the chosen folder answers; the hook said: {run.Err}");
+        JsonNode.Parse(run.Out)!["hookSpecificOutput"]!["updatedInput"]!["answers"]![AskHookFixtures.ColorQuestion]!.GetValue<string>().Should().Be("Blue");
+    }
 }

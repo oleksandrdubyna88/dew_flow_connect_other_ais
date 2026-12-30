@@ -39,7 +39,7 @@ public sealed class TheAskHookRoadTests : IDisposable
     {
         var notices = new AskHookNotices(notice => { _order.Add("notice"); _notices.Add(notice); return true; }, new QuestionWindowStore(_root.Path, _clock), _clock);
 
-        return new AskHookRoad(new RolePrompts(_root.Path), new ClaudeHome(_root.At("projects"), _root.At("sessions")), new Standin(answer, this), notices, _root.Path, _notes.Add);
+        return new AskHookRoad(new RolePrompts(_root.Path), new ClaudeHome(_root.At("projects"), _root.At("sessions")), new Standin(answer, this), notices, _root.Path, "/data/mine", _notes.Add);
     }
 
     private static AskHookConsulted Rows(params string[] texts) =>
@@ -66,5 +66,25 @@ public sealed class TheAskHookRoadTests : IDisposable
 
         _notices.Should().ContainSingle().Which.Code.Should().Be(ServerNoticeCodes.AskHookAnswered);
         _ended.Should().Equal(QuestionOutcomes.AnsweredByHook);
+    }
+
+    /// <summary>A notice that names every cause sends the person to look at settings that are fine (issue #1206): each cause is said alone, with the data folder it was read from, and one a day does not hide another.</summary>
+    [Fact]
+    public async Task ARowThatCannotBeAsked_IsANoticeThatNamesTheOneCauseAndTheDataFolder()
+    {
+        (string Reason, string Said)[] causes =
+        [
+            (HookConsulted.Off, "consask is switched off"),
+            (HookConsulted.NoRow, "no consask row is switched on"),
+            (HookConsulted.QuotaSpent, "the consask questions of this session are used up"),
+            (HookConsulted.NoRepository, "git finds no repository in the folder of the session"),
+        ];
+        foreach (var (reason, _) in causes.Concat(causes))
+        {
+            (await RunAsync(Road(() => AskHookConsulted.Without(reason)), One)).Should().BeNull("the person gets the widget");
+        }
+
+        _notices.Select(notice => notice.Title).Should().Equal(causes.Select(cause => $"The question hook could not ask the consultants: {cause.Said}"));
+        _notices.Should().OnlyContain(notice => notice.Detail!.Contains("/data/mine"));
     }
 }

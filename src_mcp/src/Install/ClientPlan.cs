@@ -121,6 +121,10 @@ internal static class ClientPlan
     private static PlannedTarget Added(IInstallTarget target, string file, ConfigRead.Found found, PlanInputs inputs, McpEntry? interrupted)
     {
         var after = interrupted is null ? target.NewEntry(inputs.Binary) : target.WithCommand(interrupted, inputs.Binary);
+        if (inputs.IsWindows && target is CodexMcp && after.Env.Values.Any(value => value.IndexOfAny(CmdOperators) >= 0))
+        {
+            return PlannedTarget.Refused(target.Cli, target.Kind, file, "the data folder holds a character cmd.exe reads as an operator (one of & % ^ | < >), and `codex mcp add` takes it on its command line; add the entry by hand", found.ShadowedBy);
+        }
 
         return new PlannedTarget(
             target.Cli, target.Kind, file, PlanAction.Add, target.Via(PlanAction.Add), null, after, found.ShadowedBy,
@@ -197,7 +201,7 @@ internal static class ClientPlan
                 return PlannedTarget.Nothing(target.Cli, target.Kind, file, ClaudeMod.NoPathToRestore, found.ShadowedBy);
             }
 
-            before = kind == ClaudeMod.RestoreKind.Removal ? null : new McpEntry(before.Command, [], new Dictionary<string, string>());
+            before = kind == ClaudeMod.RestoreKind.Removal ? null : new McpEntry(before.Command, [], before.Env);
         }
 
         var live = target is ClaudeMod ? ClaudeMod.WithoutRunMarks(found.Entry) : found.Entry;
