@@ -165,13 +165,14 @@ public static class VendorDiagnosis
             "the CLI does not know an option this product sends — it is older than this product expects: " +
             "update the CLI, then run it once by hand.",
             DiagnosisKind.UnknownOption),
-        // Measured 2026-11-23 (agy 1.5.14) and 2026-12-30 (1.6.5): exit 1 before any model call. The cure names the model (`CureOn`).
-        (AgyUnknownModelMarker, UnknownAgyModel("asked for"), DiagnosisKind.UnknownModel),
     ];
 
     private const string AgyUnknownModelMarker = "is not recognized as a known model or custom model in settings";
 
-    /// <summary>agy's refusal sentence, the asked name in <c>model</c>. Not anchored: a Team server's shim puts its own words before it.</summary>
+    /// <summary>
+    /// agy's refusal of a model name, the name in <c>model</c>: measured on agy 1.5.14 (2026-11-23) and 1.6.5 (2026-12-30), exit 1
+    /// before any model call. The WHOLE sentence or nothing. Not anchored: a Team server's shim puts its own words before it.
+    /// </summary>
     private static readonly Regex AgyUnknownModelLine = new(
         "invalid model selection \\(--model \"(?<model>[^\"\\r\\n]*)\"[^\\r\\n]* " + AgyUnknownModelMarker,
         RegexOptions.CultureInvariant,
@@ -183,8 +184,13 @@ public static class VendorDiagnosis
     /// </summary>
     internal static string UnknownModelLine(string stdErr) => AgyUnknownModelLine.Match(stdErr).Value;
 
-    private static string UnknownAgyModel(string model) =>
-        $"this agy version does not know the model {model} — choose another model in the settings; `agy models` lists the ones it knows";
+    private static Diagnosis? UnknownAgyModel(string text) =>
+        AgyUnknownModelLine.Match(text) is { Success: true } line
+            ? new Diagnosis(
+                DiagnosisKind.UnknownModel,
+                $"this agy version does not know the model '{line.Groups["model"].Value}' — choose another model in the settings; `agy models` lists the ones it knows",
+                AgyUnknownModelMarker)
+            : null;
 
     /// <summary>
     /// A cure for what the vendor said, or nothing when this is not a failure we recognise.
@@ -226,6 +232,11 @@ public static class VendorDiagnosis
             return new Diagnosis(DiagnosisKind.EngineUnreachable, engine);
         }
 
+        if (UnknownAgyModel(text) is { } unknownModel)
+        {
+            return unknownModel;
+        }
+
         var known = Known.FirstOrDefault(k => text.Contains(k.Marker, StringComparison.OrdinalIgnoreCase));
 
         return known.Sentence is not null ? new Diagnosis(known.Kind, CureOn(known.Marker, known.Sentence, host, text), known.Marker) : null;
@@ -244,7 +255,6 @@ public static class VendorDiagnosis
     {
         MistralMarker when host != HostKind.Windows => MistralSignedOutOffWindows,
         QuotaMarker => KimiQuotaWords.Said(text),
-        AgyUnknownModelMarker when AgyUnknownModelLine.Match(text) is { Success: true } line => UnknownAgyModel($"'{line.Groups["model"].Value}'"),
         _ => sentence,
     };
 
