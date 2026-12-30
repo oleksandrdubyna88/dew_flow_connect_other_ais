@@ -65,8 +65,9 @@ public sealed class ABranchRunsNothingInItsReviewTreeTests : FakeCliRoundTests
     /// it ran, and one git-LFS file. The person's own git-lfs is a stand-in outside the repository.
     /// </summary>
     /// <remarks>
-    /// Git for Windows starts a filter with its own folders before PATH, and its own git-lfs is in them, so there the real program
-    /// answers in place of the stand-in. The pointer is therefore a genuine one and its object is in the repository: both give the same content.
+    /// On Windows the git-lfs of Git for Windows answers and the stand-in is not in PATH. Which of the two git finds first there depends on
+    /// the shell the suite was started from: from PowerShell git puts its own folders before PATH, from Git Bash it does not. The pointer is
+    /// therefore a genuine one and its object is in the repository: both programs give the same content.
     /// </remarks>
     private async Task ABranchWithScripts()
     {
@@ -94,7 +95,8 @@ public sealed class ABranchRunsNothingInItsReviewTreeTests : FakeCliRoundTests
             File.SetUnixFileMode(Path.Combine(installed, "git-lfs"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
 
-        Environment.SetEnvironmentVariable("PATH", string.Join(Path.PathSeparator, ".", installed, _path));
+        string?[] folders = OperatingSystem.IsWindows() ? [".", _path] : [".", installed, _path];
+        Environment.SetEnvironmentVariable("PATH", string.Join(Path.PathSeparator, folders));
         if (OperatingSystem.IsWindows())
         {
             // Only the real program writes hooks of its own, which is what must leave no file in a tree.
