@@ -12,7 +12,7 @@ export interface LocalUsersDeps {
   readonly exec: LocalExec;
   readonly records: SavedRecords;
   readonly clock: Clock;
-  /** Whether the window still lives: after its end nothing is started, written or drawn. */
+  /** Whether the window still lives: after its end no run, write or drawing is begun (a write under way may finish). */
   readonly live: () => boolean;
   /** A record got a name: the view is built again from what was read already. */
   readonly changed: () => void;
@@ -21,7 +21,7 @@ export interface LocalUsersDeps {
 /**
  * The OS user of the local sessions, read by itself (issue #1211): the editor revives the terminals of a distro after a restart, so nobody attaches, and the read after an attach (`keepLocalUser`) never happens.
  *
- * <p>Each local target with a saved record that has no user is asked ONCE in a window, and only when WSL lists its distro as running. The list starts nothing; `id` would start a distro that is stopped in the
+ * <p>Each local target with a saved record that has no user is asked ONCE in a window. A WSL, Linux or macOS window knows its own user, with no run. A Windows window runs `id -un` in the distro, only when WSL lists it as running. The list starts nothing; `id` would start a distro that is stopped in the
  * moment between the two runs, and WSL has no way to forbid that. A failure changes nothing and says nothing: an attach, a resume or the next window reads the name.</p>
  */
 export class LocalUsers {
@@ -67,13 +67,9 @@ export class LocalUsers {
     }
   }
 
-  /** Writes the name into every record of the target that has none NOW: an attach may have written one meanwhile. */
+  /** An attach may have written a name meanwhile: only records without one get it. */
   private async keep(id: string, user: string): Promise<void> {
-    let written = false;
-    for (const { sessionName } of this.deps.records.list().filter((one) => one.hostEntryId === id && one.user === undefined)) {
-      written = await this.deps.records.learnUser(id, sessionName, user) || written;
-    }
-    if (written) {
+    if (await this.deps.records.learnMissingUser(id, user) && this.deps.live()) {
       this.deps.changed();
     }
   }
