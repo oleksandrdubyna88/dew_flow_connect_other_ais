@@ -26,6 +26,8 @@ interface OpenPanel {
 }
 
 const panels = new Map<string, OpenPanel>();
+/** The files being opened: the page of another side takes a while, and a second press meanwhile is the same Open. */
+const opening = new Map<string, Promise<void>>();
 
 interface ChooseMessage {
   readonly type?: unknown;
@@ -74,13 +76,20 @@ async function pageOf(row: GateRow, others: GatePanelHost['others']): Promise<st
   });
 }
 
-export async function openGatePanel(row: GateRow, host: GatePanelHost): Promise<void> {
+export function openGatePanel(row: GateRow, host: GatePanelHost): Promise<void> {
+  const key = gateKey(row);
+  const running = opening.get(key) ?? openPanel(row, host).finally(() => { opening.delete(key); });
+  opening.set(key, running);
+
+  return running;
+}
+
+async function openPanel(row: GateRow, host: GatePanelHost): Promise<void> {
   if (revealed(row)) {
     return;
   }
   const gateHtml = await pageOf(row, host.others);
-  // A second Open while the first read the page: the panel the first one opened is the one.
-  if (gateHtml === undefined || revealed(row)) {
+  if (gateHtml === undefined) {
     return;
   }
   const panel = vscode.window.createWebviewPanel(

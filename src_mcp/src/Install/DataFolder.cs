@@ -44,7 +44,11 @@ internal sealed record DataFolder(string Directory, string Side)
         ConfigRead entry;
         try
         {
-            entry = ClaudeMcp.ReadFile(File.Exists(host.ClaudeJson) ? File.ReadAllText(host.ClaudeJson) : null);
+            entry = ClaudeMcp.ReadFile(File.ReadAllText(host.ClaudeJson));
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            entry = ClaudeMcp.ReadFile(null); // no Claude Code here; asked by reading, because File.Exists also says no to a file that access is denied to
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

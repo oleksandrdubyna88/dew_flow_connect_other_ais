@@ -644,11 +644,9 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       void this.otherGates.look(); // a view that VS Code made again: it was read before, so this is no start
     }
     // Also while a gate panel is open with the sidebar hidden: a panel whose file the models are picking gains its buttons.
-    this.gatesTimer ??= setInterval(() => { if (view.visible || gatePanelsOpen()) { this.readGates(); this.otherGates.lookIfDue(PanelProvider.OTHER_GATES_EVERY_MS); } }, PanelProvider.GATES_EVERY_MS);
-    view.onDidDispose(() => {
-      clearInterval(this.gatesTimer);
-      this.gatesTimer = undefined;
-    });
+    this.gatesView = view;
+    this.gatesTimer ??= setInterval(() => { this.gatesTick(); }, PanelProvider.GATES_EVERY_MS);
+    view.onDidDispose(() => { this.gatesView = this.gatesView === view ? undefined : this.gatesView; });
     view.webview.options = { enableScripts: true };
     view.webview.onDidReceiveMessage((m: PanelMessage) => { this.receive(this.sidebar, m); });
 
@@ -1046,15 +1044,31 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * a read that changes what the lists say repaints. An older server (exit 64) is not asked again until the window reloads or the person presses ⟳.
    */
   private gates: GatesRead | undefined;
-  private gatesReading = false;
+  /** The read that runs now, ended when its answer landed. */
+  private gatesReading: Promise<void> | undefined;
+  /** The sidebar the gate reads are for; none once it was disposed. */
+  private gatesView: vscode.WebviewView | undefined;
   /** A read asked for while one ran (a click just recorded a choice): it runs once that one ends, so the answer is fresh. */
   private gatesAgain = false;
   private gatesTimer: ReturnType<typeof setInterval> | undefined;
 
+  /** Reads while somebody looks: the sidebar, or an open gate panel, also after the sidebar was disposed. With neither, the timer ends. */
+  private gatesTick(): void {
+    if (this.gatesWatched()) {
+      this.readGates();
+      this.otherGates.lookIfDue(PanelProvider.OTHER_GATES_EVERY_MS);
+    } else if (this.gatesView === undefined) {
+      clearInterval(this.gatesTimer);
+      this.gatesTimer = undefined;
+    }
+  }
+
+  private readonly gatesWatched = (): boolean => this.gatesView?.visible === true || gatePanelsOpen();
+
   /** One read of the gate files, unless one is running or the server is too old. */
   private readGates(): void {
-    this.gatesAgain = this.gatesReading;
-    if (this.gatesReading || this.gates?.kind === 'old') {
+    this.gatesAgain = this.gatesReading !== undefined;
+    if (this.gatesReading !== undefined || this.gates?.kind === 'old') {
       return;
     }
     this.readGatesWith(this.serverExecutable());
@@ -1065,12 +1079,11 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       this.landGates({ kind: 'none', why: 'No coai server is installed on this side yet.' });
       return;
     }
-    this.gatesReading = true;
-    void serverRun(executable)(GATES_ARGS, PanelProvider.GATES_CAP_MS)
+    this.gatesReading = serverRun(executable)(GATES_ARGS, PanelProvider.GATES_CAP_MS)
       .then((run) => readGates(run.code, run.output))
       .catch(() => readGates(-1, ''))
       .then((read) => { this.landGates(read); })
-      .finally(() => { this.gatesReading = false; this.readAgainIfAsked(); });
+      .finally(() => { this.gatesReading = undefined; this.readAgainIfAsked(); });
   }
 
   private readAgainIfAsked(): void {
@@ -1099,13 +1112,13 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     void this.render();
   });
 
-  /** ⟳: every side now, also an older server of this side, which the timer leaves alone. The press stays pending until all have answered. */
+  /** ⟳: every side now, also an older server of this side, which the timer leaves alone. The press stays pending until each of them has answered. */
   private async refreshGates(): Promise<void> {
     if (this.gates?.kind === 'old') {
       this.gates = undefined;
     }
     this.readGates();
-    await this.otherGates.look();
+    await Promise.all([this.gatesReading, this.otherGates.look()]);
   }
 
   /** Opens one gate file's panel from the last listing; a click reads the files again. */

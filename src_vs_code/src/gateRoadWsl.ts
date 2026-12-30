@@ -5,7 +5,7 @@
  * tree ends at the time limit, and `WSLENV` and `HOME` stay out of the distro.</p>
  */
 import { win32 } from 'node:path';
-import { type GateRoad, type GateSide, type SideCall, sideCommand, type SideRun, whyNot } from './gateSides';
+import { type GateRoad, type GateSide, type NotListed, type SideCall, sideCommand, type SideRun, whyNot } from './gateSides';
 import type { GateSideName } from './gatesList';
 import { system32 } from './processLauncher';
 import { wslNames } from './remotePlaces';
@@ -18,6 +18,7 @@ const realExec: WslExec = (args, call) =>
   capture(win32.join(system32(), 'wsl.exe'), args, false, call.ms, undefined, undefined, call.input ?? '', { maxStdoutBytes: call.maxBytes, killTree: true, withoutEnv: ['WSLENV', 'HOME'] });
 
 const WSL: GateSideName = { key: 'wsl', label: 'WSL' };
+const ALL: readonly string[] = ['--list', '--quiet'];
 const RUNNING: SideCall = { ms: 15_000, maxBytes: 64 * 1024 };
 
 function sideOf(distro: string, exec: WslExec): GateSide {
@@ -34,23 +35,33 @@ function sideOf(distro: string, exec: WslExec): GateSide {
   };
 }
 
-function listedSides(output: string, exec: WslExec): readonly GateSide[] | { readonly why: string } {
+function listedSides(output: string, exec: WslExec): readonly GateSide[] | NotListed {
   const names = wslNames(output);
 
   return names === 'undecodable' ? { why: 'the list of running distros could not be read' } : names.names.map((distro) => sideOf(distro, exec));
 }
 
-/** `wsl.exe` that is not there, and its own "nothing runs" (a non-zero exit), are both a PC with no other side now. One that hangs is a side nobody could ask. */
-const noList = (run: SideRun): readonly GateSide[] | { readonly why: string } =>
-  (run.ended === undefined || run.ended === 'not-started' ? [] : { why: whyNot(run, RUNNING) });
+/**
+ * The running list gave no names. `wsl.exe` says "nothing runs" with a non-zero exit and a sentence in the person's language, so the list of ALL distros is asked (it starts none either): when that one answers, nothing
+ * runs. When it does not, WSL is not installed or does not work now, and only a window that knew its distros can tell the two apart.
+ */
+async function noList(run: SideRun, exec: WslExec): Promise<readonly GateSide[] | NotListed> {
+  if (run.ended === 'timeout') {
+    return { why: whyNot(run, RUNNING) };
+  }
+
+  return (await listCall(ALL, exec)).code === 0 ? [] : { why: 'the list of running distros could not be read', maybeNone: true };
+}
+
+const listCall = (args: readonly string[], exec: WslExec): Promise<SideRun> => exec(args, RUNNING).catch((): SideRun => ({ code: -1, output: '', ended: 'not-started' }));
 
 export function wslRoad(exec: WslExec = realExec): GateRoad {
   return {
     name: WSL,
     sides: async () => {
-      const run = await exec(['--list', '--running', '--quiet'], RUNNING).catch((): SideRun => ({ code: -1, output: '', ended: 'not-started' }));
+      const run = await listCall(['--list', '--running', '--quiet'], exec);
 
-      return run.code === 0 ? listedSides(run.output, exec) : noList(run);
+      return run.code === 0 ? listedSides(run.output, exec) : noList(run, exec);
     },
   };
 }

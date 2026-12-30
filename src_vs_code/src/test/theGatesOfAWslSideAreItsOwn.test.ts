@@ -31,10 +31,12 @@ class Distro {
   constructor(server?: string) {
     if (server !== undefined) {
       const bin = join(this.home, 'my tools', 'coai-mcp');
+      const wrong = join(this.home, 'coai-mcp'); // another server's: it must never be started
+      writeFileSync(wrong, '#!/bin/sh\nexit 64\n', { mode: 0o755 });
       mkdirSync(join(this.home, 'my tools'));
       writeFileSync(bin, `#!/bin/sh\nprintf '%s|' "$@" >> "$HOME/asked"\necho >> "$HOME/asked"\n${server}\n`);
       chmodSync(bin, 0o755);
-      writeFileSync(join(this.home, '.claude.json'), JSON.stringify({ projects: { '/x': { history: ['{,}'] } }, mcpServers: { other: { command: 'npx' }, coai: { type: 'stdio', command: bin, args: [] } } }));
+      writeFileSync(join(this.home, '.claude.json'), JSON.stringify({ projects: { '/x': { mcpServers: { coai: { command: '/bin/false/coai-mcp' } } } }, mcpServers: { other: { command: wrong }, coai: { type: 'stdio', command: bin, args: [] } } }, null, 2));
     }
   }
   asked = (): string[] => readFileSync(join(this.home, 'asked'), 'utf8').trim().split('\n');
@@ -55,8 +57,12 @@ test('the gate files of the running distros are listed, opened and chosen by the
     Bare: new Distro(),
   };
   writeFileSync(join(garden.home, 'listing'), listing('waiting'));
+  let broken = false;
   let running = ['Garden', 'Old', 'Relative', 'Bare', 'Hung'];
   const exec: WslExec = async (args, call) => {
+    if (broken) {
+      return { code: 1, output: '' };
+    }
     if (args[0] === '--list') {
       assert.deepEqual(args, ['--list', '--running', '--quiet']);
       return { code: 0, output: [...`${running.join('\r\n')}\r\n`].map((one) => `${one}\0`).join('') };
@@ -101,6 +107,11 @@ test('the gate files of the running distros are listed, opened and chosen by the
   await sides.again(row);
   assert.equal(landed.at(-1)!.rows[0]!.state, 'chosen', 'the open panel hears it');
 
+  broken = true;
+  await sides.look();
+  assert.equal(allRows(own, sides.state()).length, 1, 'a list of distros that failed is no news of a stopped one: the file stays');
+  assert.match(gatesBody(own, 'design', sides.state()), /WSL was not read: /);
+  broken = false;
   running = ['Old'];
   assert.deepEqual(await sides.choose(row, 'v1', ''), { type: 'result', done: false, sentence: 'Not sent: WSL: Garden is not running.' });
   await sides.look();

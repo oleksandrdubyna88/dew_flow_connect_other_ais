@@ -32,12 +32,18 @@ export interface GateSide extends GateSideName {
   readonly run: (args: readonly string[], call: SideCall) => Promise<SideRun>;
 }
 
+/** Why a road could not say which sides are up. `maybeNone`: a PC that has no such sides at all answers the same, so it is said only when sides were known before. */
+export interface NotListed {
+  readonly why: string;
+  readonly maybeNone?: true;
+}
+
 /** One way to other sides. */
 export interface GateRoad {
   /** The road itself, for the line that says that its sides could not even be listed. */
   readonly name: GateSideName;
   /** The sides that are up now, or why nobody can say. Never starts one. Never rejects. */
-  readonly sides: () => Promise<readonly GateSide[] | { readonly why: string }>;
+  readonly sides: () => Promise<readonly GateSide[] | NotListed>;
 }
 
 /** A file of another side. */
@@ -45,12 +51,14 @@ export type OtherRow = GateRow & { readonly side: GateSideName };
 export const isOther = (row: GateRow): row is OtherRow => row.side !== undefined;
 
 /**
- * Runs the `coai-mcp` that Claude Code uses on a POSIX side, with the words given after it. Fixed text: an absolute `command` that ends in `/coai-mcp` in Claude Code's user file (only that path is taken out), else the
- * one that the extension of a VS Code server installed. With `IFS` empty and globbing off no word is split, so the text needs no double quote and stays the same through every command line it passes.
+ * Runs the `coai-mcp` that Claude Code uses on a POSIX side, with the words given after it. Fixed text: the `command` of the user-level `mcpServers.coai` entry in Claude Code's user file, when it is an absolute path that
+ * ends in `/coai-mcp` (only that path is taken out), else the one that the extension of a VS Code server installed. The entry is found by the two-space indent Claude Code writes the file with: no JSON string holds a line
+ * break, so a line at that indent IS that key, and the entry of a project or of another server is never taken. With `IFS` empty and globbing off no word is split, so the text needs no double quote and stays the same through every command line it passes.
  */
 export const SIDE_SCRIPT = [
   'IFS=; set -f; cd',
-  "b=$(tr ',{}' '\\n\\n\\n' 2>/dev/null <.claude.json | sed -n 's/^[[:space:]]*.command.[[:space:]]*:[[:space:]]*.\\(\\/.*\\/coai-mcp\\).[[:space:]]*$/\\1/p' | while read -r p; do if [ -f $p ] && [ -x $p ]; then printf %s $p; break; fi; done)",
+  "b=$(sed -n '/^  .mcpServers.: {$/,/^  }/{/^    .coai.: {$/,/^    }/s/^      .command.: .\\(\\/.*\\/coai-mcp\\).,\\{0,1\\}$/\\1/p;}' .claude.json 2>/dev/null)",
+  'if ! [ -f $b ] || ! [ -x $b ]; then b=; fi',
   'for d in .vscode-server .vscode-server-insiders; do p=$HOME/$d/data/User/globalStorage/remsoftdev.connect-other-ais/coai-mcp; case $b in ?*) ;; *) if [ -x $p ]; then b=$p; fi ;; esac; done',
   'case $b in ?*) exec $b $@ ;; esac',
   'echo coai-mcp-not-found; exit 127',
@@ -99,7 +107,7 @@ const ask = (side: GateSide, args: readonly string[], call: SideCall): Promise<S
 
 const noRows = (run: SideRun): string => (run.code === 0 ? 'its answer could not be read' : whyNot(run, LIST));
 
-/** A listing of another side. Without its `dataDir` the flag was passed over (3.1.0), so the list may be of another folder: that server needs the update. */
+/** A listing of another side. Without its `dataDir` the server passed the flag over, so the list may be of another folder: that server needs the update. */
 function listed(side: GateSideName, run: SideRun): SideGates {
   const read = readGates(run.code, run.output);
   if (read.kind === 'none') {
@@ -113,6 +121,13 @@ function listed(side: GateSideName, run: SideRun): SideGates {
 
 /** Failed once: the last files stay on screen, with the reason beside them. An older server always lands. */
 const kept = (now: SideGates, last: SideGates | undefined): SideGates => (now.unread === undefined ? now : { ...now, rows: last?.rows ?? [] });
+
+/** The sides of a road that could not say which are up: what they said before, and the reason. */
+function unlisted(road: GateSideName, answer: NotListed, last: readonly SideGates[]): readonly SideGates[] {
+  const known = last.filter((one) => one.side.key !== road.key);
+
+  return answer.maybeNone === true && known.length === 0 ? [] : [...known, { side: road, rows: [], unread: answer.why }];
+}
 
 const named = (side: GateSideName): GateSideName => ({ key: side.key, label: side.label });
 
@@ -206,7 +221,7 @@ export class GateSides {
     const last = this.known.get(road.name.key) ?? [];
     if ('why' in sides) {
       // Nobody can say which sides are up: what they said last stays, and the road says why.
-      this.land(road, [...last.filter((one) => one.side.key !== road.name.key), { side: road.name, rows: [], unread: sides.why }]);
+      this.land(road, unlisted(road.name, sides, last));
 
       return;
     }
