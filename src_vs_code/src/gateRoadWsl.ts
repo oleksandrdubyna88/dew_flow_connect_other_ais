@@ -43,7 +43,7 @@ function listedSides(output: string, exec: WslExec): readonly GateSide[] | NotLi
 
 /**
  * The running list gave no names. `wsl.exe` says "nothing runs" with a non-zero exit and a sentence in the person's language, so the list of ALL distros is asked (it starts none either): when that one answers, nothing
- * runs. When it does not, WSL is not installed or does not work now, and only a window that knew its distros can tell the two apart.
+ * runs. An error of WSL itself carries its code (`Wsl/Service/…`) in every language, and then nobody knows what runs. When the second list fails too, WSL is not installed or does not work now, and only a window that knew its distros can tell the two apart.
  */
 async function noList(run: SideRun, exec: WslExec): Promise<readonly GateSide[] | NotListed> {
   if (run.ended !== undefined) {
@@ -51,8 +51,13 @@ async function noList(run: SideRun, exec: WslExec): Promise<readonly GateSide[] 
     return { why: whyNot(run, RUNNING), ...(run.ended === 'not-started' ? { maybeNone: true } : {}) };
   }
 
-  return (await listCall(ALL, exec)).code === 0 ? [] : { why: 'the list of running distros could not be read', maybeNone: true };
+  return await nothingRuns(run, exec) ? [] : { why: 'the list of running distros could not be read', maybeNone: true };
 }
+
+const nothingRuns = async (run: SideRun, exec: WslExec): Promise<boolean> => !wslError(run) && (await listCall(ALL, exec)).code === 0;
+
+/** Written as UTF-16 for the most part, so the zero bytes go first. */
+const wslError = (run: SideRun): boolean => `${run.output}${run.stderrTail ?? ''}`.replaceAll('\0', '').includes('Wsl/');
 
 const listCall = (args: readonly string[], exec: WslExec): Promise<SideRun> => exec(args, RUNNING).catch((): SideRun => ({ code: -1, output: '', ended: 'not-started' }));
 

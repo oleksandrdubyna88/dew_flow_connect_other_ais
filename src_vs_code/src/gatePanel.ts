@@ -43,6 +43,8 @@ export interface GatePanelHost {
   readonly executable: () => string;
   /** Called after a click was answered, so the sidebar reads the files again. */
   readonly onChoice: (row: GateRow) => void;
+  /** The row of a file as the last listing had it. */
+  readonly latest: (key: string) => GateRow | undefined;
   /** The other sides: a file of one is read and chosen there (issue #1217). */
   readonly others: Pick<GateSides, 'page' | 'choose'>;
 }
@@ -101,6 +103,8 @@ async function openPanel(row: GateRow, host: GatePanelHost): Promise<void> {
   const open: OpenPanel = { panel, row, gateHtml, sending: false };
   panels.set(gateKey(row), open);
   panel.webview.html = gatePanelHtml({ nonce: webviewNonce(), row, gateHtml });
+  // A listing that landed while the page was read found no panel to redraw, and the next one may say nothing new.
+  redraw(open, host.latest(gateKey(row)) ?? row);
   // The row a click is checked against is the one the panel was LAST drawn from: a redrawn panel takes clicks for its new state.
   const handlers: Readonly<Record<string, (message: ChooseMessage) => void>> = {
     choose: (message) => { void choose(message, open, host); },

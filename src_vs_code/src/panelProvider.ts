@@ -1123,11 +1123,15 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
 
   /** Opens one gate file's panel from the last listing; a click reads the files again. */
   private async openGate(key: string): Promise<void> {
-    const row = allRows(this.gates, this.otherGates.state()).find((one) => gateKey(one) === key);
+    const row = this.gateRow(key);
     if (row === undefined) {
       return;
     }
-    await openGatePanel(row, { executable: () => this.serverExecutable(), onChoice: (chosen) => { this.readGatesOf(chosen); }, others: this.otherGates });
+    await openGatePanel(row, { executable: () => this.serverExecutable(), onChoice: (chosen) => { this.readGatesOf(chosen); }, latest: (one) => this.gateRow(one), others: this.otherGates });
+  }
+
+  private gateRow(key: string): GateRow | undefined {
+    return allRows(this.gates, this.otherGates.state()).find((one) => gateKey(one) === key);
   }
 
   private readGatesOf(row: GateRow): void {

@@ -2897,8 +2897,8 @@ internal static class Program
         outcome (already-checking included), 65 without a known --caller, 74 when the data directory or
         the check's lock cannot be opened.
         `--gates-json` prints the design and architecture gate files; `--gate-page --file <id> --sha256 <hex>` prints the page of one;
-        `--gate-choose --file <id> --sha256 <hex> --choice <v1|v2|v3|neither> [--note-file <path>|-]` records a person's choice (`-`
-        reads the note from stdin). `--claude-folder` after any of them reads the data folder that Claude Code's `coai` entry
+        `--gate-choose --file <id> --sha256 <hex> --choice <v1|v2|v3|neither> [--note-file <path>]` records a person's choice
+        (`--note-file -` reads the note from stdin). `--claude-folder` after any of them reads the data folder that Claude Code's `coai` entry
         names on this machine, and the list then says it as `dataDir`. Exits 0 done, 65 a bad argument, 74 the folder or the page
         cannot be read, 75 the file is no longer current — never 64.
         `--features` prints the capabilities this build has as {"features":[...]} — what the extension asks

@@ -71,7 +71,7 @@ test('the gate files of the running distros are listed, opened and chosen by the
   let running = ['Garden', 'Old', 'Relative', 'Bare', 'Hung'];
   const exec: WslExec = async (args, call) => {
     if (broken) {
-      return args.includes('--running') ? { code: -1, output: '', ended: 'capped' } : { code: 0, output: 'Garden\n' };
+      return args.includes('--running') ? { code: 0xffffffff, output: [...'Error code: Wsl/Service/E_UNEXPECTED'].map((one) => `${one}\0`).join('') } : { code: 0, output: 'Garden\n' };
     }
     if (args[0] === '--list') {
       assert.deepEqual(args, ['--list', '--running', '--quiet']);
