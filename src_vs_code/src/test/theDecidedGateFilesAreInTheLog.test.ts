@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { gateLogHtml } from '../gateLog';
 import { gatesBody, type GateRow, type SideGates } from '../gatesList';
+import { DomDocument } from './pageDom';
 import { runningDomPage } from './roundsLogPageHarness';
 
 /**
@@ -27,10 +28,9 @@ test('a decided file is in the log with what was chosen and what else was offere
     { side: { key: 'wsl:Hung', label: 'WSL: Hung' }, rows: [], unread: 'it did not answer in 15 seconds' },
   ];
 
-  const sidebar = gatesBody(own, 'design', sides);
-  assert.match(sidebar, /Waits/);
-  assert.doesNotMatch(sidebar, /Picked|Mine|Theirs|Redrawn/);
-  assert.match(sidebar, /WSL: Hung was not read/);
+  const sidebar = new DomDocument(gatesBody(own, 'design', sides));
+  assert.deepEqual(sidebar.querySelectorAll('.gate-file .subject').map((one) => one.textContent), ['Waits']);
+  assert.match(sidebar.querySelector('.gate-side')!.textContent, /^WSL: Hung was not read/);
 
   const page = runningDomPage();
   const body = page.element('gates-body');

@@ -1113,10 +1113,11 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       this.landGates({ kind: 'none', why: 'No coai server is installed on this side yet.' });
       return;
     }
-    this.gatesReading = serverRun(executable)(gatesArgs(this.gatesPageOpen), PanelProvider.GATES_CAP_MS)
+    const long = this.gatesPageOpen;
+    this.gatesReading = serverRun(executable)(gatesArgs(long), PanelProvider.GATES_CAP_MS)
       .then((run) => readGates(run.code, run.output))
       .catch(() => readGates(-1, ''))
-      .then((read) => { this.landGates(read); })
+      .then((read) => { this.landUnlessShort(read, long); })
       .finally(() => { this.gatesReading = undefined; this.readAgainIfAsked(); });
   }
 
@@ -1124,6 +1125,13 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     if (this.gatesAgain) {
       this.gatesAgain = false;
       this.readGates();
+    }
+  }
+
+  /** A short list that ends after the log page opened is dropped: the page has asked for the long one already (`gatesAgain`). */
+  private landUnlessShort(read: GatesRead, long: boolean): void {
+    if (long || !this.gatesPageOpen) {
+      this.landGates(read);
     }
   }
 

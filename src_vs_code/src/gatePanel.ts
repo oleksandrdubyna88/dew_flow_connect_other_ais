@@ -146,8 +146,11 @@ export function refreshGatePanels(rows: readonly GateRow[], side?: string): void
 /** Whether any gate panel is open: the sidebar keeps reading the files for it while the sidebar itself is hidden. */
 export const gatePanelsOpen = (): boolean => panels.size > 0;
 
-/** The answer to one click: a recorded choice is drawn at once (issue #1228), anything else is a sentence on the page. */
+/** The answer to one click: a recorded choice is drawn at once (issue #1228), anything else is a sentence on the page. A panel that was closed meanwhile is told nothing. */
 function answer(open: OpenPanel, row: GateRow, click: Click, said: GateChooseResult): void {
+  if (panels.get(gateKey(row)) !== open) {
+    return;
+  }
   if (said.recorded) {
     redraw(open, decidedRow(row, click.choice, click.note, new Date()));
   } else {
