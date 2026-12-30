@@ -64,7 +64,7 @@ public sealed class ABranchRunsNothingInItsReviewTreeTests : FakeCliRoundTests, 
         await Git(["update-index", "--chmod=+x", .. scripts]);
         await Git("commit", "-m", "the change");
         // The person's own checkout is on another branch, so it holds none of the scripts: only a review tree can run one.
-        await Git("checkout", "main");
+        await Git("checkout", "--force", "main");
 
         var installed = Path.Combine(_data, "bin");
         await Write(installed, "git-lfs", "#!/bin/sh\ncat > /dev/null\n[ \"$1\" = smudge ] && echo content || echo pointer\n");
