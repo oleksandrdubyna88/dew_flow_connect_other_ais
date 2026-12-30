@@ -83,7 +83,7 @@ const sessionItem = (node: SessionLeaf): ViewItem => {
 
 /** What a user row says when the user is not known: of creds the entries do not say it, of a local target coai has not read it. */
 const NO_USER = { description: 'the entries do not say the user', tooltip: 'No entry and no host entry says the OS user.' };
-const NO_LOCAL_USER = { description: 'coai has not read the user yet', tooltip: 'coai reads it when you attach or resume a session.' };
+const NO_LOCAL_USER = { description: 'coai has not read the user yet', tooltip: 'coai reads it while the distro runs, and when you attach or resume a session.' };
 
 const userWords = (node: UserNode): typeof NO_USER => {
   const unknown = node.local ? NO_LOCAL_USER : NO_USER;

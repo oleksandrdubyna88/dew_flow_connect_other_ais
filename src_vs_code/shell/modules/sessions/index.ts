@@ -23,11 +23,11 @@ import { keepRecordsInSync, SavedRecords, type SavedRecord } from '../../../src/
 import { SessionsController, type HostChoice } from '../../../src/sessionsController';
 import { createBusySentence, LateOpens } from '../../../src/sessionsLate';
 import { SessionsReconnector, type SayWhy } from '../../../src/sessionsReconnector';
+import { LocalUsers } from '../../../src/localUsers';
 import { isLocalId } from '../../../src/sessionLocalId';
 import { keepLocalUser, LocalPort, localChoices, localUserOf, openableHere, realLocalExec, runningSessions, type LocalChoice, type LocalHere, type RunningSessions } from '../../../src/sessionsLocal';
 import type { SessionLeaf } from '../../../src/sessionsTree';
 import { waitingCallOf, type ViewItem } from '../../../src/sessionsView';
-import type { OpenTabs } from '../../../src/openTabs';
 import type { RestoreTabs } from '../../../src/restoreTabs';
 import type { SessionsModule } from '../../lazy';
 import { editorTerminals, localHereOf } from './here';
@@ -36,28 +36,20 @@ import { keeperOf, openTabsOf, reconnectInLane, restoreOf, trackOpen, type Resto
 
 mark('sessionsBody');
 
-interface Window {
-  readonly client: CredsMcpClient;
+interface Window extends RestoreParts {
   /** Whether the road to the creds MCP was found when this window was made; a window without one is made again when the view is read again (the person may have installed creds meanwhile). */
   readonly roadFound: boolean;
-  readonly controller: SessionsController;
   /** The saved records, in coai's own storage (`globalState`): the sessions that were made from the view. */
   readonly records: SavedRecords;
-  readonly reconnector: SessionsReconnector;
-  /** The records of new sessions, kept provisional until their terminal has proved itself (re-review finding 4). */
-  readonly provisional: ProvisionalRecords;
   /** What is done with an "opened" that creds answers after coai stopped waiting (re-review finding 5). */
   readonly late: LateOpens;
-  /** The one lane of the person's session calls: one at a time, one per session (issue #1141). */
-  readonly lane: SessionsLane;
   /** The local road (issue #1167): the sessions of a WSL distro or of this machine, with no creds. */
   readonly local: LocalPort;
   readonly here: LocalHere;
-  /** The SSH sessions that are open in a tab of this window (issue #1221), and the one pass that attaches them again at the start of the window. */
-  readonly tabs: OpenTabs;
+  /** Reads the OS user of the local sessions that have none, by itself (issue #1211). */
+  readonly users: LocalUsers;
+  /** The one pass that attaches the SSH sessions again that were open in a tab of this window (issue #1221). */
   readonly restore: RestoreTabs;
-  /** Whether this is still the window of the module. */
-  readonly live: () => boolean;
   readonly subscriptions: readonly vscode.Disposable[];
 }
 
@@ -223,6 +215,7 @@ function windowOf(context: vscode.ExtensionContext): Window {
       ...parts,
       roadFound: road.found,
       records, late, local, here,
+      users: new LocalUsers({ here, exec: realLocalExec, records, clock: realClock, live: parts.live, changed: () => { controller.recordsChanged(); } }),
       restore: restoreOf(context, parts),
       subscriptions: subscriptionsOf(client, controller, late),
     };
@@ -767,7 +760,7 @@ export const children: SessionsModule['children'] = (element, changed, context) 
   return element === undefined ? rootRows(windowOf(context)) : Promise.resolve([...(element as ViewItem).children]);
 };
 
-/** The rows of the view. When they are there, the terminals that are open already are tracked, and the tabs of before a reload come back (once for each start of the window). */
+/** The rows of the view. When they are there, the terminals that are open already are tracked, the tabs of before a reload come back (once for each start of the window), and the missing user names are read. */
 async function rootRows(open: Window): Promise<object[]> {
   const rows = await open.controller.items();
   setTimeout(() => { afterRows(open); }, 0);
@@ -779,6 +772,7 @@ function afterRows(open: Window): void {
   if (open.live()) {
     trackOpen(open);
     void open.restore.run();
+    open.users.learnMissing();
   }
 }
 

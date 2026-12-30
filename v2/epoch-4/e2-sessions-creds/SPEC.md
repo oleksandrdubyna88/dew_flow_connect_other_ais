@@ -93,7 +93,7 @@ sentence that names the cure. None of these is shown as an empty tree.
 A pure function of the answers of `creds_folders` and `creds_list` and of the saved records of coai (owner 2026-12-12, option b: the record of a session made from the view lives in coai's own storage):
 
 - **VM**: a host entry or a folder of the sessions folder.
-- **OS user**: the user of the entry.
+- **OS user**: the user of the entry. Of a local target it is the user that `id -un` prints there. A record without one is asked for by itself after the rows are drawn (`src/localUsers.ts`, issue #1211): once for each target in a window, and only when WSL lists its distro as running (at most 4 looks, 20 s apart). A stopped distro is not started for it, except when it is stopped in the moment between that list and the read.
 - **Session**: a `terminal` entry whose saved command starts a tmux session, or a coai record. A creds entry and a record of the same (host entry id, session name) are one row, marked as in both.
 - A record whose host entry is not in a list of creds that was read is the row "host not found on this machine" (finding 8; a record synced from another machine, or a host entry no longer opened to agents): Remove works on it, attach and resume say why they cannot, and creds is never called with that id. A list that could not be read says nothing about the host, so no record is marked then.
 - A record is shown whatever creds answered: a locked, refused, unreachable or partial answer never removes one; the view then shows creds' sentence and the records.

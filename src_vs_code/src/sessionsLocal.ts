@@ -554,7 +554,7 @@ export async function localUserOf(id: string, here: LocalHere, exec: LocalExec):
 type Runner = Pick<LocalDeps, 'here' | 'exec'>;
 
 /** Whether the target runs now: this machine does; of a distro WSL is asked, which starts nothing (`false` when its list fails or cannot be read). The id ends with `:` and the distro, whose class has no `:`. */
-async function isRunning(id: string, { here, exec }: Runner): Promise<boolean> {
+export async function isRunning(id: string, { here, exec }: Runner): Promise<boolean> {
   if (here.window.kind !== 'windows') {
     return true;
   }
