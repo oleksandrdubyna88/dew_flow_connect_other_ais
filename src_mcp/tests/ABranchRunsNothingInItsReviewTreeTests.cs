@@ -63,6 +63,8 @@ public sealed class ABranchRunsNothingInItsReviewTreeTests : FakeCliRoundTests, 
         await Git("add", ".");
         await Git(["update-index", "--chmod=+x", .. scripts]);
         await Git("commit", "-m", "the change");
+        // The person's own checkout is on another branch, so it holds none of the scripts: only a review tree can run one.
+        await Git("checkout", "main");
 
         var installed = Path.Combine(_data, "bin");
         await Write(installed, "git-lfs", "#!/bin/sh\ncat > /dev/null\n[ \"$1\" = smudge ] && echo content || echo pointer\n");
@@ -112,7 +114,7 @@ public sealed class ABranchRunsNothingInItsReviewTreeTests : FakeCliRoundTests, 
     public async Task While_a_persons_review_tree_is_made_checked_and_given_back()
     {
         await ABranchWithScripts();
-        var sha = (await _launcher.RunAsync(new ProcessRequest("git", ["rev-parse", "HEAD"], _repo), TestContext.Current.CancellationToken)).StdOut.Trim();
+        var sha = (await _launcher.RunAsync(new ProcessRequest("git", ["rev-parse", Branch], _repo), TestContext.Current.CancellationToken)).StdOut.Trim();
         var root = Path.Combine(_data, "review-trees");
         File.Delete(Ran);
 
