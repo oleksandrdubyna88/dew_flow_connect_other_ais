@@ -21,42 +21,55 @@ namespace CoaiMcp.Runners.Worktrees;
 /// silent either: <see cref="Context.RuleFiles"/> names a declared rules mount that stayed empty, in
 /// the prompt, where the reviewer can act on it.</para>
 /// </remarks>
-internal sealed class SubmodulePopulator(IProcessLauncher launcher)
+/// <param name="lfs">Whether git-LFS stays on in the submodules (<see cref="TreeGit.FiltersOffAsync"/>).</param>
+internal sealed class SubmodulePopulator(IProcessLauncher launcher, bool lfs)
 {
     /// <summary>A local clone that has not finished in a minute is not going to.</summary>
     private static readonly TimeSpan Budget = TimeSpan.FromSeconds(60);
 
-    /// <param name="guards">Flags every git of the population starts with — the ones that keep the branch's scripts from running, or none.</param>
-    public async Task PopulateAsync(string repoPath, string worktreePath, IReadOnlyList<string>? guards = null)
+    public async Task PopulateAsync(string repoPath, string worktreePath)
     {
-        foreach (var mount in GitModules.In(worktreePath))
+        var mounts = GitModules.In(worktreePath);
+        IReadOnlyList<string> filters = [];
+        // Asked once for all of them, in both folders, because an include can depend on the branch or the git folder. Without
+        // the answer nothing is checked out: every mount stays empty.
+        if (mounts.Count == 0 || !await TriedAsync(async () => filters =
+            [.. await TreeGit.FiltersOffAsync(launcher, repoPath, lfs), .. await TreeGit.FiltersOffAsync(launcher, worktreePath, lfs)]))
         {
-            await TryOneAsync(repoPath, worktreePath, mount, guards ?? []);
+            return;
+        }
+
+        foreach (var mount in mounts)
+        {
+            await TriedAsync(() => OneAsync(repoPath, worktreePath, mount, filters));
         }
     }
 
     /// <summary>
-    /// One mount's worth of trying. Nothing thrown here may end the round, and nothing thrown by
+    /// One step's worth of trying, and whether it went through. Nothing thrown here may end the round, and nothing thrown by
     /// one mount may stop the next: a launcher that cannot start git, a path deleted underneath us,
     /// a permission — every one of them is a round with fewer rules, and the bundle says which.
     /// </summary>
-    private async Task TryOneAsync(string repoPath, string worktreePath, SubmoduleMount mount, IReadOnlyList<string> guards)
+    private static async Task<bool> TriedAsync(Func<Task> step)
     {
         try
         {
-            await OneAsync(repoPath, worktreePath, mount, guards);
+            await step();
+            return true;
         }
         catch (Exception e) when (e is IOException
             or UnauthorizedAccessException
             or InvalidOperationException
             or System.ComponentModel.Win32Exception
-            or OperationCanceledException)
+            or OperationCanceledException
+            or WorktreeException)
         {
             // Named to the reviewer by RuleFiles.MissingMounts, not lost here.
+            return false;
         }
     }
 
-    private async Task OneAsync(string repoPath, string worktreePath, SubmoduleMount mount, IReadOnlyList<string> guards)
+    private async Task OneAsync(string repoPath, string worktreePath, SubmoduleMount mount, IReadOnlyList<string> filters)
     {
         var source = LocalSource(repoPath, mount);
         if (source.Length == 0)
@@ -64,21 +77,19 @@ internal sealed class SubmodulePopulator(IProcessLauncher launcher)
             return;
         }
 
-        await launcher.RunAsync(new ProcessRequest(
-            "git",
-            TreeGit.Argv([
-                .. guards,
+        await launcher.RunAsync(TreeGit.Request(
+            worktreePath,
+            Budget,
+            [
+                .. filters,
                 // The mitigation this lifts (CVE-2022-39253) is about a submodule URL the REPOSITORY
                 // supplies; the URL below is one we computed and contained. It is set for this one
                 // invocation, never for a repository.
                 "-c", "protocol.file.allow=always",
                 "-c", $"submodule.{mount.Name}.url={source}",
-                "submodule", "update", "--init", "--", mount.Path,
-            ]),
-            worktreePath)
-        {
-            Timeout = Budget,
-        });
+                // --checkout, whatever way of updating is configured: that one can be a command.
+                "submodule", "update", "--init", "--checkout", "--", mount.Path,
+            ]));
     }
 
     /// <summary>

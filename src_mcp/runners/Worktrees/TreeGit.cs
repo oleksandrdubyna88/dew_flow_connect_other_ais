@@ -1,3 +1,6 @@
+using System.Text.RegularExpressions;
+using CoaiMcp.Runners.Processes;
+
 namespace CoaiMcp.Runners.Worktrees;
 
 /// <summary>
@@ -19,7 +22,7 @@ namespace CoaiMcp.Runners.Worktrees;
 /// <para><b>Windows only.</b> The key belongs to Git for Windows, and "git elsewhere ignores it" is a claim
 /// about every git a Linux or macOS user might run. The argv there stays exactly what it was.</para>
 /// </remarks>
-internal static class TreeGit
+internal static partial class TreeGit
 {
     private static readonly string[] LongPaths = ["-c", "core.longpaths=true"];
 
@@ -27,19 +30,101 @@ internal static class TreeGit
     /// No hook and no file monitor runs: a relative path in either setting (husky's <c>core.hooksPath</c>) names a script of
     /// the reviewed branch itself (issue #1199).
     /// </summary>
-    internal static readonly IReadOnlyList<string> NoScripts = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"];
+    private static readonly IReadOnlyList<string> NoScripts = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"];
 
     /// <summary>
-    /// The flags that switch off every filter driver the configuration declares, from the NUL-separated names of
-    /// <c>git config --null --name-only --get-regexp ^filter\.</c>. The branch's <c>.gitattributes</c> chooses which file goes
-    /// through which driver, and a driver with a relative command runs a script of the branch. A filtered file is checked out
-    /// as it was committed: a git-LFS pointer, a git-crypt blob.
+    /// One git command on a round tree or a review tree (issue #1201): no hook and no file monitor, and no relative folder in PATH,
+    /// so that a program git starts by its name is never a file of the tree. A command that reads or writes the tree's files
+    /// takes <see cref="FiltersOffAsync"/> as well.
     /// </summary>
-    internal static IReadOnlyList<string> NoFilters(string configNames) =>
-        [.. configNames.Split('\0', StringSplitOptions.RemoveEmptyEntries)
-            .Select(static key => key[..key.LastIndexOf('.')])
-            .Distinct(StringComparer.Ordinal)
-            .SelectMany(static driver => (string[])["-c", $"{driver}.smudge=", "-c", $"{driver}.process=", "-c", $"{driver}.required=false"])];
+    internal static ProcessRequest Request(string folder, TimeSpan budget, IReadOnlyList<string> args) =>
+        new("git", Argv([.. NoScripts, .. args]), folder) { Timeout = budget, Environment = AbsolutePathOnly() };
+
+    private static IReadOnlyDictionary<string, string?> AbsolutePathOnly()
+    {
+        var kept = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator)
+            .Where(static folder => Path.IsPathFullyQualified(folder.Trim('"'))).ToList();
+
+        // Removed when nothing is left: an empty PATH means the current folder to some shells.
+        return new Dictionary<string, string?> { ["PATH"] = kept.Count > 0 ? string.Join(Path.PathSeparator, kept) : null };
+    }
+
+    /// <summary>What <c>git lfs install</c> writes, in its present and older forms: a program from PATH, given no path but the file's own.</summary>
+    private static readonly HashSet<string> LfsCommands = new(StringComparer.Ordinal)
+    {
+        "git-lfs clean -- %f", "git-lfs clean %f",
+        "git-lfs smudge -- %f", "git-lfs smudge %f", "git-lfs smudge --skip -- %f", "git-lfs smudge --skip %f",
+        "git-lfs filter-process", "git-lfs filter-process --skip",
+    };
+
+    /// <summary>
+    /// The flags that switch off the filter drivers configured for <paramref name="folder"/>, for a git command that reads or
+    /// writes the files of a tree.
+    /// </summary>
+    /// <remarks>
+    /// The branch's <c>.gitattributes</c> chooses which file goes through which driver, and a driver with a relative command
+    /// runs a script of the branch. A filtered file is then checked out as it was committed. git-LFS is the one exception, by
+    /// its exact commands: whether any other command would run a file of the branch cannot be read from its text.
+    /// </remarks>
+    /// <param name="lfs">Whether a git-LFS set up as <c>git lfs install</c> does it stays on, with the person's own skip settings; false leaves pointers.</param>
+    /// <exception cref="WorktreeException">The filters could not be read, or one has a name that no flag can spell.</exception>
+    internal static async Task<IReadOnlyList<string>> FiltersOffAsync(IProcessLauncher launcher, string folder, bool lfs, CancellationToken ct = default)
+    {
+        var asked = await launcher.RunAsync(
+            Request(folder, ReviewTreeRoot.Asking, ["config", "--null", "--get-regexp", @"^(filter|lfs|credential)\.|^core\.(sshcommand|askpass|gitproxy)$"]), ct);
+        var off = DriversToSwitchOff(asked.StdOut, lfs);
+
+        if (off.FirstOrDefault(static driver => driver.Contains('=')) is { } unspellable)
+        {
+            throw new WorktreeException("config", $"'{unspellable}' could not be switched off: git takes no '=' in a name given by -c");
+        }
+
+        return Answered(asked)
+            ? [.. off.SelectMany(static driver => (string[])["-c", $"{driver}.clean=", "-c", $"{driver}.smudge=", "-c", $"{driver}.process=", "-c", $"{driver}.required=false"])]
+            : throw new WorktreeException("config", $"the repository's filters could not be read, so they could not be switched off: {asked.StdErr.Trim()}");
+    }
+
+    /// <summary>Whether git said what is configured. 1 is its "no such key".</summary>
+    private static bool Answered(ProcessResult asked) => !asked.TimedOut && !asked.Cancelled && asked.ExitCode is 0 or 1;
+
+    /// <summary>The drivers of the listing, as <c>filter.name</c>, but git-LFS when it is wanted and starts no further program.</summary>
+    private static IReadOnlyList<string> DriversToSwitchOff(string listing, bool lfs)
+    {
+        // An entry is "key\nvalue", or the key alone when it has no value.
+        var entries = listing.Split('\0', StringSplitOptions.RemoveEmptyEntries).Select(static entry => entry.Split('\n', 2)).ToList();
+        var keepsLfs = lfs && !entries.Any(StartsMore);
+
+        return [.. entries.Where(static entry => entry[0].StartsWith("filter.", StringComparison.Ordinal))
+            .GroupBy(static entry => entry[0][..entry[0].LastIndexOf('.')], StringComparer.Ordinal)
+            .Where(driver => !keepsLfs || !driver.All(IsOfLfs))
+            .Select(static driver => driver.Key)];
+    }
+
+    /// <summary>
+    /// A setting that makes git-LFS itself start a program somebody configured: an extension or a custom transfer, or, for its
+    /// downloads, an ssh, proxy, credential or password command with a relative path in it.
+    /// </summary>
+    private static bool StartsMore(string[] entry) =>
+        entry[0].StartsWith("lfs.extension.", StringComparison.OrdinalIgnoreCase)
+        || entry[0].StartsWith("lfs.customtransfer.", StringComparison.OrdinalIgnoreCase)
+        || (IsOfTransport(entry[0]) && entry.Length == 2 && NamesARelativePath(entry[1]));
+
+    private static bool IsOfTransport(string key) =>
+        key.StartsWith("core.", StringComparison.Ordinal) || (key.StartsWith("credential.", StringComparison.Ordinal) && key.EndsWith(".helper", StringComparison.Ordinal));
+
+    /// <summary>Whether a word of a command is a path that starts at the current folder. A space inside a path is escaped or in quotes.</summary>
+    private static bool NamesARelativePath(string command) =>
+        RelativeWord.IsMatch(AbsoluteInQuotes.Replace(command.Replace("\\ ", "_", StringComparison.Ordinal), "_"));
+
+    [GeneratedRegex("""(["'])(?:[A-Za-z]:|[/\\~$])[^"']*\1""")]
+    private static partial Regex AbsoluteInQuotes { get; }
+
+    [GeneratedRegex("""(?:^|[\s=])[!"']*[^\s/\\:~$"'!=][^\s/\\:"'=]*[/\\]""")]
+    private static partial Regex RelativeWord { get; }
+
+    /// <summary>Whether one setting of a driver is git-LFS's own: one of its commands, or <c>required</c>, which names none.</summary>
+    private static bool IsOfLfs(string[] entry) =>
+        entry[0].EndsWith(".required", StringComparison.Ordinal) || (entry.Length == 2 && LfsCommands.Contains(entry[1]));
 
     /// <summary>The arguments to start git with: <paramref name="args"/>, led by the long-path flag on Windows.</summary>
     internal static IReadOnlyList<string> Argv(IReadOnlyList<string> args) =>

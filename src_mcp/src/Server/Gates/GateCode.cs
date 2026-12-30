@@ -54,7 +54,7 @@ internal sealed record GateCopy(RoundScratch Scratch, string Folder, string Comm
 /// </remarks>
 internal sealed class GateCode(IProcessLauncher launcher, string treeRoot, ILogger log)
 {
-    private readonly WorktreeManager _trees = new(launcher, treeRoot, message => log.Warning("gate worktrees: {Detail}", message), guarded: true);
+    private readonly WorktreeManager _trees = new(launcher, treeRoot, message => log.Warning("gate worktrees: {Detail}", message), lfs: false);
 
     /// <param name="readers">The runtimes about to be asked: with none that reads files, no copy is made.</param>
     /// <param name="scratch">The round's own scratch; disposed here only when a cancellation leaves with it.</param>
