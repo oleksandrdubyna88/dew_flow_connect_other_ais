@@ -3,6 +3,18 @@
 > The next release of coai-mcp is 2.0.0, requested by hand with a `Release-As: 2.0.0` footer: the v1 data migration runs only from major version 2 (v2 epoch 1, E5).
 > What changes for a person is in `RELEASE_NOTES_2.0.md` at the repository root.
 
+## [3.2.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/mcp-v3.1.1...mcp-v3.2.0) (2026-12-30)
+
+
+### Features
+
+* **gates:** a Windows window lists and decides the gate files of its WSL sides ([#1223](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1223)) ([b15a2d6](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/b15a2d6c86fc9064871c773ddc06d20fb29892fc))
+
+
+### Bug Fixes
+
+* **release:** the git-LFS tests give the same answer from Git Bash and from PowerShell on Windows ([#1220](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1220)) ([d4d3fa2](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/d4d3fa280f82b0fb6bd3c0193afb35c640ac7e76))
+
 ## [3.1.1](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/mcp-v3.1.0...mcp-v3.1.1) (2026-12-30)
 
 
