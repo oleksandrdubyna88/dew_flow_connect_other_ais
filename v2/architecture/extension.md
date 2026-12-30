@@ -48,7 +48,7 @@ v2:
 - `activate()` registers only: commands as thunks (`lazy('chat').then(m => m.x(...))`), view/tree providers whose
   `resolve` loads the module, panel serializers. No fs, spawn, network, globalState writes, getConfiguration, and no timer but ONE: the step of the window's
   start, 1 s after `activate` (`atWindowStart`). It reads the remembered SSH tabs; none: it ends there, no module loaded. Some: it loads the sessions module, unless the
-  sidebar was asked for already; then the sidebar's menu goes first, and it starts the same work after `menuReady` (6 s later the step looks once more).
+  sidebar was asked for already; then the sidebar normally starts the same work after its `menuReady`, and the step looks once more 6 s later, also when the menu never became ready.
   `entryPurity.test.ts` runs the entry against a recording `vscode` fake and fails on any other call or timer; `sshTabsSurviveAReload.test.ts` runs the step.
 - Firewall: ESLint `no-restricted-imports` on shell/entry.ts, lazy.ts, ids.ts (only `vscode`, `node:path`, siblings);
   `entry-firewall.mjs` fails on any entry input outside the allow-list or reaching child_process/fs/https/net/src/**.

@@ -295,8 +295,6 @@ async function startShell(name: string) {
       for (let look = 0; look < 500 && opensOf(record).length === 0; look += 1) { await new Promise((resolve) => { realSetTimeout(resolve, 10); }); }
     },
     end: async (): Promise<void> => {
-      // A pass that was asked for a moment ago (a failed test) makes its window first: only then does `deactivate` have a child to end.
-      await new Promise((resolve) => { setImmediate(resolve); });
       try {
         await entry.deactivate();
       } finally {
@@ -320,7 +318,7 @@ test('the window starts and nobody opens anything of coai: the remembered sessio
     assert.equal(opensOf(shell.record).length, 1, 'by the start of the window alone');
     await (await shell.showSidebar())();
 
-    assert.equal(shell.credsRuns(), true, 'creds does not start by itself in a window that does not show it');
+    assert.equal(shell.credsRuns(), true, 'a remembered session starts creds, which does not start by itself in a window that does not show it');
     assert.deepEqual(opensOf(shell.record).map((line) => [line.entry, line.sessionMode]), [['h1', 'attach-only']], 'one open, and it can never make a session');
     assert.ok((linesOf(shell.record).find((line) => line.method === 'start')?.env as readonly string[]).includes('CREDS_WINDOW'), 'creds-mcp is told which window asks');
   } finally {

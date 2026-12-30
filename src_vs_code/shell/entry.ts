@@ -1,5 +1,5 @@
-// The extension's entry: `activate` REGISTERS, and sets ONE timer (`startStep`, issue #1221). No file, process, network,
-// memento or configuration read lives here; each command, view and panel loads its module when it is first used.
+// The extension's entry: `activate` REGISTERS, and sets ONE timer (`startStep`, issue #1221). It reads no file, process, network,
+// memento or configuration; the timer's step reads one key of `workspaceState` (the remembered SSH sessions). Each command, view and panel loads its module when it is first used.
 // The editor activates it after every window has started (`onStartupFinished`), so what it does there is paid by everybody:
 // the timer's step ends at once in a window that remembers no SSH session. `src/test/entryPurity.test.ts` runs this file against
 // a recording `vscode` and fails on any call that is not a `register*`, a `subscriptions.push` or that one timer; `scripts/entry-firewall.mjs` bounds what the bundle
@@ -57,6 +57,8 @@ const AFTER_SIDEBAR_MS = 6_000;
 
 /** The step of the window's start, dropped with the window. */
 let startStep: vscode.Disposable | undefined;
+/** `deactivate` was called: a module that finishes loading now may start nothing, because nobody would end it. */
+let ended = false;
 
 /**
  * The SSH sessions that were open in this window come back when the window starts, with nothing of this extension opened (issue #1221). Nothing remembered: nothing is loaded and no more timer is set. A sidebar that is on
@@ -92,10 +94,10 @@ export function activate(context: vscode.ExtensionContext): ShellExports {
   // The pages built on the kit (v2 epoch 4 E4 s1) are tabs of the Settings page now: the `coaiPage` serializer (a tab restored from an older window) loads this module on first use; the Settings page loads it
   // through the shell's loader when a tab sends its first message. It has no command and no `start`.
   const pages = () => lazy<PagesModule>(MODULE_PAGES);
-  // The saved-sessions module (v2 epoch 4 E2) loads when its view first asks for rows or one of its commands runs; the provider reads and starts nothing before.
+  // The saved-sessions module (v2 epoch 4 E2) loads when its view first asks for rows, when one of its commands runs, or at the start of a window that remembers SSH sessions (below); the provider reads and starts nothing before.
   const sessions = () => lazy<SessionsModule>(MODULE_SESSIONS);
   // The SSH sessions that were open in this window (issue #1221): asked for at the start of the window, after the sidebar's menu and after the first command; the module attaches them once, and is not loaded when none is remembered.
-  const startSessions = () => (remembersTabs(context.workspaceState) ? sessions().then((module) => module.restore(context)) : Promise.resolve());
+  const startSessions = () => (remembersTabs(context.workspaceState) ? sessions().then((module) => (ended ? undefined : module.restore(context))) : Promise.resolve());
   let sidebarAsked = false;
   startStep = atWindowStart(context, startSessions, () => sidebarAsked);
   context.subscriptions.push(
@@ -132,7 +134,8 @@ export function activate(context: vscode.ExtensionContext): ShellExports {
 
 /** Every module that was loaded is told; one that was never loaded is not loaded to be told. Both answers are awaited, the chat drain included. */
 export function deactivate(): Thenable<void> | undefined {
-  // The editor disposes the subscriptions only after this has answered; the step must not load a module into a window that ends.
+  // The editor disposes the subscriptions only after this has answered; the step must not start work in a window that ends.
+  ended = true;
   startStep?.dispose();
   const pending = [loadedModule<ShellModule>(MODULE_LEGACY), loadedModule<ChatModule>(MODULE_CHAT), loadedModule<InstallModule>(MODULE_INSTALL), loadedModule<PagesModule>(MODULE_PAGES), loadedModule<SessionsModule>(MODULE_SESSIONS)].map((module) => module?.deactivate()).filter((one) => one !== undefined);
 
