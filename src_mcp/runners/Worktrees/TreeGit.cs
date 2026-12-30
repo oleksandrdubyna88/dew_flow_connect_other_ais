@@ -23,6 +23,24 @@ internal static class TreeGit
 {
     private static readonly string[] LongPaths = ["-c", "core.longpaths=true"];
 
+    /// <summary>
+    /// No hook and no file monitor runs: a relative path in either setting (husky's <c>core.hooksPath</c>) names a script of
+    /// the reviewed branch itself (issue #1199).
+    /// </summary>
+    internal static readonly IReadOnlyList<string> NoScripts = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"];
+
+    /// <summary>
+    /// The flags that switch off every filter driver the configuration declares, from the NUL-separated names of
+    /// <c>git config --null --name-only --get-regexp ^filter\.</c>. The branch's <c>.gitattributes</c> chooses which file goes
+    /// through which driver, and a driver with a relative command runs a script of the branch. A filtered file is checked out
+    /// as it was committed: a git-LFS pointer, a git-crypt blob.
+    /// </summary>
+    internal static IReadOnlyList<string> NoFilters(string configNames) =>
+        [.. configNames.Split('\0', StringSplitOptions.RemoveEmptyEntries)
+            .Select(static key => key[..key.LastIndexOf('.')])
+            .Distinct(StringComparer.Ordinal)
+            .SelectMany(static driver => (string[])["-c", $"{driver}.smudge=", "-c", $"{driver}.process=", "-c", $"{driver}.required=false"])];
+
     /// <summary>The arguments to start git with: <paramref name="args"/>, led by the long-path flag on Windows.</summary>
     internal static IReadOnlyList<string> Argv(IReadOnlyList<string> args) =>
         OperatingSystem.IsWindows() ? [.. LongPaths, .. args] : args;

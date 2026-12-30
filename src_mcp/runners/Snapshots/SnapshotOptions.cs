@@ -35,6 +35,18 @@ public sealed record SnapshotOptions
     public SnapshotExclusions Exclusions { get; init; } = SnapshotExclusions.Default;
 
     /// <summary>
+    /// Whether a symbolic link of the tree is left out of the copy rather than refusing the whole of it. Either way no link
+    /// is copied and none is followed. False by default; the gates (<see cref="Gates"/>) would rather have the rest of the code.
+    /// </summary>
+    public bool LeavesLinksOut { get; init; }
+
+    /// <summary>
+    /// The options of the copy that a gate's file-reading reviewers start in when it can be made (issue #1199), whatever their
+    /// CLI: what any of them would load from its working folder is left out.
+    /// </summary>
+    public static SnapshotOptions Gates { get; } = new() { Exclusions = SnapshotExclusions.EveryCli, LeavesLinksOut = true };
+
+    /// <summary>
     /// A seam for the tests, called with the attempt number (1, then 2 on the retry) and the snapshot-relative path
     /// AFTER a file's size and time were read and BEFORE it is copied — the one moment a change must be seen — so a
     /// test can change the file under the copy and see the retry, then the refusal. Does nothing by default and is
@@ -60,6 +72,14 @@ public sealed record SnapshotOptions
 public sealed record SnapshotExclusions(IReadOnlyList<string> Names)
 {
     public static SnapshotExclusions Default { get; } = new([".git", ".vibe", ".agents/skills", ".agents/agents", ".mcp.json", ".kimi-code", "AGENTS.md", "agents.md"]);
+
+    /// <summary>
+    /// <see cref="Default"/> and what claude, codex, agy and gemini load from a project: settings, hooks, MCP servers,
+    /// instruction files and environment files (a committed <c>.env</c> can set <c>NODE_OPTIONS</c> for a CLI that loads it,
+    /// and is a secret more often than not). The whole of <c>.agents</c>, because agy reads its hooks there.
+    /// </summary>
+    public static SnapshotExclusions EveryCli { get; } = new(
+        [.. Default.Names, ".agents", ".claude", "CLAUDE.md", "CLAUDE.local.md", ".codex", "AGENTS.override.md", ".gemini", ".geminiignore", "GEMINI.md", ".env", ".env.local"]);
 
     /// <summary>The first exclusion <paramref name="relativePath"/> (forward slashes) meets at any depth, or empty.</summary>
     /// <remarks>

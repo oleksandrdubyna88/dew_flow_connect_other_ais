@@ -504,6 +504,8 @@ public sealed record PanelSettings
     /// them, and three real defects surfaced that NO run with a checkout had reached.
     /// <c>worktree</c> remains for a review
     /// that genuinely needs the surrounding code.</para>
+    /// <para>Code and tests rounds only: the design and architecture gates give a reviewer that reads files a copy of the committed ones
+    /// (<see cref="Gates.GateCode"/>, issue #1199).</para>
     /// </remarks>
     public string CodeWorkspace { get; init; } = "none";
 

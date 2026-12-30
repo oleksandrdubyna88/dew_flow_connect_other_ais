@@ -123,14 +123,14 @@ public static class Stages
             ReviseInstruction: GateSentences.FixThenShow,
             RecordsSha: true,
             Answers: SchemaShape.Finding,
-            Reads: ReaderMaterial.Change),
+            Reads: ReaderMaterial.WithoutCode),
         new(Stage.DesignGate, RoleBuckets.DesignGateCode, "design gate", "design-gate",
             AdvancesTo: Stage.CodeReview,
             CompletedSentence: GateSentences.Chosen,
             ReviseInstruction: GateSentences.FixThenShow,
             RecordsSha: true,
             Answers: SchemaShape.Finding,
-            Reads: ReaderMaterial.Change),
+            Reads: ReaderMaterial.WithoutCode),
     ];
 
     private static readonly FrozenDictionary<Stage, StageDescriptor> ByStage =

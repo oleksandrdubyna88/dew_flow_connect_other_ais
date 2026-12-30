@@ -64,7 +64,7 @@ internal static class SnapshotPlanner
         string sourceRoot, string destinationRoot, IReadOnlyList<SnapshotEntry> entries, IReadOnlyList<SnapshotUnavailable> unavailable,
         SnapshotOptions options, bool live, StringComparison rule)
     {
-        var sorted = Sort(entries, options.Exclusions, rule);
+        var sorted = Sort(entries, options, rule);
         if (sorted.Refusal.Length > 0)
         {
             return new Planning.Refused(sorted.Refusal);
@@ -80,14 +80,14 @@ internal static class SnapshotPlanner
 
     private sealed record Sorted(IReadOnlyList<string> Kept, IReadOnlyList<string> Excluded, string Refusal);
 
-    private static Sorted Sort(IReadOnlyList<SnapshotEntry> entries, SnapshotExclusions exclusions, StringComparison rule)
+    private static Sorted Sort(IReadOnlyList<SnapshotEntry> entries, SnapshotOptions options, StringComparison rule)
     {
         var kept = new List<string>();
         var excluded = new List<string>();
         var seen = new Dictionary<string, string>(rule == StringComparison.Ordinal ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
         foreach (var entry in entries)
         {
-            var refusal = SortOne(entry, exclusions, rule, kept, excluded, seen);
+            var refusal = SortOne(entry, options, rule, kept, excluded, seen);
             if (refusal.Length > 0)
             {
                 return new Sorted(kept, excluded, refusal);
@@ -98,7 +98,7 @@ internal static class SnapshotPlanner
     }
 
     private static string SortOne(
-        SnapshotEntry entry, SnapshotExclusions exclusions, StringComparison rule, List<string> kept, List<string> excluded, Dictionary<string, string> seen)
+        SnapshotEntry entry, SnapshotOptions options, StringComparison rule, List<string> kept, List<string> excluded, Dictionary<string, string> seen)
     {
         var unplaceable = SnapshotPaths.Unsafe(entry.Path);
         if (unplaceable.Length > 0)
@@ -106,7 +106,7 @@ internal static class SnapshotPlanner
             return unplaceable;
         }
 
-        if (exclusions.Matching(entry.Path, rule).Length > 0)
+        if (LeftOut(entry, options, rule))
         {
             excluded.Add(entry.Path);
             return string.Empty;
@@ -114,6 +114,9 @@ internal static class SnapshotPlanner
 
         return Kept(entry, kept, seen);
     }
+
+    private static bool LeftOut(SnapshotEntry entry, SnapshotOptions options, StringComparison rule) =>
+        options.Exclusions.Matching(entry.Path, rule).Length > 0 || (options.LeavesLinksOut && entry.Kind == EntryKind.Symlink);
 
     /// <summary>A placeable, not-excluded entry kept — unless it is a link, or collides with one already kept; the refusal then.</summary>
     private static string Kept(SnapshotEntry entry, List<string> kept, Dictionary<string, string> seen)

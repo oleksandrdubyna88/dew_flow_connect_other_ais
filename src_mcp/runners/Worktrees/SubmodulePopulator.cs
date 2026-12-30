@@ -26,11 +26,12 @@ internal sealed class SubmodulePopulator(IProcessLauncher launcher)
     /// <summary>A local clone that has not finished in a minute is not going to.</summary>
     private static readonly TimeSpan Budget = TimeSpan.FromSeconds(60);
 
-    public async Task PopulateAsync(string repoPath, string worktreePath)
+    /// <param name="guards">Flags every git of the population starts with — the ones that keep the branch's scripts from running, or none.</param>
+    public async Task PopulateAsync(string repoPath, string worktreePath, IReadOnlyList<string>? guards = null)
     {
         foreach (var mount in GitModules.In(worktreePath))
         {
-            await TryOneAsync(repoPath, worktreePath, mount);
+            await TryOneAsync(repoPath, worktreePath, mount, guards ?? []);
         }
     }
 
@@ -39,11 +40,11 @@ internal sealed class SubmodulePopulator(IProcessLauncher launcher)
     /// one mount may stop the next: a launcher that cannot start git, a path deleted underneath us,
     /// a permission — every one of them is a round with fewer rules, and the bundle says which.
     /// </summary>
-    private async Task TryOneAsync(string repoPath, string worktreePath, SubmoduleMount mount)
+    private async Task TryOneAsync(string repoPath, string worktreePath, SubmoduleMount mount, IReadOnlyList<string> guards)
     {
         try
         {
-            await OneAsync(repoPath, worktreePath, mount);
+            await OneAsync(repoPath, worktreePath, mount, guards);
         }
         catch (Exception e) when (e is IOException
             or UnauthorizedAccessException
@@ -55,7 +56,7 @@ internal sealed class SubmodulePopulator(IProcessLauncher launcher)
         }
     }
 
-    private async Task OneAsync(string repoPath, string worktreePath, SubmoduleMount mount)
+    private async Task OneAsync(string repoPath, string worktreePath, SubmoduleMount mount, IReadOnlyList<string> guards)
     {
         var source = LocalSource(repoPath, mount);
         if (source.Length == 0)
@@ -66,6 +67,7 @@ internal sealed class SubmodulePopulator(IProcessLauncher launcher)
         await launcher.RunAsync(new ProcessRequest(
             "git",
             TreeGit.Argv([
+                .. guards,
                 // The mitigation this lifts (CVE-2022-39253) is about a submodule URL the REPOSITORY
                 // supplies; the URL below is one we computed and contained. It is set for this one
                 // invocation, never for a repository.

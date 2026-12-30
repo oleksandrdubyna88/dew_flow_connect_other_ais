@@ -18,4 +18,10 @@ public enum ReaderMaterial
 
     /// <summary>The material in the prompt, whose code is an outline with the changed hunks — the feature review.</summary>
     Outline,
+
+    /// <summary>A gate's reviewer with a read-only copy of the committed files in its working directory (issue #1199).</summary>
+    CodeCopy,
+
+    /// <summary>A gate's reviewer without that copy: the material in the prompt, and told that the code was not seen.</summary>
+    WithoutCode,
 }

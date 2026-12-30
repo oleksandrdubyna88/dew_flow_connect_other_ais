@@ -24,8 +24,8 @@ internal sealed partial class ReviewerPrompt(RolePrompts prompts)
     /// How many follow-up turns a request for source buys this reviewer (S3.2) — zero for every reviewer
     /// but a feature reviewer with the switch on, and what the outline truth says about its requests.
     /// </param>
-    internal string ComposePrompt(PromptChoice choice, string context, ReaderMaterial material, SchemaShape answers, int followUps = 0, string personInstruction = "") =>
-        $"{WithoutTheStaleClaim(_prompts.ForChoice(choice))}\n\n{WhatYouHave(material, followUps)}\n\n{PersonInstruction.Section(personInstruction)}{PersonInstruction.ContractHeading}\n\nReturn ONLY a JSON object matching this schema — no fences, no prose:\n\n{SchemaFile.Text(answers)}\n\n{context}";
+    internal string ComposePrompt(PromptChoice choice, string context, ReaderMaterial material, SchemaShape answers, int followUps = 0, string personInstruction = "", string codeCommit = "") =>
+        $"{WithoutTheStaleClaim(_prompts.ForChoice(choice))}\n\n{WhatYouHave(material, followUps, codeCommit)}\n\n{PersonInstruction.Section(personInstruction)}{PersonInstruction.ContractHeading}\n\nReturn ONLY a JSON object matching this schema — no fences, no prose:\n\n{SchemaFile.Text(answers)}\n\n{context}";
 
     /// <summary>
     /// What the reviewer actually has — said once, by the only code that knows which it is.
@@ -84,8 +84,8 @@ internal sealed partial class ReviewerPrompt(RolePrompts prompts)
     /// <summary>The sentence for each truth, for a reviewer with no follow-up turn — every reviewer but a feature reviewer with the switch on.</summary>
     internal static string WhatYouHave(ReaderMaterial material) => WhatYouHave(material, followUps: 0);
 
-    /// <summary>The sentence for each truth — exhaustive, so a fourth material is a compile error here rather than a silent default.</summary>
-    internal static string WhatYouHave(ReaderMaterial material, int followUps) => material switch
+    /// <summary>The sentence for each truth — a material with none throws when the prompt is composed, rather than a silent default.</summary>
+    internal static string WhatYouHave(ReaderMaterial material, int followUps, string codeCommit = "") => material switch
     {
         ReaderMaterial.Checkout => "## What you have\n\nA READ-ONLY checkout of the repository in your working "
             + "directory, and the material below. Review the change, not the codebase.",
@@ -96,8 +96,29 @@ internal sealed partial class ReviewerPrompt(RolePrompts prompts)
             + "given the change alone finds more of what matters than one sent exploring a "
             + "repository.",
         ReaderMaterial.Outline => OutlineTruth + (followUps > 0 ? RequestsAreServed(followUps) : RequestsAreRecorded),
+        ReaderMaterial.CodeCopy => CodeCopyTruth(codeCommit),
+        ReaderMaterial.WithoutCode => WithoutCodeTruth,
         _ => throw new ArgumentOutOfRangeException(nameof(material), material, "a reader material with no sentence — say what the reviewer holds"),
     };
+
+    /// <summary>
+    /// A gate reviewer's truth with the code (issue #1199): what the copy is, and how much of it to read. The owner's rule:
+    /// read as much as the review needs, and stop once it is found.
+    /// </summary>
+    private static string CodeCopyTruth(string commit) =>
+        $"## What you have\n\nA READ-ONLY copy of the project's committed files at commit {commit} in your working directory, and the "
+        + "material below. Work that is not committed is not in the copy, and files that configure an AI tool (AGENTS.md, CLAUDE.md, "
+        + ".claude, .codex and the like) were left out of it.\n\n"
+        + "Use the code to check what the variants file, the plan or a drawing says about the product: a control, a text, a block "
+        + "name, a data flow. Start from the names in the file and open those places. As soon as a statement is confirmed or "
+        + "disproved, stop reading for it and go to the next one. When every such statement is checked, stop reading and answer.\n\n"
+        + "Do not tour the repository, do not review code the variants do not touch, and do not build or run tests.";
+
+    /// <summary>A gate reviewer's truth without the code: no copy could be made, or this reviewer reads no files.</summary>
+    private const string WithoutCodeTruth =
+        "## What you have\n\nThe material below and NOTHING else. You have NOT seen the project's code, so what the variants say "
+        + "about the product is unchecked. There is no checkout in your working directory and no tool you can call: do not try to "
+        + "run a command, list a directory or read a file. Answer from what is here.";
 
     /// <summary>
     /// The feature reviewer's truth (plan §4.6): an outline with the changed hunks, no files — and source

@@ -521,7 +521,7 @@ export const HELP_ARTICLES: readonly HelpArticle[] = [
     en: {
       title: 'Under the hood: where a reviewer actually runs',
       whatItIs:
-        'Every reviewer runs in an empty directory by default, the plan stage and the code stage alike. The code stage\'s switch — what a reviewer gets — has two positions: Fast hands it the composed prompt and nothing to explore; Full also gives it ONE git worktree, pinned to the branch\'s commit, read-only.',
+        'By default a plan or code reviewer runs in an empty directory, the plan stage and the code stage alike. The code stage\'s switch — what a reviewer gets — has two positions: Fast hands it the composed prompt and nothing to explore; Full also gives it ONE git worktree, pinned to the branch\'s commit, read-only. At the design gate and the architecture gate the switch does not apply: a reviewer that reads files (a CLI) always gets a read-only copy of the files committed on the branch, to check the drawings against the product. If the copy cannot be made, the round says so.',
       why:
         'Fast is the default because it was measured rather than preferred. On one commit, taking the checkout away made every hosted model find MORE useful defects — four to eight, six to ten, six to seven — at a half to a third of the input tokens, with no wrong finding from any of them, and three real defects surfaced that no run WITH a checkout had reached. A reviewer given a repository spends its attention deciding where to look; a reviewer given a diff reads the diff. On the plan stage the effect was cruder still: eight minutes and still running, for a fifteen-kilobyte document.',
       setup:

@@ -15,5 +15,7 @@ namespace CoaiMcp.Server;
 internal static class ReviewerMaterial
 {
     public static ReaderMaterial For(bool hasCheckout, IReviewerRuntime runtime, ReaderMaterial stageReads) =>
-        hasCheckout && runtime.ReadsTheCheckout ? ReaderMaterial.Checkout : stageReads;
+        !hasCheckout || !runtime.ReadsTheCheckout ? stageReads
+        : stageReads == ReaderMaterial.WithoutCode ? ReaderMaterial.CodeCopy
+        : ReaderMaterial.Checkout;
 }

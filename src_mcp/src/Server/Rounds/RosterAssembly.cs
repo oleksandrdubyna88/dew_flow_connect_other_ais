@@ -29,6 +29,9 @@ internal sealed record RosterFrame(
     /// </summary>
     public SharedConventions Shared { get; init; } = SharedConventions.Off;
 
+    /// <summary>The commit a gate's copy of the code was made from, for the prompt — empty when the round has none to name.</summary>
+    public string CodeCommit => Scratch.Tree is RoundTree.Made made ? made.Commit : string.Empty;
+
     /// <summary>How many follow-up turns a reviewer of this round may take — the feature stage's source turns, else none.</summary>
     public int FollowUps => Turns is Runners.Feature.SourceTurns.On on ? on.FollowUps : 0;
 
