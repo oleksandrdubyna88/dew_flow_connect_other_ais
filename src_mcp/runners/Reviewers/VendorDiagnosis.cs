@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using CoaiMcp.Runners.Acp;
 using CoaiMcp.Runners.Kimi;
 using CoaiMcp.Runners.Platform;
@@ -30,6 +31,9 @@ public enum DiagnosisKind
 
     /// <summary>The CLI does not know an option this product sends — it is older than this product.</summary>
     UnknownOption,
+
+    /// <summary>The CLI does not know the model it was asked for. Only that model is closed: another one of the same vendor may answer.</summary>
+    UnknownModel,
 }
 
 /// <summary>A recognised vendor sentence: what kind of failure it is, what to do about it, and the table's marker that matched it.</summary>
@@ -163,6 +167,31 @@ public static class VendorDiagnosis
             DiagnosisKind.UnknownOption),
     ];
 
+    private const string AgyUnknownModelMarker = "is not recognized as a known model or custom model in settings";
+
+    /// <summary>
+    /// agy's refusal of a model name, the name in <c>model</c>: measured on agy 1.5.14 (2026-11-23) and 1.6.5 (2026-12-30), exit 1
+    /// before any model call. The WHOLE sentence or nothing. Not anchored: a Team server's shim puts its own words before it.
+    /// </summary>
+    private static readonly Regex AgyUnknownModelLine = new(
+        "invalid model selection \\(--model \"(?<model>[^\"\\r\\n]+)\" --effort \"[^\"\\r\\n]*\"\\): model \\k<model> " + AgyUnknownModelMarker,
+        RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
+    /// <summary>
+    /// The sentence in which agy refuses the model name, or empty. agy prints it FIRST and its whole model list after it, so a
+    /// tail of stderr holds only the list: <c>ReviewerExecutor.TailOf</c> asks here before it cuts (issue #1194).
+    /// </summary>
+    internal static string UnknownModelLine(string stdErr) => AgyUnknownModelLine.Match(stdErr).Value;
+
+    private static Diagnosis? UnknownAgyModel(string text) =>
+        AgyUnknownModelLine.Match(text) is { Success: true } line
+            ? new Diagnosis(
+                DiagnosisKind.UnknownModel,
+                $"this agy version does not know the model '{line.Groups["model"].Value}' — choose another model in the settings; `agy models` lists the ones it knows",
+                AgyUnknownModelMarker)
+            : null;
+
     /// <summary>
     /// A cure for what the vendor said, or nothing when this is not a failure we recognise.
     /// </summary>
@@ -203,6 +232,11 @@ public static class VendorDiagnosis
             return new Diagnosis(DiagnosisKind.EngineUnreachable, engine);
         }
 
+        return UnknownAgyModel(text) ?? InTheTable(text, host);
+    }
+
+    private static Diagnosis? InTheTable(string text, HostKind host)
+    {
         var known = Known.FirstOrDefault(k => text.Contains(k.Marker, StringComparison.OrdinalIgnoreCase));
 
         return known.Sentence is not null ? new Diagnosis(known.Kind, CureOn(known.Marker, known.Sentence, host, text), known.Marker) : null;

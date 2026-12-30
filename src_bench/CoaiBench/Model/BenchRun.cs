@@ -5,7 +5,11 @@ namespace CoaiBench.Model;
 /// <param name="PlanFile">The plan or scope text, as a path in the repository.</param>
 /// <param name="Commit">The commit to review, or empty for a plan-only case.</param>
 /// <param name="BaseRef">What that commit is read against — normally its parent.</param>
-public sealed record Case(string Name, string PlanFile, string Commit = "", string BaseRef = "");
+/// <param name="Gate"><c>design</c> or <c>architecture</c> makes this a VARIANTS case: one <c>review_variants</c> round over
+/// <paramref name="VariantsFile"/>, at <paramref name="Commit"/> (the product before the change); the workspace setting decides whether
+/// the reviewer gets that code. Empty is a plan or diff case.</param>
+/// <param name="VariantsFile">The variants file of a variants case, as a path in the repository or an absolute one.</param>
+public sealed record Case(string Name, string PlanFile, string Commit = "", string BaseRef = "", string Gate = "", string VariantsFile = "");
 
 /// <summary>What a stage is asked to do. `Both` is the ordinary shape of a real change.</summary>
 public enum Stages
@@ -99,9 +103,19 @@ public sealed record RunRecord(Case Case, string Arm, int Repeat, int Lane)
     /// <remarks>
     /// The lane is deliberately not part of it: which lane picked a cell up is an accident of
     /// scheduling, and a campaign resumed with a different lane count must still recognise its own
-    /// finished work.
+    /// finished work. A variants case adds its gate and its file, and prompt overrides add their digest: under the same name,
+    /// another file or another prompt text is another measurement.
     /// </remarks>
-    public string Key => $"{Arm}|{Case.Name}|{Repeat}";
+    public string Key => KeyOf(Case, Arm, Repeat, Prompts);
+
+    /// <summary>The key of a run that has not run yet, for the same comparison.</summary>
+    public static string KeyOf(Case work, string arm, int repeat, string prompts) =>
+        $"{arm}|{work.Name}|{repeat}"
+        + (work.Gate.Length > 0 ? $"|{work.Gate}|{work.VariantsFile}" : string.Empty)
+        + (prompts.Length > 0 ? $"|{prompts}" : string.Empty);
+
+    /// <summary>The digest of the prompt overrides this run was given, or empty when it had the shipped prompts.</summary>
+    public string Prompts { get; init; } = string.Empty;
 
     public DateTime StartedUtc { get; init; } = DateTime.UtcNow;
 

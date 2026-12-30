@@ -247,26 +247,32 @@ export function modelsFor(
   return base;
 }
 
+const LEVELS = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh' } as const;
+
+/** One `agy` model at each of its effort levels: the id and the label `agy models` prints for it. */
+const atLevels = (id: string, label: string, levels: readonly (keyof typeof LEVELS)[]): ModelChoice[] =>
+  levels.map((level) => ({ id: `${id}-${level}`, label: `${label} (${LEVELS[level]})` }));
+
 /**
- * What `agy models` listed on a Google AI Pro subscription WHEN THIS WAS WRITTEN.
+ * What `agy models` of agy 1.6.5 listed on 2026-12-30, on one paid subscription.
  *
- * <p>One subscription, three families: the effort level is part of the model id rather than a
+ * <p>One subscription, two vendors' families: the effort level is part of the model id rather than a
  * separate setting, which is why `-high` and `-low` are listed as distinct choices.</p>
  *
  * <p><b>A fallback, not the answer.</b> It is what the panel offers when the CLI cannot be asked,
  * and it goes stale in silence — the operator found Gemini 3.8 Flash missing from this list on
  * 2026-09-05 while `agy models` had listed it, along with 3.6 and a Pro (Low), for some time. The
- * discovered list comes first now. The 3.7 Flash ids were replaced by the 3.8 ones on 2026-10-21: agy 1.4.4 refuses
- * 3.7 before any model call.</p>
+ * discovered list comes first now.</p>
  */
 export const ANTIGRAVITY_MODELS: readonly ModelChoice[] = [
-  { id: 'gemini-3.8-flash-high', label: 'Gemini 3.8 Flash (High)' },
-  { id: 'gemini-3.8-flash-medium', label: 'Gemini 3.8 Flash (Medium)' },
-  { id: 'gemini-3.8-flash-low', label: 'Gemini 3.8 Flash (Low)' },
-  { id: 'gemini-3.1-pro-high', label: 'Gemini 3.1 Pro (High)' },
-  { id: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6 (Thinking)' },
-  { id: 'claude-opus-4-6-thinking', label: 'Claude Opus 4.6 (Thinking)' },
-  { id: 'gpt-oss-120b-medium', label: 'GPT-OSS 120B (Medium)' },
+  ...atLevels('gemini-4-neon', 'Gemini Neon', ['high', 'xhigh', 'medium', 'low']),
+  ...atLevels('gemini-4-carbon', 'Gemini Carbon', ['medium', 'high', 'low']),
+  ...atLevels('gemini-helium', 'Gemini Helium', ['high', 'xhigh', 'medium', 'low']),
+  ...atLevels('gemini-4-hydrogen', 'Gemini Hydrogen', ['high', 'xhigh', 'medium', 'low']),
+  { id: 'gemini-pro-orchestrator-neon', label: 'Orchestrator (Neon)' },
+  { id: 'gemini-pro-orchestrator', label: 'Orchestrator (Carbon)' },
+  ...atLevels('claude-opus-5-5', 'Claude Opus 5.5', ['low', 'medium', 'high']),
+  ...atLevels('claude-sonnet-5-5', 'Claude Sonnet 5.5', ['low', 'medium', 'high']),
 ];
 
 /** Where the list came from, said in the panel so nobody mistakes curation for discovery. */

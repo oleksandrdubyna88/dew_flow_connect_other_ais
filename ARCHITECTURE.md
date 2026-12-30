@@ -9,7 +9,7 @@
 > 2026-12-29; they are in its git history.
 
 A multi-model review gate. Your main AI writes the plan and the code; **other vendors' models** —
-Codex, Antigravity (Gemini/Claude/GPT-OSS), a second Claude, DeepSeek — review both in rounds,
+Codex, Antigravity (Gemini/Claude), a second Claude, DeepSeek — review both in rounds,
 until the findings that matter drop under a
 threshold, or the rounds are spent and the agent takes what is true (`good_enough`).
 

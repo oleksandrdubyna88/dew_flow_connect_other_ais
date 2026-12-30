@@ -11,6 +11,11 @@ shows: when the title or the program of the terminal does not fit the saved sess
 distro of this computer work now. **Sessions on a server need a newer CredsForDevs that can take an image; until then the
 button says so and sends nothing.**
 
+**Better prompts for the design and architecture gates (#1175).** The two prompts that review the drawn variants are no
+longer first drafts. The reviewer now checks the file for one kind of problem at a time, tries to disprove every find,
+and reports only what is left. In a test on 16 files both prompts found every planted problem that the first drafts
+found, with about a third fewer findings that help nobody. A prompt that you edited yourself stays as you saved it.
+
 ## Extension 3.0.0 — 2026-12-29
 
 3.0.0 is a major version because a work plan changed shape (see Server 3.0.0): a story is now the last level. Install

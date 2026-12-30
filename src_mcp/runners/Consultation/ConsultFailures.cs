@@ -103,6 +103,8 @@ public static class ConsultFailures
         {
             null => new ConsultFailure.Exit(exit.ExitCode, Safe(Told(exit, said))),
             { Kind: DiagnosisKind.NotOnPath } d => new ConsultFailure.CliNotFound(Safe(said), VendorDiagnosis.InstallCure(runtime, linux) ?? Safe(d.Cure)),
+            // An exit, not a refusal of the vendor: a role job skips every other model of a vendor that refused, and here only one name is unknown.
+            { Kind: DiagnosisKind.UnknownModel } d => new ConsultFailure.Exit(exit.ExitCode, Safe(d.Cure)),
             // The cure is redacted too: the unreachable-engine row carries the endpoint out of the vendor's text.
             var d => new ConsultFailure.VendorRefused(Safe(said), Redaction.SafeText(d.Cure, Redaction.TitleLimit)),
         };

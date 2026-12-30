@@ -70,6 +70,17 @@ public static class Program
             return Refuse("no cases to run — the corpus is empty or the names matched nothing");
         }
 
+        if (string.Join("\n", corpus.Select(c => WrongCase(options.Repo, c)).Where(said => said.Length > 0)) is { Length: > 0 } wrongCases)
+        {
+            return Refuse(wrongCases);
+        }
+
+        var (prompts, wrongPrompts) = await PromptOverrides.ReadAsync(options.Prompts, WhichServer(options), ct);
+        if (wrongPrompts.Length > 0)
+        {
+            return Refuse(wrongPrompts);
+        }
+
         // The operator's OWN vendors. An id is not a vendor: the runtime and the model are, and a
         // bench that rebuilds them from names measures a machine nobody has — it ran the retired
         // Gemini CLI under a vendor configured for antigravity, and a local one with no model.
@@ -103,7 +114,7 @@ public static class Program
         var writing = new SemaphoreSlim(1, 1);
         var runs = await new Bench(
             options with { OutDir = outDir, Executable = WhichServer(options) },
-            corpus, configured, settings, Console.WriteLine)
+            corpus, configured, settings, prompts, Console.WriteLine)
             .RunAsync(already, async run =>
             {
                 await writing.WaitAsync(CancellationToken.None);
@@ -162,6 +173,14 @@ public static class Program
         return string.Join("\n", wrong);
     }
 
+    /// <summary>What would stop every run of this case, said before the first server starts.</summary>
+    private static string WrongCase(string repo, Case work) =>
+        work.Name.Contains("..", StringComparison.Ordinal) ? $"case '{work.Name}': a name is part of a path and of a branch, and cannot have '..'"
+        : work.Gate is not ("" or "design" or "architecture") ? $"case '{work.Name}': the gate is design or architecture, not '{work.Gate}'"
+        : work.Gate.Length > 0 != work.VariantsFile.Length > 0 ? $"case '{work.Name}': a variants case needs both gate and variantsFile"
+        : work.Gate.Length > 0 && !File.Exists(Path.Combine(repo, work.VariantsFile)) ? $"case '{work.Name}': no variants file at '{Path.Combine(repo, work.VariantsFile)}'"
+        : string.Empty;
+
     /// <summary>
     /// The server to drive: the one named, or the INSTALLED one.
     /// </summary>
@@ -210,6 +229,12 @@ public static class Program
         }
 
         var runs = await RunStore.LoadAsync(options.RunsFile, ct);
+        if (runs.FirstOrDefault(run => run.Case.Gate.Length > 0) is { } variants)
+        {
+            return Refuse($"'{variants.Case.Name}' is a variants run, and this judge shows only code: it would judge the findings "
+                + "without the variants file. Judge them outside the bench, with the plan and the variants file");
+        }
+
         var judge = new Judge("claude", options.Judge, options.Repo);
         var judged = await JudgePass.RunAsync(
             runs,

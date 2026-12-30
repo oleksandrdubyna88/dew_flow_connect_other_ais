@@ -20,7 +20,7 @@ import { resolved } from '../.github/scripts/lib/resolved.mjs';
 // git is resolved once rather than named to the spawner (S4036): the probe uses the operator's own git, visibly.
 const GIT = resolved('git');
 
-const [exe, scratchRoot, model = 'gemini-3.1-pro-high', out, repeatsArg = '3', followUp, questionRoot, question] = process.argv.slice(2);
+const [exe, scratchRoot, model = 'gemini-4-neon-high', out, repeatsArg = '3', followUp, questionRoot, question] = process.argv.slice(2);
 if (!exe || !scratchRoot || !out || !followUp || Boolean(questionRoot) !== Boolean(question)) {
   console.error('usage: probe-agy-consult-follow-up.mjs <agy> <scratch dir> <model> <out.json> <repeats> <follow-up text> [<root> <question>]');
   process.exit(65);

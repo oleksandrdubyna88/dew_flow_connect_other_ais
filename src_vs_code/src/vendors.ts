@@ -171,11 +171,11 @@ export interface Vendor {
 }
 
 /**
- * The model an Antigravity row starts on: Gemini 3.8 Flash at low effort, a model `agy models` lists (agy 1.4.4 or later;
- * an older agy refuses it). The server's own fallback is the same id (`AntigravityRuntime.DefaultModel`) and
- * `antigravityDefaultModel.test.ts` reads it from the C#.
+ * The model an Antigravity row starts on: Gemini Neon at low effort, which `agy models` of agy 1.6.5 lists (an agy that
+ * does not list it needs another model named in the row). Keep it the same as the server's own fallback
+ * (`AntigravityRuntime.DefaultModel`) and the `coai.vendors` default in package.json.
  */
-export const ANTIGRAVITY_DEFAULT_MODEL = 'gemini-3.8-flash-low';
+export const ANTIGRAVITY_DEFAULT_MODEL = 'gemini-4-neon-low';
 
 /**
  * What a fresh install reviews with: the two vendors whose CLIs authenticate themselves.
@@ -257,7 +257,7 @@ export const VENDOR_PRESETS: readonly (Vendor & { label: string; hint: string })
   },
   {
     label: 'Antigravity (Google)',
-    hint: 'Google’s replacement for Code Assist — one subscription reaching Gemini, Claude and GPT-OSS.',
+    hint: 'Google’s replacement for Code Assist — one subscription reaching Gemini and Claude.',
     id: 'antigravity',
     runtime: 'antigravity',
     model: ANTIGRAVITY_DEFAULT_MODEL,
