@@ -1,5 +1,39 @@
 # Changelog
 
+## Extension 3.1.1 — 2026-12-30
+
+Install it together with Server 3.1.1.
+
+**A local saved session stands under its real user (#1213).** In **Saved sessions**, a session on a WSL distro made from a
+Windows window was listed under "user not known". It now shows the distro's user: new and adopted sessions at once, older
+ones after their next Attach or Resume.
+
+**The help says what a reviewer gets now (#1212).** The setting "What a reviewer gets" and the help describe the clean copy
+of Server 3.1.1.
+
+## Server 3.1.1 — 2026-12-30
+
+**Settings and scripts of a reviewed branch do not run (#1207, #1212, #1214).** Update if you review branches of other people.
+In the full-project mode ("Full — with the code") every reviewer CLI now reads a clean copy of the committed files, without
+git history, `.env` files and the files that configure an AI tool (`AGENTS.md`, `CLAUDE.md`, `.claude`, `.codex` and the
+like). At the design and architecture gates the copy now leaves out all of Antigravity's settings folders too. git hooks, the
+file monitor and filters other than git-LFS are off while coai makes, checks or removes a review tree. On Windows the
+programs that coai starts are no longer looked up in the reviewed project's folder. "Fast", the default, works as before.
+
+- The project's rules still reach the reviewer, in its prompt.
+- When the copy cannot be made, the round runs without the code and says why.
+- A `post-checkout` hook that prepares a new worktree does not run in a review checkout; run it there by hand.
+- Files behind another filter than git-LFS (git-crypt, for example) arrive as they were committed.
+- On Windows a project script that a coder or a check runs through cmd.exe must call a script beside it as `.\name`. This was
+  already so when Claude Code started coai-mcp.
+
+**Antigravity finds the project's files by itself (#1212).** It gets a list of the files in the copy and opens those it
+needs. Before, it could only open a file that its prompt named.
+
+**Questions reach your consultants first again (#1208).** The question hook and the coai band read the default data folder,
+not the one you chose, so a question went straight to you. They now read your folder. Hooks that are already installed are
+updated the next time VS Code starts. When a question cannot be asked, the notice names its one cause and the folder.
+
 ## Extension 3.1.0 — 2026-12-30
 
 Install it together with Server 3.1.0.
