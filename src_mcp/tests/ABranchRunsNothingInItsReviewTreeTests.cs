@@ -10,9 +10,9 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// Issue #1201, with real git: no script of the reviewed branch runs while coai makes, reads and removes the tree of a code round
-/// or a person's review tree, and git-LFS content is still in it. A miss lets a branch run a program inside its own review, or
-/// gives a reviewer pointers instead of files.
+/// Issue #1201, with real git: no script of the reviewed branch runs while coai makes, reads and removes the tree of a code round,
+/// a person's review tree or a coder job's worktree, and git-LFS content is still in it. A miss lets a branch run a program on the
+/// machine, or gives a reviewer or a coder pointers instead of files.
 /// </summary>
 /// <remarks>The gates' tree is <see cref="TheGatesReviewersSeeTheCodeTests"/>.</remarks>
 [Collection("fakecli-env")]
@@ -133,6 +133,21 @@ public sealed class ABranchRunsNothingInItsReviewTreeTests : FakeCliRoundTests
         File.Exists(Ran).Should().BeFalse(round);
         reading.Assets.Should().NotBeEmpty(round).And.OnlyContain(asset => asset == "content\n");
         Directory.GetDirectories(Path.Combine(_data, "worktrees")).Should().BeEmpty("the round gave its tree back");
+    }
+
+    [Fact]
+    public async Task While_the_worktree_of_a_coder_job_is_made_and_removed()
+    {
+        await ABranchWithScripts();
+        var sha = (await _launcher.RunAsync(new ProcessRequest("git", ["rev-parse", Branch], _repo), TestContext.Current.CancellationToken)).StdOut.Trim();
+        var coder = new CoderWorktree(Alone(), Path.Combine(_data, "coders"));
+        File.Delete(Ran);
+
+        var made = (await coder.StartAsync(_repo, "job-1", sha, TestContext.Current.CancellationToken)).Should().BeOfType<CoderWorktreeOutcome.Started>().Subject;
+
+        (await File.ReadAllTextAsync(Path.Combine(made.Path, "media.bin"), TestContext.Current.CancellationToken)).Should().Be("content\n");
+        (await coder.RemoveAsync(_repo, "job-1", TestContext.Current.CancellationToken)).Should().BeOfType<CoderWorktreeOutcome.Removed>();
+        File.Exists(Ran).Should().BeFalse("no script of the branch ran");
     }
 
     [Fact]

@@ -721,7 +721,7 @@ public sealed partial class PanelService
                 var round = session.State.RoundsRunThisStage + 1;
                 var roles = _settings.Rounds.RolesForRound(Stage.PlanReview, round);
                 // Asked before the roster is built, every round: an Off codex row on 0.110–0.130 must be sent no tier.
-                var tiers = await _roster.CodexTiersAsync(_launcher, workingDir, roundToken);
+                var tiers = await _roster.CodexTiersAsync(_launcher, roundToken);
 
                 return RoundConventions.Stamped(WithNothingSkippedByRule(
                     _roster.BuildWork(
@@ -733,7 +733,7 @@ public sealed partial class PanelService
                         seed: StableSeed(session.State.SessionId, round),
                         codexTiers: tiers,
                         // The round's own scratch (D17's homes); a plan round mounts no checkout, so no snapshot.
-                        scratch: await _roster.ScratchAsync(_launcher, Stage.PlanReview, workingDir, readsCheckout: false, roundToken),
+                        scratch: await _roster.ScratchAsync(_launcher, Stage.PlanReview, workingDir, readsCheckout: false, commit: string.Empty, roundToken),
                         shared: shared)).WithUnreviewed(plan.Unreviewed), shared, session.Rounds);
             })
         {
@@ -909,15 +909,15 @@ public sealed partial class PanelService
                 }
                 _log.Information("round {Round} runs {Count} role(s): {Roles}", round, roles.Count, string.Join(", ", roles));
                 // The reviewers' codex rows.
-                var tiers = await _roster.CodexTiersAsync(_launcher, workingDir, roundToken);
+                var tiers = await _roster.CodexTiersAsync(_launcher, roundToken);
                 var built = WithSkippedByRule(
                     _roster.BuildWork(roles, workingDir, context, round,
                         stage: Stage.CodeReview, readsCheckout: true,
                         seed: StableSeed(session.State.SessionId, round),
                         codexTiers: tiers,
-                        // The round's own scratch: D17's homes, and D6's sanitised snapshot of the pinned tree for a runtime
-                        // that must not start in the checkout — made here, once, because BuildWork cannot await.
-                        scratch: await _roster.ScratchAsync(_launcher, Stage.CodeReview, workingDir, readsCheckout: true, roundToken),
+                        // The round's own scratch: D17's homes, and the sanitised snapshot of the pinned tree for the reviewers
+                        // that read files (issue #1201) — made here, once, because BuildWork cannot await.
+                        scratch: await _roster.ScratchAsync(_launcher, Stage.CodeReview, workingDir, readsCheckout: true, sha, roundToken),
                         shared: shared),
                     notAsked);
                 built = RoundConventions.Stamped(built, shared, session.Rounds);
@@ -931,7 +931,7 @@ public sealed partial class PanelService
                     BaseRef = collected.ComparedAgainst,
                     Size = measured.Size,
                     Gitlinks = measured.Gitlinks,
-                    Unreviewed = NothingToReview.UnreviewedTail(await _context.UncommittedAsync(repoPath, sha, roundToken)),
+                    Unreviewed = NothingToReview.UnreviewedTail(await _context.UncommittedAsync(repoPath, sha, roundToken)) + built.CodeNotSeen,
                 };
             })
         {
@@ -1047,20 +1047,20 @@ public sealed partial class PanelService
                     "context for tests review: {Critical} critical, {Additional} additional, {Checks} acceptance check(s); diff {DiffBytes} bytes",
                     inputs.Critical, inputs.Additional, inputs.Acceptance.Count, System.Text.Encoding.UTF8.GetByteCount(shaped.Text));
                 var round = session.State.RoundsRunThisStage + 1;
-                var tiers = await _roster.CodexTiersAsync(_launcher, workingDir, roundToken);
+                var tiers = await _roster.CodexTiersAsync(_launcher, roundToken);
                 var built = WithNothingSkippedByRule(
                     _roster.BuildWork(_settings.Rounds.RolesForRound(Stage.TestsReview, round), workingDir, context, round,
                         stage: Stage.TestsReview, readsCheckout: true,
                         seed: StableSeed(session.State.SessionId, round),
                         codexTiers: tiers,
-                        scratch: await _roster.ScratchAsync(_launcher, Stage.TestsReview, workingDir, readsCheckout: true, roundToken),
+                        scratch: await _roster.ScratchAsync(_launcher, Stage.TestsReview, workingDir, readsCheckout: true, sha, roundToken),
                         shared: shared));
                 built = RoundConventions.Stamped(built, shared, session.Rounds);
 
                 return built with
                 {
                     BaseRef = collected.ComparedAgainst,
-                    Unreviewed = NothingToReview.UnreviewedTail(await _context.UncommittedAsync(repoPath, sha, roundToken)) + afterCode,
+                    Unreviewed = NothingToReview.UnreviewedTail(await _context.UncommittedAsync(repoPath, sha, roundToken)) + built.CodeNotSeen + afterCode,
                 };
             })
         {
@@ -1382,7 +1382,7 @@ public sealed partial class PanelService
                     var round = running.State.RoundsRunThisStage + 1;
                     var roles = _settings.Rounds.RolesForRound(Stage.DocumentReview, round);
                     // As every review stage does before it builds.
-                    var tiers = await _roster.CodexTiersAsync(_launcher, workingDir, roundToken);
+                    var tiers = await _roster.CodexTiersAsync(_launcher, roundToken);
 
                     return RoundConventions.Stamped(WithNothingSkippedByRule(
                         _roster.BuildWork(
@@ -1391,7 +1391,7 @@ public sealed partial class PanelService
                             seed: StableSeed(running.State.SessionId, round),
                             codexTiers: tiers,
                             // The round's own scratch (D17's homes); a document round mounts no checkout.
-                            scratch: await _roster.ScratchAsync(_launcher, Stage.DocumentReview, workingDir, readsCheckout: false, roundToken),
+                            scratch: await _roster.ScratchAsync(_launcher, Stage.DocumentReview, workingDir, readsCheckout: false, commit: string.Empty, roundToken),
                             shared: shared)), shared, running.Rounds);
                 })
             {

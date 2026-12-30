@@ -146,7 +146,8 @@ internal static class Tools
                     stage — conventions / architecture / security+reliability / UX-DX & code
                     performance as shipped, plus any role the operator has added — reads the SCOPE,
                     the shaped diff of `branch` over `baseRef` (lock files and build output
-                    excluded, binaries named not inlined), and a read-only worktree pinned to one SHA.
+                    excluded, binaries named not inlined), and, with COAI_CODE_WORKSPACE=worktree, a reviewer that reads files (a CLI) gets a
+                    read-only copy of the files committed at one SHA, without the files that configure an AI CLI.
 
                     COMMITTED changes only: commit first. A branch with nothing to review over
                     `baseRef` — the same commit, only uncommitted work, or only lock files and build

@@ -8,8 +8,8 @@ namespace CoaiMcp.Server;
 /// <c>RosterBuilder.BuildWork</c>'s local functions closed over; a record of its own since the method was taken down to
 /// the doctrine's cyclomatic complexity of 4 (a pure refactor).
 /// </summary>
-/// <param name="LaunchDir">Where a review launch starts — the worktree, or an empty folder for the <c>none</c> workspace.</param>
-/// <param name="HasCheckout">Whether a reviewer stands in a mounted checkout — not the same question as which folder it was pointed at.</param>
+/// <param name="LaunchDir">Where a review launch starts — the round's copy of the code, or an empty folder. Never the worktree.</param>
+/// <param name="HasCheckout">Whether <paramref name="LaunchDir"/> is that copy.</param>
 internal sealed record RosterFrame(
     Stage Stage,
     StageDescriptor Row,
@@ -29,35 +29,34 @@ internal sealed record RosterFrame(
     /// </summary>
     public SharedConventions Shared { get; init; } = SharedConventions.Off;
 
-    /// <summary>The commit a gate's copy of the code was made from, for the prompt — empty when the round has none to name.</summary>
+    /// <summary>The commit the round's copy of the code was made from, for the prompt — empty when the round has none.</summary>
     public string CodeCommit => Scratch.Tree is RoundTree.Made made ? made.Commit : string.Empty;
 
     /// <summary>How many follow-up turns a reviewer of this round may take — the feature stage's source turns, else none.</summary>
     public int FollowUps => Turns is Runners.Feature.SourceTurns.On on ? on.FollowUps : 0;
 
     /// <summary>
-    /// Where the REVIEW launch starts, and whether that is a checkout. <c>none</c> launches a code reviewer in an empty
-    /// folder: the prompt is identical either way — the diff came from the repository and the rules from the worktree —
-    /// so it removes only the exploring, which is what makes a hosted CLI cost 200k input tokens where a local reviewer
-    /// costs 25k. A plan round's <paramref name="worktreePath"/> is an empty scratch folder, so only a MOUNTED worktree is
-    /// a checkout — a flag derived from the folder alone would tell a plan reviewer a repository was there.
+    /// Where the REVIEW launch starts, and whether the code is there. A stage that reads no code starts in the folder it was
+    /// given, an empty one. A stage that does starts in the round's sanitised copy (issue #1201), and in an empty folder when
+    /// there is none or the workspace is <c>none</c>: the diff came from the repository and the rules from the worktree, so that
+    /// removes only the exploring, which is what makes a hosted CLI cost 200k input tokens where a local reviewer costs 25k.
     /// </summary>
-    public static (string LaunchDir, bool HasCheckout) Directories(string codeWorkspace, string worktreePath, bool readsCheckout)
-    {
-        var fastCode = codeWorkspace == "none" && readsCheckout;
-        // Named, because ThePromptSaysWhatTheReviewerHasTests holds this very line: the mode is TOLD (readsCheckout).
-        var hasCheckout = readsCheckout && !fastCode;
-
-        return (fastCode ? Directory.CreateTempSubdirectory("coai-noworkspace-").FullName : worktreePath, hasCheckout);
-    }
+    /// <remarks>
+    /// Never the worktree itself: each CLI loads the settings of the project folder it is given — hooks, MCP servers,
+    /// instructions — and there they are the reviewed branch's own.
+    /// </remarks>
+    public static (string LaunchDir, bool HasCheckout) Directories(string codeWorkspace, string worktreePath, bool readsCheckout, RoundTree tree) =>
+        !readsCheckout ? (worktreePath, false)
+        : codeWorkspace != "none" && tree is RoundTree.Made made ? (made.Snapshot.Root, true)
+        : (Directory.CreateTempSubdirectory("coai-noworkspace-").FullName, false);
 
     /// <summary>
     /// The <c>coai-noworkspace-</c> folder <see cref="Directories"/> made, registered with the round's scratch to be removed when the round ends (D4). Nothing when the launch
-    /// folder is the worktree itself — that is the person's checkout, and no round removes it.
+    /// folder is the one the stage was given, or the copy, which is the scratch's own.
     /// </summary>
-    public static void OwnTheWorkspace(RoundScratch scratch, string launchDir, string worktreePath)
+    public static void OwnTheWorkspace(RoundScratch scratch, string launchDir, string worktreePath, bool hasCheckout)
     {
-        if (launchDir != worktreePath)
+        if (!hasCheckout && launchDir != worktreePath)
         {
             scratch.Owns(launchDir);
         }

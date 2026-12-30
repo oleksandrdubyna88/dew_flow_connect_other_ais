@@ -101,9 +101,6 @@ public sealed class KimiRuntime(string id, KimiHost host, KimiSeams seams, Seril
     /// </summary>
     public string DefaultExecutable => seams.PlacesFor(string.Empty).Executable;
 
-    /// <summary>D6: Kimi loads its configuration from its working folder (a project <c>.kimi-code</c>, <c>AGENTS.md</c>, <c>.mcp.json</c>), so it reviews a sanitised copy.</summary>
-    public bool NeedsASanitisedSnapshot => true;
-
     /// <summary>D19, until M-K14: the refresh token rotates, so one Kimi launch of a round at a time (the in-process half; the sign-in's gate is the cross-process half).</summary>
     public bool LaunchesOneAtATime => true;
 

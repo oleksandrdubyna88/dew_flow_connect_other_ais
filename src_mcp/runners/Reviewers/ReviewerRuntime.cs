@@ -125,7 +125,7 @@ public sealed record ReviewerSettings(string Provider)
     /// </summary>
     /// <remarks>
     /// <para>False by default, because the local code round is the opposite case: its reviewer is
-    /// given a read-only worktree pinned to the branch's commit precisely so it can check the diff
+    /// given a read-only copy of the branch's committed files precisely so it can check the diff
     /// against the code around it, and a reviewer that cannot read is a worse reviewer there.</para>
     /// <para>True is the Team server's case. Its job runs in an empty temporary directory, the diff
     /// is already inside the prompt, and the box holds every other slot's sign-in on the same disk
@@ -381,12 +381,14 @@ public interface IReviewerRuntime
     string VersionWarning(string printedVersion) => string.Empty;
 
     /// <summary>
-    /// Whether this reviewer can READ a mounted checkout — a CLI agent started in the worktree with file tools.
+    /// Whether this reviewer can READ a folder of code it is given — a CLI agent with file tools.
     /// </summary>
     /// <remarks>
     /// An api row, a local model and a Team server get the change inside their prompt and nothing else; telling them a
     /// checkout is there sends them looking for files they can never open (the "one model catalog" plan, epic 2,
-    /// story 1). True by default, because every CLI adapter runs in the worktree; the three that cannot override it.
+    /// story 1). True by default, because every CLI adapter reads files; the three that cannot override it. A round gives
+    /// such a reviewer a sanitised copy of the tree (<c>Snapshots/ReviewSnapshots</c>), never the tree: each of these CLIs loads
+    /// settings, hooks or instructions from the project folder it is given, and there they are the reviewed branch's own.
     /// </remarks>
     bool ReadsTheCheckout => true;
 
@@ -413,20 +415,6 @@ public interface IReviewerRuntime
     /// the runtime, beside what it reads and what it carries, rather than by a type check in the roster.
     /// </summary>
     bool TakesItsOwnTimeout => true;
-
-    /// <summary>
-    /// Whether this runtime must run in a coai-owned SANITISED SNAPSHOT of the tree rather than in the tree itself
-    /// (the unit is <c>Snapshots/ReviewSnapshots</c>).
-    /// </summary>
-    /// <remarks>
-    /// A CLI whose reads are bounded to its working folder, and which loads its hooks, agents and project instructions
-    /// from that folder, cannot be started in the checkout: the reviewed branch would supply its configuration. Such a
-    /// runtime says so HERE, and the orchestration seams (the round's launch directory, the consultant's launch, the
-    /// question row — S2/S3) copy the tree with the configuration paths left out. A capability the adapter declares,
-    /// never an <c>if</c> on a vendor name. False by default: every runtime shipped before the Vibe and Kimi adapters
-    /// runs where it always did, byte for byte.
-    /// </remarks>
-    bool NeedsASanitisedSnapshot => false;
 
     /// <summary>
     /// Whether every launch of this adapter writes a session into a coai-owned home (Vibe's <c>VIBE_HOME</c>, D17) — so a round

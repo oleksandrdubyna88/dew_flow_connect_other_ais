@@ -69,7 +69,7 @@ public class CodeWorkspaceTests
     }
 
     [Fact]
-    public void TheRepairLaunch_IsToldItHasNoCheckout_EvenWhenTheReviewWasGivenOne()
+    public async Task TheRepairLaunch_IsToldItHasNoCheckout_EvenWhenTheReviewWasGivenOne()
     {
         // The repair launch has ALWAYS run in an empty directory, and the remark beside it says why:
         // it is not asking for a better review, it is asking for the answer in the schema, and an
@@ -79,21 +79,26 @@ public class CodeWorkspaceTests
         // sent to the reviewer that had already failed once. Found by codex at this change's own
         // code round; its diagnosis was that the repair should promise the checkout, and reading the
         // code says the opposite: the repair never has one.
-        var worktree = Worktree();
+        var launcher = new Runners.Processes.ProcessLauncher();
+        await using var repo = await TempGitRepo.InitAsync(launcher, "coai-ws-repo-");
+        await repo.WriteAsync("app.cs", "class App { }\n");
+        await repo.CommitAsync("the code");
+        var service = Service("worktree", runtime: "codex");
+        using var scratch = await service.Roster.ScratchAsync(launcher, Stage.CodeReview, repo.Path, readsCheckout: true, "0123456789ab", TestContext.Current.CancellationToken);
 
         // A CLI reviewer: only a reviewer that can READ a checkout is told it has one (the "one model catalog" plan E2.1,
         // ReviewerMaterial). This test used a local model, which is one HTTP request with no tools — telling it about a
         // checkout was the defect E2.1 removed, not the guarantee this test is about.
-        var work = Service("worktree", runtime: "codex").Roster.BuildWork([RoleCatalog.ArchitectureRole], worktree, "ctx", round: 1, stage: Stage.CodeReview, readsCheckout: true, codexTiers: CodexTiers.None).Reviewers;
+        var work = service.Roster.BuildWork([RoleCatalog.ArchitectureRole], repo.Path, "ctx", round: 1, stage: Stage.CodeReview, readsCheckout: true, codexTiers: CodexTiers.None, scratch: scratch).Reviewers;
 
         Sent(work[0].Repair!).Should().Contain("no tool you can call",
             "the repair launch runs in an empty temp directory whatever the review got");
-        Sent(work[0].Repair!).Should().NotContain("READ-ONLY checkout");
-        Sent(work[0].Invocation).Should().Contain("READ-ONLY checkout",
+        Sent(work[0].Repair!).Should().NotContain("READ-ONLY copy");
+        Sent(work[0].Invocation).Should().Contain("READ-ONLY copy",
             "the REVIEW launch really was given the tree, and must still be told so");
 
         var local = Service("worktree").Roster.BuildWork([RoleCatalog.ArchitectureRole], Worktree(), "ctx", round: 1, stage: Stage.CodeReview, readsCheckout: true, codexTiers: CodexTiers.None).Reviewers;
-        Sent(local[0].Invocation).Should().NotContain("READ-ONLY checkout",
+        Sent(local[0].Invocation).Should().NotContain("READ-ONLY copy",
             "a local model is sent the change in its prompt and has no tool to open a file with");
     }
 

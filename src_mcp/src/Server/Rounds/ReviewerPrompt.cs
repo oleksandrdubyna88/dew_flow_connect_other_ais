@@ -24,8 +24,10 @@ internal sealed partial class ReviewerPrompt(RolePrompts prompts)
     /// How many follow-up turns a request for source buys this reviewer (S3.2) — zero for every reviewer
     /// but a feature reviewer with the switch on, and what the outline truth says about its requests.
     /// </param>
-    internal string ComposePrompt(PromptChoice choice, string context, ReaderMaterial material, SchemaShape answers, int followUps = 0, string personInstruction = "", string codeCommit = "") =>
-        $"{WithoutTheStaleClaim(_prompts.ForChoice(choice))}\n\n{WhatYouHave(material, followUps, codeCommit)}\n\n{PersonInstruction.Section(personInstruction)}{PersonInstruction.ContractHeading}\n\nReturn ONLY a JSON object matching this schema — no fences, no prose:\n\n{SchemaFile.Text(answers)}\n\n{context}";
+    /// <param name="codeCommit">The commit the copy in its folder was made from.</param>
+    /// <param name="whyNoCode">Why it has no copy although its round asked for one — empty for every other reviewer.</param>
+    internal string ComposePrompt(PromptChoice choice, string context, ReaderMaterial material, SchemaShape answers, int followUps = 0, string personInstruction = "", string codeCommit = "", string whyNoCode = "") =>
+        $"{WithoutTheStaleClaim(_prompts.ForChoice(choice))}\n\n{WhatYouHave(material, followUps, codeCommit, whyNoCode)}\n\n{PersonInstruction.Section(personInstruction)}{PersonInstruction.ContractHeading}\n\nReturn ONLY a JSON object matching this schema — no fences, no prose:\n\n{SchemaFile.Text(answers)}\n\n{context}";
 
     /// <summary>
     /// What the reviewer actually has — said once, by the only code that knows which it is.
@@ -85,10 +87,14 @@ internal sealed partial class ReviewerPrompt(RolePrompts prompts)
     internal static string WhatYouHave(ReaderMaterial material) => WhatYouHave(material, followUps: 0);
 
     /// <summary>The sentence for each truth — a material with none throws when the prompt is composed, rather than a silent default.</summary>
-    internal static string WhatYouHave(ReaderMaterial material, int followUps, string codeCommit = "") => material switch
+    internal static string WhatYouHave(ReaderMaterial material, int followUps, string codeCommit = "", string whyNoCode = "") => material switch
     {
-        ReaderMaterial.Checkout => "## What you have\n\nA READ-ONLY checkout of the repository in your working "
-            + "directory, and the material below. Review the change, not the codebase.",
+        ReaderMaterial.Checkout => ACopyOfTheCode(codeCommit) + " A change to one of those files is in the change below. The copy has no "
+            + "git history, so git commands do not work in it. Review the change, not the codebase.",
+        ReaderMaterial.Change when whyNoCode.Length > 0 => "## What you have\n\nThe material below — the change, the plan and this "
+            + "project's written rules — and NOTHING else. You were to have a copy of the project's code too, but it could not be made: "
+            + $"{whyNoCode}. So you have NOT seen the code around the change; say so where a finding depends on it. There is no tool you "
+            + "can call: do not try to run a command, list a directory or read a file. Answer from what is here.",
         ReaderMaterial.Change => "## What you have\n\nThe material below — the change, the plan and this "
             + "project's written rules — and NOTHING else. There is no checkout in your working "
             + "directory and no tool you can call: do not try to run a command, list a directory "
@@ -101,14 +107,18 @@ internal sealed partial class ReviewerPrompt(RolePrompts prompts)
         _ => throw new ArgumentOutOfRangeException(nameof(material), material, "a reader material with no sentence — say what the reviewer holds"),
     };
 
+    /// <summary>What the copy in a reviewer's folder is, for every stage that gives one (issues #1199, #1201).</summary>
+    private static string ACopyOfTheCode(string commit) =>
+        $"## What you have\n\nA READ-ONLY copy of the project's committed files at commit {commit} in your working directory, and the "
+        + "material below. Work that is not committed is not in the copy, and files that configure an AI tool (AGENTS.md, CLAUDE.md, "
+        + ".claude, .codex and the like) were left out of it.";
+
     /// <summary>
     /// A gate reviewer's truth with the code (issue #1199): what the copy is, and how much of it to read. The owner's rule:
     /// read as much as the review needs, and stop once it is found.
     /// </summary>
     private static string CodeCopyTruth(string commit) =>
-        $"## What you have\n\nA READ-ONLY copy of the project's committed files at commit {commit} in your working directory, and the "
-        + "material below. Work that is not committed is not in the copy, and files that configure an AI tool (AGENTS.md, CLAUDE.md, "
-        + ".claude, .codex and the like) were left out of it.\n\n"
+        ACopyOfTheCode(commit) + "\n\n"
         + "Use the code to check what the variants file, the plan or a drawing says about the product: a control, a text, a block "
         + "name, a data flow. Start from the names in the file and open those places. As soon as a statement is confirmed or "
         + "disproved, stop reading for it and go to the next one. When every such statement is checked, stop reading and answer.\n\n"

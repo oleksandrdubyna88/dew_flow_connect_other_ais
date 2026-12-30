@@ -52,6 +52,7 @@ public sealed class AntigravityRuntime(string id = "antigravity") : IReviewerRun
         string outputDir,
         ReviewerSettings settings)
     {
+        var files = FileList(worktreePath, outputDir);
         var request = new ProcessRequest(
             Executable(settings),
             [
@@ -68,12 +69,13 @@ public sealed class AntigravityRuntime(string id = "antigravity") : IReviewerRun
                 "--json-schema", schemaFilePath,
                 .. Model(settings),
                 .. Workspace(worktreePath),
+                .. files.Length > 0 ? new[] { "--add-dir", Path.GetDirectoryName(files)! } : [],
                 // The round's frozen shared conventions: one more root the hook lets the reader open.
                 .. settings.ReadRoots.SelectMany(root => new[] { "--add-dir", root }),
             ],
             AntigravityReadOnly.Home())
         {
-            StdIn = UserMessage(prompt + CheckoutNote(worktreePath)),
+            StdIn = UserMessage(prompt + CheckoutNote(worktreePath, files)),
             Environment = AntigravityEnvironment.For(settings.ApiKey),
             Timeout = settings.Timeout,
         };
@@ -87,10 +89,37 @@ public sealed class AntigravityRuntime(string id = "antigravity") : IReviewerRun
     /// Where the checkout is, said after the prompt — agy no longer runs FROM it (it runs from the read-only folder), so
     /// "in your working directory" would send it to the wrong place. Empty when the stage has no checkout to name.
     /// </summary>
-    private static string CheckoutNote(string worktreePath) =>
-        Workspace(worktreePath).Any()
-            ? $"\n\nThe checkout under review is at {worktreePath}; open its files by that absolute path."
+    private static string CheckoutNote(string worktreePath, string files) =>
+        files.Length > 0
+            ? $"\n\nThe checkout under review is at {worktreePath}; open its files by that absolute path. You have no tool that "
+              + $"lists or searches a folder: to find a file that is not named above, read the list of its files, {files}."
             : string.Empty;
+
+    /// <summary>
+    /// The names of the checkout's files, one a line, in a file of a folder that holds nothing else — empty when there is no checkout.
+    /// </summary>
+    /// <remarks>
+    /// The reader agent opens a file by its path and has nothing that lists or searches one: agy 1.6.6 says of <c>list_dir</c>
+    /// "deprecated and has no effect" and refuses to read a folder, and a shell command is what the agent must not have
+    /// (<see cref="AntigravityReadOnly"/>). Without the list it reads only the files its prompt names. A folder of its own, because
+    /// the folder it is given is one it may read whole, and <paramref name="outputDir"/> holds the other reviewers' answers.
+    /// </remarks>
+    private static string FileList(string checkout, string outputDir)
+    {
+        if (!Workspace(checkout).Any())
+        {
+            return string.Empty;
+        }
+
+        var list = Path.Combine(Directory.CreateDirectory(Path.Combine(outputDir, "agy-files")).FullName, "files.txt");
+        if (!File.Exists(list))
+        {
+            File.WriteAllLines(list, Directory.EnumerateFiles(checkout, "*", SearchOption.AllDirectories)
+                .Select(file => Path.GetRelativePath(checkout, file).Replace('\\', '/')).Order(StringComparer.Ordinal));
+        }
+
+        return list;
+    }
 
     /// <summary>
     /// A reviewer whose shell command was auto-denied, asked again in the SAME conversation — issue #504.

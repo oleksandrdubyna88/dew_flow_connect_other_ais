@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using CoaiMcp.Runners.Processes;
 using CoaiMcp.Runners.Reviewers;
-using CoaiMcp.Runners.Snapshots;
 using CoaiMcp.Runners.Worktrees;
 using Serilog;
 
@@ -49,7 +48,7 @@ internal sealed record GateCopy(RoundScratch Scratch, string Folder, string Comm
 /// act on it: claude runs the project's hooks; codex loads the branch's <c>.codex/config.toml</c>, MCP servers included, when
 /// the person trusted the main repository (measured on 0.171); git itself runs a <c>post-checkout</c> script of the branch when
 /// <c>core.hooksPath</c> is relative, or a filter with a relative command. So the tree is made with both off, copied without those files
-/// (<see cref="SnapshotOptions.Gates"/>) into the round's scratch, and given back before the first reviewer starts.</para>
+/// (<see cref="RoundScratch.WithTheCodeAsync"/>) into the round's scratch, and given back before the first reviewer starts.</para>
 /// <para><b>No copy is a reason, not an error.</b> The round runs in an empty folder, and its prompt and its answer say so.</para>
 /// </remarks>
 internal sealed class GateCode(IProcessLauncher launcher, string treeRoot, ILogger log)
@@ -79,12 +78,11 @@ internal sealed class GateCode(IProcessLauncher launcher, string treeRoot, ILogg
         {
             var sha = await _trees.ResolveShaAsync(repoPath, at);
             await using var tree = await _trees.AddAsync(repoPath, sha, owner, round: 1);
-            var outcome = await new ReviewSnapshots(launcher, SnapshotOptions.Gates, SnapshotBudget.Shared, note => log.Warning("{Note}", note))
-                .MakeAsync(new SnapshotSource.Pinned(tree.Path), scratch.Directory, ct);
+            var copied = await scratch.WithTheCodeAsync(launcher, tree.Path, sha, ct);
 
-            return outcome is SnapshotOutcome.Made made
-                ? new GateCopy(scratch.With(made, Short(sha)), made.Snapshot.Root, Short(sha), string.Empty)
-                : Without(scratch, empty, ((SnapshotOutcome.Refused)outcome).Reason);
+            return copied.Tree is RoundTree.Made made
+                ? new GateCopy(copied, made.Snapshot.Root, made.Commit, string.Empty)
+                : Without(scratch, empty, copied.WhyNoCode);
         }
         catch (Exception e) when (e is WorktreeException or IOException or UnauthorizedAccessException or Win32Exception)
         {
@@ -103,6 +101,4 @@ internal sealed class GateCode(IProcessLauncher launcher, string treeRoot, ILogg
 
         return new GateCopy(scratch, empty, string.Empty, why);
     }
-
-    private static string Short(string sha) => sha[..12];
 }
