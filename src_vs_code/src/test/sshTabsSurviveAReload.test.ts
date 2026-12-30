@@ -13,7 +13,7 @@ import type { RecordMemento } from '../sessionRecords';
 import { SessionsReconnector, type TerminalLike } from '../sessionsReconnector';
 import { ownedTemp } from './ownedTemp';
 import { reapOurs } from './reapOurs';
-import { bundleText, extensionContext, installEditor, LOADED, recordingEditor, writeShell } from './shellHarness';
+import { bundleText, extensionContext, installEditor, LOADED, recordingEditor, writeProbe, writeShell } from './shellHarness';
 
 /**
  * The SSH sessions that were open in a window come back after a reload (issue #1221). creds opens them as transient terminals, which the editor never revives, so coai remembers their names per window and attaches them
@@ -186,6 +186,36 @@ test('a session that is open already (the person was faster, or only the extensi
   await after.start();
 
   assert.deepEqual([after.asked, after.tabs.list()], [[], [tab('h1', 'a')]], 'and the next start still knows it');
+});
+
+test('SSH tabs that lose their connections together ask creds one after another: beside each other creds refuses all but one as busy, and a refused reconnect is not tried again', async () => {
+  const dir = ownedTemp('ssh-tabs-lane');
+  await writeProbe(dir, 'lane', "export { reconnectInLane } from './modules/sessions/restore'; export { SessionsLane } from '../src/sessionsLane';");
+  const restoreEditor = installEditor(recordingEditor());
+  try {
+    const { reconnectInLane, SessionsLane } = createRequire(__filename)(join(dir, 'modules', 'lane.js')) as { readonly reconnectInLane: (...args: unknown[]) => Promise<{ readonly kind: string }>; readonly SessionsLane: new (clock: Clock) => unknown };
+    let standing = 0;
+    // A creds with one place for a dialog: a second call while one stands is refused.
+    const answer = async (args: Record<string, unknown>): Promise<unknown> => {
+      standing += 1;
+      const busy = standing > 1;
+      await new Promise((resolve) => { setImmediate(resolve); });
+      standing -= 1;
+
+      return busy ? { kind: 'refused', error: 'Another request holds this window\'s dialog place.', hint: '' }
+        : { kind: 'ok', body: { opened: true, reused: false, session: args.session, sessionMode: args.sessionMode, terminal: `vm [${String(args.session)}]`, window: { pid: 1, remote: '' } } };
+    };
+    const open = {
+      client: { call: (_tool: string, args: Record<string, unknown>) => ({ result: answer(args) }) }, lane: new SessionsLane(new FastClock()),
+      controller: { targetOf: (key: string) => ({ hostEntryId: 'h1', session: key }) }, reconnector: { stateOf: () => ({ phase: 'attaching' }) },
+    };
+
+    const kinds = await Promise.all(['a', 'b', 'c'].map(async (key) => (await reconnectInLane(open, {}, key)).kind));
+
+    assert.deepEqual(kinds, ['opened', 'opened', 'opened']);
+  } finally {
+    restoreEditor();
+  }
 });
 
 // ── The wiring: the real entry and the real sessions module, a fake creds MCP child ─────────────────────────────────────────────────────────────────────────
