@@ -187,6 +187,12 @@ export class RoundsLogPanel {
     void this.pushAll(force);
   }
 
+  /** The *Gates* tab alone, from listings that landed. */
+  showGates(html: string): void {
+    this.latest = { ...this.latest, gates: html };
+    void this.pushAll(false);
+  }
+
   /**
    * What one opened row was told.
    *

@@ -190,10 +190,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
     },
     // The Gates tab: the same two presses as in the sidebar, answered by its provider, which holds the listings.
     onOpenGate: (key) => panelRef.openGate(key),
-    onRefreshGates: async () => {
-      await panelRef.refreshGates();
-      await refreshRoundsLog(roundsLog, panelRef, true);
-    },
+    onRefreshGates: () => panelRef.refreshGates(),
     onForgetChat: async (provider, model) => {
       await panelRef.forgetChatUsage(provider, model);
       await refreshRoundsLog(roundsLog, panelRef, true);
@@ -323,10 +320,11 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
   context.subscriptions.push({ dispose: () => { panel.dispose(); } });
   // A Team-server answer landing repaints the rounds log too, not only the sidebar — the page is where the company
   // figures are, and it may be open with the sidebar closed (1.1).
+  // A gate listing landed: only its own tab is drawn. The rest of the page is a read of the database, and one press of ⟳ lands a listing per side.
+  panel.onGatesChanged = () => { void showGates(roundsLog, panel); };
   panel.onTeamUsageChanged = () => { void refreshRoundsLog(roundsLog, panel); };
   // The Rounds page draws from the cached store reach and does not wait for the probe; when the probe changes the cache it repaints.
   // `refreshRoundsLog` returns at once when the page is closed, so a probe landing late never paints a disposed webview.
-  panel.onGatesChanged = () => { void refreshRoundsLog(roundsLog, panel); };
   panel.onStoreReachChanged = () => { void refreshRoundsLog(roundsLog, panel); };
 
   // A Models card offers a dropped per-side CLI path back with Restore, and repaints when the keeper's list changes (E4.1).
@@ -1125,6 +1123,13 @@ async function askTheTeamServers(log: RoundsLogPanel, panel: PanelProvider, forc
   await asking;
 }
 
+/** The Gates tab of an OPEN log, from the listings the provider holds. */
+async function showGates(log: RoundsLogPanel, panel: PanelProvider): Promise<void> {
+  if (log.isOpen) {
+    log.showGates(await regionOr('gates', () => gateLogHtml(...panel.gateListings())));
+  }
+}
+
 /** Keeps an OPEN log current while a round runs. Nothing is read when nobody is looking. */
 async function refreshRoundsLog(log: RoundsLogPanel, panel: PanelProvider, force = false): Promise<void> {
   if (!log.isOpen) {
@@ -1139,10 +1144,12 @@ async function refreshRoundsLog(log: RoundsLogPanel, panel: PanelProvider, force
   const consultations = await regionOr('consultations', () => panel.consultationsTab(fresh));
   // The Questions tab: what `--log` carried of question_consults — none from an older server, which is an empty tab.
   const qconsults = await regionOr('questions', async () => qconsultLogHtml(fresh.questions ?? []));
-  const gates = await regionOr('gates', () => gateLogHtml(...panel.gateListings()));
   const team = teamRegion(panel);
+  const rows = await logRows(panel, fresh);
+  // Last: a listing that landed while the rest was read has been pushed already, and must not be taken back.
+  const gates = await regionOr('gates', () => gateLogHtml(...panel.gateListings()));
   log.update(
-    await logRows(panel, fresh),
+    rows,
     usage,
     force,
     spots,
