@@ -203,7 +203,7 @@ export class SshConfig {
     if (await this.isPlace(host, address, names)) {
       return { alias: host, address };
     }
-    const alias = partial ? undefined : await this.onlyOneTo(address, names);
+    const alias = partial ? undefined : await this.onlyOneTo(address, names, []);
 
     return alias === undefined ? undefined : { alias, address };
   }
@@ -211,7 +211,7 @@ export class SshConfig {
   private readonly isPlace = async (host: string, address: string, names: readonly Named[]): Promise<boolean> => names.some((one) => one.alias === host) && await this.placeOf(host) === address;
 
   /** The name of the only line that leads there; nobody as soon as a name could not be resolved (it may lead there too) or a second line leads there. */
-  private async onlyOneTo(address: string, names: readonly Named[], same: readonly Named[] = []): Promise<string | undefined> {
+  private async onlyOneTo(address: string, names: readonly Named[], same: readonly Named[]): Promise<string | undefined> {
     if (names.length === 0 || linesOf(same) > 1) {
       return onlyLine(same);
     }
