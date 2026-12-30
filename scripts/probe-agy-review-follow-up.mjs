@@ -57,9 +57,10 @@ const LAUNCH_TIMEOUT_MS = 420_000;
 const SHORT_TIMEOUT_MS = 30_000; // `agy --version` and every git call
 const FIXTURE = join(REPO_ROOT, 'src_mcp', 'tests', 'fixtures', 'antigravity', 'review-denied.json');
 const DEFAULT_AGY = join(process.env.LOCALAPPDATA ?? join(os.homedir(), 'AppData', 'Local'), 'agy', 'bin', 'agy.exe');
-// AntigravityRuntime.DefaultModel is gemini-3.7-flash-high, which agy 1.4.4 REFUSES (`agy models` lists 3.8 and 4, no 3.7): the
-// first run of this probe spent 7 attempts and 0 tokens on that refusal. The nearest valid sibling is the default here.
-const DEFAULT_MODEL = 'gemini-3.8-flash-high';
+// AntigravityRuntime.DefaultModel was gemini-3.7-flash-high, which agy 1.4.4 REFUSES (`agy models` lists 3.8 and 4, no 3.7): the
+// first run of this probe spent 7 attempts and 0 tokens on that refusal. The default here was gemini-3.8-flash-high until agy 1.6.5
+// stopped listing 3.8 too (2026-12-30, #1194).
+const DEFAULT_MODEL = 'gemini-4-neon-high';
 
 // Validated before anything is created or launched: a bad argument ends the run with one sentence.
 const args = parseArgs(process.argv.slice(2), { defaultExe: DEFAULT_AGY, defaultModel: DEFAULT_MODEL });

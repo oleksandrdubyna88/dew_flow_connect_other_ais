@@ -24,15 +24,23 @@
   },
   "agy": {
     "names": [
+      "gemini-4-neon-low", "gemini-4-neon-medium", "gemini-4-neon-high", "gemini-4-neon-xhigh",
+      "gemini-4-carbon-low", "gemini-4-carbon-medium", "gemini-4-carbon-high",
+      "gemini-helium-low", "gemini-helium-medium", "gemini-helium-high", "gemini-helium-xhigh",
+      "gemini-4-hydrogen-low", "gemini-4-hydrogen-medium", "gemini-4-hydrogen-high", "gemini-4-hydrogen-xhigh",
       "gemini-4-argon-low", "gemini-4-argon-medium", "gemini-4-argon-high",
       "gemini-3.8-flash-low", "gemini-3.8-flash-medium", "gemini-3.8-flash-high",
       "gpt-oss-120b-medium"
     ],
     "measured": [
+      "gemini-4-neon-low", "gemini-4-neon-medium", "gemini-4-neon-high", "gemini-4-neon-xhigh",
+      "gemini-4-carbon-low", "gemini-4-carbon-medium", "gemini-4-carbon-high",
+      "gemini-helium-low", "gemini-helium-medium", "gemini-helium-high", "gemini-helium-xhigh",
+      "gemini-4-hydrogen-low", "gemini-4-hydrogen-medium", "gemini-4-hydrogen-high", "gemini-4-hydrogen-xhigh",
       "gemini-4-argon-low", "gemini-4-argon-medium", "gemini-4-argon-high",
       "gemini-3.8-flash-low", "gemini-3.8-flash-medium", "gemini-3.8-flash-high",
       "gpt-oss-120b-medium"
     ],
-    "source": "measured: `agy models` of agy 1.4.4 (research/PLAN_the_agy_default_is_a_model_agy_offers.md). agy 1.5.14 lists more models by display name (Gemini 4 Neon and Hydrogen, Orchestrator): their ids were not measured, so they are not here. A Claude model on agy is never listed: vendor-routing.md sends it to the claude CLI."
+    "source": "measured: `agy models` of agy 1.6.5 on 2026-12-30 (neon, carbon, helium, hydrogen) and of agy 1.4.4 (argon, 3.8-flash, gpt-oss: agy 1.6.5 does not list them on the measured plan; they stay accepted because a person may have named one and another agy or plan may list it, and an agy that does not know the name refuses it before any paid call). The two Orchestrator ids are not here: each is a pair of models and no role job was measured on one. A Claude model on agy is never listed: vendor-routing.md sends it to the claude CLI."
   }
 }

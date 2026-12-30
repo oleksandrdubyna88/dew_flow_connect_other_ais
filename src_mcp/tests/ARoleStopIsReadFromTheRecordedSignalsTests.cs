@@ -49,7 +49,7 @@ public sealed class ARoleStopIsReadFromTheRecordedSignalsTests
     [InlineData("claude-unknown-full-model-name-budget-capped", "crash", false, "exit 1")]
     [InlineData("codex-bad-model", "crash", false, "exit 1")]
     [InlineData("codex-bad-flag", "crash", false, "exit 2")]
-    [InlineData("agy-bad-model", "crash", false, "exit 1")]
+    [InlineData("agy-bad-model", "crash", false, "exit 1: this agy version does not know the model 'no-such-model-xyz'")]
     [InlineData("agy-bad-flag", "crash", false, "exit 2")]
     public void ARecordedStop_IsReadAsItsWord_AndSaysWhetherItsVendorIsSkipped(string name, string word, bool skipsVendor, string said)
     {

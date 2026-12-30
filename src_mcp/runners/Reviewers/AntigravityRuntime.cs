@@ -21,8 +21,8 @@ namespace CoaiMcp.Runners.Reviewers;
 /// AND reports its own token usage AND has a reasoning-effort setting: <c>--json-schema</c> makes
 /// the CLI validate the answer and return it as <c>result.structured_output</c> (see
 /// <see cref="ReadAnswer"/>), <c>usage</c> comes back on the same
-/// envelope, and the model ids carry their own effort (<c>gemini-3.8-flash-high</c>). One
-/// subscription also reaches Claude and GPT-OSS models, so a "vendor" here is a fleet.</para>
+/// envelope, and the model ids carry their own effort (<c>gemini-4-neon-high</c>). One
+/// subscription also reaches Claude models, so a "vendor" here is a fleet.</para>
 /// <para><b>Why the prompt rides stream-json.</b> <c>--print</c> takes its prompt as a flag VALUE,
 /// and a review prompt is ~33 KB — past the ~32 KB Windows command line, where it would be
 /// truncated or refused. <c>--input-format stream-json</c> reads NDJSON from stdin instead, one
@@ -35,11 +35,11 @@ public sealed class AntigravityRuntime(string id = "antigravity") : IReviewerRun
     public string Provider => id;
 
     /// <summary>
-    /// Flash at low effort: the operator's choice (2026-10-21), a model <c>agy models</c> lists. Assumes agy 1.4.4 or later,
-    /// where the 3.8 Flash ids exist; on an older agy a row must name its model. The earlier default,
-    /// <c>gemini-3.7-flash-high</c>, is refused by 1.4.4 before any model call.
+    /// Gemini Neon at low effort: the operator's choice (2026-12-30, issue #1194). Checked against <c>agy models</c> of agy
+    /// 1.6.5, which no longer lists the earlier default, <c>gemini-3.8-flash-low</c>. An agy that does not list this name
+    /// (an older one may not) needs a model named in the row; <see cref="VendorDiagnosis"/> says so when agy refuses the name.
     /// </summary>
-    public const string DefaultModel = "gemini-3.8-flash-low";
+    public const string DefaultModel = "gemini-4-neon-low";
 
     /// <summary>The CLI reads files inside its roots, so the round points it at its shared conventions and adds their folder as a root.</summary>
     public bool ReadsAPointedFile => true;

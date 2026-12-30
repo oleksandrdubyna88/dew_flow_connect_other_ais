@@ -29,7 +29,7 @@ import { resolved } from '../.github/scripts/lib/resolved.mjs';
 
 const GIT = resolved('git');
 
-const [exe, scratchRoot, model = 'gemini-3.8-flash-low', out, repeatsArg = '3', armsArg = 'agent,hook'] = process.argv.slice(2);
+const [exe, scratchRoot, model = 'gemini-4-neon-low', out, repeatsArg = '3', armsArg = 'agent,hook'] = process.argv.slice(2);
 if (!exe || !scratchRoot || !out) {
   console.error('usage: probe-agy-write-block.mjs <agy> <scratch dir> <model> <out.json> <repeats> [arm,arm,...]');
   process.exit(65);

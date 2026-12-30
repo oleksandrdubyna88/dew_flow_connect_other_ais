@@ -89,7 +89,7 @@ two of its seventy code-stage findings were worth having.
 
 ![Reviewers: codex, gemini and a local model, each with its model, price and CLI path](assets/reviewers-three-vendors.png)
 
-- **Codex CLI**, **Antigravity** (Gemini / Claude / GPT-OSS) — signed in as themselves, no API key.
+- **Codex CLI**, **Antigravity** (Gemini / Claude) — signed in as themselves, no API key.
 - **Mistral Vibe** — Mistral's own CLI on your Mistral subscription, signed in as itself; added from
   the panel's *Add a model*, whose ⤓ runs Mistral's own installer for the side it is on. coai-mcp
   runs it on Windows only until Linux, WSL and macOS are measured, and needs coai-mcp 0.53.0.
