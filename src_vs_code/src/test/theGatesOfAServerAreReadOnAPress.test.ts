@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import type { CredsOutcome } from '../credsMcpWire';
 import { type OpenTerminal, serversRoad } from '../gateRoadServers';
 import { GateSides, type OtherRow } from '../gateSides';
+import { gateLogHtml } from '../gateLog';
 import { allRows, gatesBody } from '../gatesList';
 import { SessionsLane, credsInTurn } from '../sessionsLane';
 import type { SshResolve } from '../sshConfigMatch';
@@ -81,24 +82,25 @@ test('a server is asked only on a press, over plain ssh where exactly one Host l
     ssh: (args, call) => { calls.push(args); return roses.run(args.at(-1)!, call.input); },
     resolve: resolver(places),
     home: homeWith('Host roses\nHost other\nHost web-?\n'),
-  })], () => undefined);
+  })], () => undefined, () => true); // the log page is open, which asks for the finished files too
 
-  assert.match(gatesBody(own, 'design', sides.state()), /No design gate files\. /, 'before a press the lists wait for no server');
+  assert.match(gatesBody(own, 'design', sides.state()), /No design gate file waits for you\. /, 'before a press the lists wait for no server');
   await sides.look();
   sides.lookIfDue(0);
-  assert.equal(calls.length, 0, 'the timer and the view connect to nothing');
+  assert.equal(calls.length, 0, 'the timer, the view and the log page connect to nothing');
 
   await Promise.all([sides.request(), sides.request()]);
   assert.match(gatesBody(own, 'design', sides.state()), /<b>rose garden · garden · feat\/plants · Waiting for you<\/b>/);
   const [row] = allRows(own, sides.state()) as OtherRow[];
   assert.deepEqual(await sides.page(row!), { html: PAGE });
   terminals.pop();
-  assert.deepEqual(await sides.choose(row!, 'v1', NOTE), { type: 'result', done: true, sentence: 'Recorded.' });
+  assert.deepEqual(await sides.choose(row!, 'v1', NOTE), { type: 'result', done: true, sentence: 'Recorded.', recorded: true });
   await sides.again(row!);
   assert.equal(roses.note(), NOTE);
-  assert.match(gatesBody(own, 'design', sides.state()), /rose garden · garden · feat\/plants · Chosen: Variant 1 \(you\)/);
+  assert.match(gatesBody(own, 'design', sides.state()), /No design gate file waits for you here or in rose garden\. /, 'a decided file leaves the sidebar');
+  assert.match(gateLogHtml(own, sides.state()), /rose garden · garden · feat\/plants[\s\S]*Variant 1 · One<\/td>\s*<td>You</, 'and is in the log');
   assert.deepEqual(roses.asked(), [
-    '--gates-json --claude-folder',
+    '--gates-json --history --claude-folder',
     `--gate-page --claude-folder --file ${FILE} --sha256 ${SHA}`,
     `--gate-choose --claude-folder --file ${FILE} --sha256 ${SHA} --choice v1 --note-file -`,
   ], 'one call for each, and no read after the choice');
@@ -168,9 +170,9 @@ test('a server that the SSH configuration does not name for certain goes through
   assert.deepEqual(await sides.page(row!), { html: PAGE });
   const long = await sides.choose(row!, 'neither', 'x'.repeat(8000));
   assert.equal(long.done, false);
-  assert.deepEqual(await sides.choose(row!, 'neither', NOTE), { type: 'result', done: true, sentence: 'Recorded.' });
+  assert.deepEqual(await sides.choose(row!, 'neither', NOTE), { type: 'result', done: true, sentence: 'Recorded.', recorded: true });
   assert.equal(servers['t']!.note(), NOTE);
-  assert.match(gatesBody(own, 'design', sides.state()), /tulips · garden · feat\/plants · Redraw asked/);
+  assert.match(gateLogHtml(own, sides.state()), /tulips · garden · feat\/plants[\s\S]*Redraw asked/);
 
   list[0]!.host = '10.0.0.8';
   assert.deepEqual(await sides.choose(row!, 'v1', NOTE), { type: 'result', done: false, sentence: 'tulips: its entry in CredsForDevs has changed; look for gate files again.' });
@@ -185,6 +187,6 @@ test('a server that the SSH configuration does not name for certain goes through
   asked.length = 0;
   await sides.request();
   await sides.look();
-  assert.match(gatesBody(own, 'architecture', sides.state()), /No architecture gate files here or in lilies\. [^\n]*\n<div class="gate-side warn">tulips was not read: The person declined this request\.<\/div>/);
+  assert.match(gatesBody(own, 'architecture', sides.state()), /No architecture gate file waits for you here or in lilies\. [^\n]*\n<div class="gate-side warn">tulips was not read: The person declined this request\.<\/div>/);
   assert.deepEqual(asked, ['t', 'l'], 'asked once, not again, and the next server had its turn');
 });

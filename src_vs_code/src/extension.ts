@@ -30,6 +30,7 @@ import { copySnippet, updateSnippet } from './snippetInWorkspace';
 import { mcpServerBlock } from './mcpBlock';
 import { knownServerVersion, serverExists, serverPath, thisSide } from './installer';
 import { onServerInstalled } from './serverInstalled';
+import { gateLogHtml } from './gateLog';
 import { qconsultLogHtml } from './qconsultLog';
 import { PanelProvider } from './panelProvider';
 import { showHelp } from './helpPanel';
@@ -187,6 +188,12 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
       await panelRef.closeConsultation(id);
       await refreshRoundsLog(roundsLog, panelRef, true);
     },
+    // The Gates tab: the same two presses as in the sidebar, answered by its provider, which holds the listings.
+    onOpenGate: (key) => panelRef.openGate(key),
+    onRefreshGates: async () => {
+      await panelRef.refreshGates();
+      await refreshRoundsLog(roundsLog, panelRef, true);
+    },
     onForgetChat: async (provider, model) => {
       await panelRef.forgetChatUsage(provider, model);
       await refreshRoundsLog(roundsLog, panelRef, true);
@@ -274,6 +281,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
     // In front again: whatever went stale while it was behind is asked now rather than on the next minute.
     onVisible: (visible) => {
       panelRef.teamPageVisible(visible);
+      panelRef.gatesPageVisible(visible);
       if (visible) {
         void panelRef.refreshTeamUsage();
       }
@@ -318,6 +326,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
   panel.onTeamUsageChanged = () => { void refreshRoundsLog(roundsLog, panel); };
   // The Rounds page draws from the cached store reach and does not wait for the probe; when the probe changes the cache it repaints.
   // `refreshRoundsLog` returns at once when the page is closed, so a probe landing late never paints a disposed webview.
+  panel.onGatesChanged = () => { void refreshRoundsLog(roundsLog, panel); };
   panel.onStoreReachChanged = () => { void refreshRoundsLog(roundsLog, panel); };
 
   // A Models card offers a dropped per-side CLI path back with Restore, and repaints when the keeper's list changes (E4.1).
@@ -1097,7 +1106,11 @@ async function showRoundsLog(log: RoundsLogPanel, panel: PanelProvider): Promise
   // and stopped when it closes. Company figures only while the Team server tab is the one showing (teamTabSelection.ts).
   // The page's closing is what ends both — and tells the host the Team server tab is no longer showing, which no
   // message from a closing page ever could (teamTabHost.ts).
-  log.whileOpen(() => panel.teamPageOpened());
+  // The gate files of the Gates tab are read on that same clock's terms: only while the page is open (issue #1228).
+  log.whileOpen(() => {
+    const stops = [panel.teamPageOpened(), panel.gatesPageOpened()];
+    return () => { stops.forEach((stop) => { stop(); }); };
+  });
   await refreshRoundsLog(log, panel, true);
 }
 
@@ -1126,6 +1139,7 @@ async function refreshRoundsLog(log: RoundsLogPanel, panel: PanelProvider, force
   const consultations = await regionOr('consultations', () => panel.consultationsTab(fresh));
   // The Questions tab: what `--log` carried of question_consults — none from an older server, which is an empty tab.
   const qconsults = await regionOr('questions', async () => qconsultLogHtml(fresh.questions ?? []));
+  const gates = await regionOr('gates', () => gateLogHtml(...panel.gateListings()));
   const team = teamRegion(panel);
   log.update(
     await logRows(panel, fresh),
@@ -1135,7 +1149,8 @@ async function refreshRoundsLog(log: RoundsLogPanel, panel: PanelProvider, force
     fresh.totals,
     consultations,
     qconsults,
-    team);
+    team,
+    gates);
 }
 
 /** The Team server tab's push, or — when it cannot be built — no tab at all, said where errors are found. */

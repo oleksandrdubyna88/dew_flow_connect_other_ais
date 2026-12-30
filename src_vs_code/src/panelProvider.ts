@@ -116,7 +116,7 @@ import { isApiSettingKey, resetTarget, withApiSetting, withoutApiSetting } from 
 import { modelsForKey } from './apiModelsProbe';
 import { NOT_INSTALLED, pressClearMarker } from './kimiMarker';
 import { Found, FoundRound, keysFileIn, readBugs, readFileAt, readPairs, readRealMethod, RoundKey, serverRun, uploadRun, writeDecisions } from './roundsDbRead';
-import { allRows, GATES_ARGS, type GateRow, type GatesRead, gateKey, keepsLastList, readGates } from './gatesList';
+import { allRows, type GateRow, gatesArgs, type GatesRead, gateKey, keepsLastList, type OtherGates, readGates } from './gatesList';
 import { GateSides, isOther } from './gateSides';
 import { serversRoad } from './gateRoadServers';
 import { wslRoad } from './gateRoadWsl';
@@ -1053,7 +1053,40 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   private gatesAgain = false;
   private gatesTimer: ReturnType<typeof setInterval> | undefined;
 
-  /** Reads while somebody looks: the sidebar, or an open gate panel, also after the sidebar was disposed. With neither, the timer ends. */
+  /** Whether the Review rounds page is open: its Gates tab shows the finished files too, so the reads ask for the long lists. */
+  private gatesPageOpen = false;
+  /** Whether it is in front: behind another editor tab nobody looks at it, and nothing is read for it. */
+  private gatesPageShown = false;
+  /** What a gate listing brought is news for the page's tab too. */
+  onGatesChanged: () => void = () => undefined;
+
+  /** The Review rounds page opened: this side and the WSL sides are read now, and as long as it is open. A server never is, but on a press. What it returns ends that. */
+  gatesPageOpened(): () => void {
+    this.gatesPageOpen = true;
+    this.gatesPageVisible(true);
+
+    return () => {
+      this.gatesPageOpen = false;
+      this.gatesPageShown = false;
+    };
+  }
+
+  /** The page came to the front, or went behind another editor tab. */
+  gatesPageVisible(visible: boolean): void {
+    this.gatesPageShown = visible;
+    if (visible) {
+      this.readGates();
+      void this.otherGates.look();
+      this.gatesTimer ??= setInterval(() => { this.gatesTick(); }, PanelProvider.GATES_EVERY_MS);
+    }
+  }
+
+  /** What the Gates tab is drawn from: this side's last listing and the others'. */
+  gateListings(): readonly [GatesRead | undefined, OtherGates] {
+    return [this.gates, this.otherGates.state()];
+  }
+
+  /** Reads while somebody looks: the sidebar, the Review rounds page, or an open gate panel, also after the sidebar was disposed. With none of them, the timer ends. */
   private gatesTick(): void {
     if (this.gatesWatched()) {
       this.readGates();
@@ -1064,7 +1097,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     }
   }
 
-  private readonly gatesWatched = (): boolean => this.gatesView?.visible === true || gatePanelsOpen();
+  private readonly gatesWatched = (): boolean => this.gatesView?.visible === true || this.gatesPageShown || gatePanelsOpen();
 
   /** One read of the gate files, unless one is running or the server is too old. */
   private readGates(): void {
@@ -1080,7 +1113,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       this.landGates({ kind: 'none', why: 'No coai server is installed on this side yet.' });
       return;
     }
-    this.gatesReading = serverRun(executable)(GATES_ARGS, PanelProvider.GATES_CAP_MS)
+    this.gatesReading = serverRun(executable)(gatesArgs(this.gatesPageOpen), PanelProvider.GATES_CAP_MS)
       .then((run) => readGates(run.code, run.output))
       .catch(() => readGates(-1, ''))
       .then((read) => { this.landGates(read); })
@@ -1102,7 +1135,12 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     if (read.kind === 'rows') {
       refreshGatePanels(read.rows);
     }
+    this.gatesLanded();
+  }
+
+  private gatesLanded(): void {
     void this.render();
+    this.onGatesChanged();
   }
 
   /** The servers that are open in this window's terminals (issue #1218). The module with the creds client is loaded only when a press needs it. */
@@ -1116,11 +1154,11 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     if (one !== undefined && one.unread === undefined) {
       refreshGatePanels(one.rows, one.side.key);
     }
-    void this.render();
-  });
+    this.gatesLanded();
+  }, () => this.gatesPageOpen);
 
   /** ⟳: every side now, also an older server of this side, which the timer leaves alone, and the servers in the terminals, which nothing else reads. The press stays pending until each of them has answered. */
-  private async refreshGates(): Promise<void> {
+  async refreshGates(): Promise<void> {
     if (this.gates?.kind === 'old') {
       this.gates = undefined;
     }
@@ -1129,7 +1167,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   }
 
   /** Opens one gate file's panel from the last listing; a click reads the files again. */
-  private async openGate(key: string): Promise<void> {
+  async openGate(key: string): Promise<void> {
     const row = this.gateRow(key);
     if (row === undefined) {
       return;

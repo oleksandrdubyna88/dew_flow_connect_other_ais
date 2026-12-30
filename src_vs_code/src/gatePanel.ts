@@ -6,7 +6,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
-import { GATE_CHANGED, GATE_GONE, type GateRow, gateKey } from './gatesList';
+import { decidedRow, GATE_CHANGED, GATE_GONE, type GateRow, gateKey, isDecided } from './gatesList';
 import { type GateSides, isOther } from './gateSides';
 import { chooseArgs, chooseResult, type GateChooseResult, gatePanelHtml } from './gatePanelPage';
 import { serverRun } from './roundsDbRead';
@@ -118,14 +118,18 @@ async function openPanel(row: GateRow, host: GatePanelHost): Promise<void> {
   });
 }
 
+/** Whether a panel stays as it is drawn. */
+const leaves = (shown: GateRow, row: GateRow): boolean => shown.state === row.state || (isDecided(shown) && row.state !== GATE_CHANGED);
+
 /**
  * A panel drawn from an older row is drawn again when the file's state changed (a file the models were picking now waits
- * for the person, or was chosen elsewhere). A row whose state is the same leaves the panel alone, so a note being typed stays.
+ * for the person, or was chosen elsewhere). A row whose state is the same leaves the panel alone, so a note being typed stays. A choice is
+ * for good: a listing from before it, or a short one that does not hold the file any more, takes nothing back.
  */
 function redraw(open: OpenPanel, fresh: GateRow): void {
   // The page this panel frames was read for the first hash: a new hash is a page it never read, so it takes no clicks.
   const row = fresh.sha256 === open.row.sha256 ? fresh : { ...open.row, state: GATE_CHANGED };
-  if (open.row.state === row.state) {
+  if (leaves(open.row, row)) {
     return;
   }
   open.row = row;
@@ -142,6 +146,15 @@ export function refreshGatePanels(rows: readonly GateRow[], side?: string): void
 /** Whether any gate panel is open: the sidebar keeps reading the files for it while the sidebar itself is hidden. */
 export const gatePanelsOpen = (): boolean => panels.size > 0;
 
+/** The answer to one click: a recorded choice is drawn at once (issue #1228), anything else is a sentence on the page. */
+function answer(open: OpenPanel, row: GateRow, click: Click, said: GateChooseResult): void {
+  if (said.recorded) {
+    redraw(open, decidedRow(row, click.choice, click.note, new Date()));
+  } else {
+    tell(open, said);
+  }
+}
+
 /** Posts to a panel that may have been closed meanwhile: a closed panel's answer goes nowhere, and that is fine. */
 function tell(open: OpenPanel, message: GateChooseResult): void {
   try {
@@ -151,8 +164,13 @@ function tell(open: OpenPanel, message: GateChooseResult): void {
   }
 }
 
+interface Click {
+  readonly choice: string;
+  readonly note: string;
+}
+
 /** The choice this click names, when it is this file's: the page sends what it was drawn with, and anything else is not a click on it. */
-function clickOf(row: GateRow, message: ChooseMessage): { readonly choice: string; readonly note: string } | undefined {
+function clickOf(row: GateRow, message: ChooseMessage): Click | undefined {
   const choice = String(message.choice);
   if (!isFileOf(row, message) || !isChoiceOf(row, choice)) {
     return undefined;
@@ -186,7 +204,7 @@ async function choose(message: ChooseMessage, open: OpenPanel, host: GatePanelHo
   open.sending = true;
   try {
     const click = clickOf(row, message)!;
-    await (isOther(row) ? host.others.choose(row, click.choice, click.note).then((said) => { tell(open, said); }) : send(open, row, click, host.executable()));
+    answer(open, row, click, await (isOther(row) ? host.others.choose(row, click.choice, click.note) : send(row, click, host.executable())));
   } finally {
     open.sending = false;
     host.onChoice(row);
@@ -202,16 +220,15 @@ async function run(executable: string, args: string[]): Promise<GateChooseResult
   return chooseResult(done.code, done.output);
 }
 
-async function send(open: OpenPanel, row: GateRow, click: { readonly choice: string; readonly note: string }, executable: string): Promise<void> {
+async function send(row: GateRow, click: Click, executable: string): Promise<GateChooseResult> {
   const folder = await mkdtemp(join(tmpdir(), 'coai-gate-note-')).catch(() => undefined);
   if (folder === undefined) {
-    tell(open, NOTE_NOT_WRITTEN);
-    return;
+    return NOTE_NOT_WRITTEN;
   }
   try {
     const noteFile = join(folder, 'note.txt');
     const written = await writeFile(noteFile, click.note, 'utf8').then(() => true, () => false);
-    tell(open, written ? await run(executable, chooseArgs(row, click.choice, noteFile)) : NOTE_NOT_WRITTEN);
+    return written ? await run(executable, chooseArgs(row, click.choice, noteFile)) : NOTE_NOT_WRITTEN;
   } finally {
     await rm(folder, { recursive: true, force: true }).catch(() => undefined);
   }

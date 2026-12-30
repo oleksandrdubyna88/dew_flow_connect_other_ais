@@ -25,6 +25,8 @@ import {
 } from './roundsDb';
 import { PLAIN_TEXT, TEXT_CONTROLS_CSS, textControlsHtml, textControlsScript, textControlsStyle, type TextSettings } from './textControls';
 import { escapeHtml, jsonForScript } from './webviewHtml';
+import { BUTTONS_CSS } from './buttonsStyle';
+import { GATE_TAB_CSS, GATE_TAB_SCRIPT } from './gateLog';
 import { BUSY_BAR, BUSY_CSS, busyMarkScript } from './busyMark';
 import { TEAM_TAB_BUTTON, TEAM_TAB_CSS, TEAM_TAB_SCRIPT, teamSectionHtml } from './teamServerTabPage';
 import { IDLE } from './busySnapshot';
@@ -1418,8 +1420,6 @@ ${TEXT_CONTROLS_CSS}
   .toolbar input, .toolbar select { background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, transparent); border-radius: 2px; padding: 3px 6px; font: inherit; }
   .toolbar input { min-width: 220px; }
   #count { opacity: .75; margin-left: auto; font-size: .92em; }
-  button { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border: none; border-radius: 2px; padding: 4px 10px; font: inherit; cursor: pointer; }
-  button.secondary { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
   /* The bare rule IS the primary button here and \`secondary\` is the opt-out, which is why an action
      is painted by taking no class at all. Actions on the current view — Today, All dates, Clear,
      Answer… — are primary; the pager and the tab strip are navigation and stay quiet. And every
@@ -1440,9 +1440,7 @@ ${TEXT_CONTROLS_CSS}
      bugzReviewPage.ts among them with this identical rule.
 
      No backticks in here: this comment is INSIDE the CSS template literal, and one ends it. */
-  button:disabled, button.secondary:disabled { opacity: .5; cursor: default; }
-  button:hover:not(:disabled) { background: var(--vscode-button-hoverBackground); }
-  button.secondary:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground); }
+${BUTTONS_CSS}
   .wrap { overflow-x: auto; }
   table { border-collapse: collapse; width: 100%; font-size: .95em; }
   th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--vscode-panel-border); white-space: nowrap; vertical-align: top; }
@@ -1579,6 +1577,7 @@ ${TEXT_CONTROLS_CSS}
   .view-conversations .facet-stage, .view-conversations .facet-verdict,
   .view-conversations #exportpicked, .view-conversations #clearpicked,
   .view-conversations #recorded { display: none; }
+${GATE_TAB_CSS}
 ${TEAM_TAB_CSS}
 ${BUSY_CSS}
 </style>
@@ -1587,7 +1586,7 @@ ${BUSY_CSS}
 ${BUSY_BAR}
 <header><h1>Review rounds</h1>${textControlsHtml(text.size, text.tone)}</header>
 <div id="failed" class="failed" hidden></div>
-<div class="tabs"><button type="button" class="tab on" data-tab="rounds">Rounds</button><button type="button" class="tab" data-tab="conversations">Conversations</button><button type="button" class="tab" data-tab="consultations">Consultations</button><button type="button" class="tab" data-tab="questions">Questions</button><button type="button" class="tab" data-tab="usage">What each AI has used</button><button type="button" class="tab" data-tab="spots">What it keeps missing</button>${TEAM_TAB_BUTTON}</div>
+<div class="tabs"><button type="button" class="tab on" data-tab="rounds">Rounds</button><button type="button" class="tab" data-tab="conversations">Conversations</button><button type="button" class="tab" data-tab="consultations">Consultations</button><button type="button" class="tab" data-tab="questions">Questions</button><button type="button" class="tab" data-tab="gates">Gates</button><button type="button" class="tab" data-tab="usage">What each AI has used</button><button type="button" class="tab" data-tab="spots">What it keeps missing</button>${TEAM_TAB_BUTTON}</div>
 <section id="tab-rounds" data-section="rounds" class="view-rounds">
 <div class="asChat">${periodButtonsHtml('conversations', DEFAULT_PERIOD)}</div>
 <div class="toolbar">
@@ -1619,6 +1618,7 @@ ${BUSY_BAR}
 </section>
 <section id="tab-consultations" data-section="consultations" hidden>${periodButtonsHtml('consultations', DEFAULT_PERIOD)}<div id="consultations-none" class="empty" hidden>No consultation in this period — All shows every one.</div><div id="consultations-body">${consultationsHtmlText || waitingFor()}</div></section>
 <section id="tab-questions" data-section="questions" hidden><div id="qconsults-body">${qconsultsHtmlText || waitingFor()}</div></section>
+<section id="tab-gates" data-section="gates" hidden><div id="gates-body">${waitingFor()}</div></section>
 <section id="tab-usage" data-section="usage" hidden><div id="usage-body">${usageHtml || waitingFor()}</div></section>
 <section id="tab-spots" data-section="spots" hidden><div id="spots-body">${spotsHtml || waitingFor()}</div></section>
 ${teamSectionHtml(waitingFor())}
@@ -1651,7 +1651,7 @@ ${teamSectionHtml(waitingFor())}
   // opened on the placeholder and never received a push sat on "Reading the log…" for ever — which
   // is the exact state the timeout exists to end. (CodeRabbit, on the pull request.)
   // The Team server tab is always waiting: its figures only ever arrive by push.
-  var WAITING = ${jsonForScript({ usage: usageHtml === '', spots: spotsHtml === '', consultations: consultationsHtmlText === '', qconsults: qconsultsHtmlText === '', team: true })};
+  var WAITING = ${jsonForScript({ usage: usageHtml === '', spots: spotsHtml === '', consultations: consultationsHtmlText === '', qconsults: qconsultsHtmlText === '', gates: true, team: true })};
   var ROWS = ${jsonForScript(rows)};
   // Assigned, never declared: the extension ships BUNDLED and minified, and a minifier renames a
   // function that is not a top-level export — so the declaration this embedded read
@@ -2037,6 +2037,11 @@ ${teamSectionHtml(waitingFor())}
       if (group) { choosePeriod(group.getAttribute('data-periods'), periodButton.getAttribute('data-period')); }
       return;
     }
+    var unfold = target.closest('[data-unfold]');
+    if (unfold) {
+      unfoldGate(unfold, unfold.getAttribute('aria-expanded') !== 'true');
+      return;
+    }
     var button = target.closest('[data-command]');
     if (button) {
       // The model rides along because a CHAT row is a vendor AND a model, and one id cannot name
@@ -2296,6 +2301,7 @@ ${teamSectionHtml(waitingFor())}
       if (open.has(one.getAttribute('data-fold'))) { one.open = true; }
     });
   }
+${GATE_TAB_SCRIPT}
 ${TEAM_TAB_SCRIPT}
   window.addEventListener('message', function (event) {
     var message = event.data;
@@ -2314,6 +2320,11 @@ ${TEAM_TAB_SCRIPT}
     if (message.type === 'qconsults' && typeof message.html === 'string') {
       told.qconsults = true;
       replaceKeepingFolds(document.getElementById('qconsults-body'), message.html);
+      return;
+    }
+    if (message.type === 'gates' && typeof message.html === 'string') {
+      told.gates = true;
+      gatesPushed(message.html);
       return;
     }
     if (message.type === 'spots' && typeof message.html === 'string') {
@@ -2380,7 +2391,7 @@ ${TEAM_TAB_SCRIPT}
   // is a console.warn in the extension host, which nobody opens. Four findings across both remote
   // vendors and three roles said so on the code round.
   setTimeout(function () {
-    var sections = [['usage', 'usage-body'], ['spots', 'spots-body'], ['consultations', 'consultations-body'], ['qconsults', 'qconsults-body'], ['team', 'team-status']];
+    var sections = [['usage', 'usage-body'], ['spots', 'spots-body'], ['consultations', 'consultations-body'], ['qconsults', 'qconsults-body'], ['gates', 'gates-body'], ['team', 'team-status']];
     for (var w = 0; w < sections.length; w++) {
       // Only a section that OPENED on the placeholder, and only one nothing ever reached. The
       // spending tab is painted with real numbers on the first paint, and replacing those with an
