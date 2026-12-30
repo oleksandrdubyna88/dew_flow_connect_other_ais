@@ -118,6 +118,7 @@ test('a server that the SSH configuration does not name for certain goes through
   ];
   const asked: string[] = [];
   let declined = false;
+  let locked = false;
   const exec = async (id: string, command: string): Promise<CredsOutcome> => {
     asked.push(id);
     if (declined && id === 't') {
@@ -131,7 +132,7 @@ test('a server that the SSH configuration does not name for certain goes through
   const sides = new GateSides([serversRoad({
     // Two lines lead to tulips, which has a plain Connect terminal too; lilies has only such a one, whose words nobody can read.
     terminals: () => [{ name: 'Creds SSH: farm / tulips', ended: false, creationOptions: { shellPath: '/bin/bash' } }, session('tulips', 'root@10.0.0.3'), { name: 'Creds SSH: farm / lilies', ended: false, creationOptions: { shellPath: '/bin/bash' } }],
-    creds: (tool, args) => (tool === 'creds_list' ? Promise.resolve({ kind: 'ok', body: list }) : exec(args['entry']!, args['command']!)),
+    creds: (tool, args) => (tool === 'creds_list' ? Promise.resolve(locked ? { kind: 'refused', error: 'The vault is locked. Unlock it.', hint: '' } : { kind: 'ok', body: list }) : exec(args['entry']!, args['command']!)),
     ssh: () => { throw new Error('no line of the configuration is certain'); },
     resolve: resolver({ one: '10.0.0.3:22:root', two: '10.0.0.3:22:root', lilies: '10.0.0.4:22:root' }),
     home: homeWith('Host one\nHost two\nHost lilies\n'),
@@ -153,6 +154,11 @@ test('a server that the SSH configuration does not name for certain goes through
   list[0]!.host = '10.0.0.8';
   assert.deepEqual(await sides.choose(row!, 'v1', NOTE), { type: 'result', done: false, sentence: 'tulips: its entry in CredsForDevs has changed; look for gate files again.' });
   list[0]!.host = '10.0.0.3';
+
+  locked = true;
+  await sides.request();
+  assert.match(gatesBody(own, 'design', sides.state()), /lilies · garden [\s\S]*lilies was not read: The vault is locked\.</, 'the files of a server that could not be asked stay beside the reason');
+  locked = false;
 
   declined = true;
   asked.length = 0;

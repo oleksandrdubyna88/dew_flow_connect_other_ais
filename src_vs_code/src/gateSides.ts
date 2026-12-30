@@ -163,7 +163,9 @@ function leadOf(side: GateSideName, run: SideRun): string {
 /** The row after the person's choice was recorded, without asking its side again. */
 const decided = (row: GateRow, choice: string): GateRow => (choice === 'neither' ? { ...row, state: 'redraw' } : { ...row, state: 'chosen', chosen: choice, by: 'person' });
 
-const withChoice = (side: SideGates, fileId: string, choice: string): SideGates => ({ ...side, rows: side.rows.map((one) => (one.fileId === fileId ? decided(one, choice) : one)) });
+/** Only the very file that was chosen: a newer one may have taken its id meanwhile. */
+const withChoice = (side: SideGates, row: GateRow, choice: string): SideGates =>
+  ({ ...side, rows: side.rows.map((one) => (one.fileId === row.fileId && one.sha256 === row.sha256 ? decided(one, choice) : one)) });
 
 const named = (side: GateSideName): GateSideName => ({ key: side.key, label: side.label });
 
@@ -242,7 +244,7 @@ export class GateSides {
     const road = this.roadOf(row.side.key);
     if (road.onRequest) {
       this.turnOf(row.side.key);
-      const known = (this.known.get(road.name.key) ?? []).map((one) => (one.side.key === row.side.key ? withChoice(one, row.fileId, choice) : one));
+      const known = (this.known.get(road.name.key) ?? []).map((one) => (one.side.key === row.side.key ? withChoice(one, row, choice) : one));
       this.land(road, known, known.find((one) => one.side.key === row.side.key));
     }
   }

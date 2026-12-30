@@ -82,18 +82,23 @@ const settingsOf = (text: string): readonly { readonly index: number; readonly k
     return found === null ? [] : [{ index, keyword: found[1]!.toLowerCase(), words: wordsOf(found[2]!) }];
   });
 
-/** The files an `Include` word names: `~` is the home, a relative one is beside the user's file, and `*` and `?` stand for characters of the file name. */
-async function included(word: string, folder: string): Promise<readonly string[]> {
+/** What is not there is no gap: ssh passes it over too. Any other failure is. */
+const noneThere = (error: NodeJS.ErrnoException): [] | undefined => (error.code === 'ENOENT' ? [] : undefined);
+
+/** The files an `Include` word names, or nothing when a folder is there and could not be read: `~` is the home, a relative one is beside the user's file, and `*` and `?` stand for characters of the file name. */
+async function included(word: string, folder: string): Promise<readonly string[] | undefined> {
   const path = word.startsWith('~') ? join(dirname(folder), word.slice(1)) : word;
   const whole = isAbsolute(path) ? path : join(folder, path);
   const name = whole.slice(dirname(whole).length).replace(/^[\\/]/, '');
-  if (!/[*?]/.test(name)) {
-    return [whole];
-  }
-  const fits = new RegExp(`^${name.replace(/[.+^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*').replaceAll('?', '.')}$`);
-  const files = await readdir(dirname(whole)).catch(() => []);
 
-  return files.filter((one) => fits.test(one)).sort((a, b) => a.localeCompare(b)).map((one) => join(dirname(whole), one));
+  return /[*?]/.test(name) ? fitting(dirname(whole), name) : [whole];
+}
+
+async function fitting(folder: string, name: string): Promise<readonly string[] | undefined> {
+  const fits = new RegExp(`^${name.replace(/[.+^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*').replaceAll('?', '.')}$`);
+  const files = await readdir(folder).catch(noneThere);
+
+  return files?.filter((one) => fits.test(one)).sort((a, b) => a.localeCompare(b)).map((one) => join(folder, one));
 }
 
 /** Reads the names of a file and of the files it includes, each file once. */
@@ -131,9 +136,8 @@ class Names {
     this.found.push(...words.filter((one) => ALIAS.test(one)).map((alias) => ({ alias, line })));
   }
 
-  /** A file that is not there is no gap: ssh passes it over too. */
   private async textOf(path: string): Promise<string> {
-    const text = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => (error.code === 'ENOENT' ? '' : undefined));
+    const text = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => noneThere(error)?.join(''));
     const sound = text !== undefined && text.length <= MAX_BYTES;
     this.partial ||= !sound;
 
@@ -141,7 +145,9 @@ class Names {
   }
 
   private async include(words: readonly string[], depth: number): Promise<void> {
-    for (const path of (await Promise.all(words.map((one) => included(one, this.folder)))).flat()) {
+    const files = await Promise.all(words.map((one) => included(one, this.folder)));
+    this.partial ||= files.includes(undefined);
+    for (const path of files.flatMap((one) => one ?? [])) {
       await this.of(path, depth);
     }
   }
@@ -166,12 +172,11 @@ async function namesIn(home: string): Promise<Listed> {
 const isSound = (target: SshTarget): boolean => DESTINATION.test(target.destination) && (target.port === undefined || PORT.test(target.port));
 const hostOf = (target: SshTarget): string => target.destination.slice(target.destination.indexOf('@') + 1);
 
-/** The only line among the names, by its first name. */
-function onlyLine(names: readonly Named[]): string | undefined {
-  return new Set(names.map((one) => one.line)).size === 1 ? names[0]!.alias : undefined;
-}
+const linesOf = (names: readonly Named[]): number => new Set(names.map((one) => one.line)).size;
 
-/** The matches of ONE press: the configuration is read once, and each name is resolved once. */
+const onlyLine = (names: readonly Named[]): string | undefined => (linesOf(names) === 1 ? names[0]!.alias : undefined);
+
+/** The matches of ONE press: the configuration is read once and the place of each name is kept; each terminal's target is resolved by itself. */
 export class SshConfig {
   private listed: Promise<Listed> | undefined;
   private readonly places = new Map<string, Promise<string | undefined>>();
@@ -205,14 +210,21 @@ export class SshConfig {
 
   private readonly isPlace = async (host: string, address: string, names: readonly Named[]): Promise<boolean> => names.some((one) => one.alias === host) && await this.placeOf(host) === address;
 
-  /** The name of the only line that leads there; nobody when a name could not be resolved, because it may lead there too. */
-  private async onlyOneTo(address: string, names: readonly Named[]): Promise<string | undefined> {
-    const places: (string | undefined)[] = [];
-    for (let at = 0; at < names.length; at += AT_ONCE) {
-      places.push(...await Promise.all(names.slice(at, at + AT_ONCE).map((one) => this.placeOf(one.alias))));
+  /** The name of the only line that leads there; nobody as soon as a name could not be resolved (it may lead there too) or a second line leads there. */
+  private async onlyOneTo(address: string, names: readonly Named[], same: readonly Named[] = []): Promise<string | undefined> {
+    if (names.length === 0 || linesOf(same) > 1) {
+      return onlyLine(same);
     }
+    const more = await this.ledTo(address, names.slice(0, AT_ONCE));
 
-    return places.includes(undefined) ? undefined : onlyLine(names.filter((_one, index) => places[index] === address));
+    return more === undefined ? undefined : this.onlyOneTo(address, names.slice(AT_ONCE), [...same, ...more]);
+  }
+
+  /** The names that lead there, or nothing when one of them could not be resolved. */
+  private async ledTo(address: string, names: readonly Named[]): Promise<readonly Named[] | undefined> {
+    const places = await Promise.all(names.map((one) => this.placeOf(one.alias)));
+
+    return places.includes(undefined) ? undefined : names.filter((_one, index) => places[index] === address);
   }
 
   /** Each name is resolved once. */

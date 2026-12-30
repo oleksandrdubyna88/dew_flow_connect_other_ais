@@ -271,9 +271,10 @@ own questions are asked in its chat:
   not be read is named with the reason, and one with an old `coai-mcp` with "Update coai-mcp in …". The WSL sides are
   read every 30 seconds while the sidebar is on screen. **⟳** in the header reads all of them now, and only this button also
   reads the **servers** that have a CredsForDevs terminal open in this window; their files start with the server's name and
-  stay until you press it again. A session's server that exactly one entry of your own SSH configuration
-  (`~/.ssh/config`) leads to is read without a question. For any other, for a server behind a jump host and for a terminal that
-  you opened with Connect, CredsForDevs shows its usual window. Running and finished rounds are
+  stay until you press it again. A session's server is read without a question when your own SSH
+  configuration (`~/.ssh/config`) leads to it: by an entry named as the host itself, else by exactly one entry. Any other
+  server, one behind a jump host and one that you opened with Connect are read through CredsForDevs, which shows its usual
+  window when it is set to ask. Running and finished rounds are
   in the log — **Show review rounds**, the list icon in the title bar — which sorts, filters, and **exports to CSV**, one
   round or a selection of them.
 - **Phrases** — the sentences you stopped wanting to retype, one button each. Press one and it is

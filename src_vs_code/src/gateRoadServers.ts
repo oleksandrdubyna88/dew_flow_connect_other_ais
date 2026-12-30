@@ -13,6 +13,7 @@ import { gunzipSync } from 'node:zlib';
 import { TITLE_PREFIX, uniqueTitleMatch } from './credsSessionContract';
 import type { CredsOutcome } from './credsMcpWire';
 import { type GateRoad, type GateSide, lastLineOf, type SideCall, sideCommand, SIDE_SCRIPT, type SideRun } from './gateSides';
+import type { GateSideName } from './gatesList';
 import { onlyCredsWords, portsOf, PROGRAM } from './pasteImage';
 import { shQuoted } from './remoteScript';
 import { SSH_OPTIONS, sshExecutable } from './remoteSsh';
@@ -240,13 +241,17 @@ const SERVER = { key: 'server', label: 'Servers' } as const;
 /** The key names the PLACE, so a file, or a panel that is still open, never belongs to another server that has the same name now. */
 const sideOf = (key: string, label: string, run: GateSide['run']): GateSide => ({ key: `${SERVER.key}:${key}`, label, run });
 
+const unasked = (one: Open, why: string): GateSide => sideOf(keyOf(one), nameOf(one), () => Promise.resolve(answerless(why)));
+
+/** creds could not be read: the server keeps the key of the last press, so its files stay beside the reason. */
+const unlisted = (one: Open, why: string, last: ReadonlyMap<string, GateSide>): GateSide => ({ ...unasked(one, why), ...named(last.get(one.title)) });
+const named = (side: GateSide | undefined): Partial<GateSideName> => (side === undefined ? {} : { key: side.key, label: side.label });
+
 /** A server that creds must be asked for, as its entry, or as the reason why nobody can ask it. */
-function credsSide(one: Open, entries: readonly Entry[] | string, ports: ServersPorts): { readonly side: GateSide; readonly entry?: Entry } {
+function credsSide(one: Open, entries: readonly Entry[] | string, ports: ServersPorts, last: ReadonlyMap<string, GateSide>): { readonly side: GateSide; readonly entry?: Entry } {
   const entry = typeof entries === 'string' ? undefined : entryFor(one, entries);
   if (entry === undefined) {
-    const why = typeof entries === 'string' ? entries : 'creds lists no entry that is this server for certain';
-
-    return { side: sideOf(keyOf(one), nameOf(one), () => Promise.resolve(answerless(why))) };
+    return { side: typeof entries === 'string' ? unlisted(one, entries, last) : unasked(one, 'creds lists no entry that is this server for certain') };
   }
 
   return { side: sideOf(entryKey(one, entry), entry.name, throughCreds(entry, ports)), entry };
@@ -262,12 +267,13 @@ const toldApart = (sides: readonly GateSide[]): readonly GateSide[] =>
 const NOWHERE: ReadonlySet<string> = new Set();
 
 /** The servers that only creds reaches. */
-async function credsSides(open: readonly Open[], places: ReadonlySet<string>, ports: ServersPorts): Promise<readonly GateSide[]> {
+async function credsSides(open: readonly Open[], places: ReadonlySet<string>, ports: ServersPorts, last: Map<string, GateSide>): Promise<readonly GateSide[]> {
   if (open.length === 0) {
     return [];
   }
   const entries = await entriesOf(ports);
-  const found = open.map((one) => ({ one, ...credsSide(one, entries, ports) }));
+  const found = open.map((one) => ({ one, ...credsSide(one, entries, ports, last) }));
+  found.forEach(({ one, side }) => { last.set(one.title, side); });
 
   return found.filter(({ one, entry }, index) => one.target !== undefined || !isThere(entry, one.elsewhere ? NOWHERE : places, found.slice(0, index))).map(({ side }) => side);
 }
@@ -277,6 +283,9 @@ const isThere = (entry: Entry | undefined, places: ReadonlySet<string>, before: 
   entry !== undefined && (places.has(entry.place) || before.some((one) => one.entry?.id === entry.id));
 
 export function serversRoad(ports: ServersPorts): GateRoad {
+  /** The side of each title as the last press found it. */
+  const last = new Map<string, GateSide>();
+
   return {
     name: SERVER,
     onRequest: true,
@@ -287,7 +296,7 @@ export function serversRoad(ports: ServersPorts): GateRoad {
       const direct = matched.flatMap(({ one, match }) => (match === undefined ? [] : [sideOf(keyOf(one), nameOf(one), overSsh(match, ports))]));
       const places = new Set(open.flatMap((one) => (one.target === undefined ? [] : [placeKey(one.target)])));
 
-      return toldApart([...direct, ...await credsSides(matched.filter(({ match }) => match === undefined).map(({ one }) => one), places, ports)]);
+      return toldApart([...direct, ...await credsSides(matched.filter(({ match }) => match === undefined).map(({ one }) => one), places, ports, last)]);
     },
   };
 }
