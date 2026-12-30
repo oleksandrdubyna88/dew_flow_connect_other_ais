@@ -32,7 +32,7 @@
 //   --hold=<file>             a consent tool (creds_create, creds_run, creds_open_terminal, creds_exec) answers only when <file> exists:
 //                             the person has not answered the dialog until then
 //   --serialize               answers no second call while one waits (the fact S4 may record)
-//   --record=<file>           appends one JSON line per message it receives: method, tool name and the NAMES of the arguments only (and the entry id and the session mode)
+//   --record=<file>           appends one JSON line per message it receives: method, tool name and the NAMES of the arguments only (and the entry id, the session mode and the SHA-256 of a command)
 //                             (its first line, `start`, holds its pid, its working directory, its argv and the NAMES of its environment — never a value)
 //   --grandchild              starts a child of its own and records its pid (`grandchild`): a tree to end
 //   --ignore-term             ignores SIGTERM (it and its grandchild): only SIGKILL ends it

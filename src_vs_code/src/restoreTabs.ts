@@ -12,13 +12,13 @@ import type { SayWhy } from './sessionsReconnector';
  *   <li>Each host is a chain of its own: its next session is asked only when the one before has opened and held for {@link HOLD_S} seconds. A 12-hour answer for the host covers the rest of the chain; a host that
  *       cannot be reached has ONE tab that tries (its own reconnect, with its own limit), not all of them.</li>
  *   <li>A decline ends the chain of that host; an unanswered dialog ends the whole pass, because creds keeps the dialog. Nothing that ended is asked again in this window, and there is no second pass.</li>
- *   <li>creds is waited for at most {@link READY_WAITS_MS} long, with reads that never ask the person.</li>
+ *   <li>creds is looked at seven times at most, with the waits of {@link READY_WAITS_MS} between, and a look never asks the person.</li>
  * </ul>
  *
  * <p>What was declined or not answered is forgotten; what was never asked stays remembered for the next start. All of it is named in ONE notice at the end; a success says nothing.</p>
  */
 
-/** The waits before creds is looked at again while it is not ready: seven looks in two minutes. */
+/** The waits before creds is looked at again while it is not ready: seven looks, with two minutes of waits (the start of creds and the read of its list come on top). */
 export const READY_WAITS_MS: readonly number[] = [2_000, 4_000, 8_000, 16_000, 30_000, 60_000];
 
 /** How long (in seconds) a tab must stay connected before the next session of its host is asked. */

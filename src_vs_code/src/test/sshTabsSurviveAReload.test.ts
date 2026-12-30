@@ -210,13 +210,13 @@ const roadTo = (record: string): Plugin => ({
 const linesOf = (file: string): readonly Record<string, unknown>[] => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as Record<string, unknown>) : []);
 const opensOf = (file: string): readonly Record<string, unknown>[] => linesOf(file).filter((line) => line.tool === 'creds_open_terminal');
 
-test('the shell asks for it after the sidebar\'s menu: with a remembered session the module makes one open call to creds for this window; with none the sessions module is not even loaded', async () => {
+test('what the shell gives the sidebar to start after its menu: with a remembered session it makes one attach-only call to creds for this window; with none the sessions module is not loaded', async () => {
   const dir = ownedTemp('ssh-tabs-restore');
   const record = join(dir, 'record.jsonl');
   await writeShell(dir);
   mkdirSync(join(dir, 'modules'), { recursive: true });
-  writeFileSync(join(dir, 'modules', 'sessions.js'), await bundleText('sessions', [roadTo(record)]));
-  // The sidebar of this test does only what the real one does after `menuReady`.
+  writeFileSync(join(dir, 'modules', 'sessions.js'), `globalThis[Symbol.for('coai.test.loaded')].push('sessions');\n${await bundleText('sessions', [roadTo(record)])}`);
+  // The sidebar of this test only keeps the function; that the real one calls it after `menuReady` is in `theSidebarDrawsItsRealMenu.test.ts`.
   writeFileSync(join(dir, 'modules', 'sidebar.js'), 'exports.resolveSidebar = (...args) => { globalThis[Symbol.for("coai.test.startSessions")] = args[7]; };');
   const context = extensionContext(dir, 3);
   const note = join(dirname(join(dir, 'global-storage')), 'remsoftdev.creds-for-devs', 'endpoints', `window-${process.pid}.json`);
@@ -238,8 +238,7 @@ test('the shell asks for it after the sidebar\'s menu: with a remembered session
     const start = holder[Symbol.for('coai.test.startSessions')] as () => Promise<void>;
 
     await start();
-    assert.equal(active, false, 'nothing is remembered: creds is not started and the module is not loaded');
-    assert.deepEqual(linesOf(record), []);
+    assert.deepEqual([active, holder[LOADED]], [false, []], 'nothing is remembered: creds is not started and the module is not loaded');
 
     await (context.workspaceState as RecordMemento).update(OPEN_TABS_KEY, [tab('h1', 'work')]);
     await start();
