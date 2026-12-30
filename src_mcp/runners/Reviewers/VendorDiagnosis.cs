@@ -174,7 +174,7 @@ public static class VendorDiagnosis
     /// before any model call. The WHOLE sentence or nothing. Not anchored: a Team server's shim puts its own words before it.
     /// </summary>
     private static readonly Regex AgyUnknownModelLine = new(
-        "invalid model selection \\(--model \"(?<model>[^\"\\r\\n]*)\"[^\\r\\n]* " + AgyUnknownModelMarker,
+        "invalid model selection \\(--model \"(?<model>[^\"\\r\\n]+)\" --effort \"[^\"\\r\\n]*\"\\): model \\k<model> " + AgyUnknownModelMarker,
         RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
 
