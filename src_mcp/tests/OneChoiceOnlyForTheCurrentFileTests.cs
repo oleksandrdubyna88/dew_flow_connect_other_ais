@@ -137,7 +137,7 @@ public sealed class OneChoiceOnlyForTheCurrentFileTests : IDisposable
         File.WriteAllText(note, "bigger buttons");
         var said = new List<string>();
         using var answer = new StringWriter();
-        var answered = "";
+        string? answered = null;
 
         var exit = GatesMode.Choose(
             ["--file", meta.FileId, "--sha256", meta.FinalSha256, "--choice", "v2", "--note-file", note],
@@ -145,7 +145,7 @@ public sealed class OneChoiceOnlyForTheCurrentFileTests : IDisposable
             line =>
             {
                 said.Add(line);
-                answered = answer.ToString();
+                answered ??= answer.ToString();
             }, TimeProvider.System, null);
 
         exit.Should().Be(GatesMode.Done);

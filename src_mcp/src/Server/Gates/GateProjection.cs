@@ -13,7 +13,7 @@ internal sealed class GateProjection(string dataDir, Serilog.ILogger log)
 {
     private readonly Projection _projection = new(dataDir, log);
 
-    /// <summary>A file that was shown, and whose meta says enough for a row. One damaged by hand is passed over, so that it does not stand in the way of the others.</summary>
+    /// <summary>A file that was shown, and whose meta says enough for a row.</summary>
     private static bool HasRow(GateMeta meta) => meta.FinalSha256 is { Length: > 0 } && meta.Cards is not null && GateFiles.GateOf(meta.Gate) is not null;
 
     /// <summary>Records the shown file in <paramref name="folder"/> as it stands on disk now. False when it is not in the database: that did not take it, or the folder could not be read.</summary>
@@ -36,7 +36,7 @@ internal sealed class GateProjection(string dataDir, Serilog.ILogger log)
     }
 
     /// <summary>
-    /// Records every shown file whose row is missing or behind: the files from before the tables, a write that failed, a choice that an older server recorded. A second pass finds nothing to do. No gate file, no database.
+    /// Records every shown file whose row is missing or behind: the files from before the tables, a write that failed, a choice that an older server recorded. A row that says what the files say is left alone. No gate file, no database.
     /// </summary>
     public int CatchUp(CancellationToken ct = default)
     {
@@ -55,10 +55,20 @@ internal sealed class GateProjection(string dataDir, Serilog.ILogger log)
                 {
                     ct.ThrowIfCancellationRequested();
                     var choice = GateFiles.ReadChoice(folder);
-                    if (!standing.TryGetValue(meta.FileId, out var row) || row != (GateStates.Of(meta, choice), choice?.Choice ?? string.Empty))
+                    if (standing.TryGetValue(meta.FileId, out var row) && row == (GateStates.Of(meta, choice), choice?.Choice ?? string.Empty))
+                    {
+                        continue;
+                    }
+
+                    try
                     {
                         Record(db, meta, choice);
                         recorded++;
+                    }
+                    catch (Exception e) when (e is not (OperationCanceledException or Microsoft.Data.Sqlite.SqliteException))
+                    {
+                        // A meta.json damaged by hand (a card that is null) costs its own row only; a database that fails ends the pass.
+                        log.Warning(e, "the gate file {File} has no row: its meta.json is damaged", meta.FileId);
                     }
                 }
             },

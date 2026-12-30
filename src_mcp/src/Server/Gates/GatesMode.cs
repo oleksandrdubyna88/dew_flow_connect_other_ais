@@ -170,14 +170,13 @@ internal static class GatesMode
         return new GatesListing([.. open.Concat(finished).OrderByDescending(r => r.Created)]);
     }
 
-    /// <summary>The newest finished files that fit beside the open ones.</summary>
+    /// <summary>The finished files decided last that fit beside the open ones.</summary>
     private static List<GateRow> History(List<GateRow> open, List<(string Folder, GateMeta Meta)> done)
     {
         var left = HistoryBytes - open.Sum(SizeOf);
         var rows = new List<GateRow>();
-        foreach (var (folder, meta) in done.OrderByDescending(d => d.Meta.Created).Take(FinishedInHistory))
+        foreach (var row in done.Select(d => RowOf(d.Folder, d.Meta)).OrderByDescending(r => r.Decided ?? r.Created).Take(FinishedInHistory))
         {
-            var row = RowOf(folder, meta);
             left -= SizeOf(row);
             if (left < 0)
             {

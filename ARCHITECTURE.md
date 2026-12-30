@@ -74,7 +74,7 @@ travels in the command and the answer comes back packed.
 The database of that side holds a copy for analysis (issue #1228): `gate_files` has a row per shown file with the decision, who
 made it, when and the note, `gate_variants` what was offered. `GateProjection` writes it after `show_variants`, after a
 choice and after the models' pick, always from the files; a write that fails costs nothing, because the agent waits for
-`choice.json`, and the next start of the server writes what is missing, also the files from before the tables. The review of a
+`choice.json`, and the next start of the server writes what is missing, also the files from before the tables (a file whose `meta.json` is damaged is passed over, with a line in the log). The review of a
 file is its row in `rounds`:
 
 ```sql

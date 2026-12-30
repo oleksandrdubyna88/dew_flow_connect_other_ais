@@ -62,7 +62,7 @@ internal static class GateFilesTable
             ON CONFLICT(file_id) DO UPDATE SET
                 state = excluded.state, chosen = excluded.chosen, chosen_name = excluded.chosen_name, decided_by = excluded.decided_by,
                 decided_utc = excluded.decided_utc, note = excluded.note, reasons = excluded.reasons
-            WHERE gate_files.chosen = '' OR excluded.chosen <> ''
+            WHERE gate_files.chosen = ''
             """;
         write.Parameters.AddWithValue("$id", f.FileId);
         write.Parameters.AddWithValue("$session", f.SessionId);
