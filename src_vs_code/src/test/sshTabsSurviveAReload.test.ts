@@ -248,7 +248,7 @@ interface Timer { readonly run: () => void; readonly ms: number }
 const LONG = 1_000;
 
 /** One start of a window with the real entry and the real sessions module. The entry's own timers (a second or more) are kept for the test; every shorter one, and the sessions module's, is real. */
-async function startShell(name: string) {
+async function startShell(name: string, ...remembered: OpenTab[]) {
   const dir = ownedTemp(name);
   const record = join(dir, 'record.jsonl');
   await writeShell(dir);
@@ -257,6 +257,7 @@ async function startShell(name: string) {
   // The sidebar of this test only keeps the function; that the real one calls it after `menuReady` is in `theSidebarDrawsItsRealMenu.test.ts`.
   writeFileSync(join(dir, 'modules', 'sidebar.js'), 'exports.resolveSidebar = (...args) => { globalThis[Symbol.for("coai.test.startSessions")] = args[7]; };');
   const context = extensionContext(dir, 3);
+  await (context.workspaceState as RecordMemento).update(OPEN_TABS_KEY, remembered);
   const note = join(dirname(join(dir, 'global-storage')), 'remsoftdev.creds-for-devs', 'endpoints', `window-${process.pid}.json`);
   mkdirSync(dirname(note), { recursive: true });
   writeFileSync(note, '{}');
@@ -281,9 +282,8 @@ async function startShell(name: string) {
 
   return {
     record, timers, loaded: () => holder[LOADED], credsRuns: () => active,
-    remember: (...tabs: OpenTab[]) => (context.workspaceState as RecordMemento).update(OPEN_TABS_KEY, tabs),
-    /** The timer that was set last fires. */
-    fire: () => { keepingTimers(() => { timers.at(-1)?.run(); }); },
+    /** The one timer that waits fires. */
+    fire: () => { const due = timers.splice(0); assert.equal(due.length, 1); keepingTimers(() => { due[0]?.run(); }); },
     /** The editor asks for the sidebar; the answer is what the sidebar starts after its menu. */
     showSidebar: async (): Promise<() => Promise<void>> => {
       await (editor.viewProviders.get('coai.panel') as { readonly resolveWebviewView: (...args: unknown[]) => Promise<void> }).resolveWebviewView({}, {}, {});
@@ -307,12 +307,16 @@ async function startShell(name: string) {
 }
 
 test('the window starts and nobody opens anything of coai: the remembered session is attached by one attach-only call to creds for this window, and the sidebar that asks later makes no second one; with nothing remembered no module is loaded', async () => {
-  const shell = await startShell('ssh-tabs-start');
+  const empty = await startShell('ssh-tabs-start-empty');
   try {
-    shell.fire();
-    assert.deepEqual([shell.credsRuns(), shell.loaded(), shell.timers.length], [false, [], 1], 'nothing is remembered: creds is not started, no module is loaded, no more timer is set');
+    empty.fire();
+    assert.deepEqual([empty.credsRuns(), empty.loaded(), empty.timers], [false, [], []], 'nothing is remembered: creds is not started, no module is loaded, no more timer is set');
+  } finally {
+    await empty.end();
+  }
 
-    await shell.remember(tab('h1', 'work'));
+  const shell = await startShell('ssh-tabs-start', tab('h1', 'work'));
+  try {
     shell.fire();
     await shell.opened();
     assert.equal(opensOf(shell.record).length, 1, 'by the start of the window alone');
@@ -327,9 +331,8 @@ test('the window starts and nobody opens anything of coai: the remembered sessio
 });
 
 test('a sidebar that is on screen at the start goes first: the step loads nothing before its menu, and attaches the sessions later only because the sidebar did not', async () => {
-  const shell = await startShell('ssh-tabs-sidebar-first');
+  const shell = await startShell('ssh-tabs-sidebar-first', tab('h1', 'work'));
   try {
-    await shell.remember(tab('h1', 'work'));
     await shell.showSidebar();
     shell.fire();
     assert.deepEqual([shell.credsRuns(), shell.loaded()], [false, []], 'the menu is not ready yet, and the start of creds would hold it up');
