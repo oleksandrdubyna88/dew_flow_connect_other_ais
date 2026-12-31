@@ -3,6 +3,13 @@
 > The next release of coai-mcp is 2.0.0, requested by hand with a `Release-As: 2.0.0` footer: the v1 data migration runs only from major version 2 (v2 epoch 1, E5).
 > What changes for a person is in `RELEASE_NOTES_2.0.md` at the repository root.
 
+## [3.4.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/mcp-v3.3.0...mcp-v3.4.0) (2026-12-31)
+
+
+### Features
+
+* one compact page for both gates, in five languages ([#1249](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1249)) ([c201684](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/c201684a3c614c600658d018bd07d6c21727c3e6))
+
 ## [3.3.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/mcp-v3.2.0...mcp-v3.3.0) (2026-12-31)
 
 
