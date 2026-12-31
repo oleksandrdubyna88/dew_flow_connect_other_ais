@@ -174,7 +174,8 @@ public sealed partial class PanelService
                     var page = GatePage.Build(file, new GatePageInfo(
                         Path.GetFileName(repoPath.TrimEnd('/', '\\')), branch,
                         session.State.Declarations?.ReasonFor(gate) ?? string.Empty,
-                        ReviewLines(session, _settings.GateLanguage)) { Language = _settings.GateLanguage }, GateKit.Embedded);
+                        ReviewLines(session, _settings.GateLanguage))
+                    { Language = _settings.GateLanguage }, GateKit.Embedded);
                     GateFiles.WriteText(folder, "variants.final.json", json);
                     GateFiles.WriteText(folder, "gate.html", page.Html);
                     meta = stored with

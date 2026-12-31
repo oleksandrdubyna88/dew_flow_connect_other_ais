@@ -218,7 +218,7 @@ test('the words around a drawing are in the language of the setting, also those 
   assert.match(new Panel({ ...ROW, state: 'chosen', chosen: 'v1', by: 'person', decided: '2026-03-02T12:00:00Z' }, 'es').doc.getElementById('state')!.textContent, /^Usted, 2 mar 2026/);
 });
 
-test('right after Send the panel shows the recorded choice, and a listing from before it takes nothing back', async () => {
+test('opened again in another language the panel says the same file in other words; right after Send it shows the recorded choice, and an older listing takes nothing back', async () => {
   const bundle = mappedBundle(process.cwd(), 'gatePanel', 'src/gatePanel.ts', { format: 'cjs', platform: 'node', external: ['vscode'] });
   const shim = { exports: {} as Record<string, unknown> };
   const webview = { html: '', heard: (_message: unknown): void => undefined, onDidReceiveMessage: (hear: (message: unknown) => void) => { webview.heard = hear; }, postMessage: () => Promise.resolve(true) };
@@ -230,12 +230,29 @@ test('right after Send the panel shows the recorded choice, and a listing from b
   // A server's file: its listing is not read again after the choice, so the last one still says "waiting".
   const row: GateRow = { ...ROW, side: { key: 'server:one', label: 'one' } };
   let language: GateLanguage = 'en';
-  const host = (onChoice = (): void => undefined): import('../gatePanel').GatePanelHost => ({
-    executable: () => '', latest: () => row, onChoice, language: () => language,
+  let answered = (): void => undefined;
+  const host = (): import('../gatePanel').GatePanelHost => ({
+    executable: () => '', latest: () => row, onChoice: () => { answered(); }, language: () => language,
     others: { page: () => Promise.resolve({ html: builtPage('gate-design.html') }), choose: () => Promise.resolve({ type: 'result', done: true, sentence: 'Recorded.', recorded: true }) },
   });
+  // A file that still waits, opened again after the setting changed: other words, the same drawing, and the same file and hash,
+  // under which the page finds what was picked and written but not sent.
+  const shown = (): (string | null)[] => {
+    const doc = new DomDocument(webview.html);
+    return [doc.body!.getAttribute('data-file'), doc.body!.getAttribute('data-sha'), doc.getElementById('gate')!.getAttribute('srcdoc')];
+  };
+  await panels.openGatePanel(row, host());
+  const before = shown();
+  assert.ok(before.every(Boolean));
+  language = 'de';
+  await panels.openGatePanel(row, host());
+  assert.equal(new DomDocument(webview.html).getElementById('send')!.textContent, gateWords('de').send);
+  assert.deepEqual(shown(), before);
+  language = 'en';
+
   const chosen = new Promise<void>((resolve) => {
-    void panels.openGatePanel(row, host(resolve)).then(() => { webview.heard({ type: 'choose', fileId: row.fileId, sha256: row.sha256, choice: 'v2', note: 'bigger' }); });
+    answered = resolve;
+    void panels.openGatePanel(row, host()).then(() => { webview.heard({ type: 'choose', fileId: row.fileId, sha256: row.sha256, choice: 'v2', note: 'bigger' }); });
   });
   await chosen;
   const says = /^You, \d+ \w+ \d{4}, \d\d:\d\d$/;

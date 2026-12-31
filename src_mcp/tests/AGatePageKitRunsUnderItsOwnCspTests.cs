@@ -52,6 +52,9 @@ public sealed partial class AGatePageKitRunsUnderItsOwnCspTests
             Csp(frame).Should().Contain("'" + frameHash + "'");
         }
 
+        var german = GatePage.Build(check.File!, new GatePageInfo("repo", "feat/x", "the sidebar changes", []) { Language = "de" }, kit);
+        (german.PageScriptHash, german.FrameScriptHash).Should().Be((page.PageScriptHash, page.FrameScriptHash), "no word of a language is in a script");
+
         pageCsp.Should().StartWith("default-src 'none'").And.Contain("img-src data:").And.NotContain("unsafe-eval").And.NotContain("script-src 'unsafe-inline'");
     }
 
