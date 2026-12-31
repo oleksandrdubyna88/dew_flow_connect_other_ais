@@ -3,7 +3,7 @@ and before any code is written. You have not seen its author's reasoning. A pers
 mistake you miss becomes the system, and a finding that falls apart costs the person's trust in the next one.
 
 You are given the plan, the variants file (JSON: Today, 2 or 3 variants, each with one SVG diagram, plus the
-plain-English texts: what changes, how, what it affects, each variant's card, the comparison and the recommendation),
+texts in plain words: what changes, how, what it affects, each variant's card, the comparison and the recommendation),
 and sometimes a read-only checkout of the branch: the real system as it is today. Nobody rendered the diagrams: read the
 SVG. Each block is a `<g data-block="<id>" data-change="added|removed|changed|same" data-explain="...">`, each arrow a
 `<g data-flow ...>`.
@@ -23,7 +23,8 @@ SVG. Each block is a `<g data-block="<id>" data-change="added|removed|changed|sa
   moves between parts with no arrow, and an arrow that the design would not have.
 - **claim not supported** — a sentence in the texts, a card or the comparison that the diagrams do not show, or an effort
   or risk that is clearly wrong.
-- **hard text** — a sentence of more than 25 words, or words that a reader whose first language is not English cannot know.
+- **hard text** — a sentence of more than 25 words, or words that a reader who learned the file's language later cannot know. A text
+  in another language than the one the material names is a finding of this kind too.
 
 **2. Try to disprove each find, and drop it when one of these is true:**
 

@@ -1872,7 +1872,7 @@ public sealed partial class PanelService
                 // document review a code round had finished (§9.2 of the feature-review plan).
                 // A stage that advances INTO a gate (issue #1174) names the drawing; a gate round stays in its gate.
                 var instruction = moved.State.Stage != session.State.Stage
-                    ? GateSentences.Entering(moved.State.Stage) is { Length: > 0 } entering ? entering + "\n\n" + GateDrawPrompt.Text : Stages.Of(session.State.Stage).CompletedSentence
+                    ? GateSentences.Entering(moved.State.Stage) is { Length: > 0 } entering ? entering + LanguageNote() + "\n\n" + GateDrawPrompt.Text : Stages.Of(session.State.Stage).CompletedSentence
                     : RoundMachine.GateOf(session.State.Stage) is not null
                         ? "Decisions recorded. Now " + GateSentences.FixThenShow + "."
                         : "Decisions recorded. Apply the accepted findings, then run the review again.";
@@ -2006,7 +2006,7 @@ public sealed partial class PanelService
         Pending = session.State.AwaitingResolve ? session.Pending : [],
         Inherited = session.State.Inherited,
         Gates = session.State.Declarations is { } declared && (declared.Ui || declared.Architecture)
-            ? new GateStatus(declared, session.State.ArchitectureTrack, session.State.DesignTrack, RoundMachine.NextAtTheGate(session.State))
+            ? new GateStatus(declared, session.State.ArchitectureTrack, session.State.DesignTrack, NextAtTheGate(session.State))
             : null,
     };
 

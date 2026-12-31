@@ -59,7 +59,7 @@ public sealed partial class AGatePageKitRunsUnderItsOwnCspTests
     {
         string Crlf(string name) => File.ReadAllText(Path.Combine(ProductionSources.RepositoryRoot(), "shared", "gate-kit", name))
             .Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", "\r\n", StringComparison.Ordinal);
-        return GateKit.FromTexts(Crlf("frame.js"), Crlf("frame.css"), Crlf("viewer.js"), Crlf("viewer.css"), Crlf("design.js"), Crlf("architecture.js"));
+        return GateKit.FromTexts(Crlf("frame.js"), Crlf("frame.css"), Crlf("viewer.js"), Crlf("viewer.css"), Crlf("layout.js"));
     }
 
     private static IEnumerable<string> Scripts(string html) =>

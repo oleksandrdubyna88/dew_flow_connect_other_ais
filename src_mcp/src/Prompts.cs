@@ -47,7 +47,7 @@ internal static class Prompts
 
         // The gates' drawing prompt (issue #1174): how to write the variants file the design and architecture gates show.
         new(GateDrawName, "Draw the variants for a coai design or architecture gate",
-            "How to write the variants file of an open design or architecture gate: Today and 2-3 really different variants, plain English, every change marked, well-formed markup.",
+            "How to write the variants file of an open design or architecture gate: Today and 2-3 really different variants, plain words, every change marked, well-formed markup.",
             _ => GateDraw()),
     ];
 

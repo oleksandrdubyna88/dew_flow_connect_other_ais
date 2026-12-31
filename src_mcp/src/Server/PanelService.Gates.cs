@@ -174,7 +174,7 @@ public sealed partial class PanelService
                     var page = GatePage.Build(file, new GatePageInfo(
                         Path.GetFileName(repoPath.TrimEnd('/', '\\')), branch,
                         session.State.Declarations?.ReasonFor(gate) ?? string.Empty,
-                        ReviewLines(session)), GateKit.Embedded);
+                        ReviewLines(session, _settings.GateLanguage)) { Language = _settings.GateLanguage }, GateKit.Embedded);
                     GateFiles.WriteText(folder, "variants.final.json", json);
                     GateFiles.WriteText(folder, "gate.html", page.Html);
                     meta = stored with
@@ -267,7 +267,7 @@ public sealed partial class PanelService
                 var before = GateFiles.ReadChoice(GateFiles.FolderOf(_settings.DataDir, state.SessionId, open, track.FileNumber - 1));
                 return new VariantChoiceAnswer("redraw", GateFiles.Word(open), id, GateChoices.Neither, track.RedrawNote, before?.By,
                     Instruction: $"The person asked for new drawings. Draw {GateFiles.Word(open)} file {track.FileNumber} answering the note, then "
-                        + "call review_variants.");
+                        + "call review_variants." + LanguageNote());
             }
 
             var folder = GateFiles.FolderOf(_settings.DataDir, state.SessionId, open, track.FileNumber);
@@ -277,7 +277,7 @@ public sealed partial class PanelService
                 // the latest decision; otherwise the agent has a step to take first.
                 return open == GateKind.Design && state.TrackOf(GateKind.Architecture).Chosen
                     ? ChosenAnswer(state, GateKind.Architecture)
-                    : new VariantChoiceAnswer("not_shown", GateFiles.Word(open), id, Instruction: RoundMachine.NextAtTheGate(state));
+                    : new VariantChoiceAnswer("not_shown", GateFiles.Word(open), id, Instruction: NextAtTheGate(state));
             }
 
             if (GateChoices.Unstuck(folder, meta, _gateClock, _noticing.Offer).State == GateStates.Picking)
@@ -307,7 +307,7 @@ public sealed partial class PanelService
     {
         var track = state.TrackOf(gate);
         var choice = GateFiles.ReadChoice(GateFiles.FolderOf(_settings.DataDir, state.SessionId, gate, track.FileNumber));
-        var next = RoundMachine.OpenGate(state) is not null ? GateSentences.Entering(state.Stage) : string.Empty;
+        var next = RoundMachine.OpenGate(state) is not null ? GateSentences.Entering(state.Stage) + LanguageNote() : string.Empty;
 
         return new VariantChoiceAnswer(GateStates.Chosen, GateFiles.Word(gate),
             GateFiles.FileIdOf(state.SessionId, gate, track.FileNumber), track.Choice, track.ChoiceNote, track.ChoiceBy,
@@ -444,11 +444,11 @@ public sealed partial class PanelService
             : (check.File, json, check.Warnings, string.Empty);
     }
 
-    private static string VariantsContext(string scope, GateKind gate, GateTrack track, string json, IReadOnlyList<string> warnings, bool pick) =>
+    private string VariantsContext(string scope, GateKind gate, GateTrack track, string json, IReadOnlyList<string> warnings, bool pick) =>
         (pick ? "PICK — the person asked the models to choose. Do not review: answer exactly one finding as your prompt says.\n\n" : string.Empty)
         + $"## The plan\n\n{scope}\n\n"
         + (track.RedrawNote.Length > 0 ? $"## The person's note on the last drawings (they chose Neither)\n\n{track.RedrawNote}\n\n" : string.Empty)
-        + $"## The {GateFiles.Word(gate)} variants file (file {track.FileNumber}; nobody rendered it)\n\n```json\n{json}\n```\n\n"
+        + $"## The {GateFiles.Word(gate)} variants file (file {track.FileNumber}; nobody rendered it)\n\n{GateLanguages.ForTheReviewer(_settings.GateLanguage)}\n\n```json\n{json}\n```\n\n"
         + (warnings.Count > 0 ? "## Warnings the server found\n\n- " + string.Join("\n- ", warnings) + "\n\n" : string.Empty);
 
     private GateMeta NewMeta(PersistedSession session, GateKind gate, int fileNumber, GateVariantsFile file, string json) => new(
@@ -461,10 +461,21 @@ public sealed partial class PanelService
         [.. file.Variants.Select(v => new GateCard(v.Id, v.Name, v.Summary, v.Good, v.Bad, v.Effort, v.Risk))];
 
     /// <summary>The review result as the page's notes show it: the last round of this gate.</summary>
-    private static IReadOnlyList<string> ReviewLines(PersistedSession session) =>
+    private static IReadOnlyList<string> ReviewLines(PersistedSession session, string language) =>
         session.Rounds.Count == 0
             ? []
-            : [$"Reviewed: {session.Rounds[^1].Verdict}, {session.Rounds[^1].GatingCount} finding(s) over the bar. {session.Rounds[^1].Reviewers}"];
+            : [GateLabels.In(language).Reviewed(session.Rounds[^1].Verdict, session.Rounds[^1].GatingCount), session.Rounds[^1].Reviewers];
+
+    /// <summary>What the drawing agent is told about the language, after a space; nothing for English.</summary>
+    private string LanguageNote() => GateLanguages.ForTheAgent(_settings.GateLanguage) is { Length: > 0 } note ? " " + note : string.Empty;
+
+    /// <summary>The next step at an open gate; while the file is still to be drawn, with its language.</summary>
+    private string NextAtTheGate(SessionState state)
+    {
+        var next = RoundMachine.NextAtTheGate(state);
+
+        return next.Length > 0 && RoundMachine.OpenGate(state) is { } gate && !state.TrackOf(gate).ReviewRan ? next + "." + LanguageNote() : next;
+    }
 
     /// <summary>A reply with one more sentence; a refusal is returned as it is.</summary>
     private static string WithNote(string answer, string note)

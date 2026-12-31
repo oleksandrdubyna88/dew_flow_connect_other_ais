@@ -1,5 +1,6 @@
-  // coai gate kit, the page around the frames: the part both layouts share. The layout script (design.js or
-  // architecture.js) follows it inside the same function and the same <script> element, so the page has one script hash.
+  // coai gate kit, the page around the frames. The layout script (layout.js) follows it inside the same function and the same
+  // <script> element, so the page has one script hash. Neither writes a word of its own: the labels are in the page, in its
+  // language, so the hash is the same in every language.
   // Shared: the views (Today and the variants, each a srcdoc kept in #coai-docs), the panes that show them, zoom and move
   // for all panes together, the change-mark switch, the screen switcher, and the full-screen button of a saved copy.
   var $ = function (selector, root) { return (root || document).querySelector(selector); };
@@ -33,8 +34,8 @@
       viewport: $('.coai-viewport', element),
       zoom: $('.coai-zoom', element),
       caption: $('.coai-cap', element),
-      screens: $('.coai-screens', element),
       view: '',
+      screen: '', // the screen its frame last said it shows
       crop: null, // the part of the frame that is shown: what is drawn, without the empty margin around it
       baseWidth: Number(element.getAttribute('data-width')) || 960,
       baseHeight: Number(element.getAttribute('data-height')) || 600,
@@ -72,18 +73,26 @@
     pane.zoom.style.height = Math.floor(crop.h * state.scale) + 'px';
   }
 
-  // In a narrow window two panes side by side have no room for a readable drawing: they stand one above the other, and then
-  // the place around them scrolls. Counted from the stage, whose width does not depend on the answer.
+  // The drawings stand in one row when each is readable there; three or four that are not, two and two; and in a narrow window
+  // one above the other, and then the place around them scrolls. Counted from the stage, whose width does not depend on the
+  // answer.
   var stage = $('.coai-stage');
   function stacked() {
     return document.body.classList.contains('coai-stacked');
   }
 
+  // The width one drawing gets with so many beside each other: without the stage's padding, the gaps, a border and a scrollbar.
+  function roomIn(columns) {
+    return (stage.clientWidth - 12 - 8 * (columns - 1)) / columns - 22;
+  }
+
   function arrange() {
     var shown = visiblePanes();
-    var room = (stage.clientWidth - 24 - 16) / 2 - 22; // the stage's padding, the gap, one pane's border and scrollbar
     var need = Math.max.apply(null, shown.map(function (pane) { return cropOf(pane).w; })) * READABLE;
-    document.body.classList.toggle('coai-stacked', shown.length > 1 && room > 0 && room < need);
+    var known = stage.clientWidth > 0;
+    var columns = [shown.length, 2].filter(function (count) { return count <= shown.length && (!known || roomIn(count) >= need); })[0] || 1;
+    document.body.classList.toggle('coai-grid', columns === 2 && shown.length > 2);
+    document.body.classList.toggle('coai-stacked', columns === 1 && shown.length > 1);
   }
 
   // What moves a pane up and down: its own viewport, or the place around the stacked panes.
@@ -150,25 +159,43 @@
     }
   }
 
-  function renderScreens(pane, current) {
-    var list = pane.screens;
-    if (!list) {
-      return;
-    }
-    list.textContent = '';
-    var doc = docs[pane.view];
-    if (!doc || doc.screens.length < 2) {
-      return;
-    }
-    doc.screens.forEach(function (name) {
-      var button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = name;
-      button.className = name === current ? 'on' : '';
-      button.addEventListener('click', function () { post(pane, { coai: 'screen', name: name }); });
-      list.appendChild(button);
-    });
+  // One list of screens for everything that is shown: a choice in it goes to every shown drawing that has a screen of that name.
+  var screens = $('#coai-screens');
+  function screensOf(pane) {
+    return docs[pane.view] ? docs[pane.view].screens : [];
   }
+
+  function renderScreens() {
+    var shown = visiblePanes().filter(function (pane) { return screensOf(pane).length > 1; });
+    var names = [];
+    shown.forEach(function (pane) {
+      screensOf(pane).forEach(function (name) {
+        if (names.indexOf(name) < 0) {
+          names.push(name);
+        }
+      });
+    });
+    screens.hidden = names.length === 0;
+    screens.textContent = '';
+    names.forEach(function (name) {
+      var option = document.createElement('option');
+      option.value = name;
+      option.textContent = name;
+      screens.appendChild(option);
+    });
+    // Two drawings on different screens (a press inside one of them): the list shows none, so each of them can be picked again.
+    var now = shown.map(function (pane) { return pane.screen; });
+    screens.value = now.every(function (name) { return name === now[0]; }) ? now[0] || '' : '';
+  }
+
+  screens.addEventListener('change', function () {
+    var name = screens.value;
+    visiblePanes().forEach(function (pane) {
+      if (screensOf(pane).indexOf(name) >= 0) {
+        post(pane, { coai: 'screen', name: name });
+      }
+    });
+  });
 
   function show(pane, view) {
     var doc = docs[view];
@@ -189,7 +216,7 @@
     pane.crop = null;
     layoutPane(pane);
     pane.frame.srcdoc = doc.srcdoc;
-    renderScreens(pane, doc.screens[0]);
+    pane.screen = doc.screens[0] || '';
   }
 
   panes.forEach(function (pane) {
@@ -265,12 +292,15 @@
   });
 
   // Messages: from a pane's own frame only a size or a screen name; from the window around the page (the VS Code panel)
-  // only "embedded", with the variant that was chosen when there is one. Anything else is ignored.
+  // only "embedded", with the variant that was chosen when there is one, and with "titled" when that window shows the title and
+  // the gate itself: then this page hides its own row with them, and its texts start closed. A panel of coai 3.3 and older does
+  // not say "titled", and a saved copy hears nothing: there the page shows all of it. Anything else is ignored.
   // A pane's frame is sandboxed without allow-same-origin, so its messages carry the opaque origin, the word 'null'; that is
   // checked with its window. The window around the page has a real origin, but a different one in every editor (a webview id
   // this page is not told), so there the window object is the check, and "embedded" only hides what the panel draws itself and
   // picks the view a page with tabs opens on (once: the panel may say the word twice, and a pressed tab stays).
-  var opensOn = null; // set by a layout with tabs, until the person presses one: shows one view
+  var opensOn = null; // set by the layout, until the person presses a tab: shows one view
+  var setNotes = null; // set by the layout: opens and closes the texts
   window.addEventListener('message', function (event) {
     var message = event.data;
     if (!message || typeof message !== 'object') {
@@ -279,10 +309,14 @@
     if (window.parent !== window && event.source === window.parent) {
       if (message.coai === 'embedded' && !document.body.classList.contains('coai-embedded')) {
         document.body.classList.add('coai-embedded');
+        if (message.titled === true) {
+          document.body.classList.add('coai-titled');
+          setNotes(false);
+        }
         if (opensOn && typeof message.chosen === 'string' && Object.prototype.hasOwnProperty.call(docs, message.chosen)) {
           opensOn(message.chosen);
         }
-        refit(); // the page's own rail is gone: the panes got wider
+        refit(); // rows are gone: the panes got higher
       }
       return;
     }
@@ -297,7 +331,8 @@
       layoutPane(pane);
       refit();
     } else if (message.coai === 'screen' && typeof message.name === 'string') {
-      renderScreens(pane, message.name);
+      pane.screen = message.name;
+      renderScreens();
     }
   });
 

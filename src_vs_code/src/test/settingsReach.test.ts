@@ -45,6 +45,7 @@ const CHANGED: { readonly [K in keyof CoaiSettings]: CoaiSettings[K] } = {
   codeWorkspace: 'worktree',
   designGatePicker: 'models',
   architectureGatePicker: 'models',
+  gateLanguage: 'uk',
   roles: [{ id: 'Requirements', name: 'Requirements we wrote', stage: 'result',
             prompts: [{ id: 'requirements-general', label: 'General' }] }],
   // Every part of it changed at once, because this walk changes ONE top-level setting at a time and

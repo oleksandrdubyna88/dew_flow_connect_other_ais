@@ -2984,6 +2984,7 @@ internal static class Program
         COAI_SWEEP_SECONDS (the background sweep's beat, 60, 10–3600),
         COAI_CONSULTANTS_REUSE_SECONDS (one consultants survey per window per data directory, 300),
         COAI_CREDS_KEY (the CredsForDevs config-entry key holding vendor keys),
+        COAI_GATE_LANGUAGE (the language of the gate texts: en, ru, uk, de or es; en),
         COAI_LOG_LEVEL.
         """;
 }

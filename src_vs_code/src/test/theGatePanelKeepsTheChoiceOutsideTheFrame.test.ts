@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import { createContext, Script } from 'node:vm';
 import { chooseArgs, chooseResult, GATE_FRAME_SANDBOX, gatePanelCsp, gatePanelHtml } from '../gatePanelPage';
 import { type GateRow, readGates, rowsOf } from '../gatesList';
+import { GATE_LANGUAGES, type GateLanguage } from '../gateLanguage';
+import { gateWords } from '../gatePanelWords';
 import { FakeWindow, builtPage, inlineScripts } from './gateKitWorld';
 import { compileScript, mappedBundle } from './mappedScript';
 import { DomDocument, type DomElement } from './pageDom';
@@ -43,8 +45,8 @@ class Panel {
   readonly toFrame: unknown[] = [];
   readonly frameWindow = { postMessage: (data: unknown): void => { this.toFrame.push(structuredClone(data)); } };
 
-  constructor(row: GateRow) {
-    const html = gatePanelHtml({ nonce: 'N0nce', row, gateHtml: builtPage(row.gate === 'design' ? 'gate-design.html' : 'gate-architecture.html') });
+  constructor(row: GateRow, language: GateLanguage = 'en', page = `gate-${row.gate}.html`) {
+    const html = gatePanelHtml({ nonce: 'N0nce', row, language, gateHtml: builtPage(page) });
     const open = '<script nonce="N0nce">';
     const start = html.indexOf(open);
     assert.ok(start > 0 && html.indexOf(open, start + 1) < 0, 'the panel runs one script of its own');
@@ -75,14 +77,16 @@ test('nothing is preselected, Send posts the file, its hash, the choice and the 
   const choices = panel.doc.querySelectorAll('[data-choice]');
   assert.deepEqual(choices.map((one) => one.getAttribute('data-choice')), ['v1', 'v2', 'neither']);
   assert.ok(choices.every((one) => one.getAttribute('aria-pressed') === 'false'), 'no button is preselected');
-  assert.equal(panel.doc.querySelector('.buttons')!.textContent.trim().startsWith('Your choice:'), true, 'the tabs in the drawing have the same words, so the buttons say what they are');
+  assert.deepEqual(choices.map((one) => one.textContent), ['1 · Two lists', '2 · One list', 'Neither']);
+  assert.equal(choices[0]!.getAttribute('title'), 'Variant 1 · Two lists', 'a name that is cut is whole in the tooltip');
   assert.equal(panel.send.disabled, true, 'Send waits for a choice');
   panel.send.click();
   assert.deepEqual(panel.posted, [], 'nothing is sent before a choice');
 
-  assert.deepEqual(panel.toFrame, [{ coai: 'embedded' }], 'told at once, in case the frame loaded before the listener');
+  const embedded = { coai: 'embedded', titled: true };
+  assert.deepEqual(panel.toFrame, [embedded], 'told at once, in case the frame loaded before the listener');
   panel.doc.dispatch('load', panel.frame());
-  assert.deepEqual(panel.toFrame, [{ coai: 'embedded' }, { coai: 'embedded' }], 'and again on load: the page in the frame hides its own rail and full screen');
+  assert.deepEqual(panel.toFrame, [embedded, embedded], 'and again on load: the page in the frame hides its own title and full screen');
 
   panel.button('v2').click();
   assert.equal(panel.button('v2').getAttribute('aria-pressed'), 'true');
@@ -131,26 +135,67 @@ function assertDecided(doc: DomDocument, chosen: string, says: RegExp): void {
   const buttons = doc.querySelectorAll('[data-choice]');
   assert.deepEqual(buttons.map((one) => one.getAttribute('data-choice')), ['v1', 'v2', 'neither'], 'the variants stay on the page');
   assert.ok(buttons.every((one) => one.disabled), 'none of them can be pressed');
-  assert.deepEqual(buttons.filter((one) => one.textContent.includes('✓ Chosen: ')).map((one) => one.getAttribute('data-choice')), [chosen]);
+  assert.deepEqual(buttons.filter((one) => one.textContent.startsWith('✓ ')).map((one) => one.getAttribute('data-choice')), [chosen]);
   assert.equal(doc.getElementById('send'), null);
   assert.match(doc.getElementById('state')!.textContent, says);
 }
 
-test('a decided file shows what was chosen and by whom, and offers nothing to press, at both gates; the cards of an architecture file stay beside the frame', () => {
+test('a decided file shows what was chosen, by whom and the note, and offers nothing to press, the same at both gates', () => {
   for (const gate of ['design', 'architecture'] as const) {
     const chosen = new Panel({ ...ROW, gate, state: 'chosen', chosen: 'v1', by: 'models', note: '<b>short</b>' });
-    assertDecided(chosen.doc, 'v1', /^✓ Variant 1 · Two lists — chosen by the models\. Note: <b>short<\/b>$/);
-    assert.deepEqual(chosen.toFrame, [{ coai: 'embedded', chosen: 'v1' }], 'the page in the frame can open on it');
+    assertDecided(chosen.doc, 'v1', /^The models$/);
+    assert.deepEqual(chosen.toFrame, [{ coai: 'embedded', titled: true, chosen: 'v1' }], 'the page in the frame can open on it');
     chosen.button('v2').click();
     assert.deepEqual(chosen.posted, []);
+    const [button, row] = ['add-note', 'note-row'].map((id) => chosen.doc.getElementById(id)!);
+    assert.equal(row!.hidden, true);
+    button!.click();
+    assert.equal(row!.hidden, false);
+    assert.equal(row!.textContent, '<b>short</b>', 'the note is text');
+    assert.equal(button!.textContent, 'Note ▾');
+    button!.click();
+    assert.equal(row!.hidden, true);
   }
+  assert.equal(new Panel({ ...ROW, state: 'chosen', chosen: 'v1' }).doc.getElementById('add-note'), null, 'no note, no button for one');
+  assertDecided(new Panel({ ...ROW, state: 'redraw', chosen: 'neither', by: 'person', note: 'one list' }).doc, 'neither', /^You, new drawings were asked for$/);
   assert.equal(new Panel({ ...ROW, state: 'picking' }).doc.querySelectorAll('[data-choice]').length, 0);
+});
 
-  const architecture = new Panel({ ...ROW, gate: 'architecture' });
-  const cards = architecture.doc.querySelectorAll('.rail .card');
-  assert.deepEqual(cards.map((one) => one.getAttribute('data-card')), ['v1', 'v2']);
-  assert.match(cards[0]!.textContent, /Recommended/);
-  assert.equal(architecture.doc.querySelectorAll('.bar [data-choice]').length, 3, 'the choice is in the bar on top, outside the frame');
+test('a page of the one layout has its title in the panel; one drawn by 3.3 has it in itself, keeps its rail, and can be chosen', () => {
+  for (const gate of ['design', 'architecture'] as const) {
+    const now = new Panel({ ...ROW, gate });
+    assert.equal(now.doc.querySelector('h1')!.textContent, ROW.title);
+    assert.match(now.doc.querySelector('h1')!.getAttribute('title')!, /repo · feat\/gates$/);
+    assert.equal(now.doc.querySelectorAll('.rail').length, 0);
+
+    const old = new Panel({ ...ROW, gate }, 'en', `gate-${gate}-3.3.html`);
+    assert.equal(old.doc.querySelector('h1'), null, 'the page in the frame shows its title and cannot hide it');
+    assert.equal(old.doc.querySelector('.pill'), null);
+    const cards = old.doc.querySelectorAll('.rail .card');
+    assert.deepEqual(cards.map((one) => one.getAttribute('data-card')), gate === 'design' ? [] : ['v1', 'v2'], 'the page hides its own rail in the panel');
+    old.button('v2').click();
+    old.send.click();
+    assert.deepEqual(old.posted, [{ type: 'choose', fileId: ROW.fileId, sha256: ROW.sha256, choice: 'v2', note: '' }]);
+  }
+});
+
+test('the words around a drawing are in the language of the setting, also those the script writes, whatever the file\'s language is', () => {
+  for (const language of GATE_LANGUAGES) {
+    const words = gateWords(language);
+    const panel = new Panel(ROW, language, 'gate-architecture-de.html');
+    assert.equal(panel.doc.documentElement!.getAttribute('lang'), language);
+    assert.equal(panel.send.textContent, words.send);
+    assert.equal(panel.button('neither').textContent, words.neither);
+    panel.button('neither').click();
+    panel.send.click();
+    assert.equal(panel.said, words.needsNote);
+    const note = panel.doc.getElementById('add-note')!;
+    assert.equal(note.textContent, words.hideNote);
+    note.click();
+    assert.equal(note.textContent, words.addNote);
+    assert.equal(new Set(Object.values(words)).size > 15 && Object.values(words).every((one) => one.trim() !== ''), true);
+  }
+  assert.match(new Panel({ ...ROW, state: 'chosen', chosen: 'v1', by: 'person', decided: '2026-03-02T12:00:00Z' }, 'es').doc.getElementById('state')!.textContent, /^Usted, 2 mar 2026/);
 });
 
 test('right after Send the panel shows the recorded choice, and a listing from before it takes nothing back', async () => {
@@ -164,24 +209,33 @@ test('right after Send the panel shows the recorded choice, and a listing from b
 
   // A server's file: its listing is not read again after the choice, so the last one still says "waiting".
   const row: GateRow = { ...ROW, side: { key: 'server:one', label: 'one' } };
+  let language: GateLanguage = 'en';
+  const host = (onChoice = (): void => undefined): import('../gatePanel').GatePanelHost => ({
+    executable: () => '', latest: () => row, onChoice, language: () => language,
+    others: { page: () => Promise.resolve({ html: builtPage('gate-design.html') }), choose: () => Promise.resolve({ type: 'result', done: true, sentence: 'Recorded.', recorded: true }) },
+  });
   const chosen = new Promise<void>((resolve) => {
-    void panels.openGatePanel(row, {
-      executable: () => '', latest: () => row, onChoice: () => { resolve(); },
-      others: { page: () => Promise.resolve({ html: builtPage('gate-design.html') }), choose: () => Promise.resolve({ type: 'result', done: true, sentence: 'Recorded.', recorded: true }) },
-    }).then(() => { webview.heard({ type: 'choose', fileId: row.fileId, sha256: row.sha256, choice: 'v2', note: 'bigger' }); });
+    void panels.openGatePanel(row, host(resolve)).then(() => { webview.heard({ type: 'choose', fileId: row.fileId, sha256: row.sha256, choice: 'v2', note: 'bigger' }); });
   });
   await chosen;
-  const says = /^✓ Variant 2 · One list — chosen by you on \d+ \w+ \d{4}, \d\d:\d\d\. Note: bigger$/;
+  const says = /^You, \d+ \w+ \d{4}, \d\d:\d\d$/;
   assertDecided(new DomDocument(webview.html), 'v2', says);
   panels.refreshGatePanels([row], 'server:one');
   panels.refreshGatePanels([], 'server:one');
   assertDecided(new DomDocument(webview.html), 'v2', says);
   panels.refreshGatePanels([{ ...row, state: 'chosen', chosen: 'v2', by: 'person', note: 'bigger', decided: '2026-01-02T12:00:00Z' }], 'server:one');
-  assert.match(webview.html, /chosen by you on 2 Jan 2026/, 'the time is the one its side recorded');
+  assert.match(webview.html, /You, 2 Jan 2026/, 'the time is the one its side recorded');
+
+  // Another language counts when the file is opened again: a listing alone draws nothing, so a note being typed stays.
+  language = 'uk';
+  panels.refreshGatePanels([{ ...row, state: 'chosen', chosen: 'v2', by: 'person', note: 'bigger', decided: '2026-01-02T12:00:00Z' }], 'server:one');
+  assert.match(webview.html, /<html lang="en">/);
+  await panels.openGatePanel({ ...row, state: 'chosen', chosen: 'v2', by: 'person', note: 'bigger', decided: '2026-01-02T12:00:00Z' }, host());
+  assert.match(webview.html, /<html lang="uk">/);
 });
 
 test('the panel\'s CSP and the frame\'s sandbox: only its own nonce and the two kit hashes stored for this file run', () => {
-  const html = gatePanelHtml({ nonce: 'N0nce', row: ROW, gateHtml: '<p>x</p>' });
+  const html = gatePanelHtml({ nonce: 'N0nce', row: ROW, gateHtml: '<p>x</p>', language: 'en' });
   const doc = new DomDocument(html);
 
   assert.equal(doc.querySelector('meta[http-equiv="Content-Security-Policy"]')!.getAttribute('content'), gatePanelCsp('N0nce', ROW));

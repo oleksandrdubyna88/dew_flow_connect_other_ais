@@ -1180,7 +1180,8 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     if (row === undefined) {
       return;
     }
-    await openGatePanel(row, { executable: () => this.serverExecutable(), onChoice: (chosen) => { this.readGatesOf(chosen); }, latest: (one) => this.gateRow(one), others: this.otherGates });
+    await openGatePanel(row, { executable: () => this.serverExecutable(), onChoice: (chosen) => { this.readGatesOf(chosen); }, latest: (one) => this.gateRow(one),
+      language: () => this.settings().gateLanguage, others: this.otherGates });
   }
 
   private gateRow(key: string): GateRow | undefined {

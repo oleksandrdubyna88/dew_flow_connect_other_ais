@@ -1,0 +1,1939 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-o4DUhAdiJJ0oLr0nzj7WmuJp61woU5iGcf3/SB/u3iQ=' 'sha256-NXrX/yQVayR7zuvrrRoF7Tx1XDRyGPQiLRzJXY4l33o='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architektur-Gate · Gate files in the sidebar</title>
+<style>/* coai gate kit: the page around the frames, one layout for both gates (body.coai-design, body.coai-arch). */
+:root{--bg:#1e1e1e;--panel:#252526;--line:#3c3c3c;--fg:#cccccc;--dim:#9d9d9d;--accent:#0e639c;--accent2:#1177bb;--add:#2ea043;--del:#f85149;--chg:#d29922;font-family:-apple-system,"Segoe UI",Ubuntu,sans-serif;font-size:13px}
+*{box-sizing:border-box}
+html,body{height:100%}
+html{scrollbar-color:#6b6b6b #252526}
+body{margin:0;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;overflow:hidden}
+header.coai-top{display:flex;align-items:center;gap:10px;padding:5px 10px;white-space:nowrap;border-bottom:1px solid var(--line);background:var(--panel);flex:none}
+header.coai-top h1{font-size:14px;margin:0;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+body.coai-titled header.coai-top{display:none}
+.coai-pill{font-size:11px;padding:2px 8px;border-radius:10px;background:#3a3d41}
+.coai-where{color:var(--dim);font-size:12px}
+.coai-spacer{flex:1}
+button{font:inherit;color:var(--fg);background:#3a3d41;border:1px solid transparent;border-radius:3px;padding:4px 10px;cursor:pointer}
+button:hover{background:#45494e}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent2);outline-offset:1px}
+select{font:inherit;color:var(--fg);background:#3c3c3c;border:1px solid var(--line);border-radius:3px;padding:2px 4px}
+.coai-seg{display:inline-flex}
+.coai-seg button{border-radius:0}
+.coai-seg button:first-child{border-radius:3px 0 0 3px}
+.coai-seg button:last-child{border-radius:0 3px 3px 0}
+.coai-seg button.on{background:var(--accent);color:#fff}
+.coai-tools{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;padding:3px 10px;min-height:34px;border-bottom:1px solid var(--line);background:var(--panel);font-size:12px;color:var(--dim);flex:none}
+.coai-tools button{padding:3px 8px}
+.coai-tabs{display:flex;margin-right:4px}
+.coai-tabs button{background:none;border-radius:0;border:0;border-bottom:2px solid transparent;padding:4px 9px;color:var(--dim);white-space:nowrap}
+.coai-tabs button.on{color:var(--fg);border-bottom-color:var(--accent2)}
+#coai-texts.on{background:var(--accent);color:#fff}
+#coai-screens{max-width:220px}
+#coai-screens[hidden]{display:none}
+#coai-zoom-value{min-width:48px}
+.coai-tools label{display:flex;gap:4px;align-items:center;cursor:pointer}
+.coai-legend{display:inline-flex;gap:8px;font-size:11px}
+.coai-legend span::before{content:"";display:inline-block;width:14px;height:10px;margin-right:4px;vertical-align:-1px;border-left:3px solid}
+/* In the row only the samples; their words are in the tooltip and in the texts. */
+.coai-tools .coai-legend{gap:3px}
+.coai-tools .coai-legend span{font-size:0}
+.coai-tools .coai-legend span::before{margin:0}
+.coai-legend .a::before{border-color:var(--add);background:rgba(46,160,67,.3)}
+.coai-legend .c::before{border-color:var(--chg);border-left-style:dashed;background:rgba(210,153,34,.3)}
+.coai-legend .d::before{border-color:var(--del);border-left-style:dotted;background:rgba(248,81,73,.3)}
+.coai-legend .d{text-decoration:line-through}
+.coai-stage{flex:1;min-height:0;min-width:0;background:#181818;padding:6px;display:flex}
+.coai-panes{display:flex;gap:8px;flex:1;min-width:0;min-height:0}
+.coai-pane{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.coai-pane[hidden]{display:none}
+.coai-pane-head{display:flex;gap:8px;align-items:center;margin-bottom:4px;min-height:20px}
+/* One drawing alone: its tab says which one it is. */
+body.coai-alone .coai-pane-head{display:none}
+.coai-cap{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
+/* In Compare the picker already names the drawing. */
+.coai-pick{max-width:100%;display:none}
+body.coai-comparing .coai-pick{display:block}
+body.coai-comparing .coai-cap{display:none}
+/* The one scroll place of a drawing. The gutter is kept free, so a fitted width does not change when the scrollbar comes. */
+.coai-viewport{flex:1;overflow:auto;scrollbar-gutter:stable;min-height:0;border:1px solid var(--line);border-radius:4px;background:#1e1e1e}
+/* Clipped: a scaled frame ends inside a pixel, and that pixel would show as a light line. */
+.coai-zoom{position:relative;overflow:hidden;margin:0 auto}
+.coai-zoom iframe{border:0;display:block;transform-origin:0 0;background:#1e1e1e}
+/* The pane has the background of the drawings in it, so a drawing narrower than its pane stands on one colour. */
+body.coai-arch .coai-viewport,body.coai-arch .coai-zoom iframe{background:#181818}
+/* Three or four drawings that are too small in one row: two and two. */
+body.coai-grid .coai-panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+/* A narrow window: the panes one above the other, each as high as its drawing, one scrollbar at the right of them all. */
+body.coai-stacked .coai-panes{flex-direction:column;overflow:hidden auto;scrollbar-gutter:stable}
+body.coai-stacked .coai-pane{flex:none}
+body.coai-stacked .coai-viewport{flex:none;overflow:auto hidden;scrollbar-gutter:auto}
+.coai-shield{position:absolute;inset:0;display:none;cursor:grab}
+body.coai-moving .coai-shield{display:block}
+.coai-card{border:1px solid var(--line);border-radius:5px;padding:10px;margin-bottom:10px;background:#2a2a2b}
+.coai-card[hidden]{display:none}
+.coai-card h3{font-size:13px;margin:0 0 4px}
+.coai-card p{margin:4px 0;line-height:1.45}
+.coai-card ul{margin:4px 0;padding-left:18px;line-height:1.45}
+.coai-good{color:#7ee787}
+.coai-bad{color:#ff9b93}
+.coai-good li::marker{content:"+ "}
+.coai-bad li::marker{content:"− "}
+.coai-badge{font-size:10px;background:var(--accent);color:#fff;border-radius:8px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+.coai-meta{color:var(--dim);font-size:12px}
+.coai-text{white-space:pre-line}
+table.coai-cmp{width:100%;border-collapse:collapse;font-size:12px}
+table.coai-cmp th,table.coai-cmp td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertical-align:top}
+table.coai-cmp th{color:var(--dim);font-weight:500;width:90px}
+.coai-small{color:var(--dim);font-size:11px;line-height:1.45}
+#coai-docs{display:none}
+/* The texts, at the right of the drawing. */
+main.coai-main{flex:1;min-height:0;display:flex}
+aside.coai-notes{flex:none;width:min(340px,45vw);border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:10px 14px}
+aside.coai-notes[hidden]{display:none}
+aside.coai-notes h2{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim);margin:14px 0 6px}
+aside.coai-notes h2:first-child{margin-top:0}
+aside.coai-notes p{line-height:1.5;margin:4px 0;overflow-wrap:anywhere}
+aside.coai-notes .coai-card.on{border-color:var(--accent2);box-shadow:0 0 0 1px var(--accent2)}
+body.coai-embedded .coai-choice{display:none}
+</style>
+</head>
+<body class="coai-gate coai-arch" data-layout="2" data-first="all">
+<header class="coai-top"><h1 title="Gate files in the sidebar">Gate files in the sidebar</h1><span class="coai-pill">Architektur-Gate</span><span class="coai-where">repo · feat/gates</span><span class="coai-spacer"></span><button type="button" id="coai-full" hidden>Vollbild</button></header>
+<div class="coai-tools"><nav class="coai-tabs" role="tablist"><button type="button" role="tab" data-tab="today" title="Heute" aria-label="Heute">Heute</button><button type="button" role="tab" data-tab="v1" title="Variante 1 · Variant v1" aria-label="Variante 1 · Variant v1">1</button><button type="button" role="tab" data-tab="v2" title="Variante 2 · Variant v2" aria-label="Variante 2 · Variant v2">2</button><button type="button" role="tab" data-tab="compare" title="Vergleich" aria-label="Vergleich">Vergleich</button><button type="button" role="tab" data-tab="all" title="Alle Zeichnungen nebeneinander" aria-label="Alle Zeichnungen nebeneinander">Alle</button></nav><select id="coai-screens" aria-label="Bildschirm" title="Bildschirm" hidden></select><span class="coai-seg" role="group" aria-label="Maus"><button type="button" data-mode="use" class="on">Bedienen</button><button type="button" data-mode="move" title="Mit der Maus bewegen und zoomen">Bewegen</button></span><label title="Änderungen markieren: neu, geändert, entfernt"><input type="checkbox" id="coai-marks" checked> Marken <span class="coai-legend"><span class="a">neu</span><span class="c">geändert</span><span class="d">entfernt</span></span></label><span class="coai-spacer"></span><button type="button" data-zoom="out" aria-label="Verkleinern">−</button><button type="button" data-zoom="reset" id="coai-zoom-value" title="Zurück auf 100 %">100%</button><button type="button" data-zoom="in" aria-label="Vergrößern">+</button><button type="button" data-zoom="fit">Einpassen</button><button type="button" id="coai-texts" class="on" aria-expanded="true" aria-controls="coai-notes" title="Erklärungen öffnen oder schließen">Texte</button></div>
+<main class="coai-main"><section class="coai-stage"><div class="coai-panes">
+<div class="coai-pane" data-width="320" data-height="200"><div class="coai-pane-head"><select class="coai-pick" aria-label="Ansicht"></select><span class="coai-cap"></span></div><div class="coai-viewport"><div class="coai-zoom"><iframe sandbox="allow-scripts" title=""></iframe><div class="coai-shield"></div></div></div></div>
+<div class="coai-pane" data-width="320" data-height="200"><div class="coai-pane-head"><select class="coai-pick" aria-label="Ansicht"></select><span class="coai-cap"></span></div><div class="coai-viewport"><div class="coai-zoom"><iframe sandbox="allow-scripts" title=""></iframe><div class="coai-shield"></div></div></div></div>
+<div class="coai-pane" data-width="320" data-height="200"><div class="coai-pane-head"><span class="coai-cap"></span></div><div class="coai-viewport"><div class="coai-zoom"><iframe sandbox="allow-scripts" title=""></iframe><div class="coai-shield"></div></div></div></div>
+</div></section>
+<aside class="coai-notes" id="coai-notes">
+<p class="coai-small coai-choice">Gewählt wird im coai-Panel in VS Code.</p>
+<p class="coai-small">the sidebar gets two sections</p>
+<h2>Was sich ändert</h2><p class="coai-text">The sidebar shows gate files.</p>
+<h2>Wie</h2><p class="coai-text">Two lists replace two old ones.</p>
+<h2>Was es betrifft</h2><p class="coai-text">The coai sidebar.</p>
+<h2>Varianten</h2>
+<div class="coai-card" data-card="v1"><h3>Variante 1 · Variant v1<span class="coai-badge">Empfohlen</span></h3><p>Two new sections in the sidebar.</p><ul class="coai-good"><li>Each gate has its own list.</li></ul><ul class="coai-bad"><li>The sidebar gets longer.</li></ul><p class="coai-meta">Aufwand: klein · Risiko: niedrig</p></div>
+<div class="coai-card" data-card="v2"><h3>Variante 2 · Variant v2</h3><p>Two new sections in the sidebar.</p><ul class="coai-good"><li>Each gate has its own list.</li></ul><ul class="coai-bad"><li>The sidebar gets longer.</li></ul><p class="coai-meta">Aufwand: klein · Risiko: niedrig</p></div>
+<h2>Vergleich</h2>
+<table class="coai-cmp"><tr><th>Unterschied</th><td class="coai-text">Two lists or one.</td></tr><tr><th>Besser</th><td class="coai-text">Two lists are clearer.</td></tr><tr><th>Schlechter</th><td class="coai-text">One list is shorter.</td></tr><tr><th>Abwägung</th><td class="coai-text">Space against clarity.</td></tr><tr><th>Warum</th><td class="coai-text">The owner reads per gate.</td></tr></table>
+<h2>Empfehlung</h2><p class="coai-text"><b>Variante 1 · Variant v1</b> — It is the clearest.</p>
+<h2>Prüfung</h2><ul><li>v1: 2 findings, 2 fixed</li></ul>
+<h2>Marken</h2>
+<span class="coai-legend"><span class="a">neu</span><span class="c">geändert</span><span class="d">entfernt</span></span><p class="coai-small">Zeigen Sie auf einen Block oder Pfeil oder gehen Sie mit Tab dorthin, um zu lesen, was er ist.</p>
+</aside></main>
+<div id="coai-docs" hidden>
+<div data-view="today" data-name="Heute" data-screens="[]" data-srcdoc="&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-o4DUhAdiJJ0oLr0nzj7WmuJp61woU5iGcf3/SB/u3iQ=' 'sha256-NXrX/yQVayR7zuvrrRoF7Tx1XDRyGPQiLRzJXY4l33o='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
+:root{--coai-add:#2ea043;--coai-addbg:rgba(46,160,67,.16);--coai-del:#f85149;--coai-delbg:rgba(248,81,73,.14);--coai-chg:#d29922;--coai-chgbg:rgba(210,153,34,.16)}
+html,body{margin:0}
+/* The frame is as large as its content and never scrolls: the pane around it does. The agent's CSS cannot change that. */
+html:root{overflow:hidden!important;height:auto!important;min-height:0!important;max-width:none!important;
+/* Room at the left for the bar of a mark on an element that starts at the drawing's edge; the pane shows it only when used. */
+box-sizing:content-box!important;margin:0 0 0 12px!important;padding:0!important}
+body.coai-frame{overflow:visible!important;height:auto!important;min-height:0!important;max-height:none!important}
+/* With a fixed element on the page: the body stands for the window (a transform makes it the place fixed elements go by). */
+body.coai-frame.coai-fixed{transform:translate(0)!important;min-height:var(--coai-height)!important;box-sizing:border-box!important}
+body.coai-frame{font-family:-apple-system,&quot;Segoe UI&quot;,Ubuntu,sans-serif;font-size:13px;background:#1e1e1e;color:#ccc;padding:12px}
+body.coai-arch{background:#181818}
+/* Change marks: a tint and a bar beside the element (frame.js draws it), so nothing moves; removed is also struck through. The
+   tint is an inner shadow, over the element's own colour, picture or gradient: a green button with white text must stay readable. */
+body.coai-marks [data-change=&quot;added&quot;]{box-shadow:inset 0 0 0 9999px var(--coai-addbg)}
+body.coai-marks [data-change=&quot;changed&quot;]{box-shadow:inset 0 0 0 9999px var(--coai-chgbg)}
+body.coai-marks [data-change=&quot;removed&quot;]{box-shadow:inset 0 0 0 9999px var(--coai-delbg);text-decoration:line-through;opacity:.85}
+#coai-bars{all:initial;position:fixed;left:0;top:0;z-index:2147483646;pointer-events:none}
+#coai-bars&gt;i{all:initial;position:absolute;pointer-events:none;border-left:3px solid var(--coai-add)}
+#coai-bars&gt;i.changed{border-left:3px dashed var(--coai-chg)}
+#coai-bars&gt;i.removed{border-left:3px dotted var(--coai-del)}
+/* In a diagram the mark is the shape's stroke: solid for added, dashed for changed, dotted for removed. */
+body.coai-marks svg [data-change]{box-shadow:none;text-decoration:none;opacity:1}
+body.coai-marks svg [data-change=&quot;added&quot;]&gt;:is(rect,circle,ellipse,polygon,path,line,polyline){stroke:var(--coai-add);stroke-width:2.5}
+body.coai-marks svg [data-change=&quot;changed&quot;]&gt;:is(rect,circle,ellipse,polygon,path,line,polyline){stroke:var(--coai-chg);stroke-width:2.5;stroke-dasharray:7 4}
+body.coai-marks svg [data-change=&quot;removed&quot;]&gt;:is(rect,circle,ellipse,polygon,path,line,polyline){stroke:var(--coai-del);stroke-width:2.5;stroke-dasharray:2 4}
+body.coai-marks svg [data-change=&quot;removed&quot;]{opacity:.7}
+svg [data-explain]{cursor:help}
+svg [data-explain]:focus{outline:none}
+svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-child{stroke-width:3}
+[data-goto],[data-toggle]{cursor:pointer}
+.coai-screen[hidden]{display:none}
+#coai-tip{position:fixed;z-index:2147483647;pointer-events:none;background:#111;color:#ddd;border:1px solid #555;padding:8px 10px;border-radius:4px;max-width:300px;font:12px/1.45 -apple-system,&quot;Segoe UI&quot;,Ubuntu,sans-serif;text-decoration:none;opacity:1}
+#coai-tip b{display:block;margin-bottom:3px}
+#coai-tip[hidden]{display:none}
+/* A diagram shape or text with no colour of its own gets the kit's, not the browser's black. */
+.coai-diagram svg :is(rect,circle,ellipse,polygon,path):not([fill]){fill:#2d2d30}
+.coai-diagram svg :is(rect,circle,ellipse,polygon,path,line,polyline):not([stroke]){stroke:#8a8a8a}
+.coai-diagram svg :is(line,polyline):not([fill]){fill:none}
+.coai-diagram svg text:not([fill]){fill:#dddddd;stroke:none}
+&lt;/style&gt;&lt;/head&gt;&lt;body class=&quot;coai-frame coai-marks coai-arch&quot;&gt;
+&lt;div class=&quot;coai-diagram&quot;&gt;&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot; viewBox=&quot;0 0 300 100&quot;&gt;&lt;g data-block=&quot;coai-mcp&quot; data-change=&quot;same&quot; data-explain=&quot;The coai server. It runs the review rounds.&quot;&gt;&lt;rect x=&quot;10&quot; y=&quot;10&quot; width=&quot;120&quot; height=&quot;40&quot;/&gt;&lt;text x=&quot;20&quot; y=&quot;35&quot;&gt;coai-mcp&lt;/text&gt;&lt;/g&gt;&lt;g data-block=&quot;gates&quot; data-change=&quot;removed&quot; data-explain=&quot;The new folder that keeps the gate files.&quot;&gt;&lt;rect x=&quot;170&quot; y=&quot;10&quot; width=&quot;120&quot; height=&quot;40&quot;/&gt;&lt;/g&gt;&lt;g data-flow=&quot;&quot; data-change=&quot;removed&quot; data-explain=&quot;The server writes the page here.&quot;&gt;&lt;line x1=&quot;130&quot; y1=&quot;30&quot; x2=&quot;170&quot; y2=&quot;30&quot;/&gt;&lt;/g&gt;&lt;/svg&gt;&lt;/div&gt;
+&lt;div id=&quot;coai-tip&quot; role=&quot;tooltip&quot; hidden&gt;&lt;/div&gt;
+&lt;script&gt;(function () {
+  'use strict';
+  // coai gate kit, inside one mockup or diagram frame (a sandboxed srcdoc, no same origin).
+  // It switches screens (data-goto), shows and hides elements (data-toggle), turns the change marks on and off when the
+  // page asks, shows hover text (data-note, data-explain) and tells the page its size and its screen.
+  // It takes messages only from the page around it, and sends that page only a size and a screen name.
+  var body = document.body;
+  var screens = Array.prototype.slice.call(document.querySelectorAll('.coai-screen'));
+  var tip = document.getElementById('coai-tip');
+  var MAX = 40000;
+  var AROUND = 12; // kept free around the drawing
+  var LEAST = { w: 320, h: 160 }; // a hover text has room in this
+  var MOST_UNASKED = 120; // reports in a row without a person's action: two seconds of a moving part
+  var SHAPES = 'rect,circle,ellipse,line,polyline,polygon,path,text,image,use';
+  var MARKED = '[data-change=&quot;added&quot;],[data-change=&quot;changed&quot;],[data-change=&quot;removed&quot;]'; // &quot;same&quot; has no mark
+  var UNDRAWN = 'script,style,defs,marker,symbol,pattern,mask,clipPath';
+  var CONTROLS = 'img,input,button,select,textarea,progress,meter,hr';
+  var nominal = null; // the size the content is laid out for, told by the page in &quot;hello&quot;
+  var sent = '';
+  var unasked = 0;
+  var due = false;
+  var hovers = false; // the drawing has a :hover rule of its own, so the pointer can change its size
+  var crop = { x: 0, y: 0, w: 0, h: 0 }; // the part of the frame the pane shows
+  var bars = document.createElement('div');
+  bars.setAttribute('id', 'coai-bars');
+  // Beside the body, not in it: they are placed by the frame, also when the body is what fixed elements are placed by.
+  [bars, tip].forEach(function (layer) {
+    if (layer) {
+      document.documentElement.appendChild(layer);
+    }
+  });
+
+  function each(root, selector, work) {
+    Array.prototype.slice.call(root.querySelectorAll(selector)).forEach(function (element) { work(element); });
+  }
+
+  // The target is '*' because the page around a sandboxed srcdoc frame is reached by its window object, and the frame cannot
+  // know its origin (a saved copy is a file: page). The messages carry only a size and a screen name.
+  function post(message) {
+    if (window.parent !== window) {
+      window.parent.postMessage(message, '*'); // NOSONAR: the frame cannot know its parent's origin (see above)
+    }
+  }
+
+  // The frame is always as large as its content: it has no scrollbar (frame.css), the pane around it scrolls. For that the
+  // content must not depend on the frame's own size, or each measure would change the next one: the document is laid out at the
+  // width the page names, and vw and vh count from that nominal size.
+  function pin(style) {
+    Array.prototype.slice.call(style).forEach(function (name) {
+      var value = style.getPropertyValue(name);
+      if (/[&quot;']|url\(/.test(value)) { // a text or an address may contain &quot;100vh&quot;; it is no length
+        return;
+      }
+      var pinned = value.replace(/([\d.]{1,9})[dsl]?v(w|h|min|max|i|b)\b/gi, function (all, count, unit) {
+        var sides = { w: nominal.w, i: nominal.w, h: nominal.h, b: nominal.h, min: Math.min(nominal.w, nominal.h), max: Math.max(nominal.w, nominal.h) };
+        return (Number(count) * sides[unit.toLowerCase()] / 100) + 'px';
+      });
+      if (pinned !== value) {
+        style.setProperty(name, pinned, style.getPropertyPriority(name));
+      }
+    });
+  }
+
+  function pinRules(rules) {
+    Array.prototype.slice.call(rules).forEach(function (rule) {
+      if (rule.style) {
+        pin(rule.style);
+      }
+      if (rule.cssRules) {
+        pinRules(rule.cssRules);
+      }
+    });
+  }
+
+  function layOutAt(width, height) {
+    nominal = { w: width, h: height };
+    document.documentElement.style.setProperty('width', width + 'px', 'important');
+    Array.prototype.slice.call(document.styleSheets).forEach(function (sheet, index) {
+      pinRules(sheet.cssRules);
+      // The first sheet is the kit's own; its hover rule only thickens a line. A nested rule is in the text of the one around it.
+      hovers = hovers || (index &gt; 0 &amp;&amp; Array.prototype.slice.call(sheet.cssRules).some(function (rule) { return /:hover/.test(rule.cssText); }));
+    });
+    Array.prototype.slice.call(document.querySelectorAll('[style]')).forEach(function (element) { pin(element.style); });
+  }
+
+  // A fixed element (a dialog over the page) is placed by the window, here by the frame, and takes no room in the content. When
+  // there is one, the body takes the window's part (frame.css) and is as high as the nominal size: then the dialog does not
+  // depend on the frame's size, and one that reaches below the page counts as content.
+  function holdFixed() {
+    body.classList.toggle('coai-fixed', Array.prototype.slice.call(body.querySelectorAll('*')).some(function (element) {
+      return window.getComputedStyle(element).position === 'fixed' &amp;&amp; element.getClientRects().length &gt; 0;
+    }));
+  }
+
+  function paints(style) {
+    return style.backgroundImage !== 'none' || style.boxShadow !== 'none' || !/^transparent$|, 0\)$/.test(style.backgroundColor) ||
+      ['Top', 'Right', 'Bottom', 'Left'].some(function (side) { return parseFloat(style['border' + side + 'Width']) &gt; 0; });
+  }
+
+  // What ::before and ::after paint: nothing, something inside the element's own box, or something placed anywhere (no
+  // script can measure that one).
+  function pseudo(element) {
+    return ['::before', '::after'].reduce(function (most, which) {
+      var style = window.getComputedStyle(element, which);
+      if (style.content === 'none' || style.content === 'normal') {
+        return most;
+      }
+      return style.position === 'static' &amp;&amp; style.transform === 'none' ? Math.max(most, 1) : 2;
+    }, 0);
+  }
+
+  function addText(element, add) {
+    Array.prototype.slice.call(element.childNodes).forEach(function (node) {
+      if (node.nodeType === 3 &amp;&amp; node.textContent.trim()) {
+        var range = document.createRange();
+        range.selectNodeContents(node);
+        add(range.getBoundingClientRect());
+      }
+    });
+  }
+
+  // Adds what an HTML element draws to the box; false when a part of it cannot be measured.
+  function addElement(element, add) {
+    var style = window.getComputedStyle(element);
+    if (style.visibility === 'hidden') {
+      return true;
+    }
+    var beside = pseudo(element);
+    var rect = element.getBoundingClientRect();
+    if (beside === 1 || element.matches(CONTROLS) || element.matches(MARKED) || paints(style)) {
+      add(rect);
+    }
+    if (style.display === 'list-item') { // its bullet, number or triangle: at the start of the box, or before it
+      add({ left: rect.left - (style.listStylePosition === 'outside' ? 30 : 0), top: rect.top, right: rect.left, bottom: rect.bottom, width: 1, height: rect.height });
+    }
+    addText(element, add);
+    return beside &lt; 2;
+  }
+
+  // The box of what is really drawn. A wrapper that paints nothing does not count: it is as wide as the page, and a small
+  // drawing would stand in an empty margin. Null: not known, show the whole frame.
+  function drawn() {
+    var box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+    var known = true;
+    function add(rect) {
+      if (rect.width &gt; 0 || rect.height &gt; 0) {
+        box.left = Math.min(box.left, rect.left);
+        box.top = Math.min(box.top, rect.top);
+        box.right = Math.max(box.right, rect.right);
+        box.bottom = Math.max(box.bottom, rect.bottom);
+      }
+    }
+    each(body, '*', function (element) {
+      if (element.closest(UNDRAWN)) {
+        return;
+      }
+      if (element.getClientRects().length === 0) {
+        // Not shown, or a wrapper with no box of its own, whose text is drawn all the same.
+        if (!element.closest('[hidden]') &amp;&amp; window.getComputedStyle(element).display === 'contents') {
+          addText(element, add);
+        }
+      } else if (!element.ownerSVGElement) {
+        known = addElement(element, add) &amp;&amp; known;
+      } else if (element.matches(SHAPES)) {
+        add(element.getBoundingClientRect());
+      }
+    });
+    return known &amp;&amp; box.right &gt; box.left ? box : null;
+  }
+
+  // The drawn box with a margin; not smaller than a hover text needs, not larger than the frame.
+  function cropOf(width, height) {
+    var box = drawn();
+    if (!box) {
+      return { x: 0, y: 0, w: width, h: height };
+    }
+    var x = Math.min(Math.max(0, Math.floor(box.left - AROUND)), Math.max(0, width - LEAST.w));
+    var y = Math.min(Math.max(0, Math.floor(box.top - AROUND)), Math.max(0, height - LEAST.h));
+    return {
+      x: x,
+      y: y,
+      w: Math.min(width - x, Math.max(LEAST.w, Math.ceil(box.right + AROUND) - x)),
+      h: Math.min(height - y, Math.max(LEAST.h, Math.ceil(box.bottom + AROUND) - y))
+    };
+  }
+
+  // The bar of a mark stands beside its element, not on its first letters. The bars have a layer of their own, so nothing in
+  // the drawing moves. Beside a word in a line there is only the space before it.
+  function drawBars() {
+    bars.textContent = '';
+    if (!body.classList.contains('coai-marks')) {
+      return;
+    }
+    var found = []; // first all places are read, then all bars are written: one layout, not one for each bar
+    each(body, MARKED, function (element) {
+      var rect = element.getBoundingClientRect();
+      if (!element.ownerSVGElement &amp;&amp; rect.width &gt; 0 &amp;&amp; rect.height &gt; 0) {
+        var gap = window.getComputedStyle(element).display === 'inline' ? 4 : 8;
+        found.push({ kind: element.getAttribute('data-change'), left: Math.max(0, rect.left - gap), top: rect.top, height: rect.height });
+      }
+    });
+    found.forEach(function (place) {
+      var bar = document.createElement('i');
+      bar.className = place.kind;
+      bar.style.left = place.left + 'px';
+      bar.style.top = place.top + 'px';
+      bar.style.height = place.height + 'px';
+      bars.appendChild(bar);
+    });
+  }
+
+  function size() {
+    // A rule that still answers to the frame's size (a height media query) could go on for ever.
+    if (!nominal || unasked &gt;= MOST_UNASKED) {
+      return;
+    }
+    holdFixed();
+    drawBars();
+    var box = body.getBoundingClientRect();
+    var width = Math.max(nominal.w, box.left + body.scrollWidth);
+    var height = Math.max(LEAST.h, document.documentElement.getBoundingClientRect().height, box.top + body.scrollHeight);
+    var message = { coai: 'size', w: Math.min(MAX, Math.ceil(width)), h: Math.min(MAX, Math.ceil(height)) };
+    crop = message.crop = cropOf(message.w, message.h);
+    if (JSON.stringify(message) !== sent) {
+      sent = JSON.stringify(message);
+      unasked += 1;
+      post(message);
+    }
+  }
+
+  // After something the person did: its effect (a fold that opens, a checkbox that shows a part) comes after the event.
+  function sizeSoon() {
+    unasked = 0;
+    if (!due) {
+      due = true;
+      window.setTimeout(function () { due = false; size(); }, 0);
+    }
+  }
+
+  function show(name) {
+    var found = null;
+    screens.forEach(function (screen) {
+      if (screen.getAttribute('data-screen') === name) {
+        found = screen;
+      }
+    });
+    if (!found) {
+      return;
+    }
+    screens.forEach(function (screen) {
+      screen.hidden = screen !== found;
+    });
+    post({ coai: 'screen', name: name });
+    size();
+  }
+
+  // A diagram without its own size would be drawn at 300 x 150; give it the size of its viewBox.
+  Array.prototype.slice.call(document.querySelectorAll('.coai-diagram &gt; svg')).forEach(function (svg) {
+    var box = svg.viewBox &amp;&amp; svg.viewBox.baseVal;
+    if (box &amp;&amp; box.width &gt; 0 &amp;&amp; !svg.getAttribute('width')) {
+      svg.setAttribute('width', String(box.width));
+      svg.setAttribute('height', String(box.height));
+    }
+  });
+
+  Array.prototype.slice.call(document.querySelectorAll('[data-explain],[data-note]')).forEach(function (element) {
+    if (!element.hasAttribute('tabindex')) {
+      element.setAttribute('tabindex', '0');
+    }
+  });
+
+  window.addEventListener('resize', size);
+  if (window.ResizeObserver) {
+    new window.ResizeObserver(size).observe(body);
+  }
+  // What the observer cannot see: a part that opens outside the flow (a menu on click or hover), a picture that arrives.
+  ['click', 'input', 'change', 'toggle', 'load', 'transitionend', 'animationend', 'focusin', 'focusout'].forEach(function (type) {
+    document.addEventListener(type, sizeSoon, true);
+  });
+  ['mouseover', 'mouseout'].forEach(function (type) {
+    document.addEventListener(type, function () {
+      if (hovers) {
+        sizeSoon();
+      }
+    }, true);
+  });
+
+  // The window object is the check, not the origin: this frame cannot know the origin of the page around it (a saved file, or
+  // a page that is itself sandboxed, and then the origin is only the word 'null').
+  window.addEventListener('message', function (event) { // NOSONAR: no origin to compare with (see above)
+    if (event.source !== window.parent) {
+      return;
+    }
+    var message = event.data;
+    if (!message || typeof message !== 'object') {
+      return;
+    }
+    if (message.coai === 'marks') {
+      body.classList.toggle('coai-marks', message.on === true);
+      drawBars();
+    } else if (message.coai === 'screen' &amp;&amp; typeof message.name === 'string') {
+      unasked = 0;
+      show(message.name);
+    } else if (message.coai === 'hello') {
+      layOutAt(Number(message.w) || 960, Number(message.h) || 600);
+      body.style.setProperty('--coai-height', nominal.h + 'px');
+      sent = '';
+      unasked = 0;
+      var visible = screens.filter(function (screen) { return !screen.hidden; })[0];
+      if (visible) {
+        post({ coai: 'screen', name: visible.getAttribute('data-screen') });
+      }
+      size();
+    }
+  });
+
+  document.addEventListener('click', function (event) {
+    var target = event.target instanceof Element ? event.target : null;
+    if (!target) {
+      return;
+    }
+    var go = target.closest('[data-goto]');
+    if (go) {
+      event.preventDefault();
+      show(go.getAttribute('data-goto'));
+      return;
+    }
+    var toggle = target.closest('[data-toggle]');
+    if (toggle) {
+      var element = document.getElementById(toggle.getAttribute('data-toggle'));
+      if (element) {
+        event.preventDefault();
+        element.hidden = !element.hidden;
+      }
+    }
+  });
+
+  function explained(target) {
+    return target instanceof Element ? target.closest('[data-explain],[data-note]') : null;
+  }
+
+  function showTip(element, x, y) {
+    if (!tip) {
+      return;
+    }
+    tip.textContent = '';
+    var name = element.getAttribute('data-block');
+    if (name) {
+      var bold = document.createElement('b');
+      bold.textContent = name;
+      tip.appendChild(bold);
+    }
+    tip.appendChild(document.createTextNode(element.getAttribute('data-explain') || element.getAttribute('data-note') || ''));
+    tip.hidden = false;
+    var left = Math.min(x + 14, crop.x + crop.w - tip.offsetWidth - 4);
+    var top = Math.min(y + 14, crop.y + crop.h - tip.offsetHeight - 4);
+    tip.style.left = Math.max(crop.x + 4, left) + 'px';
+    tip.style.top = Math.max(crop.y + 4, top) + 'px';
+  }
+
+  function hideTip() {
+    if (tip) {
+      tip.hidden = true;
+    }
+  }
+
+  document.addEventListener('mousemove', function (event) {
+    var element = explained(event.target);
+    if (element) {
+      showTip(element, event.clientX, event.clientY);
+    } else {
+      hideTip();
+    }
+  });
+  document.addEventListener('mouseleave', hideTip);
+  document.addEventListener('focusin', function (event) {
+    var element = explained(event.target);
+    if (element) {
+      var box = element.getBoundingClientRect();
+      showTip(element, box.left, box.bottom);
+    }
+  });
+  document.addEventListener('focusout', hideTip);
+
+  if (screens.length &gt; 0) {
+    show(screens[0].getAttribute('data-screen'));
+  } else {
+    size();
+  }
+})();
+&lt;/script&gt;
+&lt;/body&gt;&lt;/html&gt;
+"></div>
+<div data-view="v1" data-name="Variante 1 · Variant v1" data-screens="[]" data-srcdoc="&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-o4DUhAdiJJ0oLr0nzj7WmuJp61woU5iGcf3/SB/u3iQ=' 'sha256-NXrX/yQVayR7zuvrrRoF7Tx1XDRyGPQiLRzJXY4l33o='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
+:root{--coai-add:#2ea043;--coai-addbg:rgba(46,160,67,.16);--coai-del:#f85149;--coai-delbg:rgba(248,81,73,.14);--coai-chg:#d29922;--coai-chgbg:rgba(210,153,34,.16)}
+html,body{margin:0}
+/* The frame is as large as its content and never scrolls: the pane around it does. The agent's CSS cannot change that. */
+html:root{overflow:hidden!important;height:auto!important;min-height:0!important;max-width:none!important;
+/* Room at the left for the bar of a mark on an element that starts at the drawing's edge; the pane shows it only when used. */
+box-sizing:content-box!important;margin:0 0 0 12px!important;padding:0!important}
+body.coai-frame{overflow:visible!important;height:auto!important;min-height:0!important;max-height:none!important}
+/* With a fixed element on the page: the body stands for the window (a transform makes it the place fixed elements go by). */
+body.coai-frame.coai-fixed{transform:translate(0)!important;min-height:var(--coai-height)!important;box-sizing:border-box!important}
+body.coai-frame{font-family:-apple-system,&quot;Segoe UI&quot;,Ubuntu,sans-serif;font-size:13px;background:#1e1e1e;color:#ccc;padding:12px}
+body.coai-arch{background:#181818}
+/* Change marks: a tint and a bar beside the element (frame.js draws it), so nothing moves; removed is also struck through. The
+   tint is an inner shadow, over the element's own colour, picture or gradient: a green button with white text must stay readable. */
+body.coai-marks [data-change=&quot;added&quot;]{box-shadow:inset 0 0 0 9999px var(--coai-addbg)}
+body.coai-marks [data-change=&quot;changed&quot;]{box-shadow:inset 0 0 0 9999px var(--coai-chgbg)}
+body.coai-marks [data-change=&quot;removed&quot;]{box-shadow:inset 0 0 0 9999px var(--coai-delbg);text-decoration:line-through;opacity:.85}
+#coai-bars{all:initial;position:fixed;left:0;top:0;z-index:2147483646;pointer-events:none}
+#coai-bars&gt;i{all:initial;position:absolute;pointer-events:none;border-left:3px solid var(--coai-add)}
+#coai-bars&gt;i.changed{border-left:3px dashed var(--coai-chg)}
+#coai-bars&gt;i.removed{border-left:3px dotted var(--coai-del)}
+/* In a diagram the mark is the shape's stroke: solid for added, dashed for changed, dotted for removed. */
+body.coai-marks svg [data-change]{box-shadow:none;text-decoration:none;opacity:1}
+body.coai-marks svg [data-change=&quot;added&quot;]&gt;:is(rect,circle,ellipse,polygon,path,line,polyline){stroke:var(--coai-add);stroke-width:2.5}
+body.coai-marks svg [data-change=&quot;changed&quot;]&gt;:is(rect,circle,ellipse,polygon,path,line,polyline){stroke:var(--coai-chg);stroke-width:2.5;stroke-dasharray:7 4}
+body.coai-marks svg [data-change=&quot;removed&quot;]&gt;:is(rect,circle,ellipse,polygon,path,line,polyline){stroke:var(--coai-del);stroke-width:2.5;stroke-dasharray:2 4}
+body.coai-marks svg [data-change=&quot;removed&quot;]{opacity:.7}
+svg [data-explain]{cursor:help}
+svg [data-explain]:focus{outline:none}
+svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-child{stroke-width:3}
+[data-goto],[data-toggle]{cursor:pointer}
+.coai-screen[hidden]{display:none}
+#coai-tip{position:fixed;z-index:2147483647;pointer-events:none;background:#111;color:#ddd;border:1px solid #555;padding:8px 10px;border-radius:4px;max-width:300px;font:12px/1.45 -apple-system,&quot;Segoe UI&quot;,Ubuntu,sans-serif;text-decoration:none;opacity:1}
+#coai-tip b{display:block;margin-bottom:3px}
+#coai-tip[hidden]{display:none}
+/* A diagram shape or text with no colour of its own gets the kit's, not the browser's black. */
+.coai-diagram svg :is(rect,circle,ellipse,polygon,path):not([fill]){fill:#2d2d30}
+.coai-diagram svg :is(rect,circle,ellipse,polygon,path,line,polyline):not([stroke]){stroke:#8a8a8a}
+.coai-diagram svg :is(line,polyline):not([fill]){fill:none}
+.coai-diagram svg text:not([fill]){fill:#dddddd;stroke:none}
+&lt;/style&gt;&lt;/head&gt;&lt;body class=&quot;coai-frame coai-marks coai-arch&quot;&gt;
+&lt;div class=&quot;coai-diagram&quot;&gt;&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot; viewBox=&quot;0 0 300 100&quot;&gt;&lt;g data-block=&quot;coai-mcp&quot; data-change=&quot;same&quot; data-explain=&quot;The coai server. It runs the review rounds.&quot;&gt;&lt;rect x=&quot;10&quot; y=&quot;10&quot; width=&quot;120&quot; height=&quot;40&quot;/&gt;&lt;text x=&quot;20&quot; y=&quot;35&quot;&gt;coai-mcp&lt;/text&gt;&lt;/g&gt;&lt;g data-block=&quot;gates&quot; data-change=&quot;added&quot; data-explain=&quot;The new folder that keeps the gate files.&quot;&gt;&lt;rect x=&quot;170&quot; y=&quot;10&quot; width=&quot;120&quot; height=&quot;40&quot;/&gt;&lt;/g&gt;&lt;g data-flow=&quot;&quot; data-change=&quot;added&quot; data-explain=&quot;The server writes the page here.&quot;&gt;&lt;line x1=&quot;130&quot; y1=&quot;30&quot; x2=&quot;170&quot; y2=&quot;30&quot;/&gt;&lt;/g&gt;&lt;/svg&gt;&lt;/div&gt;
+&lt;div id=&quot;coai-tip&quot; role=&quot;tooltip&quot; hidden&gt;&lt;/div&gt;
+&lt;script&gt;(function () {
+  'use strict';
+  // coai gate kit, inside one mockup or diagram frame (a sandboxed srcdoc, no same origin).
+  // It switches screens (data-goto), shows and hides elements (data-toggle), turns the change marks on and off when the
+  // page asks, shows hover text (data-note, data-explain) and tells the page its size and its screen.
+  // It takes messages only from the page around it, and sends that page only a size and a screen name.
+  var body = document.body;
+  var screens = Array.prototype.slice.call(document.querySelectorAll('.coai-screen'));
+  var tip = document.getElementById('coai-tip');
+  var MAX = 40000;
+  var AROUND = 12; // kept free around the drawing
+  var LEAST = { w: 320, h: 160 }; // a hover text has room in this
+  var MOST_UNASKED = 120; // reports in a row without a person's action: two seconds of a moving part
+  var SHAPES = 'rect,circle,ellipse,line,polyline,polygon,path,text,image,use';
+  var MARKED = '[data-change=&quot;added&quot;],[data-change=&quot;changed&quot;],[data-change=&quot;removed&quot;]'; // &quot;same&quot; has no mark
+  var UNDRAWN = 'script,style,defs,marker,symbol,pattern,mask,clipPath';
+  var CONTROLS = 'img,input,button,select,textarea,progress,meter,hr';
+  var nominal = null; // the size the content is laid out for, told by the page in &quot;hello&quot;
+  var sent = '';
+  var unasked = 0;
+  var due = false;
+  var hovers = false; // the drawing has a :hover rule of its own, so the pointer can change its size
+  var crop = { x: 0, y: 0, w: 0, h: 0 }; // the part of the frame the pane shows
+  var bars = document.createElement('div');
+  bars.setAttribute('id', 'coai-bars');
+  // Beside the body, not in it: they are placed by the frame, also when the body is what fixed elements are placed by.
+  [bars, tip].forEach(function (layer) {
+    if (layer) {
+      document.documentElement.appendChild(layer);
+    }
+  });
+
+  function each(root, selector, work) {
+    Array.prototype.slice.call(root.querySelectorAll(selector)).forEach(function (element) { work(element); });
+  }
+
+  // The target is '*' because the page around a sandboxed srcdoc frame is reached by its window object, and the frame cannot
+  // know its origin (a saved copy is a file: page). The messages carry only a size and a screen name.
+  function post(message) {
+    if (window.parent !== window) {
+      window.parent.postMessage(message, '*'); // NOSONAR: the frame cannot know its parent's origin (see above)
+    }
+  }
+
+  // The frame is always as large as its content: it has no scrollbar (frame.css), the pane around it scrolls. For that the
+  // content must not depend on the frame's own size, or each measure would change the next one: the document is laid out at the
+  // width the page names, and vw and vh count from that nominal size.
+  function pin(style) {
+    Array.prototype.slice.call(style).forEach(function (name) {
+      var value = style.getPropertyValue(name);
+      if (/[&quot;']|url\(/.test(value)) { // a text or an address may contain &quot;100vh&quot;; it is no length
+        return;
+      }
+      var pinned = value.replace(/([\d.]{1,9})[dsl]?v(w|h|min|max|i|b)\b/gi, function (all, count, unit) {
+        var sides = { w: nominal.w, i: nominal.w, h: nominal.h, b: nominal.h, min: Math.min(nominal.w, nominal.h), max: Math.max(nominal.w, nominal.h) };
+        return (Number(count) * sides[unit.toLowerCase()] / 100) + 'px';
+      });
+      if (pinned !== value) {
+        style.setProperty(name, pinned, style.getPropertyPriority(name));
+      }
+    });
+  }
+
+  function pinRules(rules) {
+    Array.prototype.slice.call(rules).forEach(function (rule) {
+      if (rule.style) {
+        pin(rule.style);
+      }
+      if (rule.cssRules) {
+        pinRules(rule.cssRules);
+      }
+    });
+  }
+
+  function layOutAt(width, height) {
+    nominal = { w: width, h: height };
+    document.documentElement.style.setProperty('width', width + 'px', 'important');
+    Array.prototype.slice.call(document.styleSheets).forEach(function (sheet, index) {
+      pinRules(sheet.cssRules);
+      // The first sheet is the kit's own; its hover rule only thickens a line. A nested rule is in the text of the one around it.
+      hovers = hovers || (index &gt; 0 &amp;&amp; Array.prototype.slice.call(sheet.cssRules).some(function (rule) { return /:hover/.test(rule.cssText); }));
+    });
+    Array.prototype.slice.call(document.querySelectorAll('[style]')).forEach(function (element) { pin(element.style); });
+  }
+
+  // A fixed element (a dialog over the page) is placed by the window, here by the frame, and takes no room in the content. When
+  // there is one, the body takes the window's part (frame.css) and is as high as the nominal size: then the dialog does not
+  // depend on the frame's size, and one that reaches below the page counts as content.
+  function holdFixed() {
+    body.classList.toggle('coai-fixed', Array.prototype.slice.call(body.querySelectorAll('*')).some(function (element) {
+      return window.getComputedStyle(element).position === 'fixed' &amp;&amp; element.getClientRects().length &gt; 0;
+    }));
+  }
+
+  function paints(style) {
+    return style.backgroundImage !== 'none' || style.boxShadow !== 'none' || !/^transparent$|, 0\)$/.test(style.backgroundColor) ||
+      ['Top', 'Right', 'Bottom', 'Left'].some(function (side) { return parseFloat(style['border' + side + 'Width']) &gt; 0; });
+  }
+
+  // What ::before and ::after paint: nothing, something inside the element's own box, or something placed anywhere (no
+  // script can measure that one).
+  function pseudo(element) {
+    return ['::before', '::after'].reduce(function (most, which) {
+      var style = window.getComputedStyle(element, which);
+      if (style.content === 'none' || style.content === 'normal') {
+        return most;
+      }
+      return style.position === 'static' &amp;&amp; style.transform === 'none' ? Math.max(most, 1) : 2;
+    }, 0);
+  }
+
+  function addText(element, add) {
+    Array.prototype.slice.call(element.childNodes).forEach(function (node) {
+      if (node.nodeType === 3 &amp;&amp; node.textContent.trim()) {
+        var range = document.createRange();
+        range.selectNodeContents(node);
+        add(range.getBoundingClientRect());
+      }
+    });
+  }
+
+  // Adds what an HTML element draws to the box; false when a part of it cannot be measured.
+  function addElement(element, add) {
+    var style = window.getComputedStyle(element);
+    if (style.visibility === 'hidden') {
+      return true;
+    }
+    var beside = pseudo(element);
+    var rect = element.getBoundingClientRect();
+    if (beside === 1 || element.matches(CONTROLS) || element.matches(MARKED) || paints(style)) {
+      add(rect);
+    }
+    if (style.display === 'list-item') { // its bullet, number or triangle: at the start of the box, or before it
+      add({ left: rect.left - (style.listStylePosition === 'outside' ? 30 : 0), top: rect.top, right: rect.left, bottom: rect.bottom, width: 1, height: rect.height });
+    }
+    addText(element, add);
+    return beside &lt; 2;
+  }
+
+  // The box of what is really drawn. A wrapper that paints nothing does not count: it is as wide as the page, and a small
+  // drawing would stand in an empty margin. Null: not known, show the whole frame.
+  function drawn() {
+    var box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+    var known = true;
+    function add(rect) {
+      if (rect.width &gt; 0 || rect.height &gt; 0) {
+        box.left = Math.min(box.left, rect.left);
+        box.top = Math.min(box.top, rect.top);
+        box.right = Math.max(box.right, rect.right);
+        box.bottom = Math.max(box.bottom, rect.bottom);
+      }
+    }
+    each(body, '*', function (element) {
+      if (element.closest(UNDRAWN)) {
+        return;
+      }
+      if (element.getClientRects().length === 0) {
+        // Not shown, or a wrapper with no box of its own, whose text is drawn all the same.
+        if (!element.closest('[hidden]') &amp;&amp; window.getComputedStyle(element).display === 'contents') {
+          addText(element, add);
+        }
+      } else if (!element.ownerSVGElement) {
+        known = addElement(element, add) &amp;&amp; known;
+      } else if (element.matches(SHAPES)) {
+        add(element.getBoundingClientRect());
+      }
+    });
+    return known &amp;&amp; box.right &gt; box.left ? box : null;
+  }
+
+  // The drawn box with a margin; not smaller than a hover text needs, not larger than the frame.
+  function cropOf(width, height) {
+    var box = drawn();
+    if (!box) {
+      return { x: 0, y: 0, w: width, h: height };
+    }
+    var x = Math.min(Math.max(0, Math.floor(box.left - AROUND)), Math.max(0, width - LEAST.w));
+    var y = Math.min(Math.max(0, Math.floor(box.top - AROUND)), Math.max(0, height - LEAST.h));
+    return {
+      x: x,
+      y: y,
+      w: Math.min(width - x, Math.max(LEAST.w, Math.ceil(box.right + AROUND) - x)),
+      h: Math.min(height - y, Math.max(LEAST.h, Math.ceil(box.bottom + AROUND) - y))
+    };
+  }
+
+  // The bar of a mark stands beside its element, not on its first letters. The bars have a layer of their own, so nothing in
+  // the drawing moves. Beside a word in a line there is only the space before it.
+  function drawBars() {
+    bars.textContent = '';
+    if (!body.classList.contains('coai-marks')) {
+      return;
+    }
+    var found = []; // first all places are read, then all bars are written: one layout, not one for each bar
+    each(body, MARKED, function (element) {
+      var rect = element.getBoundingClientRect();
+      if (!element.ownerSVGElement &amp;&amp; rect.width &gt; 0 &amp;&amp; rect.height &gt; 0) {
+        var gap = window.getComputedStyle(element).display === 'inline' ? 4 : 8;
+        found.push({ kind: element.getAttribute('data-change'), left: Math.max(0, rect.left - gap), top: rect.top, height: rect.height });
+      }
+    });
+    found.forEach(function (place) {
+      var bar = document.createElement('i');
+      bar.className = place.kind;
+      bar.style.left = place.left + 'px';
+      bar.style.top = place.top + 'px';
+      bar.style.height = place.height + 'px';
+      bars.appendChild(bar);
+    });
+  }
+
+  function size() {
+    // A rule that still answers to the frame's size (a height media query) could go on for ever.
+    if (!nominal || unasked &gt;= MOST_UNASKED) {
+      return;
+    }
+    holdFixed();
+    drawBars();
+    var box = body.getBoundingClientRect();
+    var width = Math.max(nominal.w, box.left + body.scrollWidth);
+    var height = Math.max(LEAST.h, document.documentElement.getBoundingClientRect().height, box.top + body.scrollHeight);
+    var message = { coai: 'size', w: Math.min(MAX, Math.ceil(width)), h: Math.min(MAX, Math.ceil(height)) };
+    crop = message.crop = cropOf(message.w, message.h);
+    if (JSON.stringify(message) !== sent) {
+      sent = JSON.stringify(message);
+      unasked += 1;
+      post(message);
+    }
+  }
+
+  // After something the person did: its effect (a fold that opens, a checkbox that shows a part) comes after the event.
+  function sizeSoon() {
+    unasked = 0;
+    if (!due) {
+      due = true;
+      window.setTimeout(function () { due = false; size(); }, 0);
+    }
+  }
+
+  function show(name) {
+    var found = null;
+    screens.forEach(function (screen) {
+      if (screen.getAttribute('data-screen') === name) {
+        found = screen;
+      }
+    });
+    if (!found) {
+      return;
+    }
+    screens.forEach(function (screen) {
+      screen.hidden = screen !== found;
+    });
+    post({ coai: 'screen', name: name });
+    size();
+  }
+
+  // A diagram without its own size would be drawn at 300 x 150; give it the size of its viewBox.
+  Array.prototype.slice.call(document.querySelectorAll('.coai-diagram &gt; svg')).forEach(function (svg) {
+    var box = svg.viewBox &amp;&amp; svg.viewBox.baseVal;
+    if (box &amp;&amp; box.width &gt; 0 &amp;&amp; !svg.getAttribute('width')) {
+      svg.setAttribute('width', String(box.width));
+      svg.setAttribute('height', String(box.height));
+    }
+  });
+
+  Array.prototype.slice.call(document.querySelectorAll('[data-explain],[data-note]')).forEach(function (element) {
+    if (!element.hasAttribute('tabindex')) {
+      element.setAttribute('tabindex', '0');
+    }
+  });
+
+  window.addEventListener('resize', size);
+  if (window.ResizeObserver) {
+    new window.ResizeObserver(size).observe(body);
+  }
+  // What the observer cannot see: a part that opens outside the flow (a menu on click or hover), a picture that arrives.
+  ['click', 'input', 'change', 'toggle', 'load', 'transitionend', 'animationend', 'focusin', 'focusout'].forEach(function (type) {
+    document.addEventListener(type, sizeSoon, true);
+  });
+  ['mouseover', 'mouseout'].forEach(function (type) {
+    document.addEventListener(type, function () {
+      if (hovers) {
+        sizeSoon();
+      }
+    }, true);
+  });
+
+  // The window object is the check, not the origin: this frame cannot know the origin of the page around it (a saved file, or
+  // a page that is itself sandboxed, and then the origin is only the word 'null').
+  window.addEventListener('message', function (event) { // NOSONAR: no origin to compare with (see above)
+    if (event.source !== window.parent) {
+      return;
+    }
+    var message = event.data;
+    if (!message || typeof message !== 'object') {
+      return;
+    }
+    if (message.coai === 'marks') {
+      body.classList.toggle('coai-marks', message.on === true);
+      drawBars();
+    } else if (message.coai === 'screen' &amp;&amp; typeof message.name === 'string') {
+      unasked = 0;
+      show(message.name);
+    } else if (message.coai === 'hello') {
+      layOutAt(Number(message.w) || 960, Number(message.h) || 600);
+      body.style.setProperty('--coai-height', nominal.h + 'px');
+      sent = '';
+      unasked = 0;
+      var visible = screens.filter(function (screen) { return !screen.hidden; })[0];
+      if (visible) {
+        post({ coai: 'screen', name: visible.getAttribute('data-screen') });
+      }
+      size();
+    }
+  });
+
+  document.addEventListener('click', function (event) {
+    var target = event.target instanceof Element ? event.target : null;
+    if (!target) {
+      return;
+    }
+    var go = target.closest('[data-goto]');
+    if (go) {
+      event.preventDefault();
+      show(go.getAttribute('data-goto'));
+      return;
+    }
+    var toggle = target.closest('[data-toggle]');
+    if (toggle) {
+      var element = document.getElementById(toggle.getAttribute('data-toggle'));
+      if (element) {
+        event.preventDefault();
+        element.hidden = !element.hidden;
+      }
+    }
+  });
+
+  function explained(target) {
+    return target instanceof Element ? target.closest('[data-explain],[data-note]') : null;
+  }
+
+  function showTip(element, x, y) {
+    if (!tip) {
+      return;
+    }
+    tip.textContent = '';
+    var name = element.getAttribute('data-block');
+    if (name) {
+      var bold = document.createElement('b');
+      bold.textContent = name;
+      tip.appendChild(bold);
+    }
+    tip.appendChild(document.createTextNode(element.getAttribute('data-explain') || element.getAttribute('data-note') || ''));
+    tip.hidden = false;
+    var left = Math.min(x + 14, crop.x + crop.w - tip.offsetWidth - 4);
+    var top = Math.min(y + 14, crop.y + crop.h - tip.offsetHeight - 4);
+    tip.style.left = Math.max(crop.x + 4, left) + 'px';
+    tip.style.top = Math.max(crop.y + 4, top) + 'px';
+  }
+
+  function hideTip() {
+    if (tip) {
+      tip.hidden = true;
+    }
+  }
+
+  document.addEventListener('mousemove', function (event) {
+    var element = explained(event.target);
+    if (element) {
+      showTip(element, event.clientX, event.clientY);
+    } else {
+      hideTip();
+    }
+  });
+  document.addEventListener('mouseleave', hideTip);
+  document.addEventListener('focusin', function (event) {
+    var element = explained(event.target);
+    if (element) {
+      var box = element.getBoundingClientRect();
+      showTip(element, box.left, box.bottom);
+    }
+  });
+  document.addEventListener('focusout', hideTip);
+
+  if (screens.length &gt; 0) {
+    show(screens[0].getAttribute('data-screen'));
+  } else {
+    size();
+  }
+})();
+&lt;/script&gt;
+&lt;/body&gt;&lt;/html&gt;
+"></div>
+<div data-view="v2" data-name="Variante 2 · Variant v2" data-screens="[]" data-srcdoc="&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src 'none'; script-src 'sha256-o4DUhAdiJJ0oLr0nzj7WmuJp61woU5iGcf3/SB/u3iQ=' 'sha256-NXrX/yQVayR7zuvrrRoF7Tx1XDRyGPQiLRzJXY4l33o='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'&quot;&gt;&lt;style&gt;/* coai gate kit: the styles inside every mockup and diagram frame. The agent's own CSS comes after this. */
+:root{--coai-add:#2ea043;--coai-addbg:rgba(46,160,67,.16);--coai-del:#f85149;--coai-delbg:rgba(248,81,73,.14);--coai-chg:#d29922;--coai-chgbg:rgba(210,153,34,.16)}
+html,body{margin:0}
+/* The frame is as large as its content and never scrolls: the pane around it does. The agent's CSS cannot change that. */
+html:root{overflow:hidden!important;height:auto!important;min-height:0!important;max-width:none!important;
+/* Room at the left for the bar of a mark on an element that starts at the drawing's edge; the pane shows it only when used. */
+box-sizing:content-box!important;margin:0 0 0 12px!important;padding:0!important}
+body.coai-frame{overflow:visible!important;height:auto!important;min-height:0!important;max-height:none!important}
+/* With a fixed element on the page: the body stands for the window (a transform makes it the place fixed elements go by). */
+body.coai-frame.coai-fixed{transform:translate(0)!important;min-height:var(--coai-height)!important;box-sizing:border-box!important}
+body.coai-frame{font-family:-apple-system,&quot;Segoe UI&quot;,Ubuntu,sans-serif;font-size:13px;background:#1e1e1e;color:#ccc;padding:12px}
+body.coai-arch{background:#181818}
+/* Change marks: a tint and a bar beside the element (frame.js draws it), so nothing moves; removed is also struck through. The
+   tint is an inner shadow, over the element's own colour, picture or gradient: a green button with white text must stay readable. */
+body.coai-marks [data-change=&quot;added&quot;]{box-shadow:inset 0 0 0 9999px var(--coai-addbg)}
+body.coai-marks [data-change=&quot;changed&quot;]{box-shadow:inset 0 0 0 9999px var(--coai-chgbg)}
+body.coai-marks [data-change=&quot;removed&quot;]{box-shadow:inset 0 0 0 9999px var(--coai-delbg);text-decoration:line-through;opacity:.85}
+#coai-bars{all:initial;position:fixed;left:0;top:0;z-index:2147483646;pointer-events:none}
+#coai-bars&gt;i{all:initial;position:absolute;pointer-events:none;border-left:3px solid var(--coai-add)}
+#coai-bars&gt;i.changed{border-left:3px dashed var(--coai-chg)}
+#coai-bars&gt;i.removed{border-left:3px dotted var(--coai-del)}
+/* In a diagram the mark is the shape's stroke: solid for added, dashed for changed, dotted for removed. */
+body.coai-marks svg [data-change]{box-shadow:none;text-decoration:none;opacity:1}
+body.coai-marks svg [data-change=&quot;added&quot;]&gt;:is(rect,circle,ellipse,polygon,path,line,polyline){stroke:var(--coai-add);stroke-width:2.5}
+body.coai-marks svg [data-change=&quot;changed&quot;]&gt;:is(rect,circle,ellipse,polygon,path,line,polyline){stroke:var(--coai-chg);stroke-width:2.5;stroke-dasharray:7 4}
+body.coai-marks svg [data-change=&quot;removed&quot;]&gt;:is(rect,circle,ellipse,polygon,path,line,polyline){stroke:var(--coai-del);stroke-width:2.5;stroke-dasharray:2 4}
+body.coai-marks svg [data-change=&quot;removed&quot;]{opacity:.7}
+svg [data-explain]{cursor:help}
+svg [data-explain]:focus{outline:none}
+svg [data-explain]:focus&gt;:first-child,svg [data-explain]:hover&gt;:first-child{stroke-width:3}
+[data-goto],[data-toggle]{cursor:pointer}
+.coai-screen[hidden]{display:none}
+#coai-tip{position:fixed;z-index:2147483647;pointer-events:none;background:#111;color:#ddd;border:1px solid #555;padding:8px 10px;border-radius:4px;max-width:300px;font:12px/1.45 -apple-system,&quot;Segoe UI&quot;,Ubuntu,sans-serif;text-decoration:none;opacity:1}
+#coai-tip b{display:block;margin-bottom:3px}
+#coai-tip[hidden]{display:none}
+/* A diagram shape or text with no colour of its own gets the kit's, not the browser's black. */
+.coai-diagram svg :is(rect,circle,ellipse,polygon,path):not([fill]){fill:#2d2d30}
+.coai-diagram svg :is(rect,circle,ellipse,polygon,path,line,polyline):not([stroke]){stroke:#8a8a8a}
+.coai-diagram svg :is(line,polyline):not([fill]){fill:none}
+.coai-diagram svg text:not([fill]){fill:#dddddd;stroke:none}
+&lt;/style&gt;&lt;/head&gt;&lt;body class=&quot;coai-frame coai-marks coai-arch&quot;&gt;
+&lt;div class=&quot;coai-diagram&quot;&gt;&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot; viewBox=&quot;0 0 300 100&quot;&gt;&lt;g data-block=&quot;coai-mcp&quot; data-change=&quot;same&quot; data-explain=&quot;The coai server. It runs the review rounds.&quot;&gt;&lt;rect x=&quot;10&quot; y=&quot;10&quot; width=&quot;120&quot; height=&quot;40&quot;/&gt;&lt;text x=&quot;20&quot; y=&quot;35&quot;&gt;coai-mcp&lt;/text&gt;&lt;/g&gt;&lt;g data-block=&quot;gates&quot; data-change=&quot;added&quot; data-explain=&quot;The new folder that keeps the gate files.&quot;&gt;&lt;rect x=&quot;170&quot; y=&quot;10&quot; width=&quot;120&quot; height=&quot;40&quot;/&gt;&lt;/g&gt;&lt;g data-flow=&quot;&quot; data-change=&quot;added&quot; data-explain=&quot;The server writes the page here.&quot;&gt;&lt;line x1=&quot;130&quot; y1=&quot;30&quot; x2=&quot;170&quot; y2=&quot;30&quot;/&gt;&lt;/g&gt;&lt;/svg&gt;&lt;/div&gt;
+&lt;div id=&quot;coai-tip&quot; role=&quot;tooltip&quot; hidden&gt;&lt;/div&gt;
+&lt;script&gt;(function () {
+  'use strict';
+  // coai gate kit, inside one mockup or diagram frame (a sandboxed srcdoc, no same origin).
+  // It switches screens (data-goto), shows and hides elements (data-toggle), turns the change marks on and off when the
+  // page asks, shows hover text (data-note, data-explain) and tells the page its size and its screen.
+  // It takes messages only from the page around it, and sends that page only a size and a screen name.
+  var body = document.body;
+  var screens = Array.prototype.slice.call(document.querySelectorAll('.coai-screen'));
+  var tip = document.getElementById('coai-tip');
+  var MAX = 40000;
+  var AROUND = 12; // kept free around the drawing
+  var LEAST = { w: 320, h: 160 }; // a hover text has room in this
+  var MOST_UNASKED = 120; // reports in a row without a person's action: two seconds of a moving part
+  var SHAPES = 'rect,circle,ellipse,line,polyline,polygon,path,text,image,use';
+  var MARKED = '[data-change=&quot;added&quot;],[data-change=&quot;changed&quot;],[data-change=&quot;removed&quot;]'; // &quot;same&quot; has no mark
+  var UNDRAWN = 'script,style,defs,marker,symbol,pattern,mask,clipPath';
+  var CONTROLS = 'img,input,button,select,textarea,progress,meter,hr';
+  var nominal = null; // the size the content is laid out for, told by the page in &quot;hello&quot;
+  var sent = '';
+  var unasked = 0;
+  var due = false;
+  var hovers = false; // the drawing has a :hover rule of its own, so the pointer can change its size
+  var crop = { x: 0, y: 0, w: 0, h: 0 }; // the part of the frame the pane shows
+  var bars = document.createElement('div');
+  bars.setAttribute('id', 'coai-bars');
+  // Beside the body, not in it: they are placed by the frame, also when the body is what fixed elements are placed by.
+  [bars, tip].forEach(function (layer) {
+    if (layer) {
+      document.documentElement.appendChild(layer);
+    }
+  });
+
+  function each(root, selector, work) {
+    Array.prototype.slice.call(root.querySelectorAll(selector)).forEach(function (element) { work(element); });
+  }
+
+  // The target is '*' because the page around a sandboxed srcdoc frame is reached by its window object, and the frame cannot
+  // know its origin (a saved copy is a file: page). The messages carry only a size and a screen name.
+  function post(message) {
+    if (window.parent !== window) {
+      window.parent.postMessage(message, '*'); // NOSONAR: the frame cannot know its parent's origin (see above)
+    }
+  }
+
+  // The frame is always as large as its content: it has no scrollbar (frame.css), the pane around it scrolls. For that the
+  // content must not depend on the frame's own size, or each measure would change the next one: the document is laid out at the
+  // width the page names, and vw and vh count from that nominal size.
+  function pin(style) {
+    Array.prototype.slice.call(style).forEach(function (name) {
+      var value = style.getPropertyValue(name);
+      if (/[&quot;']|url\(/.test(value)) { // a text or an address may contain &quot;100vh&quot;; it is no length
+        return;
+      }
+      var pinned = value.replace(/([\d.]{1,9})[dsl]?v(w|h|min|max|i|b)\b/gi, function (all, count, unit) {
+        var sides = { w: nominal.w, i: nominal.w, h: nominal.h, b: nominal.h, min: Math.min(nominal.w, nominal.h), max: Math.max(nominal.w, nominal.h) };
+        return (Number(count) * sides[unit.toLowerCase()] / 100) + 'px';
+      });
+      if (pinned !== value) {
+        style.setProperty(name, pinned, style.getPropertyPriority(name));
+      }
+    });
+  }
+
+  function pinRules(rules) {
+    Array.prototype.slice.call(rules).forEach(function (rule) {
+      if (rule.style) {
+        pin(rule.style);
+      }
+      if (rule.cssRules) {
+        pinRules(rule.cssRules);
+      }
+    });
+  }
+
+  function layOutAt(width, height) {
+    nominal = { w: width, h: height };
+    document.documentElement.style.setProperty('width', width + 'px', 'important');
+    Array.prototype.slice.call(document.styleSheets).forEach(function (sheet, index) {
+      pinRules(sheet.cssRules);
+      // The first sheet is the kit's own; its hover rule only thickens a line. A nested rule is in the text of the one around it.
+      hovers = hovers || (index &gt; 0 &amp;&amp; Array.prototype.slice.call(sheet.cssRules).some(function (rule) { return /:hover/.test(rule.cssText); }));
+    });
+    Array.prototype.slice.call(document.querySelectorAll('[style]')).forEach(function (element) { pin(element.style); });
+  }
+
+  // A fixed element (a dialog over the page) is placed by the window, here by the frame, and takes no room in the content. When
+  // there is one, the body takes the window's part (frame.css) and is as high as the nominal size: then the dialog does not
+  // depend on the frame's size, and one that reaches below the page counts as content.
+  function holdFixed() {
+    body.classList.toggle('coai-fixed', Array.prototype.slice.call(body.querySelectorAll('*')).some(function (element) {
+      return window.getComputedStyle(element).position === 'fixed' &amp;&amp; element.getClientRects().length &gt; 0;
+    }));
+  }
+
+  function paints(style) {
+    return style.backgroundImage !== 'none' || style.boxShadow !== 'none' || !/^transparent$|, 0\)$/.test(style.backgroundColor) ||
+      ['Top', 'Right', 'Bottom', 'Left'].some(function (side) { return parseFloat(style['border' + side + 'Width']) &gt; 0; });
+  }
+
+  // What ::before and ::after paint: nothing, something inside the element's own box, or something placed anywhere (no
+  // script can measure that one).
+  function pseudo(element) {
+    return ['::before', '::after'].reduce(function (most, which) {
+      var style = window.getComputedStyle(element, which);
+      if (style.content === 'none' || style.content === 'normal') {
+        return most;
+      }
+      return style.position === 'static' &amp;&amp; style.transform === 'none' ? Math.max(most, 1) : 2;
+    }, 0);
+  }
+
+  function addText(element, add) {
+    Array.prototype.slice.call(element.childNodes).forEach(function (node) {
+      if (node.nodeType === 3 &amp;&amp; node.textContent.trim()) {
+        var range = document.createRange();
+        range.selectNodeContents(node);
+        add(range.getBoundingClientRect());
+      }
+    });
+  }
+
+  // Adds what an HTML element draws to the box; false when a part of it cannot be measured.
+  function addElement(element, add) {
+    var style = window.getComputedStyle(element);
+    if (style.visibility === 'hidden') {
+      return true;
+    }
+    var beside = pseudo(element);
+    var rect = element.getBoundingClientRect();
+    if (beside === 1 || element.matches(CONTROLS) || element.matches(MARKED) || paints(style)) {
+      add(rect);
+    }
+    if (style.display === 'list-item') { // its bullet, number or triangle: at the start of the box, or before it
+      add({ left: rect.left - (style.listStylePosition === 'outside' ? 30 : 0), top: rect.top, right: rect.left, bottom: rect.bottom, width: 1, height: rect.height });
+    }
+    addText(element, add);
+    return beside &lt; 2;
+  }
+
+  // The box of what is really drawn. A wrapper that paints nothing does not count: it is as wide as the page, and a small
+  // drawing would stand in an empty margin. Null: not known, show the whole frame.
+  function drawn() {
+    var box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+    var known = true;
+    function add(rect) {
+      if (rect.width &gt; 0 || rect.height &gt; 0) {
+        box.left = Math.min(box.left, rect.left);
+        box.top = Math.min(box.top, rect.top);
+        box.right = Math.max(box.right, rect.right);
+        box.bottom = Math.max(box.bottom, rect.bottom);
+      }
+    }
+    each(body, '*', function (element) {
+      if (element.closest(UNDRAWN)) {
+        return;
+      }
+      if (element.getClientRects().length === 0) {
+        // Not shown, or a wrapper with no box of its own, whose text is drawn all the same.
+        if (!element.closest('[hidden]') &amp;&amp; window.getComputedStyle(element).display === 'contents') {
+          addText(element, add);
+        }
+      } else if (!element.ownerSVGElement) {
+        known = addElement(element, add) &amp;&amp; known;
+      } else if (element.matches(SHAPES)) {
+        add(element.getBoundingClientRect());
+      }
+    });
+    return known &amp;&amp; box.right &gt; box.left ? box : null;
+  }
+
+  // The drawn box with a margin; not smaller than a hover text needs, not larger than the frame.
+  function cropOf(width, height) {
+    var box = drawn();
+    if (!box) {
+      return { x: 0, y: 0, w: width, h: height };
+    }
+    var x = Math.min(Math.max(0, Math.floor(box.left - AROUND)), Math.max(0, width - LEAST.w));
+    var y = Math.min(Math.max(0, Math.floor(box.top - AROUND)), Math.max(0, height - LEAST.h));
+    return {
+      x: x,
+      y: y,
+      w: Math.min(width - x, Math.max(LEAST.w, Math.ceil(box.right + AROUND) - x)),
+      h: Math.min(height - y, Math.max(LEAST.h, Math.ceil(box.bottom + AROUND) - y))
+    };
+  }
+
+  // The bar of a mark stands beside its element, not on its first letters. The bars have a layer of their own, so nothing in
+  // the drawing moves. Beside a word in a line there is only the space before it.
+  function drawBars() {
+    bars.textContent = '';
+    if (!body.classList.contains('coai-marks')) {
+      return;
+    }
+    var found = []; // first all places are read, then all bars are written: one layout, not one for each bar
+    each(body, MARKED, function (element) {
+      var rect = element.getBoundingClientRect();
+      if (!element.ownerSVGElement &amp;&amp; rect.width &gt; 0 &amp;&amp; rect.height &gt; 0) {
+        var gap = window.getComputedStyle(element).display === 'inline' ? 4 : 8;
+        found.push({ kind: element.getAttribute('data-change'), left: Math.max(0, rect.left - gap), top: rect.top, height: rect.height });
+      }
+    });
+    found.forEach(function (place) {
+      var bar = document.createElement('i');
+      bar.className = place.kind;
+      bar.style.left = place.left + 'px';
+      bar.style.top = place.top + 'px';
+      bar.style.height = place.height + 'px';
+      bars.appendChild(bar);
+    });
+  }
+
+  function size() {
+    // A rule that still answers to the frame's size (a height media query) could go on for ever.
+    if (!nominal || unasked &gt;= MOST_UNASKED) {
+      return;
+    }
+    holdFixed();
+    drawBars();
+    var box = body.getBoundingClientRect();
+    var width = Math.max(nominal.w, box.left + body.scrollWidth);
+    var height = Math.max(LEAST.h, document.documentElement.getBoundingClientRect().height, box.top + body.scrollHeight);
+    var message = { coai: 'size', w: Math.min(MAX, Math.ceil(width)), h: Math.min(MAX, Math.ceil(height)) };
+    crop = message.crop = cropOf(message.w, message.h);
+    if (JSON.stringify(message) !== sent) {
+      sent = JSON.stringify(message);
+      unasked += 1;
+      post(message);
+    }
+  }
+
+  // After something the person did: its effect (a fold that opens, a checkbox that shows a part) comes after the event.
+  function sizeSoon() {
+    unasked = 0;
+    if (!due) {
+      due = true;
+      window.setTimeout(function () { due = false; size(); }, 0);
+    }
+  }
+
+  function show(name) {
+    var found = null;
+    screens.forEach(function (screen) {
+      if (screen.getAttribute('data-screen') === name) {
+        found = screen;
+      }
+    });
+    if (!found) {
+      return;
+    }
+    screens.forEach(function (screen) {
+      screen.hidden = screen !== found;
+    });
+    post({ coai: 'screen', name: name });
+    size();
+  }
+
+  // A diagram without its own size would be drawn at 300 x 150; give it the size of its viewBox.
+  Array.prototype.slice.call(document.querySelectorAll('.coai-diagram &gt; svg')).forEach(function (svg) {
+    var box = svg.viewBox &amp;&amp; svg.viewBox.baseVal;
+    if (box &amp;&amp; box.width &gt; 0 &amp;&amp; !svg.getAttribute('width')) {
+      svg.setAttribute('width', String(box.width));
+      svg.setAttribute('height', String(box.height));
+    }
+  });
+
+  Array.prototype.slice.call(document.querySelectorAll('[data-explain],[data-note]')).forEach(function (element) {
+    if (!element.hasAttribute('tabindex')) {
+      element.setAttribute('tabindex', '0');
+    }
+  });
+
+  window.addEventListener('resize', size);
+  if (window.ResizeObserver) {
+    new window.ResizeObserver(size).observe(body);
+  }
+  // What the observer cannot see: a part that opens outside the flow (a menu on click or hover), a picture that arrives.
+  ['click', 'input', 'change', 'toggle', 'load', 'transitionend', 'animationend', 'focusin', 'focusout'].forEach(function (type) {
+    document.addEventListener(type, sizeSoon, true);
+  });
+  ['mouseover', 'mouseout'].forEach(function (type) {
+    document.addEventListener(type, function () {
+      if (hovers) {
+        sizeSoon();
+      }
+    }, true);
+  });
+
+  // The window object is the check, not the origin: this frame cannot know the origin of the page around it (a saved file, or
+  // a page that is itself sandboxed, and then the origin is only the word 'null').
+  window.addEventListener('message', function (event) { // NOSONAR: no origin to compare with (see above)
+    if (event.source !== window.parent) {
+      return;
+    }
+    var message = event.data;
+    if (!message || typeof message !== 'object') {
+      return;
+    }
+    if (message.coai === 'marks') {
+      body.classList.toggle('coai-marks', message.on === true);
+      drawBars();
+    } else if (message.coai === 'screen' &amp;&amp; typeof message.name === 'string') {
+      unasked = 0;
+      show(message.name);
+    } else if (message.coai === 'hello') {
+      layOutAt(Number(message.w) || 960, Number(message.h) || 600);
+      body.style.setProperty('--coai-height', nominal.h + 'px');
+      sent = '';
+      unasked = 0;
+      var visible = screens.filter(function (screen) { return !screen.hidden; })[0];
+      if (visible) {
+        post({ coai: 'screen', name: visible.getAttribute('data-screen') });
+      }
+      size();
+    }
+  });
+
+  document.addEventListener('click', function (event) {
+    var target = event.target instanceof Element ? event.target : null;
+    if (!target) {
+      return;
+    }
+    var go = target.closest('[data-goto]');
+    if (go) {
+      event.preventDefault();
+      show(go.getAttribute('data-goto'));
+      return;
+    }
+    var toggle = target.closest('[data-toggle]');
+    if (toggle) {
+      var element = document.getElementById(toggle.getAttribute('data-toggle'));
+      if (element) {
+        event.preventDefault();
+        element.hidden = !element.hidden;
+      }
+    }
+  });
+
+  function explained(target) {
+    return target instanceof Element ? target.closest('[data-explain],[data-note]') : null;
+  }
+
+  function showTip(element, x, y) {
+    if (!tip) {
+      return;
+    }
+    tip.textContent = '';
+    var name = element.getAttribute('data-block');
+    if (name) {
+      var bold = document.createElement('b');
+      bold.textContent = name;
+      tip.appendChild(bold);
+    }
+    tip.appendChild(document.createTextNode(element.getAttribute('data-explain') || element.getAttribute('data-note') || ''));
+    tip.hidden = false;
+    var left = Math.min(x + 14, crop.x + crop.w - tip.offsetWidth - 4);
+    var top = Math.min(y + 14, crop.y + crop.h - tip.offsetHeight - 4);
+    tip.style.left = Math.max(crop.x + 4, left) + 'px';
+    tip.style.top = Math.max(crop.y + 4, top) + 'px';
+  }
+
+  function hideTip() {
+    if (tip) {
+      tip.hidden = true;
+    }
+  }
+
+  document.addEventListener('mousemove', function (event) {
+    var element = explained(event.target);
+    if (element) {
+      showTip(element, event.clientX, event.clientY);
+    } else {
+      hideTip();
+    }
+  });
+  document.addEventListener('mouseleave', hideTip);
+  document.addEventListener('focusin', function (event) {
+    var element = explained(event.target);
+    if (element) {
+      var box = element.getBoundingClientRect();
+      showTip(element, box.left, box.bottom);
+    }
+  });
+  document.addEventListener('focusout', hideTip);
+
+  if (screens.length &gt; 0) {
+    show(screens[0].getAttribute('data-screen'));
+  } else {
+    size();
+  }
+})();
+&lt;/script&gt;
+&lt;/body&gt;&lt;/html&gt;
+"></div>
+</div>
+<script>(function () {
+  'use strict';
+  // coai gate kit, the page around the frames. The layout script (layout.js) follows it inside the same function and the same
+  // <script> element, so the page has one script hash. Neither writes a word of its own: the labels are in the page, in its
+  // language, so the hash is the same in every language.
+  // Shared: the views (Today and the variants, each a srcdoc kept in #coai-docs), the panes that show them, zoom and move
+  // for all panes together, the change-mark switch, the screen switcher, and the full-screen button of a saved copy.
+  var $ = function (selector, root) { return (root || document).querySelector(selector); };
+  var $$ = function (selector, root) { return Array.prototype.slice.call((root || document).querySelectorAll(selector)); };
+
+  var docs = {};
+  $$('#coai-docs > [data-view]').forEach(function (element) {
+    var screens = [];
+    try {
+      screens = JSON.parse(element.getAttribute('data-screens') || '[]');
+    } catch (ignored) {
+      screens = [];
+    }
+    docs[element.getAttribute('data-view')] = {
+      name: element.getAttribute('data-name') || '',
+      screens: Array.isArray(screens) ? screens : [],
+      srcdoc: element.getAttribute('data-srcdoc') || ''
+    };
+  });
+
+  var state = { marks: true, scale: 1, mode: 'use', syncing: false, autoFit: null }; // autoFit: fit, fitWidth, or null
+  var MIN = 0.25;
+  var MAX = 3;
+  var READABLE = 0.6; // a fitted drawing is never smaller: what does not fit then is scrolled
+  var LARGEST_FIT = 1.5;
+  var LONGEST = 40000;
+  var panes = $$('.coai-pane').map(function (element) {
+    return {
+      element: element,
+      frame: $('iframe', element),
+      viewport: $('.coai-viewport', element),
+      zoom: $('.coai-zoom', element),
+      caption: $('.coai-cap', element),
+      view: '',
+      screen: '', // the screen its frame last said it shows
+      crop: null, // the part of the frame that is shown: what is drawn, without the empty margin around it
+      baseWidth: Number(element.getAttribute('data-width')) || 960,
+      baseHeight: Number(element.getAttribute('data-height')) || 600,
+      width: Number(element.getAttribute('data-width')) || 960,
+      height: Number(element.getAttribute('data-height')) || 600
+    };
+  });
+
+  function visiblePanes() {
+    return panes.filter(function (pane) { return !pane.element.hidden; });
+  }
+
+  function cropOf(pane) {
+    return pane.crop || { x: 0, y: 0, w: pane.width, h: pane.height };
+  }
+
+  // The crop a frame told, inside that frame whatever it says.
+  function heedCrop(pane, told) {
+    var ok = told && typeof told === 'object' && [told.x, told.y, told.w, told.h].every(function (value) { return Number.isFinite(value); });
+    if (!ok) {
+      pane.crop = null;
+      return;
+    }
+    var x = Math.max(0, Math.min(pane.width - 1, told.x));
+    var y = Math.max(0, Math.min(pane.height - 1, told.y));
+    pane.crop = { x: x, y: y, w: Math.max(1, Math.min(pane.width - x, told.w)), h: Math.max(1, Math.min(pane.height - y, told.h)) };
+  }
+
+  function layoutPane(pane) {
+    var crop = cropOf(pane);
+    pane.frame.style.width = pane.width + 'px';
+    pane.frame.style.height = pane.height + 'px';
+    pane.frame.style.transform = 'scale(' + state.scale + ') translate(' + -crop.x + 'px,' + -crop.y + 'px)';
+    pane.zoom.style.width = Math.floor(crop.w * state.scale) + 'px';
+    pane.zoom.style.height = Math.floor(crop.h * state.scale) + 'px';
+  }
+
+  // The drawings stand in one row when each is readable there; three or four that are not, two and two; and in a narrow window
+  // one above the other, and then the place around them scrolls. Counted from the stage, whose width does not depend on the
+  // answer.
+  var stage = $('.coai-stage');
+  function stacked() {
+    return document.body.classList.contains('coai-stacked');
+  }
+
+  // The width one drawing gets with so many beside each other: without the stage's padding, the gaps, a border and a scrollbar.
+  function roomIn(columns) {
+    return (stage.clientWidth - 12 - 8 * (columns - 1)) / columns - 22;
+  }
+
+  function arrange() {
+    var shown = visiblePanes();
+    var need = Math.max.apply(null, shown.map(function (pane) { return cropOf(pane).w; })) * READABLE;
+    var known = stage.clientWidth > 0;
+    var columns = [shown.length, 2].filter(function (count) { return count <= shown.length && (!known || roomIn(count) >= need); })[0] || 1;
+    document.body.classList.toggle('coai-grid', columns === 2 && shown.length > 2);
+    document.body.classList.toggle('coai-stacked', columns === 1 && shown.length > 1);
+  }
+
+  // What moves a pane up and down: its own viewport, or the place around the stacked panes.
+  function upright(pane) {
+    return stacked() ? pane.element.parentElement : pane.viewport;
+  }
+
+  function setScale(scale) {
+    applyScale(Math.max(MIN, Math.min(MAX, Math.round(scale * 100) / 100)));
+  }
+
+  // Rounded down: up would overflow.
+  function fitScale(scale) {
+    applyScale(Math.max(READABLE, Math.floor(scale * 100) / 100));
+  }
+
+  function applyScale(scale) {
+    state.scale = scale;
+    panes.forEach(layoutPane);
+    var value = $('#coai-zoom-value');
+    if (value) {
+      value.textContent = Math.round(state.scale * 100) + '%';
+    }
+  }
+
+  // Every shown drawing whole; when that would be too small to read, or the panes are stacked, whole in width.
+  function fit() {
+    var shown = visiblePanes();
+    if (shown.length === 0) {
+      return;
+    }
+    var scale = LARGEST_FIT;
+    shown.forEach(function (pane) {
+      var crop = cropOf(pane);
+      scale = Math.min(scale, (pane.viewport.clientWidth - 4) / crop.w, (pane.viewport.clientHeight - 4) / crop.h);
+    });
+    if (stacked() || scale < READABLE) {
+      fitWidth();
+    } else {
+      fitScale(scale);
+    }
+  }
+
+  // Every shown drawing whole in width, never enlarged.
+  function fitWidth() {
+    fitScale(visiblePanes().reduce(function (scale, pane) {
+      var room = pane.viewport.clientWidth - 4;
+      return room > 0 ? Math.min(scale, room / cropOf(pane).w) : scale;
+    }, 1));
+  }
+
+  function refit() {
+    arrange();
+    if (state.autoFit) {
+      state.autoFit();
+    }
+  }
+
+  // The target is '*' because a frame sandboxed without allow-same-origin has an opaque origin that no name can match; the
+  // message is posted to that pane's own window object, so nobody else receives it.
+  function post(pane, message) {
+    if (pane.frame.contentWindow) {
+      pane.frame.contentWindow.postMessage(message, '*'); // NOSONAR: an opaque-origin frame has no origin to name (see above)
+    }
+  }
+
+  // One list of screens for everything that is shown: a choice in it goes to every shown drawing that has a screen of that name.
+  var screens = $('#coai-screens');
+  function screensOf(pane) {
+    return docs[pane.view] ? docs[pane.view].screens : [];
+  }
+
+  function renderScreens() {
+    var shown = visiblePanes().filter(function (pane) { return screensOf(pane).length > 1; });
+    var names = [];
+    shown.forEach(function (pane) {
+      screensOf(pane).forEach(function (name) {
+        if (names.indexOf(name) < 0) {
+          names.push(name);
+        }
+      });
+    });
+    screens.hidden = names.length === 0;
+    screens.textContent = '';
+    names.forEach(function (name) {
+      var option = document.createElement('option');
+      option.value = name;
+      option.textContent = name;
+      screens.appendChild(option);
+    });
+    // Two drawings on different screens (a press inside one of them): the list shows none, so each of them can be picked again.
+    var now = shown.map(function (pane) { return pane.screen; });
+    screens.value = now.every(function (name) { return name === now[0]; }) ? now[0] || '' : '';
+  }
+
+  screens.addEventListener('change', function () {
+    var name = screens.value;
+    visiblePanes().forEach(function (pane) {
+      if (screensOf(pane).indexOf(name) >= 0) {
+        post(pane, { coai: 'screen', name: name });
+      }
+    });
+  });
+
+  function show(pane, view) {
+    var doc = docs[view];
+    if (!doc) {
+      return;
+    }
+    if (pane.caption) {
+      pane.caption.textContent = doc.name;
+    }
+    if (pane.view === view) {
+      return;
+    }
+    pane.view = view;
+    pane.element.setAttribute('data-view', view);
+    pane.frame.setAttribute('title', doc.name);
+    pane.width = pane.baseWidth;
+    pane.height = pane.baseHeight;
+    pane.crop = null;
+    layoutPane(pane);
+    pane.frame.srcdoc = doc.srcdoc;
+    pane.screen = doc.screens[0] || '';
+  }
+
+  panes.forEach(function (pane) {
+    pane.frame.addEventListener('load', function () {
+      post(pane, { coai: 'marks', on: state.marks });
+      post(pane, { coai: 'hello', w: pane.baseWidth, h: pane.baseHeight });
+    });
+    // A browser fires the scroll a pane got from another one later, after this handler ended; when that pane is shorter its
+    // position is clamped, and passing it back would pull the taller pane up. So each pane remembers where it was put and
+    // ignores the one scroll that lands there.
+    pane.viewport.addEventListener('scroll', function () {
+      var echo = pane.echo;
+      pane.echo = null;
+      if (state.syncing || (echo && echo.left === pane.viewport.scrollLeft && echo.top === pane.viewport.scrollTop)) {
+        return;
+      }
+      state.syncing = true;
+      visiblePanes().forEach(function (other) {
+        var before = { left: other.viewport.scrollLeft, top: other.viewport.scrollTop };
+        if (other !== pane) {
+          other.viewport.scrollLeft = pane.viewport.scrollLeft;
+          other.viewport.scrollTop = pane.viewport.scrollTop;
+          var after = { left: other.viewport.scrollLeft, top: other.viewport.scrollTop };
+          other.echo = after.left !== before.left || after.top !== before.top ? after : null;
+        }
+      });
+      state.syncing = false;
+    });
+    pane.viewport.addEventListener('wheel', function (event) {
+      if (state.mode !== 'move' && !event.ctrlKey) {
+        return;
+      }
+      state.autoFit = null;
+      event.preventDefault();
+      // The point of the drawing under the pointer stays there: it is measured, because a drawing narrower than its pane is
+      // centred and moves on its own while it grows.
+      var from = pane.zoom.getBoundingClientRect();
+      var x = (event.clientX - from.left) / state.scale;
+      var y = (event.clientY - from.top) / state.scale;
+      setScale(state.scale * (event.deltaY < 0 ? 1.1 : 1 / 1.1));
+      var to = pane.zoom.getBoundingClientRect();
+      pane.viewport.scrollLeft += to.left + x * state.scale - event.clientX;
+      upright(pane).scrollTop += to.top + y * state.scale - event.clientY;
+    }, { passive: false });
+    var shield = $('.coai-shield', pane.element);
+    if (shield) {
+      shield.addEventListener('pointerdown', function (event) {
+        var pointer = event.pointerId;
+        var startX = event.clientX;
+        var startY = event.clientY;
+        var left = pane.viewport.scrollLeft;
+        var tall = upright(pane);
+        var top = tall.scrollTop;
+        shield.setPointerCapture(event.pointerId);
+        function move(next) {
+          if (next.pointerId !== pointer) {
+            return;
+          }
+          pane.viewport.scrollLeft = left - (next.clientX - startX);
+          tall.scrollTop = top - (next.clientY - startY);
+        }
+        // A drag ends on the button going up, and also when the browser cancels it or the capture is lost (a context menu,
+        // Alt+Tab, a touch gesture) — or the pane would follow the pointer with no button held.
+        var ends = ['pointerup', 'pointercancel', 'lostpointercapture'];
+        function up() {
+          shield.removeEventListener('pointermove', move);
+          ends.forEach(function (type) { shield.removeEventListener(type, up); });
+        }
+        shield.addEventListener('pointermove', move);
+        ends.forEach(function (type) { shield.addEventListener(type, up); });
+      });
+    }
+  });
+
+  // Messages: from a pane's own frame only a size or a screen name; from the window around the page (the VS Code panel)
+  // only "embedded", with the variant that was chosen when there is one, and with "titled" when that window shows the title and
+  // the gate itself: then this page hides its own row with them, and its texts start closed. A panel of coai 3.3 and older does
+  // not say "titled", and a saved copy hears nothing: there the page shows all of it. Anything else is ignored.
+  // A pane's frame is sandboxed without allow-same-origin, so its messages carry the opaque origin, the word 'null'; that is
+  // checked with its window. The window around the page has a real origin, but a different one in every editor (a webview id
+  // this page is not told), so there the window object is the check, and "embedded" only hides what the panel draws itself and
+  // picks the view a page with tabs opens on (once: the panel may say the word twice, and a pressed tab stays).
+  var opensOn = null; // set by the layout, until the person presses a tab: shows one view
+  var setNotes = null; // set by the layout: opens and closes the texts
+  window.addEventListener('message', function (event) {
+    var message = event.data;
+    if (!message || typeof message !== 'object') {
+      return;
+    }
+    if (window.parent !== window && event.source === window.parent) {
+      if (message.coai === 'embedded' && !document.body.classList.contains('coai-embedded')) {
+        document.body.classList.add('coai-embedded');
+        if (message.titled === true) {
+          document.body.classList.add('coai-titled');
+          setNotes(false);
+        }
+        if (opensOn && typeof message.chosen === 'string' && Object.prototype.hasOwnProperty.call(docs, message.chosen)) {
+          opensOn(message.chosen);
+        }
+        refit(); // rows are gone: the panes got higher
+      }
+      return;
+    }
+    var pane = panes.filter(function (candidate) { return candidate.frame.contentWindow === event.source; })[0];
+    if (!pane || event.origin !== 'null') {
+      return;
+    }
+    if (message.coai === 'size' && typeof message.w === 'number' && typeof message.h === 'number') {
+      pane.width = Math.max(pane.baseWidth, Math.min(LONGEST, Math.ceil(message.w)));
+      pane.height = Math.max(1, Math.min(LONGEST, Math.ceil(message.h)));
+      heedCrop(pane, message.crop);
+      layoutPane(pane);
+      refit();
+    } else if (message.coai === 'screen' && typeof message.name === 'string') {
+      pane.screen = message.name;
+      renderScreens();
+    }
+  });
+
+  var marks = $('#coai-marks');
+  if (marks) {
+    marks.addEventListener('change', function () {
+      state.marks = marks.checked;
+      panes.forEach(function (pane) { post(pane, { coai: 'marks', on: state.marks }); });
+    });
+  }
+
+  function setMode(mode) {
+    state.mode = mode === 'move' ? 'move' : 'use';
+    document.body.classList.toggle('coai-moving', state.mode === 'move');
+    $$('[data-mode]').forEach(function (button) {
+      button.classList.toggle('on', button.getAttribute('data-mode') === state.mode);
+    });
+  }
+
+  $$('[data-mode]').forEach(function (button) {
+    button.addEventListener('click', function () { setMode(button.getAttribute('data-mode')); });
+  });
+
+  $$('[data-zoom]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var what = button.getAttribute('data-zoom');
+      state.autoFit = what === 'fit' ? fit : null;
+      if (what === 'in') {
+        setScale(state.scale * 1.15);
+      } else if (what === 'out') {
+        setScale(state.scale / 1.15);
+      } else if (what === 'fit') {
+        fit();
+      } else {
+        setScale(1);
+      }
+    });
+  });
+
+  // A fitted page stays fitted when the panel or window changes size, full screen included.
+  window.addEventListener('resize', refit);
+
+  document.addEventListener('keydown', function (event) {
+    var target = event.target;
+    if (target instanceof Element && target.closest('input,textarea,select')) {
+      return;
+    }
+    if (['+', '=', '-', '0'].indexOf(event.key) >= 0) {
+      state.autoFit = null;
+    }
+    if (event.key === '+' || event.key === '=') {
+      setScale(state.scale * 1.15);
+    } else if (event.key === '-') {
+      setScale(state.scale / 1.15);
+    } else if (event.key === '0') {
+      setScale(1);
+    }
+  });
+
+  var full = $('#coai-full');
+  if (full && window.parent === window && document.documentElement.requestFullscreen) {
+    full.hidden = false;
+    full.addEventListener('click', function () {
+      if (document.fullscreenElement) {
+        void document.exitFullscreen();
+      } else {
+        void document.documentElement.requestFullscreen();
+      }
+    });
+  }
+
+  // The one layout of both gates (issue #1248): tabs Today / 1 / 2 (/ 3) / Compare / All in the row of the tools, and the
+  // texts in a panel at the right that a button opens and closes. The two gates differ in what a pane shows and in the tab
+  // that opens first (data-first on the body): a design opens on its first variant, an architecture on All.
+  var tabs = $$('[data-tab]');
+  var ids = Object.keys(docs);
+  var picks = panes.slice(0, 2).map(function (pane) { return $('.coai-pick', pane.element); });
+  var firstTab = document.body.getAttribute('data-first');
+  // A drawing opens whole in width; a diagram is small, so it opens whole in both directions.
+  var opensAt = firstTab === 'all' ? fit : fitWidth;
+
+  // What a tab shows, pane by pane.
+  function viewsOf(tab) {
+    if (tab === 'all') {
+      return ids;
+    }
+    return tab === 'compare' ? picks.map(function (pick) { return pick.value; }) : [tab];
+  }
+
+  // Several drawings beside each other always open fitted; going back to one drawing goes back to its zoom from before.
+  var before = { scale: 1, autoFit: opensAt };
+  var several = false;
+  function zoomFor(many) {
+    if (many && !several) {
+      before = { scale: state.scale, autoFit: state.autoFit };
+      state.autoFit = opensAt;
+    } else if (!many && several) {
+      state.autoFit = before.autoFit;
+      setScale(before.scale);
+    }
+    several = many;
+  }
+
+  function choose(tab) {
+    tabs.forEach(function (button) {
+      var on = button.getAttribute('data-tab') === tab;
+      button.classList.toggle('on', on);
+      button.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    var views = viewsOf(tab);
+    zoomFor(views.length > 1);
+    panes.forEach(function (pane, index) {
+      pane.element.hidden = index >= views.length;
+      if (index < views.length) {
+        show(pane, views[index]);
+      }
+    });
+    document.body.classList.toggle('coai-comparing', tab === 'compare');
+    document.body.classList.toggle('coai-alone', views.length === 1);
+    $$('[data-card]').forEach(function (card) {
+      card.classList.toggle('on', views.length === 1 && card.getAttribute('data-card') === tab);
+    });
+    renderScreens();
+    refit();
+  }
+
+  picks.forEach(function (pick, index) {
+    ids.forEach(function (id) {
+      var option = document.createElement('option');
+      option.value = id;
+      option.textContent = docs[id].name;
+      pick.appendChild(option);
+    });
+    pick.value = ids[index];
+    pick.addEventListener('change', function () { choose('compare'); });
+  });
+
+  tabs.forEach(function (button) {
+    button.addEventListener('click', function () {
+      opensOn = null; // the person chose what to look at
+      choose(button.getAttribute('data-tab'));
+    });
+  });
+
+  var notes = $('#coai-notes');
+  var notesButton = $('#coai-texts');
+  setNotes = function (on) {
+    notes.hidden = !on;
+    notesButton.classList.toggle('on', on);
+    notesButton.setAttribute('aria-expanded', on ? 'true' : 'false');
+    refit(); // the panes got wider or narrower
+  };
+  notesButton.addEventListener('click', function () { setNotes(notes.hidden); });
+
+  // A decided design opens on the chosen variant. An architecture stays on All, where the variants are seen together.
+  opensOn = firstTab === 'all' ? null : choose;
+  state.autoFit = opensAt;
+  choose(firstTab === 'all' || docs[firstTab] ? firstTab : ids[0]);
+})();
+</script>
+</body>
+</html>
