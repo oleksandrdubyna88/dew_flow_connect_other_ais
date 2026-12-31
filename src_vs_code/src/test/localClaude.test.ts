@@ -2,6 +2,7 @@ import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -14,6 +15,8 @@ import { LocalPort, realLocalExec, type LocalHere, type LocalLaunch } from '../s
 import { SessionsController } from '../sessionsController';
 import { buildRecordsTree } from '../sessionsTree';
 import { viewItems } from '../sessionsView';
+import { ownedTemp } from './ownedTemp';
+import { installEditor, recordingEditor, writeProbe } from './shellHarness';
 
 /**
  * The record of a local session follows the Claude that really runs in it (issue #1233). After a restart of the PC, Resume opened an empty conversation: the record held an id that coai had made for a session that
@@ -26,11 +29,12 @@ const MADE = '55555555-e89b-12d3-a456-426614174000';
 const SWITCHED = '77777777-e89b-12d3-a456-426614174000';
 const ID = localIdOf({ kind: 'this', machine: '0123abcd', host: 'deadbeef' });
 
-function recordsOf(...held: readonly object[]): { readonly records: SavedRecords; readonly stored: () => readonly Record<string, unknown>[]; readonly writes: () => number } {
+function recordsOf(...held: readonly object[]): { readonly records: SavedRecords; readonly stored: () => readonly Record<string, unknown>[]; readonly writes: () => number; readonly store: { beforeWrite: () => Promise<void> } } {
   let stored: unknown = held;
   let writes = 0;
+  const store = { beforeWrite: (): Promise<void> => Promise.resolve() };
 
-  return { records: new SavedRecords({ get: <T>() => stored as T, update: (_key, next) => { stored = JSON.parse(JSON.stringify(next)); writes += 1; return Promise.resolve(); } }), stored: () => stored as readonly Record<string, unknown>[], writes: () => writes };
+  return { records: new SavedRecords({ get: <T>() => stored as T, update: (_key, next) => { stored = JSON.parse(JSON.stringify(next)); writes += 1; return store.beforeWrite(); } }), store, stored: () => stored as readonly Record<string, unknown>[], writes: () => writes };
 }
 
 const until = async (ready: () => boolean): Promise<void> => {
@@ -100,7 +104,7 @@ test('the record: the id and its folder change together, in one write; the same 
 });
 
 test('a slow read that a newer one overtook writes nothing and is not answered; a new session is saved with the Claude that was read last (#1233)', async () => {
-  const { records, stored } = recordsOf({ hostEntryId: ID, sessionName: 'work', hostName: 'pc' });
+  const { records, stored, store } = recordsOf({ hostEntryId: ID, sessionName: 'work', hostName: 'pc' });
   const answers: ((stdout: string) => void)[] = [];
   const exec = () => new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => { answers.push((stdout) => { resolve({ code: 0, stdout, stderr: '' }); }); });
   const runs = (id: string): string => `session work running\n${line(1, 0, 1, '-', { sessionId: id, cwd: '/live' })}\n`;
@@ -115,6 +119,20 @@ test('a slow read that a newer one overtook writes nothing and is not answered; 
   answers[2](runs(SWITCHED));
   assert.deepEqual([(await slow).claude?.id, stored()[0].claudeSessionId], [SWITCHED, SWITCHED], 'an adopt that waited for it saves the answer');
 
+  // The same while the older one is being written.
+  const during = claudes.look(ID, 'work');
+  let newer: Promise<unknown> = Promise.resolve();
+  store.beforeWrite = async () => {
+    store.beforeWrite = () => Promise.resolve();
+    newer = claudes.look(ID, 'work');
+    answers[4](runs(SWITCHED));
+    await newer;
+  };
+  answers[3](runs(REAL));
+  await until(() => answers.length === 6);
+  answers[5](runs(SWITCHED));
+  assert.equal((await during).claude?.id, SWITCHED);
+
   // The record of a new session is written after 15 s, with what was known when it was opened; a terminal that was only shown again brings no id at all.
   const captured = { hostEntryId: ID, sessionName: 'work', hostName: 'pc', claudeSessionId: REAL, folder: '/old' };
   const due: (() => void)[] = [];
@@ -127,10 +145,37 @@ test('a slow read that a newer one overtook writes nothing and is not answered; 
   assert.deepEqual(written.map((one) => [one.claudeSessionId, one.folder]), [[SWITCHED, '/live'], [SWITCHED, '/live']]);
 
   const gone = claudes.look(ID, 'work');
-  answers[3]('session work absent\n');
+  answers[6]('session work absent\n');
   await gone;
   provisional.start({ record: captured, reused: true, started: true }, 'x');
   assert.deepEqual([claudes.withNewest(captured).claudeSessionId, written[2].claudeSessionId, written[2].folder], [REAL, undefined, undefined], 'what ran in a session that ended is not the Claude of the next one');
+});
+
+test('a window that had a local session open loads the module at its next start, with nothing of coai opened: the editor revives that terminal itself (#1233)', async () => {
+  const dir = ownedTemp('local-claude-start');
+  await writeProbe(dir, 'start', "export { remembersTabs } from './ids'; export { claudesOf } from './modules/sessions/adopt';");
+  const editor = recordingEditor();
+  const terminals = [{ name: 'coai local: WSL: Ubuntu [work]', exitStatus: undefined as object | undefined }];
+  editor.vscode['window'] = { terminals };
+  const restoreEditor = installEditor(editor);
+  try {
+    const { remembersTabs, claudesOf } = createRequire(__filename)(join(dir, 'modules', 'start.js')) as { readonly remembersTabs: (state: unknown) => boolean; readonly claudesOf: (...args: unknown[]) => LocalClaudes };
+    const kept = new Map<string, unknown>();
+    const state = { get: (key: string) => kept.get(key), update: (key: string, value: unknown) => { kept.set(key, value); return Promise.resolve(); } };
+    const { records } = recordsOf({ hostEntryId: localIdOf({ kind: 'wsl', machine: '0123abcd', distro: 'Ubuntu' }), sessionName: 'work', hostName: 'WSL: Ubuntu' });
+    // A window on Windows with no wsl.exe where it looks for it: nothing real is asked.
+    const here: LocalHere = { machine: '0123abcd', host: 'deadbeef', hostLabel: 'pc', window: { kind: 'windows', system32: join(dir, 'none') }, home: dir };
+    const start = (): void => { claudesOf({ workspaceState: state }, records, here, () => false, () => undefined).follow(); };
+
+    assert.equal(remembersTabs(state), false);
+    start();
+    assert.equal(remembersTabs(state), true);
+    terminals[0].exitStatus = {};
+    start();
+    assert.equal(remembersTabs(state), false, 'closed: the next start loads nothing');
+  } finally {
+    restoreEditor();
+  }
 });
 
 const hasTmux = spawnSync('tmux', ['-V']).status === 0;

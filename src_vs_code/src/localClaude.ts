@@ -173,16 +173,13 @@ export class LocalClaudes {
 
   public constructor(private readonly deps: LocalClaudesDeps) {}
 
-  /** What runs in one session now; its record (if there is one) takes over the id and the folder. When a newer read overtook this one, it reads again. */
+  /** What runs in one session now; its record (if there is one) takes over the id and the folder. When a newer read overtook this one, also while it was kept, it reads again. */
   public async look(hostEntryId: string, session: string): Promise<SeenClaude> {
     const read = this.nextRead();
     const seen = (await claudesIn(hostEntryId, [session], this.deps))(session);
-    if (this.isOvertaken(keyOf(hostEntryId, session), read)) {
-      return this.look(hostEntryId, session);
-    }
     await this.keep(hostEntryId, session, seen, read);
 
-    return seen;
+    return this.isOvertaken(keyOf(hostEntryId, session), read) ? this.look(hostEntryId, session) : seen;
   }
 
   /** The record as it is to be written NOW: a new session's record waits for the proof of its terminal, and meanwhile (or just before) the Claude in it was read. */
