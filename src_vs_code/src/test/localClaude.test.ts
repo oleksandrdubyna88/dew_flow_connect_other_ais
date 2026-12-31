@@ -1,15 +1,16 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { claudesIn, FOLLOW_MS, LocalClaudes, makerFor, seenInput, seenIn, seenTarget } from '../localClaude';
+import { claudesIn, LocalClaudes, makerFor, seenInput, seenIn, seenTarget } from '../localClaude';
 import { createCallArgs, resumeSession } from '../sessionCommands';
 import { localIdOf } from '../sessionLocalId';
 import { EARLIER_MAX, SavedRecords } from '../sessionRecords';
 import { LocalPort, realLocalExec, type LocalHere, type LocalLaunch } from '../sessionsLocal';
+import { SessionsController } from '../sessionsController';
 import { buildRecordsTree } from '../sessionsTree';
 import { viewItems } from '../sessionsView';
 
@@ -21,6 +22,7 @@ import { viewItems } from '../sessionsView';
 const REAL = '123e4567-e89b-12d3-a456-426614174000';
 const WRONG = '99999999-e89b-12d3-a456-426614174000';
 const MADE = '55555555-e89b-12d3-a456-426614174000';
+const SWITCHED = '77777777-e89b-12d3-a456-426614174000';
 const ID = localIdOf({ kind: 'this', machine: '0123abcd', host: 'deadbeef' });
 
 function recordsOf(...held: readonly object[]): { readonly records: SavedRecords; readonly stored: () => readonly Record<string, unknown>[]; readonly writes: () => number } {
@@ -55,13 +57,17 @@ test('what the script printed: the shallowest Claude of a pane counts; a file of
   assert.equal(seenIn('', 'work').kind, 'unknown');
 });
 
-test('an id is made only for a session that is surely not there; a Claude that was read wins over the record and over a typed id (#1233)', () => {
+test('an id is made only for a session that is surely not there; a Claude that was read wins over the record and over a typed id (#1233)', async () => {
   const make = (): string => MADE;
   const typed = { hostEntryId: ID, sessionName: 'work', hostName: 'pc' };
   assert.equal(seenInput(typed, { kind: 'absent' }, undefined, make).madeId, MADE);
-  for (const kind of ['running', 'unknown'] as const) {
-    const input = seenInput(typed, { kind }, undefined, make);
-    assert.deepEqual([input.madeId, input.resumeId, makerFor({ kind }, make)], [undefined, undefined, undefined], kind);
+  // A run that failed or was stopped says nothing, whatever it printed before.
+  const here: LocalHere = { machine: '0123abcd', host: 'deadbeef', hostLabel: 'pc', window: { kind: 'unix' }, home: '/home/me' };
+  const cut = (await claudesIn(ID, ['work'], { here, exec: () => Promise.resolve({ code: -1, stdout: 'session work absent\n', stderr: '', ended: 'timeout' }) }))('work');
+  assert.equal(cut.kind, 'unknown');
+  for (const seen of [{ kind: 'running' } as const, cut]) {
+    const input = seenInput(typed, seen, undefined, make);
+    assert.deepEqual([input.madeId, input.resumeId, makerFor(seen, make)], [undefined, undefined, undefined], seen.kind);
   }
   const kept = { claudeSessionId: REAL, folder: '/kept' };
   const startOf = (input: ReturnType<typeof seenInput>): unknown => createCallArgs(input)?.start;
@@ -119,6 +125,12 @@ test('a restart, for real: the record of a running session is corrected by itsel
   let live = true;
   try {
     assert.equal((await claudesIn(ID, ['work'], deps))('work').kind, 'absent', 'no server at all is surely no session');
+    if (process.getuid?.() !== 0) {
+      const closed = join(home, 'closed');
+      mkdirSync(closed, { mode: 0o000 });
+      assert.equal((await claudesIn(ID, ['work'], { ...deps, socket: join(closed, 'sock') }))('work').kind, 'unknown', 'a server that cannot be asked is not "no session"');
+      rmdirSync(closed);
+    }
     assert.equal(tmux('new-session', '-d', '-s', 'work', '-c', work, '-e', `FAKE_ID=${REAL}`, 'sh', '-c', `'${claude}'; true`).status, 0);
     await until(() => readdirSync(sessions).length === 1);
     tmux('new-window', '-t', 'work', 'sleep 600');
@@ -130,25 +142,35 @@ test('a restart, for real: the record of a running session is corrected by itsel
     claudes.follow();
     claudes.follow();
     await until(() => timers.length > 0);
-    assert.deepEqual([stored()[0].claudeSessionId, stored()[0].folder, drawn, timers.map((one) => one.ms)], [REAL, work, 1, [FOLLOW_MS]]);
+    assert.deepEqual([stored()[0].claudeSessionId, stored()[0].folder, drawn, timers.map((one) => one.ms)], [REAL, work, 1, [60_000]]);
+
+    // `/resume` or `/clear` inside Claude: the same process writes another id, and the read of the next minute takes it.
+    const file = join(sessions, readdirSync(sessions)[0]);
+    writeFileSync(file, readFileSync(file, 'utf8').replace(REAL, SWITCHED));
+    timers[0].action();
+    await until(() => timers.length === 2);
+    assert.deepEqual([stored()[0].claudeSessionId, stored()[0].folder, drawn], [SWITCHED, work, 2]);
 
     tmux('kill-server');
     await until(() => /no server running|No such file/u.test(tmux('ls').stderr));
     const opened: LocalLaunch[] = [];
     const port = new LocalPort({ ...deps, terminals: { show: () => false, open: (launch) => { opened.push(launch); } } });
     const after = await claudes.look(ID, 'work');
-    const { claudeSessionId, folder } = records.list()[0];
-    await resumeSession(port, { target: seenTarget({ hostEntryId: ID, session: 'work', recordId: claudeSessionId, recordFolder: folder, recordKept: true, named: true }, after), readId: () => Promise.resolve(undefined), newId: makerFor(after, () => MADE) });
+    // The target is the one that the view makes of the stored record. creds gives no list here, as on a PC without it.
+    const view = new SessionsController({ call: (tool) => ({ id: 1, tool, consent: false, result: Promise.resolve({ kind: 'ok', body: undefined }), cancel: () => undefined }), waiting: () => [] }, { terminalNames: () => [] }, () => undefined, () => undefined, records, () => true);
+    await view.items();
+    const target = view.targetOf(view.rowKeyOf(ID, 'work') ?? '');
+    await resumeSession(port, { target: seenTarget(target, after), readId: () => Promise.resolve(undefined), newId: makerFor(after, () => MADE) });
     // The terminal of the editor is a client of tmux; detached it runs the very same words.
     const words = opened[0].shellArgs;
     rmSync(log, { force: true });
     assert.equal(spawnSync(opened[0].shellPath, words.flatMap((word) => (word === '-A' ? ['-d'] : [word])), { encoding: 'utf8' }).status, 0);
     await until(() => existsSync(log) && readFileSync(log, 'utf8') !== '');
-    assert.equal(readFileSync(log, 'utf8'), `${work} --resume ${REAL} --name work\n`);
+    assert.equal(readFileSync(log, 'utf8'), `${work} --resume ${SWITCHED} --name work\n`);
 
     live = false;
-    timers[0].action();
-    assert.equal(timers.length, 1, 'an ended window reads nothing more');
+    timers[1].action();
+    assert.equal(timers.length, 2, 'an ended window reads nothing more');
   } finally {
     tmux('kill-server');
     for (const [name, value] of Object.entries(saved)) {
