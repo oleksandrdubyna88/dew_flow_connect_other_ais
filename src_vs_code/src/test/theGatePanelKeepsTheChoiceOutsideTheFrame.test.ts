@@ -45,7 +45,7 @@ class Panel {
   readonly toFrame: unknown[] = [];
   readonly frameWindow = { postMessage: (data: unknown): void => { this.toFrame.push(structuredClone(data)); } };
 
-  constructor(row: GateRow, language: GateLanguage = 'en', page = `gate-${row.gate}.html`) {
+  constructor(row: GateRow, language: GateLanguage = 'en', page = `gate-${row.gate}.html`, state: { kept?: unknown } = {}) {
     const html = gatePanelHtml({ nonce: 'N0nce', row, language, gateHtml: builtPage(page) });
     const open = '<script nonce="N0nce">';
     const start = html.indexOf(open);
@@ -57,7 +57,7 @@ class Panel {
     const context = createContext({
       document: this.doc,
       window: this.win,
-      acquireVsCodeApi: () => ({ postMessage: (data: unknown) => { this.posted.push(structuredClone(data)); } }),
+      acquireVsCodeApi: () => ({ postMessage: (data: unknown) => { this.posted.push(structuredClone(data)); }, getState: () => state.kept, setState: (kept: unknown) => { state.kept = structuredClone(kept); } }),
     });
     new Script(script).runInContext(context);
   }
@@ -171,12 +171,32 @@ test('a page of the one layout has its title in the panel; one drawn by 3.3 has 
     const old = new Panel({ ...ROW, gate }, 'en', `gate-${gate}-3.3.html`);
     assert.equal(old.doc.querySelector('h1'), null, 'the page in the frame shows its title and cannot hide it');
     assert.equal(old.doc.querySelector('.pill'), null);
+    assert.deepEqual(old.toFrame, [{ coai: 'embedded' }], 'so it is not told that the title is shown here');
     const cards = old.doc.querySelectorAll('.rail .card');
     assert.deepEqual(cards.map((one) => one.getAttribute('data-card')), gate === 'design' ? [] : ['v1', 'v2'], 'the page hides its own rail in the panel');
     old.button('v2').click();
     old.send.click();
     assert.deepEqual(old.posted, [{ type: 'choose', fileId: ROW.fileId, sha256: ROW.sha256, choice: 'v2', note: '' }]);
   }
+});
+
+test('what is picked and written but not sent is there again when the page is written again, for this very file only', () => {
+  const state = {};
+  const first = new Panel(ROW, 'en', 'gate-design.html', state);
+  first.button('neither').click();
+  const written = first.doc.getElementById('note')! as unknown as { value: string };
+  written.value = 'one list, not two';
+  first.doc.dispatch('input', first.doc.getElementById('note')!);
+
+  const again = new Panel(ROW, 'uk', 'gate-design.html', state);
+  assert.equal(again.button('neither').getAttribute('aria-pressed'), 'true');
+  again.send.click();
+  assert.deepEqual(again.posted, [{ type: 'choose', fileId: ROW.fileId, sha256: ROW.sha256, choice: 'neither', note: 'one list, not two' }]);
+
+  const other = new Panel({ ...ROW, sha256: 'b'.repeat(64) }, 'uk', 'gate-design.html', state);
+  assert.equal(other.send.disabled, true, 'a choice for one drawing is never one for another');
+  other.send.click();
+  assert.deepEqual(other.posted, []);
 });
 
 test('the words around a drawing are in the language of the setting, also those the script writes, whatever the file\'s language is', () => {

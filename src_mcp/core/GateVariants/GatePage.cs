@@ -155,6 +155,7 @@ public static class GatePage
     private static void Notes(StringBuilder html, GateVariantsFile file, GatePageInfo info, GateLabels say)
     {
         html.Append("<aside class=\"coai-notes\" id=\"coai-notes\">\n<p class=\"coai-small coai-choice\">").Append(say.WhereToChoose).Append("</p>\n");
+        html.Append("<p class=\"coai-small\">").Append(Text(info.Repository)).Append(" · ").Append(Text(info.Branch)).Append("</p>\n");
         if (info.Reason.Length > 0)
         {
             html.Append("<p class=\"coai-small\">").Append(Text(info.Reason)).Append("</p>\n");

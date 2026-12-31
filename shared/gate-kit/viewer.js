@@ -161,6 +161,7 @@
 
   // One list of screens for everything that is shown: a choice in it goes to every shown drawing that has a screen of that name.
   var screens = $('#coai-screens');
+  var listed = ''; // the names the list holds now: every answer of a frame comes here, and an open list must not be rebuilt under the person
   function screensOf(pane) {
     return docs[pane.view] ? docs[pane.view].screens : [];
   }
@@ -176,13 +177,16 @@
       });
     });
     screens.hidden = names.length === 0;
-    screens.textContent = '';
-    names.forEach(function (name) {
-      var option = document.createElement('option');
-      option.value = name;
-      option.textContent = name;
-      screens.appendChild(option);
-    });
+    if (JSON.stringify(names) !== listed) {
+      listed = JSON.stringify(names);
+      screens.textContent = '';
+      names.forEach(function (name) {
+        var option = document.createElement('option');
+        option.value = name;
+        option.textContent = name;
+        screens.appendChild(option);
+      });
+    }
     // Two drawings on different screens (a press inside one of them): the list shows none, so each of them can be picked again.
     var now = shown.map(function (pane) { return pane.screen; });
     screens.value = now.every(function (name) { return name === now[0]; }) ? now[0] || '' : '';

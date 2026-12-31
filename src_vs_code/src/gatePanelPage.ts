@@ -200,13 +200,20 @@ const PANEL_SCRIPT = `(function () {
   const choices = send ? Array.from(document.querySelectorAll('[data-choice]')) : [];
   let picked = '';
 
-  // The page in the frame is told it is inside VS Code, and that its title is shown here, so it hides its own: now, and again once
+  // The page in the frame is told it is inside VS Code, and, when the title is shown here, to hide its own: now, and again once
   // it loaded, because a srcdoc frame can finish loading before this listener exists (the page takes the word twice alike).
   // With a chosen variant a page with tabs opens on it (one that an older server drew ignores that).
   // The target is '*' because a sandboxed srcdoc frame has an opaque origin no name can match; the message carries no secret.
   const chosen = document.body.getAttribute('data-chosen');
+  const says = { coai: 'embedded' };
+  if (document.querySelector('h1')) {
+    says.titled = true;
+  }
+  if (chosen) {
+    says.chosen = chosen;
+  }
   function embed() {
-    frame.contentWindow.postMessage(chosen ? { coai: 'embedded', titled: true, chosen: chosen } : { coai: 'embedded', titled: true }, '*'); // NOSONAR: an opaque-origin frame has no origin to name
+    frame.contentWindow.postMessage(says, '*'); // NOSONAR: an opaque-origin frame has no origin to name
   }
   frame.addEventListener('load', embed);
   embed();
@@ -228,19 +235,37 @@ const PANEL_SCRIPT = `(function () {
     });
   }
 
+  // What is picked and written but not sent is kept with this panel: the page is written again when the file is opened in another
+  // language, and nothing the person did may be lost with it. It counts only for this very file.
+  const file = document.body.getAttribute('data-file') + ' ' + document.body.getAttribute('data-sha');
+  function keep() {
+    vscode.setState({ file: file, picked: picked, note: note.value });
+  }
+  function pick(choice) {
+    picked = choice;
+    choices.forEach(function (other) { other.setAttribute('aria-pressed', String(other.getAttribute('data-choice') === picked)); });
+    send.disabled = picked === '';
+  }
+
   choices.forEach(function (button) {
     button.addEventListener('click', function () {
-      picked = button.getAttribute('data-choice');
-      choices.forEach(function (other) { other.setAttribute('aria-pressed', String(other === button)); });
-      send.disabled = false;
+      pick(button.getAttribute('data-choice'));
       said.textContent = '';
       if (picked === 'neither') {
         showNote(true);
       }
+      keep();
     });
   });
 
   if (send) {
+    const kept = vscode.getState();
+    if (kept && kept.file === file) {
+      note.value = kept.note;
+      pick(kept.picked);
+      showNote(kept.note !== '' || picked === 'neither');
+    }
+    note.addEventListener('input', keep);
     send.addEventListener('click', function () {
       const text = note.value.trim();
       if (picked === '') {

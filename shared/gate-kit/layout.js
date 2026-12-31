@@ -16,7 +16,7 @@
     return tab === 'compare' ? picks.map(function (pick) { return pick.value; }) : [tab];
   }
 
-  // Several drawings beside each other always open fitted; going back to one drawing goes back to its zoom from before.
+  // Going from one drawing to several fits them; going back to one drawing goes back to its zoom from before.
   var before = { scale: 1, autoFit: opensAt };
   var several = false;
   function zoomFor(many) {

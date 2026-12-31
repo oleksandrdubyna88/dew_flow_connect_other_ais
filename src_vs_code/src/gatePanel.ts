@@ -61,11 +61,7 @@ function revealed(row: GateRow, language: GateLanguage): boolean {
   if (existing === undefined) {
     return false;
   }
-  if (existing.language !== language) {
-    existing.language = language;
-    draw(existing);
-  }
-  redraw(existing, row);
+  drawAgain(existing, row, language);
   existing.panel.reveal();
   return true;
 }
@@ -147,12 +143,29 @@ const leaves = (shown: GateRow, row: GateRow): boolean => (shown.state === row.s
  * for good: a listing from before it, or a short one that does not hold the file any more, takes nothing back.
  */
 function redraw(open: OpenPanel, fresh: GateRow): void {
+  const row = rowToShow(open, fresh);
+  if (row !== open.row) {
+    open.row = row;
+    draw(open);
+  }
+}
+
+/** The row the panel is to show: its own when it stays as it is drawn. */
+function rowToShow(open: OpenPanel, fresh: GateRow): GateRow {
   // The page this panel frames was read for the first hash: a new hash is a page it never read, so it takes no clicks.
   const row = fresh.sha256 === open.row.sha256 ? fresh : { ...open.row, state: GATE_CHANGED };
-  if (leaves(open.row, row)) {
+
+  return leaves(open.row, row) ? open.row : row;
+}
+
+/** The panel of a file that is opened again: drawn once, also when only the language is another one. */
+function drawAgain(open: OpenPanel, fresh: GateRow, language: GateLanguage): void {
+  if (open.language === language) {
+    redraw(open, fresh);
     return;
   }
-  open.row = row;
+  open.row = rowToShow(open, fresh);
+  open.language = language;
   draw(open);
 }
 
