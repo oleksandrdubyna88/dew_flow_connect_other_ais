@@ -74,5 +74,6 @@
     button.addEventListener('click', function () { choose(button.getAttribute('data-tab')); });
   });
 
+  opensOn = choose;
   state.autoFit = fitWidth;
   choose(docs.v1 ? 'v1' : ids[0]);

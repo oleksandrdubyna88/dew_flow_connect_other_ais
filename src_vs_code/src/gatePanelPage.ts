@@ -158,9 +158,11 @@ const PANEL_SCRIPT = `(function () {
 
   // The page in the frame is told it is inside VS Code, so it hides its own rail and full-screen button: now, and again once
   // it loaded, because a srcdoc frame can finish loading before this listener exists (the page takes the word twice alike).
-  // The target is '*' because a sandboxed srcdoc frame has an opaque origin no name can match; the message carries one word.
+  // With a chosen variant a page with tabs opens on it (one that an older server drew ignores that).
+  // The target is '*' because a sandboxed srcdoc frame has an opaque origin no name can match; the message carries no secret.
+  const chosen = document.body.getAttribute('data-chosen');
   function embed() {
-    frame.contentWindow.postMessage({ coai: 'embedded' }, '*'); // NOSONAR: an opaque-origin frame has no origin to name
+    frame.contentWindow.postMessage(chosen ? { coai: 'embedded', chosen: chosen } : { coai: 'embedded' }, '*'); // NOSONAR: an opaque-origin frame has no origin to name
   }
   frame.addEventListener('load', embed);
   embed();
@@ -250,6 +252,9 @@ const PANEL_SCRIPT = `(function () {
 const OLD_LABEL = '<button type="button" data-mode="use" class="on">Use</button>';
 const framed = (gateHtml: string): string => gateHtml.replace(OLD_LABEL, OLD_LABEL.replace('>Use<', '>Interact<'));
 
+/** The chosen variant of a decided file for the panel's script, which tells the frame; nothing for an open one. */
+const chosenMark = (row: GateRow): string => (isDecided(row) ? ` data-chosen="${escapeHtml(row.chosen ?? '')}"` : '');
+
 /** The whole panel page. */
 export function gatePanelHtml(input: GatePanelInput): string {
   const { nonce, row, gateHtml } = input;
@@ -266,7 +271,7 @@ export function gatePanelHtml(input: GatePanelInput): string {
 <style>
 ${PANEL_STYLE}</style>
 </head>
-<body class="gate-${row.gate}" data-file="${escapeHtml(row.fileId)}" data-sha="${escapeHtml(row.sha256)}">
+<body class="gate-${row.gate}" data-file="${escapeHtml(row.fileId)}" data-sha="${escapeHtml(row.sha256)}"${chosenMark(row)}>
 <header class="bar">
 ${choice(row)}
   <span class="tools"><button type="button" class="secondary" id="save">Save a copy</button> <button type="button" class="secondary" id="full">Full screen</button></span>

@@ -265,18 +265,23 @@
   });
 
   // Messages: from a pane's own frame only a size or a screen name; from the window around the page (the VS Code panel)
-  // only "embedded". Anything else is ignored.
+  // only "embedded", with the variant that was chosen when there is one. Anything else is ignored.
   // A pane's frame is sandboxed without allow-same-origin, so its messages carry the opaque origin, the word 'null'; that is
   // checked with its window. The window around the page has a real origin, but a different one in every editor (a webview id
-  // this page is not told), so there the window object is the check, and "embedded" only hides what the panel draws itself.
+  // this page is not told), so there the window object is the check, and "embedded" only hides what the panel draws itself and
+  // picks the view a page with tabs opens on (once: the panel says the word twice, and a press in between stays).
+  var opensOn = null; // set by a layout with tabs: shows one view
   window.addEventListener('message', function (event) {
     var message = event.data;
     if (!message || typeof message !== 'object') {
       return;
     }
     if (window.parent !== window && event.source === window.parent) {
-      if (message.coai === 'embedded') {
+      if (message.coai === 'embedded' && !document.body.classList.contains('coai-embedded')) {
         document.body.classList.add('coai-embedded');
+        if (opensOn && typeof message.chosen === 'string' && Object.prototype.hasOwnProperty.call(docs, message.chosen)) {
+          opensOn(message.chosen);
+        }
         refit(); // the page's own rail is gone: the panes got wider
       }
       return;

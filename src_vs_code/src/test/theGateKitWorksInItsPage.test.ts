@@ -227,6 +227,14 @@ test('in the VS Code panel the page takes "embedded" from the window around it, 
   world.fromHost({ coai: 'embedded' });
   assert.equal(world.doc.body!.classList.contains('coai-embedded'), true);
   assert.equal(world.one('#coai-full').hidden, true);
+
+  // A decided file opens on the chosen variant; the word said again takes nobody back to it.
+  const decided = new GateWorld(builtPage('gate-design.html'), 'design.js', true);
+  decided.fromHost({ coai: 'embedded', chosen: 'v2' });
+  assert.equal(decided.one('[data-tab="v2"]').getAttribute('aria-selected'), 'true');
+  decided.click(decided.one('[data-tab="today"]'));
+  decided.fromHost({ coai: 'embedded', chosen: 'v2' });
+  assert.equal(decided.one('[data-tab="today"]').getAttribute('aria-selected'), 'true');
 });
 
 test('architecture page (layout B): the Show switch and the variant cards put the right views side by side; blocks explain themselves', () => {
