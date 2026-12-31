@@ -158,9 +158,12 @@ function rowToShow(open: OpenPanel, fresh: GateRow): GateRow {
   return leaves(open.row, row) ? open.row : row;
 }
 
-/** The panel of a file that is opened again: drawn once, also when only the language is another one. */
+/**
+ * The panel of a file that is opened again: drawn once, also when only the language is another one. While a choice is being
+ * recorded the page stays as it is: a new one would offer Send again.
+ */
 function drawAgain(open: OpenPanel, fresh: GateRow, language: GateLanguage): void {
-  if (open.language === language) {
+  if (open.sending || open.language === language) {
     redraw(open, fresh);
     return;
   }

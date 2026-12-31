@@ -6,7 +6,7 @@
   var picks = panes.slice(0, 2).map(function (pane) { return $('.coai-pick', pane.element); });
   var firstTab = document.body.getAttribute('data-first');
   // A drawing opens whole in width; a diagram is small, so it opens whole in both directions.
-  var opensAt = firstTab === 'all' ? fit : fitWidth;
+  var opensAt = document.body.classList.contains('coai-arch') ? fit : fitWidth;
 
   // What a tab shows, pane by pane.
   function viewsOf(tab) {
@@ -81,7 +81,6 @@
   };
   notesButton.addEventListener('click', function () { setNotes(notes.hidden); });
 
-  // A decided design opens on the chosen variant. An architecture stays on All, where the variants are seen together.
-  opensOn = firstTab === 'all' ? null : choose;
+  opensOn = choose; // a decided file opens on the chosen variant
   state.autoFit = opensAt;
   choose(firstTab === 'all' || docs[firstTab] ? firstTab : ids[0]);

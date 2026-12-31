@@ -233,7 +233,15 @@ test('opened again in another language the panel says the same file in other wor
   let answered = (): void => undefined;
   const host = (): import('../gatePanel').GatePanelHost => ({
     executable: () => '', latest: () => row, onChoice: () => { answered(); }, language: () => language,
-    others: { page: () => Promise.resolve({ html: builtPage('gate-design.html') }), choose: () => Promise.resolve({ type: 'result', done: true, sentence: 'Recorded.', recorded: true }) },
+    others: { page: () => Promise.resolve({ html: builtPage('gate-design.html') }), choose: async () => {
+      // Opened again in another language while the choice is being recorded: a new page would offer Send again.
+      const sent = webview.html;
+      language = 'es';
+      await panels.openGatePanel(row, host());
+      language = 'en';
+      assert.equal(webview.html, sent);
+      return { type: 'result', done: true, sentence: 'Recorded.', recorded: true };
+    } },
   });
   // A file that still waits, opened again after the setting changed: other words, the same drawing, and the same file and hash,
   // under which the page finds what was picked and written but not sent.

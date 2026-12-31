@@ -266,9 +266,9 @@ test('in the VS Code panel the page takes "embedded" from the window around it, 
 
   assert.deepEqual(tabOn(world), ['v1'], 'no choice, no other tab');
 
-  // "Neither" at the design gate, and any choice at the architecture gate, whose variants are seen together, change nothing.
-  for (const [page, chosen] of [['gate-design.html', 'neither'], ['gate-architecture.html', 'v2']] as const) {
-    const [asked, plain] = [chosen, undefined].map((one) => {
+  // "Neither" changes nothing at either gate.
+  for (const [page] of PAGES) {
+    const [asked, plain] = ['neither', undefined].map((one) => {
       const opened = new GateWorld(builtPage(page), true);
       opened.fromHost({ coai: 'embedded', ...(one === undefined ? {} : { chosen: one }) });
       assert.equal(opened.doc.body!.classList.contains('coai-embedded'), true);
@@ -278,12 +278,14 @@ test('in the VS Code panel the page takes "embedded" from the window around it, 
   }
 
   // A decided file opens on the chosen variant; the word said again takes nobody back to it.
-  const decided = new GateWorld(builtPage('gate-design.html'), true);
-  decided.fromHost({ coai: 'embedded', chosen: 'v2' });
-  assert.equal(decided.one('[data-tab="v2"]').getAttribute('aria-selected'), 'true');
-  decided.click(decided.one('[data-tab="today"]'));
-  decided.fromHost({ coai: 'embedded', chosen: 'v2' });
-  assert.equal(decided.one('[data-tab="today"]').getAttribute('aria-selected'), 'true');
+  for (const [page] of PAGES) {
+    const decided = new GateWorld(builtPage(page), true);
+    decided.fromHost({ coai: 'embedded', chosen: 'v2' });
+    assert.deepEqual(tabOn(decided), ['v2'], page);
+    decided.click(decided.one('[data-tab="today"]'));
+    decided.fromHost({ coai: 'embedded', chosen: 'v2' });
+    assert.deepEqual(tabOn(decided), ['today'], page);
+  }
 
   // The first word can come late, on load: a tab that was pressed before it stays too.
   const pressed = new GateWorld(builtPage('gate-design.html'), true);
