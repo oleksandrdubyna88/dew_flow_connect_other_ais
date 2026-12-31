@@ -3,6 +3,14 @@
 > The next release of coai-mcp is 2.0.0, requested by hand with a `Release-As: 2.0.0` footer: the v1 data migration runs only from major version 2 (v2 epoch 1, E5).
 > What changes for a person is in `RELEASE_NOTES_2.0.md` at the repository root.
 
+## [3.3.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/mcp-v3.2.0...mcp-v3.3.0) (2026-12-31)
+
+
+### Features
+
+* **gates:** gate files and their decisions are kept in the database ([#1230](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1230)) ([0556844](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/0556844ee7d53cd25c2a49b4a95a2cf1f27fe85a))
+* **gates:** the sidebar shows only the gate files that wait, the log page shows what was decided ([#1231](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1231)) ([f1fd5dc](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/f1fd5dcfd260d04ca19ed5d41c2639af9166162b))
+
 ## [3.2.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/mcp-v3.1.1...mcp-v3.2.0) (2026-12-30)
 
 
