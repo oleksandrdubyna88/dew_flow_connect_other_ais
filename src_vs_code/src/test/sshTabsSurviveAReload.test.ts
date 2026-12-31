@@ -235,7 +235,7 @@ const roadTo = (record: string): Plugin => ({
       const head = 'export function findCredsRoad(ports: RoadPorts): RoadAnswer {';
       const text = readFileSync(args.path, 'utf8');
       assert.ok(text.includes(head), 'the road resolver still has the signature that this test replaces');
-      const road = JSON.stringify({ target: process.execPath, args: [FAKE, `--record=${record}`, `--list=${base64(LIST)}`, `--window-pid=${process.pid}`] });
+      const road = JSON.stringify({ target: process.execPath, args: [FAKE, `--record=${record}`, `--list=${base64(LIST)}`, `--window-pid=${process.pid}`, '--tools=creds_list,creds_folders,creds_open_terminal,creds_end_session'] });
 
       return { contents: text.replace(head, `${head}\n  if (ports.platform !== '') { return { found: true, road: ${road}, envNames: [] }; }`), loader: 'ts' };
     });
@@ -306,15 +306,16 @@ async function startShell(name: string, ...remembered: OpenTab[]) {
     credsStarted: async (): Promise<void> => {
       for (let look = 0; look < 5_000 && !asked; look += 1) { await new Promise((resolve) => { realSetTimeout(resolve, 1); }); }
     },
-    /** Presses Attach on the row of the session `work`; the view is drawn first. */
-    attachByHand: async (): Promise<void> => {
+    /** Presses a command on the row of the session `work`, and the button of its question if it has one; the view is drawn first. */
+    press: async (command: string): Promise<void> => {
       type Row = { readonly label: string; readonly children: readonly Row[] };
       const under = (rows: readonly Row[]): readonly Row[] => rows.flatMap((row) => [row, ...under(row.children)]);
       const view = editor.treeProviders.get('coai.sessions') as { readonly getChildren: () => Promise<readonly Row[]> };
       const row = under(await view.getChildren()).find((one) => one.label === 'work');
       assert.ok(row);
       assert.equal(asked, false, 'to draw the view does not start creds');
-      await editor.commands.get('coai.attachSession')?.(row);
+      (editor.vscode.window as Record<string, unknown>).showWarningMessage = (_title: string, _options: unknown, button?: string) => Promise.resolve(button);
+      await editor.commands.get(command)?.(row);
     },
     remembered: () => (context.workspaceState as RecordMemento).get<readonly unknown[]>(OPEN_TABS_KEY),
     /** Waits for the first open call to creds. */
@@ -375,20 +376,23 @@ test('a sidebar that is on screen at the start goes first: the step loads nothin
   }
 });
 
-test('Attach pressed in a window where creds sleeps starts creds first, and then asks it once', async () => {
-  const shell = await startShell('ssh-attach-starts-creds');
-  try {
-    const ready = shell.slowCreds();
-    const pressed = shell.attachByHand();
-    await shell.credsStarted();
-    await new Promise((resolve) => { setTimeout(resolve, 100); });
-    assert.equal(opensOf(shell.record).length, 0, 'creds is not asked before it has started');
-    ready();
-    await pressed;
+test('Attach and End pressed in a window where creds sleeps start creds first, and then ask it once', async () => {
+  for (const [command, tool] of [['coai.attachSession', 'creds_open_terminal'], ['coai.endSession', 'creds_end_session']]) {
+    const shell = await startShell('ssh-command-starts-creds');
+    const calls = (): readonly unknown[] => linesOf(shell.record).filter((line) => line.tool === tool).map((line) => line.entry);
+    try {
+      const ready = shell.slowCreds();
+      const pressed = shell.press(command);
+      await shell.credsStarted();
+      await new Promise((resolve) => { setTimeout(resolve, 100); });
+      assert.deepEqual([shell.credsRuns(), calls()], [true, []], `${command}: creds is not asked before it has started`);
+      ready();
+      await pressed;
 
-    assert.deepEqual(opensOf(shell.record).map((line) => [line.entry, line.sessionMode]), [['h1', 'create-or-attach']]);
-  } finally {
-    await shell.end();
+      assert.deepEqual(calls(), ['h1'], command);
+    } finally {
+      await shell.end();
+    }
   }
 });
 
@@ -414,7 +418,7 @@ test('the window is closed while Attach waits for the start of creds: nothing is
   let pressed: Promise<void>;
   let before: number;
   try {
-    pressed = shell.attachByHand();
+    pressed = shell.press('coai.attachSession');
     await shell.credsStarted();
     before = starts();
   } finally {
