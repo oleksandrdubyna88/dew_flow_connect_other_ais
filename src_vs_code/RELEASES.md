@@ -3,6 +3,15 @@
 > The next release of the extension is 2.0.0, requested by hand with a `Release-As: 2.0.0` footer: the v1 data migration runs only from major version 2 (v2 epoch 1, E5).
 > What changes for a person is in `RELEASE_NOTES_2.0.md` at the repository root.
 
+## [3.3.1](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/extension-v3.3.0...extension-v3.3.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **accounts:** the AI accounts page reads the hosts of open saved sessions ([#1246](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1246)) ([c630a50](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/c630a5023823b93ac5202e239e5a4d2fa12e7013))
+* **gates:** a decided design gate file opens on the chosen variant ([#1242](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1242)) ([68081c1](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/68081c17395eb5575b4646381209a5319fe890b2))
+* **sessions:** a session command starts CredsForDevs when it sleeps in the window ([#1244](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1244)) ([4c81778](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/4c81778152933af1570c8b827b11f6580b54019f))
+
 ## [3.3.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/extension-v3.2.0...extension-v3.3.0) (2026-12-31)
 
 
