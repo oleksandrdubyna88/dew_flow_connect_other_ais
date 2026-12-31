@@ -18,14 +18,18 @@ import { laneKeyOf, type SessionsLane } from '../../../src/sessionsLane';
 import type { AttachAnswer, SessionsReconnector, TabKeeper } from '../../../src/sessionsReconnector';
 import { OPEN_TABS_KEY } from '../../ids';
 
-/** What this file needs of the window's parts. */
+/** What this file needs of the window's parts; the window of `index.ts` extends it. */
 export interface RestoreParts {
   readonly client: CredsMcpClient;
   readonly controller: SessionsController;
+  /** The one lane of the person's session calls: one at a time, one per session (issue #1141). */
   readonly lane: SessionsLane;
   readonly reconnector: SessionsReconnector;
+  /** The records of new sessions, kept provisional until their terminal has proved itself (re-review finding 4). */
   readonly provisional: ProvisionalRecords;
+  /** The SSH sessions that are open in a tab of this window (issue #1221). */
   readonly tabs: OpenTabs;
+  /** Whether this is still the window of the module. */
   readonly live: () => boolean;
 }
 
