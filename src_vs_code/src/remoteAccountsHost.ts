@@ -16,7 +16,6 @@ import { hostPlatform } from './hostSide';
 import { defaultWslSeams, wslPortOf } from './remoteWsl';
 import type { WslPort } from './remoteWslRound';
 import { registerCommand } from './shellBridge';
-import { liveTerminals } from './terminalHost';
 
 /**
  * The `vscode` seams of the accounts round (E1.S3, contract C4 and C7) and the accounts tab's wiring (E2.S3). Host code: every decision AND every
@@ -70,9 +69,6 @@ export interface TerminalAccountsTestDoor {
 }
 
 export const terminalAccountsTestDoorOf = (accounts: TerminalAccounts): TerminalAccountsTestDoor => accounts.door;
-
-/** The terminals of this window, as the round reads them. */
-const windowTerminals = (): ReturnType<typeof liveTerminals> => liveTerminals(vscode.window.terminals);
 
 /** The window's one round: the driver (`remoteAccountsDriver.ts`, pure over its seams) bound to `vscode`, the keeper and the clock. */
 class AccountsWindow implements TerminalAccounts {
@@ -132,8 +128,8 @@ class AccountsWindow implements TerminalAccounts {
 
     return {
       test: this.test,
-      live: windowTerminals,
-      permitted: async () => typeof (await this.sessions.permission()) === 'object',
+      live: this.sessions.scope.live,
+      permitted: async () => typeof (await this.sessions.scope.look()) === 'object',
       may: (host) => this.sessions.may('round', host),
       standings: () => this.sessions.hostStandings(),
       call: async (host, mode, digest) => {
@@ -193,6 +189,12 @@ class AccountsWindow implements TerminalAccounts {
     return this.driver.refresh();
   }
 
+  /** The saved sessions were allowed: read them now, and show their blocks. */
+  widened = (): void => {
+    this.driver.widened();
+    guarded(this.redraw());
+  };
+
   openStarts(): Promise<boolean> {
     return this.driver.openStarts();
   }
@@ -211,12 +213,14 @@ class AccountsWindow implements TerminalAccounts {
     const file = (await this.sessions.roundStop()) === 'damaged';
     const list = readableOf(this.sessions.keeper.stored()).damaged;
 
+    const permission = await this.sessions.scope.look();
+
     return tableModel({
-      hosts: accountsHosts(windowTerminals()),
+      hosts: accountsHosts(this.sessions.scope.live()),
       memory: this.driver.memory(),
       standings: await this.sessions.hostStandings(),
       stopped: await this.driver.stoppedNow(),
-      permission: await this.sessions.permission(),
+      permission,
       damaged: file ? 'file' : list ? 'list' : undefined,
       round: this.roundNow(summary),
       windows: this.wslReads(),
@@ -276,6 +280,7 @@ export function bindTerminalAccounts(context: vscode.ExtensionContext, sessions:
     vscode.window.onDidOpenTerminal(() => { void accounts.rearm(); }),
     vscode.window.onDidCloseTerminal(accounts.closed),
     sessions.onChanged(() => { void accounts.changedList(); guarded(accounts.redraw()); }),
+    sessions.scope.onConsent(accounts.widened),
     accounts.onLanded((host) => { guarded(accounts.afterLanded(host)); }),
   );
   void accounts.changedList();
@@ -320,5 +325,6 @@ async function openTab(accounts: AccountsWindow, sessions: RemoteSessions): Prom
   await accounts.openTab();
   guarded(accounts.openStarts());
   await sessions.askPermissionFirst();
+  await sessions.askSavedFirst();
   await accounts.redraw();
 }

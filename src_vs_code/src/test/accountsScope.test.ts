@@ -1,0 +1,180 @@
+import '../../scripts/inRunFolder.cjs';
+import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import test from 'node:test';
+import { SavedScope, savedHost } from '../accountsScope';
+import { AccountsDriver } from '../remoteAccountsDriver';
+import type { DriverWorld } from '../remoteAccountsDriver';
+import { accountsHosts } from '../remoteAccountsRound';
+import { agyBlocksInMemory } from '../remoteAccountsAgyBlocks';
+import type { Merge } from '../remoteHosts';
+import { HOSTS_SAID } from '../remoteHostsSaid';
+import { permissionAsker } from '../remotePermission';
+import type { Allowed, Permission } from '../remotePermission';
+import { hostNames } from '../sshConfigMatch';
+import type { LiveTerminal } from '../terminalSource';
+import { ownedTemp } from './ownedTemp';
+import { claudeFound } from './roundFakes';
+
+/** Issue #1245: the accounts page reads the hosts of the open SAVED sessions, only after a question that named them, and only while that permission stands. */
+
+const T1 = '2026-12-01T10:00:00.000Z';
+const T2 = '2026-12-02T10:00:00.000Z';
+const tab = (name: string, exited = false): LiveTerminal => ({ key: { name }, name, exited });
+
+interface World {
+  readonly scope: SavedScope;
+  permission: Permission;
+  names: string[];
+  tabs: LiveTerminal[];
+  raised: number;
+  consents: number;
+}
+
+function world(init: Partial<Pick<World, 'permission' | 'names' | 'tabs'>> = {}, windows = true): World {
+  let row: unknown;
+  const commit = <C, R>(_key: string, change: C, merge: Merge<C, R>): Promise<R> => {
+    const { next, result } = merge(row, change);
+    row = next === undefined ? row : next.value;
+
+    return Promise.resolve(result);
+  };
+  const mine: World = {
+    permission: init.permission ?? { given: T1 }, names: init.names ?? ['ai1'], tabs: init.tabs ?? [tab('Creds SSH: work / ai1 [orc]')], raised: 0, consents: 0,
+    scope: new SavedScope({
+      terminals: () => mine.tabs, names: () => Promise.resolve(new Set(mine.names)), permission: () => Promise.resolve(mine.permission), stored: () => row, commit, windows: () => windows,
+    }),
+  };
+  mine.scope.onConsent(() => { mine.consents += 1; });
+
+  return mine;
+}
+
+const answer = (mine: World, said: boolean, meanwhile: () => void = () => undefined) => (): Promise<boolean> => {
+  mine.raised += 1;
+  meanwhile();
+
+  return Promise.resolve(said);
+};
+
+const hostsNow = async (mine: World): Promise<readonly string[]> => {
+  await mine.scope.look();
+
+  return accountsHosts(mine.scope.live());
+};
+
+test('a saved session is a host only by the exact name of an ssh Host, and WSL only in a Windows window', () => {
+  const names = new Set(['ai1', 'WSL', 'wsl']);
+  const cases: readonly (readonly [string, boolean, string | undefined])[] = [
+    ['Creds SSH: ai1 [orc]', true, 'ai1'],
+    ['Creds SSH: my / folder / ai1 [orc]', true, 'ai1'],
+    ['Creds SSH: work / AI1 [orc]', true, undefined],
+    ['Creds SSH: work / other [orc]', true, undefined],
+    ['Creds SSH: wsl [orc]', true, undefined],
+    ['Creds SSH: WSL [orc]', true, undefined],
+    ['coai local: WSL: Ubuntu [coai]', true, 'wsl'],
+    ['coai local: WSL: Ubuntu [coai]', false, undefined],
+    ['coai local: This machine (pc) [coai]', true, undefined],
+    ['bash', true, undefined],
+  ];
+
+  assert.deepEqual(cases.map(([name, windows]) => savedHost(name, names, windows)), cases.map(([, , host]) => host));
+});
+
+test('a permission given before counts no saved session until its own question is allowed, and a new permission starts from nothing', async () => {
+  const mine = world({ tabs: [tab('Creds: old / s'), tab('Creds SSH: work / ai1 [orc]'), tab('Creds SSH: gone [x]', true)], names: ['ai1', 'gone'] });
+  assert.deepEqual(await hostsNow(mine), ['old']);
+  assert.equal(mine.scope.waits(), true);
+
+  await mine.scope.askFirst(answer(mine, true));
+  assert.deepEqual([await hostsNow(mine), mine.scope.waits(), mine.raised, mine.consents], [['ai1', 'old'], false, 1, 1]);
+
+  mine.permission = 'none';
+  assert.deepEqual([await hostsNow(mine), mine.scope.waits()], [['old'], false]);
+  mine.permission = { given: T2 };
+  assert.deepEqual([await hostsNow(mine), mine.scope.waits()], [['old'], true]);
+});
+
+test('Not now reads nothing and the icon does not ask again; the row of the hosts list does', async () => {
+  const mine = world();
+  await mine.scope.askFirst(answer(mine, false));
+  await mine.scope.askFirst(answer(mine, true));
+  assert.deepEqual([await hostsNow(mine), mine.raised, mine.consents, mine.scope.waits()], [[], 1, 0, true]);
+
+  await mine.scope.ask(answer(mine, true));
+  assert.deepEqual([await hostsNow(mine), mine.raised, mine.consents], [['ai1'], 2, 1]);
+});
+
+test('an Allow that comes after the permission was withdrawn and given anew consents to nothing', async () => {
+  const mine = world();
+  await mine.scope.askFirst(answer(mine, true, () => { mine.permission = { given: T2 }; }));
+
+  assert.deepEqual([await hostsNow(mine), mine.scope.waits()], [[], true]);
+});
+
+test('the first permission names the saved sessions in its question, and its Allow counts them with no second question; Not now counts nothing', async () => {
+  const mine = world({ permission: 'none' });
+  const shown: string[] = [];
+  let says = false;
+  const asker = permissionAsker({
+    raise: () => { shown.push(HOSTS_SAID.permissionDetail('Windows')); return Promise.resolve(says); },
+    permission: () => Promise.resolve(mine.permission),
+    allow: () => {
+      mine.permission = { given: T1 };
+
+      return Promise.resolve({ kind: 'given', grant: { utc: T1 }, floor: 0, restarted: false } as Allowed).then(mine.scope.allowed);
+    },
+    askedBefore: () => false, noteAsked: () => Promise.resolve(), notKept: () => '',
+  });
+  assert.equal(await asker.askFirst(), 'not-now');
+  assert.deepEqual(await hostsNow(mine), []);
+
+  says = true;
+  assert.equal(await asker.ask(), 'given');
+  await mine.scope.askFirst(answer(mine, true));
+  assert.deepEqual([await hostsNow(mine), mine.raised], [['ai1'], 0]);
+  assert.match(shown[1] ?? '', /“Creds SSH: …” tab.*“coai local: WSL: …” tab/u);
+});
+
+test('the round calls the host of a saved session right after the consent, and no longer once its name is gone from the ssh configuration', async () => {
+  const mine = world();
+  const calls: string[] = [];
+  const ended: (() => void)[] = [];
+  const driver = new AccountsDriver({
+    agy: agyBlocksInMemory(), test: false, live: mine.scope.live, permitted: async () => typeof (await mine.scope.look()) === 'object',
+    may: () => Promise.resolve('yes'), standings: () => Promise.resolve([]),
+    call: (host) => { calls.push(host); return Promise.resolve({ kind: 'answered', code: 0, stdout: host }); },
+    parse: (run) => claudeFound(`${run.stdout}@example.test`),
+    now: () => 1_000_000, setTimer: () => ({}), clearTimer: () => undefined, landed: () => { if (!driver.isRunning()) { ended.splice(0).forEach((one) => { one(); }); } },
+    log: () => undefined, wsl: () => undefined, readState: () => undefined, canBeShown: () => undefined,
+    door: {
+      stopRound: () => Promise.resolve({ kind: 'written', row: undefined, evicted: [] }), startRound: () => Promise.resolve({ kind: 'written', row: undefined, evicted: [] }),
+      roundStop: () => Promise.resolve('running'), commitKey: <C, R>(_key: string, change: C, merge: Merge<C, R>): Promise<R> => Promise.resolve(merge(undefined, change).result),
+    },
+  } as DriverWorld);
+  mine.scope.onConsent(() => { driver.widened(); });
+  await driver.runNow('refresh');
+  assert.deepEqual(calls, []);
+
+  const round = new Promise<void>((resolve) => { ended.push(resolve); });
+  await mine.scope.askFirst(answer(mine, true));
+  await round;
+  assert.ok(calls.length > 0 && calls.every((host) => host === 'ai1'), calls.join());
+
+  const before = calls.length;
+  mine.names = [];
+  await driver.runNow('refresh');
+  assert.equal(calls.length, before);
+  driver.dispose();
+});
+
+test('the names are the literal Host names: several on a line and those of an included file, no pattern, no line that takes a name out, none without a file', async () => {
+  const home = ownedTemp('coai-ssh-names-');
+  assert.deepEqual([...await hostNames(home)], []);
+
+  await mkdir(join(home, '.ssh'));
+  await writeFile(join(home, '.ssh', 'config'), 'Host ai1 ai2\n  User x\nHost web*\nHost lab !lab2\nInclude more\n');
+  await writeFile(join(home, '.ssh', 'more'), 'Host "deep"\n');
+  assert.deepEqual([...await hostNames(home)].sort(), ['ai1', 'ai2', 'deep']);
+});

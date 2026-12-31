@@ -9,6 +9,7 @@ import { notify, notifyAndAsk, notifyThen } from './notify';
 import { watchGlob } from './fileWatch';
 import { askPerson } from './personWait';
 import { thisSideLabel } from './consultantSides';
+import { SAVED_KEY, SavedScope } from './accountsScope';
 import { credsSession } from './credsSession';
 import { STATE_KEY, permissionRowOf, stateMerge } from './remoteAccountsRound';
 import { Committed, HostButton, commit as commitOne, HostChange, HostStanding, buttonsOf, changeOfButton, choicesOf, listedHosts, readableOf } from './remoteHosts';
@@ -22,6 +23,7 @@ import { hostsFolderMade, refusalsDiskOver } from './remoteRefusalsDisk';
 import { refusalsStore } from './remoteRefusalsStore';
 import { SETTLE, foundQuiet, putBackUntilHeld } from './storeSettle';
 import { runRemote } from './remoteSsh';
+import { hostNames } from './sshConfigMatch';
 import { liveTerminals } from './terminalHost';
 import { registerCommand } from './shellBridge';
 
@@ -66,6 +68,20 @@ const raisePermission = async (): Promise<boolean> =>
     modal: true,
     title: HOSTS_SAID.permissionTitle,
     detail: HOSTS_SAID.permissionDetail(sideLabel()),
+    actions: [ALLOW_READING, NOT_NOW],
+  })) === ALLOW_READING;
+
+/** The one more question (issue #1245), for a permission that was given before the saved sessions counted. Escape and *Not now* are `false`. */
+const raiseSaved = async (): Promise<boolean> =>
+  (await notifyAndAsk({
+    as: 'warning',
+    class: 'confirmation',
+    source: 'remoteSessions',
+    code: 'read-accounts-permission',
+    subject: 'saved-sessions',
+    modal: true,
+    title: HOSTS_SAID.savedTitle,
+    detail: HOSTS_SAID.savedDetail,
     actions: [ALLOW_READING, NOT_NOW],
   })) === ALLOW_READING;
 
@@ -124,6 +140,10 @@ export interface RemoteSessions {
   readonly askPermission: () => Promise<PermissionAsked>;
   /** The icon's press: asks only when the state row holds no `askedUtc` and the permission is not in force, and notes it BEFORE the modal. */
   readonly askPermissionFirst: () => Promise<PermissionAsked | 'asked-before'>;
+  /** The icon's press, after the permission: asks once whether the saved sessions count too, when one waits for that. */
+  readonly askSavedFirst: () => Promise<void>;
+  /** Which terminals of the window count as hosts to read. */
+  readonly scope: SavedScope;
   /** A person's *Withdraw*: narrows at once. */
   readonly withdraw: HostKeeper['withdraw'];
   /** The permission as the tab and the hosts list show it, from a fresh read of the disk. */
@@ -141,6 +161,8 @@ interface HostChoice extends vscode.QuickPickItem {
   readonly host?: string;
   /** The first row: the permission. */
   readonly permission?: 'none' | 'waiting' | 'damaged' | 'given';
+  /** The row that asks about the saved sessions. */
+  readonly saved?: true;
 }
 
 /** How the host stands, as a row of the hosts list (W4, W4b, W4c). */
@@ -227,8 +249,21 @@ async function chosenRow(rows: readonly HostChoice[]): Promise<HostChoice | unde
   return askPerson(() => vscode.window.showQuickPick(rows, { title: 'Hosts read over ssh', placeHolder: 'Choose the permission or a host' }));
 }
 
-const liveHostsOf = (): readonly string[] =>
-  liveTerminals(vscode.window.terminals).flatMap((one) => { const name = credsSession(one.name); return name.kind === 'session' ? [name.host] : []; });
+const liveHostsOf = (scope: SavedScope): readonly string[] =>
+  scope.live().flatMap((one) => { const name = credsSession(one.name); return name.kind === 'session' ? [name.host] : []; });
+
+/** The row that asks about the saved sessions, while one is open that waits for the answer. */
+const savedRow = (scope: SavedScope): readonly HostChoice[] => (scope.waits() ? [{ ...HOSTS_SAID.savedRow, saved: true }] : []);
+
+/** The scope of a window: its terminals, the names of its user's ssh configuration, and the answers in the profile. */
+const scopeOf = (keeper: HostKeeper, state: vscode.Memento): SavedScope => new SavedScope({
+  terminals: () => liveTerminals(vscode.window.terminals),
+  names: () => hostNames(),
+  permission: () => keeper.permission(),
+  stored: () => state.get(SAVED_KEY),
+  commit: keeper.commitKey,
+  windows: () => process.platform === 'win32',
+});
 
 /** The permission as the first row shows it: damage first (a list or a file that cannot be read), then what waits, then what is given. */
 async function permissionState(keeper: HostKeeper): Promise<'none' | 'waiting' | 'damaged' | { readonly given: string }> {
@@ -250,6 +285,7 @@ function permissionChoice(state: Awaited<ReturnType<typeof permissionState>>): H
 /** What a press on the permission's row needs: the keeper, the question's asker and whether a notice was raised by it. */
 interface Press {
   readonly keeper: HostKeeper;
+  readonly scope: SavedScope;
   readonly asker: ReturnType<typeof permissionAsker>;
   readonly raised: { notice: boolean };
 }
@@ -279,26 +315,29 @@ const PRESSED: Readonly<Record<NonNullable<HostChoice['permission']>, (press: Pr
 };
 
 /** The hosts' rows of the list: refused ∪ live ∪ stored, in code-unit order, each saying how it stands. */
-async function hostRows(keeper: HostKeeper, state: Awaited<ReturnType<typeof permissionState>>): Promise<readonly HostChoice[]> {
+async function hostRows({ keeper, scope }: Press, state: Awaited<ReturnType<typeof permissionState>>): Promise<readonly HostChoice[]> {
   const standings = await keeper.standings();
-  const listed = choicesOf(listedHosts(keeper.stored(), liveHostsOf()), standings);
+  const listed = choicesOf(listedHosts(keeper.stored(), liveHostsOf(scope)), standings);
 
   return listed.map((one) => hostChoice(one.host, one.standing, { permitted: typeof state === 'object', damaged: state === 'damaged' }));
 }
 
 /** The panel's list: the permission's row first, then the hosts; choosing a host asks again and commits the answer; Escape changes nothing. */
-async function changeHostsOf(keeper: HostKeeper, asker: ReturnType<typeof permissionAsker>, raised: { notice: boolean }): Promise<void> {
-  const state = await permissionState(keeper);
-  const chosen = await chosenRow([permissionChoice(state), ...(await hostRows(keeper, state))]);
+async function changeHostsOf(press: Press): Promise<void> {
+  await press.scope.look();
+  const state = await permissionState(press.keeper);
+  const chosen = await chosenRow([permissionChoice(state), ...savedRow(press.scope), ...(await hostRows(press, state))]);
   if (chosen !== undefined) {
-    await pressedRow(chosen, { keeper, asker, raised });
+    await pressedRow(chosen, press);
   }
 }
 
-/** The permission's row does what its state says; a host's row asks the change question for that host. */
+/** The permission's row does what its state says; the row of the saved sessions asks about them; a host's row asks the change question for that host. */
 async function pressedRow(chosen: HostChoice, press: Press): Promise<void> {
   if (chosen.permission !== undefined) {
     await PRESSED[chosen.permission](press);
+  } else if (chosen.saved) {
+    await press.scope.ask(raiseSaved);
   } else if (chosen.host !== undefined) {
     await changeHostOf(press.keeper, chosen.host);
   }
@@ -358,11 +397,11 @@ const noChange: vscode.Event<void> = () => ({ dispose: () => undefined });
 let boundQuestion: (() => Promise<boolean>) | undefined;
 
 /** The permission's one decision (`permissionAsker`) over this window's keeper and state row. Nothing but a person's press reaches it. */
-function askerOf(keeper: HostKeeper, state: vscode.Memento, raised: { notice: boolean }): ReturnType<typeof permissionAsker> {
+function askerOf(keeper: HostKeeper, scope: SavedScope, state: vscode.Memento, raised: { notice: boolean }): ReturnType<typeof permissionAsker> {
   return permissionAsker({
     raise: () => (boundQuestion ?? raisePermission)(),
     permission: () => keeper.permission(),
-    allow: () => keeper.allow(),
+    allow: () => keeper.allow().then(scope.allowed),
     askedBefore: () => permissionRowOf(state.get(STATE_KEY)).askedUtc !== undefined,
     noteAsked: () => keeper.commitKey(STATE_KEY, { asked: new Date().toISOString() }, stateMerge).then(() => undefined),
     notKept: (result) => allowNotKept(keeper, raised, result),
@@ -377,7 +416,8 @@ export function remoteSessionsOf(keeper: HostKeeper, state: vscode.Memento, run:
   const picked = new WeakMap<vscode.Terminal, Picked>();
   const latch = onePerTerminal<vscode.Terminal>();
   const raised = { notice: false };
-  const asker = askerOf(keeper, state, raised);
+  const scope = scopeOf(keeper, state);
+  const asker = askerOf(keeper, scope, state, raised);
   const seamsOf = (terminal: vscode.Terminal): RoadSeams => ({
     store: { may: (host) => keeper.may('session', host) as Promise<SessionAnswer> },
     askPermission: () => asker.ask(),
@@ -411,10 +451,12 @@ export function remoteSessionsOf(keeper: HostKeeper, state: vscode.Memento, run:
     changeHost: (host) => changeHostOf(keeper, host),
     askPermission: () => asker.ask(),
     askPermissionFirst: () => asker.askFirst(),
+    askSavedFirst: () => scope.askFirst(raiseSaved),
+    scope,
     withdraw: () => keeper.withdraw(),
     permission: () => keeper.permission(),
     onChanged,
-    changeHosts: () => changeHostsOf(keeper, asker, raised),
+    changeHosts: () => changeHostsOf({ keeper, scope, asker, raised }),
     keeper,
   };
 }

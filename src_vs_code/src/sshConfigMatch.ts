@@ -189,6 +189,9 @@ async function namesIn(home: string): Promise<Listed> {
   return { names: all.reverse().slice(0, MAX_NAMES), partial: names.partial || all.length > MAX_NAMES };
 }
 
+/** The literal `Host` names of the user's own ssh configuration, with the files it includes; none when there is no configuration. */
+export const hostNames = async (home: string = homedir()): Promise<ReadonlySet<string>> => new Set((await namesIn(home)).names.map((one) => one.alias));
+
 const isSound = (target: SshTarget): boolean => DESTINATION.test(target.destination) && (target.port === undefined || PORT.test(target.port));
 const hostOf = (target: SshTarget): string => target.destination.slice(target.destination.indexOf('@') + 1);
 

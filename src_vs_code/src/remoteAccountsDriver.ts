@@ -420,6 +420,15 @@ export class AccountsDriver {
     return answer;
   }
 
+  /** The person allowed more hosts to be read: a round at once, or right after the one that runs. */
+  widened(): void {
+    if (this.running) {
+      this.startPending = true;
+    } else {
+      void this.runNow('refresh');
+    }
+  }
+
   async openStarts(): Promise<boolean> {
     const unread = unreadHost(callableHosts(this.world.live(), this.wslOn()), this.memoryNow, await this.world.standings());
     const starts = openStarts({ running: this.running, lastEndMs: this.lastEndMs, now: this.world.now(), unreadHost: unread });
