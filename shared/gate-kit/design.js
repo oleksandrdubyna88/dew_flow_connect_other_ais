@@ -71,8 +71,12 @@
   });
 
   tabs.forEach(function (button) {
-    button.addEventListener('click', function () { choose(button.getAttribute('data-tab')); });
+    button.addEventListener('click', function () {
+      opensOn = null; // the person chose what to look at
+      choose(button.getAttribute('data-tab'));
+    });
   });
 
+  opensOn = choose;
   state.autoFit = fitWidth;
   choose(docs.v1 ? 'v1' : ids[0]);

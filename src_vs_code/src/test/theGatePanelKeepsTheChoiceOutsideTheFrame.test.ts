@@ -140,6 +140,7 @@ test('a decided file shows what was chosen and by whom, and offers nothing to pr
   for (const gate of ['design', 'architecture'] as const) {
     const chosen = new Panel({ ...ROW, gate, state: 'chosen', chosen: 'v1', by: 'models', note: '<b>short</b>' });
     assertDecided(chosen.doc, 'v1', /^✓ Variant 1 · Two lists — chosen by the models\. Note: <b>short<\/b>$/);
+    assert.deepEqual(chosen.toFrame, [{ coai: 'embedded', chosen: 'v1' }], 'the page in the frame can open on it');
     chosen.button('v2').click();
     assert.deepEqual(chosen.posted, []);
   }

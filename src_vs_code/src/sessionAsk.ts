@@ -24,6 +24,8 @@ export interface HostSource {
   readonly hostChoices: () => readonly HostChoice[];
   /** The sentence of the last read that failed, or `undefined` when it did not. */
   readonly readFailure: () => string | undefined;
+  /** Forgets the last read: the next `items` reads again. */
+  readonly refresh: () => void;
 }
 
 /** The answer of the host question: the host entries to pick from, or the sentence that says why there are none. */
@@ -46,8 +48,15 @@ export interface HostPick extends HostChoice {
 export const hostPicks = (hosts: readonly HostChoice[]): readonly HostPick[] =>
   hosts.map((one) => ({ ...one, label: one.name, description: [one.folder, one.user ?? ''].filter((part) => part !== '').join(' · ') }));
 
-export async function hostsForNew(source: HostSource, whileLoading: (work: Promise<unknown>) => Promise<unknown>): Promise<HostsAnswer> {
-  await whileLoading(source.items());
+/** The host entries for a new session. creds is started first (`wake`), which may take a while and is shown as loading too; a read that failed before, as it does while creds sleeps, is not the answer: it is read again. */
+export async function hostsForNew(source: HostSource, whileLoading: (work: Promise<unknown>) => Promise<unknown>, wake: () => Promise<unknown>): Promise<HostsAnswer> {
+  await whileLoading(wake().then(() => {
+    if (source.readFailure() !== undefined) {
+      source.refresh();
+    }
+
+    return source.items();
+  }));
   const failure = source.readFailure();
   if (failure !== undefined) {
     return { kind: 'none', sentence: `The host entries could not be read from creds. ${failure} Refresh the view to try again.` };

@@ -11,6 +11,7 @@ import { RestoreTabs } from '../restoreTabs';
 import type { CommandResult } from '../sessionCommands';
 import type { RecordMemento } from '../sessionRecords';
 import { SessionsReconnector, type TerminalLike } from '../sessionsReconnector';
+import { hostsForNew } from '../sessionAsk';
 import { ownedTemp } from './ownedTemp';
 import { reapOurs } from './reapOurs';
 import { bundleText, extensionContext, installEditor, LOADED, recordingEditor, writeProbe, writeShell } from './shellHarness';
@@ -234,7 +235,7 @@ const roadTo = (record: string): Plugin => ({
       const head = 'export function findCredsRoad(ports: RoadPorts): RoadAnswer {';
       const text = readFileSync(args.path, 'utf8');
       assert.ok(text.includes(head), 'the road resolver still has the signature that this test replaces');
-      const road = JSON.stringify({ target: process.execPath, args: [FAKE, `--record=${record}`, `--list=${base64(LIST)}`, `--window-pid=${process.pid}`] });
+      const road = JSON.stringify({ target: process.execPath, args: [FAKE, `--record=${record}`, `--list=${base64(LIST)}`, `--window-pid=${process.pid}`, '--tools=creds_list,creds_folders,creds_open_terminal,creds_end_session'] });
 
       return { contents: text.replace(head, `${head}\n  if (ports.platform !== '') { return { found: true, road: ${road}, envNames: [] }; }`), loader: 'ts' };
     });
@@ -269,8 +270,10 @@ async function startShell(name: string, ...remembered: OpenTab[]) {
   holder[LOADED] = [];
   holder[Symbol.for('coai.shell')] = undefined;
   const editor = recordingEditor();
+  let asked = false;
   let active = false;
-  (editor.vscode.extensions as Record<string, unknown>).getExtension = () => ({ get isActive() { return active; }, activate: () => { active = true; return Promise.resolve(); } });
+  let starting = Promise.resolve();
+  (editor.vscode.extensions as Record<string, unknown>).getExtension = () => ({ get isActive() { return active; }, activate: async () => { asked = true; await starting; active = true; } });
   const restoreEditor = installEditor(editor);
   const realSetTimeout = globalThis.setTimeout;
   const timers: Timer[] = [];
@@ -283,7 +286,7 @@ async function startShell(name: string, ...remembered: OpenTab[]) {
   keepingTimers(() => { entry.activate(context); });
 
   return {
-    record, timers, loaded: () => holder[LOADED], credsRuns: () => active,
+    record, timers, loaded: () => holder[LOADED], credsRuns: () => asked,
     /** The one timer that waits fires. */
     fire: () => { const due = timers.splice(0); assert.equal(due.length, 1); keepingTimers(() => { due[0]?.run(); }); },
     /** The editor asks for the sidebar; the answer is what the sidebar starts after its menu. */
@@ -292,9 +295,28 @@ async function startShell(name: string, ...remembered: OpenTab[]) {
 
       return holder[Symbol.for('coai.test.startSessions')] as () => Promise<void>;
     },
-    /** Waits until creds is started, which is before the first call to it. */
+    /** Creds takes its time to start, until the answer is called. */
+    slowCreds: (): (() => void) => {
+      let ready: () => void = () => undefined;
+      starting = new Promise((resolve) => { ready = resolve; });
+
+      return ready;
+    },
+    /** Waits until the start of creds is asked for; it may still be starting (`slowCreds`). */
     credsStarted: async (): Promise<void> => {
-      for (let look = 0; look < 5_000 && !active; look += 1) { await new Promise((resolve) => { realSetTimeout(resolve, 1); }); }
+      for (let look = 0; look < 5_000 && !asked; look += 1) { await new Promise((resolve) => { realSetTimeout(resolve, 1); }); }
+      assert.ok(asked, 'the start of creds is asked for');
+    },
+    /** Presses a command on the row of the session `work`, and the button of its question if it has one; the view is drawn first. */
+    press: async (command: string): Promise<void> => {
+      type Row = { readonly label: string; readonly children: readonly Row[] };
+      const under = (rows: readonly Row[]): readonly Row[] => rows.flatMap((row) => [row, ...under(row.children)]);
+      const view = editor.treeProviders.get('coai.sessions') as { readonly getChildren: () => Promise<readonly Row[]> };
+      const row = under(await view.getChildren()).find((one) => one.label === 'work');
+      assert.ok(row);
+      assert.equal(asked, false, 'to draw the view does not start creds');
+      (editor.vscode.window as Record<string, unknown>).showWarningMessage = (_title: string, _options: unknown, button?: string) => Promise.resolve(button);
+      await editor.commands.get(command)?.(row);
     },
     remembered: () => (context.workspaceState as RecordMemento).get<readonly unknown[]>(OPEN_TABS_KEY),
     /** Waits for the first open call to creds. */
@@ -353,4 +375,59 @@ test('a sidebar that is on screen at the start goes first: the step loads nothin
   } finally {
     await shell.end();
   }
+});
+
+test('Attach and End pressed in a window where creds sleeps start creds first, and then ask it once', async () => {
+  for (const [command, tool] of [['coai.attachSession', 'creds_open_terminal'], ['coai.endSession', 'creds_end_session']]) {
+    const shell = await startShell('ssh-command-starts-creds');
+    const calls = (): readonly unknown[] => linesOf(shell.record).filter((line) => line.tool === tool).map((line) => line.entry);
+    const ready = shell.slowCreds();
+    try {
+      const pressed = shell.press(command);
+      await shell.credsStarted();
+      await new Promise((resolve) => { setTimeout(resolve, 100); });
+      assert.deepEqual([shell.credsRuns(), calls()], [true, []], `${command}: creds is not asked before it has started`);
+      ready();
+      await pressed;
+
+      assert.deepEqual(calls(), ['h1'], command);
+    } finally {
+      ready();
+      await shell.end();
+    }
+  }
+});
+
+test('New starts creds first and does not answer with the read that failed while creds slept', async () => {
+  const creds = { runs: false, read: undefined as boolean | undefined };
+  const source = {
+    items: () => { creds.read ??= creds.runs; return Promise.resolve(); },
+    readFailure: () => (creds.read === false ? 'No CredsForDevs window answered.' : undefined),
+    hostChoices: () => (creds.read === true ? [{ id: 'h1', name: 'one', folder: '' }] : []),
+    refresh: () => { creds.read = undefined; },
+  };
+  await source.items();
+
+  const answer = await hostsForNew(source, (work) => { assert.equal(creds.runs, false, 'the start of creds is shown as loading too'); return work; }, async () => { await Promise.resolve(); creds.runs = true; });
+
+  assert.deepEqual(answer, { kind: 'hosts', hosts: [{ id: 'h1', name: 'one', folder: '' }] });
+});
+
+test('the window is closed while Attach waits for the start of creds: nothing is asked and no creds MCP is started afterwards', async () => {
+  const shell = await startShell('ssh-attach-window-closed');
+  const starts = (): number => linesOf(shell.record).filter((line) => line.method === 'start').length;
+  const ready = shell.slowCreds();
+  let pressed: Promise<void>;
+  let before: number;
+  try {
+    pressed = shell.press('coai.attachSession');
+    await shell.credsStarted();
+    before = starts();
+  } finally {
+    await shell.end();
+    ready();
+  }
+  await pressed;
+
+  assert.deepEqual([starts(), opensOf(shell.record).length], [before, 0]);
 });

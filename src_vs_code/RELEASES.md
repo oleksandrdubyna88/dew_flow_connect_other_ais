@@ -3,6 +3,22 @@
 > The next release of the extension is 2.0.0, requested by hand with a `Release-As: 2.0.0` footer: the v1 data migration runs only from major version 2 (v2 epoch 1, E5).
 > What changes for a person is in `RELEASE_NOTES_2.0.md` at the repository root.
 
+## [3.3.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/extension-v3.2.0...extension-v3.3.0) (2026-12-31)
+
+
+### Features
+
+* **gates:** the refresh icon also reads the servers that are open in this window's terminals ([#1226](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1226)) ([42e8b9c](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/42e8b9c935aa993d2bccf5f0121dcf48dcba6f9b))
+* **gates:** the sidebar shows only the gate files that wait, the log page shows what was decided ([#1231](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1231)) ([f1fd5dc](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/f1fd5dcfd260d04ca19ed5d41c2639af9166162b))
+
+
+### Bug Fixes
+
+* **gates:** the cards of the architecture gate panel show Good in green and Bad in red ([#1237](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1237)) ([f7a5abc](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/f7a5abc609311d7975a52f186e02e7820135df3c)), closes [#1236](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1236)
+* **sessions:** Resume of a local session continues the conversation that really ran in it ([#1234](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1234)) ([1478633](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/1478633a7b3c760fd87397795e2b32e0fd796606))
+* **sessions:** SSH session tabs come back when the window starts ([#1229](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1229)) ([bb009ee](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/bb009ee6e6204595f608ae92cc49abe036ae8329))
+* **sessions:** WSL sessions show their user name by themselves ([#1232](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1232)) ([06542c8](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/06542c887f7f696f4fa6a732ec1ed58018023f23))
+
 ## [3.2.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/extension-v3.1.0...extension-v3.2.0) (2026-12-30)
 
 

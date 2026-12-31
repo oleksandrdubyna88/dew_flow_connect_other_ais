@@ -219,8 +219,9 @@ test('a restart, for real: the record of a running session is corrected by itsel
     assert.deepEqual([seen('work'), seen('wor')], [{ kind: 'running', claude: { id: REAL, folder: work } }, { kind: 'absent' }], 'every window of the session is looked at, and a name is never a prefix of another');
 
     let drawn = 0;
+    const cleared: unknown[] = [];
     let remembered = false;
-    const claudes = new LocalClaudes({ ...deps, records, clock: { setTimeout: (action, ms) => { timers.push({ action, ms }); return 0; }, clearTimeout: () => undefined }, titles: () => ['coai local: This machine (pc) [work]', 'coai local: This machine (pc) [not-saved]'], remember: (open) => { remembered = open; }, live: () => live, changed: () => { drawn += 1; } });
+    const claudes = new LocalClaudes({ ...deps, records, clock: { setTimeout: (action, ms) => { timers.push({ action, ms }); return timers.length; }, clearTimeout: (handle) => { cleared.push(handle); } }, titles: () => ['coai local: This machine (pc) [work]', 'coai local: This machine (pc) [not-saved]'], remember: (open) => { remembered = open; }, live: () => live, changed: () => { drawn += 1; } });
     claudes.follow();
     claudes.follow();
     await until(() => timers.length > 0);
@@ -251,6 +252,8 @@ test('a restart, for real: the record of a running session is corrected by itsel
     assert.equal(readFileSync(log, 'utf8'), `${work} --resume ${SWITCHED} --name work\n`);
 
     live = false;
+    claudes.dispose();
+    assert.deepEqual(cleared, [2], 'the timer of the next minute ends with the window');
     timers[1].action();
     assert.equal(timers.length, 2, 'an ended window reads nothing more');
   } finally {

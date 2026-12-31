@@ -227,6 +227,33 @@ test('in the VS Code panel the page takes "embedded" from the window around it, 
   world.fromHost({ coai: 'embedded' });
   assert.equal(world.doc.body!.classList.contains('coai-embedded'), true);
   assert.equal(world.one('#coai-full').hidden, true);
+
+  assert.equal(world.one('[data-tab="v1"]').getAttribute('aria-selected'), 'true', 'no choice, no other tab');
+
+  // "Neither", and a layout without tabs, change nothing.
+  for (const [page, layout, chosen] of [['gate-design.html', 'design.js', 'neither'], ['gate-architecture.html', 'architecture.js', 'v2']] as const) {
+    const [asked, plain] = [chosen, undefined].map((one) => {
+      const opened = new GateWorld(builtPage(page), layout, true);
+      opened.fromHost({ coai: 'embedded', ...(one === undefined ? {} : { chosen: one }) });
+      assert.equal(opened.doc.body!.classList.contains('coai-embedded'), true);
+      return visiblePanes(opened).map(caption);
+    });
+    assert.deepEqual(asked, plain);
+  }
+
+  // A decided file opens on the chosen variant; the word said again takes nobody back to it.
+  const decided = new GateWorld(builtPage('gate-design.html'), 'design.js', true);
+  decided.fromHost({ coai: 'embedded', chosen: 'v2' });
+  assert.equal(decided.one('[data-tab="v2"]').getAttribute('aria-selected'), 'true');
+  decided.click(decided.one('[data-tab="today"]'));
+  decided.fromHost({ coai: 'embedded', chosen: 'v2' });
+  assert.equal(decided.one('[data-tab="today"]').getAttribute('aria-selected'), 'true');
+
+  // The first word can come late, on load: a tab that was pressed before it stays too.
+  const pressed = new GateWorld(builtPage('gate-design.html'), 'design.js', true);
+  pressed.click(pressed.one('[data-tab="today"]'));
+  pressed.fromHost({ coai: 'embedded', chosen: 'v2' });
+  assert.equal(pressed.one('[data-tab="today"]').getAttribute('aria-selected'), 'true');
 });
 
 test('architecture page (layout B): the Show switch and the variant cards put the right views side by side; blocks explain themselves', () => {
