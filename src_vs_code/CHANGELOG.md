@@ -1,5 +1,34 @@
 # Changelog
 
+## Extension 3.4.0 — 2026-12-31
+
+Install it together with Server 3.4.0. With an older server the pages of new gate files keep their old look and English.
+
+**The design gate and the architecture gate look and work the same, with little above the drawing (#1249).**
+
+- One row on top of the panel: the title, one button per variant, **Neither**, **Add a note**, **Send**, and icons for a saved
+  copy and full screen. One row in the page: **Today**, **1**, **2**, **3**, **Compare**, **All**, the screens, the mouse, the
+  marks, the zoom and **Texts**.
+- **Texts** opens all explanations at the right of the drawing.
+- Four drawings that are too small in one row stand two and two.
+- A decided file opens on the chosen variant at both gates.
+
+**The language of the gate texts is a setting (#1249).** **Language of the gate texts** (`coai.gateLanguage`): English, Russian,
+Ukrainian, German or Spanish. It counts for the buttons, the headings and the explanations that the agent writes. A file that is
+already drawn keeps its own language; the buttons around it follow the setting when you open it again. The sentences of a refused
+choice are still in English.
+
+## Server 3.4.0 — 2026-12-31
+
+Install it together with Extension 3.4.0.
+
+**One page for both gates, in the language you read (#1249).** The server builds the design gate and the architecture gate from
+one layout. It reads **Language of the gate texts** (`COAI_GATE_LANGUAGE`: en, ru, uk, de, es; anything else is English and is
+said in its notes). It tells the agent that draws and the models that review the drawing which language the person reads.
+
+- Gate files that exist already stay as they are.
+- `effort` and `risk` in a variants file stay the English words of the format; the page translates them.
+
 ## Extension 3.3.1 — 2026-12-31
 
 It works with Server 3.3.0; no new server is needed.
