@@ -7,7 +7,7 @@ import { isImagePath } from './imageStore';
 import type { CredsPort } from './sessionCommands';
 import type { SavedRecord } from './sessionRecords';
 import type { HostAddress, TitledSession } from './sessionsController';
-import { localLabel, localTitle, startedLocal, targetHere, type LocalHere } from './sessionsLocal';
+import { localTitleOf, startedLocal, type LocalHere } from './sessionsLocal';
 
 /**
  * Paste an image into the Claude session of the active terminal (issue #1187): the clipboard's image is stored where the session runs, and its path goes into Claude's input. Enter is never sent.
@@ -119,16 +119,9 @@ export function startedSsh(run: PasteTerminal['creationOptions'], address: HostA
 
 /** The local session of the terminal: the one record that this window can open, whose title and start words are the terminal's; else the refusal. */
 function localMatch(terminal: PasteTerminal, deps: PasteDeps): Matched | string {
-  const found = deps.records().filter((one) => titleOf(one, deps.here) === terminal.name && startedLocal(terminal.creationOptions, one.hostEntryId, one.sessionName, deps.here));
+  const found = deps.records().filter((one) => localTitleOf(one, deps.here) === terminal.name && startedLocal(terminal.creationOptions, one.hostEntryId, one.sessionName, deps.here));
 
   return found.length === 1 ? { port: deps.local, hostEntryId: found[0].hostEntryId, session: found[0].sessionName } : NOT_MATCHED;
-}
-
-/** The title of a record's local terminal, or `undefined` for a record of creds or of another machine. */
-function titleOf(record: SavedRecord, here: LocalHere): string | undefined {
-  const target = targetHere(record.hostEntryId, here);
-
-  return target === undefined ? undefined : localTitle(localLabel(target, here), record.sessionName);
 }
 
 /** The creds session of the terminal, against the list as creds gives it now, on a creds that takes an image; else the refusal. */

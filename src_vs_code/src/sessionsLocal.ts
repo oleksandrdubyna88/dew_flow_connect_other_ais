@@ -157,6 +157,13 @@ export function targetHere(id: string, here: LocalHere): LocalTarget | undefined
   return target?.machine === here.machine && opensFrom(target, here) ? target : undefined;
 }
 
+/** The title that the terminal of a record has in this window, or `undefined` for a record of creds or of a target that this window cannot open. */
+export function localTitleOf(record: { readonly hostEntryId: string; readonly sessionName: string }, here: LocalHere): string | undefined {
+  const target = targetHere(record.hostEntryId, here);
+
+  return target === undefined ? undefined : localTitle(localLabel(target, here), record.sessionName);
+}
+
 /** Whether this window can open the local target of `id`. */
 export const openableHere = (id: string, here: LocalHere): boolean => targetHere(id, here) !== undefined;
 

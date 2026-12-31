@@ -1,8 +1,7 @@
 import type { Clock } from './credsMcpSession';
 import type { CreateInput, SessionTarget } from './sessionCommands';
-import { isLocalId } from './sessionLocalId';
 import { isClaudeSessionId, isSessionFolder, isSessionNameOfRecord, type SavedRecord, type SavedRecords } from './sessionRecords';
-import { isRunning, shellOn, type LocalDeps } from './sessionsLocal';
+import { isRunning, localTitleOf, shellOn, type LocalDeps, type LocalHere } from './sessionsLocal';
 
 /**
  * Which Claude runs in a LOCAL tmux session (issue #1233): its session id and its folder, so that the record of the session holds the conversation that is really there, and never an id that coai made for a
@@ -148,17 +147,17 @@ export async function claudesIn(id: string, names: readonly string[], deps: Read
 /** How often the open local sessions are read. */
 export const FOLLOW_MS = 60_000;
 
-/** A saved session with a terminal in this window. */
-interface OpenSession {
-  readonly hostEntryId?: string | undefined;
-  readonly session: string;
-}
+/** The saved local sessions with a terminal in this window, by the titles of its terminals: it needs the records only, so it works before the view was ever drawn. */
+export const openLocals = (records: readonly SavedRecord[], titles: readonly string[], here: LocalHere): readonly SavedRecord[] =>
+  records.filter((one) => titles.includes(localTitleOf(one, here) ?? ''));
 
 export interface LocalClaudesDeps extends Reader {
   readonly records: SavedRecords;
   readonly clock: Clock;
-  /** The saved sessions that have a terminal in this window now, local or not. */
-  readonly open: () => readonly OpenSession[];
+  /** The titles of the terminals that are open in this window now. */
+  readonly titles: () => readonly string[];
+  /** Keeps for the next start of this window whether a local session was open: only then the module is loaded there without the view. */
+  readonly remember: (open: boolean) => void;
   /** Whether the window still lives: after its end nothing is read or written. */
   readonly live: () => boolean;
   /** A record changed: the view is built again from what was read already. */
@@ -168,19 +167,29 @@ export interface LocalClaudesDeps extends Reader {
 /** Keeps the records of local sessions on the conversation that really runs in them. */
 export class LocalClaudes {
   private following = false;
-  /** How many reads began, and the number of the read that each session was last kept from: a slow read that ends after a newer one of the same session is dropped. */
+  /** How many reads began, and the newest one of each session that said something: a slow read that ends after a newer one is dropped. */
   private begun = 0;
-  private readonly keptFrom = new Map<string, number>();
+  private readonly newest = new Map<string, { readonly read: number; readonly claude: Claude | undefined }>();
 
   public constructor(private readonly deps: LocalClaudesDeps) {}
 
-  /** What runs in one session now; its record (if there is one) takes over the id and the folder. */
+  /** What runs in one session now; its record (if there is one) takes over the id and the folder. When a newer read overtook this one, it reads again. */
   public async look(hostEntryId: string, session: string): Promise<SeenClaude> {
     const read = this.nextRead();
     const seen = (await claudesIn(hostEntryId, [session], this.deps))(session);
-    await this.keep(hostEntryId, session, seen.claude, read);
+    if (this.isOvertaken(keyOf(hostEntryId, session), read)) {
+      return this.look(hostEntryId, session);
+    }
+    await this.keep(hostEntryId, session, seen, read);
 
     return seen;
+  }
+
+  /** The record as it is to be written NOW: a new session's record waits for the proof of its terminal, and meanwhile (or just before) the Claude in it was read. */
+  public withNewest(record: SavedRecord): SavedRecord {
+    const claude = this.newest.get(keyOf(record.hostEntryId, record.sessionName))?.claude;
+
+    return claude === undefined ? record : { ...record, claudeSessionId: claude.id, folder: claude.folder };
   }
 
   /** Begins to follow the open sessions, once for each window; the first read is now. */
@@ -199,7 +208,9 @@ export class LocalClaudes {
   }
 
   private async readOpen(): Promise<void> {
-    for (const [id, names] of localsOf(this.deps.open())) {
+    const open = openLocals(this.deps.records.list(), this.deps.titles(), this.deps.here);
+    this.deps.remember(open.length > 0);
+    for (const [id, names] of byTarget(open)) {
       await this.readTarget(id, names);
     }
   }
@@ -210,7 +221,7 @@ export class LocalClaudes {
       const read = this.nextRead();
       const seen = await claudesIn(id, names, this.deps);
       for (const name of names) {
-        await this.keep(id, name, seen(name).claude, read);
+        await this.keep(id, name, seen(name), read);
       }
     }
   }
@@ -221,36 +232,36 @@ export class LocalClaudes {
     return this.begun;
   }
 
-  /** Whether no newer read of the session was kept already; this one is then the newest. */
-  private isNewest(key: string, read: number): boolean {
-    const newest = read > (this.keptFrom.get(key) ?? 0);
-    if (newest) {
-      this.keptFrom.set(key, read);
-    }
-
-    return newest;
+  private isOvertaken(key: string, read: number): boolean {
+    return read < (this.newest.get(key)?.read ?? 0);
   }
 
-  private async keep(hostEntryId: string, session: string, claude: Claude | undefined, read: number): Promise<void> {
-    if (claude === undefined || !this.deps.live() || !this.isNewest(`${hostEntryId}/${session}`, read)) {
+  private async keep(hostEntryId: string, session: string, seen: SeenClaude, read: number): Promise<void> {
+    const key = keyOf(hostEntryId, session);
+    if (!this.deps.live() || saysNothing(seen) || this.isOvertaken(key, read)) {
       return;
     }
-    const changed = await this.deps.records.learnClaude(hostEntryId, session, claude);
-    this.told(changed);
+    this.newest.set(key, { read, claude: seen.claude });
+    await this.learn(hostEntryId, session, seen.claude);
   }
 
-  private told(changed: boolean): void {
-    if (changed) {
+  private async learn(hostEntryId: string, session: string, claude: Claude | undefined): Promise<void> {
+    if (claude !== undefined && await this.deps.records.learnClaude(hostEntryId, session, claude)) {
       this.deps.changed();
     }
   }
 }
 
-/** The names of the open LOCAL sessions, by their target. */
-function localsOf(open: readonly OpenSession[]): ReadonlyMap<string, readonly string[]> {
-  const targets = new Map<string, string[]>();
-  for (const { hostEntryId = '', session } of open.filter((one) => isLocalId(one.hostEntryId ?? ''))) {
-    targets.set(hostEntryId, [...targets.get(hostEntryId) ?? [], session]);
+const keyOf = (hostEntryId: string, session: string): string => `${hostEntryId}/${session}`;
+
+/** A read that found neither a Claude nor surely no session. */
+const saysNothing = (seen: SeenClaude): boolean => seen.kind !== 'absent' && seen.claude === undefined;
+
+/** The names of the open sessions, by their target. */
+function byTarget(open: readonly SavedRecord[]): ReadonlyMap<string, readonly string[]> {
+  const targets = new Map<string, readonly string[]>();
+  for (const { hostEntryId, sessionName } of open) {
+    targets.set(hostEntryId, [...targets.get(hostEntryId) ?? [], sessionName]);
   }
 
   return targets;

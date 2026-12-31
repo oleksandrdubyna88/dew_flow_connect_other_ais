@@ -49,11 +49,14 @@ export const VIEW_SESSIONS = 'coai.sessions';
 /** The key of `workspaceState` that holds the SSH sessions open in a tab of this window (`src/openTabs.ts`): the shell looks at it before it loads the sessions module at the start of a window (issue #1221). */
 export const OPEN_TABS_KEY = 'coai.sessions.openTabs';
 
-/** Whether tabs are remembered for this window. */
+/** The key of `workspaceState` that says that a saved LOCAL session had a terminal in this window (issue #1233): the editor revives that terminal itself, and the module must follow which conversation runs in it. */
+export const LOCAL_OPEN_KEY = 'coai.sessions.localOpen';
+
+/** Whether this window had saved sessions open, so that the sessions module is needed at its start. */
 export const remembersTabs = (state: { readonly get: (key: string) => unknown }): boolean => {
   const tabs = state.get(OPEN_TABS_KEY);
 
-  return Array.isArray(tabs) && tabs.length > 0;
+  return state.get(LOCAL_OPEN_KEY) === true || (Array.isArray(tabs) && tabs.length > 0);
 };
 
 /** The chat tab's webview type, restored after a reload by a serializer. */

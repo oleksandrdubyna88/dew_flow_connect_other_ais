@@ -8,7 +8,8 @@ import { test } from 'node:test';
 import { claudesIn, LocalClaudes, makerFor, seenInput, seenIn, seenTarget } from '../localClaude';
 import { createCallArgs, resumeSession } from '../sessionCommands';
 import { localIdOf } from '../sessionLocalId';
-import { EARLIER_MAX, SavedRecords } from '../sessionRecords';
+import { EARLIER_MAX, SavedRecords, type SavedRecord } from '../sessionRecords';
+import { ProvisionalRecords } from '../sessionRecordConfirm';
 import { LocalPort, realLocalExec, type LocalHere, type LocalLaunch } from '../sessionsLocal';
 import { SessionsController } from '../sessionsController';
 import { buildRecordsTree } from '../sessionsTree';
@@ -98,21 +99,38 @@ test('the record: the id and its folder change together, in one write; the same 
   assert.equal((stored()[0].earlier as readonly string[]).length, EARLIER_MAX);
 });
 
-test('a slow read of the minute that ends after a newer read of the same session is dropped (#1233)', async () => {
+test('a slow read that a newer one overtook writes nothing and is not answered; a new session is saved with the Claude that was read last (#1233)', async () => {
   const { records, stored } = recordsOf({ hostEntryId: ID, sessionName: 'work', hostName: 'pc' });
-  const answers: ((id: string) => void)[] = [];
-  const exec = () => new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => { answers.push((id) => { resolve({ code: 0, stdout: `session work running\n${line(1, 0, 1, '-', { sessionId: id })}\n`, stderr: '' }); }); });
+  const answers: ((stdout: string) => void)[] = [];
+  const exec = () => new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => { answers.push((stdout) => { resolve({ code: 0, stdout, stderr: '' }); }); });
+  const runs = (id: string): string => `session work running\n${line(1, 0, 1, '-', { sessionId: id, cwd: '/live' })}\n`;
   const here: LocalHere = { machine: '0123abcd', host: 'deadbeef', hostLabel: 'pc', window: { kind: 'unix' }, home: '/home/me' };
-  let ended = false;
-  const claudes = new LocalClaudes({ here, exec, records, clock: { setTimeout: () => { ended = true; return 0; }, clearTimeout: () => undefined }, open: () => [{ hostEntryId: ID, session: 'work' }], live: () => true, changed: () => undefined });
-  claudes.follow();
-  await until(() => answers.length === 1);
+  const claudes = new LocalClaudes({ here, exec, records, clock: { setTimeout: () => 0, clearTimeout: () => undefined }, titles: () => [], remember: () => undefined, live: () => true, changed: () => undefined });
+  const slow = claudes.look(ID, 'work');
   const attach = claudes.look(ID, 'work');
-  answers[1](SWITCHED);
+  answers[1](runs(SWITCHED));
   await attach;
-  answers[0](REAL);
-  await until(() => ended);
-  assert.equal(stored()[0].claudeSessionId, SWITCHED);
+  answers[0](runs(REAL));
+  await until(() => answers.length === 3);
+  answers[2](runs(SWITCHED));
+  assert.deepEqual([(await slow).claude?.id, stored()[0].claudeSessionId], [SWITCHED, SWITCHED], 'an adopt that waited for it saves the answer');
+
+  // The record of a new session is written after 15 s, with what was known when it was opened; a terminal that was only shown again brings no id at all.
+  const captured = { hostEntryId: ID, sessionName: 'work', hostName: 'pc', claudeSessionId: REAL, folder: '/old' };
+  const due: (() => void)[] = [];
+  const clock = { setTimeout: (action: () => void) => { due.push(action); return 0; }, clearTimeout: () => undefined };
+  const written: SavedRecord[] = [];
+  const provisional = new ProvisionalRecords({ window: { onDidCloseTerminal: () => ({ dispose: () => undefined }) }, clock, add: (record) => { written.push(claudes.withNewest(record)); return Promise.resolve(true); }, say: () => undefined, confirmed: () => undefined, closedWhileConfirming: () => undefined, hosts: () => [] });
+  provisional.start({ record: captured, reused: false, started: true }, 'x');
+  due[0]();
+  provisional.start({ record: captured, reused: true, started: true }, 'x');
+  assert.deepEqual(written.map((one) => [one.claudeSessionId, one.folder]), [[SWITCHED, '/live'], [SWITCHED, '/live']]);
+
+  const gone = claudes.look(ID, 'work');
+  answers[3]('session work absent\n');
+  await gone;
+  provisional.start({ record: captured, reused: true, started: true }, 'x');
+  assert.deepEqual([claudes.withNewest(captured).claudeSessionId, written[2].claudeSessionId, written[2].folder], [REAL, undefined, undefined], 'what ran in a session that ended is not the Claude of the next one');
 });
 
 const hasTmux = spawnSync('tmux', ['-V']).status === 0;
@@ -156,11 +174,12 @@ test('a restart, for real: the record of a running session is corrected by itsel
     assert.deepEqual([seen('work'), seen('wor')], [{ kind: 'running', claude: { id: REAL, folder: work } }, { kind: 'absent' }], 'every window of the session is looked at, and a name is never a prefix of another');
 
     let drawn = 0;
-    const claudes = new LocalClaudes({ ...deps, records, clock: { setTimeout: (action, ms) => { timers.push({ action, ms }); return 0; }, clearTimeout: () => undefined }, open: () => [{ hostEntryId: ID, session: 'work' }, { hostEntryId: 'h-1', session: 'x' }], live: () => live, changed: () => { drawn += 1; } });
+    let remembered = false;
+    const claudes = new LocalClaudes({ ...deps, records, clock: { setTimeout: (action, ms) => { timers.push({ action, ms }); return 0; }, clearTimeout: () => undefined }, titles: () => ['coai local: This machine (pc) [work]', 'coai local: This machine (pc) [not-saved]'], remember: (open) => { remembered = open; }, live: () => live, changed: () => { drawn += 1; } });
     claudes.follow();
     claudes.follow();
     await until(() => timers.length > 0);
-    assert.deepEqual([stored()[0].claudeSessionId, stored()[0].folder, drawn, timers.map((one) => one.ms)], [REAL, work, 1, [60_000]]);
+    assert.deepEqual([stored()[0].claudeSessionId, stored()[0].folder, drawn, remembered, timers.map((one) => one.ms)], [REAL, work, 1, true, [60_000]], 'found by the title of its terminal and its record: no view was drawn');
 
     // `/resume` or `/clear` inside Claude: the same process writes another id, and the read of the next minute takes it.
     const file = join(sessions, readdirSync(sessions)[0]);

@@ -44,7 +44,7 @@ const NO_HOSTS = 'creds lists no host entry';
 const named = (controller: SessionsController, title: string): TitledSession | undefined => uniqueTitleMatch(title, controller.titledSessions(), controller.hostChoices());
 
 /** The saved sessions that have a terminal in this window now. */
-export const openHere = (controller: SessionsController): readonly TitledSession[] => vscode.window.terminals.filter((one) => one.exitStatus === undefined).flatMap((one) => named(controller, one.name) ?? []);
+const openHere = (controller: SessionsController): readonly TitledSession[] => vscode.window.terminals.filter((one) => one.exitStatus === undefined).flatMap((one) => named(controller, one.name) ?? []);
 
 const hasTab = (controller: SessionsController, tab: OpenTab): boolean => openHere(controller).some((one) => one.hostEntryId === tab.hostEntryId && one.session === tab.sessionName);
 

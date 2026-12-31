@@ -1,11 +1,24 @@
-// Adopt (issues #1167 and #1233): a tmux session that runs already on a local target is saved in coai, with the conversation and the folder of the Claude that really runs in it.
+// Adopt (issues #1167 and #1233), and the reader of the window that it needs: a tmux session that runs already on a local target is saved in coai, with the conversation and the folder of the Claude that really runs in it.
 import * as vscode from 'vscode';
-import type { Claude, LocalClaudes } from '../../../src/localClaude';
+import { realClock } from '../../../src/credsMcpSession';
+import { LocalClaudes, type Claude } from '../../../src/localClaude';
 import { resumeBoxProblem } from '../../../src/sessionAsk';
 import type { CommandResult } from '../../../src/sessionCommands';
 import type { SavedRecords } from '../../../src/sessionRecords';
 import type { HostChoice } from '../../../src/sessionsController';
-import type { RunningSessions } from '../../../src/sessionsLocal';
+import { realLocalExec, type LocalHere, type RunningSessions } from '../../../src/sessionsLocal';
+import { LOCAL_OPEN_KEY } from '../../ids';
+
+/** The reader of this window: which Claude runs in its open local sessions. */
+export const claudesOf = (context: vscode.ExtensionContext, records: SavedRecords, here: LocalHere, live: () => boolean, changed: () => void): LocalClaudes => new LocalClaudes({
+  here, records, live, changed, exec: realLocalExec, clock: realClock,
+  titles: () => vscode.window.terminals.filter((one) => one.exitStatus === undefined).map((one) => one.name),
+  remember: (open) => {
+    if ((context.workspaceState.get(LOCAL_OPEN_KEY) === true) !== open) {
+      void context.workspaceState.update(LOCAL_OPEN_KEY, open ? true : undefined);
+    }
+  },
+});
 
 /** A row of the second question of a local target: a new tmux session, or a running one to adopt. */
 type LocalPick = vscode.QuickPickItem & { readonly adopt?: string };

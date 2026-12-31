@@ -30,10 +30,10 @@ import type { SessionLeaf } from '../../../src/sessionsTree';
 import { waitingCallOf, type ViewItem } from '../../../src/sessionsView';
 import type { RestoreTabs } from '../../../src/restoreTabs';
 import type { SessionsModule } from '../../lazy';
-import { adoptSession, localPicks } from './adopt';
+import { adoptSession, claudesOf, localPicks } from './adopt';
 import { editorTerminals, localHereOf } from './here';
 import { pasteImage } from './pasteImage';
-import { keeperOf, openHere, openTabsOf, reconnectInLane, restoreOf, trackOpen, type RestoreParts } from './restore';
+import { keeperOf, openTabsOf, reconnectInLane, restoreOf, trackOpen, type RestoreParts } from './restore';
 
 mark('sessionsBody');
 
@@ -187,6 +187,7 @@ function windowOf(context: vscode.ExtensionContext): Window {
     const here = localHereOf();
     const local = new LocalPort({ here, terminals: editorTerminals, exec: realLocalExec });
     const controller = new SessionsController(client, { terminalNames: () => vscode.window.terminals.map((terminal) => terminal.name) }, () => { fire(); }, () => { window?.reconnector.sessionsChanged(); }, records, (id) => openableHere(id, here));
+    const claudes = claudesOf(context, records, here, () => window?.client === client, () => { controller.recordsChanged(); });
     const tabs = openTabsOf(context);
     // The reconnect of a dropped session: attach only, through the attach of the node (SPEC section F). The signal is the close of the session terminal with ssh's exit code (255 = lost
     // connection; `sessionReconnect.ts`); the attach asks for `attach-only`, so a reconnect never makes a session that the host no longer has.
@@ -204,7 +205,7 @@ function windowOf(context: vscode.ExtensionContext): Window {
     const provisional = new ProvisionalRecords({
       window: vscode.window,
       clock: realClock,
-      add: (record) => records.add(record),
+      add: (record) => records.add(claudes.withNewest(record)),
       say: (message) => { void notify({ as: 'warning', class: 'failure', source: 'sessions', code: 'sessions-record-dropped', title: 'A new session was not saved.', shown: message }); },
       confirmed: (info) => confirmedRecord(info),
       hosts: () => controller.hostChoices(),
@@ -215,11 +216,11 @@ function windowOf(context: vscode.ExtensionContext): Window {
     window = {
       ...parts,
       roadFound: road.found,
-      records, late, local, here,
-      claudes: new LocalClaudes({ here, exec: realLocalExec, records, clock: realClock, open: () => openHere(controller), live: parts.live, changed: () => { controller.recordsChanged(); } }),
+      records, late, local, here, claudes,
       restore: restoreOf(context, parts),
       subscriptions: subscriptionsOf(client, controller, late),
     };
+    claudes.follow();
   }
 
   return window;
@@ -762,7 +763,6 @@ function afterRows(open: Window): void {
   if (open.live()) {
     trackOpen(open);
     void open.restore.run();
-    open.claudes.follow();
   }
 }
 
