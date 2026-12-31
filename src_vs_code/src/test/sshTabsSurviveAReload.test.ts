@@ -305,6 +305,7 @@ async function startShell(name: string, ...remembered: OpenTab[]) {
     /** Waits until the start of creds is asked for; it may still be starting (`slowCreds`). */
     credsStarted: async (): Promise<void> => {
       for (let look = 0; look < 5_000 && !asked; look += 1) { await new Promise((resolve) => { realSetTimeout(resolve, 1); }); }
+      assert.ok(asked, 'the start of creds is asked for');
     },
     /** Presses a command on the row of the session `work`, and the button of its question if it has one; the view is drawn first. */
     press: async (command: string): Promise<void> => {
@@ -380,8 +381,8 @@ test('Attach and End pressed in a window where creds sleeps start creds first, a
   for (const [command, tool] of [['coai.attachSession', 'creds_open_terminal'], ['coai.endSession', 'creds_end_session']]) {
     const shell = await startShell('ssh-command-starts-creds');
     const calls = (): readonly unknown[] => linesOf(shell.record).filter((line) => line.tool === tool).map((line) => line.entry);
+    const ready = shell.slowCreds();
     try {
-      const ready = shell.slowCreds();
       const pressed = shell.press(command);
       await shell.credsStarted();
       await new Promise((resolve) => { setTimeout(resolve, 100); });
@@ -391,6 +392,7 @@ test('Attach and End pressed in a window where creds sleeps start creds first, a
 
       assert.deepEqual(calls(), ['h1'], command);
     } finally {
+      ready();
       await shell.end();
     }
   }
