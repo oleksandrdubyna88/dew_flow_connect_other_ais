@@ -195,9 +195,8 @@ class AccountsWindow implements TerminalAccounts {
     guarded(this.redraw());
   };
 
-  async openStarts(): Promise<boolean> {
-    await this.sessions.scope.look();
-
+  /** Called right after `openTab`, whose look it goes by. */
+  openStarts(): Promise<boolean> {
     return this.driver.openStarts();
   }
 

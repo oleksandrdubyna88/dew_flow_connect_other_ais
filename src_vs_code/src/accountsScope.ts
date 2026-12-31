@@ -73,7 +73,7 @@ function sshHost(entry: string, names: ReadonlySet<string>): string | undefined 
 const wslHost = (title: string, windows: boolean): string | undefined => (windows && WSL_TITLE.test(title) ? WSL : undefined);
 
 /** The host of a saved session's tab, or nothing when the tab is no saved session or its host cannot be read. */
-export function savedHost(name: string, names: ReadonlySet<string>, windows: boolean): string | undefined {
+function savedHost(name: string, names: ReadonlySet<string>, windows: boolean): string | undefined {
   if (name.startsWith(LOCAL_TITLE_PREFIX)) {
     return wslHost(name.slice(LOCAL_TITLE_PREFIX.length), windows);
   }
@@ -183,11 +183,11 @@ export class SavedScope {
     }
   }
 
-  /** Keeps the consent; the page is told only when it is for the permission that stands now. */
+  /** Keeps the consent; the page is told only when the permission that was answered for still stands. */
   private async consent(utc: string): Promise<void> {
     await this.note('given', utc);
     await this.look();
-    if (this.consented()) {
+    if (this.inForce === utc && this.consented()) {
       this.listeners.forEach((listener) => { listener(); });
     }
   }

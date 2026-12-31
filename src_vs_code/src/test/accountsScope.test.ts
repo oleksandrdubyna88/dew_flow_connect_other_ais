@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
-import { SavedScope, savedHost } from '../accountsScope';
+import { SavedScope } from '../accountsScope';
 import { AccountsDriver } from '../remoteAccountsDriver';
 import type { DriverWorld } from '../remoteAccountsDriver';
 import { accountsHosts } from '../remoteAccountsRound';
@@ -64,22 +64,24 @@ const hostsNow = async (mine: World): Promise<readonly string[]> => {
   return accountsHosts(mine.scope.live());
 };
 
-test('a saved session is a host only by the exact name of an ssh Host, and WSL only in a Windows window', () => {
-  const names = new Set(['ai1', 'WSL', 'wsl']);
-  const cases: readonly (readonly [string, boolean, string | undefined])[] = [
-    ['Creds SSH: ai1 [orc]', true, 'ai1'],
-    ['Creds SSH: my / folder / ai1 [orc]', true, 'ai1'],
-    ['Creds SSH: work / AI1 [orc]', true, undefined],
-    ['Creds SSH: work / other [orc]', true, undefined],
-    ['Creds SSH: wsl [orc]', true, undefined],
-    ['Creds SSH: WSL [orc]', true, undefined],
-    ['coai local: WSL: Ubuntu [coai]', true, 'wsl'],
-    ['coai local: WSL: Ubuntu [coai]', false, undefined],
-    ['coai local: This machine (pc) [coai]', true, undefined],
-    ['bash', true, undefined],
+test('a saved session is a host only by the exact name of an ssh Host, and WSL only in a Windows window', async () => {
+  const cases: readonly (readonly [string, boolean, readonly string[]])[] = [
+    ['Creds SSH: ai1 [orc]', true, ['ai1']],
+    ['Creds SSH: my / folder / ai1 [orc]', true, ['ai1']],
+    ['Creds SSH: work / AI1 [orc]', true, []],
+    ['Creds SSH: work / other [orc]', true, []],
+    ['Creds SSH: wsl [orc]', true, []],
+    ['Creds SSH: WSL [orc]', true, []],
+    ['coai local: WSL: Ubuntu [coai]', true, ['wsl']],
+    ['coai local: WSL: Ubuntu [coai]', false, []],
+    ['coai local: This machine (pc) [coai]', true, []],
+    ['bash', true, []],
   ];
-
-  assert.deepEqual(cases.map(([name, windows]) => savedHost(name, names, windows)), cases.map(([, , host]) => host));
+  for (const [name, windows, hosts] of cases) {
+    const mine = world({ tabs: [tab(name)], names: ['ai1', 'WSL', 'wsl'] }, windows);
+    await mine.scope.allowed({ kind: 'kept', grant: { utc: T1 } } as Allowed);
+    assert.deepEqual(await hostsNow(mine), hosts, `${name} on ${windows ? 'Windows' : 'Linux'}`);
+  }
 });
 
 test('a permission given before counts no saved session until its own question is allowed, and a new permission starts from nothing', async () => {
@@ -96,7 +98,7 @@ test('a permission given before counts no saved session until its own question i
   assert.deepEqual([await hostsNow(mine), mine.scope.waits()], [['old'], true]);
 });
 
-test('Not now reads nothing and the icon does not ask again; the row of the hosts list does', async () => {
+test('Not now reads nothing and the icon does not ask again; an explicit ask can still give the consent', async () => {
   const mine = world({ names: [] });
   await mine.scope.askFirst(answer(mine, true));
   assert.equal(mine.raised, 0, 'nothing waits, so nothing is asked and the one question is not used up');
@@ -117,6 +119,11 @@ test('an Allow that comes after the permission was withdrawn and given anew cons
   await mine.scope.askFirst(answer(mine, true, () => { mine.permission = { given: T2 }; }));
 
   assert.deepEqual([await hostsNow(mine), mine.scope.waits(), mine.consents], [[], true, 0]);
+
+  const other = world();
+  await other.scope.allowed({ kind: 'given', grant: { utc: T2 }, floor: 0, restarted: false } as Allowed);
+  await other.scope.askFirst(answer(other, true, () => { other.permission = { given: T2 }; }));
+  assert.deepEqual([await hostsNow(other), other.consents], [['ai1'], 0], 'the newer permission had its own consent: the late answer starts nothing');
 });
 
 test('two presses of the icon at one time raise one question', async () => {
