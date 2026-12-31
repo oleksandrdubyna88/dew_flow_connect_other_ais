@@ -17,15 +17,16 @@ public sealed class TheExtensionRunsThePagesTheBuilderWritesTests
     private const string Toggle = "<button type=\"button\" data-toggle=\"more-1\">Show more</button><p id=\"more-1\" hidden=\"hidden\">The hidden part</p>";
 
     [Theory]
-    [InlineData(GateKind.Design, "gate-design.html")]
-    [InlineData(GateKind.Architecture, "gate-architecture.html")]
-    public void The_committed_sample_page_is_what_the_builder_writes(GateKind gate, string name)
+    [InlineData(GateKind.Design, "en", "gate-design.html")]
+    [InlineData(GateKind.Architecture, "en", "gate-architecture.html")]
+    [InlineData(GateKind.Architecture, "de", "gate-architecture-de.html")]
+    public void The_committed_sample_page_is_what_the_builder_writes(GateKind gate, string language, string name)
     {
         // The design page's variant 1 has a data-toggle, so the shim suite can press it.
         var file = gate == GateKind.Design ? GateVariantsSamples.File(gate, GateVariantsSamples.Screen + Toggle) : GateVariantsSamples.File(gate);
         var check = GateVariantsReader.Read(file, gate);
         check.Errors.Should().BeEmpty();
-        var html = GatePage.Build(check.File!, Info, GateKit.Embedded).Html;
+        var html = GatePage.Build(check.File!, Info with { Language = language }, GateKit.Embedded).Html;
         var path = Path.Combine(ProductionSources.RepositoryRoot(), "src_vs_code", "src", "test", "fixtures", name);
         if (Environment.GetEnvironmentVariable("COAI_WRITE_GATE_SAMPLES") == "1")
         {

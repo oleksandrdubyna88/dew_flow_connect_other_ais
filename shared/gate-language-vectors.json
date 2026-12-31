@@ -1,0 +1,10 @@
+{
+  "why": [
+    "The language of the gate texts (issue #1248): the setting the extension writes and the server reads.",
+    "Both sides read THIS file in a test, so a code that only one side knows fails a test instead of showing a page in two languages."
+  ],
+  "key": "COAI_GATE_LANGUAGE",
+  "values": ["en", "ru", "uk", "de", "es"],
+  "default": "en",
+  "read": { "ru": "ru", " UK ": "uk", "De": "de", "fr": "en", "": "en" }
+}

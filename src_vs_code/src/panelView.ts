@@ -45,6 +45,7 @@ import type { AlsoMemory } from './consultantAlsoMemory';
 import { chatProvidersFromPresets, type ChatProviderList } from './chatModels';
 import { mainPrompt } from './chatPresets';
 import { ON_EXHAUSTED_CHOICES, gateNotes } from './onExhaustedPanel';
+import { GATE_LANGUAGES } from './gateLanguage';
 import { CoaiSettings, LANGUAGES, OnExhausted, enabledCodeRoles, keptPerSide, roleIsOn } from './settingsShape';
 import { type GatesRead, gatesBody, LOOK_BUTTON, type OtherGates } from './gatesList';
 import { HELP, HelpKey } from './help';
@@ -2249,6 +2250,18 @@ ${serverNotes(state, role)}
 /** The two answers to "who chooses at a gate", in the words of the Settings page (issue #1174). */
 const GATE_PICKER_CHOICES: readonly (readonly [string, string])[] = [['person', 'Wait for me'], ['models', 'Let the models pick']];
 
+/** The languages of the gate texts, each in its own words (issue #1248). */
+const GATE_LANGUAGE_CHOICES = GATE_LANGUAGES.map((code) => [code, LANGUAGES.find((one) => one.code === code)?.label ?? code] as const);
+
+/** Who chooses at each gate, and in which language the gates speak. */
+const gateFields = (s: CoaiSettings): string => `  <div class="field inline"><span class="label">Design gate</span>
+    ${segmentedRadio('designGatePicker', s.designGatePicker, 'Who chooses at the design gate', GATE_PICKER_CHOICES)}</div>
+  <div class="field inline"><span class="label">Architecture gate</span>
+    ${segmentedRadio('architectureGatePicker', s.architectureGatePicker, 'Who chooses at the architecture gate', GATE_PICKER_CHOICES)}</div>
+  <div class="field inline"><span class="label">Language of the gate texts</span>
+    ${segmentedRadio('gateLanguage', s.gateLanguage, 'Language of the gate texts', GATE_LANGUAGE_CHOICES)}</div>
+  <div class="hint">Buttons, headings and the agent\u2019s explanations. Words inside a drawing stay as they are in the product. Counts from the next file that Claude draws; no restart. A file that is already drawn keeps its language, but the buttons around it change when you open it again.</div>`;
+
 /** Each stage's role boxes, drawn. */
 interface RoleGroups {
   readonly plan: string;
@@ -2301,10 +2314,7 @@ ${tests}
 <div class="role-group">
   <div class="group-head">Design and architecture gates</div>
   <div class="hint">What <code>review_variants</code> runs, after a plan that declared <code>UI change: yes</code> or <code>Architecture change: yes</code>: one review round of the variants Claude drew, before you choose. The models that review plans review the variants. Whatever \u201CWhat a reviewer gets\u201D says, a CLI reviewer gets a read-only copy of the committed files here, to check the drawings against the product. An API, local or Team server reviewer gets the prompt only.</div>
-  <div class="field inline"><span class="label">Design gate</span>
-    ${segmentedRadio('designGatePicker', s.designGatePicker, 'Who chooses at the design gate', GATE_PICKER_CHOICES)}</div>
-  <div class="field inline"><span class="label">Architecture gate</span>
-    ${segmentedRadio('architectureGatePicker', s.architectureGatePicker, 'Who chooses at the architecture gate', GATE_PICKER_CHOICES)}</div>
+${gateFields(s)}
 ${gates}
 </div>
 <div class="field">

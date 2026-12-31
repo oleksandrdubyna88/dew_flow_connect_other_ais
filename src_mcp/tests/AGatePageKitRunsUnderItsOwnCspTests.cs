@@ -52,6 +52,9 @@ public sealed partial class AGatePageKitRunsUnderItsOwnCspTests
             Csp(frame).Should().Contain("'" + frameHash + "'");
         }
 
+        var german = GatePage.Build(check.File!, new GatePageInfo("repo", "feat/x", "the sidebar changes", []) { Language = "de" }, kit);
+        (german.PageScriptHash, german.FrameScriptHash).Should().Be((page.PageScriptHash, page.FrameScriptHash), "no word of a language is in a script");
+
         pageCsp.Should().StartWith("default-src 'none'").And.Contain("img-src data:").And.NotContain("unsafe-eval").And.NotContain("script-src 'unsafe-inline'");
     }
 
@@ -59,7 +62,7 @@ public sealed partial class AGatePageKitRunsUnderItsOwnCspTests
     {
         string Crlf(string name) => File.ReadAllText(Path.Combine(ProductionSources.RepositoryRoot(), "shared", "gate-kit", name))
             .Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", "\r\n", StringComparison.Ordinal);
-        return GateKit.FromTexts(Crlf("frame.js"), Crlf("frame.css"), Crlf("viewer.js"), Crlf("viewer.css"), Crlf("design.js"), Crlf("architecture.js"));
+        return GateKit.FromTexts(Crlf("frame.js"), Crlf("frame.css"), Crlf("viewer.js"), Crlf("viewer.css"), Crlf("layout.js"));
     }
 
     private static IEnumerable<string> Scripts(string html) =>

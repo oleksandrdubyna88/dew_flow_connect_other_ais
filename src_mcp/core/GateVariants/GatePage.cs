@@ -8,15 +8,19 @@ namespace CoaiMcp.Core.GateVariants;
 /// <param name="Branch">The branch.</param>
 /// <param name="Reason">The plan's one-sentence reason for this gate (its <c>UI change</c> or <c>Architecture change</c> line).</param>
 /// <param name="ReviewLines">The review result in plain lines (findings per variant, which were fixed); empty before a review.</param>
-public sealed record GatePageInfo(string Repository, string Branch, string Reason, IReadOnlyList<string> ReviewLines);
+public sealed record GatePageInfo(string Repository, string Branch, string Reason, IReadOnlyList<string> ReviewLines)
+{
+    /// <summary>The language of coai's own words on the page and of the texts of the file, one of <see cref="GateLanguages.All"/>.</summary>
+    public string Language { get; init; } = GateLanguages.English;
+}
 
 /// <summary>A built gate page and the two script hashes its CSP allows (they go into the file's <c>meta.json</c>).</summary>
 public sealed record GatePageResult(string Html, string PageScriptHash, string FrameScriptHash);
 
 /// <summary>
-/// Builds the one HTML file a gate shows (issue #1174, plan sections 6 and 7): layout A for the design gate, layout B for
-/// the architecture gate, every mockup and diagram in a sandboxed <c>srcdoc</c> frame, the kit's two scripts allowed by
-/// hash and nothing else.
+/// Builds the one HTML file a gate shows (issue #1174, plan sections 6 and 7): one layout for both gates (issue #1248), a row
+/// of tools over the drawings and the texts at the right, every mockup and diagram in a sandboxed <c>srcdoc</c> frame, the
+/// kit's two scripts allowed by hash and nothing else.
 /// </summary>
 /// <remarks>
 /// <para>Only a <see cref="GateVariantsFile"/> reaches this builder, so every markup and diagram it writes was rebuilt by
@@ -24,7 +28,8 @@ public sealed record GatePageResult(string Html, string PageScriptHash, string F
 /// <para>The frames are kept in <c>#coai-docs</c> as attributes and loaded by the page script into the panes, so a pane can
 /// show any view. A <c>srcdoc</c> frame inherits the page's CSP, and each frame document repeats it.</para>
 /// <para>The page carries no choice buttons. In VS Code the panel draws them outside the frame (plan section 6.5) and tells
-/// the page <c>embedded</c>; a saved copy says where the choice is made.</para>
+/// the page <c>embedded</c>; a saved copy says where the choice is made. <c>data-layout</c> on the body says which rows the page
+/// has, so a panel knows what it must not draw a second time; a page without it is of coai 3.3 or older.</para>
 /// </remarks>
 public static class GatePage
 {
@@ -35,36 +40,33 @@ public static class GatePage
     /// <summary>Builds the page of <paramref name="file"/>.</summary>
     public static GatePageResult Build(GateVariantsFile file, GatePageInfo info, GateKit kit)
     {
-        var pageScript = kit.PageScript(file.Gate);
+        var pageScript = kit.PageScript;
         var pageHash = GateKit.Hash(pageScript);
         var frameHash = GateKit.Hash(kit.FrameScript);
         var csp = Csp(pageHash, frameHash);
         var views = Views(file);
         var design = file.Gate == GateKind.Design;
+        var say = GateLabels.In(info.Language);
 
         var html = new StringBuilder(64 * 1024);
-        html.Append("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
+        html.Append("<!DOCTYPE html>\n<html lang=\"").Append(say.Language).Append("\">\n<head>\n<meta charset=\"utf-8\">\n")
             .Append("<meta http-equiv=\"Content-Security-Policy\" content=\"").Append(Attr(csp)).Append("\">\n")
             .Append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
-            .Append("<title>").Append(Text((design ? "Design gate · " : "Architecture gate · ") + file.Title)).Append("</title>\n")
+            .Append("<title>").Append(Text(GateName(file.Gate, say) + " · " + file.Title)).Append("</title>\n")
             .Append("<style>").Append(kit.ViewerCss).Append("</style>\n</head>\n")
-            .Append("<body class=\"coai-gate ").Append(design ? "coai-design" : "coai-arch").Append("\">\n");
+            .Append("<body class=\"coai-gate ").Append(design ? "coai-design" : "coai-arch").Append("\" data-layout=\"2\" data-first=\"")
+            .Append(design ? Attr(file.Variants[0].Id) : "all").Append("\">\n");
 
-        Header(html, file, info);
-        if (design)
-        {
-            DesignLayout(html, file, info, views);
-        }
-        else
-        {
-            ArchitectureLayout(html, file, info, views);
-        }
+        Header(html, file, info, say);
+        Tools(html, views, say);
+        Drawings(html, views, design ? (960, 600) : (320, 200), say);
+        Notes(html, file, info, say);
 
         html.Append("<div id=\"coai-docs\" hidden>\n");
         foreach (var view in views)
         {
             var screens = "[" + string.Join(",", view.Screens.Select(s => Json(s.Name))) + "]";
-            html.Append("<div data-view=\"").Append(Attr(view.Id)).Append("\" data-name=\"").Append(Attr(Label(view)))
+            html.Append("<div data-view=\"").Append(Attr(view.Id)).Append("\" data-name=\"").Append(Attr(Label(view, say)))
                 .Append("\" data-screens=\"").Append(Attr(screens))
                 .Append("\" data-srcdoc=\"").Append(Attr(FrameDocument(view, file.Gate, csp, kit))).Append("\"></div>\n");
         }
@@ -85,168 +87,117 @@ public static class GatePage
         return views;
     }
 
-    private static string Label(GateView view) =>
-        view.Id == "today" ? "Today" : "Variant " + view.Id[1..] + " · " + view.Name;
+    private static string GateName(GateKind gate, GateLabels say) => gate == GateKind.Design ? say.DesignGate : say.ArchitectureGate;
 
-    private static void Header(StringBuilder html, GateVariantsFile file, GatePageInfo info)
-    {
-        html.Append("<header class=\"coai-top\"><h1>").Append(Text(file.Title)).Append("</h1>")
-            .Append("<span class=\"coai-pill\">").Append(file.Gate == GateKind.Design ? "Design gate" : "Architecture gate").Append("</span>")
+    private static string Label(GateView view, GateLabels say) =>
+        view.Id == "today" ? say.Today : say.Variant + " " + view.Id[1..] + " · " + view.Name;
+
+    /// <summary>The title row. A panel that shows the title itself says so, and the page hides this row.</summary>
+    private static void Header(StringBuilder html, GateVariantsFile file, GatePageInfo info, GateLabels say) =>
+        html.Append("<header class=\"coai-top\"><h1 title=\"").Append(Attr(file.Title)).Append("\">").Append(Text(file.Title)).Append("</h1>")
+            .Append("<span class=\"coai-pill\">").Append(GateName(file.Gate, say)).Append("</span>")
             .Append("<span class=\"coai-where\">").Append(Text(info.Repository)).Append(" · ").Append(Text(info.Branch)).Append("</span>")
             .Append("<span class=\"coai-spacer\"></span>")
-            .Append("<button type=\"button\" id=\"coai-full\" hidden>Full screen</button></header>\n");
-        if (info.Reason.Length > 0)
-        {
-            html.Append("<p class=\"coai-reason\">").Append(Text(info.Reason)).Append("</p>\n");
-        }
-    }
+            .Append("<button type=\"button\" id=\"coai-full\" hidden>").Append(say.FullScreen).Append("</button></header>\n");
 
-    private static void Tools(StringBuilder html, bool design, IReadOnlyList<GateView> views)
+    /// <summary>The one row over the drawings: what is shown, its screen, the mouse, the marks, the zoom and the texts.</summary>
+    private static void Tools(StringBuilder html, IReadOnlyList<GateView> views, GateLabels say)
     {
-        html.Append("<div class=\"coai-tools\">");
-        if (!design)
-        {
-            html.Append("Show <span class=\"coai-seg\" role=\"group\" aria-label=\"Show\">");
-            foreach (var (key, label) in ShowChoices(views))
-            {
-                html.Append("<button type=\"button\" data-show=\"").Append(Attr(key)).Append("\">").Append(Text(label)).Append("</button>");
-            }
-
-            html.Append("</span>");
-        }
-
-        html.Append("<span class=\"coai-seg\" role=\"group\" aria-label=\"Mouse\"><button type=\"button\" data-mode=\"use\" class=\"on\">Interact</button>")
-            .Append("<button type=\"button\" data-mode=\"move\">Move and zoom</button></span>")
-            .Append("<label><input type=\"checkbox\" id=\"coai-marks\" checked> Show change marks</label>")
-            .Append("<span class=\"coai-legend\"><span class=\"a\">added</span><span class=\"c\">changed</span><span class=\"d\">removed</span></span>")
-            .Append("<span class=\"coai-spacer\"></span>Zoom ")
-            .Append("<button type=\"button\" data-zoom=\"out\" aria-label=\"Zoom out\">−</button><span id=\"coai-zoom-value\">100%</span>")
-            .Append("<button type=\"button\" data-zoom=\"in\" aria-label=\"Zoom in\">+</button>")
-            .Append("<button type=\"button\" data-zoom=\"fit\">Fit</button><button type=\"button\" data-zoom=\"reset\">100%</button></div>\n");
-    }
-
-    /// <summary>Layout B's "Show" switch: everything first, then Today with each variant, then each pair of variants.</summary>
-    private static List<(string Key, string Label)> ShowChoices(IReadOnlyList<GateView> views)
-    {
-        static string Short(GateView view) => view.Id == "today" ? "Today" : view.Id[1..];
-        var choices = new List<(string, string)>
-        {
-            (string.Join(' ', views.Select(v => v.Id)), string.Join(" + ", views.Select(Short))),
-        };
-        var today = views.FirstOrDefault(v => v.Id == "today");
-        var variants = views.Where(v => v.Id != "today").ToList();
-        if (today is not null)
-        {
-            choices.AddRange(variants.Select(v => ("today " + v.Id, "Today | " + Short(v))));
-        }
-
-        for (var i = 0; i < variants.Count; i++)
-        {
-            for (var j = i + 1; j < variants.Count; j++)
-            {
-                choices.Add((variants[i].Id + " " + variants[j].Id, Short(variants[i]) + " | " + Short(variants[j])));
-            }
-        }
-
-        // By key: with no Today and two variants, "everything" and "the pair" are the same two panes.
-        return choices.DistinctBy(c => c.Item1).ToList();
-    }
-
-    private static void Pane(StringBuilder html, bool picker, int width, int height)
-    {
-        html.Append("<div class=\"coai-pane\" data-width=\"").Append(width.ToString(CultureInfo.InvariantCulture))
-            .Append("\" data-height=\"").Append(height.ToString(CultureInfo.InvariantCulture)).Append("\">")
-            .Append("<div class=\"coai-pane-head\">");
-        if (picker)
-        {
-            html.Append("<select class=\"coai-pick\" aria-label=\"View\" hidden></select>");
-        }
-
-        html.Append("<span class=\"coai-cap\"></span><span class=\"coai-screens\"></span></div>")
-            .Append("<div class=\"coai-viewport\"><div class=\"coai-zoom\"><iframe sandbox=\"allow-scripts\" title=\"\"></iframe>")
-            .Append("<div class=\"coai-shield\"></div></div></div></div>\n");
-    }
-
-    private static void DesignLayout(StringBuilder html, GateVariantsFile file, GatePageInfo info, IReadOnlyList<GateView> views)
-    {
-        html.Append("<nav class=\"coai-tabs\" role=\"tablist\">");
+        html.Append("<div class=\"coai-tools\"><nav class=\"coai-tabs\" role=\"tablist\">");
         foreach (var view in views)
         {
-            html.Append("<button type=\"button\" role=\"tab\" data-tab=\"").Append(Attr(view.Id)).Append("\">").Append(Text(Label(view))).Append("</button>");
+            Tab(html, view.Id, view.Id == "today" ? say.Today : view.Id[1..], Label(view, say));
         }
 
-        html.Append("<button type=\"button\" role=\"tab\" data-tab=\"compare\">Compare</button></nav>\n");
-        Tools(html, design: true, views);
-        html.Append("<main class=\"coai-main\"><section class=\"coai-stage\"><div class=\"coai-panes\">\n");
-        Pane(html, picker: true, 960, 600);
-        Pane(html, picker: true, 960, 600);
-        html.Append("</div></section>\n<aside class=\"coai-notes\">\n");
-        if (file.Today is null)
-        {
-            html.Append("<p class=\"coai-small\">This page does not exist yet, so there is no Today.</p>\n");
-        }
-
-        Section(html, "h2", "What changes", file.WhatChanges);
-        Section(html, "h2", "How", file.How);
-        Section(html, "h2", "What it affects", file.Affects);
-        html.Append("<h2>Variants</h2>\n");
-        foreach (var variant in file.Variants)
-        {
-            Card(html, variant, file.Recommended == variant.Id);
-        }
-
-        html.Append("<h2>Comparison</h2>\n");
-        ComparisonTable(html, file.Comparison);
-        Recommendation(html, file, "h2");
-        Review(html, info, "h2");
-        html.Append("<p class=\"coai-small\">The mockups are drawn by an AI from markup; nobody rendered them for the reviewers. Data in them is made up.</p>\n")
-            .Append("</aside></main>\n")
-            .Append("<footer class=\"coai-choice\">The choice is made in the coai panel in VS Code (one button per variant, or \"Neither\" with a note).</footer>\n");
+        Tab(html, "compare", say.Compare, say.Compare);
+        Tab(html, "all", say.All, say.AllTip);
+        html.Append("</nav><select id=\"coai-screens\" aria-label=\"").Append(say.Screen).Append("\" title=\"").Append(say.Screen).Append("\" hidden></select>")
+            .Append("<span class=\"coai-seg\" role=\"group\" aria-label=\"").Append(say.Mouse).Append("\"><button type=\"button\" data-mode=\"use\" class=\"on\">")
+            .Append(say.Interact).Append("</button><button type=\"button\" data-mode=\"move\" title=\"").Append(say.MoveTip).Append("\">").Append(say.Move)
+            .Append("</button></span><label title=\"").Append(say.MarksTip).Append(": ").Append(say.Added).Append(", ").Append(say.Changed).Append(", ").Append(say.Removed)
+            .Append("\"><input type=\"checkbox\" id=\"coai-marks\" checked> ").Append(say.Marks).Append(' ');
+        Legend(html, say);
+        html.Append("</label><span class=\"coai-spacer\"></span>")
+            .Append("<button type=\"button\" data-zoom=\"out\" aria-label=\"").Append(say.ZoomOut).Append("\">−</button>")
+            .Append("<button type=\"button\" data-zoom=\"reset\" id=\"coai-zoom-value\" title=\"").Append(say.ZoomReset).Append("\">100%</button>")
+            .Append("<button type=\"button\" data-zoom=\"in\" aria-label=\"").Append(say.ZoomIn).Append("\">+</button>")
+            .Append("<button type=\"button\" data-zoom=\"fit\">").Append(say.Fit).Append("</button>")
+            .Append("<button type=\"button\" id=\"coai-texts\" class=\"on\" aria-expanded=\"true\" aria-controls=\"coai-notes\" title=\"").Append(say.TextsTip)
+            .Append("\">").Append(say.Texts).Append("</button></div>\n");
     }
 
-    private static void ArchitectureLayout(StringBuilder html, GateVariantsFile file, GatePageInfo info, IReadOnlyList<GateView> views)
+    private static void Tab(StringBuilder html, string id, string label, string tip) =>
+        html.Append("<button type=\"button\" role=\"tab\" data-tab=\"").Append(Attr(id)).Append("\" title=\"").Append(Attr(tip))
+            .Append("\" aria-label=\"").Append(Attr(tip)).Append("\">").Append(Text(label)).Append("</button>");
+
+    private static void Legend(StringBuilder html, GateLabels say) =>
+        html.Append("<span class=\"coai-legend\"><span class=\"a\">").Append(say.Added).Append("</span><span class=\"c\">").Append(say.Changed)
+            .Append("</span><span class=\"d\">").Append(say.Removed).Append("</span></span>");
+
+    /// <summary>A pane for every view; the first two can be the two sides of Compare, so each of them has a list to pick from.</summary>
+    private static void Drawings(StringBuilder html, IReadOnlyList<GateView> views, (int Width, int Height) size, GateLabels say)
     {
-        html.Append("<div class=\"coai-body\">\n<aside class=\"coai-rail\">\n")
-            .Append("<div class=\"coai-status\">The choice is made in the coai panel in VS Code.</div>\n<h2>Variants</h2>\n");
-        foreach (var variant in file.Variants)
-        {
-            Card(html, variant, file.Recommended == variant.Id);
-        }
-
-        if (file.Today is null)
-        {
-            html.Append("<p class=\"coai-small\">This system does not exist yet, so there is no Today.</p>\n");
-        }
-
-        html.Append("</aside>\n<div class=\"coai-main\">\n");
-        Tools(html, design: false, views);
-        html.Append("<section class=\"coai-stage\"><div class=\"coai-cols\">\n");
+        html.Append("<main class=\"coai-main\"><section class=\"coai-stage\"><div class=\"coai-panes\">\n");
         for (var i = 0; i < views.Count; i++)
         {
-            Pane(html, picker: false, 320, 200);
+            html.Append("<div class=\"coai-pane\" data-width=\"").Append(size.Width.ToString(CultureInfo.InvariantCulture))
+                .Append("\" data-height=\"").Append(size.Height.ToString(CultureInfo.InvariantCulture)).Append("\"><div class=\"coai-pane-head\">")
+                .Append(i < 2 ? "<select class=\"coai-pick\" aria-label=\"" + say.View + "\"></select>" : string.Empty)
+                .Append("<span class=\"coai-cap\"></span></div>")
+                .Append("<div class=\"coai-viewport\"><div class=\"coai-zoom\"><iframe sandbox=\"allow-scripts\" title=\"\"></iframe>")
+                .Append("<div class=\"coai-shield\"></div></div></div></div>\n");
         }
 
-        html.Append("</div></section>\n<div class=\"coai-explain\">\n");
-        Box(html, "What changes", file.WhatChanges);
-        Box(html, "How", file.How);
-        Box(html, "What it affects", file.Affects);
-        html.Append("<div><h3>Comparison</h3>");
-        ComparisonTable(html, file.Comparison);
-        html.Append("</div>\n<div>");
-        Recommendation(html, file, "h3");
-        Review(html, info, "h3");
-        html.Append("<p class=\"coai-small\">Hover over a block or an arrow, or move to it with Tab, to read what it is.</p></div>\n")
-            .Append("</div>\n</div>\n</div>\n");
+        html.Append("</div></section>\n");
     }
 
-    private static void Card(StringBuilder html, GateView variant, bool recommended)
+    /// <summary>Where the file belongs, why it was drawn, and that there is nothing to compare with when the thing is new.</summary>
+    private static void About(StringBuilder html, GateVariantsFile file, GatePageInfo info, GateLabels say)
+    {
+        html.Append("<p class=\"coai-small\">").Append(Text(info.Repository)).Append(" · ").Append(Text(info.Branch)).Append("</p>\n");
+        if (info.Reason.Length > 0)
+        {
+            html.Append("<p class=\"coai-small\">").Append(Text(info.Reason)).Append("</p>\n");
+        }
+
+        if (file.Today is null)
+        {
+            html.Append("<p class=\"coai-small\">").Append(say.NoToday).Append("</p>\n");
+        }
+    }
+
+    /// <summary>The texts, beside the drawings: everything the file says in words.</summary>
+    private static void Notes(StringBuilder html, GateVariantsFile file, GatePageInfo info, GateLabels say)
+    {
+        html.Append("<aside class=\"coai-notes\" id=\"coai-notes\">\n<p class=\"coai-small coai-choice\">").Append(say.WhereToChoose).Append("</p>\n");
+        About(html, file, info, say);
+        Section(html, say.WhatChanges, file.WhatChanges);
+        Section(html, say.How, file.How);
+        Section(html, say.Affects, file.Affects);
+        html.Append("<h2>").Append(say.Variants).Append("</h2>\n");
+        foreach (var variant in file.Variants)
+        {
+            Card(html, variant, file.Recommended == variant.Id, say);
+        }
+
+        html.Append("<h2>").Append(say.Comparison).Append("</h2>\n");
+        ComparisonTable(html, file.Comparison, say);
+        Recommendation(html, file, say);
+        Review(html, info, say);
+        html.Append("<h2>").Append(say.Marks).Append("</h2>\n");
+        Legend(html, say);
+        html.Append("<p class=\"coai-small\">").Append(file.Gate == GateKind.Design ? say.DesignHint : say.DiagramHint).Append("</p>\n</aside></main>\n");
+    }
+
+    private static void Card(StringBuilder html, GateView variant, bool recommended, GateLabels say)
     {
         html.Append("<div class=\"coai-card\" data-card=\"").Append(Attr(variant.Id)).Append("\"><h3>")
-            .Append(Text(Label(variant))).Append(recommended ? "<span class=\"coai-badge\">Recommended</span>" : string.Empty)
+            .Append(Text(Label(variant, say))).Append(recommended ? "<span class=\"coai-badge\">" + say.Recommended + "</span>" : string.Empty)
             .Append("</h3><p>").Append(Text(variant.Summary)).Append("</p>");
         List(html, "coai-good", variant.Good);
         List(html, "coai-bad", variant.Bad);
-        html.Append("<p class=\"coai-meta\">Effort: ").Append(Text(variant.Effort)).Append(" · Risk: ").Append(Text(variant.Risk)).Append("</p></div>\n");
+        html.Append("<p class=\"coai-meta\">").Append(say.Effort).Append(": ").Append(Text(say.Size(variant.Effort))).Append(" · ").Append(say.Risk).Append(": ")
+            .Append(Text(say.RiskWord(variant.Risk))).Append("</p></div>\n");
     }
 
     private static void List(StringBuilder html, string kind, IReadOnlyList<string> items)
@@ -260,13 +211,13 @@ public static class GatePage
         html.Append("</ul>");
     }
 
-    private static void ComparisonTable(StringBuilder html, GateComparison comparison)
+    private static void ComparisonTable(StringBuilder html, GateComparison comparison, GateLabels say)
     {
         html.Append("<table class=\"coai-cmp\">");
         foreach (var (label, value) in new[]
                  {
-                     ("Difference", comparison.Difference), ("Better", comparison.Better), ("Worse", comparison.Worse),
-                     ("Trade-offs", comparison.TradeOffs), ("Why", comparison.Why),
+                     (say.Difference, comparison.Difference), (say.Better, comparison.Better), (say.Worse, comparison.Worse),
+                     (say.TradeOffs, comparison.TradeOffs), (say.Why, comparison.Why),
                  })
         {
             html.Append("<tr><th>").Append(label).Append("</th><td class=\"coai-text\">").Append(Text(value)).Append("</td></tr>");
@@ -275,21 +226,21 @@ public static class GatePage
         html.Append("</table>\n");
     }
 
-    private static void Recommendation(StringBuilder html, GateVariantsFile file, string heading)
+    private static void Recommendation(StringBuilder html, GateVariantsFile file, GateLabels say)
     {
         var variant = file.Variants.FirstOrDefault(v => v.Id == file.Recommended);
-        html.Append('<').Append(heading).Append(">Recommendation</").Append(heading).Append("><p class=\"coai-text\"><b>")
-            .Append(Text(variant is null ? file.Recommended : Label(variant))).Append("</b> — ").Append(Text(file.RecommendedWhy)).Append("</p>\n");
+        html.Append("<h2>").Append(say.Recommendation).Append("</h2><p class=\"coai-text\"><b>")
+            .Append(Text(variant is null ? file.Recommended : Label(variant, say))).Append("</b> — ").Append(Text(file.RecommendedWhy)).Append("</p>\n");
     }
 
-    private static void Review(StringBuilder html, GatePageInfo info, string heading)
+    private static void Review(StringBuilder html, GatePageInfo info, GateLabels say)
     {
         if (info.ReviewLines.Count == 0)
         {
             return;
         }
 
-        html.Append('<').Append(heading).Append(">Review</").Append(heading).Append("><ul>");
+        html.Append("<h2>").Append(say.Review).Append("</h2><ul>");
         foreach (var line in info.ReviewLines)
         {
             html.Append("<li>").Append(Text(line)).Append("</li>");
@@ -298,12 +249,8 @@ public static class GatePage
         html.Append("</ul>\n");
     }
 
-    private static void Section(StringBuilder html, string heading, string title, string text) =>
-        html.Append('<').Append(heading).Append('>').Append(title).Append("</").Append(heading).Append("><p class=\"coai-text\">")
-            .Append(Text(text)).Append("</p>\n");
-
-    private static void Box(StringBuilder html, string title, string text) =>
-        html.Append("<div><h3>").Append(title).Append("</h3><p class=\"coai-text\">").Append(Text(text)).Append("</p></div>\n");
+    private static void Section(StringBuilder html, string title, string text) =>
+        html.Append("<h2>").Append(title).Append("</h2><p class=\"coai-text\">").Append(Text(text)).Append("</p>\n");
 
     /// <summary>One view's frame document: the kit's style, the drawer's CSS, the rebuilt markup or diagram, the frame script.</summary>
     private static string FrameDocument(GateView view, GateKind gate, string csp, GateKit kit)

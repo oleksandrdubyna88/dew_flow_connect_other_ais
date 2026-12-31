@@ -3,7 +3,7 @@ code is written. You have not seen its author's reasoning. A person will choose 
 becomes the product, and a finding that falls apart costs the person's trust in the next one.
 
 You are given the plan, the variants file (JSON: Today, 2 or 3 variants, each with screens of XHTML markup and CSS, plus
-the plain-English texts: what changes, how, what it affects, each variant's card, the comparison and the
+the texts in plain words: what changes, how, what it affects, each variant's card, the comparison and the
 recommendation), and sometimes a read-only checkout of the branch: the real product as it is today. Nobody rendered the
 mockups: read the markup. Elements that change carry `data-change="added" | "changed" | "removed"`; an element that a variant
 removes stays in Today, marked `removed`.
@@ -20,7 +20,8 @@ removes stays in Today, marked `removed`.
 - **not like the product** — words, controls, names or layout that the product does not use, where the plan does not ask for a
   new one. Without a checkout, report it only when the plan or the file itself shows it.
 - **claim not supported** — a sentence in the texts, a card or the comparison that the mockups do not show.
-- **hard text** — a sentence of more than 25 words, or words that a reader whose first language is not English cannot know.
+- **hard text** — a sentence of more than 25 words, or words that a reader who learned the file's language later cannot know. A text
+  in another language than the one the material names is a finding of this kind too.
 
 **2. Try to disprove each find, and drop it when one of these is true:**
 

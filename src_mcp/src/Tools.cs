@@ -239,7 +239,7 @@ internal static class Tools
 
                     `gate` is "design" or "architecture". Give the variants file ONE way: `variantsPath` (a JSON file inside the
                     repository; keep it out of your commits) or `variantsText` (the same JSON inline). The file — Today and 2-3
-                    variants, plain-English texts, marked changes, well-formed XHTML mockups or one SVG diagram each — is checked
+                    variants, texts in plain words, marked changes, well-formed XHTML mockups or one SVG diagram each — is checked
                     first; a bad file is refused with at most 10 errors and no round is spent.
 
                     One reviewer per enabled provider reads the plan and the file. A reviewer that reads files (a CLI) also gets a

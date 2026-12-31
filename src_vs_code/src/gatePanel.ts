@@ -8,6 +8,8 @@ import { join } from 'node:path';
 import * as vscode from 'vscode';
 import { decidedRow, GATE_CHANGED, GATE_GONE, type GateRow, gateKey, isDecided, whenText } from './gatesList';
 import { type GateSides, isOther } from './gateSides';
+import { type GateLanguage } from './gateLanguage';
+import { gateWords } from './gatePanelWords';
 import { chooseArgs, chooseResult, type GateChooseResult, gatePanelHtml } from './gatePanelPage';
 import { serverRun } from './roundsDbRead';
 import { webviewNonce } from './webviewNonce';
@@ -22,7 +24,11 @@ interface OpenPanel {
   row: GateRow;
   /** True while this panel's `--gate-choose` runs. */
   sending: boolean;
+  /** True once an answer ended the choice without recording it here (it was made elsewhere): the page says so and offers nothing. */
+  ended: boolean;
   readonly gateHtml: string;
+  /** The language the words around the drawing were last drawn in: the setting's, as it was when the file was opened. */
+  language: GateLanguage;
 }
 
 const panels = new Map<string, OpenPanel>();
@@ -45,23 +51,31 @@ export interface GatePanelHost {
   readonly onChoice: (row: GateRow) => void;
   /** The row of a file as the last listing had it. */
   readonly latest: (key: string) => GateRow | undefined;
+  /** The setting `coai.gateLanguage`. */
+  readonly language: () => GateLanguage;
   /** The other sides: a file of one is read and chosen there (issue #1217). */
   readonly others: Pick<GateSides, 'page' | 'choose'>;
 }
 
-/** Reveals the open panel of this file, drawn for this row, when there is one. */
-function revealed(row: GateRow): boolean {
+/** Reveals the open panel of this file, drawn for this row and in the language of now, when there is one. */
+function revealed(row: GateRow, language: GateLanguage): boolean {
   const existing = panels.get(gateKey(row));
   if (existing === undefined) {
     return false;
   }
-  redraw(existing, row);
+  drawAgain(existing, row, language);
   existing.panel.reveal();
   return true;
 }
 
 /** Opens the panel of one file, or reveals it when it is open. */
-const panelTitle = (row: GateRow): string => `${row.gate === 'design' ? 'Design gate' : 'Architecture gate'} · ${row.title}`;
+const panelTitle = (row: GateRow, language: GateLanguage): string => `${gateWords(language)[row.gate]} · ${row.title}`;
+
+/** Writes the whole page of a panel, and its tab's title. */
+function draw(open: OpenPanel): void {
+  open.panel.title = panelTitle(open.row, open.language);
+  open.panel.webview.html = gatePanelHtml({ nonce: webviewNonce(), row: open.row, gateHtml: open.gateHtml, language: open.language });
+}
 
 /** The page the server built for this file, or nothing (and a message) when it cannot be read. */
 async function pageOf(row: GateRow, others: GatePanelHost['others']): Promise<string | undefined> {
@@ -87,7 +101,8 @@ export function openGatePanel(row: GateRow, host: GatePanelHost): Promise<void> 
 }
 
 async function openPanel(row: GateRow, host: GatePanelHost): Promise<void> {
-  if (revealed(row)) {
+  const language = host.language();
+  if (revealed(row, language)) {
     return;
   }
   const gateHtml = await pageOf(row, host.others);
@@ -96,13 +111,13 @@ async function openPanel(row: GateRow, host: GatePanelHost): Promise<void> {
   }
   const panel = vscode.window.createWebviewPanel(
     GATE_VIEW_TYPE,
-    panelTitle(row),
+    panelTitle(row, language),
     vscode.ViewColumn.Active,
     { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] },
   );
-  const open: OpenPanel = { panel, row, gateHtml, sending: false };
+  const open: OpenPanel = { panel, row, gateHtml, language, sending: false, ended: false };
   panels.set(gateKey(row), open);
-  panel.webview.html = gatePanelHtml({ nonce: webviewNonce(), row, gateHtml });
+  draw(open);
   // A listing that landed while the page was read found no panel to redraw, and the next one may say nothing new.
   redraw(open, host.latest(gateKey(row)) ?? row);
   // The row a click is checked against is the one the panel was LAST drawn from: a redrawn panel takes clicks for its new state.
@@ -130,13 +145,35 @@ const leaves = (shown: GateRow, row: GateRow): boolean => (shown.state === row.s
  * for good: a listing from before it, or a short one that does not hold the file any more, takes nothing back.
  */
 function redraw(open: OpenPanel, fresh: GateRow): void {
+  const row = rowToShow(open, fresh);
+  if (row !== open.row) {
+    open.row = row;
+    draw(open);
+  }
+}
+
+/** The row the panel is to show: its own when it stays as it is drawn. */
+function rowToShow(open: OpenPanel, fresh: GateRow): GateRow {
   // The page this panel frames was read for the first hash: a new hash is a page it never read, so it takes no clicks.
   const row = fresh.sha256 === open.row.sha256 ? fresh : { ...open.row, state: GATE_CHANGED };
-  if (leaves(open.row, row)) {
+
+  return leaves(open.row, row) ? open.row : row;
+}
+
+const staysDrawn = (open: OpenPanel): boolean => open.sending || open.ended;
+
+/**
+ * The panel of a file that is opened again: drawn once, also when only the language is another one. While a choice is being
+ * recorded, and after an answer that ended it, the page stays as it is: a new one would offer Send again.
+ */
+function drawAgain(open: OpenPanel, fresh: GateRow, language: GateLanguage): void {
+  if (staysDrawn(open) || open.language === language) {
+    redraw(open, fresh);
     return;
   }
-  open.row = row;
-  open.panel.webview.html = gatePanelHtml({ nonce: webviewNonce(), row, gateHtml: open.gateHtml });
+  open.row = rowToShow(open, fresh);
+  open.language = language;
+  draw(open);
 }
 
 /** Every open panel of ONE side is reconciled with that side's fresh listing: a listing of another side says nothing about it. */
@@ -157,6 +194,7 @@ function answer(open: OpenPanel, row: GateRow, click: Click, said: GateChooseRes
   if (said.recorded) {
     redraw(open, decidedRow(row, click.choice, click.note, new Date()));
   } else {
+    open.ended = said.done;
     tell(open, said);
   }
 }

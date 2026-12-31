@@ -27,6 +27,7 @@ import {
 import { DEFAULT_QCONSULT, QCONSULT_SETTINGS, QconsultSettings, qconsultEnv, qconsultSettingsFrom } from './qconsultSettings';
 import { ON_EXHAUSTED_CHOICES, type OnExhausted } from './onExhaustedPanel';
 import { onExhaustedEnv } from './onExhaustedWire';
+import { GATE_LANGUAGE_KEY, type GateLanguage, gateLanguageOf } from './gateLanguage';
 import { GATE_PICKER_KEYS, type GatePicker, gatePickerOf } from './gatePicker';
 
 export type { OnExhausted };
@@ -180,6 +181,8 @@ export interface CoaiSettings {
    */
   readonly designGatePicker: GatePicker;
   readonly architectureGatePicker: GatePicker;
+  /** The language of the gate texts (issue #1248): the words of the pages, and what the agent writes in a variants file. */
+  readonly gateLanguage: GateLanguage;
 
   /**
    * The review roles this person configured, as the rows `COAI_ROLES` carries.
@@ -255,6 +258,7 @@ export const DEFAULTS: CoaiSettings = {
   codeWorkspace: 'none',
   designGatePicker: 'person',
   architectureGatePicker: 'person',
+  gateLanguage: 'en',
   roles: [],
   consult: DEFAULT_CONSULT,
   qconsult: DEFAULT_QCONSULT,
@@ -277,7 +281,7 @@ export const OVERLAID_SETTINGS: readonly string[] = [
   'vendors', 'rounds', 'thresholds', 'roleEnabled', 'onExhausted', 'maxConcurrency', 'maxPerProvider',
   'reviewerTimeoutMinutes', 'roundTimeoutMinutes', 'credsKey',
   'codeWorkspace',
-  'designGatePicker', 'architectureGatePicker',
+  'designGatePicker', 'architectureGatePicker', 'gateLanguage',
   // A person's own review roles belong to the WORK, which is what a side is — beside `rounds`,
   // `thresholds` and `roleEnabled`, which ask the same question about the roles this product ships.
   // The prompt BODIES do NOT: they live in one data directory, because a body is the text of a
@@ -397,6 +401,7 @@ export function settingsFrom(read: ConfigReader): CoaiSettings {
     codeWorkspace: read('codeWorkspace') === 'worktree' ? 'worktree' : 'none',
     designGatePicker: gatePickerOf(read('designGatePicker')),
     architectureGatePicker: gatePickerOf(read('architectureGatePicker')),
+    gateLanguage: gateLanguageOf(read('gateLanguage')),
     roles: rolesFrom(read('roles')),
     consult: consultSettingsFrom(read),
     qconsult: qconsultSettingsFrom(read),
@@ -461,6 +466,9 @@ export function envBlock(
   }
   if (settings.architectureGatePicker !== DEFAULTS.architectureGatePicker) {
     env[GATE_PICKER_KEYS.architecture] = settings.architectureGatePicker;
+  }
+  if (settings.gateLanguage !== DEFAULTS.gateLanguage) {
+    env[GATE_LANGUAGE_KEY] = settings.gateLanguage;
   }
 
   for (const [role, threshold] of Object.entries(settings.thresholds)) {

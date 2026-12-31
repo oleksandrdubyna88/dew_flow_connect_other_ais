@@ -699,6 +699,25 @@
           "default": "person",
           "markdownDescription": "Who chooses at the **architecture gate** (a plan that says `Architecture change: yes`): **Wait for me** (default) or **Let the models pick**."
         },
+        "coai.gateLanguage": {
+          "type": "string",
+          "default": "en",
+          "enum": [
+            "en",
+            "ru",
+            "uk",
+            "de",
+            "es"
+          ],
+          "enumDescriptions": [
+            "English",
+            "Русский",
+            "Українська",
+            "Deutsch",
+            "Español"
+          ],
+          "markdownDescription": "The language of the texts of the **design gate** and the **architecture gate**: buttons, headings and the agent's explanations. Words inside a drawing stay as they are in the product. It counts from the next file that Claude draws; a file that is already drawn keeps its language."
+        },
         "coai.uiScale": {
           "type": "number",
           "default": 0,

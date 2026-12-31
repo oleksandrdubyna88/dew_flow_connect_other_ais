@@ -440,6 +440,12 @@ public sealed record PanelSettings
     /// <summary>Who chooses at the architecture gate: <c>person</c> (the default) or <c>models</c> — <c>COAI_ARCHITECTURE_GATE_PICKER</c>.</summary>
     public string ArchitectureGatePicker { get; init; } = GatePickers.Person;
 
+    /// <summary>
+    /// The language of the gate texts (issue #1248) — <c>COAI_GATE_LANGUAGE</c>, one of <see cref="Core.GateVariants.GateLanguages.All"/>,
+    /// English by default. It counts for the next file that is drawn: a stored page keeps the language it was built in.
+    /// </summary>
+    public string GateLanguage { get; init; } = Core.GateVariants.GateLanguages.English;
+
     /// <summary>Who chooses at <paramref name="gate"/>.</summary>
     public string PickerOf(Core.GateVariants.GateKind gate) =>
         gate == Core.GateVariants.GateKind.Design ? DesignGatePicker : ArchitectureGatePicker;
@@ -979,6 +985,7 @@ public sealed record PanelSettings
             CodeWorkspace = WorkspaceOf(env(Key.Workspace)),
             DesignGatePicker = GatePickers.Of(env(Key.DesignPicker)),
             ArchitectureGatePicker = GatePickers.Of(env(Key.ArchitecturePicker)),
+            GateLanguage = Core.GateVariants.GateLanguages.Of(env(Key.GateLanguage)),
         }.WithProvidersFrom(env);
 
     /// <summary>Where a code reviewer runs, or the checkout when this build does not know the name.</summary>
@@ -1033,6 +1040,8 @@ public sealed record PanelSettings
 
         internal const string ArchitecturePicker = "COAI_ARCHITECTURE_GATE_PICKER";
 
+        internal const string GateLanguage = "COAI_GATE_LANGUAGE";
+
         internal const string Roles = "COAI_ROLES";
 
         internal const string Consultants = "COAI_CONSULTANTS";
@@ -1050,7 +1059,8 @@ public sealed record PanelSettings
     /// </remarks>
     private static IReadOnlyList<UnrecognisedSetting> UnknownValues(
         Func<string, string?> env, RolesSetting roles) =>
-        [.. WhyBackoff(env), .. WhyWorkspace(env), .. WhyRoles(roles), .. WhyFollowUps(env), .. WhyPicker(env, Key.DesignPicker), .. WhyPicker(env, Key.ArchitecturePicker)];
+        [.. WhyBackoff(env), .. WhyWorkspace(env), .. WhyRoles(roles), .. WhyFollowUps(env), .. WhyPicker(env, Key.DesignPicker), .. WhyPicker(env, Key.ArchitecturePicker),
+            .. WhyGateLanguage(env)];
 
     /// <summary>
     /// <c>COAI_FEATURE_SOURCE_FOLLOWUPS</c> as a count of follow-up turns: an integer in
@@ -1077,6 +1087,14 @@ public sealed record PanelSettings
                 key,
                 $"{key} is '{value}', which this server does not know — the person chooses at that gate, as by default. "
               + $"The values are '{GatePickers.Person}' and '{GatePickers.Models}'.")]
+            : [];
+
+    private static IReadOnlyList<UnrecognisedSetting> WhyGateLanguage(Func<string, string?> env) =>
+        env(Key.GateLanguage) is { Length: > 0 } value && !Core.GateVariants.GateLanguages.Known(value)
+            ? [new UnrecognisedSetting(
+                Key.GateLanguage,
+                $"{Key.GateLanguage} is '{value}', which this server does not know — the gate texts are in English, as by default. "
+              + $"The values are {string.Join(", ", Core.GateVariants.GateLanguages.All)}.")]
             : [];
 
     private static IReadOnlyList<UnrecognisedSetting> WhyBackoff(Func<string, string?> env) =>

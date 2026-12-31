@@ -132,11 +132,11 @@ export class GateWorld {
   fullscreen: string[] = [];
   private readonly queue: (() => void)[] = [];
 
-  constructor(html: string, layout: 'design.js' | 'architecture.js', embedded = false) {
+  constructor(html: string, embedded = false) {
     const page = inlineScripts(html);
     assert.equal(page.length, 1, 'the page has the one kit script');
     assert.ok(page[0]!.includes(kitFile('viewer.js').trimEnd()), 'the page runs viewer.js as it is on disk');
-    assert.ok(page[0]!.includes(kitFile(layout).trimEnd()), `the page runs ${layout} as it is on disk`);
+    assert.ok(page[0]!.includes(kitFile('layout.js').trimEnd()), 'the page runs layout.js as it is on disk');
 
     this.doc = new DomDocument(html);
     this.hostHandle = { postMessage: (data) => { this.toHost.push(data); } };
@@ -160,7 +160,7 @@ export class GateWorld {
     // In the page the layout script continues the viewer's function; here the two run in one context, so it reads the viewer's names.
     const context = contextOf({ document: this.doc, window: this.win });
     run('viewer.js', context);
-    run(layout, context);
+    run('layout.js', context);
     this.settle();
   }
 

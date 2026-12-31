@@ -12,20 +12,19 @@ namespace CoaiMcp.Core.GateVariants;
 /// CRLF line ends would embed CRLF text, and if the hash were taken of anything but the exact text written into the page,
 /// every hash would miss and the whole viewer would be dead under its own CSP. So the texts are normalised once, here,
 /// and the page writes and hashes the same strings.</para>
-/// <para>The page script is the shared viewer part followed by the layout of the gate (A for design, B for architecture),
-/// inside one function: one script element, one hash.</para>
+/// <para>The page script is the viewer part followed by the layout, inside one function: one script element, one hash, the same
+/// for both gates and in every language.</para>
 /// </remarks>
 public sealed class GateKit
 {
     private const string Prefix = "CoaiMcp.Core.gate-kit.";
 
-    private GateKit(string frameScript, string frameCss, string viewerScript, string viewerCss, string designScript, string architectureScript)
+    private GateKit(string frameScript, string frameCss, string viewerScript, string viewerCss, string layoutScript)
     {
         FrameScript = frameScript;
         FrameCss = frameCss;
         ViewerCss = viewerCss;
-        DesignPageScript = Page(viewerScript, designScript);
-        ArchitecturePageScript = Page(viewerScript, architectureScript);
+        PageScript = Page(viewerScript, layoutScript);
     }
 
     /// <summary>The kit shipped inside this binary.</summary>
@@ -40,20 +39,14 @@ public sealed class GateKit
     /// <summary>The style of the page around the frames.</summary>
     public string ViewerCss { get; }
 
-    /// <summary>The page script of a design gate page (layout A).</summary>
-    public string DesignPageScript { get; }
+    /// <summary>The script of the page around the frames.</summary>
+    public string PageScript { get; }
 
-    /// <summary>The page script of an architecture gate page (layout B).</summary>
-    public string ArchitecturePageScript { get; }
-
-    /// <summary>The page script for <paramref name="gate"/>.</summary>
-    public string PageScript(GateKind gate) => gate == GateKind.Design ? DesignPageScript : ArchitecturePageScript;
-
-    /// <summary>A kit from its six texts, as they are on disk: line ends are made LF here.</summary>
+    /// <summary>A kit from its five texts, as they are on disk: line ends are made LF here.</summary>
     /// <exception cref="ArgumentException">A script contains <c>&lt;/script</c>, which would end its element early.</exception>
-    public static GateKit FromTexts(string frameScript, string frameCss, string viewerScript, string viewerCss, string designScript, string architectureScript)
+    public static GateKit FromTexts(string frameScript, string frameCss, string viewerScript, string viewerCss, string layoutScript)
     {
-        foreach (var script in new[] { frameScript, viewerScript, designScript, architectureScript })
+        foreach (var script in new[] { frameScript, viewerScript, layoutScript })
         {
             if (script.Contains("</script", StringComparison.OrdinalIgnoreCase))
             {
@@ -69,7 +62,7 @@ public sealed class GateKit
             }
         }
 
-        return new GateKit(Lf(frameScript), Lf(frameCss), Lf(viewerScript), Lf(viewerCss), Lf(designScript), Lf(architectureScript));
+        return new GateKit(Lf(frameScript), Lf(frameCss), Lf(viewerScript), Lf(viewerCss), Lf(layoutScript));
     }
 
     /// <summary>The CSP source of one script: <c>'sha256-…'</c> without the quotes.</summary>
@@ -81,7 +74,7 @@ public sealed class GateKit
     private static string Lf(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
 
     private static GateKit Load() => FromTexts(
-        Read("frame.js"), Read("frame.css"), Read("viewer.js"), Read("viewer.css"), Read("design.js"), Read("architecture.js"));
+        Read("frame.js"), Read("frame.css"), Read("viewer.js"), Read("viewer.css"), Read("layout.js"));
 
     private static string Read(string name)
     {

@@ -15,8 +15,11 @@ commits: pass it to `review_variants`, fix what you accept after `resolve`, then
 - All data in a mockup is made up: no real names, e-mails, keys or secrets.
 - When the person asked for new drawings ("Neither"), their note says what must change: answer it.
 
-**Text** — the reader may not be a native English speaker.
+**Text** — the reader may not be a native speaker of the language you write in.
 
+- Write in the language that the gate's opening message names ("The person reads the gate in …"; `status` repeats it). When
+  it names no language, write in English. Words inside a mockup and names in a diagram stay as the product has them.
+  `effort` (small, medium, large) and `risk` (low, medium, high) are always these English words: the page translates them.
 - Short sentences (at most 25 words), common words, one idea per sentence.
 - Fill every text field: `whatChanges`, `how`, `affects`, each variant's `name`, `summary`, `good`, `bad`, `effort`,
   `risk`, the `comparison` (`difference`, `better`, `worse`, `tradeOffs`, `why`) and the `recommendation`.
