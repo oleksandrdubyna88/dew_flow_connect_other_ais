@@ -1,5 +1,21 @@
 # Changelog
 
+## Extension 3.3.1 — 2026-12-31
+
+It works with Server 3.3.0; no new server is needed.
+
+**AI accounts and usage shows the hosts of your saved sessions (#1246).** The page knew only terminals named
+`Creds: <host> / <session>`, so with saved sessions it said that no terminal was open.
+
+- A `Creds SSH: …` tab counts when its entry has exactly the name of a `Host` in your ssh configuration (no pattern, not `wsl`).
+  In a Windows window a `coai local: WSL: …` tab counts too.
+- Your earlier permission did not name the saved sessions, so the button asks one more question. After **Not now** you can ask
+  again with the row **Allow the saved sessions too…** in **CoAI: hosts read over ssh**.
+- **Withdraw the permission** ends both.
+
+**Attach and Resume of an SSH session start CredsForDevs first (#1244).** In a window where it had not been opened yet they
+ended with "No CredsForDevs window answered". New, Resume all, End and Remove do the same.
+
 ## Extension 3.3.0 — 2026-12-31
 
 Install it together with Server 3.3.0.
