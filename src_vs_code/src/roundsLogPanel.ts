@@ -56,8 +56,9 @@ export class RoundsLogPanel {
     totals: DbTotals;
     consultations: string;
     qconsults: string;
+    gates: string;
     team: TeamPush;
-  } = { rows: [], usage: '', spots: '', totals: EMPTY_TOTALS, consultations: '', qconsults: '', team: NO_TEAM_PUSH };
+  } = { rows: [], usage: '', spots: '', totals: EMPTY_TOTALS, consultations: '', qconsults: '', gates: '', team: NO_TEAM_PUSH };
 
   /** What stops this page's own clock (`teamUsagePoll.ts`), while it runs. */
   private stopClock: (() => void) | undefined;
@@ -113,7 +114,7 @@ export class RoundsLogPanel {
     panel.webview.html = roundsLogHtml(
       rows, webviewNonce(), usageHtml, spotsHtml, totals,
       { consultations: consultationsHtml, qconsults: qconsultsHtml, text: { size: currentUiScale(), tone: currentTextTone() } });
-    this.latest = { rows, usage: usageHtml, spots: spotsHtml, totals, consultations: consultationsHtml, qconsults: qconsultsHtml, team: this.latest.team };
+    this.latest = { rows, usage: usageHtml, spots: spotsHtml, totals, consultations: consultationsHtml, qconsults: qconsultsHtml, gates: '', team: this.latest.team };
     this.rebuilt();
 
     const text = pushTextControlsTo(panel.webview);
@@ -177,12 +178,19 @@ export class RoundsLogPanel {
     consultationsHtml = '',
     qconsultsHtml = '',
     team: TeamPush = this.latest.team,
+    gatesHtml = this.latest.gates,
   ): void {
     if (this.panel === undefined) {
       return;
     }
-    this.latest = { rows, usage: usageHtml, spots: spotsHtml, totals, consultations: consultationsHtml, qconsults: qconsultsHtml, team };
+    this.latest = { rows, usage: usageHtml, spots: spotsHtml, totals, consultations: consultationsHtml, qconsults: qconsultsHtml, gates: gatesHtml, team };
     void this.pushAll(force);
+  }
+
+  /** The *Gates* tab alone, from listings that landed. */
+  showGates(html: string): void {
+    this.latest = { ...this.latest, gates: html };
+    void this.pushAll(false);
   }
 
   /**
@@ -279,7 +287,7 @@ export class RoundsLogPanel {
   }
 
   private async pushEach(force: boolean): Promise<void> {
-    const { rows, usage, spots, totals, consultations, qconsults, team } = this.latest;
+    const { rows, usage, spots, totals, consultations, qconsults, gates, team } = this.latest;
     // A RECORD over `Region` rather than a list: adding a region to the union without giving it a
     // push here is then a compile error rather than a region that silently never updates.
     // (gemini, the code round.)
@@ -296,6 +304,8 @@ export class RoundsLogPanel {
       },
       // The Questions tab (S4).
       qconsults: { content: qconsults, message: () => ({ type: 'qconsults', html: qconsults }) },
+      // The Gates tab (issue #1228).
+      gates: { content: gates, message: () => ({ type: 'gates', html: gates }) },
       // The Team server tab (1.3): its admin flag, its toolbar's state and its pieces.
       team: { content: JSON.stringify(team), message: () => ({ type: 'team', ...team }) },
       // The page is painted before the database is read, so the line under the table opens on

@@ -115,7 +115,7 @@ public static class GatePage
             html.Append("</span>");
         }
 
-        html.Append("<span class=\"coai-seg\" role=\"group\" aria-label=\"Mouse\"><button type=\"button\" data-mode=\"use\" class=\"on\">Use</button>")
+        html.Append("<span class=\"coai-seg\" role=\"group\" aria-label=\"Mouse\"><button type=\"button\" data-mode=\"use\" class=\"on\">Interact</button>")
             .Append("<button type=\"button\" data-mode=\"move\">Move and zoom</button></span>")
             .Append("<label><input type=\"checkbox\" id=\"coai-marks\" checked> Show change marks</label>")
             .Append("<span class=\"coai-legend\"><span class=\"a\">added</span><span class=\"c\">changed</span><span class=\"d\">removed</span></span>")

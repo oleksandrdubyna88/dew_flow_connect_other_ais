@@ -276,11 +276,12 @@ own questions are asked in its chat:
 
 - **Notifications** — how many messages are new since you last looked, and the page that keeps every
   one of them after its toast has gone.
-- **Design gates** and **Architecture gates** — the files of variants that an AI drew for you to choose from, waiting ones
-  first. **Open** shows the page and takes your choice. In a Windows window the lists also hold the files made in every
+- **Design gates** and **Architecture gates** — the files of variants that an AI drew and that wait for your choice.
+  **Open** shows the page and takes the choice. The others, those decided last, are on the **Gates** tab of **Show review rounds**, with what was
+  chosen, by whom, the note and what else was offered. In a Windows window the lists also hold the files made in every
   running WSL distro; such a line starts with its side (`WSL: Ubuntu`), and the choice is recorded there. A side that could
   not be read is named with the reason, and one with an old `coai-mcp` with "Update coai-mcp in …". The WSL sides are
-  read every 30 seconds while the sidebar is on screen. **⟳** in the header reads all of them now, and only this button also
+  read every 30 seconds while the sidebar or the review rounds page is on screen. **⟳** in the header reads all of them now, and only this button, here and on the **Gates** tab, also
   reads the **servers** that have a CredsForDevs terminal open in this window; their files start with the server's name and
   stay until you press it again. A session's server is read without a question when your own SSH
   configuration (`~/.ssh/config`) leads to it: by an entry named as the host itself, else by exactly one entry. Any other

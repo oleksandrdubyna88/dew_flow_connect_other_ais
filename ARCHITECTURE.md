@@ -65,7 +65,10 @@ also asks, over `wsl.exe`, the `coai-mcp` of every running WSL distro (issue #12
 the choice, each with `--claude-folder`, which takes the data folder from Claude Code's `coai` entry there. How a side is reached is its road (`gateRoadWsl.ts`); the rest
 (`gateSides.ts`) is the same for every road. The servers with a CredsForDevs terminal open in the window are a second road
 (`gateRoadServers.ts`, issue #1218) with one rule more: only the person's press of ⟳ lists their files, one server after
-another. No timer and no view does; Open fetches the page, and Send records the choice without a new list. A session's terminal says where its own ssh goes. When the user's SSH configuration leads to the
+another. No timer and no view does. The sidebar lists only the files that wait for the person; the others, up to 200 for each side, are on the Gates tab of the
+Review rounds page (`gateLog.ts`, issue #1228), drawn from the same listings. While that page is open they are asked with `--history`, and a
+server always is, so that one press serves both places. Of the page's tabs only this one shows other sides: the rest is this side's database.
+For a server's file Open fetches the page, and Send records the choice without a new list. A session's terminal says where its own ssh goes. When the user's SSH configuration leads to the
 same place (`ssh -G`, `sshConfigMatch.ts`) by that very host name, or by exactly one `Host` line, the server is asked over
 plain ssh, which never asks anything. Any other server, and always one behind a jump host or in a plain Connect terminal, goes
 through `creds_exec`, and CredsForDevs asks the person as it is set to. That call takes its turn in the lane of the session calls
