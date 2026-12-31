@@ -11,6 +11,7 @@ import { RestoreTabs } from '../restoreTabs';
 import type { CommandResult } from '../sessionCommands';
 import type { RecordMemento } from '../sessionRecords';
 import { SessionsReconnector, type TerminalLike } from '../sessionsReconnector';
+import { hostsForNew } from '../sessionAsk';
 import { ownedTemp } from './ownedTemp';
 import { reapOurs } from './reapOurs';
 import { bundleText, extensionContext, installEditor, LOADED, recordingEditor, writeProbe, writeShell } from './shellHarness';
@@ -269,9 +270,10 @@ async function startShell(name: string, ...remembered: OpenTab[]) {
   holder[LOADED] = [];
   holder[Symbol.for('coai.shell')] = undefined;
   const editor = recordingEditor();
+  let asked = false;
   let active = false;
   let starting = Promise.resolve();
-  (editor.vscode.extensions as Record<string, unknown>).getExtension = () => ({ get isActive() { return active; }, activate: () => { active = true; return starting; } });
+  (editor.vscode.extensions as Record<string, unknown>).getExtension = () => ({ get isActive() { return active; }, activate: async () => { asked = true; await starting; active = true; } });
   const restoreEditor = installEditor(editor);
   const realSetTimeout = globalThis.setTimeout;
   const timers: Timer[] = [];
@@ -284,7 +286,7 @@ async function startShell(name: string, ...remembered: OpenTab[]) {
   keepingTimers(() => { entry.activate(context); });
 
   return {
-    record, timers, loaded: () => holder[LOADED], credsRuns: () => active,
+    record, timers, loaded: () => holder[LOADED], credsRuns: () => asked,
     /** The one timer that waits fires. */
     fire: () => { const due = timers.splice(0); assert.equal(due.length, 1); keepingTimers(() => { due[0]?.run(); }); },
     /** The editor asks for the sidebar; the answer is what the sidebar starts after its menu. */
@@ -302,7 +304,7 @@ async function startShell(name: string, ...remembered: OpenTab[]) {
     },
     /** Waits until creds is started, which is before the first call to it. */
     credsStarted: async (): Promise<void> => {
-      for (let look = 0; look < 5_000 && !active; look += 1) { await new Promise((resolve) => { realSetTimeout(resolve, 1); }); }
+      for (let look = 0; look < 5_000 && !asked; look += 1) { await new Promise((resolve) => { realSetTimeout(resolve, 1); }); }
     },
     /** Presses Attach on the row of the session `work`; the view is drawn first. */
     attachByHand: async (): Promise<void> => {
@@ -311,7 +313,7 @@ async function startShell(name: string, ...remembered: OpenTab[]) {
       const view = editor.treeProviders.get('coai.sessions') as { readonly getChildren: () => Promise<readonly Row[]> };
       const row = under(await view.getChildren()).find((one) => one.label === 'work');
       assert.ok(row);
-      assert.equal(active, false, 'to draw the view does not start creds');
+      assert.equal(asked, false, 'to draw the view does not start creds');
       await editor.commands.get('coai.attachSession')?.(row);
     },
     remembered: () => (context.workspaceState as RecordMemento).get<readonly unknown[]>(OPEN_TABS_KEY),
@@ -376,13 +378,33 @@ test('a sidebar that is on screen at the start goes first: the step loads nothin
 test('Attach pressed in a window where creds sleeps starts creds first, and then asks it once', async () => {
   const shell = await startShell('ssh-attach-starts-creds');
   try {
-    await shell.attachByHand();
+    const ready = shell.slowCreds();
+    const pressed = shell.attachByHand();
+    await shell.credsStarted();
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+    assert.equal(opensOf(shell.record).length, 0, 'creds is not asked before it has started');
+    ready();
+    await pressed;
 
-    assert.equal(shell.credsRuns(), true);
     assert.deepEqual(opensOf(shell.record).map((line) => [line.entry, line.sessionMode]), [['h1', 'create-or-attach']]);
   } finally {
     await shell.end();
   }
+});
+
+test('New starts creds first and does not answer with the read that failed while creds slept', async () => {
+  const creds = { runs: false, read: undefined as boolean | undefined };
+  const source = {
+    items: () => { creds.read ??= creds.runs; return Promise.resolve(); },
+    readFailure: () => (creds.read === false ? 'No CredsForDevs window answered.' : undefined),
+    hostChoices: () => (creds.read === true ? [{ id: 'h1', name: 'one', folder: '' }] : []),
+    refresh: () => { creds.read = undefined; },
+  };
+  await source.items();
+
+  const answer = await hostsForNew(source, (work) => work, () => { creds.runs = true; return Promise.resolve(); });
+
+  assert.equal(answer.kind, 'hosts');
 });
 
 test('the window is closed while Attach waits for the start of creds: nothing is asked and no creds MCP is started afterwards', async () => {

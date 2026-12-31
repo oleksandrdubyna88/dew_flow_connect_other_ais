@@ -315,7 +315,7 @@ function targetPicks(locals: readonly LocalChoice[], hosts: readonly HostChoice[
 
 /** The questions of a new session: where (a local target or a creds host entry), then the name and an optional Claude session id; a local target may adopt a running tmux session instead. */
 async function createCommand(open: Window): Promise<void> {
-  const [locals, answer] = await Promise.all([localChoices(open.here, realLocalExec), credsRuns().then(() => hostsForNew(open.controller, showLoading))]);
+  const [locals, answer] = await Promise.all([localChoices(open.here, realLocalExec), hostsForNew(open.controller, showLoading, credsRuns)]);
   const picks = targetPicks(locals.choices, answer.kind === 'hosts' ? answer.hosts : []);
   const note = noteOf(locals.note, answer);
   if (picks.length === 0) {
