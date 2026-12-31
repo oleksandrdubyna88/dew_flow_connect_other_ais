@@ -242,6 +242,8 @@ async function workloadsThenAbort(abortText = '') {
   const term = track(ready.term);
   const setsid = track(ready.setsid);
   const leader = { pid: handle.pid, start: handle.start };
+  // The probe knows the pid of its child before setsid has made the new session (#1225).
+  await waitFor('the setsid child never left the group of the run', () => procStat(ready.setsid)?.pgrp !== handle.pgid);
   const before = { term: alive(term), setsid: alive(setsid), leader: alive(leader), sentinel: alive(sentinelId), sameGroup: procStat(ready.term)?.pgrp === handle.pgid, otherGroup: procStat(ready.setsid)?.pgrp !== handle.pgid };
   const result = spawnSync('/bin/bash', ['--', join(series, 'run', 'abort.sh'), 'n-v2'], { env: scriptEnv(), encoding: 'utf8', timeout: 90_000 });
   return { series, before, result, term, setsid, leader, sentinelId };
