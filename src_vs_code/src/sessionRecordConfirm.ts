@@ -106,9 +106,9 @@ interface Waiting {
   readonly timer: unknown;
 }
 
-/** A terminal that was only shown again did not start Claude with the id that was typed now: the record keeps the id that it has. */
+/** A terminal that was only shown again did not start Claude with the id that was typed now: the record keeps the id that it has, and the folder of that conversation. */
 function withoutTypedId(pending: PendingRecord): PendingRecord {
-  const { claudeSessionId: _typed, ...record } = pending.record;
+  const { claudeSessionId: _typed, folder: _of, ...record } = pending.record;
 
   return { ...pending, record };
 }

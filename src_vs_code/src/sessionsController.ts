@@ -102,7 +102,7 @@ const leavesOf = (tree: TreeResult | undefined): readonly SessionLeaf[] =>
   (tree?.kind === 'tree' ? tree.vms.flatMap((vm) => vm.users.flatMap((user) => user.sessions.flatMap((one) => (one.kind === 'session' ? [one] : [])))) : []);
 
 /** The Claude session id of the coai record of a session, as the field of its target: the resume takes it before the id of the saved command; and whether a coai record keeps what a resume learns. */
-const recordIdOf = (session: SessionLeaf): { readonly recordId?: string; readonly recordKept: boolean } => ({ ...(session.claudeSessionId === undefined ? {} : { recordId: session.claudeSessionId }), recordKept: session.source !== 'creds' });
+const recordIdOf = (session: SessionLeaf): { readonly recordId?: string; readonly recordFolder?: string; readonly recordKept: boolean } => ({ ...(session.folder === undefined ? {} : { recordFolder: session.folder }), ...(session.claudeSessionId === undefined ? {} : { recordId: session.claudeSessionId }), recordKept: session.source !== 'creds' });
 
 /** The session leaves under a VM or user row of a tree (`vm:<key>` or `user:<vm key>/<user key>`); none for any other id. */
 function leavesUnder(tree: TreeResult | undefined, rowId: string): readonly SessionLeaf[] {

@@ -74,9 +74,13 @@ const rowWords = (node: SessionLeaf): string => {
   return node.excluded === true ? `${EXCLUDED_WORDS} · ${state}` : state;
 };
 
+/** When the conversation of the session changed: how to open the one that coai keeps now, and each one before it, by hand (a terminal that came back with an older one may not find it). */
+const earlierWords = (node: SessionLeaf): string =>
+  (node.earlier === undefined ? '' : `\nClaude conversations of this session, the last one first: ${[node.claudeSessionId, ...node.earlier].map((id) => `claude --resume ${id}`).join(', ')}`);
+
 const sessionItem = (node: SessionLeaf): ViewItem => {
   const words = rowWords(node);
-  const row = leaf(node.id, node.name, words, `tmux session “${node.name}” on ${node.vm}, ${SAVED_WORDS[node.source](node)}. ${words}.`, node.state === 'open-here' ? 'terminal' : 'circle-outline', 'coai.session');
+  const row = leaf(node.id, node.name, words, `tmux session “${node.name}” on ${node.vm}, ${SAVED_WORDS[node.source](node)}. ${words}.${earlierWords(node)}`, node.state === 'open-here' ? 'terminal' : 'circle-outline', 'coai.session');
 
   return node.excluded === true ? { ...row, icon: 'circle-slash', iconColor: 'disabledForeground', contextValue: 'coai.session.excluded' } : row;
 };

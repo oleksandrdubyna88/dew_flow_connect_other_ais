@@ -36,6 +36,8 @@ export interface CreateInput {
   readonly user?: string | undefined;
   /** A UUID of an earlier Claude session; absent for a new one. */
   readonly resumeId?: string | undefined;
+  /** The folder of the conversation `resumeId` on a local target, when coai knows it: read from the running Claude, or kept in the record. */
+  readonly folder?: string | undefined;
   /** The id that coai made for the new Claude session (a UUID): set ONLY when this creds knows the named start. It is made before the call, so the arguments of the call (a late answer's identity) are fixed. */
   readonly madeId?: string | undefined;
   /** True when this creds-mcp declares `greet` (0.15.0) and coai made the id: a NEW conversation gets creds' fixed first message, so Claude Code saves it before anybody types. */
@@ -128,7 +130,14 @@ const greetOf = (input: CreateInput): { readonly greet?: true } => (input.greet 
  * The start of a new session. With the named start (a made id is there): the typed id, else the made one, as `sessionId` with `resumeIfSaved` (resume it when it was saved, else start it with that id), and the
  * session's name, and `greet` when this creds-mcp declares it (creds sends its fixed first message only when the conversation is new). Without it: Claude Code, resuming the typed id when there is one (the start of E2).
  */
-const newStart = (input: CreateInput): SessionStart => (input.madeId === undefined
+const newStart = (input: CreateInput): SessionStart => (isLocalId(input.hostEntryId) ? localStart(input.sessionName, input.resumeId, input.madeId, input.folder) : credsStart(input));
+
+/** The start of a LOCAL session (issue #1233): a known conversation is resumed and never replaced by a new one; only an id that coai made just now starts one. */
+const localStart = (name: string, known: string | undefined, made: string | undefined, folder?: string): SessionStart => ({
+  program: 'claude', name, ...(known === undefined ? optional('sessionId', made?.toLowerCase()) : { resume: known.toLowerCase() }), ...optional('folder', folder),
+});
+
+const credsStart = (input: CreateInput): SessionStart => (input.madeId === undefined
   ? { program: 'claude', ...optional('resume', input.resumeId?.toLowerCase()) }
   : { program: 'claude', sessionId: (input.resumeId ?? input.madeId).toLowerCase(), resumeIfSaved: true, name: input.sessionName, ...greetOf(input) });
 
@@ -149,7 +158,7 @@ export const CREATED_SENTENCE = (name: string): string => `Opened in a terminal.
 const NOT_SAVED_SENTENCE = 'Opened in a terminal, but the session could not be saved in coai.';
 
 /** The record of a create: the three checked fields, the shown text and the Claude session id that was typed or made (a UUID, or none). */
-export const recordOfInput = (input: CreateInput): SavedRecord | undefined => recordOf({ hostEntryId: input.hostEntryId, sessionName: input.sessionName, hostName: input.hostName, user: input.user, claudeSessionId: input.resumeId ?? input.madeId });
+export const recordOfInput = (input: CreateInput): SavedRecord | undefined => recordOf({ hostEntryId: input.hostEntryId, sessionName: input.sessionName, hostName: input.hostName, user: input.user, claudeSessionId: input.resumeId ?? input.madeId, folder: input.folder });
 
 /** `{noClaudeId: true}` when no Claude session id went with the start, else nothing. */
 const noIdFlag = (id: string | undefined): { readonly noClaudeId?: true } => (id === undefined ? { noClaudeId: true } : {});
@@ -264,6 +273,8 @@ export interface SessionTarget {
   readonly saved?: SavedStart | undefined;
   /** The Claude session id of the coai record of this session (a UUID): it comes before the id of the saved command. */
   readonly recordId?: string | undefined;
+  /** The folder of the coai record of a local session: a new tmux session starts there. */
+  readonly recordFolder?: string | undefined;
   /** True when a coai record of this session keeps an id that a resume makes or learns (a row saved only in creds has none). */
   readonly recordKept?: boolean | undefined;
   /** True when this creds knows the named start (`name`, `sessionId`, `resumeIfSaved`; creds-mcp 0.14.0): the module asks the client before the call. */
@@ -324,7 +335,10 @@ function savedStartOf(target: SessionTarget, mode: SessionMode): SessionStart | 
  * The start of Claude Code for a session, with the id to go on with (or none) and the folder of the saved command. With the named start: the session's name, and the id as `sessionId` with `resumeIfSaved`
  * (so a session whose conversation was never saved starts one with that id instead of failing). Without it: the start of E2 (`resume`).
  */
-function claudeStart(target: SessionTarget, id: string | undefined): SessionStart {
+const claudeStart = (target: SessionTarget, id: string | undefined, made?: string): SessionStart =>
+  (isLocalId(target.hostEntryId) ? localStart(target.session, made === undefined ? id : undefined, made, target.recordFolder) : credsClaudeStart(target, id));
+
+function credsClaudeStart(target: SessionTarget, id: string | undefined): SessionStart {
   const folder = optional('folder', savedClaude(target)?.folder);
   if (target.named !== true) {
     return { program: 'claude', ...optional('resume', id), ...folder };
@@ -454,6 +468,10 @@ export const RESUME_SENTENCE = (id: string): string =>
 export const RESUME_NAMED_SENTENCE = (id: string, name: string): string =>
   `Opened in a terminal. A new session resumes the Claude session ${id} when it was saved, else starts a new one with that id, named “${name}”; an existing session is only attached (run “${resumeLine(name)}” in it if Claude is not running).`;
 
+/** The sentence of a resume of a local session: the conversation is continued, or the terminal says that it was not found. */
+export const RESUME_LOCAL_SENTENCE = (id: string): string =>
+  `Opened in a terminal. A new session resumes the Claude session ${id}; a session that was already running is only attached. When Claude does not find that conversation, the terminal says so, and no new one is started.`;
+
 /** The sentence of a resume that made the first id of a session (a record from before the named start): no earlier conversation is continued. */
 export const MADE_ID_SENTENCE = (id: string, name: string): string =>
   `Opened in a terminal. coai had no Claude session id for this session, so a new session starts a new Claude conversation with the id ${id}, named “${name}”, and the next Resume continues it. A session that was already running is only attached, and the Claude in it keeps its own conversation.`;
@@ -481,8 +499,7 @@ export async function resumeSession(port: CredsPort, input: ResumeInput): Promis
     return { sentence: NO_HOST_SENTENCE, changed: false };
   }
   const ids = withMadeId(input.target, input.newId, await resumeIds(input.target, input.readId));
-  const attached = await attachSession(port, input.target, 'create-or-attach', claudeStart(input.target, ids.id));
-
+  const attached = await attachSession(port, input.target, 'create-or-attach', claudeStart(input.target, ids.id, ids.made));
 
   return attached.opened === true ? resumedResult(attached, input.target, usedIds(ids, attached.reused === true)) : attached;
 }
@@ -526,8 +543,11 @@ function resumedSentence(target: SessionTarget, ids: ResumeIds): string {
     return MADE_ID_SENTENCE(ids.made, target.session);
   }
 
-  return target.named === true ? RESUME_NAMED_SENTENCE(ids.id, target.session) : RESUME_SENTENCE(ids.id);
+
+  return isLocalId(target.hostEntryId) ? RESUME_LOCAL_SENTENCE(ids.id) : credsSentence(target, ids.id);
 }
+
+const credsSentence = (target: SessionTarget, id: string): string => (target.named === true ? RESUME_NAMED_SENTENCE(id, target.session) : RESUME_SENTENCE(id));
 
 /** The id that the reader read, and the id to resume, in ONE order: the id the reader read (`readRemoteSession`), then the id of the coai record, then the id of the saved command of the creds entry; with none, attach only and say so. Anything that is not a UUID is no id. */
 async function resumeIds(target: SessionTarget, readId: () => Promise<string | undefined>): Promise<{ readonly read: string | undefined; readonly id: string | undefined }> {

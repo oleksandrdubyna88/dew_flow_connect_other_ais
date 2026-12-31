@@ -23,13 +23,15 @@ import { keepRecordsInSync, SavedRecords, type SavedRecord } from '../../../src/
 import { SessionsController, type HostChoice } from '../../../src/sessionsController';
 import { createBusySentence, LateOpens } from '../../../src/sessionsLate';
 import { SessionsReconnector, type SayWhy } from '../../../src/sessionsReconnector';
+import { LocalClaudes, makerFor, seenInput, seenTarget, type SeenClaude } from '../../../src/localClaude';
 import { LocalUsers } from '../../../src/localUsers';
 import { isLocalId } from '../../../src/sessionLocalId';
-import { keepLocalUser, LocalPort, localChoices, localUserOf, openableHere, realLocalExec, runningSessions, type LocalChoice, type LocalHere, type RunningSessions } from '../../../src/sessionsLocal';
+import { keepLocalUser, LocalPort, localChoices, localUserOf, openableHere, realLocalExec, runningSessions, type LocalChoice, type LocalHere } from '../../../src/sessionsLocal';
 import type { SessionLeaf } from '../../../src/sessionsTree';
 import { waitingCallOf, type ViewItem } from '../../../src/sessionsView';
 import type { RestoreTabs } from '../../../src/restoreTabs';
 import type { SessionsModule } from '../../lazy';
+import { adoptSession, claudesOf, localPicks } from './adopt';
 import { editorTerminals, localHereOf } from './here';
 import { pasteImage } from './pasteImage';
 import { keeperOf, openTabsOf, reconnectInLane, restoreOf, trackOpen, type RestoreParts } from './restore';
@@ -46,6 +48,8 @@ interface Window extends RestoreParts {
   /** The local road (issue #1167): the sessions of a WSL distro or of this machine, with no creds. */
   readonly local: LocalPort;
   readonly here: LocalHere;
+  /** Which Claude runs in the local sessions: their records follow it (issue #1233). */
+  readonly claudes: LocalClaudes;
   /** Reads the OS user of the local sessions that have none, by itself (issue #1211). */
   readonly users: LocalUsers;
   /** The one pass that attaches the SSH sessions again that were open in a tab of this window (issue #1221). */
@@ -186,6 +190,7 @@ function windowOf(context: vscode.ExtensionContext): Window {
     const here = localHereOf();
     const local = new LocalPort({ here, terminals: editorTerminals, exec: realLocalExec });
     const controller = new SessionsController(client, { terminalNames: () => vscode.window.terminals.map((terminal) => terminal.name) }, () => { fire(); }, () => { window?.reconnector.sessionsChanged(); }, records, (id) => openableHere(id, here));
+    const claudes = claudesOf(context, records, here, () => window?.client === client, () => { controller.recordsChanged(); });
     const tabs = openTabsOf(context);
     // The reconnect of a dropped session: attach only, through the attach of the node (SPEC section F). The signal is the close of the session terminal with ssh's exit code (255 = lost
     // connection; `sessionReconnect.ts`); the attach asks for `attach-only`, so a reconnect never makes a session that the host no longer has.
@@ -203,7 +208,7 @@ function windowOf(context: vscode.ExtensionContext): Window {
     const provisional = new ProvisionalRecords({
       window: vscode.window,
       clock: realClock,
-      add: (record) => records.add(record),
+      add: (record) => records.add(claudes.withNewest(record)),
       say: (message) => { void notify({ as: 'warning', class: 'failure', source: 'sessions', code: 'sessions-record-dropped', title: 'A new session was not saved.', shown: message }); },
       confirmed: (info) => confirmedRecord(info),
       hosts: () => controller.hostChoices(),
@@ -214,11 +219,12 @@ function windowOf(context: vscode.ExtensionContext): Window {
     window = {
       ...parts,
       roadFound: road.found,
-      records, late, local, here,
+      records, late, local, here, claudes,
       users: new LocalUsers({ here, exec: realLocalExec, records, clock: realClock, live: parts.live, changed: () => { controller.recordsChanged(); } }),
       restore: restoreOf(context, parts),
       subscriptions: subscriptionsOf(client, controller, late),
     };
+    claudes.follow();
   }
 
   return window;
@@ -337,15 +343,12 @@ async function createIfAsked(open: Window, input: CreateInput | undefined): Prom
   }
 }
 
-/** A row of the second question of a local target: a new tmux session, or a running one to adopt. */
-type LocalPick = vscode.QuickPickItem & { readonly adopt?: string };
-
 /** A local target: a new tmux session, or one that runs there already (adopt). */
 async function localCommand(open: Window, choice: LocalChoice): Promise<void> {
   // The list starts a stopped distro, so the OS user (what the record shows) is read beside it.
   const [running, user] = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: `Saved sessions: listing the tmux sessions of ${choice.label}…` }, () => Promise.all([runningSessions(choice.id, open.here, realLocalExec), localUserOf(choice.id, open.here, realLocalExec)]));
   const placeHolder = `${choice.label}: a new tmux session, or adopt a running one${running.kind === 'failed' ? `. ${running.sentence}` : ''}`;
-  const picked = await vscode.window.showQuickPick(localPicks(open, choice.id, running), { placeHolder });
+  const picked = await vscode.window.showQuickPick(localPicks(open.records, choice.id, running), { placeHolder });
   const host: HostChoice = { id: choice.id, name: choice.label, user, folder: '' };
   if (picked === undefined) {
     return;
@@ -353,32 +356,13 @@ async function localCommand(open: Window, choice: LocalChoice): Promise<void> {
   await (picked.adopt === undefined ? createIfAsked(open, await askNameAndResume(host)) : adopt(open, host, picked.adopt));
 }
 
-/** The rows of the second question: a new session first, then the running ones (a saved one says that adopting it again sets its id). */
-function localPicks(open: Window, id: string, running: RunningSessions): readonly LocalPick[] {
-  const saved = new Set(open.records.list().filter((one) => one.hostEntryId === id).map((one) => one.sessionName));
-  const names = running.kind === 'names' ? running.names : [];
-
-  return [
-    { label: '$(add) New tmux session…' },
-    ...names.map((name): LocalPick => ({ label: name, description: saved.has(name) ? 'running · saved already (adopting sets its Claude id)' : 'running · adopt it', adopt: name })),
-  ];
-}
-
-/** Adopt: the running tmux session is saved in coai with the Claude session id that the person pastes (or none); nothing is started, and Attach or Resume on its row opens it. */
+/** Adopts a running tmux session, and says what came of it. */
 async function adopt(open: Window, host: HostChoice, name: string): Promise<void> {
-  const id = await vscode.window.showInputBox({ prompt: `The id of the Claude session that runs in “${name}”, so that Resume continues it (leave empty when it is not known)`, validateInput: resumeBoxProblem });
-  if (id === undefined) {
-    return;
+  const result = await adoptSession(open, host, name);
+  if (result !== undefined) {
+    report(result, open);
   }
-  const added = await open.records.add({ hostEntryId: host.id, sessionName: name, hostName: host.name, user: host.user, ...(id === '' ? {} : { claudeSessionId: id }) });
-  report(added ? adoptedResult(host, name, id) : { sentence: `“${name}” could not be saved in coai.`, changed: false }, open);
 }
-
-/** What an adopt that was saved says: nothing started, and the id that Resume continues when one was given. */
-const adoptedResult = (host: HostChoice, name: string, id: string): CommandResult => ({
-  sentence: `“${name}” on ${host.name} is saved in coai. Nothing was started: Attach or Resume on its row opens it.${id === '' ? '' : ` Resume continues the Claude session ${id.toLowerCase()}.`}`,
-  changed: true,
-});
 
 /**
  * A new session: the create is expected until it ends in time (a late answer is then reconciled, `sessionsLate.ts`); a terminal that opened starts a PROVISIONAL record, which is written when the terminal
@@ -390,7 +374,7 @@ async function createWith(open: Window, typed: CreateInput): Promise<void> {
   const named = local ? LOCAL_NAMED : await namedOf(open);
   // The id is made BEFORE the call (only when creds knows the named start): the arguments of the call are the identity of a late answer. A session that coai already keeps an id for
   // (made again from the view) keeps that id, so its conversation is not replaced.
-  const input = withMadeId(open, typed, named);
+  const input = await inputFor(open, typed, named);
   // A local open answers at once (no dialog, no late answer); a creds open is expected until it ends in time.
   const run = (): Promise<CommandResult> => (local ? createSession(open.local, input) : open.late.expecting(input, () => createSession(open.client, input)).then((done) => done ?? { sentence: createBusySentence(input.sessionName), changed: false }));
   const result = await inLane(open, { hostEntryId: input.hostEntryId, name: input.sessionName, id: '' }, run);
@@ -400,12 +384,16 @@ async function createWith(open: Window, typed: CreateInput): Promise<void> {
   report(withNamedNote(result, named), open);
 }
 
+/** The create's input: a local one looks first at what runs in tmux under that name (`seenInput`). */
+const inputFor = async (open: Window, typed: CreateInput, named: NamedStart): Promise<CreateInput> =>
+  (isLocalId(typed.hostEntryId) ? seenInput(typed, await open.claudes.look(typed.hostEntryId, typed.sessionName), keptRecord(open, typed), randomUUID) : withMadeId(open, typed, named));
+
 /** The create's input with the id it starts Claude with, when creds knows the named start: the id coai already keeps for this session, or a new one. */
-const withMadeId = (open: Window, typed: CreateInput, named: NamedStart): CreateInput => (named.known ? { ...typed, madeId: keptId(open, typed) ?? randomUUID(), ...greetFor(named) } : typed);
+const withMadeId = (open: Window, typed: CreateInput, named: NamedStart): CreateInput => (named.known ? { ...typed, madeId: keptRecord(open, typed)?.claudeSessionId ?? randomUUID(), ...greetFor(named) } : typed);
 /** `{greet: true}` when the creds MCP declares `greet` (creds-mcp 0.15.0): creds gives a NEW conversation its fixed first message, so Claude Code saves it before anybody types. */
 const greetFor = (named: NamedStart): { readonly greet?: true } => (named.greet ? { greet: true } : {});
-/** The Claude session id that coai's record of the same host entry and session already keeps, if any. */
-const keptId = (open: Window, input: CreateInput): string | undefined => open.records.list().find((one) => one.hostEntryId === input.hostEntryId && one.sessionName === input.sessionName)?.claudeSessionId;
+/** The record that coai keeps already for the same host entry and session, if any. */
+const keptRecord = (open: Window, input: CreateInput): SavedRecord | undefined => open.records.list().find((one) => one.hostEntryId === input.hostEntryId && one.sessionName === input.sessionName);
 
 /** What the creds MCP child says of the named start: whether it knows it, the version it named (shown when it does not), and whether its tool list was read at all (a list that timed out says nothing). */
 interface NamedStart {
@@ -483,18 +471,25 @@ const namedTarget = (open: Window, session: SessionLeaf, named: NamedStart): Ses
 const namedFor = (session: SessionLeaf, credsNamed: NamedStart): NamedStart => (isLocalId(session.hostEntryId) ? LOCAL_NAMED : credsNamed);
 
 /** Runs the node's command for the session: a PERSON's attach makes the tmux session when the host has none (the reconnect never does). */
-function runNode(open: Window, id: string, session: SessionLeaf, credsNamed: NamedStart): Promise<CommandResult> {
-  const named = namedFor(session, credsNamed);
-  const port = portOf(open, session.hostEntryId);
-  const target = namedTarget(open, session, named);
+async function runNode(open: Window, id: string, session: SessionLeaf, credsNamed: NamedStart): Promise<CommandResult> {
   if (session.hostMissing) {
-    return Promise.resolve({ sentence: noTargetSentence(session), changed: false });
+    return { sentence: noTargetSentence(session), changed: false };
   }
+  const named = namedFor(session, credsNamed);
+  // Read BEFORE the open (issue #1233): afterwards a session that was made just now looks like one that ran already.
+  const seen = isLocalId(session.hostEntryId) ? await open.claudes.look(session.hostEntryId, session.name) : undefined;
+
+  return openNode(open, id, { session, named, seen, target: seenTarget(namedTarget(open, session, named), seen) });
+}
+
+/** The attach or the resume of a row whose host is there. */
+async function openNode(open: Window, id: string, { session, named, seen, target }: { readonly session: SessionLeaf; readonly named: NamedStart; readonly seen: SeenClaude | undefined; readonly target: SessionTarget | undefined }): Promise<CommandResult> {
+  const port = portOf(open, session.hostEntryId);
   if (id !== 'coai.attachSession') {
-    return resumeSession(port, { target, readId: readNoId, newId: randomUUID }).then((result) => withNamedNote(result, named));
+    return withNamedNote(await resumeSession(port, { target, readId: readNoId, newId: makerFor(seen, randomUUID) }), named);
   }
 
-  return target === undefined ? Promise.resolve({ sentence: noTargetSentence(session), changed: false }) : attachSession(port, target, 'create-or-attach');
+  return target === undefined ? { sentence: noTargetSentence(session), changed: false } : attachSession(port, target, 'create-or-attach');
 }
 
 async function nodeCommand(open: Window, id: string, row: unknown): Promise<void> {

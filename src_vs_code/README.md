@@ -173,6 +173,12 @@ window look where you type. A tab that you closed, a session that you detached f
 not come back by themselves: **Attach** on the row opens them. A window without a folder that was closed while others
 stayed open is not reopened by VS Code, so neither are its sessions.
 
+For a session in WSL or on this machine, coai looks every minute, while its terminal is open, which conversation Claude has
+there and in which folder, also after `/clear` or `/resume`. After a restart of the PC, **Resume** opens the last one that
+coai saw; a switch in the last minute before the restart can be missed. When Claude cannot find it, the terminal says so and
+stays open with a shell: no new, empty conversation is started in its place. When the conversation of a session changed, the
+tooltip of its row lists the last ones.
+
 ---
 
 ## Give a session on another machine your screenshot
