@@ -566,7 +566,7 @@ internal static class Program
 
         // One JSON object on stdout; the list turns a pick that cannot finish any more to waiting on the way, with its notice.
         return startup == Startup.GatesJson
-            ? Server.Gates.GatesMode.List(ofClaude, Environment.GetEnvironmentVariable, Console.Out, TimeProvider.System, notices)
+            ? Server.Gates.GatesMode.List(ofClaude, rest.Contains(Server.Gates.GatesMode.HistoryFlag), Environment.GetEnvironmentVariable, Console.Out, TimeProvider.System, notices)
             : Server.Gates.GatesMode.Choose(rest, Environment.GetEnvironmentVariable, Console.OpenStandardInput, Console.Out, Note, TimeProvider.System, notices);
     }
 
@@ -2518,6 +2518,8 @@ internal static class Program
                 // The shared conventions (plan "conventions without pins"): the current source refreshed in the background, never blocking, never fatal.
                 var conventionsRefresh = Conventions.ConventionsCopy.RefreshInBackground(dataDir, launcher, log, serving.Token);
                 var sweepingRoles = Server.RoleJobs.RoleJobStartup.SweepInBackground(dataDir, Roles.RolesMode.Layered(Environment.GetEnvironmentVariable), log, noticing, serving.Token);
+                // The gate files and decisions the database does not have yet (issue #1228): from before the tables, or after a write that failed. Background, never fatal.
+                var takingOver = Server.Gates.GateProjection.CatchUpInBackground(dataDir, log, serving.Token);
                 // The data folder backup (E2): once the start is READY and a delay has passed, one look at local files and, when a backup is due, a detached `--backup --if-due`.
                 // Nothing here runs before the transport, and it opens no backup folder.
                 var scheduling = Server.BackupScheduler.RunInBackground(
@@ -2533,7 +2535,7 @@ internal static class Program
                     // ONE bounded wait, well inside the signal's grace so the notices still drain: the stop cuts a survey's
                     // probes, the vault read and the sweeper's wait short, and an ending process does not wait on a start
                     // still sweeping or a beat still running (the code round, codex and gemini, 2026-10-07).
-                    await StartingHost.Ended(Task.WhenAll(sweeping, surveying, sweepingRoles, conventionsRefresh, scheduling, starting.Started), StartingHost.EndBudget);
+                    await StartingHost.Ended(Task.WhenAll(sweeping, surveying, sweepingRoles, conventionsRefresh, takingOver, scheduling, starting.Started), StartingHost.EndBudget);
                 }
             }
             catch (Exception) when (starting.Failed)
@@ -2896,7 +2898,7 @@ internal static class Program
         (only denied-by-cli is observed confinement), or the classified failure. Exits 0 for every
         outcome (already-checking included), 65 without a known --caller, 74 when the data directory or
         the check's lock cannot be opened.
-        `--gates-json` prints the design and architecture gate files; `--gate-page --file <id> --sha256 <hex>` prints the page of one;
+        `--gates-json [--history]` prints the design and architecture gate files (--history: up to 200 decided ones); `--gate-page --file <id> --sha256 <hex>` prints the page of one;
         `--gate-choose --file <id> --sha256 <hex> --choice <v1|v2|v3|neither> [--note-file <path>]` records a person's choice
         (`--note-file -` reads the note from stdin). `--claude-folder` after any of them reads the data folder that Claude Code's `coai` entry
         names on this machine, and the list then says it as `dataDir`. Exits 0 done, 65 a bad argument, 74 the folder or the page

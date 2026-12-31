@@ -34,7 +34,7 @@ internal static class Schema
         TheRunsThemselves, ThePairsThemselves, WhatWasSent, HowItEnded, WhoSaidSo,
         TheSendsThemselves, WhatAPersonSaid, WhatItWasTold, WhatTheCadenceCounts,
         WhyARoundDidNotRun, TheQuestionsAsked, SecurityEvidence, WhyAConsultationFailed,
-        TheReviewersModel, TheRoundsKey, TheRoundsSize, ThePlanSource, TheRoundsAuthors, TheWorkItem, TheRoleJobs, TheKeyOfAnAttempt,
+        TheReviewersModel, TheRoundsKey, TheRoundsSize, ThePlanSource, TheRoundsAuthors, TheWorkItem, TheRoleJobs, TheKeyOfAnAttempt, TheGateFiles,
     ];
 
     internal const string SecurityEvidence = """
@@ -805,5 +805,55 @@ internal static class Schema
     /// </summary>
     internal const string TheKeyOfAnAttempt = """
         ALTER TABLE role_attempts ADD COLUMN key_id TEXT NOT NULL DEFAULT '';
+        """;
+
+    /// <summary>
+    /// Step 28: the design and architecture gate files and what was decided at them (issue #1228) — a PROJECTION of <c>gates/&lt;session&gt;/&lt;gate&gt;-&lt;n&gt;/meta.json</c> and <c>choice.json</c>, which stay the
+    /// authority: an agent waits for the file, never for a row.
+    /// </summary>
+    /// <remarks>
+    /// <para><c>gate_files</c> holds one row per SHOWN file: whose it is, when it was drawn (<c>drawn_utc</c>, first sent to review) and shown (<c>shown_utc</c>; empty for a file shown before this step), the recommended
+    /// variant, where it stands (<c>state</c>: <c>picking</c>, <c>waiting</c>, <c>chosen</c>, <c>redraw</c>) and the decision — <c>chosen</c> (a variant's id, or <c>neither</c>), its name, <c>decided_by</c>
+    /// (<c>person</c> or <c>models</c>), <c>decided_utc</c>, the note, and what each model said (<c>reasons</c>, a JSON list). Empty means "not decided". <c>gate_variants</c> holds what was offered, one row per variant.</para>
+    /// <para>The reviewers' result is not repeated here: a file has ONE review round, so it is the row of <c>rounds</c> with the same <c>session_id</c> and <c>stage</c> and with <c>number = file_number</c>.</para>
+    /// <para>Rows are added and completed by the decision, never removed. Appended, never inserted, for the reason step 20 records.</para>
+    /// </remarks>
+    internal const string TheGateFiles = """
+        CREATE TABLE IF NOT EXISTS gate_files (
+            file_id      TEXT PRIMARY KEY,
+            session_id   TEXT NOT NULL,
+            repo_path    TEXT NOT NULL DEFAULT '',
+            branch       TEXT NOT NULL DEFAULT '',
+            gate         TEXT NOT NULL,
+            stage        TEXT NOT NULL,
+            file_number  INTEGER NOT NULL,
+            title        TEXT NOT NULL DEFAULT '',
+            plan_sha256  TEXT NOT NULL DEFAULT '',
+            final_sha256 TEXT NOT NULL DEFAULT '',
+            picker       TEXT NOT NULL DEFAULT '',
+            drawn_utc    TEXT NOT NULL,
+            shown_utc    TEXT NOT NULL DEFAULT '',
+            recommended  TEXT NOT NULL DEFAULT '',
+            state        TEXT NOT NULL,
+            chosen       TEXT NOT NULL DEFAULT '',
+            chosen_name  TEXT NOT NULL DEFAULT '',
+            decided_by   TEXT NOT NULL DEFAULT '',
+            decided_utc  TEXT NOT NULL DEFAULT '',
+            note         TEXT NOT NULL DEFAULT '',
+            reasons      TEXT NOT NULL DEFAULT '[]'
+        );
+        CREATE TABLE IF NOT EXISTS gate_variants (
+            file_id    TEXT NOT NULL REFERENCES gate_files(file_id),
+            ordinal    INTEGER NOT NULL,
+            variant_id TEXT NOT NULL,
+            name       TEXT NOT NULL DEFAULT '',
+            summary    TEXT NOT NULL DEFAULT '',
+            good       TEXT NOT NULL DEFAULT '[]',
+            bad        TEXT NOT NULL DEFAULT '[]',
+            effort     TEXT NOT NULL DEFAULT '',
+            risk       TEXT NOT NULL DEFAULT '',
+            PRIMARY KEY (file_id, variant_id)
+        );
+        CREATE INDEX IF NOT EXISTS gate_files_by_session ON gate_files (session_id, stage, file_number);
         """;
 }

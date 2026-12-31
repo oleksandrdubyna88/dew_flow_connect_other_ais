@@ -2,6 +2,7 @@ using CoaiMcp.Core.GateVariants;
 using CoaiMcp.Core.Rounds;
 using CoaiMcp.Server;
 using CoaiMcp.Server.Gates;
+using CoaiMcp.Store;
 using FluentAssertions;
 using Xunit;
 
@@ -121,6 +122,58 @@ public sealed class OneChoiceOnlyForTheCurrentFileTests : IDisposable
         }
 
         Choose(meta, "v1").Outcome.Should().Be(ChoiceOutcome.Stale);
+    }
+
+    /// <summary>
+    /// Issue #1228: the database gets a copy of each decision, for analysis. A miss either loses the person's click because a database is broken, or leaves a decision out of the copy, or takes one back.
+    /// </summary>
+    [Fact]
+    public void A_broken_database_costs_no_choice_and_gets_the_decision_later_once_and_for_good()
+    {
+        var meta = Shown();
+        var folder = GateFiles.FolderOf(_data, meta.FileId)!;
+        var broken = Directory.CreateDirectory(Path.Combine(_data, RoundsDb.FileName)); // a folder in the place of the file: SQLite cannot open it
+        var note = Path.Combine(_data, "note.txt");
+        File.WriteAllText(note, "bigger buttons");
+        var said = new List<string>();
+        using var answer = new StringWriter();
+        string? answered = null;
+
+        var exit = GatesMode.Choose(
+            ["--file", meta.FileId, "--sha256", meta.FinalSha256, "--choice", "v2", "--note-file", note],
+            name => name == "COAI_DATA_DIR" ? _data : null, () => Stream.Null, answer,
+            line =>
+            {
+                said.Add(line);
+                answered ??= answer.ToString();
+            }, TimeProvider.System, null);
+
+        exit.Should().Be(GatesMode.Done);
+        _store.Load(Repo, Branch)!.State.TrackOf(GateKind.Design).Choice.Should().Be("v2", "the agent goes on");
+        answered.Should().Contain("recorded", "the caller has its answer before the database is tried");
+        said.Should().HaveCount(2).And.Contain(line => line.Contains("not in the database yet", StringComparison.Ordinal));
+
+        broken.Delete();
+        var rows = new GateProjection(_data, Serilog.Core.Logger.None);
+        rows.CatchUp().Should().Be(1, "the next start takes over what the database does not have");
+        rows.CatchUp().Should().Be(0, "and does it once");
+        Decision().Should().Be(("chosen", "v2", "Two", "person", "bigger buttons", 2));
+
+        // The write of show_variants read the folder before the click and lands after it.
+        File.Delete(Path.Combine(folder, "choice.json"));
+        GateFiles.WriteMeta(folder, meta);
+        rows.Write(folder).Should().BeTrue();
+        Decision().Should().Be(("chosen", "v2", "Two", "person", "bigger buttons", 2), "a decision is never taken back");
+    }
+
+    private (string State, string Chosen, string Name, string By, string Note, long Offered) Decision()
+    {
+        using var db = RoundsDb.OpenExisting(_data, Serilog.Core.Logger.None)!;
+        using var read = db.Command();
+        read.CommandText = "SELECT state, chosen, chosen_name, decided_by, note, (SELECT count(*) FROM gate_variants v WHERE v.file_id = f.file_id) FROM gate_files f";
+        using var row = read.ExecuteReader();
+        row.Read().Should().BeTrue();
+        return (row.GetString(0), row.GetString(1), row.GetString(2), row.GetString(3), row.GetString(4), row.GetInt64(5));
     }
 
     [Fact]
