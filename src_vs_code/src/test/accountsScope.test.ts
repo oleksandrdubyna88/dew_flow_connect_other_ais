@@ -174,8 +174,8 @@ test('the first permission names the saved sessions in its question, and its All
 test('a consent given while a round runs reads the saved host in the round right after it, and no more once its name is gone from the ssh configuration', async () => {
   const mine = world({ tabs: [tab('Creds: old / s'), tab('Creds SSH: work / ai1 [orc]')] });
   const calls: string[] = [];
-  const waiting: { host: string; go: () => void }[] = [];
-  const called = (host: string): Promise<void> => new Promise((resolve) => { waiting.push({ host, go: resolve }); });
+  let begun: () => void = () => undefined;
+  const old = new Promise<void>((resolve) => { begun = resolve; });
   const door = {
     stopRound: () => Promise.resolve({ kind: 'written', row: undefined, evicted: [] }), startRound: () => Promise.resolve({ kind: 'written', row: undefined, evicted: [] }),
     roundStop: () => Promise.resolve('running'), commitKey: <C, R>(_key: string, change: C, merge: Merge<C, R>): Promise<R> => Promise.resolve(merge(undefined, change).result),
@@ -187,7 +187,7 @@ test('a consent given while a round runs reads the saved host in the round right
     may: () => Promise.resolve('yes'), standings: () => Promise.resolve([]),
     call: async (host) => {
       calls.push(host);
-      waiting.filter((one) => one.host === host).forEach((one) => { one.go(); });
+      begun();
       await held;
 
       return { kind: 'answered', code: 0, stdout: host };
@@ -198,17 +198,15 @@ test('a consent given while a round runs reads the saved host in the round right
   } as DriverWorld);
   mine.scope.onConsent(() => { driver.widened(); });
 
-  const old = called('old');
   const first = driver.runNow('refresh');
   await old;
   await mine.scope.askFirst(answer(mine, true));
   assert.deepEqual([driver.isRunning(), calls.includes('ai1')], [true, false]);
 
-  const saved = called('ai1');
   letGo();
   await first;
-  await saved;
-  while (driver.isRunning()) { await new Promise((resolve) => { setImmediate(resolve); }); }
+  for (let turn = 0; turn < 500 && (driver.isRunning() || !calls.includes('ai1')); turn += 1) { await new Promise((resolve) => { setImmediate(resolve); }); }
+  assert.deepEqual([driver.isRunning(), calls.includes('ai1')], [false, true]);
 
   mine.names = [];
   const before = calls.filter((host) => host === 'ai1').length;
