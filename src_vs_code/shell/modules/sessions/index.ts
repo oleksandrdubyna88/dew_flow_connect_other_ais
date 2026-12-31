@@ -395,14 +395,14 @@ async function createWith(open: Window, typed: CreateInput): Promise<void> {
 
 /** The create's input: a local one looks first at what runs in tmux under that name (`seenInput`). */
 const inputFor = async (open: Window, typed: CreateInput, named: NamedStart): Promise<CreateInput> =>
-  (isLocalId(typed.hostEntryId) ? seenInput(typed, await open.claudes.look(typed.hostEntryId, typed.sessionName), keptId(open, typed), randomUUID) : withMadeId(open, typed, named));
+  (isLocalId(typed.hostEntryId) ? seenInput(typed, await open.claudes.look(typed.hostEntryId, typed.sessionName), keptRecord(open, typed), randomUUID) : withMadeId(open, typed, named));
 
 /** The create's input with the id it starts Claude with, when creds knows the named start: the id coai already keeps for this session, or a new one. */
-const withMadeId = (open: Window, typed: CreateInput, named: NamedStart): CreateInput => (named.known ? { ...typed, madeId: keptId(open, typed) ?? randomUUID(), ...greetFor(named) } : typed);
+const withMadeId = (open: Window, typed: CreateInput, named: NamedStart): CreateInput => (named.known ? { ...typed, madeId: keptRecord(open, typed)?.claudeSessionId ?? randomUUID(), ...greetFor(named) } : typed);
 /** `{greet: true}` when the creds MCP declares `greet` (creds-mcp 0.15.0): creds gives a NEW conversation its fixed first message, so Claude Code saves it before anybody types. */
 const greetFor = (named: NamedStart): { readonly greet?: true } => (named.greet ? { greet: true } : {});
-/** The Claude session id that coai's record of the same host entry and session already keeps, if any. */
-const keptId = (open: Window, input: CreateInput): string | undefined => open.records.list().find((one) => one.hostEntryId === input.hostEntryId && one.sessionName === input.sessionName)?.claudeSessionId;
+/** The record that coai keeps already for the same host entry and session, if any. */
+const keptRecord = (open: Window, input: CreateInput): SavedRecord | undefined => open.records.list().find((one) => one.hostEntryId === input.hostEntryId && one.sessionName === input.sessionName);
 
 /** What the creds MCP child says of the named start: whether it knows it, the version it named (shown when it does not), and whether its tool list was read at all (a list that timed out says nothing). */
 interface NamedStart {

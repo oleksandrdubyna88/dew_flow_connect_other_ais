@@ -1,7 +1,7 @@
 import type { Clock } from './credsMcpSession';
 import type { CreateInput, SessionTarget } from './sessionCommands';
 import { isLocalId } from './sessionLocalId';
-import { isClaudeSessionId, isSessionFolder, isSessionNameOfRecord, type SavedRecords } from './sessionRecords';
+import { isClaudeSessionId, isSessionFolder, isSessionNameOfRecord, type SavedRecord, type SavedRecords } from './sessionRecords';
 import { isRunning, shellOn, type LocalDeps } from './sessionsLocal';
 
 /**
@@ -35,11 +35,13 @@ const OWN_SERVER = 'default';
 
 /**
  * The words are the socket (or `default`) and the session names. For each name: `session <name> absent|running|unknown`, then for each candidate process under a pane, the shallowest first,
- * `claude <pane pid> <1 when its program is claude, else 0> <start time or -> <the file, or ->`. Only what tmux says in so many words is `absent`.
+ * `claude <pane pid> <depth> <1 when its program is claude, else 0> <start time> <the file, or ->`. The start time is `-` on a system without `/proc` (macOS) and `?` when it could not be read. Only what tmux
+ * says in so many words is `absent`.
  */
 const SCRIPT = `LC_ALL=C; export LC_ALL
 sock=$1; shift
 t() { if [ "$sock" = ${OWN_SERVER} ]; then tmux "$@" </dev/null; else tmux -S "$sock" "$@" </dev/null; fi; }
+none=-; [ -r /proc/self/stat ] && none='?'
 dir=\${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sessions
 table=$(ps -A -o pid= -o ppid= -o args= </dev/null)
 for name in "$@"; do
@@ -57,13 +59,13 @@ for name in "$@"; do
     END { for (pid in own) { at = pid; for (d = 0; d < 64 && (at in up); d++) { if (at in pane) { print d, at, own[pid], pid; break } at = up[at] } } }' | sort -n | while read -r depth pane own pid; do
     start=$(sed 's/^.*) //' "/proc/$pid/stat" 2>/dev/null | cut -d' ' -f20)
     file=$(head -c 4096 "$dir/$pid.json" 2>/dev/null | tr -d '\\r\\n')
-    printf 'claude %s %s %s %s\\n' "$pane" "$own" "\${start:--}" "\${file:--}"
+    printf 'claude %s %s %s %s %s\\n' "$pane" "$depth" "$own" "\${start:-$none}" "\${file:--}"
   done
 done
 exit 0
 `;
 
-const CANDIDATE = /^claude (\d+) ([01]) (\S+) (.+)$/u;
+const CANDIDATE = /^claude (\d+ \d+) ([01]) (\S+) (.+)$/u;
 
 const parsed = (json: string): Readonly<Record<string, unknown>> => {
   try {
@@ -73,22 +75,22 @@ const parsed = (json: string): Readonly<Record<string, unknown>> => {
   }
 };
 
-/** Whether the file is of an ENDED process that had this pid: both start times are known and they differ. */
-const isStale = (written: unknown, start: string): boolean => start !== '-' && typeof written === 'string' && written !== start;
+/** Whether the file is of THIS process and not of an ended one that had its pid: the start times are equal. Where the system has none to compare (macOS), the pid is all there is. */
+const isOfProcess = (written: unknown, start: string): boolean => start === '-' || written === start;
 
 /** The Claude of a session file, when the file is of THIS process and names a session. A folder outside the class is left out. */
 function claudeOf(json: string, start: string): Claude | undefined {
   const { sessionId, cwd, procStart } = parsed(json);
-  if (isStale(procStart, start) || !isClaudeSessionId(sessionId)) {
+  if (!isOfProcess(procStart, start) || !isClaudeSessionId(sessionId)) {
     return undefined;
   }
 
   return { id: sessionId.toLowerCase(), ...(isSessionFolder(cwd) ? { folder: cwd } : {}) };
 }
 
-/** A candidate process: its pane, and its Claude. `own` says that its program is `claude`, whatever could be read of it. */
+/** A candidate process: its place (the pane and the depth under it), and its Claude. `own` says that its program is `claude`, whatever could be read of it. */
 interface Candidate {
-  readonly pane: string;
+  readonly place: string;
   readonly own: boolean;
   readonly claude: Claude | undefined;
 }
@@ -96,22 +98,21 @@ interface Candidate {
 function candidateOf(line: string): readonly Candidate[] {
   const found = CANDIDATE.exec(line);
 
-  return found === null ? [] : [{ pane: found[1], own: found[2] === '1', claude: claudeOf(found[4], found[3]) }];
+  return found === null ? [] : [{ place: found[1], own: found[2] === '1', claude: claudeOf(found[4], found[3]) }];
 }
 
-/** The Claude of each pane: the first candidate that is `claude` itself or has a file. One that is `claude` and cannot be read makes the pane "not known": a deeper one was started by it and is another conversation. */
-function byPane(lines: readonly string[]): ReadonlyMap<string, Claude | undefined> {
-  const found = lines.flatMap(candidateOf).filter((one) => one.own || one.claude !== undefined);
+const paneOf = (one: Candidate): string => one.place.split(' ')[0];
 
-  // Of two entries with one key a Map keeps the last, so the shallowest of a pane is put in last.
-  return new Map([...found].reverse().map((one) => [one.pane, one.claude]));
-}
-
-/** The one Claude of a session; two panes with two conversations (or one that cannot be read) name none. */
+/**
+ * The one Claude of a session, from the shallowest candidates of each pane that are `claude` itself or have a file. Two conversations among them name none, and neither does one that is `claude` and cannot be read:
+ * a deeper one was started by it and is another conversation.
+ */
 function theOne(lines: readonly string[]): Claude | undefined {
-  const all = [...byPane(lines).values()];
+  const found = lines.flatMap(candidateOf).filter((one) => one.own || one.claude !== undefined);
+  // The script prints the shallowest first, so the first of a pane names its place.
+  const top = found.filter((one) => found.find((first) => paneOf(first) === paneOf(one))?.place === one.place);
 
-  return new Set(all.map((one) => one?.id)).size === 1 ? all[0] : undefined;
+  return new Set(top.map((one) => one.claude?.id)).size === 1 ? top[0].claude : undefined;
 }
 
 /** The lines after the line at `at`, up to the next session. */
@@ -234,9 +235,17 @@ export const makerFor = (seen: SeenClaude | undefined, make: () => string): (() 
 export const seenTarget = (target: SessionTarget | undefined, seen: SeenClaude | undefined): SessionTarget | undefined =>
   (target === undefined || seen?.claude === undefined ? target : { ...target, recordId: seen.claude.id, recordFolder: seen.claude.folder });
 
+/** What coai keeps for a session: the id and the folder of its record. */
+type Kept = Pick<SavedRecord, 'claudeSessionId' | 'folder'>;
+
+const keptClaude = (kept: Kept | undefined): Claude | undefined => (kept?.claudeSessionId === undefined ? undefined : { id: kept.claudeSessionId, ...(kept.folder === undefined ? {} : { folder: kept.folder }) });
+
 /**
  * The input of a local create: a tmux session of that name that runs already is only attached, so its own Claude is the one to keep, whatever was typed; else the typed id, else the one that coai keeps for the
- * name (`kept`), is resumed; with none of them a new id is made ({@link makerFor}).
+ * name, is resumed (in its folder, when that is known); only with none of them a new id is made ({@link makerFor}).
  */
-export const seenInput = (typed: CreateInput, seen: SeenClaude, kept: string | undefined, make: () => string): CreateInput =>
-  ({ ...typed, resumeId: [seen.claude?.id, typed.resumeId, kept].find((id) => id !== undefined), madeId: makerFor(seen, make)?.() });
+export function seenInput(typed: CreateInput, seen: SeenClaude, kept: Kept | undefined, make: () => string): CreateInput {
+  const known = [seen.claude, typed.resumeId === undefined ? undefined : { id: typed.resumeId }, keptClaude(kept)].find((one): one is Claude => one !== undefined);
+
+  return known === undefined ? { ...typed, madeId: makerFor(seen, make)?.() } : { ...typed, resumeId: known.id, folder: known.folder };
+}

@@ -36,6 +36,8 @@ export interface CreateInput {
   readonly user?: string | undefined;
   /** A UUID of an earlier Claude session; absent for a new one. */
   readonly resumeId?: string | undefined;
+  /** The folder of the conversation `resumeId` on a local target, when coai knows it: read from the running Claude, or kept in the record. */
+  readonly folder?: string | undefined;
   /** The id that coai made for the new Claude session (a UUID): set ONLY when this creds knows the named start. It is made before the call, so the arguments of the call (a late answer's identity) are fixed. */
   readonly madeId?: string | undefined;
   /** True when this creds-mcp declares `greet` (0.15.0) and coai made the id: a NEW conversation gets creds' fixed first message, so Claude Code saves it before anybody types. */
@@ -128,7 +130,7 @@ const greetOf = (input: CreateInput): { readonly greet?: true } => (input.greet 
  * The start of a new session. With the named start (a made id is there): the typed id, else the made one, as `sessionId` with `resumeIfSaved` (resume it when it was saved, else start it with that id), and the
  * session's name, and `greet` when this creds-mcp declares it (creds sends its fixed first message only when the conversation is new). Without it: Claude Code, resuming the typed id when there is one (the start of E2).
  */
-const newStart = (input: CreateInput): SessionStart => (isLocalId(input.hostEntryId) ? localStart(input.sessionName, input.resumeId, input.madeId) : credsStart(input));
+const newStart = (input: CreateInput): SessionStart => (isLocalId(input.hostEntryId) ? localStart(input.sessionName, input.resumeId, input.madeId, input.folder) : credsStart(input));
 
 /** The start of a LOCAL session (issue #1233): a known conversation is resumed and never replaced by a new one; only an id that coai made just now starts one. */
 const localStart = (name: string, known: string | undefined, made: string | undefined, folder?: string): SessionStart => ({
@@ -156,7 +158,7 @@ export const CREATED_SENTENCE = (name: string): string => `Opened in a terminal.
 const NOT_SAVED_SENTENCE = 'Opened in a terminal, but the session could not be saved in coai.';
 
 /** The record of a create: the three checked fields, the shown text and the Claude session id that was typed or made (a UUID, or none). */
-export const recordOfInput = (input: CreateInput): SavedRecord | undefined => recordOf({ hostEntryId: input.hostEntryId, sessionName: input.sessionName, hostName: input.hostName, user: input.user, claudeSessionId: input.resumeId ?? input.madeId });
+export const recordOfInput = (input: CreateInput): SavedRecord | undefined => recordOf({ hostEntryId: input.hostEntryId, sessionName: input.sessionName, hostName: input.hostName, user: input.user, claudeSessionId: input.resumeId ?? input.madeId, folder: input.folder });
 
 /** `{noClaudeId: true}` when no Claude session id went with the start, else nothing. */
 const noIdFlag = (id: string | undefined): { readonly noClaudeId?: true } => (id === undefined ? { noClaudeId: true } : {});

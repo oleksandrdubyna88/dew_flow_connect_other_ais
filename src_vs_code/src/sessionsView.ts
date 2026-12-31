@@ -74,9 +74,13 @@ const rowWords = (node: SessionLeaf): string => {
   return node.excluded === true ? `${EXCLUDED_WORDS} · ${state}` : state;
 };
 
+/** The conversations that ran in the session before the one coai keeps now, the last one first: how to open one of them again. */
+const earlierWords = (node: SessionLeaf): string =>
+  (node.earlier === undefined ? '' : `\nEarlier Claude conversations of this session: ${node.earlier.map((id) => `claude --resume ${id}`).join(', ')}`);
+
 const sessionItem = (node: SessionLeaf): ViewItem => {
   const words = rowWords(node);
-  const row = leaf(node.id, node.name, words, `tmux session “${node.name}” on ${node.vm}, ${SAVED_WORDS[node.source](node)}. ${words}.`, node.state === 'open-here' ? 'terminal' : 'circle-outline', 'coai.session');
+  const row = leaf(node.id, node.name, words, `tmux session “${node.name}” on ${node.vm}, ${SAVED_WORDS[node.source](node)}. ${words}.${earlierWords(node)}`, node.state === 'open-here' ? 'terminal' : 'circle-outline', 'coai.session');
 
   return node.excluded === true ? { ...row, icon: 'circle-slash', iconColor: 'disabledForeground', contextValue: 'coai.session.excluded' } : row;
 };

@@ -25,6 +25,8 @@ export interface SavedRecord {
   readonly claudeSessionId?: string | undefined;
   /** The folder that the Claude of a LOCAL session ran in when coai read it last (`localClaude.ts`): Resume starts it there again. */
   readonly folder?: string | undefined;
+  /** The ids that `claudeSessionId` replaced, the last one first, at most {@link EARLIER_MAX}: a terminal that the editor revives runs its OLD words again, so the id read then may be the older one (issue #1233). */
+  readonly earlier?: readonly string[] | undefined;
   /** Set (only ever to `true`) when the person took the session out of "resume all"; absent means it is in. Anything but `true` reads as absent. */
   readonly excluded?: true | undefined;
 }
@@ -82,6 +84,16 @@ const idPart = (value: unknown): { readonly claudeSessionId?: string } => (isCla
 /** The folder of a value that has one of the class, else none. */
 const folderPart = (value: unknown): { readonly folder?: string } => (isSessionFolder(value) ? { folder: value } : {});
 
+/** How many replaced ids a record keeps. */
+export const EARLIER_MAX = 5;
+
+/** The replaced ids of a value: UUIDs only. */
+const earlierPart = (value: unknown): { readonly earlier?: readonly string[] } => {
+  const ids = (Array.isArray(value) ? value : []).filter(isClaudeSessionId).map((id) => id.toLowerCase()).slice(0, EARLIER_MAX);
+
+  return ids.length === 0 ? {} : { earlier: ids };
+};
+
 /** The mark of a value: only `true` is a mark (an old record has none, and is in "resume all"). */
 const markPart = (value: unknown): { readonly excluded?: true } => (value === true ? { excluded: true } : {});
 
@@ -91,7 +103,7 @@ function recordFrom(value: Record<string, unknown>): SavedRecord | undefined {
   const sessionName = textAt(value, 'sessionName');
   const hostName = shown(value.hostName);
 
-  return isHostId(hostEntryId) && isSessionNameOfRecord(sessionName) && hostName !== '' ? { hostEntryId, sessionName, hostName, ...userPart(shown(value.user)), ...idPart(value.claudeSessionId), ...folderPart(value.folder), ...markPart(value.excluded) } : undefined;
+  return isHostId(hostEntryId) && isSessionNameOfRecord(sessionName) && hostName !== '' ? { hostEntryId, sessionName, hostName, ...userPart(shown(value.user)), ...idPart(value.claudeSessionId), ...folderPart(value.folder), ...earlierPart(value.earlier), ...markPart(value.excluded) } : undefined;
 }
 
 /** The record of a raw value, or `undefined` when it is not one. */
@@ -108,7 +120,7 @@ const sameKey = (value: unknown, hostEntryId: string, sessionName: string): bool
 
 /**
  * The raw list with `record` in it: it is written OVER the stored element of the same (host entry id, session name), so what that element holds and `record` does not say stays (its Claude session id, its mark, and
- * any field a newer coai wrote); else it is the last. Only the folder of ANOTHER conversation goes: a record with a new id and no folder drops the old one. The given list is not changed.
+ * any field a newer coai wrote); else it is the last. When the id changes, the replaced one goes to `earlier`, and the folder of that conversation goes. The given list is not changed.
  */
 export function withRecord(raw: readonly unknown[], record: SavedRecord): readonly unknown[] {
   const at = raw.findIndex((one) => sameKey(one, record.hostEntryId, record.sessionName));
@@ -118,10 +130,17 @@ export function withRecord(raw: readonly unknown[], record: SavedRecord): readon
 
 /** What stays of a stored element under `record`. */
 function keptOf(one: unknown, record: SavedRecord): object {
+  const ids = idsOf(recordOf(one));
+  if ([undefined, ids[0]].includes(record.claudeSessionId)) {
+    return one as object;
+  }
   const { folder: _other, ...rest } = one as Record<string, unknown>;
 
-  return [undefined, recordOf(one)?.claudeSessionId].includes(record.claudeSessionId) ? one as object : rest;
+  return { ...rest, ...earlierPart(ids.filter((id) => id !== record.claudeSessionId)) };
 }
+
+/** The id of a record, and the ones it replaced. */
+const idsOf = (held: SavedRecord | undefined): readonly (string | undefined)[] => [held?.claudeSessionId, ...held?.earlier ?? []];
 
 /** The raw list without the record of (host entry id, session name). The given list is not changed. */
 export const withoutRecord = (raw: readonly unknown[], hostEntryId: string, sessionName: string): readonly unknown[] => raw.filter((one) => !sameKey(one, hostEntryId, sessionName));
