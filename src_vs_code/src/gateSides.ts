@@ -8,7 +8,7 @@
  * it to answer or to run out of time.</p>
  */
 import { chooseArgs, chooseResult, type GateChooseResult } from './gatePanelPage';
-import { GATES_ARGS, type GateRow, type GateSideName, type OtherGates, readGates, sideDataDir, type SideGates } from './gatesList';
+import { decidedRow, type GateRow, gatesArgs, type GateSideName, type OtherGates, readGates, sideDataDir, type SideGates } from './gatesList';
 
 /** Asks a mode of `coai-mcp` to read the data folder that Claude Code uses on ITS side. */
 export const CLAUDE_FOLDER = '--claude-folder';
@@ -116,6 +116,8 @@ const ask = (side: GateSide, args: readonly string[], call: SideCall): Promise<S
 
 const noRows = (run: SideRun): string => (run.code === 0 ? 'its answer could not be read' : whyNot(run, LIST));
 
+const moreIn = (read: { readonly more?: true }): { readonly more?: true } => (read.more === undefined ? {} : { more: read.more });
+
 /** A listing of another side. Without its `dataDir` the server passed the flag over, so the list may be of another folder: that server needs the update. */
 function listed(side: GateSideName, run: SideRun): SideGates {
   const read = readGates(run.code, run.output);
@@ -125,7 +127,7 @@ function listed(side: GateSideName, run: SideRun): SideGates {
 
   return read.kind === 'old' || sideDataDir(run.output) === undefined
     ? { side, rows: [], old: true }
-    : { side, rows: read.rows.map((row) => ({ ...row, side })) };
+    : { side, rows: read.rows.map((row) => ({ ...row, side })), ...moreIn(read) };
 }
 
 /** Failed once: the last files stay on screen, with the reason beside them. An older server always lands. */
@@ -160,12 +162,9 @@ function leadOf(side: GateSideName, run: SideRun): string {
   return run.why === undefined ? 'Not recorded' : side.label;
 }
 
-/** The row after the person's choice was recorded, without asking its side again. */
-const decided = (row: GateRow, choice: string): GateRow => (choice === 'neither' ? { ...row, state: 'redraw' } : { ...row, state: 'chosen', chosen: choice, by: 'person' });
-
 /** Only the very file that was chosen: a newer one may have taken its id meanwhile. */
-const withChoice = (side: SideGates, row: GateRow, choice: string): SideGates =>
-  ({ ...side, rows: side.rows.map((one) => (one.fileId === row.fileId && one.sha256 === row.sha256 ? decided(one, choice) : one)) });
+const withChoice = (side: SideGates, row: GateRow): SideGates =>
+  ({ ...side, rows: side.rows.map((one) => (one.fileId === row.fileId && one.sha256 === row.sha256 ? row : one)) });
 
 const named = (side: GateSideName): GateSideName => ({ key: side.key, label: side.label });
 
@@ -176,28 +175,37 @@ export class GateSides {
   /** The newest read of each side: an older one that ends later is dropped, so a list from before a choice never lands after it. */
   private readonly turns = new Map<string, number>();
   private looking: Promise<void> | undefined;
+  /** Whether the look that runs now asks for the long lists. */
+  private lookingLong = false;
   /** The press that runs now. It is not {@link looking}: a window of CredsForDevs may stay open for minutes, and WSL does not wait for it. */
   private requested: Promise<void> | undefined;
   /** The sides of the last press: a file of one is opened and chosen along the road that found it. */
   private asked: readonly GateSide[] = [];
   private lastLook = Number.NEGATIVE_INFINITY;
 
-  /** @param landed called each time a side answered with something new, with that side's state */
-  constructor(private readonly roads: readonly GateRoad[], private readonly landed: (one?: SideGates) => void, private readonly now: () => number = Date.now) {}
+  /**
+   * @param landed called each time a side answered with something new, with that side's state
+   * @param history whether the log page is open, which shows the finished files too. A side that is read only on a press always gives the long list: one press serves the sidebar and the page.
+   */
+  constructor(private readonly roads: readonly GateRoad[], private readonly landed: (one?: SideGates) => void, private readonly history: () => boolean = () => false, private readonly now: () => number = Date.now) {}
 
   /** What the lists show, or `reading` until the first look brought something: until then nobody may say that there are no files. */
   state(): OtherGates {
     return this.timed().every((road) => this.known.has(road.name.key)) ? this.roads.flatMap((road) => this.known.get(road.name.key) ?? []) : 'reading';
   }
 
-  /** Asks every side that may be asked without a press now. While a look runs, a second one is that same look. */
+  /** Asks every side that may be asked without a press now. While a look runs, a second one is that same look, unless it asks for the long lists and the first did not: then the first one's answers are dropped. */
   look(): Promise<void> {
-    if (this.looking === undefined) {
-      this.lastLook = this.now();
-      this.looking = Promise.all(this.timed().map((road) => this.lookAlong(road))).then(() => { this.looking = undefined; });
+    const long = this.history();
+    if (this.looking !== undefined && (this.lookingLong || !long)) {
+      return this.looking;
     }
+    this.lastLook = this.now();
+    this.lookingLong = long;
+    const mine: Promise<void> = Promise.all(this.timed().map((road) => this.lookAlong(road))).then(() => { this.looking = this.looking === mine ? undefined : this.looking; });
+    this.looking = mine;
 
-    return this.looking;
+    return mine;
   }
 
   /** The person's press: asks the sides that are read only then. While one runs, a second press is that same one. */
@@ -233,18 +241,18 @@ export class GateSides {
     const [mode, ...rest] = chooseArgs(row, choice, '-');
     const run = await this.onSideOf(row, [mode!, CLAUDE_FOLDER, ...rest], { ...CHOICE, input: note });
     if (run.code === 0) {
-      this.decide(row, choice);
+      this.decide(decidedRow(row, choice, note, new Date(this.now())) as OtherRow);
     }
 
     return unanswered(row.side, run) ?? chooseResult(run.code, run.output);
   }
 
   /** A side that is read only on a press shows the recorded choice at once; any other side is read again ({@link again}). */
-  private decide(row: OtherRow, choice: string): void {
+  private decide(row: OtherRow): void {
     const road = this.roadOf(row.side.key);
     if (road.onRequest) {
       this.turnOf(row.side.key);
-      const known = (this.known.get(road.name.key) ?? []).map((one) => (one.side.key === row.side.key ? withChoice(one, row, choice) : one));
+      const known = (this.known.get(road.name.key) ?? []).map((one) => (one.side.key === row.side.key ? withChoice(one, row) : one));
       this.land(road, known, known.find((one) => one.side.key === row.side.key));
     }
   }
@@ -319,7 +327,8 @@ export class GateSides {
 
   private async read(side: GateSide): Promise<void> {
     const turn = this.turnOf(side.key);
-    const run = await ask(side, [...GATES_ARGS, CLAUDE_FOLDER], LIST);
+    const long = this.roadOf(side.key).onRequest === true || this.history();
+    const run = await ask(side, [...gatesArgs(long), CLAUDE_FOLDER], LIST);
     if (this.turns.get(side.key) === turn) {
       this.landSide(listed(named(side), run));
     }

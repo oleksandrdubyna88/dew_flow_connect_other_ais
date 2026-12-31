@@ -1599,6 +1599,7 @@
     "minimatch": "^11.0.8"
   },
   "activationEvents": [
+    "onStartupFinished",
     "onView:coai.panel",
     "onWebviewPanel:coaiChat",
     "onWebviewPanel:coaiPage",

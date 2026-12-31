@@ -201,8 +201,8 @@ export async function main({
  * The cold-start measurement (v2 extension.md § 2; `node scripts/run-host.mjs measure [flags]`, flags in `coldstart-lib.mjs`'s `parseMeasureArgs`).
  *
  * <p>Each of the samples is its OWN editor launch with a user-data directory, an extensions directory, a workspace and a data directory made
- * fresh for that launch, so a restored view or a warm profile cannot have started the extension before the scenario's clock
- * (`measureScenario.ts` asserts `isActive === false` and starts the clock itself). The launch sets COAI_MEASURE=1 so the extension registers
+ * fresh for that launch, so a restored view or a warm profile cannot have loaded anything of the extension before the scenario's clock
+ * (`measureScenario.ts` starts the clock after the step of the window's start; `coldstart-lib.mjs` refuses a sample with a module loaded before it). The launch sets COAI_MEASURE=1 so the extension registers
  * `coai.__measure`, and COAI_MEASURE_OUT, the file this sample's raw record goes to. A launch that fails, or leaves no record, is a failed sample:
  * the others still run, and the verdict says which one failed. A sample whose M1 is over its limit is launched again, at most LAUNCHES_PER_SAMPLE launches in all,
  * and the first launch within the limit is the sample (owner decision 2026-12-07: a stall of the shared host, not of the entry); every launch is printed, and
@@ -263,8 +263,8 @@ export async function measure({
         }
         const raw = JSON.parse(readFileSync(record, 'utf8'));
         const one = deriveSample(raw, { recordOnly: options.recordOnly });
-        // A record of an extension that was already active is not a stall: it is no cold start at all, and `summarize` fails it.
-        const over = ok && !options.recordOnly && one.startedActive === false && one.m1 !== null && one.m1 > LIMITS.m1MaxMs;
+        // A record of a window where something was loaded before the clock is not a stall: it is no cold start at all, and `summarize` fails it.
+        const over = ok && !options.recordOnly && one.cold && one.m1 !== null && one.m1 > LIMITS.m1MaxMs;
         const again = over && attempt < LAUNCHES_PER_SAMPLE;
         let verdict = 'counted';
         if (again) {

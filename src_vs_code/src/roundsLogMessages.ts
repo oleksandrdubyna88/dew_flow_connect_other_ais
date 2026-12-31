@@ -70,6 +70,8 @@ export type LogCommand =
    * its OWN kind: reusing `usageWindow` would move the spending tab. Refresh and the server picker carry the server
    * id; an id-less command is dropped above, like every other.
    */
+  | { readonly kind: 'openGate'; readonly key: string }
+  | { readonly kind: 'refreshGates' }
   | { readonly kind: 'teamWindow'; readonly id: string }
   | { readonly kind: 'teamRefresh'; readonly server: string }
   | { readonly kind: 'teamServer'; readonly server: string }
@@ -181,6 +183,10 @@ export function logCommandOf(message: LogPageMessage | undefined | null): LogCom
       return findingsOf(message, id);
     case 'export':
       return exportOf(message);
+    case 'openGate':
+      return { kind: 'openGate', key: id };
+    case 'refreshGates':
+      return { kind: 'refreshGates' };
     case 'teamWindow':
       return { kind: 'teamWindow', id };
     case 'teamRefresh':
@@ -225,6 +231,10 @@ export interface RoundsLogHooks {
     key: string,
     round: { readonly sessionId: string; readonly stage: string; readonly number: number },
   ) => Promise<void>;
+  /** Open on the Gates tab: the panel of that gate file. */
+  readonly onOpenGate: (key: string) => Promise<void>;
+  /** ⟳ on the Gates tab: every side now, and the servers that are open in the terminals. */
+  readonly onRefreshGates: () => Promise<void>;
   /** A window chip on the Team server tab — `<serverId>|<window>`. */
   readonly onTeamWindow: (id: string) => Promise<void>;
   /** Refresh on the Team server tab: ask that server again now, whatever is fresh. */
@@ -252,6 +262,8 @@ const WORK: { readonly [K in Exclude<LogCommand['kind'], 'ready' | 'ignore'>]: (
   forgetChat: (command, hooks) => hooks.onForgetChat(command.provider, command.model),
   export: (command, hooks) => hooks.onExport(command.rows),
   findings: (command, hooks) => hooks.onFindings(command.key, { sessionId: command.sessionId, stage: command.stage, number: command.number }),
+  openGate: (command, hooks) => hooks.onOpenGate(command.key),
+  refreshGates: (_command, hooks) => hooks.onRefreshGates(),
   teamWindow: (command, hooks) => hooks.onTeamWindow(command.id),
   teamRefresh: (command, hooks) => hooks.onTeamRefresh(command.server),
   teamServer: (command, hooks) => hooks.onTeamServer(command.server),

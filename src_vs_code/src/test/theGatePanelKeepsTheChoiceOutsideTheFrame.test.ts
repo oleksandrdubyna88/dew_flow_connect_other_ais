@@ -5,13 +5,15 @@ import { createContext, Script } from 'node:vm';
 import { chooseArgs, chooseResult, GATE_FRAME_SANDBOX, gatePanelCsp, gatePanelHtml } from '../gatePanelPage';
 import { type GateRow, readGates, rowsOf } from '../gatesList';
 import { FakeWindow, builtPage, inlineScripts } from './gateKitWorld';
+import { compileScript, mappedBundle } from './mappedScript';
 import { DomDocument, type DomElement } from './pageDom';
 
 /**
  * Issue #1174, plan test 7: the gate panel, run. The person's choice is drawn by the panel OUTSIDE the frame that holds the
  * agent's drawing, so nothing in the drawing can press it; nothing is preselected; Send posts exactly the file, its hash, the
  * choice and the note; "Neither" without a note posts nothing; and a message from the frame changes nothing. A miss is a
- * choice the person never made, or a choice recorded for the wrong file.
+ * choice the person never made, or a choice recorded for the wrong file. After the choice (issue #1228) the same buttons say what was chosen
+ * and none of them can be pressed: right after Send, and when an older listing arrives later.
  */
 
 const ROW: GateRow = {
@@ -73,6 +75,7 @@ test('nothing is preselected, Send posts the file, its hash, the choice and the 
   const choices = panel.doc.querySelectorAll('[data-choice]');
   assert.deepEqual(choices.map((one) => one.getAttribute('data-choice')), ['v1', 'v2', 'neither']);
   assert.ok(choices.every((one) => one.getAttribute('aria-pressed') === 'false'), 'no button is preselected');
+  assert.equal(panel.doc.querySelector('.buttons')!.textContent.trim().startsWith('Your choice:'), true, 'the tabs in the drawing have the same words, so the buttons say what they are');
   assert.equal(panel.send.disabled, true, 'Send waits for a choice');
   panel.send.click();
   assert.deepEqual(panel.posted, [], 'nothing is sent before a choice');
@@ -93,7 +96,10 @@ test('nothing is preselected, Send posts the file, its hash, the choice and the 
 test('"Neither" without a note posts nothing; a message from the frame changes nothing; the host\'s answer is shown', () => {
   const panel = new Panel(ROW);
 
+  const noteRow = panel.doc.getElementById('note-row')!;
+  assert.equal(noteRow.hidden, true, 'the bar stays one row until a note is wanted');
   panel.button('neither').click();
+  assert.equal(noteRow.hidden, false);
   panel.send.click();
   assert.deepEqual(panel.posted, []);
   assert.match(panel.said, /needs a note/);
@@ -120,16 +126,57 @@ test('"Neither" without a note posts nothing; a message from the frame changes n
   assert.ok(panel.doc.querySelectorAll('[data-choice]').every((one) => one.disabled), 'a stale file takes no more clicks');
 });
 
-test('a file that is not waiting draws its state and no buttons; the architecture panel draws the cards beside the frame', () => {
-  const chosen = new Panel({ ...ROW, state: 'chosen', chosen: 'v1', by: 'models' });
-  assert.equal(chosen.doc.querySelectorAll('[data-choice]').length, 0);
-  assert.match(chosen.doc.getElementById('state')!.textContent, /Chosen: Variant 1 \(models\)/);
+/** What a decided panel must be: every button there, none to press, one marked. */
+function assertDecided(doc: DomDocument, chosen: string, says: RegExp): void {
+  const buttons = doc.querySelectorAll('[data-choice]');
+  assert.deepEqual(buttons.map((one) => one.getAttribute('data-choice')), ['v1', 'v2', 'neither'], 'the variants stay on the page');
+  assert.ok(buttons.every((one) => one.disabled), 'none of them can be pressed');
+  assert.deepEqual(buttons.filter((one) => one.textContent.includes('✓ Chosen: ')).map((one) => one.getAttribute('data-choice')), [chosen]);
+  assert.equal(doc.getElementById('send'), null);
+  assert.match(doc.getElementById('state')!.textContent, says);
+}
+
+test('a decided file shows what was chosen and by whom, and offers nothing to press, at both gates; the cards of an architecture file stay beside the frame', () => {
+  for (const gate of ['design', 'architecture'] as const) {
+    const chosen = new Panel({ ...ROW, gate, state: 'chosen', chosen: 'v1', by: 'models', note: '<b>short</b>' });
+    assertDecided(chosen.doc, 'v1', /^✓ Variant 1 · Two lists — chosen by the models\. Note: <b>short<\/b>$/);
+    chosen.button('v2').click();
+    assert.deepEqual(chosen.posted, []);
+  }
+  assert.equal(new Panel({ ...ROW, state: 'picking' }).doc.querySelectorAll('[data-choice]').length, 0);
 
   const architecture = new Panel({ ...ROW, gate: 'architecture' });
   const cards = architecture.doc.querySelectorAll('.rail .card');
   assert.deepEqual(cards.map((one) => one.getAttribute('data-card')), ['v1', 'v2']);
   assert.match(cards[0]!.textContent, /Recommended/);
-  assert.equal(architecture.doc.querySelectorAll('.rail [data-choice]').length, 3, 'the choice is in the rail, outside the frame');
+  assert.equal(architecture.doc.querySelectorAll('.bar [data-choice]').length, 3, 'the choice is in the bar on top, outside the frame');
+});
+
+test('right after Send the panel shows the recorded choice, and a listing from before it takes nothing back', async () => {
+  const bundle = mappedBundle(process.cwd(), 'gatePanel', 'src/gatePanel.ts', { format: 'cjs', platform: 'node', external: ['vscode'] });
+  const shim = { exports: {} as Record<string, unknown> };
+  const webview = { html: '', heard: (_message: unknown): void => undefined, onDidReceiveMessage: (hear: (message: unknown) => void) => { webview.heard = hear; }, postMessage: () => Promise.resolve(true) };
+  const vscode = { ViewColumn: { Active: -1 }, window: { createWebviewPanel: () => ({ webview, reveal() { /* shown */ }, onDidDispose() { /* never closed here */ } }) } };
+  const real = require;
+  compileScript(bundle.text, ['module', 'exports', 'require'], bundle.url)(shim, shim.exports, (name: string) => (name === 'vscode' ? vscode : real(name) as unknown));
+  const panels = shim.exports as unknown as typeof import('../gatePanel');
+
+  // A server's file: its listing is not read again after the choice, so the last one still says "waiting".
+  const row: GateRow = { ...ROW, side: { key: 'server:one', label: 'one' } };
+  const chosen = new Promise<void>((resolve) => {
+    void panels.openGatePanel(row, {
+      executable: () => '', latest: () => row, onChoice: () => { resolve(); },
+      others: { page: () => Promise.resolve({ html: builtPage('gate-design.html') }), choose: () => Promise.resolve({ type: 'result', done: true, sentence: 'Recorded.', recorded: true }) },
+    }).then(() => { webview.heard({ type: 'choose', fileId: row.fileId, sha256: row.sha256, choice: 'v2', note: 'bigger' }); });
+  });
+  await chosen;
+  const says = /^✓ Variant 2 · One list — chosen by you on \d+ \w+ \d{4}, \d\d:\d\d\. Note: bigger$/;
+  assertDecided(new DomDocument(webview.html), 'v2', says);
+  panels.refreshGatePanels([row], 'server:one');
+  panels.refreshGatePanels([], 'server:one');
+  assertDecided(new DomDocument(webview.html), 'v2', says);
+  panels.refreshGatePanels([{ ...row, state: 'chosen', chosen: 'v2', by: 'person', note: 'bigger', decided: '2026-01-02T12:00:00Z' }], 'server:one');
+  assert.match(webview.html, /chosen by you on 2 Jan 2026/, 'the time is the one its side recorded');
 });
 
 test('the panel\'s CSP and the frame\'s sandbox: only its own nonce and the two kit hashes stored for this file run', () => {
@@ -147,7 +194,7 @@ test('the panel\'s CSP and the frame\'s sandbox: only its own nonce and the two 
 test('a click goes to --gate-choose with the note in a file, and every exit code is a sentence', () => {
   assert.deepEqual(chooseArgs(ROW, 'v2', '/tmp/n/note.txt'),
     ['--gate-choose', '--file', ROW.fileId, '--sha256', ROW.sha256, '--choice', 'v2', '--note-file', '/tmp/n/note.txt']);
-  assert.deepEqual(chooseResult(0, '{"outcome":"recorded","sentence":"Recorded: v2."}'), { type: 'result', done: true, sentence: 'Recorded: v2.' });
+  assert.deepEqual(chooseResult(0, '{"outcome":"recorded","sentence":"Recorded: v2."}'), { type: 'result', done: true, sentence: 'Recorded: v2.', recorded: true });
   assert.equal(chooseResult(65, '').done, false, 'a refused request can be sent again');
   assert.match(chooseResult(64, '').sentence, /Update coai-mcp/);
   assert.equal(chooseResult(-1, '').done, false);

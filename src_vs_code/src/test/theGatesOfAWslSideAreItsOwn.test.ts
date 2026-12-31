@@ -67,6 +67,7 @@ test('the gate files of the running distros are listed, opened and chosen by the
   };
   writeFileSync(join(garden.home, 'listing'), listing('waiting'));
   let broken = false;
+  let history = false;
   let held: Promise<unknown> = Promise.resolve();
   let running = ['Garden', 'Old', 'Relative', 'Bare', 'Hung'];
   const exec: WslExec = async (args, call) => {
@@ -89,7 +90,7 @@ test('the gate files of the running distros are listed, opened and chosen by the
     return run;
   };
   const landed: SideGates[] = [];
-  const sides = new GateSides([wslRoad(exec)], (one) => { if (one !== undefined) { landed.push(one); } });
+  const sides = new GateSides([wslRoad(exec)], (one) => { if (one !== undefined) { landed.push(one); } }, () => history);
   const own = { kind: 'rows', rows: [] } as const;
 
   assert.match(gatesBody(own, 'architecture', sides.state()), /Reading the gate files/, 'no side has answered: "no files" may not be said');
@@ -101,7 +102,7 @@ test('the gate files of the running distros are listed, opened and chosen by the
   assert.match(body, /WSL: Bare was not read: no coai-mcp was found there\./);
   assert.match(body, /WSL: Hung was not read: it did not answer in 15 seconds\./);
   const empty = gatesBody(own, 'design', sides.state());
-  assert.match(empty, /No design gate files here or in WSL: Garden\. /, 'only a side that was read is counted as empty');
+  assert.match(empty, /No design gate file waits for you here or in WSL: Garden\. /, 'only a side that was read is counted as empty');
   assert.match(empty, /WSL: Hung was not read/);
 
   const key = /data-id="([^"]+)"/.exec(body)![1];
@@ -111,7 +112,7 @@ test('the gate files of the running distros are listed, opened and chosen by the
   assert.deepEqual(await sides.page(row), { html: PAGE });
   const note = 'ширші кнопки "please"; $(exit 1)\n';
   writeFileSync(join(garden.home, 'listing'), listing('chosen'));
-  assert.deepEqual(await sides.choose(row, 'v1', note), { type: 'result', done: true, sentence: 'Recorded: One (v1).' });
+  assert.deepEqual(await sides.choose(row, 'v1', note), { type: 'result', done: true, sentence: 'Recorded: One (v1).', recorded: true });
   assert.equal(readFileSync(join(garden.home, 'note'), 'utf8'), note, 'the note is on stdin, never a word of a shell');
   assert.deepEqual(garden.asked(), [
     '--gates-json|--claude-folder|',
@@ -133,6 +134,20 @@ test('the gate files of the running distros are listed, opened and chosen by the
   release();
   await older;
   assert.equal(allRows(own, sides.state())[0]!.state, 'chosen');
+
+  // The log page opens while a short list is on its way: it asks for the long one at once, and the short one does not replace it.
+  held = new Promise<void>((resolve) => { release = resolve; });
+  const asked = garden.asked().length;
+  const short = sides.look();
+  await until(() => garden.asked().length > asked);
+  held = Promise.resolve();
+  history = true;
+  await sides.look();
+  assert.equal(garden.asked().at(-1), '--gates-json|--history|--claude-folder|');
+  const landings = landed.length;
+  release();
+  await short;
+  assert.equal(landed.length, landings, 'the short list came too late');
 
   broken = true;
   await sides.look();

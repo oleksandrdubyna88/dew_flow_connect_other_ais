@@ -65,12 +65,28 @@ also asks, over `wsl.exe`, the `coai-mcp` of every running WSL distro (issue #12
 the choice, each with `--claude-folder`, which takes the data folder from Claude Code's `coai` entry there. How a side is reached is its road (`gateRoadWsl.ts`); the rest
 (`gateSides.ts`) is the same for every road. The servers with a CredsForDevs terminal open in the window are a second road
 (`gateRoadServers.ts`, issue #1218) with one rule more: only the person's press of ⟳ lists their files, one server after
-another. No timer and no view does; Open fetches the page, and Send records the choice without a new list. A session's terminal says where its own ssh goes. When the user's SSH configuration leads to the
+another. No timer and no view does. The sidebar lists only the files that wait for the person; the others, up to 200 for each side, are on the Gates tab of the
+Review rounds page (`gateLog.ts`, issue #1228), drawn from the same listings. While that page is open they are asked with `--history`, and a
+server always is, so that one press serves both places. Of the page's tabs only this one shows other sides: the rest is this side's database.
+For a server's file Open fetches the page, and Send records the choice without a new list. A session's terminal says where its own ssh goes. When the user's SSH configuration leads to the
 same place (`ssh -G`, `sshConfigMatch.ts`) by that very host name, or by exactly one `Host` line, the server is asked over
 plain ssh, which never asks anything. Any other server, and always one behind a jump host or in a plain Connect terminal, goes
 through `creds_exec`, and CredsForDevs asks the person as it is set to. That call takes its turn in the lane of the session calls
 (`sessionsLane.ts`), so one VS Code window never asks for two dialogs of creds at once. It has no stdin and a 256 KB limit, so the note
 travels in the command and the answer comes back packed.
+The database of that side holds a copy for analysis (issue #1228): `gate_files` has a row per shown file with the decision, who
+made it, when and the note, `gate_variants` what was offered. `GateProjection` writes it after `show_variants`, after a
+choice and after the models' pick, always from the files; a write that fails costs nothing, because the agent waits for
+`choice.json`, and the next start of the server writes what is missing, also the files from before the tables (a file whose `meta.json` is damaged is passed over, with a line in the log). The review of a
+file is its row in `rounds`:
+
+```sql
+SELECT f.gate, f.title, f.recommended, f.chosen, f.chosen_name, f.decided_by, f.decided_utc, r.verdict, r.gating
+FROM gate_files f LEFT JOIN rounds r ON r.session_id = f.session_id AND r.stage = f.stage AND r.number = f.file_number;
+```
+
+`--gates-json` lists every open file and the newest 20 finished ones per gate; with `--history` up to 200 finished ones, for the
+Logs page.
 
 ## Who decides at the end of a round (v2)
 

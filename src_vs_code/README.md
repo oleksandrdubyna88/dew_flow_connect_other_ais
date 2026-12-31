@@ -167,11 +167,11 @@ languages. This section is the overview; that article is the one kept in step wi
 ## The sessions you had open come back
 
 The saved sessions on SSH hosts that were open in a window are attached again after the window is reloaded, closed and
-reopened, or the PC restarts. It starts when ConnectOtherAIs shows something in that window (its sidebar, a chat or a
-command), one session after another, and CredsForDevs may ask for its usual approval. A tab that you closed, a session
-that you detached from, and a host for which you said no do not come back by themselves: **Attach** on the row opens
-them. A window without a folder that was closed while others stayed open is not reopened by VS Code, so neither are its
-sessions.
+reopened, or the PC restarts. It starts by itself with the window, one session after another; you open nothing.
+CredsForDevs may ask for its usual approval. Each tab takes the keyboard focus when it opens, so in the first seconds of a
+window look where you type. A tab that you closed, a session that you detached from, and a host for which you said no do
+not come back by themselves: **Attach** on the row opens them. A window without a folder that was closed while others
+stayed open is not reopened by VS Code, so neither are its sessions.
 
 For a session in WSL or on this machine, coai looks every minute, while its terminal is open, which conversation Claude has
 there and in which folder, also after `/clear` or `/resume`. After a restart of the PC, **Resume** opens the last one that
@@ -282,11 +282,12 @@ own questions are asked in its chat:
 
 - **Notifications** — how many messages are new since you last looked, and the page that keeps every
   one of them after its toast has gone.
-- **Design gates** and **Architecture gates** — the files of variants that an AI drew for you to choose from, waiting ones
-  first. **Open** shows the page and takes your choice. In a Windows window the lists also hold the files made in every
+- **Design gates** and **Architecture gates** — the files of variants that an AI drew and that wait for your choice.
+  **Open** shows the page and takes the choice. The others, those decided last, are on the **Gates** tab of **Show review rounds**, with what was
+  chosen, by whom, the note and what else was offered. In a Windows window the lists also hold the files made in every
   running WSL distro; such a line starts with its side (`WSL: Ubuntu`), and the choice is recorded there. A side that could
   not be read is named with the reason, and one with an old `coai-mcp` with "Update coai-mcp in …". The WSL sides are
-  read every 30 seconds while the sidebar is on screen. **⟳** in the header reads all of them now, and only this button also
+  read every 30 seconds while the sidebar or the review rounds page is on screen. **⟳** in the header reads all of them now, and only this button, here and on the **Gates** tab, also
   reads the **servers** that have a CredsForDevs terminal open in this window; their files start with the server's name and
   stay until you press it again. A session's server is read without a question when your own SSH
   configuration (`~/.ssh/config`) leads to it: by an entry named as the host itself, else by exactly one entry. Any other

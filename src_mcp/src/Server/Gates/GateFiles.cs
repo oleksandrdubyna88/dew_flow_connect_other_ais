@@ -14,6 +14,7 @@ public sealed record GateCard(
 
 /// <summary>
 /// <c>meta.json</c> of one gate file (issue #1174, plan section 8). Written when the file is reviewed, completed when it is shown.
+/// <c>Shown</c> (UTC) is absent in a file that a server before issue #1228 showed.
 /// </summary>
 public sealed record GateMeta(
     string FileId,
@@ -33,7 +34,8 @@ public sealed record GateMeta(
     string State,
     DateTime? PickStarted,
     IReadOnlyList<GateCard> Cards,
-    string Recommended);
+    string Recommended,
+    DateTime? Shown = null);
 
 /// <summary><c>choice.json</c>: written once, create-new, so exactly one choice wins. It is the authority over the session.</summary>
 public sealed record GateChoiceRecord(
@@ -42,6 +44,10 @@ public sealed record GateChoiceRecord(
 /// <summary>The states of a gate file.</summary>
 public static class GateStates
 {
+    /// <summary>Where a file stands: its choice says it, also when the process that recorded the choice died before it wrote the meta.</summary>
+    public static string Of(GateMeta meta, GateChoiceRecord? choice) =>
+        choice is null ? meta.State : choice.Choice == GateChoices.Neither ? Redraw : Chosen;
+
     /// <summary>Reviewed, not shown yet.</summary>
     public const string Reviewed = "reviewed";
 
@@ -91,6 +97,10 @@ public static partial class GateFiles
     /// <summary>The folder of one gate file.</summary>
     public static string FolderOf(string dataDir, string sessionId, GateKind gate, int fileNumber) =>
         Path.Combine(dataDir, "gates", sessionId, $"{Word(gate)}-{fileNumber.ToString(CultureInfo.InvariantCulture)}");
+
+    /// <summary>The folder a file id names, or null when it is not a file id.</summary>
+    public static string? FolderOf(string dataDir, string fileId) =>
+        Parse(fileId) is var (sessionId, gate, fileNumber) ? FolderOf(dataDir, sessionId, gate, fileNumber) : null;
 
     /// <summary>The SHA-256 of a text as lower hex.</summary>
     public static string Sha256(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));

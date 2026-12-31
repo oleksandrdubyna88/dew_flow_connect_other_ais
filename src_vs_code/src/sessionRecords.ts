@@ -168,6 +168,13 @@ function markedList(raw: readonly unknown[], record: SavedRecord, excluded: bool
 const holds = (held: SavedRecord, learned: Pick<SavedRecord, 'claudeSessionId' | 'folder'>): boolean =>
   held.claudeSessionId === learned.claudeSessionId && [undefined, held.folder].includes(learned.folder);
 
+/** Whether the raw value is a record of the target without a user. */
+const lacksUser = (value: unknown, hostEntryId: string): boolean => {
+  const one = recordOf(value);
+
+  return one?.hostEntryId === hostEntryId && one.user === undefined;
+};
+
 /** Registers the key for Settings Sync, when the host has the function (the editor's `globalState` has it). */
 export function keepRecordsInSync(state: RecordMemento): void {
   if (typeof state.setKeysForSync === 'function') {
@@ -235,6 +242,19 @@ export class SavedRecords {
     const learned = { claudeSessionId: claude.id.toLowerCase(), ...folderPart(claude.folder) };
 
     return held !== undefined && !holds(held, learned) && this.add({ hostEntryId, sessionName, hostName: held.hostName, ...learned });
+  }
+
+  /** The OS user of a local target was read with no open: every record of the target that has NO user now gets it, in one write. `false` (and nothing written) when no text is left, or no record lacks one. */
+  public async learnMissingUser(hostEntryId: string, user: string): Promise<boolean> {
+    const name = shown(user);
+    const raw = this.raw();
+    const next = raw.map((one) => (name !== '' && lacksUser(one, hostEntryId) ? { ...(one as object), user: name } : one));
+    if (next.every((one, index) => one === raw[index])) {
+      return false;
+    }
+    await this.store.update(SAVED_RECORDS_KEY, next);
+
+    return true;
   }
 
   /** Writes one checked field (empty: nothing to write) over the stored record as it is NOW: a record that was removed meanwhile is not written back, and its other fields stay. */

@@ -212,7 +212,10 @@ async function entryProvider(modules: Record<string, unknown>) {
   };
   const holder = { exports: {} as { activate?: (context: unknown) => unknown } };
   new Function('module', 'exports', 'require', '__dirname', 'process', code)(holder, holder.exports, fakeRequire, join(ROOT, 'dist'), { env: {}, platform: 'linux' });
-  holder.exports.activate?.({ subscriptions: [] });
+  const subscriptions: { readonly dispose: () => unknown }[] = [];
+  holder.exports.activate?.({ subscriptions });
+  // The window of this test ends at once: the timer of the window's start (issue #1221) must not outlive the test.
+  subscriptions.forEach((one) => { one.dispose(); });
   assert.ok(provider !== undefined, 'the entry registered no view provider');
 
   return provider;

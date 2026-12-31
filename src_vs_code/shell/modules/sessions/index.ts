@@ -24,6 +24,7 @@ import { SessionsController, type HostChoice } from '../../../src/sessionsContro
 import { createBusySentence, LateOpens } from '../../../src/sessionsLate';
 import { SessionsReconnector, type SayWhy } from '../../../src/sessionsReconnector';
 import { LocalClaudes, makerFor, seenInput, seenTarget, type SeenClaude } from '../../../src/localClaude';
+import { LocalUsers } from '../../../src/localUsers';
 import { isLocalId } from '../../../src/sessionLocalId';
 import { keepLocalUser, LocalPort, localChoices, localUserOf, openableHere, realLocalExec, runningSessions, type LocalChoice, type LocalHere } from '../../../src/sessionsLocal';
 import type { SessionLeaf } from '../../../src/sessionsTree';
@@ -49,6 +50,8 @@ interface Window extends RestoreParts {
   readonly here: LocalHere;
   /** Which Claude runs in the local sessions: their records follow it (issue #1233). */
   readonly claudes: LocalClaudes;
+  /** Reads the OS user of the local sessions that have none, by itself (issue #1211). */
+  readonly users: LocalUsers;
   /** The one pass that attaches the SSH sessions again that were open in a tab of this window (issue #1221). */
   readonly restore: RestoreTabs;
   readonly subscriptions: readonly vscode.Disposable[];
@@ -217,6 +220,7 @@ function windowOf(context: vscode.ExtensionContext): Window {
       ...parts,
       roadFound: road.found,
       records, late, local, here, claudes,
+      users: new LocalUsers({ here, exec: realLocalExec, records, clock: realClock, live: parts.live, changed: () => { controller.recordsChanged(); } }),
       restore: restoreOf(context, parts),
       subscriptions: subscriptionsOf(client, controller, late),
     };
@@ -751,7 +755,7 @@ export const children: SessionsModule['children'] = (element, changed, context) 
   return element === undefined ? rootRows(windowOf(context)) : Promise.resolve([...(element as ViewItem).children]);
 };
 
-/** The rows of the view. When they are there, the terminals that are open already are tracked, and the tabs of before a reload come back (once for each start of the window). */
+/** The rows of the view. When they are there, the terminals that are open already are tracked, the tabs of before a reload come back (once for each start of the window), and the missing user names are read. */
 async function rootRows(open: Window): Promise<object[]> {
   const rows = await open.controller.items();
   setTimeout(() => { afterRows(open); }, 0);
@@ -763,6 +767,7 @@ function afterRows(open: Window): void {
   if (open.live()) {
     trackOpen(open);
     void open.restore.run();
+    open.users.learnMissing();
   }
 }
 
