@@ -57,6 +57,8 @@ export interface SessionLeaf {
   readonly hostMissing: boolean;
   /** The Claude session id that the coai record of this session holds (a UUID), apart from the id of the saved command of a creds entry. */
   readonly claudeSessionId?: string | undefined;
+  /** The folder that the coai record of a local session holds (issue #1233). */
+  readonly folder?: string | undefined;
   /** True when the coai record of this session takes it out of "resume all" (the person's minus); it can still be resumed by hand. */
   readonly excluded?: true | undefined;
   /** The folder that creds lists for the host entry (`''` for none or not viewable); `undefined` when the host entry is not known. See `TitleIdentity`. */
@@ -356,8 +358,9 @@ function placeRecords(placed: Placed, records: readonly SavedRecord[], hosts: re
   }
 }
 
-/** The Claude session id of a record, as the field of its row: none when the record holds none. */
-const idOf = (record: SavedRecord): { readonly claudeSessionId?: string; readonly excluded?: true } => ({
+/** The Claude session id, the folder and the mark of a record, as the fields of its row: none when the record holds none. */
+const idOf = (record: SavedRecord): { readonly claudeSessionId?: string; readonly folder?: string; readonly excluded?: true } => ({
+  ...(record.folder === undefined ? {} : { folder: record.folder }),
   ...(record.claudeSessionId === undefined ? {} : { claudeSessionId: record.claudeSessionId }), ...(record.excluded === true ? { excluded: true } : {}),
 });
 

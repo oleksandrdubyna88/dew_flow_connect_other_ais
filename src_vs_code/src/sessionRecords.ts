@@ -4,8 +4,8 @@ import { isLocalId } from './sessionLocalId';
 /**
  * The saved record of a session, kept in coai's OWN storage (epoch 4 E2, story s3; owner decision 2026-12-12, option b). `creds_create` cannot make a terminal entry that depends on a host entry (creds
  * refuses `host` on a terminal), so a session that a person makes from the view is a record here: the host entry id, the session name, the text that is shown and an OPTIONAL Claude session id (a UUID;
- * owner 2026-12-12: it is not a credential and grants nothing; it is checked on write and on read and is never free text). No command, no folder, no key and no other free text is stored: the start of a
- * session is built at the call from fixed words (`sessionCommands.ts`), with this id as its `resume` field.
+ * owner 2026-12-12: it is not a credential and grants nothing; it is checked on write and on read and is never free text) and, for a local session, the folder its Claude ran in (issue #1233; a path of the folder class). No command, no key and no other free text is stored: the start of a
+ * session is built at the call from fixed words (`sessionCommands.ts`), with this id and this folder.
  *
  * <p>The store is the editor's `globalState` (a `Memento`), registered with `setKeysForSync` so that the records follow the person to their other machines. A value that is not a record (a newer coai wrote
  * it) is never listed and never deleted: an add and a remove write the other values back as they were. Reading never writes. Nothing here is called with a failed or partial answer of creds: a record is
@@ -23,6 +23,8 @@ export interface SavedRecord {
   readonly user?: string | undefined;
   /** The id of the Claude session that runs in it (a UUID, lower case), when it is known: a typed id of a new session, or one that a later resume read. */
   readonly claudeSessionId?: string | undefined;
+  /** The folder that the Claude of a LOCAL session ran in when coai read it last (`localClaude.ts`): Resume starts it there again. */
+  readonly folder?: string | undefined;
   /** Set (only ever to `true`) when the person took the session out of "resume all"; absent means it is in. Anything but `true` reads as absent. */
   readonly excluded?: true | undefined;
 }
@@ -38,6 +40,11 @@ export interface RecordMemento {
 const CLAUDE_SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
 export const isClaudeSessionId = (text: unknown): text is string => typeof text === 'string' && CLAUDE_SESSION_ID.test(text);
+
+/** The class of a folder (creds' own rule for a start): an absolute path of letters, digits, a space and `/ . _ - + @`. */
+const FOLDER = /^\/[A-Za-z0-9 ._+@/-]{0,1023}$/u;
+
+export const isSessionFolder = (value: unknown): value is string => typeof value === 'string' && FOLDER.test(value);
 
 /** A host entry id: creds' ids are short names or GUIDs; no space, quote, slash or shell character is in the class. */
 const ENTRY_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u;
@@ -72,6 +79,9 @@ const userPart = (user: string): { readonly user?: string } => (user === '' ? {}
 /** The id of a value that has one: a UUID in lower case, else none (a value that is not a UUID is no id, whatever it is). */
 const idPart = (value: unknown): { readonly claudeSessionId?: string } => (isClaudeSessionId(value) ? { claudeSessionId: value.toLowerCase() } : {});
 
+/** The folder of a value that has one of the class, else none. */
+const folderPart = (value: unknown): { readonly folder?: string } => (isSessionFolder(value) ? { folder: value } : {});
+
 /** The mark of a value: only `true` is a mark (an old record has none, and is in "resume all"). */
 const markPart = (value: unknown): { readonly excluded?: true } => (value === true ? { excluded: true } : {});
 
@@ -81,7 +91,7 @@ function recordFrom(value: Record<string, unknown>): SavedRecord | undefined {
   const sessionName = textAt(value, 'sessionName');
   const hostName = shown(value.hostName);
 
-  return isHostId(hostEntryId) && isSessionNameOfRecord(sessionName) && hostName !== '' ? { hostEntryId, sessionName, hostName, ...userPart(shown(value.user)), ...idPart(value.claudeSessionId), ...markPart(value.excluded) } : undefined;
+  return isHostId(hostEntryId) && isSessionNameOfRecord(sessionName) && hostName !== '' ? { hostEntryId, sessionName, hostName, ...userPart(shown(value.user)), ...idPart(value.claudeSessionId), ...folderPart(value.folder), ...markPart(value.excluded) } : undefined;
 }
 
 /** The record of a raw value, or `undefined` when it is not one. */
@@ -98,12 +108,19 @@ const sameKey = (value: unknown, hostEntryId: string, sessionName: string): bool
 
 /**
  * The raw list with `record` in it: it is written OVER the stored element of the same (host entry id, session name), so what that element holds and `record` does not say stays (its Claude session id, its mark, and
- * any field a newer coai wrote); else it is the last. The given list is not changed.
+ * any field a newer coai wrote); else it is the last. Only the folder of ANOTHER conversation goes: a record with a new id and no folder drops the old one. The given list is not changed.
  */
 export function withRecord(raw: readonly unknown[], record: SavedRecord): readonly unknown[] {
   const at = raw.findIndex((one) => sameKey(one, record.hostEntryId, record.sessionName));
 
-  return at < 0 ? [...raw, record] : raw.map((one, index) => (index === at ? { ...(one as object), ...record } : one));
+  return at < 0 ? [...raw, record] : raw.map((one, index) => (index === at ? { ...keptOf(one, record), ...record } : one));
+}
+
+/** What stays of a stored element under `record`. */
+function keptOf(one: unknown, record: SavedRecord): object {
+  const { folder: _other, ...rest } = one as Record<string, unknown>;
+
+  return [undefined, recordOf(one)?.claudeSessionId].includes(record.claudeSessionId) ? one as object : rest;
 }
 
 /** The raw list without the record of (host entry id, session name). The given list is not changed. */
@@ -127,6 +144,10 @@ function markedList(raw: readonly unknown[], record: SavedRecord, excluded: bool
 
   return isMarked(raw[at]) === excluded ? undefined : raw.map((one, index) => (index === at ? markedOver(one, excluded) : one));
 }
+
+/** Whether a record says already what was learned (a folder that was not read says nothing). */
+const holds = (held: SavedRecord, learned: Pick<SavedRecord, 'claudeSessionId' | 'folder'>): boolean =>
+  held.claudeSessionId === learned.claudeSessionId && [undefined, held.folder].includes(learned.folder);
 
 /** Registers the key for Settings Sync, when the host has the function (the editor's `globalState` has it). */
 export function keepRecordsInSync(state: RecordMemento): void {
@@ -184,6 +205,17 @@ export class SavedRecords {
   /** An open of a local session read the OS user on its target: the record of that session shows it from now on, cleaned as any shown text. `false` (and nothing written) when no text is left, the record is not there, or it holds this user already. */
   public learnUser(hostEntryId: string, sessionName: string, user: string): Promise<boolean> {
     return this.keep(hostEntryId, sessionName, 'user', shown(user));
+  }
+
+  /**
+   * The Claude that runs in a local session was read: the record of that session holds its id and its folder from now on, in ONE write. A folder that was not read stays only beside the same id (the folder of
+   * another conversation is not this one's). `false` (and nothing written) when the id is not a UUID, the record is not there, or it holds both already.
+   */
+  public async learnClaude(hostEntryId: string, sessionName: string, claude: { readonly id: string; readonly folder?: string | undefined }): Promise<boolean> {
+    const held = this.list().find((one) => sameKey(one, hostEntryId, sessionName));
+    const learned = { claudeSessionId: claude.id.toLowerCase(), ...folderPart(claude.folder) };
+
+    return held !== undefined && !holds(held, learned) && this.add({ hostEntryId, sessionName, hostName: held.hostName, ...learned });
   }
 
   /** Writes one checked field (empty: nothing to write) over the stored record as it is NOW: a record that was removed meanwhile is not written back, and its other fields stay. */

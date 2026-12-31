@@ -3,7 +3,7 @@ import type { CredsArgs } from './credsMcpClient';
 import type { CredsOutcome } from './credsMcpWire';
 import { LOCAL_TITLE_PREFIX, SESSION_MODES, type SessionMode } from './credsSessionContract';
 import { isLocalId, LOCAL_DISTRO_CLASS, localIdOf, parseLocalId, type LocalTarget } from './sessionLocalId';
-import { isClaudeSessionId, isSessionNameOfRecord, type SavedRecords } from './sessionRecords';
+import { isClaudeSessionId, isSessionFolder, isSessionNameOfRecord, type SavedRecords } from './sessionRecords';
 import { PUT_IMAGE_TOOL } from './credsSpikeFacts';
 import type { CommandResult, CredsPort } from './sessionCommands';
 import { imageIn, type SessionImage } from './imageFormat';
@@ -122,11 +122,8 @@ const EXEC = '--exec';
 /** The first prompt of every conversation that coai starts (the same fixed word as the creds road): a conversation is saved by Claude only after a first message, so Resume finds it. */
 export const FIRST_PROMPT = 'Hello';
 
-/** The class of a folder (creds' own rule): an absolute path of letters, digits, a space and `/ . _ - + @`. */
-const FOLDER = /^\/[A-Za-z0-9 ._+@/-]{0,1023}$/u;
-
 /** The fields a `start` may have. */
-const START_KEYS: ReadonlySet<string> = new Set(['program', 'resume', 'folder', 'name', 'sessionId', 'resumeIfSaved']);
+const START_KEYS: ReadonlySet<string> = new Set(['program', 'resume', 'folder', 'name', 'sessionId']);
 
 /** A checked start: the words a new session runs. */
 interface LocalStart {
@@ -134,7 +131,6 @@ interface LocalStart {
   readonly folder?: string | undefined;
   readonly name?: string | undefined;
   readonly sessionId?: string | undefined;
-  readonly resumeIfSaved: boolean;
 }
 
 /** A checked open: the target, the session, the mode and the start. */
@@ -173,16 +169,11 @@ const opensWsl = (distro: string, window: LocalWindow): boolean => window.kind =
 const option = (flag: string, value: string | undefined): string => (value === undefined ? '' : ` ${flag} ${value}`);
 
 /**
- * The line that starts Claude Code: with `resumeIfSaved`, resume the conversation, else (Claude ends with an error for an id it never saved) start a new one with that id and the first prompt; for a saved id
- * `--session-id` is refused ("already in use"), so the second command can neither overwrite nor fork one. This is the line of the creds road (`sshSessionStart.ts` of creds), with the first prompt.
+ * The line that starts Claude Code: `resume` goes on with that conversation and with nothing else ({@link startScript} says what happens when it cannot), `sessionId` starts a new one with that id and the first
+ * prompt. The `resumeIfSaved` of the creds road (resume, else a new conversation) is refused here (issue #1233): an id that Claude did not find opened an empty conversation, and nobody was told.
  */
-export function claudeLine(start: LocalStart): string {
-  const named = option('--name', start.name);
-
-  return start.resumeIfSaved && start.sessionId !== undefined
-    ? `claude --resume ${start.sessionId}${named} || exec claude --session-id ${start.sessionId}${named} ${FIRST_PROMPT}`
-    : `exec claude${option('--resume', start.resume)}${option('--session-id', start.sessionId)}${named}${firstOf(start)}`;
-}
+export const claudeLine = (start: LocalStart): string =>
+  `exec claude${option('--resume', start.resume)}${option('--session-id', start.sessionId)}${option('--name', start.name)}${firstOf(start)}`;
 
 /** The first prompt of a line that starts a NEW conversation (an id to start with and none to resume), else nothing. */
 const firstOf = (start: LocalStart): string => (start.sessionId !== undefined && start.resume === undefined ? ` ${FIRST_PROMPT}` : '');
@@ -197,8 +188,17 @@ export function startScript(start: LocalStart): string {
     throw new Error('A start line holds a quote.');
   }
 
-  return `s=\${SHELL:-sh}; case $s in *csh) s=sh;; esac; exec $s -l -c '${line}'`;
+  return start.resume === undefined ? `${LOGIN_SHELL} exec $s -l -c '${line}'` : `${LOGIN_SHELL} $s -l -c '${line}'; ${AFTER_RESUME}`;
 }
+
+/** The account's login shell, as `$s`. */
+const LOGIN_SHELL = 's=${SHELL:-sh}; case $s in *csh) s=sh;; esac;';
+
+/**
+ * After a resume: an end without an error closes the session, and so does 127 (no `claude`: the message of the closed terminal says it). After any other end the words of Claude stay on the screen, with this line
+ * under them and a shell: the person sees that the conversation was not found, and nothing new was started in its place. No quote is in it: from Windows the words go through `wsl.exe`.
+ */
+const AFTER_RESUME = 'c=$?; case $c in 0|127) exit $c;; esac; echo; echo coai: Claude Code ended with an error. No new conversation was started. To look for the earlier one run claude --resume and press Ctrl+A.; exec $s -l';
 
 /** The tmux words of an open: `attach-only` attaches and never makes a session; `create-or-attach` makes it when there is none, with Claude Code when a start was sent. */
 export function tmuxOpenWords(open: Pick<LocalOpen, 'session' | 'mode' | 'start'>): readonly string[] {
@@ -229,6 +229,13 @@ function programOn(target: LocalTarget, here: LocalHere, program: 'tmux' | '/bin
   return { file: program, args: words };
 }
 
+/** The program and the words that run `/bin/sh <words>` on the target of the local id `id` from this window; `undefined` when this window cannot open it. The caller passes checked words only. */
+export function shellOn(id: string, here: LocalHere, words: readonly string[]): { readonly file: string; readonly args: readonly string[] } | undefined {
+  const target = targetHere(id, here);
+
+  return target && programOn(target, here, '/bin/sh', words);
+}
+
 /** The terminal of an open: its title, and `wsl.exe` or `tmux` with the words; on the machine itself it starts in the home folder and without `TMUX` (a tmux inside the editor's own would be refused). */
 export function localLaunch(open: LocalOpen, here: LocalHere, socket?: string): LocalLaunch {
   const run = onTarget(open.target, here, tmuxOpenWords(open), socket);
@@ -257,15 +264,12 @@ const idOrNone = (value: unknown): boolean => value === undefined || (isClaudeSe
 
 const isName = (value: unknown): value is string => typeof value === 'string' && isSessionNameOfRecord(value);
 
-const isFolder = (value: unknown): boolean => typeof value === 'string' && FOLDER.test(value);
-
-/** Every field of a start in its class, and the fields together: `sessionId` and `resume` not both, `resumeIfSaved` (only `true`) with `sessionId`. */
+/** Every field of a start in its class, and `sessionId` and `resume` not both. */
 const START_RULES: readonly ((raw: Record<string, unknown>) => boolean)[] = [
   (raw) => raw.program === 'claude',
   (raw) => idOrNone(raw.resume) && idOrNone(raw.sessionId),
   (raw) => raw.name === undefined || isName(raw.name),
-  (raw) => raw.folder === undefined || isFolder(raw.folder),
-  (raw) => raw.resumeIfSaved === undefined || (raw.resumeIfSaved === true && raw.sessionId !== undefined),
+  (raw) => raw.folder === undefined || isSessionFolder(raw.folder),
   (raw) => raw.resume === undefined || raw.sessionId === undefined,
 ];
 
@@ -279,7 +283,7 @@ function startOf(raw: unknown, mode: SessionMode): LocalStart | undefined | 'bad
     return undefined;
   }
 
-  return startShaped(raw, mode) ? { resume: textOr(raw.resume), folder: textOr(raw.folder), name: textOr(raw.name), sessionId: textOr(raw.sessionId), resumeIfSaved: raw.resumeIfSaved === true } : 'bad';
+  return startShaped(raw, mode) ? { resume: textOr(raw.resume), folder: textOr(raw.folder), name: textOr(raw.name), sessionId: textOr(raw.sessionId) } : 'bad';
 }
 
 const isMode = (value: unknown): value is SessionMode => (SESSION_MODES as readonly unknown[]).includes(value);
@@ -554,7 +558,7 @@ export async function localUserOf(id: string, here: LocalHere, exec: LocalExec):
 type Runner = Pick<LocalDeps, 'here' | 'exec'>;
 
 /** Whether the target runs now: this machine does; of a distro WSL is asked, which starts nothing (`false` when its list fails or cannot be read). The id ends with `:` and the distro, whose class has no `:`. */
-async function isRunning(id: string, { here, exec }: Runner): Promise<boolean> {
+export async function isRunning(id: string, { here, exec }: Runner): Promise<boolean> {
   if (here.window.kind !== 'windows') {
     return true;
   }

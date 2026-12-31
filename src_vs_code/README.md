@@ -173,6 +173,11 @@ that you detached from, and a host for which you said no do not come back by the
 them. A window without a folder that was closed while others stayed open is not reopened by VS Code, so neither are its
 sessions.
 
+A session in WSL or on this machine goes on with the conversation that was really open in it, in the same folder. While its
+terminal is open, coai looks every minute which conversation Claude has there, also after `/clear` or `/resume`. After a
+restart of the PC, **Resume** opens that one. When Claude cannot find it, the terminal says so and stays open with a shell:
+no new, empty conversation is started in its place.
+
 ---
 
 ## Give a session on another machine your screenshot

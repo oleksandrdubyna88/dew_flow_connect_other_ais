@@ -1,0 +1,137 @@
+import '../../scripts/inRunFolder.cjs';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { claudesIn, FOLLOW_MS, LocalClaudes, makerFor, seenInput, seenIn, seenTarget } from '../localClaude';
+import { resumeSession } from '../sessionCommands';
+import { localIdOf } from '../sessionLocalId';
+import { SavedRecords } from '../sessionRecords';
+import { LocalPort, realLocalExec, type LocalHere, type LocalLaunch } from '../sessionsLocal';
+
+/**
+ * The record of a local session follows the Claude that really runs in it (issue #1233). After a restart of the PC, Resume opened an empty conversation: the record held an id that coai had made for a session that
+ * was only attached, and no folder. Critical only: a wrong id here looks like lost work.
+ */
+
+const REAL = '123e4567-e89b-12d3-a456-426614174000';
+const WRONG = '99999999-e89b-12d3-a456-426614174000';
+const MADE = '55555555-e89b-12d3-a456-426614174000';
+const ID = localIdOf({ kind: 'this', machine: '0123abcd', host: 'deadbeef' });
+
+function recordsOf(...held: readonly object[]): { readonly records: SavedRecords; readonly stored: () => readonly Record<string, unknown>[]; readonly writes: () => number } {
+  let stored: unknown = held;
+  let writes = 0;
+
+  return { records: new SavedRecords({ get: <T>() => stored as T, update: (_key, next) => { stored = JSON.parse(JSON.stringify(next)); writes += 1; return Promise.resolve(); } }), stored: () => stored as readonly Record<string, unknown>[], writes: () => writes };
+}
+
+const until = async (ready: () => boolean): Promise<void> => {
+  for (let tries = 0; tries < 100 && !ready(); tries += 1) {
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+  }
+  assert.ok(ready(), 'waited 5 s');
+};
+
+const line = (pane: number, own: 0 | 1, start: string, file: object | undefined): string => `claude ${pane} ${own} ${start} ${file === undefined ? '-' : JSON.stringify(file)}`;
+
+test('what the script printed: the shallowest Claude of a pane counts; a file of an ended process, a Claude that cannot be read and two conversations name none (#1233)', () => {
+  const read = (...lines: readonly string[]) => seenIn(['session other running', line(1, 1, '5', { sessionId: MADE }), 'session work running', ...lines, 'session last absent', ''].join('\n'), 'work');
+  const real = { sessionId: REAL, cwd: '/home/me/git', procStart: '7' };
+
+  assert.deepEqual(read(line(10, 0, '3', undefined), line(10, 1, '7', real), line(10, 1, '8', { sessionId: WRONG })), { kind: 'running', claude: { id: REAL, folder: '/home/me/git' } }, 'the shell before it is no Claude; the Claude that it started is deeper');
+  assert.deepEqual(read(line(10, 1, '9', real)), { kind: 'running', claude: undefined }, 'the pid was used again: the file is of an ended process');
+  assert.deepEqual(read(line(10, 1, '9', undefined), line(10, 1, '7', real)), { kind: 'running', claude: undefined }, 'a Claude that waits at its trust question has no file: a deeper one is another conversation');
+  assert.deepEqual(read(line(10, 1, '7', real), line(11, 1, '8', { sessionId: WRONG })), { kind: 'running', claude: undefined });
+  assert.deepEqual(read(line(10, 1, '-', { sessionId: REAL, cwd: "/tmp/'x" })), { kind: 'running', claude: { id: REAL } }, 'no start time (macOS); a folder outside the class is left out');
+  assert.equal(seenIn('', 'work').kind, 'unknown');
+});
+
+test('an id is made only for a session that is surely not there; a Claude that was read wins over the record and over a typed id (#1233)', () => {
+  const make = (): string => MADE;
+  const typed = { hostEntryId: ID, sessionName: 'work', hostName: 'pc' };
+  assert.equal(seenInput(typed, { kind: 'absent' }, undefined, make).madeId, MADE);
+  for (const kind of ['running', 'unknown'] as const) {
+    const input = seenInput(typed, { kind }, undefined, make);
+    assert.deepEqual([input.madeId, input.resumeId, makerFor({ kind }, make)], [undefined, undefined, undefined], kind);
+  }
+  assert.equal(seenInput({ ...typed, resumeId: WRONG }, { kind: 'running', claude: { id: REAL } }, WRONG, make).resumeId, REAL);
+  assert.deepEqual(seenTarget({ hostEntryId: ID, session: 'work', recordId: WRONG, recordFolder: '/old' }, { kind: 'running', claude: { id: REAL } }), { hostEntryId: ID, session: 'work', recordId: REAL, recordFolder: undefined });
+});
+
+test('the record: the id and its folder change together, in one write; the same Claude writes nothing (#1233)', async () => {
+  const { records, stored, writes } = recordsOf({ hostEntryId: ID, sessionName: 'work', hostName: 'pc', claudeSessionId: WRONG, folder: '/old', excluded: true, future: 7 });
+  assert.equal(await records.learnClaude(ID, 'work', { id: REAL }), true);
+  assert.deepEqual(stored(), [{ hostEntryId: ID, sessionName: 'work', hostName: 'pc', claudeSessionId: REAL, excluded: true, future: 7 }], 'the folder of the other conversation went with its id');
+  await records.learnClaude(ID, 'work', { id: REAL, folder: '/new' });
+  assert.deepEqual([await records.learnClaude(ID, 'work', { id: REAL, folder: '/new' }), await records.learnClaude(ID, 'work', { id: REAL }), await records.learnClaude(ID, 'gone', { id: REAL }), writes()], [false, false, false, 2]);
+  assert.equal(stored()[0].folder, '/new');
+});
+
+const hasTmux = spawnSync('tmux', ['-V']).status === 0;
+
+test('a restart, for real: the record of a running session is corrected by itself, and after the tmux server is gone Resume starts THAT conversation in ITS folder (#1233)', { skip: hasTmux ? false : 'tmux is not installed' }, async () => {
+  delete process.env['TMUX'];
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'coai-claude-')));
+  const socket = join(home, 'sock');
+  const work = join(home, 'project');
+  const sessions = join(home, '.claude', 'sessions');
+  const log = join(home, 'claude.log');
+  const claude = join(home, 'bin', 'claude');
+  for (const dir of [work, sessions, join(home, 'bin')]) {
+    mkdirSync(dir, { recursive: true });
+  }
+  // A Claude that writes the file of its process, as Claude Code does, and stays.
+  writeFileSync(claude, `#!/bin/sh\necho "$PWD $*" >> '${log}'\nstart=$(sed 's/^.*) //' /proc/$$/stat 2>/dev/null | cut -d' ' -f20)\nprintf '{"sessionId":"%s","cwd":"%s","procStart":"%s"}' "$FAKE_ID" "$PWD" "$start" > '${sessions}'/$$.json\nsleep 600\n`);
+  chmodSync(claude, 0o755);
+  writeFileSync(join(home, '.profile'), `PATH='${join(home, 'bin')}':$PATH\n`);
+  const saved = { HOME: process.env['HOME'], SHELL: process.env['SHELL'], CLAUDE_CONFIG_DIR: process.env['CLAUDE_CONFIG_DIR'] };
+  Object.assign(process.env, { HOME: home, SHELL: '/bin/sh' });
+  delete process.env['CLAUDE_CONFIG_DIR'];
+  const here: LocalHere = { machine: '0123abcd', host: 'deadbeef', hostLabel: 'pc', window: { kind: 'unix' }, home };
+  const deps = { here, exec: realLocalExec, socket };
+  const tmux = (...words: readonly string[]) => spawnSync('tmux', ['-S', socket, ...words], { encoding: 'utf8' });
+  const { records, stored } = recordsOf({ hostEntryId: ID, sessionName: 'work', hostName: 'pc', claudeSessionId: WRONG });
+  const timers: { readonly action: () => void; readonly ms: number }[] = [];
+  let live = true;
+  try {
+    assert.equal((await claudesIn(ID, ['work'], deps))('work').kind, 'absent', 'no server at all is surely no session');
+    assert.equal(tmux('new-session', '-d', '-s', 'work', '-c', work, '-e', `FAKE_ID=${REAL}`, 'sh', '-c', `'${claude}'; true`).status, 0);
+    await until(() => readdirSync(sessions).length === 1);
+    const seen = await claudesIn(ID, ['work', 'wor'], deps);
+    assert.deepEqual([seen('work'), seen('wor')], [{ kind: 'running', claude: { id: REAL, folder: work } }, { kind: 'absent' }], 'a name is never a prefix of another');
+
+    let drawn = 0;
+    const claudes = new LocalClaudes({ ...deps, records, clock: { setTimeout: (action, ms) => { timers.push({ action, ms }); return 0; }, clearTimeout: () => undefined }, open: () => [{ hostEntryId: ID, session: 'work' }, { hostEntryId: 'h-1', session: 'x' }], live: () => live, changed: () => { drawn += 1; } });
+    claudes.follow();
+    claudes.follow();
+    await until(() => timers.length > 0);
+    assert.deepEqual([stored()[0].claudeSessionId, stored()[0].folder, drawn, timers.map((one) => one.ms)], [REAL, work, 1, [FOLLOW_MS]]);
+
+    tmux('kill-server');
+    await until(() => /no server running|No such file/u.test(tmux('ls').stderr));
+    const opened: LocalLaunch[] = [];
+    const port = new LocalPort({ ...deps, terminals: { show: () => false, open: (launch) => { opened.push(launch); } } });
+    const after = await claudes.look(ID, 'work');
+    const { claudeSessionId, folder } = records.list()[0];
+    await resumeSession(port, { target: seenTarget({ hostEntryId: ID, session: 'work', recordId: claudeSessionId, recordFolder: folder, recordKept: true, named: true }, after), readId: () => Promise.resolve(undefined), newId: makerFor(after, () => MADE) });
+    // The terminal of the editor is a client of tmux; detached it runs the very same words.
+    const words = opened[0].shellArgs;
+    rmSync(log, { force: true });
+    assert.equal(spawnSync(opened[0].shellPath, words.flatMap((word) => (word === '-A' ? ['-d'] : [word])), { encoding: 'utf8' }).status, 0);
+    await until(() => existsSync(log) && readFileSync(log, 'utf8') !== '');
+    assert.equal(readFileSync(log, 'utf8'), `${work} --resume ${REAL} --name work\n`);
+
+    live = false;
+    timers[0].action();
+    assert.equal(timers.length, 1, 'an ended window reads nothing more');
+  } finally {
+    tmux('kill-server');
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) { delete process.env[name]; } else { process.env[name] = value; }
+    }
+    rmSync(home, { recursive: true, force: true });
+  }
+});

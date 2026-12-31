@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import type { CredsArgs } from '../credsMcpClient';
 import { endSession } from '../sessionEnd';
-import { attachSession, resumeSession, RESUME_NAMED_SENTENCE } from '../sessionCommands';
+import { attachSession, resumeSession, RESUME_LOCAL_SENTENCE } from '../sessionCommands';
 import { localIdOf } from '../sessionLocalId';
 import { recordsIn, SavedRecords } from '../sessionRecords';
 import { keepLocalUser, LocalPort, realLocalExec, runningSessions, startScript, type LocalHere, type LocalLaunch, type LocalRun } from '../sessionsLocal';
@@ -25,8 +25,8 @@ const HOST = 'deadbeef';
 const WINDOWS: LocalHere = { machine: MACHINE, host: HOST, hostLabel: 'pc', window: { kind: 'windows', system32: 'C:\\Windows\\System32' }, home: 'C:\\Users\\me' };
 const WSL: LocalHere = { machine: MACHINE, host: HOST, hostLabel: 'pc', window: { kind: 'wsl', distro: 'Ubuntu' }, home: '/home/me', user: 'me' };
 const UBUNTU = localIdOf({ kind: 'wsl', machine: MACHINE, distro: 'Ubuntu' });
-const NAMED = { program: 'claude', sessionId: UUID, resumeIfSaved: true, name: 'work' };
-const SCRIPT = `s=\${SHELL:-sh}; case $s in *csh) s=sh;; esac; exec $s -l -c 'claude --resume ${UUID} --name work || exec claude --session-id ${UUID} --name work Hello'`;
+const NAMED = { program: 'claude', resume: UUID, name: 'work' };
+const SCRIPT = `s=\${SHELL:-sh}; case $s in *csh) s=sh;; esac; $s -l -c 'exec claude --resume ${UUID} --name work'; c=$?; case $c in 0|127) exit $c;; esac; echo; echo coai: Claude Code ended with an error. No new conversation was started. To look for the earlier one run claude --resume and press Ctrl+A.; exec $s -l`;
 
 /** A port whose terminals are recorded (and `open` names the titles that are already open). */
 function portOn(here: LocalHere, openTitles: readonly string[] = []): { readonly port: LocalPort; readonly opened: LocalLaunch[] } {
@@ -64,7 +64,7 @@ test('WSL window of that distro: the same tmux words run directly, in home, with
 test('the commands of the creds road read the local answers: resume opens with the kept id and says so (#1167)', async () => {
   const { port, opened } = portOn(WSL);
   const result = await resumeSession(port, { target: { hostEntryId: UBUNTU, session: 'work', recordId: UUID, recordKept: true, named: true }, readId: () => Promise.resolve(undefined) });
-  assert.equal(result.sentence, RESUME_NAMED_SENTENCE(UUID, 'work'));
+  assert.equal(result.sentence, RESUME_LOCAL_SENTENCE(UUID));
   assert.equal(result.opened, true);
   assert.deepEqual(opened[0].shellArgs, ['new-session', '-A', '-s', 'work', '--', '/bin/sh', '-c', SCRIPT]);
 });
@@ -81,6 +81,7 @@ test('nothing starts for a creds id, another PC, another distro, a bad name or a
     { entry: UBUNTU, session: 'work', sessionMode: 'create-or-attach', start: { program: 'claude', name: "a'b" } },
     { entry: UBUNTU, session: 'work', sessionMode: 'create-or-attach', start: { program: 'claude', folder: "/tmp/'x" } },
     { entry: UBUNTU, session: 'work', sessionMode: 'create-or-attach', start: { program: 'claude', extra: 'x' } },
+    { entry: UBUNTU, session: 'work', sessionMode: 'create-or-attach', start: { program: 'claude', sessionId: UUID, resumeIfSaved: true } },
     { entry: UBUNTU, session: 'work', sessionMode: 'attach-only', start: { program: 'claude' } },
   ];
   const { port, opened } = portOn(WSL);
@@ -92,19 +93,25 @@ test('nothing starts for a creds id, another PC, another distro, a bad name or a
   assert.equal(attached.opened, undefined);
 });
 
-test('the start script really runs: login shell, resume first, then a new conversation with that id and the first prompt (#1167)', () => {
+test('the start script really runs: a conversation that is not found is said, leaves a login shell and never starts a new one; a made id starts one with the first prompt (#1167, #1233)', () => {
   const dir = mkdtempSync(join(tmpdir(), 'coai-local-start-'));
   try {
     const log = join(dir, 'claude.log');
     const fake = join(dir, 'bin');
     spawnSync('mkdir', [fake]);
-    writeFileSync(join(fake, 'claude'), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${log}'\ncase "$1" in --resume) exit 1;; esac\nexit 0\n`);
+    writeFileSync(join(fake, 'claude'), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${log}'\nexit \${FAKE_EXIT:-0}\n`);
     chmodSync(join(fake, 'claude'), 0o755);
     // The profile of the login shell puts `claude` on PATH, as the native install does.
     writeFileSync(join(dir, '.profile'), `PATH='${fake}':$PATH\n`);
-    const ran = spawnSync('/bin/sh', ['-c', startScript({ sessionId: UUID, resumeIfSaved: true, name: 'work' })], { env: { HOME: dir, SHELL: '/bin/sh', PATH: '/usr/bin:/bin' }, encoding: 'utf8', timeout: 20_000 });
-    assert.equal(ran.status, 0, ran.stderr);
-    assert.deepEqual(readFileSync(log, 'utf8').split('\n').filter((line) => line !== ''), [`--resume ${UUID} --name work`, `--session-id ${UUID} --name work Hello`]);
+    const run = (start: Parameters<typeof startScript>[0], exit: number) => spawnSync('/bin/sh', ['-c', startScript(start)], { env: { HOME: dir, SHELL: '/bin/sh', PATH: '/usr/bin:/bin', FAKE_EXIT: String(exit) }, input: 'echo the shell is open\n', encoding: 'utf8', timeout: 20_000 });
+
+    const lost = run({ resume: UUID, name: 'work' }, 1);
+    assert.match(lost.stdout, /No new conversation was started[^]*the shell is open/u);
+    const found = run({ resume: UUID, name: 'work' }, 0);
+    assert.deepEqual([found.status, found.stdout], [0, ''], 'the end of a found conversation ends the session, as before');
+    assert.equal(run({ resume: UUID, name: 'work' }, 127).status, 127, 'no claude at all keeps the code that the message of a closed terminal explains');
+    run({ sessionId: UUID, name: 'work' }, 0);
+    assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n'), [...Array<string>(3).fill(`--resume ${UUID} --name work`), `--session-id ${UUID} --name work Hello`]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
