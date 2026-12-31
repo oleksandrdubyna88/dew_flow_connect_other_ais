@@ -302,7 +302,7 @@ async function startShell(name: string, ...remembered: OpenTab[]) {
 
       return ready;
     },
-    /** Waits until creds is started, which is before the first call to it. */
+    /** Waits until the start of creds is asked for; it may still be starting (`slowCreds`). */
     credsStarted: async (): Promise<void> => {
       for (let look = 0; look < 5_000 && !asked; look += 1) { await new Promise((resolve) => { realSetTimeout(resolve, 1); }); }
     },
@@ -402,20 +402,25 @@ test('New starts creds first and does not answer with the read that failed while
   };
   await source.items();
 
-  const answer = await hostsForNew(source, (work) => work, () => { creds.runs = true; return Promise.resolve(); });
+  const answer = await hostsForNew(source, (work) => { assert.equal(creds.runs, false, 'the start of creds is shown as loading too'); return work; }, async () => { await Promise.resolve(); creds.runs = true; });
 
-  assert.equal(answer.kind, 'hosts');
+  assert.deepEqual(answer, { kind: 'hosts', hosts: [{ id: 'h1', name: 'one', folder: '' }] });
 });
 
 test('the window is closed while Attach waits for the start of creds: nothing is asked and no creds MCP is started afterwards', async () => {
   const shell = await startShell('ssh-attach-window-closed');
   const starts = (): number => linesOf(shell.record).filter((line) => line.method === 'start').length;
   const ready = shell.slowCreds();
-  const pressed = shell.attachByHand();
-  await shell.credsStarted();
-  const before = starts();
-  await shell.end();
-  ready();
+  let pressed: Promise<void>;
+  let before: number;
+  try {
+    pressed = shell.attachByHand();
+    await shell.credsStarted();
+    before = starts();
+  } finally {
+    await shell.end();
+    ready();
+  }
   await pressed;
 
   assert.deepEqual([starts(), opensOf(shell.record).length], [before, 0]);
