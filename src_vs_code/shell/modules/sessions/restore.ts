@@ -80,8 +80,8 @@ async function atMost(work: Promise<unknown>, ms: number): Promise<void> {
   clearTimeout(timer);
 }
 
-/** Starts the creds extension in this window, as opening its view does: it does not start by itself. Whether it runs. */
-async function credsRuns(): Promise<boolean> {
+/** Starts the creds extension in this window, as opening its view does: it does not start by itself. Whether it runs. Asked before the tabs come back and before a command of the person that needs creds (issue #1243). */
+export async function credsRuns(): Promise<boolean> {
   const creds = vscode.extensions.getExtension(CREDS_EXTENSION_FOLDER);
   if (creds?.isActive === false) {
     await atMost(Promise.resolve(creds.activate()).catch(() => undefined), ACTIVATE_MS);
