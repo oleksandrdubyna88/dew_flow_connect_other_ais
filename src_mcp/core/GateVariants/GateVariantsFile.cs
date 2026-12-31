@@ -3,10 +3,10 @@ namespace CoaiMcp.Core.GateVariants;
 /// <summary>Which gate a variants file is for.</summary>
 public enum GateKind
 {
-    /// <summary>The plan changes what a person sees or does: screens, mockups, layout A.</summary>
+    /// <summary>The plan changes what a person sees or does: screens, mockups.</summary>
     Design,
 
-    /// <summary>The plan changes the architecture: diagrams, layout B.</summary>
+    /// <summary>The plan changes the architecture: diagrams.</summary>
     Architecture,
 }
 
