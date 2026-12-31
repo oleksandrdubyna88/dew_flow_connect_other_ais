@@ -34,7 +34,7 @@ import type { SessionsModule } from '../../lazy';
 import { adoptSession, claudesOf, localPicks } from './adopt';
 import { editorTerminals, localHereOf } from './here';
 import { pasteImage } from './pasteImage';
-import { keeperOf, openTabsOf, reconnectInLane, restoreOf, trackOpen, type RestoreParts } from './restore';
+import { credsRuns, keeperOf, openTabsOf, reconnectInLane, restoreOf, trackOpen, type RestoreParts } from './restore';
 
 mark('sessionsBody');
 
@@ -145,6 +145,7 @@ function endListeners(open: Window): void {
   open.reconnector.dispose();
   open.tabs.dispose();
   open.provisional.dispose();
+  open.claudes.dispose();
   open.subscriptions.forEach((subscription) => { subscription.dispose(); });
 }
 
@@ -314,7 +315,7 @@ function targetPicks(locals: readonly LocalChoice[], hosts: readonly HostChoice[
 
 /** The questions of a new session: where (a local target or a creds host entry), then the name and an optional Claude session id; a local target may adopt a running tmux session instead. */
 async function createCommand(open: Window): Promise<void> {
-  const [locals, answer] = await Promise.all([localChoices(open.here, realLocalExec), hostsForNew(open.controller, showLoading)]);
+  const [locals, answer] = await Promise.all([localChoices(open.here, realLocalExec), credsRuns().then(() => hostsForNew(open.controller, showLoading))]);
   const picks = targetPicks(locals.choices, answer.kind === 'hosts' ? answer.hosts : []);
   const note = noteOf(locals.note, answer);
   if (picks.length === 0) {
@@ -407,8 +408,9 @@ interface NamedStart {
 /** The local road (a WSL distro or this machine) always knows the named start: coai starts Claude itself and never asks creds. */
 const LOCAL_NAMED: NamedStart = { known: true, greet: false, version: undefined, unread: false };
 
-/** Whether this creds knows the named start (`name`, `sessionId`, `resumeIfSaved` of creds-mcp 0.14.0), read from its `tools/list` before any session call, with the version of the same child. */
+/** Whether this creds knows the named start (`name`, `sessionId`, `resumeIfSaved` of creds-mcp 0.14.0), read from its `tools/list` before any session call, with the version of the same child. creds is started first when it sleeps. */
 async function namedOf(open: Window): Promise<NamedStart> {
+  await credsRuns();
   const facts = await open.client.startFacts();
 
   return { known: NAMED_START_FIELDS.every((field) => facts.fields.has(field)), greet: facts.fields.has(GREET_FIELD), version: facts.version, unread: facts.listTimedOut };
@@ -629,6 +631,7 @@ async function endMarked(open: Window, session: SessionLeaf, target: SessionTarg
   const done = open.reconnector.ending(session.id);
   let gone = false;
   try {
+    await (isLocalId(target.hostEntryId) || credsRuns());
     const result = await endSession(portOf(open, target.hostEntryId), { hostEntryId: target.hostEntryId, session: target.session });
     gone = isGone(result.outcome);
 

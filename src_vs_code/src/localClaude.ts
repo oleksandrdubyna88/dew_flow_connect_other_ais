@@ -167,6 +167,7 @@ export interface LocalClaudesDeps extends Reader {
 /** Keeps the records of local sessions on the conversation that really runs in them. */
 export class LocalClaudes {
   private following = false;
+  private next: unknown;
   /** How many reads began, and the newest one of each session that said something: a slow read that ends after a newer one is dropped. */
   private begun = 0;
   private readonly newest = new Map<string, { readonly read: number; readonly claude: Claude | undefined }>();
@@ -200,8 +201,13 @@ export class LocalClaudes {
   private async turn(): Promise<void> {
     await this.readOpen().catch(() => undefined);
     if (this.deps.live()) {
-      this.deps.clock.setTimeout(() => { if (this.deps.live()) { void this.turn(); } }, FOLLOW_MS);
+      this.next = this.deps.clock.setTimeout(() => { if (this.deps.live()) { void this.turn(); } }, FOLLOW_MS);
     }
+  }
+
+  /** The window ends: no read waits for its minute any more. */
+  public dispose(): void {
+    this.deps.clock.clearTimeout(this.next);
   }
 
   private async readOpen(): Promise<void> {

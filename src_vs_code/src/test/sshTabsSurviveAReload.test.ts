@@ -296,6 +296,16 @@ async function startShell(name: string, ...remembered: OpenTab[]) {
     credsStarted: async (): Promise<void> => {
       for (let look = 0; look < 5_000 && !active; look += 1) { await new Promise((resolve) => { realSetTimeout(resolve, 1); }); }
     },
+    /** Presses Attach on the row of the session `work`; the view is drawn first. */
+    attachByHand: async (): Promise<void> => {
+      type Row = { readonly label: string; readonly children: readonly Row[] };
+      const under = (rows: readonly Row[]): readonly Row[] => rows.flatMap((row) => [row, ...under(row.children)]);
+      const view = editor.treeProviders.get('coai.sessions') as { readonly getChildren: () => Promise<readonly Row[]> };
+      const row = under(await view.getChildren()).find((one) => one.label === 'work');
+      assert.ok(row);
+      assert.equal(active, false, 'to draw the view does not start creds');
+      await editor.commands.get('coai.attachSession')?.(row);
+    },
     remembered: () => (context.workspaceState as RecordMemento).get<readonly unknown[]>(OPEN_TABS_KEY),
     /** Waits for the first open call to creds. */
     opened: async (): Promise<void> => {
@@ -350,6 +360,18 @@ test('a sidebar that is on screen at the start goes first: the step loads nothin
     shell.fire();
     await shell.opened();
     assert.equal(opensOf(shell.record).length, 1);
+  } finally {
+    await shell.end();
+  }
+});
+
+test('Attach pressed in a window where creds sleeps starts creds first, and then asks it once', async () => {
+  const shell = await startShell('ssh-attach-starts-creds');
+  try {
+    await shell.attachByHand();
+
+    assert.equal(shell.credsRuns(), true);
+    assert.deepEqual(opensOf(shell.record).map((line) => [line.entry, line.sessionMode]), [['h1', 'create-or-attach']]);
   } finally {
     await shell.end();
   }
