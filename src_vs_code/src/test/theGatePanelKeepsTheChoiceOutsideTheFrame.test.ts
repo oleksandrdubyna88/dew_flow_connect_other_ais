@@ -45,9 +45,8 @@ class Panel {
   readonly toFrame: unknown[] = [];
   readonly frameWindow = { postMessage: (data: unknown): void => { this.toFrame.push(structuredClone(data)); } };
 
-  constructor(row: GateRow, language: GateLanguage = 'en', page = `gate-${row.gate}.html`, state: { kept?: unknown } = {}) {
-    const html = gatePanelHtml({ nonce: 'N0nce', row, language, gateHtml: builtPage(page) });
-    const open = '<script nonce="N0nce">';
+  constructor(row: GateRow, language: GateLanguage = 'en', page = `gate-${row.gate}.html`, state: { kept?: unknown } = {}, html = gatePanelHtml({ nonce: 'N0nce', row, language, gateHtml: builtPage(page) })) {
+    const open = /<script nonce="[^"]+">/.exec(html)?.[0] ?? 'no script';
     const start = html.indexOf(open);
     assert.ok(start > 0 && html.indexOf(open, start + 1) < 0, 'the panel runs one script of its own');
     assert.deepEqual(inlineScripts(html), [], 'the gate page is inside the frame, escaped: none of its scripts is the panel\'s');
@@ -231,22 +230,24 @@ test('opened again in another language the panel says the same file in other wor
   const row: GateRow = { ...ROW, side: { key: 'server:one', label: 'one' } };
   let language: GateLanguage = 'en';
   let answered = (): void => undefined;
+  let recorded = true;
   const host = (): import('../gatePanel').GatePanelHost => ({
     executable: () => '', latest: () => row, onChoice: () => { answered(); }, language: () => language,
-    others: { page: () => Promise.resolve({ html: builtPage('gate-design.html') }), choose: async () => {
+    others: { page: () => Promise.resolve({ html: builtPage('gate-design.html') }), choose: async (asked) => {
       // Opened again in another language while the choice is being recorded: a new page would offer Send again.
       const sent = webview.html;
       language = 'es';
-      await panels.openGatePanel(row, host());
+      await panels.openGatePanel(asked, host());
       language = 'en';
-      assert.equal(webview.html, sent);
-      return { type: 'result', done: true, sentence: 'Recorded.', recorded: true };
+      assert.ok(webview.html === sent, 'nothing is drawn while a choice is being recorded');
+      return { type: 'result', done: true, sentence: 'Said.', ...(recorded ? { recorded: true } : {}) };
     } },
   });
   // A file that still waits, opened again after the setting changed: other words, the same drawing, and the same file and hash,
   // under which the page finds what was picked and written but not sent.
+  const run = (): Panel => new Panel(row, 'en', undefined, undefined, webview.html);
   const shown = (): (string | null)[] => {
-    const doc = new DomDocument(webview.html);
+    const { doc } = run();
     return [doc.body!.getAttribute('data-file'), doc.body!.getAttribute('data-sha'), doc.getElementById('gate')!.getAttribute('srcdoc')];
   };
   await panels.openGatePanel(row, host());
@@ -254,7 +255,7 @@ test('opened again in another language the panel says the same file in other wor
   assert.ok(before.every(Boolean));
   language = 'de';
   await panels.openGatePanel(row, host());
-  assert.equal(new DomDocument(webview.html).getElementById('send')!.textContent, gateWords('de').send);
+  assert.equal(run().send.textContent, gateWords('de').send);
   assert.deepEqual(shown(), before);
   language = 'en';
 
@@ -274,9 +275,21 @@ test('opened again in another language the panel says the same file in other wor
   // Another language counts when the file is opened again: a listing alone draws nothing, so a note being typed stays.
   language = 'uk';
   panels.refreshGatePanels([{ ...row, state: 'chosen', chosen: 'v2', by: 'person', note: 'bigger', decided: '2026-01-02T12:00:00Z' }], 'server:one');
-  assert.match(webview.html, /<html lang="en">/);
+  assert.equal(run().button('neither').textContent, gateWords('en').neither);
   await panels.openGatePanel({ ...row, state: 'chosen', chosen: 'v2', by: 'person', note: 'bigger', decided: '2026-01-02T12:00:00Z' }, host());
-  assert.match(webview.html, /<html lang="uk">/);
+  assert.equal(run().button('neither').textContent, gateWords('uk').neither);
+
+  // The file was chosen elsewhere: the page says so and is off, and another language does not offer Send again.
+  const late: GateRow = { ...row, fileId: 'abc123.design-2' };
+  recorded = false;
+  await panels.openGatePanel(late, host());
+  const refused = new Promise<void>((resolve) => { answered = resolve; });
+  webview.heard({ type: 'choose', fileId: late.fileId, sha256: late.sha256, choice: 'v1', note: '' });
+  await refused;
+  const page = webview.html;
+  language = 'de';
+  await panels.openGatePanel(late, host());
+  assert.ok(webview.html === page, 'nor after an answer that ended it');
 });
 
 test('the panel\'s CSP and the frame\'s sandbox: only its own nonce and the two kit hashes stored for this file run', () => {

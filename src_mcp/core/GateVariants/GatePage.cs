@@ -151,10 +151,9 @@ public static class GatePage
         html.Append("</div></section>\n");
     }
 
-    /// <summary>The texts, beside the drawings: everything the file says in words.</summary>
-    private static void Notes(StringBuilder html, GateVariantsFile file, GatePageInfo info, GateLabels say)
+    /// <summary>Where the file belongs, why it was drawn, and that there is nothing to compare with when the thing is new.</summary>
+    private static void About(StringBuilder html, GateVariantsFile file, GatePageInfo info, GateLabels say)
     {
-        html.Append("<aside class=\"coai-notes\" id=\"coai-notes\">\n<p class=\"coai-small coai-choice\">").Append(say.WhereToChoose).Append("</p>\n");
         html.Append("<p class=\"coai-small\">").Append(Text(info.Repository)).Append(" · ").Append(Text(info.Branch)).Append("</p>\n");
         if (info.Reason.Length > 0)
         {
@@ -165,7 +164,13 @@ public static class GatePage
         {
             html.Append("<p class=\"coai-small\">").Append(say.NoToday).Append("</p>\n");
         }
+    }
 
+    /// <summary>The texts, beside the drawings: everything the file says in words.</summary>
+    private static void Notes(StringBuilder html, GateVariantsFile file, GatePageInfo info, GateLabels say)
+    {
+        html.Append("<aside class=\"coai-notes\" id=\"coai-notes\">\n<p class=\"coai-small coai-choice\">").Append(say.WhereToChoose).Append("</p>\n");
+        About(html, file, info, say);
         Section(html, say.WhatChanges, file.WhatChanges);
         Section(html, say.How, file.How);
         Section(html, say.Affects, file.Affects);

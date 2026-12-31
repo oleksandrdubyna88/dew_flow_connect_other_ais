@@ -33,12 +33,12 @@ public static class GateLanguages
         ? string.Empty
         : $"The person reads the gate in {NameOf(language)}: write every text of the file in {NameOf(language)} (title, whatChanges, how, "
           + "affects, names, summaries, good, bad, comparison, recommendation, data-note, data-explain). Words inside a mockup and names "
-          + "in a diagram stay as the product has them.";
+          + "in a diagram stay as the product has them, and effort and risk stay the English words of the format.";
 
     /// <summary>What a reviewer of the variants file is told about the language.</summary>
     public static string ForTheReviewer(string language) =>
         $"The texts of this file are to be in {NameOf(language)}, the language the person reads. Words inside a mockup and names in a diagram "
-        + "stay as the product has them. Write your findings in English.";
+        + "stay as the product has them, and effort and risk are always the English words of the format. Write your findings in English.";
 
     private static string Folded(string value) => value.Trim().ToLowerInvariant();
 }

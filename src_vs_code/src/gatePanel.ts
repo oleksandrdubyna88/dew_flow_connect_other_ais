@@ -24,6 +24,8 @@ interface OpenPanel {
   row: GateRow;
   /** True while this panel's `--gate-choose` runs. */
   sending: boolean;
+  /** True once an answer ended the choice without recording it here (it was made elsewhere): the page says so and offers nothing. */
+  ended: boolean;
   readonly gateHtml: string;
   /** The language the words around the drawing were last drawn in: the setting's, as it was when the file was opened. */
   language: GateLanguage;
@@ -113,7 +115,7 @@ async function openPanel(row: GateRow, host: GatePanelHost): Promise<void> {
     vscode.ViewColumn.Active,
     { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] },
   );
-  const open: OpenPanel = { panel, row, gateHtml, language, sending: false };
+  const open: OpenPanel = { panel, row, gateHtml, language, sending: false, ended: false };
   panels.set(gateKey(row), open);
   draw(open);
   // A listing that landed while the page was read found no panel to redraw, and the next one may say nothing new.
@@ -158,12 +160,14 @@ function rowToShow(open: OpenPanel, fresh: GateRow): GateRow {
   return leaves(open.row, row) ? open.row : row;
 }
 
+const staysDrawn = (open: OpenPanel): boolean => open.sending || open.ended;
+
 /**
  * The panel of a file that is opened again: drawn once, also when only the language is another one. While a choice is being
- * recorded the page stays as it is: a new one would offer Send again.
+ * recorded, and after an answer that ended it, the page stays as it is: a new one would offer Send again.
  */
 function drawAgain(open: OpenPanel, fresh: GateRow, language: GateLanguage): void {
-  if (open.sending || open.language === language) {
+  if (staysDrawn(open) || open.language === language) {
     redraw(open, fresh);
     return;
   }
@@ -190,6 +194,7 @@ function answer(open: OpenPanel, row: GateRow, click: Click, said: GateChooseRes
   if (said.recorded) {
     redraw(open, decidedRow(row, click.choice, click.note, new Date()));
   } else {
+    open.ended = said.done;
     tell(open, said);
   }
 }

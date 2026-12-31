@@ -19,6 +19,7 @@ commits: pass it to `review_variants`, fix what you accept after `resolve`, then
 
 - Write in the language that the gate's opening message names ("The person reads the gate in …"; `status` repeats it). When
   it names no language, write in English. Words inside a mockup and names in a diagram stay as the product has them.
+  `effort` (small, medium, large) and `risk` (low, medium, high) are always these English words: the page translates them.
 - Short sentences (at most 25 words), common words, one idea per sentence.
 - Fill every text field: `whatChanges`, `how`, `affects`, each variant's `name`, `summary`, `good`, `bad`, `effort`,
   `risk`, the `comparison` (`difference`, `better`, `worse`, `tradeOffs`, `why`) and the `recommendation`.
