@@ -110,7 +110,35 @@ test('an Allow that comes after the permission was withdrawn and given anew cons
   const mine = world();
   await mine.scope.askFirst(answer(mine, true, () => { mine.permission = { given: T2 }; }));
 
-  assert.deepEqual([await hostsNow(mine), mine.scope.waits()], [[], true]);
+  assert.deepEqual([await hostsNow(mine), mine.scope.waits(), mine.consents], [[], true, 0]);
+});
+
+test('two presses of the icon at one time raise one question', async () => {
+  const mine = world();
+  await Promise.all([mine.scope.askFirst(answer(mine, false)), mine.scope.askFirst(answer(mine, false))]);
+
+  assert.equal(mine.raised, 1);
+});
+
+test('of two looks that overlap the one that ends first is taken over, and an older one never replaces a newer one', async () => {
+  const ends: ((permission: Permission) => void)[] = [];
+  const scope = new SavedScope({
+    terminals: () => [tab('Creds SSH: ai1 [orc]')], names: () => Promise.resolve(new Set(['ai1'])), permission: () => new Promise((resolve) => { ends.push(resolve); }),
+    stored: () => ({ given: [T1] }), commit: () => { throw new Error('a look writes nothing'); }, windows: () => true,
+  });
+  const first = scope.look();
+  const second = scope.look();
+  ends[0]?.({ given: T1 });
+  assert.deepEqual([await first, accountsHosts(scope.live())], [{ given: T1 }, ['ai1']]);
+  ends[1]?.({ given: T2 });
+  assert.deepEqual([await second, accountsHosts(scope.live())], [{ given: T2 }, []]);
+
+  const older = scope.look();
+  const newer = scope.look();
+  ends[3]?.('none');
+  await newer;
+  ends[2]?.({ given: T1 });
+  assert.deepEqual([await older, accountsHosts(scope.live())], ['none', []]);
 });
 
 test('the first permission names the saved sessions in its question, and its Allow counts them with no second question; Not now counts nothing', async () => {
@@ -169,7 +197,7 @@ test('the round calls the host of a saved session right after the consent, and n
   driver.dispose();
 });
 
-test('the names are the literal Host names: several on a line and those of an included file, no pattern, no line that takes a name out, none without a file', async () => {
+test('the names are the literal Host names: several on a line and those of an included file, no pattern, no line that takes a name out, more than a match asks about, none without a file', async () => {
   const home = ownedTemp('coai-ssh-names-');
   assert.deepEqual([...await hostNames(home)], []);
 
@@ -177,4 +205,7 @@ test('the names are the literal Host names: several on a line and those of an in
   await writeFile(join(home, '.ssh', 'config'), 'Host ai1 ai2\n  User x\nHost web*\nHost lab !lab2\nInclude more\n');
   await writeFile(join(home, '.ssh', 'more'), 'Host "deep"\n');
   assert.deepEqual([...await hostNames(home)].sort(), ['ai1', 'ai2', 'deep']);
+
+  await writeFile(join(home, '.ssh', 'config'), Array.from({ length: 300 }, (_, at) => `Host h${at}\n`).join(''));
+  assert.equal((await hostNames(home)).size, 300);
 });

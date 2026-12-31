@@ -326,7 +326,7 @@ async function hostRows({ keeper, scope }: Press, state: Awaited<ReturnType<type
 async function changeHostsOf(press: Press): Promise<void> {
   await press.scope.look();
   const state = await permissionState(press.keeper);
-  const chosen = await chosenRow([permissionChoice(state), ...savedRow(press.scope), ...(await hostRows(press, state))]);
+  const chosen = await chosenRow([permissionChoice(state), ...(typeof state === 'object' ? savedRow(press.scope) : []), ...(await hostRows(press, state))]);
   if (chosen !== undefined) {
     await pressedRow(chosen, press);
   }

@@ -185,7 +185,7 @@ export interface TableInput {
 
 // ───────────────── the sentences the model owns ─────────────────
 
-export const NO_TERMINAL_SAID = 'No host to read: no `Creds: <host> / <session>` terminal is open, and no saved session that can be read. A `Creds SSH: …` tab counts when its entry has exactly the name of a Host in your ssh configuration, a `coai local: WSL: …` tab in a Windows window; if you have not allowed the saved sessions yet, run CoAI: hosts read over ssh.';
+export const NO_TERMINAL_SAID = 'No host to read: no `Creds: <host> / <session>` terminal is open, and no saved session that can be read. A `Creds SSH: …` tab counts when its entry has exactly the name of a Host in your ssh configuration (no pattern, not `wsl`), a `coai local: WSL: …` tab in a Windows window; if you have not allowed the saved sessions yet, run CoAI: hosts read over ssh.';
 export const WSL_ELSEWHERE_SAID = 'WSL is read from a Windows window only';
 export const WSL_HEADING = 'wsl — this PC';
 /** S13: under the heading of `wsl`, always. */

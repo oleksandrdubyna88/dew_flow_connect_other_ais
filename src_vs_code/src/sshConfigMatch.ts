@@ -178,19 +178,26 @@ interface Listed {
   readonly partial: boolean;
 }
 
-/** The literal names of the user's configuration, each once, at the first line that has it: two lines of one name are one entry for ssh. */
-async function namesIn(home: string): Promise<Listed> {
+/** Every literal name of the user's configuration, each once, at the first line that has it: two lines of one name are one entry for ssh. */
+async function everyName(home: string): Promise<Listed> {
   const folder = join(home, '.ssh');
   const names = new Names(folder);
   await names.of(join(folder, 'config'));
 
   const all = [...new Map([...names.found].reverse().map((one) => [one.alias, one])).values()];
 
-  return { names: all.reverse().slice(0, MAX_NAMES), partial: names.partial || all.length > MAX_NAMES };
+  return { names: all.reverse(), partial: names.partial };
+}
+
+/** The names that a match asks ssh about: at most {@link MAX_NAMES}. */
+async function namesIn(home: string): Promise<Listed> {
+  const { names, partial } = await everyName(home);
+
+  return { names: names.slice(0, MAX_NAMES), partial: partial || names.length > MAX_NAMES };
 }
 
 /** The literal `Host` names of the user's own ssh configuration, with the files it includes; none when there is no configuration. */
-export const hostNames = async (home: string = homedir()): Promise<ReadonlySet<string>> => new Set((await namesIn(home)).names.map((one) => one.alias));
+export const hostNames = async (home: string = homedir()): Promise<ReadonlySet<string>> => new Set((await everyName(home)).names.map((one) => one.alias));
 
 const isSound = (target: SshTarget): boolean => DESTINATION.test(target.destination) && (target.port === undefined || PORT.test(target.port));
 const hostOf = (target: SshTarget): string => target.destination.slice(target.destination.indexOf('@') + 1);

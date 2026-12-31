@@ -195,7 +195,9 @@ class AccountsWindow implements TerminalAccounts {
     guarded(this.redraw());
   };
 
-  openStarts(): Promise<boolean> {
+  async openStarts(): Promise<boolean> {
+    await this.sessions.scope.look();
+
     return this.driver.openStarts();
   }
 
@@ -213,7 +215,7 @@ class AccountsWindow implements TerminalAccounts {
     const file = (await this.sessions.roundStop()) === 'damaged';
     const list = readableOf(this.sessions.keeper.stored()).damaged;
 
-    const permission = await this.sessions.scope.look();
+    const permission = await this.sessions.scope.lookAtPermission();
 
     return tableModel({
       hosts: accountsHosts(this.sessions.scope.live()),
@@ -239,6 +241,7 @@ class AccountsWindow implements TerminalAccounts {
 
   /** The tab is opened (or revealed) with the model of now. */
   async openTab(): Promise<void> {
+    await this.sessions.scope.look();
     this.tab.show(await this.model());
   }
 

@@ -53,10 +53,11 @@ function answersOf(stored: unknown): Answers {
 
 const withOne = (list: readonly string[], utc: string): readonly string[] => [...list.filter((one) => one !== utc), utc].slice(-KEPT);
 
-const noted: Merge<{ readonly to: keyof Answers; readonly utc: string }, undefined> = (stored, { to, utc }) => {
+/** Notes a permission in one list. The result says whether it was new there: of two presses at one time only one is told so. */
+const noted: Merge<{ readonly to: keyof Answers; readonly utc: string }, boolean> = (stored, { to, utc }) => {
   const answers = answersOf(stored);
 
-  return { next: { value: { ...answers, [to]: withOne(answers[to], utc) } }, result: undefined };
+  return { next: { value: { ...answers, [to]: withOne(answers[to], utc) } }, result: !answers[to].includes(utc) };
 };
 
 /** The entry of a creds title: what follows its last ` / `, or all of it when the entry stands in no folder. */
@@ -81,26 +82,46 @@ export function savedHost(name: string, names: ReadonlySet<string>, windows: boo
   return said.kind === 'creds-ssh' ? sshHost(entryOf(said.title), names) : undefined;
 }
 
+/** Whether this tab's host is looked up among the ssh names. */
+const readsNames = (one: LiveTerminal): boolean => !one.exited && credsSession(one.name).kind === 'creds-ssh';
+
 /** The terminals whose hosts count, and the one more question that lets the saved sessions count. */
 export class SavedScope {
   private names: ReadonlySet<string> = new Set();
-  private inForce: string | undefined;
+  private permission: Permission = 'none';
   private looks = 0;
+  private applied = 0;
+  private namesOf = 0;
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly seams: ScopeSeams) {}
 
-  /** Reads the permission and the ssh names again. Called before every use of `live`; the answer of an older look never replaces a newer one's. */
-  look = async (): Promise<Permission> => {
+  /** Reads the permission and the ssh names again. Called before a round, a press and a list: `live` and `waits` answer from the last look. */
+  look = (): Promise<Permission> => this.read(() => (this.seams.terminals().some(readsNames) ? this.seams.names() : Promise.resolve(new Set())));
+
+  /** The permission alone, read again: a page that is drawn after each host does not read the ssh configuration each time. */
+  lookAtPermission = (): Promise<Permission> => this.read(() => Promise.resolve(undefined));
+
+  /** What was read is taken over unless a LATER look has been taken over already; the answer is always the one that `live` goes by. */
+  private async read(namesNow: () => PromiseLike<ReadonlySet<string> | undefined>): Promise<Permission> {
     const mine = ++this.looks;
-    const [permission, names] = await Promise.all([this.seams.permission(), this.seams.names()]);
-    if (mine === this.looks) {
-      this.inForce = typeof permission === 'object' ? permission.given : undefined;
+    const [permission, names] = await Promise.all([this.seams.permission(), namesNow()]);
+    if (mine > this.applied) {
+      this.applied = mine;
+      this.permission = permission;
+    }
+    if (names !== undefined && mine > this.namesOf) {
+      this.namesOf = mine;
       this.names = names;
     }
 
-    return permission;
-  };
+    return this.permission;
+  }
+
+  /** When the permission in force was given; nothing when none is. */
+  private get inForce(): string | undefined {
+    return typeof this.permission === 'object' ? this.permission.given : undefined;
+  }
 
   /** The window's terminals; with the consent a saved session's is named as the `Creds:` terminal of its host, so every reader of the names counts it. */
   live = (): readonly LiveTerminal[] => {
@@ -116,7 +137,7 @@ export class SavedScope {
   /** Whether a saved session that could be read is open and only the consent is missing: the permission itself is in force. */
   waits = (): boolean => this.inForce !== undefined && !this.consented() && this.seams.terminals().some((one) => !one.exited && this.hostOf(one) !== undefined);
 
-  /** Told after an *Allow* that was kept: the page reads at once. */
+  /** Told after an *Allow* that lets the saved sessions count: the page reads at once. */
   onConsent(listener: () => void): { dispose(): void } {
     this.listeners.add(listener);
 
@@ -132,35 +153,43 @@ export class SavedScope {
     return result;
   };
 
-  /** The icon's press: asks ONCE for a permission, and only when a saved session waits for it. */
+  /** The icon's press: asks ONCE for a permission, also when two presses overlap, and only when a saved session waits for it. */
   askFirst = async (raise: () => Promise<boolean>): Promise<void> => {
     await this.look();
-    if (this.waits() && !this.answers().asked.includes(this.inForce ?? '')) {
-      await this.raised(raise);
+    const utc = this.waitingFor();
+    if (utc !== undefined && await this.note('asked', utc)) {
+      await this.raised(raise, utc);
     }
   };
 
   /** A press on the row of the hosts list: asks again, also after a *Not now*. */
   ask = async (raise: () => Promise<boolean>): Promise<void> => {
     await this.look();
-    if (this.waits()) {
-      await this.raised(raise);
+    const utc = this.waitingFor();
+    if (utc !== undefined) {
+      await this.note('asked', utc);
+      await this.raised(raise, utc);
     }
   };
 
+  private readonly waitingFor = (): string | undefined => (this.waits() ? this.inForce : undefined);
+
+  private readonly note = (to: keyof Answers, utc: string): PromiseLike<boolean> => this.seams.commit(SAVED_KEY, { to, utc }, noted);
+
   /** The answer belongs to the permission that was in force when the question was raised: one withdrawn meanwhile takes it along. */
-  private async raised(raise: () => Promise<boolean>): Promise<void> {
-    const utc = this.inForce as string;
-    await this.seams.commit(SAVED_KEY, { to: 'asked', utc }, noted);
+  private async raised(raise: () => Promise<boolean>, utc: string): Promise<void> {
     if (await raise()) {
       await this.consent(utc);
     }
   }
 
+  /** Keeps the consent; the page is told only when it is for the permission that stands now. */
   private async consent(utc: string): Promise<void> {
-    await this.seams.commit(SAVED_KEY, { to: 'given', utc }, noted);
+    await this.note('given', utc);
     await this.look();
-    this.listeners.forEach((listener) => { listener(); });
+    if (this.consented()) {
+      this.listeners.forEach((listener) => { listener(); });
+    }
   }
 
   private answers(): Answers {
