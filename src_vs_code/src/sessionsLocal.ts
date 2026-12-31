@@ -196,7 +196,7 @@ const LOGIN_SHELL = 's=${SHELL:-sh}; case $s in *csh) s=sh;; esac;';
 
 /**
  * After a resume: an end without an error closes the session, and so does 127 (no `claude`: the message of the closed terminal says it). After any other end the words of Claude stay on the screen, with this line
- * under them and a shell: the person sees that the conversation was not found, and nothing new was started in its place. No quote is in it: from Windows the words go through `wsl.exe`.
+ * under them and a shell: whatever the error was (the conversation was not found, or a later failure), nothing new is started in its place. No quote is in it: from Windows the words go through `wsl.exe`.
  */
 const AFTER_RESUME = 'c=$?; case $c in 0|127) exit $c;; esac; echo; echo coai: Claude Code ended with an error. No new conversation was started. To look for the earlier one run claude --resume and press Ctrl+A.; exec $s -l';
 

@@ -5,6 +5,21 @@ import { resumeBoxProblem } from '../../../src/sessionAsk';
 import type { CommandResult } from '../../../src/sessionCommands';
 import type { SavedRecords } from '../../../src/sessionRecords';
 import type { HostChoice } from '../../../src/sessionsController';
+import type { RunningSessions } from '../../../src/sessionsLocal';
+
+/** A row of the second question of a local target: a new tmux session, or a running one to adopt. */
+type LocalPick = vscode.QuickPickItem & { readonly adopt?: string };
+
+/** The rows of the second question: a new session first, then the running ones (a saved one says that adopting it again sets its id). */
+export function localPicks(records: SavedRecords, id: string, running: RunningSessions): readonly LocalPick[] {
+  const saved = new Set(records.list().filter((one) => one.hostEntryId === id).map((one) => one.sessionName));
+  const names = running.kind === 'names' ? running.names : [];
+
+  return [
+    { label: '$(add) New tmux session…' },
+    ...names.map((name): LocalPick => ({ label: name, description: saved.has(name) ? 'running · saved already (adopting sets its Claude id)' : 'running · adopt it', adopt: name })),
+  ];
+}
 
 /** The Claude of the session as coai reads it; only when it cannot be read the person may paste its id (an empty box: not known). `undefined` when they cancelled. */
 async function claudeToAdopt(claudes: LocalClaudes, id: string, name: string): Promise<Partial<Claude> | undefined> {

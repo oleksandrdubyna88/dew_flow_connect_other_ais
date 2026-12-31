@@ -74,9 +74,9 @@ const rowWords = (node: SessionLeaf): string => {
   return node.excluded === true ? `${EXCLUDED_WORDS} · ${state}` : state;
 };
 
-/** The conversations that ran in the session before the one coai keeps now, the last one first: how to open one of them again. */
+/** When the conversation of the session changed: how to open the one that coai keeps now, and each one before it, by hand (a terminal that came back with an older one may not find it). */
 const earlierWords = (node: SessionLeaf): string =>
-  (node.earlier === undefined ? '' : `\nEarlier Claude conversations of this session: ${node.earlier.map((id) => `claude --resume ${id}`).join(', ')}`);
+  (node.earlier === undefined ? '' : `\nClaude conversations of this session, the last one first: ${[node.claudeSessionId, ...node.earlier].map((id) => `claude --resume ${id}`).join(', ')}`);
 
 const sessionItem = (node: SessionLeaf): ViewItem => {
   const words = rowWords(node);

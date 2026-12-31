@@ -74,6 +74,7 @@ test('an id is made only for a session that is surely not there; a Claude that w
   assert.deepEqual(startOf(seenInput({ ...typed, resumeId: WRONG }, { kind: 'running', claude: { id: MADE, folder: '/live' } }, kept, make)), { program: 'claude', name: 'work', resume: MADE, folder: '/live' });
   assert.deepEqual(startOf(seenInput(typed, { kind: 'absent' }, kept, make)), { program: 'claude', name: 'work', resume: REAL, folder: '/kept' }, 'a session made again under its name goes on in its folder');
   assert.deepEqual(startOf(seenInput({ ...typed, resumeId: WRONG }, { kind: 'absent' }, kept, make)), { program: 'claude', name: 'work', resume: WRONG }, 'the folder of the kept conversation is not the one of a typed id');
+  assert.deepEqual(startOf(seenInput({ ...typed, resumeId: REAL.toUpperCase() }, { kind: 'absent' }, kept, make)), { program: 'claude', name: 'work', resume: REAL, folder: '/kept' }, 'the kept id typed again keeps its folder');
   assert.deepEqual(seenTarget({ hostEntryId: ID, session: 'work', recordId: WRONG, recordFolder: '/old' }, { kind: 'running', claude: { id: REAL } }), { hostEntryId: ID, session: 'work', recordId: REAL, recordFolder: undefined });
 });
 
@@ -90,11 +91,28 @@ test('the record: the id and its folder change together, in one write; the same 
   assert.deepEqual([stored()[0].claudeSessionId, stored()[0].earlier], [WRONG, [REAL]]);
   const tree = buildRecordsTree(records.list(), []);
   const row = tree === undefined ? undefined : viewItems([], { kind: 'ready', tree, foldersNote: '' })[1].children[0].children[0];
-  assert.match(row?.tooltip ?? '', new RegExp(`claude --resume ${REAL}`, 'u'));
+  assert.match(row?.tooltip ?? '', new RegExp(`claude --resume ${WRONG}, claude --resume ${REAL}`, 'u'));
   for (let count = 0; count < EARLIER_MAX + 2; count += 1) {
     await records.learnClaude(ID, 'work', { id: `${count}${MADE.slice(1)}` });
   }
   assert.equal((stored()[0].earlier as readonly string[]).length, EARLIER_MAX);
+});
+
+test('a slow read of the minute that ends after a newer read of the same session is dropped (#1233)', async () => {
+  const { records, stored } = recordsOf({ hostEntryId: ID, sessionName: 'work', hostName: 'pc' });
+  const answers: ((id: string) => void)[] = [];
+  const exec = () => new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => { answers.push((id) => { resolve({ code: 0, stdout: `session work running\n${line(1, 0, 1, '-', { sessionId: id })}\n`, stderr: '' }); }); });
+  const here: LocalHere = { machine: '0123abcd', host: 'deadbeef', hostLabel: 'pc', window: { kind: 'unix' }, home: '/home/me' };
+  let ended = false;
+  const claudes = new LocalClaudes({ here, exec, records, clock: { setTimeout: () => { ended = true; return 0; }, clearTimeout: () => undefined }, open: () => [{ hostEntryId: ID, session: 'work' }], live: () => true, changed: () => undefined });
+  claudes.follow();
+  await until(() => answers.length === 1);
+  const attach = claudes.look(ID, 'work');
+  answers[1](SWITCHED);
+  await attach;
+  answers[0](REAL);
+  await until(() => ended);
+  assert.equal(stored()[0].claudeSessionId, SWITCHED);
 });
 
 const hasTmux = spawnSync('tmux', ['-V']).status === 0;

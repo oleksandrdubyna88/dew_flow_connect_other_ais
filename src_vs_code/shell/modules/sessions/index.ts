@@ -25,12 +25,12 @@ import { createBusySentence, LateOpens } from '../../../src/sessionsLate';
 import { SessionsReconnector, type SayWhy } from '../../../src/sessionsReconnector';
 import { LocalClaudes, makerFor, seenInput, seenTarget, type SeenClaude } from '../../../src/localClaude';
 import { isLocalId } from '../../../src/sessionLocalId';
-import { keepLocalUser, LocalPort, localChoices, localUserOf, openableHere, realLocalExec, runningSessions, type LocalChoice, type LocalHere, type RunningSessions } from '../../../src/sessionsLocal';
+import { keepLocalUser, LocalPort, localChoices, localUserOf, openableHere, realLocalExec, runningSessions, type LocalChoice, type LocalHere } from '../../../src/sessionsLocal';
 import type { SessionLeaf } from '../../../src/sessionsTree';
 import { waitingCallOf, type ViewItem } from '../../../src/sessionsView';
 import type { RestoreTabs } from '../../../src/restoreTabs';
 import type { SessionsModule } from '../../lazy';
-import { adoptSession } from './adopt';
+import { adoptSession, localPicks } from './adopt';
 import { editorTerminals, localHereOf } from './here';
 import { pasteImage } from './pasteImage';
 import { keeperOf, openHere, openTabsOf, reconnectInLane, restoreOf, trackOpen, type RestoreParts } from './restore';
@@ -338,31 +338,17 @@ async function createIfAsked(open: Window, input: CreateInput | undefined): Prom
   }
 }
 
-/** A row of the second question of a local target: a new tmux session, or a running one to adopt. */
-type LocalPick = vscode.QuickPickItem & { readonly adopt?: string };
-
 /** A local target: a new tmux session, or one that runs there already (adopt). */
 async function localCommand(open: Window, choice: LocalChoice): Promise<void> {
   // The list starts a stopped distro, so the OS user (what the record shows) is read beside it.
   const [running, user] = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: `Saved sessions: listing the tmux sessions of ${choice.label}…` }, () => Promise.all([runningSessions(choice.id, open.here, realLocalExec), localUserOf(choice.id, open.here, realLocalExec)]));
   const placeHolder = `${choice.label}: a new tmux session, or adopt a running one${running.kind === 'failed' ? `. ${running.sentence}` : ''}`;
-  const picked = await vscode.window.showQuickPick(localPicks(open, choice.id, running), { placeHolder });
+  const picked = await vscode.window.showQuickPick(localPicks(open.records, choice.id, running), { placeHolder });
   const host: HostChoice = { id: choice.id, name: choice.label, user, folder: '' };
   if (picked === undefined) {
     return;
   }
   await (picked.adopt === undefined ? createIfAsked(open, await askNameAndResume(host)) : adopt(open, host, picked.adopt));
-}
-
-/** The rows of the second question: a new session first, then the running ones (a saved one says that adopting it again sets its id). */
-function localPicks(open: Window, id: string, running: RunningSessions): readonly LocalPick[] {
-  const saved = new Set(open.records.list().filter((one) => one.hostEntryId === id).map((one) => one.sessionName));
-  const names = running.kind === 'names' ? running.names : [];
-
-  return [
-    { label: '$(add) New tmux session…' },
-    ...names.map((name): LocalPick => ({ label: name, description: saved.has(name) ? 'running · saved already (adopting sets its Claude id)' : 'running · adopt it', adopt: name })),
-  ];
 }
 
 /** Adopts a running tmux session, and says what came of it. */
