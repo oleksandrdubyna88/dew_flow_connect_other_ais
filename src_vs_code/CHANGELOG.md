@@ -1,5 +1,47 @@
 # Changelog
 
+## Extension 3.3.0 — 2026-12-31
+
+Install it together with Server 3.3.0.
+
+**After a restart of the PC, Resume continues the right conversation (#1234).** For a saved session in WSL or on this machine,
+**Resume** could open a new, empty Claude conversation, although the real one was still on the disk. coai now looks every
+minute, while the terminal of the session is open, which conversation Claude has there and in which folder, also after `/clear`
+or `/resume`. **Resume** opens the last one that it saw.
+
+- When Claude cannot find the conversation, the terminal says so and stays open with a shell. No empty conversation is started
+  in its place.
+- When the conversation of a session changed, the tooltip of its row lists the last ones, each with the command that opens it.
+- A switch in the last minute before the PC goes off can be missed.
+- Sessions on SSH hosts are started by CredsForDevs and work as before.
+- Records that an older version saved with a wrong conversation are corrected while the session runs. For one that does not run
+  any more, find the conversation with `claude --resume` and Ctrl+A.
+
+**Your SSH sessions come back when the window starts (#1229).** You no longer have to open coai first. A tab that comes back
+takes the keyboard focus; CredsForDevs has no way yet to leave it where it is.
+
+**The sidebar shows only the gate files that wait for you (#1231).** Every decided file is on the new **Gates** tab of **Show
+review rounds**, with what was chosen, by whom, the note and what else was offered. In an opened file the choice is a bar at the
+top in the colours of your theme. After the choice it says what was chosen and cannot be pressed any more. The mouse mode "Use"
+is now called **Interact**.
+
+**⟳ in the gate sections also reads your servers (#1226).** It reads the servers that have a CredsForDevs terminal open in this
+window. Their files start with the server's name, and your choice is recorded there. A server that your own SSH configuration
+leads to is read without a question; for any other, CredsForDevs shows its usual window. They need Server 3.2.0 or newer.
+
+**A WSL session shows its user name by itself (#1232).** Before, you had to attach or resume it once.
+
+**Good and Bad have their colours again (#1237).** The cards beside an architecture gate file show Good in green and Bad in red.
+
+## Server 3.3.0 — 2026-12-31
+
+**Gate files and their decisions are kept in the database (#1230).** Each design and architecture gate file is now in `coai.db`:
+the variants that were offered, what was recommended and chosen, by whom, when, and the note. Files from before are taken over
+when the server starts next. The backup already covers it.
+
+- `--gates-json --history` lists up to 200 decided files, for the new **Gates** tab of Extension 3.3.0.
+- A write to the database that fails never blocks a choice; the next start writes what is missing.
+
 ## Extension 3.2.0 — 2026-12-30
 
 Install it together with Server 3.2.0.
