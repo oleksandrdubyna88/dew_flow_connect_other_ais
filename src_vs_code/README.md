@@ -167,11 +167,11 @@ languages. This section is the overview; that article is the one kept in step wi
 ## The sessions you had open come back
 
 The saved sessions on SSH hosts that were open in a window are attached again after the window is reloaded, closed and
-reopened, or the PC restarts. It starts when ConnectOtherAIs shows something in that window (its sidebar, a chat or a
-command), one session after another, and CredsForDevs may ask for its usual approval. A tab that you closed, a session
-that you detached from, and a host for which you said no do not come back by themselves: **Attach** on the row opens
-them. A window without a folder that was closed while others stayed open is not reopened by VS Code, so neither are its
-sessions.
+reopened, or the PC restarts. It starts by itself with the window, one session after another; you open nothing.
+CredsForDevs may ask for its usual approval. Each tab takes the keyboard focus when it opens, so in the first seconds of a
+window look where you type. A tab that you closed, a session that you detached from, and a host for which you said no do
+not come back by themselves: **Attach** on the row opens them. A window without a folder that was closed while others
+stayed open is not reopened by VS Code, so neither are its sessions.
 
 ---
 

@@ -8,10 +8,10 @@ import * as vscode from 'vscode';
  *
  * <p>`scripts/run-host.mjs measure` launches a separate editor for each sample, with a user-data directory, an extensions
  * directory and a data directory of that sample's own, so nothing a previous sample left (restored view state, a warm cache
- * in the profile) can have started the extension before the clock. This file is what runs in that editor:</p>
+ * in the profile) can have loaded anything of the extension before the clock. This file is what runs in that editor:</p>
  * <ol>
- *   <li>assert the extension is NOT active (unless the launch is the v1 baseline, `COAI_MEASURE_RECORD_ONLY=1`, whose
- *       extension activates itself at start-up — then the fact is recorded and the driver says so in the result);</li>
+ *   <li>wait for the step of the window's start (`startStep`, issue #1221): the editor activates the extension after the start of every window, and what that step loads must be there before the clock, where
+ *       `scripts/coldstart-lib.mjs` refuses it. (The v1 baseline, `COAI_MEASURE_RECORD_ONLY=1`, has no such step; whether it was active is recorded.)</li>
  *   <li>start the clock — here, in the driver, just before the command is dispatched — and run
  *       `workbench.view.extension.coai`, which opens the sidebar;</li>
  *   <li>wait for a FRESH `menuReady`: the moment the sidebar shows its REAL menu (every section header, none inert) and says so, marked at or after the
@@ -70,10 +70,11 @@ export async function run(): Promise<void> {
   const extension = vscode.extensions.getExtension(EXTENSION);
   assert.ok(extension !== undefined, 'the extension under test is not installed in this host, so nothing below is about it');
 
-  const startedActive = extension.isActive;
   if (!recordOnly) {
-    assert.equal(startedActive, false, 'the extension was already active before the clock started: this is not a cold start (restored view state, or an activation event that fires at start-up)');
+    const started = await freshMark('startStep', 0, 20_000);
+    assert.ok(started?.marks.some((one) => one.name === 'startStep') === true, 'the step of the window\'s start did not run within 20 s: the extension is not activated by the start of a window (onStartupFinished), or its timer is gone');
   }
+  const startedActive = extension.isActive;
 
   const t0 = clock();
   await vscode.commands.executeCommand(OPEN_SIDEBAR);

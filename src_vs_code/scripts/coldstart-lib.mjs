@@ -21,9 +21,11 @@
  *   <li><b>M3</b> — the same clock to the first state handed to the webview (`firstData`). Recorded, never a limit.</li>
  * </ul>
  *
- * <p><b>What makes a sample not count.</b> The measure is a COLD start, so a sample whose extension was already active when
- * the clock started is refused (restored view state activated it before the clock), and so is a sample with no `menuReady` made
- * after the clock started — a missing menu is a failure, never a zero. `recordOnly` (the v1 baseline) turns the
+ * <p><b>What makes a sample not count.</b> The measure is a COLD start. Since issue #1221 the editor activates the extension after the start of every window
+ * (`onStartupFinished`), so it IS active when the clock starts, and three rules keep the measure what it was: the clock starts only after the step of the window's
+ * start has run (`startStep`); a sample is refused when a lazy module was loaded or the sidebar was asked for before the clock ({@link warmMarks}); and what the
+ * extension's own start took before the clock is ADDED to M2 ({@link startCost}), so M2 still pays for all it paid for when the click activated the extension.
+ * A sample with no `menuReady` made after the clock started is refused too — a missing menu is a failure, never a zero. `recordOnly` (the v1 baseline) turns the
  * limits off and lets the extension have been active, because v1 activates itself at start-up (`onStartupFinished`); v1 has no menu mark, so
  * a record-only sample without `menuReady` ends M2 at its `ready` (the sample says which, `m2End`).</p>
  *
@@ -72,6 +74,26 @@ function sessionsLoadedBefore(marks, menu, t0) {
     : undefined;
 }
 
+/** The marks that say something of the extension was loaded or shown already: a lazy module's load, or the sidebar asked for. `eval` is the entry itself. */
+const WARM = /^(?:moduleRequire|moduleEval|viewResolve)(?::|$)/;
+
+/** The names of the marks before the clock that a cold start may not have. */
+const warmMarks = (marks, t0) => [...new Set(marks.filter((one) => one.at < t0 && WARM.test(one.name)).map((one) => one.name))];
+
+/** Why the sample is no cold start, or `undefined`: the step of the window's start has not run (what it loads would come later, unseen), or something was loaded before the clock. */
+function notCold(marks, t0) {
+  const step = first(marks, 'startStep');
+  if (step === undefined || !(step.at <= t0)) {
+    return 'the step of the window\'s start (startStep) had not run when the clock started, so the sample does not say what it loads';
+  }
+  const warm = warmMarks(marks, t0);
+
+  return warm.length === 0 ? undefined : `something was loaded before the clock started, so this is not a cold start: ${warm.join(', ')}`;
+}
+
+/** What the start of the extension (evaluating the entry, the host's delay, `activate`) took BEFORE the clock, in ms: M2 pays for it, as it did when the click started the extension. */
+const startCost = (evaluated, returned, t0) => (evaluated === undefined || returned === undefined ? 0 : Math.max(0, Math.min(returned.at, t0) - evaluated.at));
+
 /**
  * One sample's numbers and problems, from the raw record a driver wrote:
  * `{ schema, sample, t0, startedActive, marks: [{ name, at }], host: { remoteName, platform, ... } }`.
@@ -90,10 +112,9 @@ export function deriveSample(raw, { recordOnly = false } = {}) {
     problems.push('the record has no driver clock (t0)');
   }
   const t0 = Number.isFinite(raw?.t0) ? raw.t0 : Number.NaN;
-  if (raw?.startedActive !== false && !recordOnly) {
-    problems.push(raw?.startedActive === true
-      ? 'the extension was already active when the clock started, so this is not a cold start'
-      : 'the record does not say whether the extension was active when the clock started');
+  const warm = recordOnly ? undefined : notCold(marks, t0);
+  if (warm !== undefined) {
+    problems.push(warm);
   }
 
   const started = first(marks, 'activateStart');
@@ -110,7 +131,8 @@ export function deriveSample(raw, { recordOnly = false } = {}) {
   const menu = first(marks, 'menuReady', t0);
   const ready = first(marks, 'ready', t0);
   const end = menu ?? (recordOnly ? ready : undefined);
-  const m2 = end === undefined ? null : end.at - t0;
+  const before = recordOnly ? 0 : startCost(evaluated, returned, t0);
+  const m2 = end === undefined ? null : end.at - t0 + before;
   if (end === undefined) {
     problems.push(marks.some((one) => one.name === 'menuReady')
       ? 'the only menuReady is older than the driver clock: no fresh sign that the menu works'
@@ -127,6 +149,8 @@ export function deriveSample(raw, { recordOnly = false } = {}) {
   return {
     sample: raw?.sample ?? null,
     startedActive: raw?.startedActive ?? null,
+    cold: recordOnly ? null : warm === undefined,
+    startCost: round(before),
     location: raw?.host?.remoteName ?? 'local',
     platform: raw?.host?.platform ?? null,
     vscodeVersion: raw?.host?.vscodeVersion ?? null,
@@ -190,7 +214,7 @@ export function aggregateSteps(samples) {
 
 /** The one line of a log: the three numbers, and the host's delay beside M1. */
 export function summaryLine(result) {
-  return `cold start (${result.location}): M1 ${result.m1?.max ?? 'n/a'} ms max (activateStart to activateReturn), host delay ${JSON.stringify(result.hostDelay)}, M2 (to menuReady) ${JSON.stringify(result.m2)}, ready ${JSON.stringify(result.ready)}, M3 ${JSON.stringify(result.m3)}`;
+  return `cold start (${result.location}): M1 ${result.m1?.max ?? 'n/a'} ms max (activateStart to activateReturn), host delay ${JSON.stringify(result.hostDelay)}, M2 (to menuReady, with the extension's own start) ${JSON.stringify(result.m2)}, ready ${JSON.stringify(result.ready)}, M3 ${JSON.stringify(result.m3)}`;
 }
 
 const pad = (text, width) => String(text).padEnd(width);
