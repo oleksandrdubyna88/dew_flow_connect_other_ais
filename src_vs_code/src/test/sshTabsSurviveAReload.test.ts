@@ -270,7 +270,8 @@ async function startShell(name: string, ...remembered: OpenTab[]) {
   holder[Symbol.for('coai.shell')] = undefined;
   const editor = recordingEditor();
   let active = false;
-  (editor.vscode.extensions as Record<string, unknown>).getExtension = () => ({ get isActive() { return active; }, activate: () => { active = true; return Promise.resolve(); } });
+  let starting = Promise.resolve();
+  (editor.vscode.extensions as Record<string, unknown>).getExtension = () => ({ get isActive() { return active; }, activate: () => { active = true; return starting; } });
   const restoreEditor = installEditor(editor);
   const realSetTimeout = globalThis.setTimeout;
   const timers: Timer[] = [];
@@ -291,6 +292,13 @@ async function startShell(name: string, ...remembered: OpenTab[]) {
       await (editor.viewProviders.get('coai.panel') as { readonly resolveWebviewView: (...args: unknown[]) => Promise<void> }).resolveWebviewView({}, {}, {});
 
       return holder[Symbol.for('coai.test.startSessions')] as () => Promise<void>;
+    },
+    /** Creds takes its time to start, until the answer is called. */
+    slowCreds: (): (() => void) => {
+      let ready: () => void = () => undefined;
+      starting = new Promise((resolve) => { ready = resolve; });
+
+      return ready;
     },
     /** Waits until creds is started, which is before the first call to it. */
     credsStarted: async (): Promise<void> => {
@@ -375,4 +383,18 @@ test('Attach pressed in a window where creds sleeps starts creds first, and then
   } finally {
     await shell.end();
   }
+});
+
+test('the window is closed while Attach waits for the start of creds: nothing is asked and no creds MCP is started afterwards', async () => {
+  const shell = await startShell('ssh-attach-window-closed');
+  const starts = (): number => linesOf(shell.record).filter((line) => line.method === 'start').length;
+  const ready = shell.slowCreds();
+  const pressed = shell.attachByHand();
+  await shell.credsStarted();
+  const before = starts();
+  await shell.end();
+  ready();
+  await pressed;
+
+  assert.deepEqual([starts(), opensOf(shell.record).length], [before, 0]);
 });
