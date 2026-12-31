@@ -269,8 +269,8 @@
   // A pane's frame is sandboxed without allow-same-origin, so its messages carry the opaque origin, the word 'null'; that is
   // checked with its window. The window around the page has a real origin, but a different one in every editor (a webview id
   // this page is not told), so there the window object is the check, and "embedded" only hides what the panel draws itself and
-  // picks the view a page with tabs opens on (once: the panel says the word twice, and a press in between stays).
-  var opensOn = null; // set by a layout with tabs: shows one view
+  // picks the view a page with tabs opens on (once: the panel may say the word twice, and a pressed tab stays).
+  var opensOn = null; // set by a layout with tabs, until the person presses one: shows one view
   window.addEventListener('message', function (event) {
     var message = event.data;
     if (!message || typeof message !== 'object') {

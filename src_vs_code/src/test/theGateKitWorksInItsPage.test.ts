@@ -248,6 +248,12 @@ test('in the VS Code panel the page takes "embedded" from the window around it, 
   decided.click(decided.one('[data-tab="today"]'));
   decided.fromHost({ coai: 'embedded', chosen: 'v2' });
   assert.equal(decided.one('[data-tab="today"]').getAttribute('aria-selected'), 'true');
+
+  // The first word can come late, on load: a tab that was pressed before it stays too.
+  const pressed = new GateWorld(builtPage('gate-design.html'), 'design.js', true);
+  pressed.click(pressed.one('[data-tab="today"]'));
+  pressed.fromHost({ coai: 'embedded', chosen: 'v2' });
+  assert.equal(pressed.one('[data-tab="today"]').getAttribute('aria-selected'), 'true');
 });
 
 test('architecture page (layout B): the Show switch and the variant cards put the right views side by side; blocks explain themselves', () => {
