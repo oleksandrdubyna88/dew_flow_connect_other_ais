@@ -97,13 +97,19 @@ test('a permission given before counts no saved session until its own question i
 });
 
 test('Not now reads nothing and the icon does not ask again; the row of the hosts list does', async () => {
-  const mine = world();
+  const mine = world({ names: [] });
+  await mine.scope.askFirst(answer(mine, true));
+  assert.equal(mine.raised, 0, 'nothing waits, so nothing is asked and the one question is not used up');
+
+  mine.names = ['ai1'];
   await mine.scope.askFirst(answer(mine, false));
   await mine.scope.askFirst(answer(mine, true));
   assert.deepEqual([await hostsNow(mine), mine.raised, mine.consents, mine.scope.waits()], [[], 1, 0, true]);
 
   await mine.scope.ask(answer(mine, true));
   assert.deepEqual([await hostsNow(mine), mine.raised, mine.consents], [['ai1'], 2, 1]);
+  await mine.scope.lookAtPermission();
+  assert.deepEqual(accountsHosts(mine.scope.live()), ['ai1'], 'a page drawn again keeps the ssh names');
 });
 
 test('an Allow that comes after the permission was withdrawn and given anew consents to nothing', async () => {
@@ -165,35 +171,49 @@ test('the first permission names the saved sessions in its question, and its All
   assert.match(shown[1] ?? '', /“Creds SSH: …” tab.*“coai local: WSL: …” tab/u);
 });
 
-test('the round calls the host of a saved session right after the consent, and no longer once its name is gone from the ssh configuration', async () => {
-  const mine = world();
+test('a consent given while a round runs reads the saved host in the round right after it, and no more once its name is gone from the ssh configuration', async () => {
+  const mine = world({ tabs: [tab('Creds: old / s'), tab('Creds SSH: work / ai1 [orc]')] });
   const calls: string[] = [];
-  const ended: (() => void)[] = [];
+  const waiting: { host: string; go: () => void }[] = [];
+  const called = (host: string): Promise<void> => new Promise((resolve) => { waiting.push({ host, go: resolve }); });
+  const door = {
+    stopRound: () => Promise.resolve({ kind: 'written', row: undefined, evicted: [] }), startRound: () => Promise.resolve({ kind: 'written', row: undefined, evicted: [] }),
+    roundStop: () => Promise.resolve('running'), commitKey: <C, R>(_key: string, change: C, merge: Merge<C, R>): Promise<R> => Promise.resolve(merge(undefined, change).result),
+  };
+  let letGo: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => { letGo = resolve; });
   const driver = new AccountsDriver({
     agy: agyBlocksInMemory(), test: false, live: mine.scope.live, permitted: async () => typeof (await mine.scope.look()) === 'object',
     may: () => Promise.resolve('yes'), standings: () => Promise.resolve([]),
-    call: (host) => { calls.push(host); return Promise.resolve({ kind: 'answered', code: 0, stdout: host }); },
-    parse: (run) => claudeFound(`${run.stdout}@example.test`),
-    now: () => 1_000_000, setTimer: () => ({}), clearTimer: () => undefined, landed: () => { if (!driver.isRunning()) { ended.splice(0).forEach((one) => { one(); }); } },
-    log: () => undefined, wsl: () => undefined, readState: () => undefined, canBeShown: () => undefined,
-    door: {
-      stopRound: () => Promise.resolve({ kind: 'written', row: undefined, evicted: [] }), startRound: () => Promise.resolve({ kind: 'written', row: undefined, evicted: [] }),
-      roundStop: () => Promise.resolve('running'), commitKey: <C, R>(_key: string, change: C, merge: Merge<C, R>): Promise<R> => Promise.resolve(merge(undefined, change).result),
+    call: async (host) => {
+      calls.push(host);
+      waiting.filter((one) => one.host === host).forEach((one) => { one.go(); });
+      await held;
+
+      return { kind: 'answered', code: 0, stdout: host };
     },
+    parse: (run) => claudeFound(`${run.stdout}@example.test`),
+    now: () => 1_000_000, setTimer: () => ({}), clearTimer: () => undefined, landed: () => undefined,
+    log: () => undefined, wsl: () => undefined, readState: () => undefined, canBeShown: () => undefined, door,
   } as DriverWorld);
   mine.scope.onConsent(() => { driver.widened(); });
-  await driver.runNow('refresh');
-  assert.deepEqual(calls, []);
 
-  const round = new Promise<void>((resolve) => { ended.push(resolve); });
+  const old = called('old');
+  const first = driver.runNow('refresh');
+  await old;
   await mine.scope.askFirst(answer(mine, true));
-  await round;
-  assert.ok(calls.length > 0 && calls.every((host) => host === 'ai1'), calls.join());
+  assert.deepEqual([driver.isRunning(), calls.includes('ai1')], [true, false]);
 
-  const before = calls.length;
+  const saved = called('ai1');
+  letGo();
+  await first;
+  await saved;
+  while (driver.isRunning()) { await new Promise((resolve) => { setImmediate(resolve); }); }
+
   mine.names = [];
+  const before = calls.filter((host) => host === 'ai1').length;
   await driver.runNow('refresh');
-  assert.equal(calls.length, before);
+  assert.equal(calls.filter((host) => host === 'ai1').length, before);
   driver.dispose();
 });
 
