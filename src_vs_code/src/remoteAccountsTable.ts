@@ -185,7 +185,7 @@ export interface TableInput {
 
 // ───────────────── the sentences the model owns ─────────────────
 
-export const NO_TERMINAL_SAID = 'No `Creds: <host> / <session>` terminal is open, so there is no host to read.';
+export const NO_TERMINAL_SAID = 'No host to read: no `Creds: <host> / <session>` terminal is open, and no saved session that can be read. A `Creds SSH: …` tab counts when its entry has exactly the name of a Host in your ssh configuration (no pattern, not `wsl`), a `coai local: WSL: …` tab in a Windows window; if you have not allowed the saved sessions yet, run CoAI: hosts read over ssh.';
 export const WSL_ELSEWHERE_SAID = 'WSL is read from a Windows window only';
 export const WSL_HEADING = 'wsl — this PC';
 /** S13: under the heading of `wsl`, always. */
@@ -204,7 +204,7 @@ const ACCOUNT_NOT_KNOWN = 'account not known';
 const AGY_ACCOUNT_SAID = 'account not read';
 const NO_FIGURE_SAID = 'no figure was read for this tool';
 const GROUP_NAMES: Readonly<Record<AgyGroup, string>> = { gemini: 'Gemini', 'third-party': 'Claude and GPT' };
-export const PERMISSION_NONE_SAID = 'CoAI reads nothing yet. With your permission it logs in over ssh, with your own keys, to every host of an open “Creds: <host> / <session>” terminal every 10 minutes, and reads which of Claude Code, Codex and Antigravity are there, with their accounts and usage.';
+export const PERMISSION_NONE_SAID = 'CoAI reads nothing yet. With your permission it logs in over ssh, with your own keys, to every host of an open “Creds: <host> / <session>” terminal or saved session every 10 minutes, and reads which of Claude Code, Codex and Antigravity are there, with their accounts and usage.';
 export const PERMISSION_WAITING_SAID = HOSTS_SAID.waiting;
 
 const CLAUDE_SIDE_SAID: Readonly<Record<string, string>> = {
