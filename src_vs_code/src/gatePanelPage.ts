@@ -40,13 +40,13 @@ export const GATE_FRAME_SANDBOX = 'allow-scripts';
 
 function card(row: GateRow, index: number): string {
   const one = row.cards[index]!;
-  const list = (label: string, items: readonly string[]): string => items.length === 0
+  const list = (kind: 'good' | 'bad', label: string, items: readonly string[]): string => items.length === 0
     ? ''
-    : `<div class="label">${label}</div><ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`;
+    : `<div class="${kind}"><div class="label">${label}</div><ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul></div>`;
   return `<section class="card" data-card="${escapeHtml(one.id)}">
   <h3>${escapeHtml(variantName(one.id))} · ${escapeHtml(one.name)}${one.id === row.recommended ? ' <span class="badge">Recommended</span>' : ''}</h3>
   <p>${escapeHtml(one.summary)}</p>
-  ${list('Good', one.good)}${list('Bad', one.bad)}
+  ${list('good', 'Good', one.good)}${list('bad', 'Bad', one.bad)}
   <div class="facts">Effort: ${escapeHtml(one.effort)} · Risk: ${escapeHtml(one.risk)}</div>
 </section>`;
 }
@@ -132,6 +132,8 @@ ${BUTTONS_CSS}
   .card h3 { font-size: 1em; margin: 0 0 4px; }
   .card p { margin: 0 0 4px; } .card ul { margin: 0 0 4px; padding-left: 18px; }
   .label { font-weight: 600; } .facts { opacity: .85; }
+  .good { color: color-mix(in srgb, var(--vscode-charts-green) 75%, var(--vscode-foreground)); } .good li::marker { content: "+ "; }
+  .bad { color: color-mix(in srgb, var(--vscode-charts-red) 75%, var(--vscode-foreground)); } .bad li::marker { content: "− "; }
   .badge { font-size: .85em; padding: 0 4px; border: 1px solid currentColor; border-radius: 3px; }
   body.full .strip, body.full #note-row, body.full .row > :not(.tools), body.full .tools > :not(#full), body.full .rail { display: none; }
   body.full .layout { grid-template-columns: minmax(0, 1fr); }
