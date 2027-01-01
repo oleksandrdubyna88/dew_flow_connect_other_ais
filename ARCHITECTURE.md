@@ -85,6 +85,14 @@ SELECT f.gate, f.title, f.recommended, f.chosen, f.chosen_name, f.decided_by, f.
 FROM gate_files f LEFT JOIN rounds r ON r.session_id = f.session_id AND r.stage = f.stage AND r.number = f.file_number;
 ```
 
+**Who asks at a file** (issue #1254). `review_variants` and `show_variants` store two things of the agent in `meta.json`: the
+name of its tmux session, asked of tmux for the server's own pane (`GateAsker`), and the id of its conversation. For an older file
+`--gates-json` takes the conversation from the session's newest round (`GateCallers`). Neither is ever worth a failed round. In
+the extension (`gateSession.ts`) the conversation decides: the one saved session of the file's own side that holds it, and only
+without one the stored name, because a name can be given to another session. The sidebar groups the files by that session. **Go
+to …** in an opened file copies the file's id and shows the one open terminal of the session, or attaches the saved session; two
+terminals that fit are said and none is chosen.
+
 `--gates-json` lists every open file and the newest 20 finished ones per gate; with `--history` up to 200 finished ones, for the
 Logs page.
 

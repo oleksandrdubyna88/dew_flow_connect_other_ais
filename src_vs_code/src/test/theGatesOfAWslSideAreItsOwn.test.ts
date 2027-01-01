@@ -96,7 +96,7 @@ test('the gate files of the running distros are listed, opened and chosen by the
   assert.match(gatesBody(own, 'architecture', sides.state()), /Reading the gate files/, 'no side has answered: "no files" may not be said');
   await sides.look();
   const body = gatesBody(own, 'architecture', sides.state());
-  assert.match(body, /WSL: Garden · garden · feat\/plants · Waiting for you/);
+  assert.match(body, /WSL: Garden · garden · feat\/plants/);
   assert.match(body, /Update coai-mcp in WSL: Old to see its gate files\./);
   assert.match(body, /WSL: Relative was not read: the coai entry names a relative data folder\./);
   assert.match(body, /WSL: Bare was not read: no coai-mcp was found there\./);

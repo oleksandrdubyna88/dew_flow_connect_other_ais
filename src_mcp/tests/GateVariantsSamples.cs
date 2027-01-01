@@ -52,6 +52,7 @@ internal static class GateVariantsSamples
         {
             ["gate"] = GateVariantsReader.Word(gate),
             ["title"] = "Gate files in the sidebar",
+            ["problem"] = "Nobody sees which gate waits.",
             ["whatChanges"] = "The sidebar shows gate files.",
             ["how"] = "Two lists replace two old ones.",
             ["affects"] = "The coai sidebar.",

@@ -5,7 +5,8 @@ using CoaiMcp.Install;
 
 namespace CoaiMcp.Server.Gates;
 
-/// <summary>One gate file as the sidebar, the Logs page and the gate panel read it. <c>Decided</c> (UTC) is absent while nothing is chosen.</summary>
+/// <summary>One gate file as the sidebar, the Logs page and the gate panel read it. <c>Decided</c> (UTC) is absent while nothing is chosen.
+/// <c>Terminal</c> is the tmux session of the agent that drew it and <c>Caller</c> its conversation; each is absent when it is not known.</summary>
 public sealed record GateRow(
     string FileId,
     string Gate,
@@ -23,7 +24,9 @@ public sealed record GateRow(
     string FrameScriptHash,
     IReadOnlyList<GateCard> Cards,
     string Recommended,
-    DateTime? Decided = null);
+    DateTime? Decided = null,
+    string? Terminal = null,
+    string? Caller = null);
 
 /// <summary>What <c>--gate-choose</c> prints: <c>recorded</c>, <c>badrequest</c> or <c>stale</c>, and the sentence for the panel.</summary>
 public sealed record GateChooseAnswer(string Outcome, string Sentence);
@@ -161,14 +164,17 @@ internal static class GatesMode
         if (history)
         {
             var newest = History(open, done);
-            return new GatesListing([.. open.Concat(newest).OrderByDescending(r => r.Created)], More: newest.Count < done.Count);
+            return new GatesListing(Listed(settings, open.Concat(newest)), More: newest.Count < done.Count);
         }
 
         var finished = done.GroupBy(d => d.Meta.Gate)
             .SelectMany(g => g.OrderByDescending(d => d.Meta.Created).Take(FinishedPerGate))
             .Select(d => RowOf(d.Folder, d.Meta));
-        return new GatesListing([.. open.Concat(finished).OrderByDescending(r => r.Created)]);
+        return new GatesListing(Listed(settings, open.Concat(finished)));
     }
+
+    private static IReadOnlyList<GateRow> Listed(PanelSettings settings, IEnumerable<GateRow> rows) =>
+        GateCallers.Fill(settings.DataDir, [.. rows.OrderByDescending(r => r.Created)]);
 
     /// <summary>The finished files decided last that fit beside the open ones.</summary>
     private static List<GateRow> History(List<GateRow> open, List<(string Folder, GateMeta Meta)> done)
@@ -196,7 +202,7 @@ internal static class GatesMode
         var choice = GateFiles.ReadChoice(folder);
         return new GateRow(meta.FileId, meta.Gate, meta.RepoPath, meta.Branch, meta.Title, meta.Created, GateStates.Of(meta, choice),
             choice?.Choice, choice?.By, choice is { Note.Length: > 0 } ? choice.Note : null, System.IO.Path.Combine(folder, "gate.html"),
-            meta.FinalSha256, meta.PageScriptHash, meta.FrameScriptHash, meta.Cards, meta.Recommended, choice?.Time);
+            meta.FinalSha256, meta.PageScriptHash, meta.FrameScriptHash, meta.Cards, meta.Recommended, choice?.Time, meta.Terminal, meta.Caller);
     }
 
     /// <summary><c>--gate-choose --file &lt;id&gt; --sha256 &lt;hex&gt; --choice &lt;v1|v2|v3|neither&gt; [--note-file &lt;path&gt;]</c>. A path <c>-</c> is stdin: a caller on another side has no file here.</summary>

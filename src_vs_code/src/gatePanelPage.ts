@@ -26,6 +26,8 @@ export interface GatePanelInput {
   readonly gateHtml: string;
   /** The language of the words around the drawing. */
   readonly language: GateLanguage;
+  /** The terminal session of the agent that asks; absent when it is not known. */
+  readonly session?: string | undefined;
 }
 
 /** What every part of the page is drawn from. */
@@ -151,7 +153,9 @@ const PANEL_STYLE = `  html, body { height: 100%; margin: 0; }
   .pill { flex: none; font-size: .85em; padding: 1px 7px; border-radius: 9px; color: var(--vscode-badge-foreground); background: var(--vscode-badge-background); }
   .buttons { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
   #state { color: var(--vscode-descriptionForeground); }
-  .tools { display: flex; gap: 4px; margin-left: auto; }
+  .tools { display: flex; gap: 4px; margin-left: auto; min-width: 0; }
+  #number { font-family: var(--vscode-editor-font-family); white-space: nowrap; }
+  #go { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 ${BUTTONS_CSS}
   button { border: 1px solid var(--vscode-button-border, var(--vscode-contrastBorder, transparent)); padding: 3px 9px; }
   button:hover:not(:disabled) { outline: 1px dashed var(--vscode-contrastActiveBorder, transparent); outline-offset: 1px; }
@@ -183,7 +187,7 @@ ${BUTTONS_CSS}
 `;
 
 /**
- * The panel's own script: the choice, Send, Save a copy and full screen. It posts only to VS Code, tells the frame once that
+ * The panel's own script: the choice, Send, the number, the way to the session, Save a copy and full screen. It posts only to VS Code, tells the frame once that
  * it is embedded, and ignores every message from the frame.
  */
 const PANEL_SCRIPT = `(function () {
@@ -284,7 +288,10 @@ const PANEL_SCRIPT = `(function () {
     });
   }
 
-  document.getElementById('save').addEventListener('click', function () { vscode.postMessage({ type: 'save' }); });
+  // The host knows the number and the session: the page only says what was pressed.
+  [['save', 'save'], ['number', 'copyNumber'], ['go', 'goToSession']].forEach(function (one) {
+    document.getElementById(one[0]).addEventListener('click', function () { vscode.postMessage({ type: one[1] }); });
+  });
 
   const full = document.getElementById('full');
   function setFull(on) {
@@ -336,6 +343,14 @@ const scriptWords = ({ hideNote, addNote, showNote, needsNote, sending, full, ex
 const iconButton = (id: string, icon: string, says: string): string =>
   `<button type="button" class="secondary" id="${id}" title="${says}" aria-label="${says}">${icon}</button>`;
 
+/** The number of the file, and the way to the agent that asks: both stay after the choice, because a decided file may be talked about too. */
+function askerButtons(row: GateRow, words: GateWords, session: string | undefined): string {
+  const [label, tip, off] = session === undefined ? [words.noTerminal, words.noTerminalTip, ' disabled'] : [`${words.goTo} ${session}`, `${words.goToTip}: ${session}`, ''];
+
+  return `<button type="button" class="secondary" id="number" title="${words.number}" aria-label="${words.number}: ${escapeHtml(row.fileId)}">${escapeHtml(row.fileId)} ⧉</button>
+  <button type="button" id="go" title="${escapeHtml(tip)}"${off}>&gt;_ ${escapeHtml(label)}</button>`;
+}
+
 /** The whole panel page. */
 export function gatePanelHtml(input: GatePanelInput): string {
   const { nonce, row, gateHtml, language } = input;
@@ -358,7 +373,8 @@ ${PANEL_STYLE}</style>
 <header class="bar">
 <div class="row">
   ${title(at)}${choice(at)}
-  <span class="tools">${iconButton('save', '⤓', words.save)} ${iconButton('full', '⛶', words.full)}</span>
+  <span class="tools">${askerButtons(row, words, input.session)}
+  ${iconButton('save', '⤓', words.save)} ${iconButton('full', '⛶', words.full)}</span>
 </div>
 ${noteRow(at)}</header>
 <div class="layout">

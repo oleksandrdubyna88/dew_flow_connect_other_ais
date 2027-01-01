@@ -31,7 +31,7 @@ public static partial class GateVariantsReader
     public const int LongSentenceWords = 25;
 
     private static readonly string[] RootKeys =
-        ["gate", "title", "whatChanges", "how", "affects", "newPage", "newSystem", "today", "variants", "comparison", "recommendation"];
+        ["gate", "title", "problem", "whatChanges", "how", "affects", "newPage", "newSystem", "today", "variants", "comparison", "recommendation"];
 
     private static readonly string[] VariantKeys = ["id", "name", "summary", "good", "bad", "effort", "risk", "screens", "diagram"];
 
@@ -128,6 +128,7 @@ public static partial class GateVariantsReader
         }
 
         var title = Text(root, "title", "title", context);
+        var problem = Text(root, "problem", "problem", context);
         var whatChanges = Text(root, "whatChanges", "whatChanges", context);
         var how = Text(root, "how", "how", context);
         var affects = Text(root, "affects", "affects", context);
@@ -167,7 +168,7 @@ public static partial class GateVariantsReader
         var (recommended, recommendedWhy) = Recommendation(root, context);
 
         return new GateVariantsFile(
-            context.Gate, title, whatChanges, how, affects, today, variants, comparison, recommended, recommendedWhy,
+            context.Gate, title, problem, whatChanges, how, affects, today, variants, comparison, recommended, recommendedWhy,
             context.Dropped, context.DroppedNames);
     }
 

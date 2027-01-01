@@ -171,6 +171,7 @@ public static class GatePage
     {
         html.Append("<aside class=\"coai-notes\" id=\"coai-notes\">\n<p class=\"coai-small coai-choice\">").Append(say.WhereToChoose).Append("</p>\n");
         About(html, file, info, say);
+        Section(html, say.Problem, file.Problem);
         Section(html, say.WhatChanges, file.WhatChanges);
         Section(html, say.How, file.How);
         Section(html, say.Affects, file.Affects);

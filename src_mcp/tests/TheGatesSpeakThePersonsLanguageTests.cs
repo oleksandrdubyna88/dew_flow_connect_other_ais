@@ -33,9 +33,9 @@ public sealed class TheGatesSpeakThePersonsLanguageTests : FakeCliRoundTests
     private static string Said(string answer) => Parse(answer).GetProperty("instruction").GetString()!;
 
     [Theory]
-    [InlineData("uk", "uk", "Ukrainian", "Зараз")]
-    [InlineData("xx", "en", "English", "Today")]
-    public async Task The_language_of_the_settings_reaches_the_drawer_the_reviewers_and_the_page(string setting, string code, string name, string today)
+    [InlineData("uk", "uk", "Ukrainian", "Зараз", "Проблема")]
+    [InlineData("xx", "en", "English", "Today", "The problem")]
+    public async Task The_language_of_the_settings_reaches_the_drawer_the_reviewers_and_the_page(string setting, string code, string name, string today, string problem)
     {
         const string ToTheDrawer = "The person reads the gate in ";
         var service = In(setting);
@@ -55,6 +55,7 @@ public sealed class TheGatesSpeakThePersonsLanguageTests : FakeCliRoundTests
             var shown = Parse(await service.ShowVariantsAsync(_repo, Branch, word, string.Empty, file));
             var page = await File.ReadAllTextAsync(shown.GetProperty("path").GetString()!, TestContext.Current.CancellationToken);
             page.Should().Contain($"<html lang=\"{code}\">").And.Contain($">{today}</button>");
+            page.IndexOf("<h2>", StringComparison.Ordinal).Should().Be(page.IndexOf($"<h2>{problem}</h2><p class=\"coai-text\">Nobody sees which gate waits.</p>", StringComparison.Ordinal), "why there is a choice at all comes first");
             pages.Add(page);
 
             // The setting changes while the file waits: the same call answers the stored file, and the file keeps its bytes.

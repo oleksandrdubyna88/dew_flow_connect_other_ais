@@ -4,10 +4,11 @@
   "title": "coai gate variants file",
   "description": "What the main AI writes for the design gate or the architecture gate: Today and 2 or 3 variants, with plain-English text. coai checks it (GateVariantsReader), rebuilds every markup and diagram through an allow-list and builds one HTML page from it. At most 1 MiB. Markup and diagrams must be well-formed XML. Unknown keys are reported as warnings.",
   "type": "object",
-  "required": ["gate", "title", "whatChanges", "how", "affects", "variants", "comparison", "recommendation"],
+  "required": ["gate", "title", "problem", "whatChanges", "how", "affects", "variants", "comparison", "recommendation"],
   "properties": {
     "gate": { "enum": ["design", "architecture"] },
     "title": { "$ref": "#/$defs/text" },
+    "problem": { "$ref": "#/$defs/text", "description": "What is wrong or missing today and whom it troubles, in one to three sentences: the first section of the page" },
     "whatChanges": { "$ref": "#/$defs/text" },
     "how": { "$ref": "#/$defs/text" },
     "affects": { "$ref": "#/$defs/text" },

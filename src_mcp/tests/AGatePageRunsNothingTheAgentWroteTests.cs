@@ -171,4 +171,14 @@ public sealed partial class AGatePageRunsNothingTheAgentWroteTests
 
     [GeneratedRegex("data-srcdoc=\"(?<doc>[^\"]*)\"")]
     private static partial Regex SrcDoc();
+
+    /// <summary>Issue #1254: without it the person sees two drawings and not why there is a choice at all.</summary>
+    [Fact]
+    public void A_file_that_does_not_say_the_problem_is_refused()
+    {
+        var file = System.Text.Json.Nodes.JsonNode.Parse(GateVariantsSamples.File(GateKind.Design))!.AsObject();
+        file.Remove("problem").Should().BeTrue();
+
+        GateVariantsReader.Read(file.ToJsonString(), GateKind.Design).Errors.Should().ContainSingle().Which.Should().StartWith("problem: ");
+    }
 }

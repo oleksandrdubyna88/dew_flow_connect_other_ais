@@ -43,6 +43,7 @@ public sealed class GateLabels
     public string FullScreen => Say("Full screen", "Во весь экран", "На весь екран", "Vollbild", "Pantalla completa");
     public string DesignGate => Say("Design gate", "Гейт дизайна", "Гейт дизайну", "Design-Gate", "Puerta de diseño");
     public string ArchitectureGate => Say("Architecture gate", "Гейт архитектуры", "Гейт архітектури", "Architektur-Gate", "Puerta de arquitectura");
+    public string Problem => Say("The problem", "Проблема", "Проблема", "Das Problem", "El problema");
     public string WhatChanges => Say("What changes", "Что меняется", "Що змінюється", "Was sich ändert", "Qué cambia");
     public string How => Say("How", "Как", "Як", "Wie", "Cómo");
     public string Affects => Say("What it affects", "На что влияет", "На що впливає", "Was es betrifft", "A qué afecta");

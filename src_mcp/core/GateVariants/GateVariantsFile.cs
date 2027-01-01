@@ -43,6 +43,7 @@ public sealed record GateComparison(string Difference, string Better, string Wor
 /// <summary>A checked variants file: everything the page builder may use, and nothing it may not.</summary>
 /// <param name="Gate">The gate it is for.</param>
 /// <param name="Title">The page title.</param>
+/// <param name="Problem">What is wrong or missing today, and whom it troubles: why there is a choice at all.</param>
 /// <param name="WhatChanges">What changes, in plain words.</param>
 /// <param name="How">How it changes.</param>
 /// <param name="Affects">What it affects.</param>
@@ -56,6 +57,7 @@ public sealed record GateComparison(string Difference, string Better, string Wor
 public sealed record GateVariantsFile(
     GateKind Gate,
     string Title,
+    string Problem,
     string WhatChanges,
     string How,
     string Affects,

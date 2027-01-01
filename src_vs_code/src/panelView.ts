@@ -47,7 +47,7 @@ import { mainPrompt } from './chatPresets';
 import { ON_EXHAUSTED_CHOICES, gateNotes } from './onExhaustedPanel';
 import { GATE_LANGUAGES } from './gateLanguage';
 import { CoaiSettings, LANGUAGES, OnExhausted, enabledCodeRoles, keptPerSide, roleIsOn } from './settingsShape';
-import { type GatesRead, gatesBody, LOOK_BUTTON, type OtherGates } from './gatesList';
+import { type GateAsker, type GatesRead, gatesBody, LOOK_BUTTON, type OtherGates } from './gatesList';
 import { HELP, HelpKey } from './help';
 import { DEFAULT_API_DIALECT, dialectChoices } from './apiRuntime';
 import { featureNote, reviewsFeatures } from './featureGate';
@@ -160,6 +160,8 @@ export interface PanelState {
   readonly gates?: GatesRead | undefined;
   /** The gate files of the other sides of this window (issue #1217); absent, there are no other sides. */
   readonly otherGates?: OtherGates | undefined;
+  /** The terminal session that asks at a gate file (issue #1254); absent, no file is named. */
+  readonly gateAsker?: GateAsker | undefined;
   /**
    * The question consultant's shipped prompts' override files as they are ON DISK, by prompt id — read at paint
    * time like {@link consultPrompt} (S4). Absent or empty = the shipped words.
@@ -2709,8 +2711,8 @@ export function liveRegions(
 ): { qconsults: string; designGates: string; architectureGates: string; notifications: string } {
   return {
     qconsults: activeQuestionsBody(state.qconsults ?? [], nowMs),
-    designGates: gatesBody(state.gates, 'design', state.otherGates),
-    architectureGates: gatesBody(state.gates, 'architecture', state.otherGates),
+    designGates: gatesBody(state.gates, 'design', state.otherGates, state.gateAsker),
+    architectureGates: gatesBody(state.gates, 'architecture', state.otherGates, state.gateAsker),
     notifications: notificationsBody(state),
   };
 }
@@ -2933,6 +2935,12 @@ ${MENU_SECTION_CSS}
   .gate-file { margin: 0 0 6px; }
   .gate-file .subject { font-weight: 600; }
   .gate-file .line { white-space: normal; overflow-wrap: anywhere; }
+  /* The files of one terminal session, under its name (issue #1254). */
+  .gate-terminal { display: flex; gap: 6px; align-items: baseline; margin: 6px 0 3px; font-weight: 600; }
+  .gate-terminal i { font-style: normal; font-size: calc(9rem / 13); padding: 0 3px; border: 1px solid currentColor; border-radius: 3px; opacity: .7; }
+  .gate-terminal span { min-width: 0; overflow-wrap: anywhere; }
+  .gate-terminal small { font-weight: 400; opacity: .7; }
+  .gate-group .gate-file { margin-left: 7px; padding-left: 9px; border-left: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder)); }
   /* A side that was not read, at the end of the list: small, in the warning colour. */
   .gate-side { font-size: calc(11rem / 13); margin: 0 0 6px; overflow-wrap: anywhere; }
   /* ⟳ at the right of a gate section's header, in the header's own colour. */
