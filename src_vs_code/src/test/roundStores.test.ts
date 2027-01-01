@@ -471,3 +471,22 @@ test('a side that is not up is named and not started, and an old folder stays re
   assert.deepEqual(all.list().map((one) => [one.label, one.state, one.kept ?? false]), [
     ['Windows', 'ready', false], ['The old folder', 'ready', true], ['WSL: Ubuntu', 'stopped', false], ['macOS', 'unreached', false]]);
 });
+
+test('the consultations of another side are read along its own road, by words that the road lets through, and never of another folder', async () => {
+  const own = new Folder('D:\\data', DAY('20'));
+  const wsl = new Folder('/home/ann/coai-data', DAY('31'));
+  const { stores: all } = stores(own, own, { roads: [road(side('Ubuntu', wsl))] });
+  all.pageOpened();
+  await all.look();
+  const { token } = all.shown();
+
+  const read = await all.consultations(token, DAY('24'), ['--calls-work', '0123456789abcdef', '--calls-step', 'gate_design']);
+  assert.equal(typeof read === 'string' ? read : read.read, true);
+  const words = wsl.asked.at(-1)!;
+  assert.deepEqual(words, ['--log', '--paged', '--limit', '1', '--since', DAY('24'), '--calls-work', '0123456789abcdef', '--calls-step', 'gate_design', '--claude-folder']);
+  assert.ok(sideCommand(words) !== undefined, 'a word of the press is refused on the way to another side');
+
+  wsl.id = 'b2';
+  assert.equal(await all.consultations(token, '', []), 'that side uses another folder now');
+  assert.equal(await all.consultations('wsl:Gone#1', '', []), 'its database is not shown any more');
+});

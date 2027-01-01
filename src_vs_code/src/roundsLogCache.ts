@@ -105,14 +105,25 @@ export class RoundsLogCache {
 
   /** One read of the log, its blind spots counted over `period`. */
   private async readOver(period: LogPeriod): Promise<DbLog> {
+    // The whole window rather than one page: this list is what gives every row its decision
+    // counts, and the page paginates the rows it already holds. See MAX_LIMIT for the arithmetic.
+    // The instant is worked out HERE, at read time, so Today moves at midnight with nobody pressing.
+    return this.readOnce(MAX_LIMIT, sinceOf(period, new Date()));
+  }
+
+  /** The consultations alone, counted over another period or for one work (issue #1266), or why not. */
+  async consultations(since: string, words: readonly string[]): Promise<DbLog | string> {
+    const log = await this.readOnce(1, since, words);
+
+    return log.read ? log : 'coai-mcp did not answer';
+  }
+
+  private async readOnce(limit: number, since: string, words: readonly string[] = []): Promise<DbLog> {
     const server = serverPath(this.context.globalStorageUri);
 
     return server === undefined
       ? EMPTY_LOG
-      // The whole window rather than one page: this list is what gives every row its decision
-      // counts, and the page paginates the rows it already holds. See MAX_LIMIT for the arithmetic.
-      // The instant is worked out HERE, at read time, so Today moves at midnight with nobody pressing.
-      : readLog(server.fsPath, { limit: MAX_LIMIT }, serverRun(server.fsPath), sinceOf(period, new Date()));
+      : readLog(server.fsPath, { limit }, serverRun(server.fsPath), since, words);
   }
 
   /**

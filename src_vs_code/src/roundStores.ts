@@ -123,6 +123,8 @@ function told(read: StoreRead): Pick<RoundStore, 'state' | 'newest' | 'why'> & {
   }
 }
 
+const unreadWhy = (read: StoreRead): string => told(read).why ?? 'its coai-mcp needs the update';
+
 /** A store that does not answer now keeps what it said before, with the reason beside it. */
 const kept = (before: Known | undefined, now: Known): Known => (before === undefined || now.state !== 'unread' ? now : { ...now, ...plain(before), state: 'unread', ...(now.why === undefined ? {} : { why: now.why }) });
 
@@ -462,7 +464,7 @@ export class RoundStores {
     if (read.kind === 'read') {
       this.show({ store: plain({ ...store, ...told(read) }), token: `${store.key}#${read.store.id}`, read }, store);
     } else {
-      this.failed = { key: store.key, label: nameOf(store), why: told(read).why ?? 'its coai-mcp needs the update' };
+      this.failed = { key: store.key, label: nameOf(store), why: unreadWhy(read) };
       this.landed();
     }
   }
@@ -520,6 +522,26 @@ export class RoundStores {
     const answers = road === undefined ? [] : await inParts(road, keys, stop);
 
     return answers.length < keys.length ? keys.map((key) => ({ key, found: FAILED })) : answers;
+  }
+
+  /** The consultations of a store that is not the window's own, counted over another period or for one work (issue #1266), or why not. The answer of another folder is none: that side uses another one by now. */
+  async consultations(token: string, since: string, words: readonly string[]): Promise<DbLog | string> {
+    const store = this.bound.get(token);
+    if (store?.run === undefined) {
+      return 'its database is not shown any more';
+    }
+    const read = await readStore(store.run, store.flag!, 1, since, ...words);
+
+    return read.kind === 'read' ? this.sameFolder(token, read.store.id, read.log) : unreadWhy(read);
+  }
+
+  private sameFolder(token: string, id: string, log: DbLog): DbLog | string {
+    if (token.endsWith(`#${id}`)) {
+      return log;
+    }
+    void this.look(); // the page gets the rounds of the folder of now
+
+    return 'that side uses another folder now';
   }
 
   /** The calls of one read, bound to the folder that the page listed. */

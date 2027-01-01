@@ -55,7 +55,7 @@ export type CloseTarget = { readonly kind: 'pick'; readonly repo: string; readon
  * every repository a person has reviewed), and the pick's title naming its kind. A row gone from the log,
  * or one with no checkout on it, is `gone`, said before anybody chooses an outcome.
  */
-export function closeTarget(consultations: readonly DbConsultation[], id: string): CloseTarget {
+export function closeTarget(consultations: readonly Pick<DbConsultation, 'id' | 'repoPath' | 'kind' | 'epics' | 'plan'>[], id: string): CloseTarget {
   const found = consultations.find((one) => one.id === id);
 
   return found === undefined || found.repoPath.length === 0
