@@ -729,7 +729,7 @@
           "enumDescriptions": [
             "Hidden: the drawing has the whole width",
             "Narrow: one column beside the drawing",
-            "Wide: two columns, the variants and their comparison beside the rest"
+            "Wide: two columns, the variants and their comparison beside the rest; one column on a page narrower than 900 pixels"
           ],
           "markdownDescription": "How the texts of a **gate page** are when a gate opens. The gear on the page changes the same setting."
         },

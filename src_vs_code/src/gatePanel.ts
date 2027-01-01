@@ -9,7 +9,7 @@ import * as vscode from 'vscode';
 import { decidedRow, GATE_CHANGED, GATE_GONE, type GateRow, gateKey, isDecided, whenText } from './gatesList';
 import { type GateSides, isOther } from './gateSides';
 import { type GateLanguage } from './gateLanguage';
-import { gateViewChange, type GateView, type GateViewChange } from './gateView';
+import { GATE_VIEW_SETTINGS, gateViewChange, type GateView, type GateViewChange } from './gateView';
 import { filled, gateWords } from './gatePanelWords';
 import { chooseArgs, chooseResult, type GateChooseResult } from './gateChoose';
 import { sideName } from './gateNotePage';
@@ -46,6 +46,8 @@ interface OpenPanel {
 const panels = new Map<string, OpenPanel>();
 /** The files being opened: the page of another side takes a while, and a second press meanwhile is the same Open. */
 const opening = new Map<string, Promise<void>>();
+/** Hears a change of the two gate settings, wherever it was made, while any gate is open. */
+let watching: vscode.Disposable | undefined;
 
 interface ChooseMessage {
   readonly type?: unknown;
@@ -150,6 +152,7 @@ async function openPanel(row: GateRow, host: GatePanelHost): Promise<void> {
   );
   const open: OpenPanel = { panel, row, gateHtml, language, sending: false, ended: false, session: undefined, sessionOf: host.session, view: host.view, pictures: [] };
   panels.set(gateKey(row), open);
+  watchGateView(host.view);
   draw(open);
   // A listing that landed while the page was read found no panel to redraw, and the next one may say nothing new.
   redraw(open, host.latest(gateKey(row)) ?? row);
@@ -161,13 +164,25 @@ async function openPanel(row: GateRow, host: GatePanelHost): Promise<void> {
     pictures: () => { void showPictures(open); },
     save: () => { void saveCopy(open.row, gateHtml); },
     copyNumber: () => { host.copyNumber(open.row.fileId); },
-    view: (message) => { void keepView(message, host); },
+    view: (message) => { keepView(message, host); },
     goToSession: () => { if (open.session !== undefined) { host.goTo(open.row.fileId, open.session); } },
   };
   panel.webview.onDidReceiveMessage((message: ChooseMessage | undefined) => { handlers[String(message?.type)]?.(message!); });
   panel.onDidDispose(() => {
     if (panels.get(gateKey(row)) === open) {
       panels.delete(gateKey(row));
+    }
+    if (panels.size === 0) {
+      watching?.dispose();
+      watching = undefined;
+    }
+  });
+}
+
+function watchGateView(view: () => GateView): void {
+  watching ??= vscode.workspace.onDidChangeConfiguration((change) => {
+    if (Object.values(GATE_VIEW_SETTINGS).some((setting) => change.affectsConfiguration(`coai.${setting}`))) {
+      void tellGateViews(view);
     }
   });
 }
@@ -269,18 +284,32 @@ function tell(open: OpenPanel, message: Told): void {
   }
 }
 
+/** The saves of the gear menus, one after another: two quick presses must not write in the other order. */
+let saves: Promise<void> = Promise.resolve();
+let unsaved = 0;
+
 /**
- * A choice in the gear menu: kept, and then every open page is told what is kept now, so no menu shows a choice that was refused
- * or that another page changed since. No page is drawn again for it: a note that is being written stays.
+ * What is kept may have changed: after the saves that are under way every open page is told what is kept now, so no menu shows a
+ * choice that was refused or that the Settings page or another page changed since. No page is drawn again for it: a note that is
+ * being written stays.
  */
-async function keepView(message: ChooseMessage, host: GatePanelHost): Promise<void> {
+function tellGateViews(view: () => GateView, save: () => Promise<unknown> = () => Promise.resolve()): Promise<void> {
+  unsaved += 1;
+  saves = saves.then(save).catch(() => undefined).then(() => {
+    unsaved -= 1;
+    // Only after the last one: an answer between two presses would take the second one back on the page.
+    for (const open of unsaved === 0 ? panels.values() : []) {
+      tell(open, { type: 'kept', ...view() });
+    }
+  });
+  return saves;
+}
+
+/** A choice in the gear menu: kept, when its words are known. */
+function keepView(message: ChooseMessage, host: GatePanelHost): void {
   const change = gateViewChange(message.set, message.value);
-  if (change === undefined) {
-    return;
-  }
-  await host.keepView(change);
-  for (const open of panels.values()) {
-    tell(open, { type: 'kept', ...host.view() });
+  if (change !== undefined) {
+    void tellGateViews(() => host.view(), () => host.keepView(change));
   }
 }
 

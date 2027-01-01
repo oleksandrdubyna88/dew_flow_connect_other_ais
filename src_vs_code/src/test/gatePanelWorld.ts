@@ -53,7 +53,7 @@ export class PanelWorld {
     const panel = { webview, reveal() { /* shown */ }, onDidDispose: (gone: () => void) => { this.disposed = gone; } };
     const real = require;
     compileScript(bundle.text, ['module', 'exports', 'require', '__dirname'], bundle.url)(shim, shim.exports,
-      (name: string) => (name === 'vscode' ? { ViewColumn: { Active: -1 }, window: { createWebviewPanel: () => panel } } : real(name) as unknown), join(process.cwd(), 'out'));
+      (name: string) => (name === 'vscode' ? { ViewColumn: { Active: -1 }, window: { createWebviewPanel: () => panel }, workspace: { onDidChangeConfiguration: () => ({ dispose() { /* no setting changes here */ } }) } } : real(name) as unknown), join(process.cwd(), 'out'));
     this.panels = shim.exports as unknown as typeof import('../gatePanel');
     this.host = {
       executable: () => '', latest: () => undefined, language: () => 'en', session: () => undefined, copyNumber() { /* not here */ }, goTo() { /* not here */ },
