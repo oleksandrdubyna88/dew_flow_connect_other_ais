@@ -100,24 +100,24 @@ test('a choice in the gear is how the next gate opens; a refused one is not, and
   refuses = false;
   let done = (): void => undefined;
   slow = new Promise((resolve) => { done = resolve; });
-  const told = opened[0]!.told.length;
+  const told = opened.map((one) => one.told.length);
   await say(0, 'texts', 'narrow');
   await say(0, 'texts', 'hidden');
   assert.equal(saved.length, before + 1);
   done();
   await say(0, 'none', 'none');
-  assert.deepEqual(opened[0]!.told.slice(told), [{ type: 'kept', texts: 'hidden', screens: 'buttons' }]);
+  opened.forEach((one, page) => { assert.deepEqual(one.told.slice(told[page]), [{ type: 'kept', texts: 'hidden', screens: 'buttons' }], `gate ${page}`); });
 
   // The same settings were changed on the Settings page or in VS Code's own settings; another setting is no news for a gate.
   const changed = async (setting: string): Promise<void> => {
     listeners.forEach((hear) => { hear({ affectsConfiguration: (asked: string) => asked === setting }); });
     await new Promise((resolve) => { setImmediate(resolve); });
   };
-  for (const [setting, value] of [['gateTexts', 'wide'], ['gateScreens', 'list']] as const) {
+  for (const [setting, value, now] of [['gateTexts', 'wide', { texts: 'wide', screens: 'buttons' }], ['gateScreens', 'list', { texts: 'wide', screens: 'list' }]] as const) {
     kept[setting] = value;
     const count = opened[1]!.told.length;
     await changed(`coai.${setting}`);
-    assert.deepEqual(opened[1]!.told.slice(count), [{ type: 'kept', ...host.view() }]);
+    assert.deepEqual(opened[1]!.told.slice(count), [{ type: 'kept', ...now }]);
   }
   const quiet = opened[1]!.told.length;
   await changed('coai.gateLanguage');

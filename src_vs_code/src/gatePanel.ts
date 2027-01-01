@@ -298,8 +298,9 @@ function tellGateViews(view: () => GateView, save: () => Promise<unknown> = () =
   saves = saves.then(save).catch(() => undefined).then(() => {
     unsaved -= 1;
     // Only after the last one: an answer between two presses would take the second one back on the page.
-    for (const open of unsaved === 0 ? panels.values() : []) {
-      tell(open, { type: 'kept', ...view() });
+    if (unsaved === 0) {
+      const kept = { type: 'kept', ...view() } as const;
+      panels.forEach((open) => { tell(open, kept); });
     }
   });
   return saves;
