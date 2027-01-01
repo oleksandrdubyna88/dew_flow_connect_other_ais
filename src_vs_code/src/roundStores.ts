@@ -486,7 +486,7 @@ export class RoundStores {
     const sides = await this.ports.servers.road.sides();
     if (turn === this.turn) {
       const known = (this.groups.get('servers') ?? []).filter((one) => one.key !== key);
-      this.groups.set('servers', [...known, { key, label: server.label, folder: '', newest: '', state: 'ask', run: wayTo(server, sides), flag: '--claude-folder', keysAtOnce: KEYS_THROUGH_CREDS }]);
+      this.groups.set('servers', [...known, { key, label: server.label, folder: '', newest: '', state: 'ask', run: wayTo(server, this.whyNoWay(server), sides), flag: '--claude-folder', keysAtOnce: KEYS_THROUGH_CREDS }]);
       await this.open(key, () => true);
     }
   }
@@ -497,6 +497,12 @@ export class RoundStores {
     const label = (): string => this.all().find((one) => one.key === key)?.label ?? place;
 
     return this.ports.servers.open().find((one) => one.key === place) ?? { key: place, label: label() };
+  }
+
+  private whyNoWay(server: OpenServer): string {
+    return this.ports.servers.open().some((one) => one.key === server.key)
+      ? 'its terminal does not say for certain which server it is; that server may have a card of its own'
+      : 'no open terminal leads there now';
   }
 
   // ---- the reads of a round
@@ -571,16 +577,14 @@ async function inParts(road: BoundRoad, keys: readonly RoundKey[], stop?: () => 
   return road.changed() ? [] : answers;
 }
 
-/** The way to the server of that name, or one that says why there is none. */
-const whyNoWay = ({ key }: OpenServer): string => (key.startsWith('title:') ? 'its terminal does not say for certain which server it is' : 'no open terminal leads there now');
-
-function wayTo(server: OpenServer, sides: Awaited<ReturnType<GateRoad['sides']>>): StoreRun {
+/** The way to that server, or one that says why there is none. */
+function wayTo(server: OpenServer, whyNone: string, sides: Awaited<ReturnType<GateRoad['sides']>>): StoreRun {
   const none = (why: string): StoreRun => () => Promise.resolve({ code: -1, output: '', why });
   if ('why' in sides) {
     return none(sides.why);
   }
 
-  return sides.find((one) => isPlace(server, one))?.run ?? none(whyNoWay(server));
+  return sides.find((one) => isPlace(server, one))?.run ?? none(whyNone);
 }
 
 const SERVER = 'server:';

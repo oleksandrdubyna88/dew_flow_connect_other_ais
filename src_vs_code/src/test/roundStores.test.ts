@@ -344,7 +344,7 @@ test('the servers of the open terminals are named without a call', () => {
 test('two servers of one name are two cards, and each press asks its own', async () => {
   const terminal = (host: string): { name: string; ended: boolean; creationOptions: object } =>
     ({ name: `${TITLE_PREFIX}plants`, ended: false, creationOptions: { shellPath: '/usr/bin/ssh', shellArgs: ['--', `ann@${host}`, 'tmux'] } });
-  const open = openPlaces([terminal('one.example'), terminal('two.example'), terminal('two.example')]);
+  const open = [...openPlaces([terminal('one.example'), terminal('two.example'), terminal('two.example')])];
   assert.deepEqual(open, [{ key: 'ann@one.example:22', label: 'plants (ann@one.example:22)' }, { key: 'ann@two.example:22', label: 'plants (ann@two.example:22)' }]);
 
   const own = new Folder('D:\\data', DAY('20'));
@@ -361,11 +361,16 @@ test('two servers of one name are two cards, and each press asks its own', async
   assert.equal(all.shown().store.folder, '/srv/one');
 
   // A third terminal of that name does not say where it goes: the card of it is no way to the other two.
+  open.push({ key: 'title:plants', label: 'plants' }, { key: 'title:undefined', label: 'undefined' });
   const asked = first.asked.length + second.asked.length;
+  await all.choose('server:title:undefined');
   await all.choose('server:title:plants');
   assert.equal(all.shown().store.folder, '/srv/one');
   assert.match(String(all.problem()?.why), /does not say for certain/);
   assert.equal(first.asked.length + second.asked.length, asked);
+  open.splice(0);
+  await all.choose('server:title:plants');
+  assert.match(String(all.problem()?.why), /no open terminal leads there now/);
 });
 
 test('a later press, a closed page and a look have their place beside a server that is still looked for', async () => {

@@ -75,6 +75,7 @@ const copyAndSwitch = async (context: vscode.ExtensionContext, from: string, to:
       return stopped(copied.why, from);
     }
     // The person may have read the question for a while, and the copy took its time.
+    step('the folder of Claude Code');
     const why = whyNotThere(await target(), to);
 
     return why === undefined ? switchTo(context, { from, to, step }, copied) : { done: false, lines: [notSwitchedLine(to, from, why)] };
@@ -95,6 +96,7 @@ interface Move {
 }
 
 async function switchTo(context: vscode.ExtensionContext, { from, to, step }: Move, copied: Extract<CopyOutcome, { readonly kind: 'copied' }>): Promise<OneFolderResult> {
+  step('the setting');
   // First: a window that ends right after the setting changed must still know where the old rounds are. `keptFolders` leaves out the folder of now, so a switch that fails shows nothing of it.
   await context.globalState.update(keyOf(context), [...new Set([...keptFolders(context), from])]);
   if (await saveChoice(context, to, '') !== 'saved' || !await samePlace(coaiDataDir(), to)) {

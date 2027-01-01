@@ -145,13 +145,17 @@ async function* differences(from: string, read: ReadonlyMap<string, string>, ste
   yield* [...read.keys()].filter((path) => !now.has(path)).map((path) => ({ path, what: 'gone' as const }));
   for (const [path, hash] of [...read].filter(([one]) => now.has(one))) {
     step?.(`${path} (checking)`);
-    if (await hashOf(join(from, path)).catch(() => 'gone') !== hash) {
-      yield { path, what: 'changed' };
-    }
+    yield* await otherThan(hash, from, path);
   }
 }
 
-/** Every file of the old folder that was written or deleted after the copy; nothing when the folder cannot be read now. */
+async function otherThan(hash: string, from: string, path: string): Promise<readonly Difference[]> {
+  const again = await hashOf(join(from, path)).catch(absent);
+
+  return again === hash ? [] : [{ path, what: again === undefined ? 'gone' : 'changed' }];
+}
+
+/** Every file of the old folder that is not as it was copied; nothing when the folder, or a file in it, cannot be read now. */
 export async function changesSince(from: string, read: ReadonlyMap<string, string>, step?: CopyPorts['step']): Promise<readonly Difference[] | undefined> {
   const all: Difference[] = [];
   try {
@@ -182,11 +186,11 @@ export async function oneCopyInto<T>(to: string, copy: () => Promise<T>, locks =
 }
 
 async function claimPlace(to: string, locks: string): Promise<Claim> {
-  const place = await realPlace(to).catch(() => undefined);
-
-  return place === undefined
-    ? { kind: 'failed', reason: `${to} cannot be reached` }
-    : claimFile(locks, createHash('sha256').update(place).digest('hex').slice(0, 32), 'use one folder', Date.now(), 'folder', ownerGone(thisMachine));
+  try {
+    return await claimFile(locks, createHash('sha256').update(await realPlace(to)).digest('hex').slice(0, 32), 'use one folder', Date.now(), 'folder', ownerGone(thisMachine));
+  } catch (error) {
+    return { kind: 'failed', reason: `${to} cannot be reached (${String(codeOf(error))})` };
+  }
 }
 
 /** Where a folder is, or will be: the part of its path that is there already without its links, so that two names of one folder are one place before it is made, too. */
@@ -194,8 +198,8 @@ async function realPlace(path: string): Promise<string> {
   try {
     return await realpath(path);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || dirname(path) === path) {
-      throw error;
+    if (codeOf(error) !== 'ENOENT' || await lstat(path).catch(absent) !== undefined) {
+      throw error; // also a link to a folder that is not there: nobody knows yet which place that will be
     }
 
     return join(await realPlace(dirname(path)), basename(path));
@@ -307,13 +311,13 @@ export function copiedLines({ files, already }: Extract<CopyOutcome, { readonly 
 
 const SAID = { new: 'is new', gone: 'was deleted', changed: 'was changed' } as const;
 
-/** What happened in the old folder between the last look and the change of the setting: nothing is lost, and the person is told where it is. */
+/** What is different in the old folder after the switch, or that it could not be looked at again. */
 export function lateLines(late: readonly Difference[] | undefined, from: string): readonly string[] {
   if (late === undefined) {
     return [`The old folder could not be read again. A chat that was written there at the last moment is only in ${from}.`];
   }
 
-  return late.length === 0 ? [] : [`In the old folder something changed at the last moment, and this window does not have it: ${late.map(({ path, what }) => `${path} ${SAID[what]}`).join(', ')}. The old folder is ${from}.`];
+  return late.length === 0 ? [] : [`In the old folder something changed at the last moment: ${late.map(({ path, what }) => `${path} ${SAID[what]}`).join(', ')}. This window keeps the files as they were copied before that. The old folder is ${from}.`];
 }
 
 /** The copy is done and the setting is not: the copies stay, for they overwrote nothing and a second press finds them equal. */

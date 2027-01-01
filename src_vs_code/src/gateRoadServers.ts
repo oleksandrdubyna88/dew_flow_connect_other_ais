@@ -117,7 +117,8 @@ export function openPlaces(terminals: readonly OpenTerminal[]): readonly OpenSer
 
 /** Whether a side that the road found is that server. A title says it only of a side that was found by its title: another server may have the same name. */
 export const isPlace = ({ key }: OpenServer, { server }: GateSide): boolean =>
-  server !== undefined && (server.place === key || `title:${server.title}` === key);
+  [server?.place, titleKey(server?.title)].includes(key);
+const titleKey = (title: string | undefined): string | undefined => (title === undefined ? undefined : `title:${title}`);
 
 // ---- the entries of creds
 

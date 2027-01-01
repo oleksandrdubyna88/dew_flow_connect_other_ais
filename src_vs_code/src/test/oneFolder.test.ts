@@ -207,18 +207,22 @@ test('everything that changed in the old folder after the copy is found, and sai
 
   const late = await changesSince(from, outcome.read);
   assert.deepEqual(late?.map(({ path, what }) => [path.replaceAll('\\', '/'), what]), [['chat-conversations/c3.json', 'new'], ['pictures/p.png', 'gone'], ['chat-conversations/c2.json', 'changed']]);
-  assert.match(lateLines(late, '/home/ann/old')[0]!, /c3\.json is new, .*p\.png was deleted, .*c2\.json was changed\. The old folder is \/home\/ann\/old\.$/);
+  assert.match(lateLines(late, '/home/ann/old')[0]!, /c3\.json is new, .*p\.png was deleted, .*c2\.json was changed\. This window keeps the files as they were copied before that\. The old folder is \/home\/ann\/old\.$/);
 });
 
 test('an old folder that cannot be read after the switch is said, and is no failure', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, async (context) => {
   const { from, to } = folders(context);
   const outcome = await copyWindowData(from, to, PORTS);
   assert.ok(outcome.kind === 'copied');
-  chmodSync(join(from, 'chat-conversations'), 0);
-  const late = await changesSince(from, outcome.read);
-  chmodSync(join(from, 'chat-conversations'), 0o700);
+  for (const closed of ['chat-conversations', 'pictures/p.png']) {
+    chmodSync(join(from, closed), 0);
+    const late = await changesSince(from, outcome.read);
+    chmodSync(join(from, closed), 0o700);
 
-  assert.match(lateLines(late, from)[0]!, /could not be read again/);
+    assert.match(lateLines(late, from)[0]!, /could not be read again/, closed);
+  }
+  const { read } = outcome;
+  assert.deepEqual(await changesSince(from, read, () => { rmSync(join(from, 'pictures/p.png'), { force: true }); }), [{ path: 'pictures/p.png', what: 'gone' }], 'deleted after it was listed');
 });
 
 test('one copy into a folder at a time, and the next may begin when it is done or has failed', async (context) => {
@@ -253,4 +257,6 @@ test('two names of a folder that is not made yet are one place', { skip: process
   }, locks);
 
   assert.match((second as { held: string }).held, /another window/);
+  symlinkSync(join(root, 'nowhere'), join(root, 'dangling'));
+  assert.match((await oneCopyInto(join(root, 'dangling', 'data'), () => Promise.resolve('ran'), locks) as { held: string }).held, /cannot be reached \(ENOENT\)/);
 });
