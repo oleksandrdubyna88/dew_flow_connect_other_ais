@@ -21,7 +21,7 @@
     };
   });
 
-  var state = { marks: true, scale: 1, mode: 'use', syncing: false, autoFit: null }; // autoFit: fit, fitWidth, or null
+  var state = { marks: true, scale: 1, mode: 'use', syncing: false, autoFit: null, screensAs: 'list' }; // autoFit: fit, fitWidth, or null
   var MIN = 0.25;
   var MAX = 3;
   var READABLE = 0.6; // a fitted drawing is never smaller: what does not fit then is scrolled
@@ -159,8 +159,10 @@
     }
   }
 
-  // One list of screens for everything that is shown: a choice in it goes to every shown drawing that has a screen of that name.
+  // The screens of everything that is shown, once: a choice goes to every shown drawing that has a screen of that name. The
+  // person chooses from a list or from a row of buttons (issue #1263); both say the same.
   var screens = $('#coai-screens');
+  var screenRow = $('#coai-screen-buttons');
   var listed = ''; // the names the list holds now: every answer of a frame comes here, and an open list must not be rebuilt under the person
   function screensOf(pane) {
     return docs[pane.view] ? docs[pane.view].screens : [];
@@ -176,11 +178,19 @@
         }
       });
     });
-    screens.hidden = names.length === 0;
+    screens.hidden = names.length === 0 || state.screensAs === 'buttons';
+    screenRow.hidden = names.length === 0 || state.screensAs !== 'buttons';
     if (JSON.stringify(names) !== listed) {
       listed = JSON.stringify(names);
       screens.textContent = '';
+      screenRow.textContent = '';
       names.forEach(function (name) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = name;
+        button.title = name;
+        button.addEventListener('click', function () { chooseScreen(name); });
+        screenRow.appendChild(button);
         var option = document.createElement('option');
         option.value = name;
         option.textContent = name;
@@ -189,17 +199,24 @@
     }
     // Two drawings on different screens (a press inside one of them): the list shows none, so each of them can be picked again.
     var now = shown.map(function (pane) { return pane.screen; });
-    screens.value = now.every(function (name) { return name === now[0]; }) ? now[0] || '' : '';
+    var one = now.every(function (name) { return name === now[0]; }) ? now[0] || '' : '';
+    screens.value = one;
+    $$('button', screenRow).forEach(function (button, index) {
+      var on = names[index] === one;
+      button.classList.toggle('on', on);
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
   }
 
-  screens.addEventListener('change', function () {
-    var name = screens.value;
+  function chooseScreen(name) {
     visiblePanes().forEach(function (pane) {
       if (screensOf(pane).indexOf(name) >= 0) {
         post(pane, { coai: 'screen', name: name });
       }
     });
-  });
+  }
+
+  screens.addEventListener('change', function () { chooseScreen(screens.value); });
 
   function show(pane, view) {
     var doc = docs[view];
@@ -298,13 +315,15 @@
   // Messages: from a pane's own frame only a size or a screen name; from the window around the page (the VS Code panel)
   // only "embedded", with the variant that was chosen when there is one, and with "titled" when that window shows the title and
   // the gate itself: then this page hides its own row with them, and its texts start closed. A panel of coai 3.3 and older does
-  // not say "titled", and a saved copy hears nothing: there the page shows all of it. Anything else is ignored.
+  // not say "titled", and a saved copy hears nothing: there the page shows all of it. A panel that keeps how the person likes
+  // the page says that too, "texts" and "screens", and again in "kept" after a choice (layout.js). Anything else is ignored.
   // A pane's frame is sandboxed without allow-same-origin, so its messages carry the opaque origin, the word 'null'; that is
   // checked with its window. The window around the page has a real origin, but a different one in every editor (a webview id
   // this page is not told), so there the window object is the check, and "embedded" only hides what the panel draws itself and
   // picks the view a page with tabs opens on (once: the panel may say the word twice, and a pressed tab stays).
   var opensOn = null; // set by the layout, until the person presses a tab: shows one view
-  var setNotes = null; // set by the layout: opens and closes the texts
+  var setTexts = null; // set by the layout: hides the texts, or shows them narrow or wide
+  var heedKept = null; // set by the layout: takes what the panel keeps, and says whether that was anything
   window.addEventListener('message', function (event) {
     var message = event.data;
     if (!message || typeof message !== 'object') {
@@ -315,12 +334,19 @@
         document.body.classList.add('coai-embedded');
         if (message.titled === true) {
           document.body.classList.add('coai-titled');
-          setNotes(false);
+          setTexts('hidden');
+        }
+        if (heedKept(message)) {
+          setTexts(message.texts);
+          state.screensAs = message.screens;
+          renderScreens();
         }
         if (opensOn && typeof message.chosen === 'string' && Object.prototype.hasOwnProperty.call(docs, message.chosen)) {
           opensOn(message.chosen);
         }
         refit(); // rows are gone: the panes got higher
+      } else if (message.coai === 'kept') {
+        heedKept(message);
       }
       return;
     }

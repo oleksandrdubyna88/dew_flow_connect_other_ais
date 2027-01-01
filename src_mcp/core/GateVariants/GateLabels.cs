@@ -39,7 +39,16 @@ public sealed class GateLabels
     public string ZoomReset => Say("Back to 100%", "Вернуть 100%", "Повернути 100%", "Zurück auf 100 %", "Volver al 100 %");
     public string Fit => Say("Fit", "Вписать", "Вписати", "Einpassen", "Ajustar");
     public string Texts => Say("Texts", "Тексты", "Тексти", "Texte", "Textos");
-    public string TextsTip => Say("Open or close the explanations", "Открыть или закрыть объяснения", "Відкрити або закрити пояснення", "Erklärungen öffnen oder schließen", "Abrir o cerrar las explicaciones");
+    public string TextsTip => Say("Press the width that is on to hide the texts", "Нажмите включённую ширину ещё раз, чтобы скрыть тексты", "Натисніть увімкнену ширину ще раз, щоб сховати тексти", "Die aktive Breite noch einmal drücken blendet die Texte aus", "Pulse otra vez el ancho activo para ocultar los textos");
+    public string Narrow => Say("Narrow", "Узкие", "Вузькі", "Schmal", "Estrechos");
+    public string Wide => Say("Wide", "Широкие", "Широкі", "Breit", "Anchos");
+    public string Hidden => Say("Hidden", "Скрыты", "Сховані", "Ausgeblendet", "Ocultos");
+    public string PageSettings => Say("Settings of the gate page", "Настройки страницы гейта", "Налаштування сторінки гейта", "Einstellungen der Gate-Seite", "Ajustes de la página");
+    public string TextsAtOpening => Say("Texts when a gate opens", "Тексты при открытии гейта", "Тексти під час відкриття гейта", "Texte beim Öffnen eines Gates", "Textos al abrir una puerta");
+    public string ScreensAs => Say("Screens of a drawing", "Экраны рисунка", "Екрани малюнка", "Bildschirme einer Zeichnung", "Pantallas de un dibujo");
+    public string AsList => Say("A list", "Список", "Список", "Eine Liste", "Una lista");
+    public string AsButtons => Say("Buttons in a row of their own", "Кнопки в отдельной строке", "Кнопки в окремому рядку", "Knöpfe in einer eigenen Zeile", "Botones en una fila propia");
+    public string KeptNote => Say("Kept for every gate you open later.", "Запомнится для всех гейтов, которые вы откроете позже.", "Запам'ятається для всіх гейтів, які ви відкриєте пізніше.", "Gilt für jedes Gate, das Sie später öffnen.", "Se guarda para cada puerta que abra después.");
     public string FullScreen => Say("Full screen", "Во весь экран", "На весь екран", "Vollbild", "Pantalla completa");
     public string DesignGate => Say("Design gate", "Гейт дизайна", "Гейт дизайну", "Design-Gate", "Puerta de diseño");
     public string ArchitectureGate => Say("Architecture gate", "Гейт архитектуры", "Гейт архітектури", "Architektur-Gate", "Puerta de arquitectura");
@@ -53,7 +62,6 @@ public sealed class GateLabels
     public string Worse => Say("Worse", "Хуже", "Гірше", "Schlechter", "Peor");
     public string TradeOffs => Say("Trade-offs", "Чем жертвуем", "Чим жертвуємо", "Abwägung", "Compromisos");
     public string Why => Say("Why", "Почему", "Чому", "Warum", "Por qué");
-    public string Recommendation => Say("Recommendation", "Рекомендация", "Рекомендація", "Empfehlung", "Recomendación");
     public string Recommended => Say("Recommended", "Рекомендуем", "Радимо", "Empfohlen", "Recomendada");
     public string Review => Say("Review", "Проверка", "Перевірка", "Prüfung", "Revisión");
     public string Effort => Say("Effort", "Работа", "Робота", "Aufwand", "Esfuerzo");

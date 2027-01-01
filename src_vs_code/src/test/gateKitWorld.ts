@@ -139,7 +139,7 @@ export class GateWorld {
     assert.ok(page[0]!.includes(kitFile('layout.js').trimEnd()), 'the page runs layout.js as it is on disk');
 
     this.doc = new DomDocument(html);
-    this.hostHandle = { postMessage: (data) => { this.toHost.push(data); } };
+    this.hostHandle = { postMessage: (data) => { this.toHost.push(structuredClone(data)); } };
     this.win = new FakeWindow(embedded ? this.hostHandle : undefined);
     const root = this.doc.documentElement!;
     Object.assign(root, { requestFullscreen: async () => { this.fullscreen.push('enter'); } });
