@@ -52,7 +52,10 @@ public sealed class AGateFileSaysWhoAsksTests : FakeCliRoundTests
         var asker = await GateAsker.OfAsync(tmux, InTmux, TestContext.Current.CancellationToken);
 
         asker.Should().Be(new GateAsker("garden work", Conversation));
-        tmux.Asked.Should().ContainSingle().Which.Arguments.Should().Equal("display-message", "-p", "-t", "%7", "#{session_name}");
+        var asked = tmux.Asked.Should().ContainSingle().Which;
+        asked.Arguments.Should().Equal("display-message", "-p", "-t", "%7", "#{session_name}");
+        asked.Timeout.Should().BePositive();
+        (asked.Timeout + asked.DrainGrace).Should().BeLessThanOrEqualTo(TimeSpan.FromSeconds(2), "a tmux that hangs holds no round up");
     }
 
     [Theory]
@@ -112,6 +115,7 @@ public sealed class AGateFileSaysWhoAsksTests : FakeCliRoundTests
         var (folder, meta) = GateFiles.All(_data).Single();
         GateFiles.WriteMeta(folder, meta with { Terminal = null, Caller = null });
         Callers("older", "newest", "");
+        AnotherSession("another agent's");
 
         Listed().Single().Caller.Should().Be("newest");
 
@@ -133,6 +137,18 @@ public sealed class AGateFileSaysWhoAsksTests : FakeCliRoundTests
     private (string?, string?) Stored() => GateFiles.All(_data).Single().Meta is var meta ? (meta.Terminal, meta.Caller) : default;
 
     private IReadOnlyList<GateRow> Listed() => GatesMode.Listing(Defaults(), TimeProvider.System, null).Files;
+
+    /// <summary>A newer round of another session: what it says is of another agent.</summary>
+    private void AnotherSession(string caller)
+    {
+        using var db = new SqliteConnection($"Data Source={Path.Combine(_data, Store.RoundsDb.FileName)};Pooling=False");
+        db.Open();
+        using var write = db.CreateCommand();
+        write.CommandText = "PRAGMA foreign_keys = OFF; INSERT INTO rounds (session_id, stage, number, status, verdict, started_utc, completed_utc, caller) "
+            + "SELECT 'another', stage, number, status, verdict, started_utc, completed_utc, $caller FROM rounds ORDER BY id LIMIT 1";
+        write.Parameters.AddWithValue("$caller", caller);
+        write.ExecuteNonQuery().Should().Be(1);
+    }
 
     /// <summary>Gives the rounds so far the first of these callers, and adds one newer round for each of the others.</summary>
     private void Callers(params string[] callers)

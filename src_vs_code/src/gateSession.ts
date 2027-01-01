@@ -18,6 +18,8 @@ export interface GateSession {
   readonly fits: (title: string) => boolean;
   /** A title does not say which server it is of: two that are open have one name. */
   readonly shared: boolean;
+  /** Whether the file still leads to this name: the saved sessions may have changed since the button was drawn, and another agent may have the name. */
+  readonly still: () => boolean;
   /** The saved session of this name as it is NOW, when there is exactly one for certain: it can be attached. */
   readonly saved: () => SavedRecord | undefined;
 }
@@ -99,10 +101,10 @@ function sessionAt(place: Place, row: GateRow, records: () => readonly SavedReco
   const caller = (row.caller ?? '').toLowerCase();
   const name = nameIn(row, caller, records().filter(place.owns));
 
-  return name === undefined ? undefined : sessionNamed(name, place, caller, records);
+  return name === undefined ? undefined : { ...sessionNamed(name, place, caller, records), still: () => nameIn(row, caller, records().filter(place.owns)) === name };
 }
 
-const sessionNamed = (name: string, place: Place, caller: string, records: () => readonly SavedRecord[]): GateSession => ({
+const sessionNamed = (name: string, place: Place, caller: string, records: () => readonly SavedRecord[]): Omit<GateSession, 'still'> => ({
   name,
   fits: (title) => place.titles(name).includes(title),
   shared: place.shared,
@@ -139,6 +141,10 @@ type Way = { readonly go: () => void } | { readonly why: string };
 const notOne = (open: readonly GateTerminal[], session: GateSession): boolean => open.length > 1 || (open.length === 1 && session.shared);
 
 function wayTo(session: GateSession, ports: GateGoPorts): Way {
+  return session.still() ? openWay(session, ports) : { why: `“${session.name}” is not the session of this file any more. Close the file and open it again.` };
+}
+
+function openWay(session: GateSession, ports: GateGoPorts): Way {
   const open = ports.terminals().filter((one) => session.fits(one.name));
   if (notOne(open, session)) {
     return { why: `More than one terminal or server of this window can be “${session.name}”, so coai does not choose one.` };

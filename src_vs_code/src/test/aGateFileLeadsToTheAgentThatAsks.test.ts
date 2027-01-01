@@ -108,9 +108,15 @@ test('two servers of one name: a title does not say which, and a name alone atta
   assert.deepEqual(await go(NAMED, [rose('work', { claudeSessionId: CONVERSATION })]), ['attach entry-1/work'], 'the conversation says it too');
 });
 
-test('a session that was removed from the saved ones while the file was open is not attached', async () => {
-  let records = [saved('work')];
-  const session = gateSession(file({ side: UBUNTU, terminal: 'work' }), () => records, WINDOWS)!;
+test('the saved sessions changed while the file was open: a removed one is not attached, and one that took the name is not taken for the agent that asks', async () => {
+  let records = [saved('work', { claudeSessionId: CONVERSATION })];
+  const session = gateSession(file({ side: UBUNTU, terminal: 'work', caller: CONVERSATION }), () => records, WINDOWS)!;
+
+  records = [saved('design', { claudeSessionId: CONVERSATION }), saved('work', { claudeSessionId: OTHER })];
+  const gone = ['say: “work” is not the session of this file any more. Close the file and open it again. Copied abc123.design-1.'];
+  assert.deepEqual((await pressed(session, [])).slice(2), gone);
+  assert.deepEqual((await pressed(session, ['coai local: WSL: Ubuntu [work]'])).slice(2), gone);
+
   records = [];
 
   assert.deepEqual((await pressed(session, [])).slice(2), ['say: “work” is not open in this window and is not in Saved Sessions. Copied abc123.design-1.']);
