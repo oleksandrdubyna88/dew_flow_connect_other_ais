@@ -2,7 +2,7 @@
  * The ways to the databases of rounds that this window has (issue #1256): the local `coai-mcp` in a named folder, the WSL distros, and the servers in the open terminals. No import of `vscode`: what the editor knows comes in.
  */
 import { realpath } from 'node:fs/promises';
-import { serverNames, type OpenTerminal } from './gateRoadServers';
+import { openPlaces, type OpenTerminal } from './gateRoadServers';
 import type { GateRoad, SideCall } from './gateSides';
 import { RoundStores, type StorePorts } from './roundStores';
 import type { StoreRun } from './roundStoreRead';
@@ -18,7 +18,7 @@ export const localRun = (executable: () => string | undefined, folder?: string):
 
   return program === undefined
     ? { code: -1, output: '', why: 'coai-mcp is not installed on this side' }
-    : capture(program, args, false, call.ms, undefined, folder === undefined ? undefined : { COAI_DATA_DIR: folder }, call.input ?? '', optionsFor(call, folder));
+    : capture(program, args, false, call.ms, call.stop, folder === undefined ? undefined : { COAI_DATA_DIR: folder }, call.input ?? '', optionsFor(call, folder));
 };
 
 const optionsFor = ({ maxBytes }: SideCall, folder: string | undefined): CaptureOptions => ({ maxStdoutBytes: maxBytes, killTree: true, ...(folder === undefined ? {} : { withoutEnv: ['COAI_DATA_SIDE'] }) });
@@ -44,5 +44,5 @@ export const roundStoresOf = ({ executable, terminals, servers, ...ways }: HostW
     claude: localRun(executable),
     inFolder: (folder) => localRun(executable, folder),
     samePlace,
-    servers: { names: () => serverNames(terminals()), road: servers },
+    servers: { open: () => openPlaces(terminals()), road: servers },
   }, landed);

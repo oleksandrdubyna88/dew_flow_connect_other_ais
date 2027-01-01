@@ -2,8 +2,8 @@ import * as vscode from 'vscode';
 import { saveChoice } from './dataCommands';
 import { coaiDataDir, whereData } from './dataDir';
 import { notify, notifyAndAsk } from './notify';
-import { copiedLines, copyWindowData, notSwitchedLine, stoppedLine } from './oneFolder';
-import { claudeFolderHere, type RoundStore } from './roundStores';
+import { changedSince, copiedLines, copyWindowData, type CopyOutcome, lateLine, notSwitchedLine, oneCopyInto, stoppedLine } from './oneFolder';
+import type { RoundStore } from './roundStores';
 import { samePlace } from './roundStoresHost';
 import type { OneFolderResult } from './roundStoresHtml';
 import { overlaySide } from './sideConfig';
@@ -23,19 +23,21 @@ export function keptFolders(context: vscode.ExtensionContext): readonly string[]
   return Array.isArray(stored) ? stored.filter((one): one is string => typeof one === 'string' && one !== now) : [];
 }
 
-/** What came of the press; nothing when the person said no. */
-export async function useOneFolder(context: vscode.ExtensionContext, stores: readonly RoundStore[]): Promise<OneFolderResult | undefined> {
+/** What came of the press; nothing when the person said no. `target` asks which folder Claude Code uses now. */
+export async function useOneFolder(context: vscode.ExtensionContext, target: () => Promise<RoundStore | undefined>): Promise<OneFolderResult | undefined> {
   const from = coaiDataDir();
-  const target = claudeFolderHere(stores);
-  if (target === undefined) {
-    return stopped('there is no second folder of Claude Code on this side now, or it did not answer', from);
-  }
   if (whereData(() => false).source === 'environment') {
     return stopped('the folder of this window comes from the environment variable COAI_DATA_DIR, which wins over the setting. Take it out first', from);
   }
+  const to = await target();
 
-  return await said(from, target.folder) ? copyAndSwitch(context, from, target.folder) : undefined;
+  return to === undefined
+    ? stopped('there is no second folder of Claude Code on this side now, or it did not answer', from)
+    : askAndCopy(context, from, to.folder, target);
 }
+
+const askAndCopy = async (context: vscode.ExtensionContext, from: string, to: string, target: () => Promise<RoundStore | undefined>): Promise<OneFolderResult | undefined> =>
+  (await said(from, to) ? oneByOne(from, to, () => copyAndSwitch(context, from, to, target)) : undefined);
 
 const stopped = (why: string, folder: string): OneFolderResult => ({ done: false, lines: [stoppedLine(why, folder)] });
 
@@ -58,17 +60,30 @@ const said = async (from: string, to: string): Promise<boolean> => await notifyA
   action: GO,
 }) === GO;
 
-async function copyAndSwitch(context: vscode.ExtensionContext, from: string, to: string): Promise<OneFolderResult> {
+async function oneByOne(from: string, to: string, copy: () => Promise<OneFolderResult>): Promise<OneFolderResult> {
+  const result = await oneCopyInto(to, copy);
+
+  return 'held' in result ? stopped(result.held, from) : result;
+}
+
+async function copyAndSwitch(context: vscode.ExtensionContext, from: string, to: string, target: () => Promise<RoundStore | undefined>): Promise<OneFolderResult> {
   const copied = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Copying the chats…' }, (progress) =>
     copyWindowData(from, to, { pid: process.pid, now: Date.now, step: (path) => { progress.report({ message: path }); } }));
   if (copied.kind === 'stopped') {
     return stopped(copied.why, from);
   }
+
+  // The person may have read the question for a while, and the copy took its time.
+  return (await target())?.folder === to ? switchTo(context, from, to, copied) : { done: false, lines: [notSwitchedLine(to, from, 'Claude Code uses another folder now')] };
+}
+
+async function switchTo(context: vscode.ExtensionContext, from: string, to: string, copied: Extract<CopyOutcome, { readonly kind: 'copied' }>): Promise<OneFolderResult> {
   // First: a window that ends right after the setting changed must still know where the old rounds are. `keptFolders` leaves out the folder of now, so a switch that fails shows nothing of it.
   await context.globalState.update(keyOf(context), [...new Set([...keptFolders(context), from])]);
   if (await saveChoice(context, to, '') !== 'saved' || !await samePlace(coaiDataDir(), to)) {
-    return { done: false, lines: [notSwitchedLine(to, coaiDataDir())] };
+    return { done: false, lines: [notSwitchedLine(to, coaiDataDir(), 'the setting could not be changed')] };
   }
+  const late = await changedSince(from, copied.read);
 
-  return { done: true, lines: copiedLines(copied), already: copied.already };
+  return { done: true, lines: [...copiedLines(copied), ...(late === undefined ? [] : [lateLine(late, from)])], already: copied.already };
 }

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { besideName } from '../atomicFile';
 import { heartbeatText } from '../chatStoreSweep';
-import { copiedLines, copyWindowData } from '../oneFolder';
+import { changedSince, copiedLines, copyWindowData, lateLine, oneCopyInto } from '../oneFolder';
 
 const NOW = Date.parse('2026-12-31T10:00:00Z');
 const PORTS = { pid: 11, now: () => NOW };
@@ -42,7 +42,8 @@ test('the chats are copied, and nothing else: no rounds, no key, no sign-in, no 
 
   const outcome = await copyWindowData(from, to, PORTS);
 
-  assert.deepEqual(outcome, { kind: 'copied', files: 5, already: [] });
+  assert.ok(outcome.kind === 'copied');
+  assert.deepEqual([outcome.files, outcome.already, outcome.read.size], [5, [], 5]);
   assert.deepEqual(Object.keys(tree(to)), ['chat-conversations/c1.json', 'chat-conversations/c2.json', 'chat-conversations/quarantine/q-1.json', 'chat-usage.jsonl', 'pictures/p.png']);
   assert.deepEqual(tree(from), before, 'the old folder is as it was');
 });
@@ -53,7 +54,7 @@ test('a file that is there already stays as it is, and is named', async (context
 
   const outcome = await copyWindowData(from, to, PORTS);
 
-  assert.deepEqual(outcome, { kind: 'copied', files: 3, already: ['chat-usage.jsonl'] });
+  assert.deepEqual({ ...outcome, read: undefined }, { kind: 'copied', files: 3, already: ['chat-usage.jsonl'], read: undefined });
   assert.equal(tree(to)['chat-usage.jsonl'], 'another\n');
   assert.ok(outcome.kind === 'copied');
   assert.match(copiedLines(outcome).join('\n'), /3 files were copied and checked[\s\S]*1 file was there already with other content and not replaced/);
@@ -180,4 +181,48 @@ test('a temporary name that is a link to another file is not written through', {
 
   assert.equal(outcome.kind, 'stopped');
   assert.equal(readFileSync(other, 'utf8'), 'mine');
+});
+
+test('a chat that was opened while the files were compared undoes the copy', async (context) => {
+  const { from, to } = folders(context);
+
+  const outcome = await copyWindowData(from, to, {
+    ...PORTS,
+    step: (path) => { if (path === 'pictures/p.png (checking)') { put(from, { 'chat-conversations/housekeeping/window-12.json': heartbeatText(12, ['c1'], NOW) }); } },
+  });
+
+  assert.ok(outcome.kind === 'stopped');
+  assert.match(outcome.why, /a chat is open in another window/);
+  assert.deepEqual(tree(to), {});
+});
+
+test('what was written in the old folder after the copy is found, and said with its place', async (context) => {
+  const { from, to } = folders(context);
+  const outcome = await copyWindowData(from, to, PORTS);
+  assert.ok(outcome.kind === 'copied');
+  assert.equal(await changedSince(from, outcome.read), undefined);
+
+  put(from, { 'chat-conversations/c2.json': '{"id":"c2","more":1}' });
+
+  assert.equal(await changedSince(from, outcome.read), 'chat-conversations/c2.json');
+  assert.match(lateLine('chat-conversations/c2.json', from), /c2\.json was written in the old folder at the last moment[\s\S]*the newer one is in /);
+});
+
+test('one copy into a folder at a time, and the next may begin when it is done or has failed', async (context) => {
+  const { from, to } = folders(context);
+  const locks = join(from, '..', 'locks');
+  const before = tree(to);
+  let second: unknown;
+
+  const first = await oneCopyInto(to, async () => {
+    second = await oneCopyInto(to, () => Promise.resolve('ran'), locks);
+
+    return 'first';
+  }, locks);
+
+  assert.equal(first, 'first');
+  assert.match((second as { held: string }).held, /another window is copying into that folder/);
+  assert.deepEqual(tree(to), before, 'nothing of the lock is in the folder');
+  await assert.rejects(oneCopyInto(to, () => Promise.reject(new Error('failed')), locks));
+  assert.equal(await oneCopyInto(to, () => Promise.resolve('ran'), locks), 'ran');
 });

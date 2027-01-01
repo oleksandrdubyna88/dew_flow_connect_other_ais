@@ -313,6 +313,8 @@ export class RoundsLogPanel {
 
   private async pushEach(force: boolean): Promise<void> {
     const { rows, usage, spots, totals, consultations, qconsults, gates, team, stores } = this.latest;
+    // With the name of their database: the page empties a tab when another one is chosen, also when both say the same, and takes nothing of a database that it does not show.
+    const ofStore = (type: Region, html: string): { readonly content: string; readonly message: () => unknown } => ({ content: `${stores.token}\n${html}`, message: () => ({ type, html, store: stores.token }) });
     // A RECORD over `Region` rather than a list: adding a region to the union without giving it a
     // push here is then a compile error rather than a region that silently never updates.
     // (gemini, the code round.)
@@ -324,14 +326,10 @@ export class RoundsLogPanel {
       },
       cards: { content: `${stores.token}\n${stores.html}`, message: () => ({ type: 'cards', store: stores.token, stores: stores.html }) },
       usage: { content: usage, message: () => ({ type: 'usage', html: usage }) },
-      spots: { content: spots, message: () => ({ type: 'spots', html: spots }) },
-      consultations: {
-        // With the name of their database: the page empties the tab when another one is chosen, also when both say the same.
-        content: `${stores.token}\n${consultations}`,
-        message: () => ({ type: 'consultations', html: consultations }),
-      },
+      spots: ofStore('spots', spots),
+      consultations: ofStore('consultations', consultations),
       // The Questions tab (S4).
-      qconsults: { content: qconsults, message: () => ({ type: 'qconsults', html: qconsults }) },
+      qconsults: ofStore('qconsults', qconsults),
       // The Gates tab (issue #1228).
       gates: { content: gates, message: () => ({ type: 'gates', html: gates }) },
       // The Team server tab (1.3): its admin flag, its toolbar's state and its pieces.

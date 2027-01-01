@@ -42,7 +42,7 @@ export interface ServersPorts {
 const realSsh = (args: readonly string[], call: SideCall): Promise<SideRun> => {
   const exe = sshExecutable();
 
-  return capture(exe.path, args, false, call.ms, undefined, undefined, call.input ?? '', { cwd: exe.cwd, maxStdoutBytes: call.maxBytes, killTree: true });
+  return capture(exe.path, args, false, call.ms, call.stop, undefined, call.input ?? '', { cwd: exe.cwd, maxStdoutBytes: call.maxBytes, killTree: true });
 };
 
 const answerless = (why: string): SideRun => ({ code: -1, output: '', why });
@@ -102,8 +102,23 @@ const keyOf = (one: Open): string => (one.target === undefined ? `title:${nameOf
 const once = (all: readonly Open[]): readonly Open[] =>
   all.filter((one, index) => all.findIndex((other) => keyOf(other) === keyOf(one)) === index).map((one) => ({ ...one, titles: all.filter((other) => keyOf(other) === keyOf(one)).map((other) => other.title) }));
 
-/** The servers that are open in the terminals, by name: nothing is asked for it. */
-export const serverNames = (terminals: readonly OpenTerminal[]): readonly string[] => [...new Set(once(openServers(terminals)).map(nameOf))];
+/** A server of the open terminals: where it is, or `title:<name>` when its terminal does not say, and how a person calls it. */
+export interface OpenServer {
+  readonly key: string;
+  readonly label: string;
+}
+
+/** The servers that are open in the terminals, each place once: nothing is asked for it. Two places of one name say their place too. */
+export function openPlaces(terminals: readonly OpenTerminal[]): readonly OpenServer[] {
+  const all = once(openServers(terminals)).map((one) => ({ key: keyOf(one), label: nameOf(one), target: one.target }));
+
+  return all.map(({ key, label, target }) => ({ key, label: target !== undefined && all.filter((other) => other.label === label).length > 1 ? `${label} (${key})` : label }));
+}
+
+/** Whether a side that the road found is that server. */
+export const isPlace = ({ key, label }: OpenServer, side: GateSide): boolean =>
+  (key.startsWith('title:') ? [side.label, ...namesOf(side)].includes(label) : placeOfSide(side) === key);
+const placeOfSide = ({ server }: GateSide): string | undefined => server?.place;
 
 // ---- the entries of creds
 

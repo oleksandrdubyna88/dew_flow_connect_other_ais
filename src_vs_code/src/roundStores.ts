@@ -10,7 +10,8 @@
  * <p>The other side's `coai.db` is never opened from here: it is in WAL mode, and its locks do not reach across the boundary. Its own `coai-mcp` is asked. No import of `vscode`.</p>
  */
 import { createHash } from 'node:crypto';
-import type { GateRoad, GateSide } from './gateSides';
+import { isPlace, type OpenServer } from './gateRoadServers';
+import type { GateRoad, GateSide, SideCall } from './gateSides';
 import type { SessionFile } from './rounds';
 import { type DbLog } from './roundsDb';
 import { type Found, type FoundRound, MAX_LIMIT, readFindings, readManyFindings, type RoundKey, type Run } from './roundsDbRead';
@@ -62,8 +63,8 @@ export interface StorePorts {
   readonly samePlace: (one: string, other: string) => Promise<boolean>;
   /** The roads that may be asked at any time. */
   readonly roads: readonly GateRoad[];
-  /** The servers in the open terminals: their names cost nothing, a call is made only at a press. */
-  readonly servers: { readonly names: () => readonly string[]; readonly road: GateRoad };
+  /** The servers in the open terminals: to name them costs nothing, a call is made only at a press. */
+  readonly servers: { readonly open: () => readonly OpenServer[]; readonly road: GateRoad };
   /** The sides this profile was used on. */
   readonly seen: () => readonly string[];
   /** The folders that this window used before. */
@@ -182,10 +183,23 @@ export class RoundStores {
     return this.all().map(plain);
   }
 
-  shown(): ShownStore {
-    const now = this.all().find((one) => one.key === this.current.store.key);
+  /** {@link list} as it stands above the rows: the card of the shown store has the folder that the rows were read from, also when a later look found another one there. */
+  cards(): readonly RoundStore[] {
+    const { store } = this.shown();
 
-    return { ...this.current, token: this.tokenNow(), version: this.version, ...(now === undefined ? {} : { store: { ...plain(now), state: 'ready' } }) };
+    return this.list().map((one) => (one.key === store.key ? { ...store, state: one.state, ...(one.why === undefined ? {} : { why: one.why }) } : one));
+  }
+
+  shown(): ShownStore {
+    return { ...this.current, token: this.tokenNow(), version: this.version, store: { ...this.ofTheRows(), state: 'ready' } };
+  }
+
+  /** What is known now of the shown store, unless that is another folder than the one of the rows. */
+  private ofTheRows(): RoundStore {
+    const { store, token } = this.current;
+    const now = this.list().find((one) => one.key === store.key)!; // the shown one is always listed
+
+    return token === OWN || now.folder === store.folder ? now : store;
   }
 
   private tokenNow(): string {
@@ -222,8 +236,8 @@ export class RoundStores {
 
   /** The servers that nobody pressed yet, and the sides that were used before and cannot be asked now. */
   private unasked(found: readonly Known[]): readonly Known[] {
-    const servers = this.ports.servers.names().filter((name) => !found.some((one) => one.key === serverKey(name)))
-      .map((name): Known => ({ key: serverKey(name), label: name, folder: '', newest: '', state: 'ask' }));
+    const servers = this.ports.servers.open().filter(({ key }) => !found.some((one) => one.key === SERVER + key))
+      .map(({ key, label }): Known => ({ key: SERVER + key, label, folder: '', newest: '', state: 'ask' }));
     const sides = this.ports.seen().filter((label) => label !== this.ports.here && ![...found, ...servers].some((one) => one.label === label))
       .map((label): Known => ({ key: `seen:${label}`, label, folder: '', newest: '', state: this.stateOfSeen(label) }));
 
@@ -284,6 +298,13 @@ export class RoundStores {
 
   private ownStore(told_: Partial<RoundStore> & Pick<RoundStore, 'state' | 'newest'>): Known {
     return { key: OWN, label: this.ports.here, own: true, here: true, flag: '--given-folder', run: (args, call) => this.ports.inFolder(this.ports.ownFolder())(args, call), ...told_, folder: this.ports.ownFolder() };
+  }
+
+  /** The folder that Claude Code uses on this side NOW, when it is another one than the window's: asked again, because its entry may have been changed since the last look. */
+  async claudeHere(): Promise<RoundStore | undefined> {
+    await this.lookHere();
+
+    return claudeFolderHere(this.list());
   }
 
   /** This side: one store when the window and Claude Code use one folder, else two. */
@@ -390,24 +411,27 @@ export class RoundStores {
   async choose(key: string): Promise<void> {
     this.touched = true;
     this.mark = newestStore(this.list())?.newest ?? '';
-    if (key.startsWith(SERVER)) {
-      await this.findServer(key);
-    }
-    await this.open(key, () => true);
+    await (key.startsWith(SERVER) ? this.openServer(key) : this.open(key, () => true));
   }
 
   /** Reads the shown store again, unless it is the window's own or one that only a press may ask. */
   private async again(): Promise<void> {
     const { key } = this.current.store;
-    if (this.pageOpen && key !== OWN && !key.startsWith(SERVER)) {
+    if (this.goesOnShowing() && key !== OWN && !key.startsWith(SERVER)) {
       await this.open(key, () => this.current.store.key === key);
     }
   }
 
-  /** The period of *What it keeps missing* changed: the shown store counts it again. */
+  /** With another store on its way the shown one is not read again: that would take its turn. */
+  private goesOnShowing(): boolean {
+    return this.pageOpen && this.opening === undefined;
+  }
+
+  /** The period of *What it keeps missing* changed: the shown store, or the one on its way, counts it again. */
   async recount(): Promise<void> {
-    if (this.current.store.key !== OWN) {
-      await this.open(this.current.store.key, () => true);
+    const key = this.opening ?? this.current.store.key;
+    if (key !== OWN) {
+      await this.open(key, () => true);
     }
   }
 
@@ -454,12 +478,25 @@ export class RoundStores {
     this.landed();
   }
 
-  /** The road to a server is looked for at the press, and only then. */
-  private async findServer(key: string): Promise<void> {
+  /** The road to a server is looked for at the press, and only then. The press has its turn from the start: a later press, or the end of the page, wins over it. */
+  private async openServer(key: string): Promise<void> {
+    const turn = ++this.turn;
+    this.opening = key;
+    const server = this.serverOf(key);
     const sides = await this.ports.servers.road.sides();
-    const known = (this.groups.get('servers') ?? []).filter((one) => one.key !== key);
-    const label = key.slice(SERVER.length);
-    this.groups.set('servers', [...known, { key, label, folder: '', newest: '', state: 'ask', run: wayTo(key, sides), flag: '--claude-folder', keysAtOnce: KEYS_THROUGH_CREDS }]);
+    if (turn === this.turn) {
+      const known = (this.groups.get('servers') ?? []).filter((one) => one.key !== key);
+      this.groups.set('servers', [...known, { key, label: server.label, folder: '', newest: '', state: 'ask', run: wayTo(server, sides), flag: '--claude-folder', keysAtOnce: KEYS_THROUGH_CREDS }]);
+      await this.open(key, () => true);
+    }
+  }
+
+  /** The server of a card: of the terminals that are open, or one that was found before and whose terminal is closed by now. */
+  private serverOf(key: string): OpenServer {
+    const place = key.slice(SERVER.length);
+    const label = (): string => this.all().find((one) => one.key === key)?.label ?? place;
+
+    return this.ports.servers.open().find((one) => one.key === place) ?? { key: place, label: label() };
   }
 
   // ---- the reads of a round
@@ -492,8 +529,8 @@ export class RoundStores {
     return {
       keysAtOnce: keysAtOnce ?? MAX_LIMIT,
       changed: () => changed,
-      run: (input) => async (args, ms) => {
-        const answer = await start([...args, ...bind], { ms, maxBytes: KEEP_ROWS_BYTES, ...(input === undefined ? {} : { input: input() }) });
+      run: (input, stop) => async (args, ms) => {
+        const answer = await start([...args, ...bind], callOf(ms, input, stop));
         changed ||= answer.code === CHANGED;
         if (answer.code === CHANGED) {
           void this.look(); // another folder by now: the page gets its rounds
@@ -505,8 +542,11 @@ export class RoundStores {
   }
 }
 
+const callOf = (ms: number, input?: () => string, stop?: () => boolean): SideCall =>
+  ({ ms, maxBytes: KEEP_ROWS_BYTES, ...(input === undefined ? {} : { input: input() }), ...(stop === undefined ? {} : { stop }) });
+
 interface BoundRoad {
-  readonly run: (input?: () => string) => Run;
+  readonly run: (input?: () => string, stop?: () => boolean) => Run;
   readonly changed: () => boolean;
   readonly keysAtOnce: number;
 }
@@ -517,7 +557,7 @@ const FAILED: Found = { state: 'failed', findings: [] };
 function manyOf(road: BoundRoad, keys: readonly RoundKey[], stop?: () => boolean): Promise<readonly FoundRound[]> {
   let asked = '';
 
-  return readManyFindings('coai-mcp', keys, (json, use) => { asked = json; return use('-'); }, road.run(() => asked), readFindings, stop);
+  return readManyFindings('coai-mcp', keys, (json, use) => { asked = json; return use('-'); }, road.run(() => asked, stop), readFindings, stop);
 }
 
 /** Every part, or nothing when the folder changed on the way. */
@@ -532,19 +572,16 @@ async function inParts(road: BoundRoad, keys: readonly RoundKey[], stop?: () => 
 }
 
 /** The way to the server of that name, or one that says why there is none. */
-function wayTo(key: string, sides: Awaited<ReturnType<GateRoad['sides']>>): StoreRun {
+function wayTo(server: OpenServer, sides: Awaited<ReturnType<GateRoad['sides']>>): StoreRun {
   const none = (why: string): StoreRun => () => Promise.resolve({ code: -1, output: '', why });
   if ('why' in sides) {
     return none(sides.why);
   }
 
-  return sides.find((one) => keysOf(one).includes(key))?.run ?? none('no open terminal leads there now');
+  return sides.find((one) => isPlace(server, one))?.run ?? none('no open terminal leads there now');
 }
 
-const keysOf = (side: GateSide): readonly string[] => [side.label, ...(side.server?.names ?? [])].map(serverKey);
-
 const SERVER = 'server:';
-const serverKey = (name: string): string => `${SERVER}${name}`;
 
 /** A store as a sentence names it. */
 export const nameOf = (store: Pick<RoundStore, 'label'>): string => (store.label === 'This window' ? 'this window' : store.label === 'The old folder' ? 'the old folder' : store.label);

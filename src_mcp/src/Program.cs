@@ -1037,39 +1037,50 @@ internal static class Program
     {
         // First of all: the settings below read the data folder of this process.
         var entered = Server.Rounds.ClaudeStore.Enter(args, Environment.GetEnvironmentVariable);
-        if (entered.Code != 0)
+
+        return entered.Code != 0 ? Refused(entered) : LogOf(args, entered.Store);
+    }
+
+    /// <summary>Why the log cannot be asked for like this, or nothing. Never 64, which an extension reads as an older binary.</summary>
+    private static string? WhyNoLog(string[] args, Store.LoggedStore? store)
+    {
+        if (store is not null && !Paged(args))
         {
-            return Refused(entered);
+            // Without the answer's `store` the caller would take this server for an older one that passed the flag over.
+            return $"--log names its folder only with --paged: {Install.DataFolder.ClaudeFlag} and {Server.Rounds.ClaudeStore.GivenFlag} need it.";
+        }
+
+        return SinceOf(args) is null ? "--since needs an instant, such as 2026-09-25T00:00:00Z." : null;
+    }
+
+    private static Store.LoggedLog LogRead(string[] args, string dataDir, Store.LoggedStore? store)
+    {
+        // A caller that cannot page also cannot ask for a second page, so its default stays
+        // the three hundred it has always been. (CodeRabbit, on the pull request.)
+        var paged = Paged(args);
+
+        return Store.RoundsQuery.Read(
+            dataDir,
+            Limit(args, paged ? Store.RoundsQuery.DefaultLimit : Store.RoundsQuery.LegacyLimit),
+            Before(args),
+            withFindings: !paged,
+            since: SinceOf(args)!,
+            store: store);
+    }
+
+    private static int LogOf(string[] args, Store.LoggedStore? store)
+    {
+        if (WhyNoLog(args, store) is { } why)
+        {
+            Note(why);
+
+            return BadRequest;
         }
 
         var settings = Server.PanelSettings.FromEnvironment(Environment.GetEnvironmentVariable);
         try
         {
-            // A caller that cannot page also cannot ask for a second page, so its default stays
-            // the three hundred it has always been. (CodeRabbit, on the pull request.)
-            var paged = Paged(args);
-            if (entered.Store is not null && !paged)
-            {
-                // Without the answer's `store` the caller would take this server for an older one that passed the flag over.
-                Note($"--log names its folder only with --paged: {Install.DataFolder.ClaudeFlag} and {Server.Rounds.ClaudeStore.GivenFlag} need it.");
-
-                return BadRequest;
-            }
-            if (SinceOf(args) is not { } since)
-            {
-                Note("--since needs an instant, such as 2026-09-25T00:00:00Z.");
-
-                return 65; // EX_DATAERR — never 64, which an extension reads as an older binary
-            }
-            Console.Out.WriteLine(System.Text.Json.JsonSerializer.Serialize(
-                Store.RoundsQuery.Read(
-                    settings.DataDir,
-                    Limit(args, paged ? Store.RoundsQuery.DefaultLimit : Store.RoundsQuery.LegacyLimit),
-                    Before(args),
-                    withFindings: !paged,
-                    since: since,
-                    store: entered.Store),
-                Server.ServerJsonContext.Default.LoggedLog));
+            Console.Out.WriteLine(System.Text.Json.JsonSerializer.Serialize(LogRead(args, settings.DataDir, store), Server.ServerJsonContext.Default.LoggedLog));
         }
         catch (Exception e) when (Unreadable(e))
         {

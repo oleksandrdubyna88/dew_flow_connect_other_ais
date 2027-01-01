@@ -1217,7 +1217,7 @@ const isStillShown = (panel: PanelProvider, { token, version }: ShownStore): boo
 };
 
 const storesPush = ({ roundStores }: PanelProvider, { token, version, store }: ShownStore): StoresPush =>
-  ({ token, version, html: storesHtml({ stores: roundStores.list(), shown: store, offer: roundStores.offer(), problem: roundStores.problem() }) });
+  ({ token, version, html: storesHtml({ stores: roundStores.cards(), shown: store, offer: roundStores.offer(), problem: roundStores.problem() }) });
 
 const logOf = async (panel: PanelProvider, { read }: ShownStore): Promise<DbLog> => (read === undefined ? panel.roundsLog() : read.log);
 

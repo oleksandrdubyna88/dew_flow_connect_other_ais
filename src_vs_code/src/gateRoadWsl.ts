@@ -15,7 +15,7 @@ import { capture } from './versionProbe';
 export type WslExec = (args: readonly string[], call: SideCall) => Promise<SideRun>;
 
 const realExec: WslExec = (args, call) =>
-  capture(win32.join(system32(), 'wsl.exe'), args, false, call.ms, undefined, undefined, call.input ?? '', { maxStdoutBytes: call.maxBytes, killTree: true, withoutEnv: ['WSLENV', 'HOME'] });
+  capture(win32.join(system32(), 'wsl.exe'), args, false, call.ms, call.stop, undefined, call.input ?? '', { maxStdoutBytes: call.maxBytes, killTree: true, withoutEnv: ['WSLENV', 'HOME'] });
 
 const WSL: GateSideName = { key: 'wsl', label: 'WSL' };
 const ALL: readonly string[] = ['--list', '--quiet'];

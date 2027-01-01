@@ -28,6 +28,8 @@ export interface SideCall {
   readonly input?: string;
   readonly ms: number;
   readonly maxBytes: number;
+  /** Asked while the call runs: true ends it. */
+  readonly stop?: () => boolean;
 }
 
 /** One side that can be asked NOW: good for the call right after the road named it, because a side may stop. */

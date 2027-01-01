@@ -6,7 +6,7 @@ import { dataPlacesHtml, newestText, storesHtml } from '../roundStoresHtml';
 import { bundledLogModule, LOG, NOW, runningDomPage, SESSION, type DomPage } from './roundsLogPageHarness';
 
 const AT = new Date(2026, 11, 31, 12, 0);
-const own: RoundStore = { key: 'own', label: 'Windows', folder: 'D:\\data', newest: '2026-12-11T10:00:00Z', state: 'ready', own: true, here: true, claude: false };
+const own: RoundStore = { key: 'own', label: 'Windows', folder: 'D:\\data', newest: new Date(2026, 11, 11, 10).toISOString(), state: 'ready', own: true, here: true, claude: false };
 const wsl: RoundStore = { key: 'wsl:Ubuntu', label: 'WSL: Ubuntu', folder: '/home/ann/coai-data', newest: '2026-12-31T10:00:00Z', state: 'ready', claude: true };
 const stopped: RoundStore = { key: 'seen:WSL: Debian', label: 'WSL: Debian', folder: '', newest: '', state: 'stopped' };
 const html = (shown: RoundStore): string => storesHtml({ stores: [own, wsl, stopped], shown, offer: undefined, problem: undefined }, AT);
@@ -133,6 +133,38 @@ test('a press that writes is off while the rows are of another database, and on 
   assert.deepEqual(button(), { disabled: false, title: 'Close it' });
   press(page, '[data-command="closeConsultation"]');
   assert.equal(page.sent.find((one) => one['command'] === 'closeConsultation')?.['store'], 'own#1', 'the host writes only into the database that the page showed');
+});
+
+test('a tab of a database that was left does not come back with a late message', () => {
+  const page = runningDomPage(module_);
+  to(page, 'wsl:Ubuntu#a1', wsl, SESSION);
+  for (const type of ['consultations', 'spots', 'qconsults']) {
+    page.message({ type, html: `<p>mine ${type}</p>`, store: 'wsl:Ubuntu#a1' });
+    page.message({ type, html: `<p>late ${type}</p>`, store: 'own#1' });
+    assert.match(page.element(`${type}-body`).innerHTML, new RegExp(`mine ${type}`), type);
+  }
+});
+
+test('the filters offer what the shown database has, and a chosen value stays only when it is there too', () => {
+  const page = runningDomPage(module_);
+  const box = (key: string): { value: string; options: (string | null)[] } => {
+    const one = page.document.querySelectorAll(`[data-filter="${key}"]`)[0]!;
+
+    return { value: one.value, options: one.querySelectorAll('option').map((option) => option.getAttribute('value')) };
+  };
+  const choose = (key: string, value: string): void => { const one = page.document.querySelectorAll(`[data-filter="${key}"]`)[0]!; one.value = value; page.document.dispatch('change', one); };
+  to(page, 'own#1', own, SESSION);
+  to(page, 'claude#1', wsl, SESSION);
+  const { branch, repoPath } = SESSION.state;
+  assert.deepEqual(box('branch').options, ['', branch]);
+  choose('branch', branch);
+  choose('repoPath', repoPath);
+
+  to(page, 'wsl:Ubuntu#a1', wsl, OLD);
+
+  assert.deepEqual(box('branch'), { value: '', options: ['', 'elsewhere'] });
+  assert.equal(box('repoPath').value, repoPath);
+  assert.match(shows(page), /an old round/);
 });
 
 test('the databases show only over what is read from them', () => {

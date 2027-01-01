@@ -34,16 +34,20 @@ internal static class ClaudeStore
         public static readonly Entered Here = new(null, 0, string.Empty);
     }
 
-    /// <summary>Makes the folder of Claude Code the data folder of this process when <paramref name="args"/> ask for it.</summary>
+    /// <summary>Makes the folder that <paramref name="args"/> ask for the data folder of this process; without a flag nothing changes.</summary>
     public static Entered Enter(IReadOnlyList<string> args, Func<string, string?> env)
     {
         var bound = BoundTo(args);
-        var ofClaude = args.Contains(DataFolder.ClaudeFlag);
-        if (!ofClaude && !args.Contains(GivenFlag))
+        if (args.Contains(DataFolder.ClaudeFlag) || args.Contains(GivenFlag))
         {
-            return bound is null ? Entered.Here : new(null, BadRequest, $"{StoreFlag} goes with {DataFolder.ClaudeFlag} or {GivenFlag}");
+            return AsListed(Open(args.Contains(DataFolder.ClaudeFlag), env), bound);
         }
 
+        return bound is null ? Entered.Here : new(null, BadRequest, $"{StoreFlag} goes with {DataFolder.ClaudeFlag} or {GivenFlag}");
+    }
+
+    private static Entered Open(bool ofClaude, Func<string, string?> env)
+    {
         var (hasClient, refusal) = ofClaude ? DataFolder.EnterClaude(env) : (false, PanelSettings.NamedRootMissing(env, File.GetAttributes));
         if (refusal.Length > 0)
         {
@@ -54,12 +58,13 @@ internal static class ClaudeStore
         var place = PlaceOf(dataDir);
         // From here on the run reads the very place that the id is of: a link that is turned to another folder now changes nothing.
         new DataFolder(place, string.Empty).IntoThisProcess();
-        var store = new LoggedStore(IdOf(place), dataDir, hasClient ? "claude" : "none");
 
-        return bound is null || bound == store.Id
-            ? new(store, 0, string.Empty)
-            : new(null, Changed, "the data folder changed since the rounds were listed; list them again");
+        return new(new LoggedStore(IdOf(place), dataDir, hasClient ? "claude" : "none"), 0, string.Empty);
     }
+
+    /// <summary>The folder must be the one that the caller listed, when it names one.</summary>
+    private static Entered AsListed(Entered opened, string? bound) =>
+        bound is null || opened.Store is null || bound == opened.Store.Id ? opened : new(null, Changed, "the data folder changed since the rounds were listed; list them again");
 
     /// <summary>Where a folder really is: two spellings of one place, a link and its target, are one store. A folder that is not there yet is its own place.</summary>
     private static string PlaceOf(string dataDir)

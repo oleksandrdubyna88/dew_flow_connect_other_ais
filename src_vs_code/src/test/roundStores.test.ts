@@ -2,7 +2,7 @@ import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TITLE_PREFIX } from '../credsSessionContract';
-import { serverNames } from '../gateRoadServers';
+import { openPlaces } from '../gateRoadServers';
 import { type GateRoad, type GateSide, sideCommand, type SideRun } from '../gateSides';
 import { isLeftBehind, isOwnToken, OWN, RoundStores, type StorePorts, whileOwn } from '../roundStores';
 import type { StoreRun } from '../roundStoreRead';
@@ -64,7 +64,7 @@ function stores(own: Folder, claude: Folder, more: Partial<StorePorts> = {}): { 
   let landed = 0;
   const all = new RoundStores({
     here: 'Windows', ownFolder: () => own.dir, claude: claude.run, inFolder: () => own.run, samePlace: (one, other) => Promise.resolve(one === other),
-    roads: [], servers: { names: () => [], road: road() }, seen: () => [], kept: () => [], since: () => '', ...more,
+    roads: [], servers: { open: () => [], road: road() }, seen: () => [], kept: () => [], since: () => '', ...more,
   }, () => { landed += 1; });
 
   return { stores: all, landed: () => landed };
@@ -217,7 +217,7 @@ test('the keys of an export travel on stdin, in parts for a server', async () =>
   const plants = new Folder('/srv/coai', DAY('12'));
   let listed = 0;
   const servers: StorePorts['servers'] = {
-    names: () => ['plants'],
+    open: () => [{ key: 'title:plants', label: 'plants' }],
     road: { name: { key: 'servers', label: 'servers' }, onRequest: true, sides: () => { listed += 1; return Promise.resolve([{ key: 'x', label: 'plants', run: plants.run }]); } },
   };
   const { stores: all } = stores(own, own, { servers });
@@ -226,7 +226,7 @@ test('the keys of an export travel on stdin, in parts for a server', async () =>
   assert.equal(listed, 0, 'a server is asked only at a press');
   assert.equal(all.list().at(-1)?.state, 'ask');
 
-  await all.choose('server:plants');
+  await all.choose('server:title:plants');
   const keys = Array.from({ length: 50 }, (_, number) => ({ ...KEY, number }));
   const found = await all.findingsMany(all.shown().token, keys);
 
@@ -247,7 +247,7 @@ test('the keys of an export travel on stdin, in parts for a server', async () =>
 
     return answer;
   };
-  await all.choose('server:plants');
+  await all.choose('server:title:plants');
   plants.id = 'a1';
   const torn = await all.findingsMany(token, keys);
   assert.ok(torn.every((one) => one.found.state === 'failed'));
@@ -338,7 +338,117 @@ test('a moment may travel to another side, and no word that a shell gives a mean
 test('the servers of the open terminals are named without a call', () => {
   const terminal = (name: string, ended = false): { name: string; ended: boolean; creationOptions: object } => ({ name, ended, creationOptions: {} });
 
-  assert.deepEqual(serverNames([terminal(`${TITLE_PREFIX}plants [main]`), terminal(`${TITLE_PREFIX}plants [other]`), terminal(`${TITLE_PREFIX}gone`, true), terminal('bash')]), ['plants']);
+  assert.deepEqual(openPlaces([terminal(`${TITLE_PREFIX}plants [main]`), terminal(`${TITLE_PREFIX}plants [other]`), terminal(`${TITLE_PREFIX}gone`, true), terminal('bash')]), [{ key: 'title:plants', label: 'plants' }]);
+});
+
+test('two servers of one name are two cards, and each press asks its own', async () => {
+  const terminal = (host: string): { name: string; ended: boolean; creationOptions: object } =>
+    ({ name: `${TITLE_PREFIX}plants`, ended: false, creationOptions: { shellPath: '/usr/bin/ssh', shellArgs: ['--', `ann@${host}`, 'tmux'] } });
+  const open = openPlaces([terminal('one.example'), terminal('two.example'), terminal('two.example')]);
+  assert.deepEqual(open, [{ key: 'ann@one.example:22', label: 'plants (ann@one.example:22)' }, { key: 'ann@two.example:22', label: 'plants (ann@two.example:22)' }]);
+
+  const own = new Folder('D:\\data', DAY('20'));
+  const [first, second] = [new Folder('/srv/one', DAY('12')), new Folder('/srv/two', DAY('12'))];
+  const sideAt = (host: string, folder: Folder): GateSide => ({ key: `server:${host}`, label: 'plants', run: folder.run, server: { names: ['plants'], place: `ann@${host}:22` } });
+  const { stores: all } = stores(own, own, { servers: { open: () => open, road: road(sideAt('one.example', first), sideAt('two.example', second)) } });
+  all.pageOpened();
+  await all.look();
+
+  await all.choose('server:ann@two.example:22');
+  assert.equal(all.shown().store.folder, '/srv/two');
+  assert.equal(first.asked.length, 0, 'the other server was not asked');
+  await all.choose('server:ann@one.example:22');
+  assert.equal(all.shown().store.folder, '/srv/one');
+});
+
+test('a later press, a closed page and a look have their place beside a server that is still looked for', async () => {
+  const own = new Folder('D:\\data', DAY('20'));
+  const claude = new Folder('D:\\other', DAY('19'));
+  const plants = new Folder('/srv/coai', DAY('12'));
+  const waiting: (() => void)[] = [];
+  const servers: StorePorts['servers'] = {
+    open: () => [{ key: 'title:plants', label: 'plants' }],
+    road: { name: { key: 'servers', label: 'servers' }, onRequest: true, sides: () => new Promise((found) => { waiting.push(() => { found([{ key: 'x', label: 'plants', run: plants.run }]); }); }) },
+  };
+  const { stores: all } = stores(own, claude, { servers });
+  const isLookedFor = async (calls: number): Promise<void> => { while (waiting.length < calls) { await new Promise((next) => { setImmediate(next); }); } };
+  all.pageOpened();
+  await all.look();
+
+  const left = all.choose('server:title:plants');
+  await isLookedFor(1);
+  await all.choose('claude');
+  waiting[0]!();
+  await left;
+  assert.equal(all.shown().store.folder, 'D:\\other', 'the last press wins');
+
+  const wanted = all.choose('server:title:plants');
+  await isLookedFor(2);
+  claude.newest = DAY('21');
+  await all.look();
+  waiting[1]!();
+  await wanted;
+  assert.equal(all.shown().store.folder, '/srv/coai', 'a look takes no turn of a press');
+
+  await all.choose('claude');
+  const before = plants.asked.length;
+  const closed = all.choose('server:title:plants');
+  await isLookedFor(3);
+  all.pageClosed();
+  waiting[2]!();
+  await closed;
+  assert.equal(plants.asked.length, before, 'a server is not asked for a page that is gone');
+});
+
+test('the card over the rows names the folder that they were read from, until the rows of a new one are here', async () => {
+  const own = new Folder('D:\\data', DAY('20'));
+  const wsl = new Folder('/home/ann/coai-data', DAY('21'));
+  let now = wsl.run;
+  const { stores: all } = stores(own, own, { roads: [road({ ...side('Ubuntu', wsl), run: (args, call) => now(args, call) })] });
+  all.pageOpened();
+  await all.look();
+  const moved = new Folder('/srv/new', DAY('22'));
+  moved.id = 'b2';
+  const { token } = all.shown();
+  let whole = (): void => undefined;
+  const held = new Promise<void>((go) => { whole = go; });
+  // The short look answers of the new folder; the whole log of it is held.
+  now = async (args, call) => {
+    const answer = await moved.run(args, call);
+    if (!args.includes('1')) { await held; }
+
+    return answer;
+  };
+
+  const look = all.look();
+  while (moved.asked.length < 2) { await new Promise((next) => { setImmediate(next); }); }
+  assert.equal(all.shown().token, token);
+  assert.equal(all.shown().store.folder, '/home/ann/coai-data');
+  assert.equal(all.cards().find((one) => one.key === 'wsl:Ubuntu')?.folder, '/home/ann/coai-data');
+  assert.equal(all.list().find((one) => one.key === 'wsl:Ubuntu')?.folder, '/srv/new', 'Setup says what is there now');
+
+  whole();
+  await look;
+  assert.equal(all.shown().store.folder, '/srv/new');
+  assert.equal(all.cards().find((one) => one.key === 'wsl:Ubuntu')?.folder, '/srv/new');
+});
+
+test('giving up an export reaches the call that runs', async () => {
+  const own = new Folder('D:\\data', DAY('11'), 'none');
+  const claude = new Folder('D:\\other', DAY('20'));
+  const { run } = claude;
+  let stop: (() => boolean) | undefined;
+  claude.run = (args, call) => { if (args[0] === '--findings-many') { stop = call.stop; } return run(args, call); };
+  const { stores: all } = stores(own, claude);
+  await all.look();
+  await all.choose('claude');
+  let given = false;
+
+  await all.findingsMany(all.shown().token, [KEY], () => given);
+
+  assert.equal(stop?.(), false);
+  given = true;
+  assert.equal(stop?.(), true);
 });
 
 test('a side that is not up is named and not started, and an old folder stays readable', async () => {

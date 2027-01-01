@@ -19,6 +19,12 @@ test('the folder that is named is the only one the program hears of, and the key
   assert.equal(answer.output, 'keys|/home/ann/coai-data|', 'a side is in the folder already, and must not be put there twice');
 });
 
+test('a call that is given up ends its program', async () => {
+  const answer = await localRun(() => process.execPath, '/home/ann/coai-data')(['-e', 'setTimeout(() => {}, 60000)'], { ...CALL, ms: 50_000, stop: () => true });
+
+  assert.equal(answer.ended, 'stopped');
+});
+
 test('without an installed coai-mcp the reason is said, and nothing is started', async () => {
   assert.match(String((await localRun(() => undefined)([], CALL)).why), /not installed/);
 });

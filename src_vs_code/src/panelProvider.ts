@@ -111,7 +111,6 @@ import { DbLog } from './roundsDb';
 import { LogPeriod, sinceOf } from './logPeriod';
 import { thisSideLabel } from './consultantSides';
 import { keptFolders, sayResult, useOneFolder } from './oneFolderCommand';
-import { claudeFolderHere } from './roundStores';
 import { roundStoresOf } from './roundStoresHost';
 import type { OneFolderResult } from './roundStoresHtml';
 import { NO_NOTES, ProviderNotes, ProvidersAnswer, type SettingProblem, withoutCovered } from './providers';
@@ -1224,10 +1223,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   private oneFolder: OneFolderResult | undefined;
 
   async useOneFolder(): Promise<void> {
-    if (claudeFolderHere(this.roundStores.list()) === undefined) {
-      await this.roundStores.look(); // the command may be the first thing that happens in this window
-    }
-    const result = await useOneFolder(this.context, this.roundStores.list());
+    const result = await useOneFolder(this.context, () => this.roundStores.claudeHere());
     this.oneFolder = result ?? this.oneFolder;
     this.sayOneFolder(result);
     void this.phrasesChanged(); // the phrase file is written into the folder of now

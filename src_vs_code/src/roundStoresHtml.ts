@@ -170,8 +170,23 @@ export const STORES_SCRIPT = `
   }
   /** Only the cards: an answer about another database, while the rows stay. */
   function cardsPushed(message) {
-    if (message.store === STORE) { document.getElementById('stores').innerHTML = message.stores; }
+    if (isOfThis(message)) { document.getElementById('stores').innerHTML = message.stores; }
   }
+  /** The filters offer what the rows of this database have; a value that is not there any more is no filter. */
+  function facetsFit() {
+    var boxes = document.querySelectorAll('[data-filter]');
+    for (var i = 0; i < boxes.length; i++) {
+      var key = boxes[i].getAttribute('data-filter');
+      var names = {};
+      ROWS.forEach(function (r) { [].concat(key === 'vendor' ? r.vendors : r[key]).forEach(function (v) { if (v) { names[v] = key === 'repoPath' ? r.repoName : v; } }); });
+      var kept = Object.prototype.hasOwnProperty.call(names, state.filters[key]) ? state.filters[key] : '';
+      state.filters[key] = kept;
+      boxes[i].innerHTML = '<option value="">any</option>' + Object.keys(names).sort(function (a, b) { return a.localeCompare(b); }).map(function (v) { return '<option value="' + esc(v) + '">' + esc(names[v]) + '</option>'; }).join('');
+      boxes[i].value = kept;
+    }
+  }
+  /** What a message says is of the database on the page: an answer that was on its way to another one, or to a page before this one, is not. */
+  function isOfThis(message) { return message.store === undefined || message.store === STORE; }
   /** A database whose rounds are all older than the dates on the page shows them, not an empty table. */
   function datesFit() {
     var rounds = ROWS.filter(function (r) { return inView(r, 'rounds'); });
@@ -230,7 +245,7 @@ export interface OneFolderResult {
 }
 
 const explained = (target: RoundStore): string =>
-  `<div class="hint">“Use one folder” makes this window keep its data where ${escapeHtml(program(target))} keeps it: <code>${escapeHtml(target.folder)}</code>. Chats and phrases are copied and checked first. The old folder stays as it is.</div>`;
+  `<div class="hint">“Use one folder” makes this window keep its data where ${escapeHtml(program(target))} keeps it: <code>${escapeHtml(target.folder)}</code>. Its chats are copied and checked first. The old folder stays as it is.</div>`;
 
 const resultLines = ({ done, lines, already = [] }: OneFolderResult): string => lines.map((one) => `<div class="${done ? 'hint' : 'stale'}" role="status">${escapeHtml(one)}</div>`).join('\n') + notReplaced(already);
 

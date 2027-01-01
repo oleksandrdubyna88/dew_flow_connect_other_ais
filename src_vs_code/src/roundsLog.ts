@@ -2328,6 +2328,7 @@ ${TEAM_TAB_SCRIPT}
       return;
     }
     if (message.type === 'consultations' && typeof message.html === 'string') {
+      if (!isOfThis(message)) { return; }
       told.consultations = true;
       replaceKeepingFolds(document.getElementById('consultations-body'), message.html);
       filterConsultations();
@@ -2336,6 +2337,7 @@ ${TEAM_TAB_SCRIPT}
     }
     // The Questions tab (S4): replaced whole, its open folds kept open, as the Consultations tab's are.
     if (message.type === 'qconsults' && typeof message.html === 'string') {
+      if (!isOfThis(message)) { return; }
       told.qconsults = true;
       replaceKeepingFolds(document.getElementById('qconsults-body'), message.html);
       return;
@@ -2346,6 +2348,7 @@ ${TEAM_TAB_SCRIPT}
       return;
     }
     if (message.type === 'spots' && typeof message.html === 'string') {
+      if (!isOfThis(message)) { return; }
       told.spots = true;
       document.getElementById('spots-body').innerHTML = message.html;
       return;
@@ -2366,7 +2369,7 @@ ${TEAM_TAB_SCRIPT}
     }
     if (message.type === 'cards') { cardsPushed(message); return; }
     if (message.type === 'found' && typeof message.id === 'string') {
-      if (message.store !== undefined && message.store !== STORE) { return; } // the same round in a database that was left meanwhile
+      if (!isOfThis(message)) { return; } // the same round in a database that was left meanwhile
       for (var f = 0; f < ROWS.length; f++) {
         if (ROWS[f].key === message.id) {
           ROWS[f] = Object.assign({}, ROWS[f], {
@@ -2399,7 +2402,7 @@ ${TEAM_TAB_SCRIPT}
         ? r
         : Object.assign({}, r, { found: was.found, foundState: was.foundState, orders: was.orders });
     });
-    try { if (other) { ownOnly(); datesFit(); } render(); } catch (e) { failed(String(e && e.message ? e.message : e)); }
+    try { if (other) { ownOnly(); datesFit(); facetsFit(); } render(); } catch (e) { failed(String(e && e.message ? e.message : e)); }
   });
   // The listener is attached, so from this moment a push can actually be RECEIVED. Until this word
   // the panel sends nothing: postMessage answers true for a webview that merely exists, and one
