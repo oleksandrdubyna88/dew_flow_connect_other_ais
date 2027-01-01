@@ -35,8 +35,9 @@ export const CONSULT_STATS_CSS = `
 export const CONSULT_STATS_SCRIPT = `
   function consultCounted() {
     var view = document.getElementById('consult-stats');
-    if (!view) { return false; }
-    consultationsPeriod = view.getAttribute('data-of-period');
+    var period = view && view.getAttribute('data-of-period');
+    if (!period) { return false; }
+    consultationsPeriod = period;
     markPeriod('consultations', consultationsPeriod);
     document.getElementById('consultations-none').hidden = true;
     return true;

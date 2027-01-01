@@ -50,11 +50,13 @@ test('the table says for each work what every step owed and got, and one not ans
   assert.equal(textOf(page, '.consult-who tbody td').at(-1), '—', 'a consultant whose checks are not in the answer has no number');
 });
 
-test('with three consultants in the period a partial answer is not called 1 of 2', () => {
-  const html = drawn(statsOf({ consultants: [...WIRE.consultants, { ...WIRE.consultants[0], consultant: 'gemini' }] }));
+test('with three consultants in the period a partial answer is not called 1 of 2, and a second model is no third consultant', () => {
+  const more = (over: Readonly<Record<string, string>>): string => drawn(statsOf({ consultants: [...WIRE.consultants, { ...WIRE.consultants[0], ...over }] }));
+  const html = more({ consultant: 'gemini' });
 
   assert.doesNotMatch(html, /1 of 2<\/span>/);
   assert.match(html, /1 not all answered/);
+  assert.match(more({ model: 'another' }), /1 of 2<\/span>/);
 });
 
 test('a call is one row with everybody it asked, and who did not answer says why', () => {

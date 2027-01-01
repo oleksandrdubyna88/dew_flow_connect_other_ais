@@ -75,8 +75,8 @@ const workName = ({ repo, repoPath, branch }: Pick<ConsultWork, 'repo' | 'repoPa
 const line = (kind: string, text: string): string => `<span class="${kind}">${text}</span>`;
 const some = (count: number, kind: string, text: string): readonly string[] => (count > 0 ? [line(kind, text)] : []);
 
-/** `1 of 2` is true only where no more than two were ever asked. */
-const partSaid = (consultants: readonly ConsultantCount[]): string => (consultants.length === 2 ? '1 of 2' : NOT_ALL);
+/** `1 of 2` is true only where no more than two were ever asked; one of them may have had two models. */
+const partSaid = (consultants: readonly ConsultantCount[]): string => (new Set(consultants.map((one) => one.consultant)).size === 2 ? '1 of 2' : NOT_ALL);
 const NOT_ALL = 'not all';
 
 const sumLines = (one: StepCount, part: string): readonly string[] => [
@@ -158,7 +158,7 @@ function callsTable(calls: readonly ConsultCall[], prices: ConsultPrices, now: D
 
 function callRow(call: ConsultCall, closable: boolean, prices: ConsultPrices, now: Date): string {
   return `<tr><td>${escapeHtml(momentOf(call.startedUtc, now))}</td><td>${stepCell(call)}</td><td>${forCell(call)}</td><td>${whoCell(call)}</td><td>${escapeHtml(workName(call))}</td>
-    <td class="num">${call.turn ?? '—'}</td><td>${endCell(call, now)}</td><td>${outcomeCell(call)}${closable ? closeControl(call) : ''}</td>
+    <td class="num">${call.turn || '—'}</td><td>${endCell(call, now)}</td><td>${outcomeCell(call)}${closable ? closeControl(call) : ''}</td>
     <td class="num">${each(call, tokensOf)}</td><td class="num cost">${each(call, (one) => costOf(one, prices))}</td>
     <td class="what">${foldedCell(call.problem, `${call.id}:problem`)}</td><td class="what">${adviceCell(call)}</td></tr>`;
 }
