@@ -183,19 +183,19 @@ const leaves = (shown: GateRow, row: GateRow): boolean => (shown.state === row.s
  * for the person, or was chosen elsewhere). A row whose state is the same leaves the panel alone, so a note being typed stays. A choice is
  * for good: a listing from before it, or a short one that does not hold the file any more, takes nothing back.
  */
-function redraw(open: OpenPanel, fresh: GateRow): void {
+function redraw(open: OpenPanel, fresh: GateRow, sent: readonly GatePicture[] = []): void {
   const row = rowToShow(open, fresh);
   if (row !== open.row) {
-    forgetPictures(open, row);
+    forgetPictures(open, row, sent);
     open.row = row;
     draw(open);
   }
 }
 
-/** The choice was made elsewhere: the pictures of a note that was being written here are not the ones of that choice. */
-function forgetPictures(open: OpenPanel, row: GateRow): void {
-  if (open.row.state === 'waiting' && row.state !== 'waiting' && !open.sending) {
-    open.pictures = [];
+/** The file is decided: the pictures of a note that was being written here go, also while that note is on its way. Only the ones of the choice made here stay. */
+function forgetPictures(open: OpenPanel, row: GateRow, sent: readonly GatePicture[]): void {
+  if (open.row.state === 'waiting' && row.state !== 'waiting') {
+    open.pictures = sent;
   }
 }
 
@@ -219,7 +219,7 @@ function drawAgain(open: OpenPanel, fresh: GateRow, language: GateLanguage): voi
     return;
   }
   const row = rowToShow(open, fresh);
-  forgetPictures(open, row);
+  forgetPictures(open, row, []);
   open.row = row;
   open.language = language;
   draw(open);
@@ -241,8 +241,7 @@ function answer(open: OpenPanel, row: GateRow, click: Click, said: GateChooseRes
     return;
   }
   if (said.recorded) {
-    open.pictures = click.pictures;
-    redraw(open, decidedRow(row, click.choice, click.note, new Date(), click.pictures));
+    redraw(open, decidedRow(row, click.choice, click.note, new Date(), click.pictures), click.pictures);
   } else {
     open.ended = said.done;
     tell(open, { ...said, sentence: inWords(open, said) });

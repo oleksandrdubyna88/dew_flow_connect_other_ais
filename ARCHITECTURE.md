@@ -104,7 +104,7 @@ that its own ssh was started with; where nobody says one, and two open servers h
 the words nor the pictures. The page holds the words, and the extension's host the bytes of an unsent note, in memory and for one panel
 (`gatePictures.ts`); they end when the panel closes or the file is decided elsewhere. Send passes the note, the pictures and the words under
 each through stdin to `--gate-choose-images`, a mode of its own: a server before it ends with 64 and records nothing, where an
-unknown flag would be refused as a bad choice. Under the session's claim the server checks them again (`GateImages`), writes
+unknown flag would be refused as a bad choice. The server checks them again (`GateImages`), and under the session's claim writes
 `note-images/` and only then `choice.json`, which names each picture with its words; a failed write records nothing. One reader gives
 their absolute paths to the listing and to `variant_choice`, and takes no name that the server does not write itself. The session, the
 database and the reviewers get the note and the words under the pictures as one text; only the agent gets the files. The listing says

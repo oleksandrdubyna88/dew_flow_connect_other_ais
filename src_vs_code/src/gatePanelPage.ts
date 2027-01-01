@@ -218,6 +218,9 @@ const PANEL_SCRIPT = `(function () {
   function showNote(on) {
     noteRow.hidden = !on;
     addNote.setAttribute('aria-expanded', String(on));
+    if (on && !send) {
+      askForPictures();
+    }
     if (note) {
       addNote.textContent = on ? words.hideNote : note.value.trim() === '' && pictures.length === 0 ? words.addNote : words.showNote;
     }
@@ -289,8 +292,8 @@ ${NOTE_SCRIPT}
       vscode.postMessage(message);
     });
   }
-  askForPictures();
   if (send) {
+    askForPictures();
     refreshSend();
   }
 
@@ -366,10 +369,10 @@ const framed = (gateHtml: string): string => gateHtml.replace(OLD_LABEL, OLD_LAB
 const chosenMark = (row: GateRow): string => (isDecided(row) ? ` data-chosen="${escapeHtml(row.chosen ?? '')}"` : '');
 
 /** The words the page's script writes itself, as data: the script is the same in every language. */
-function scriptWords(words: GateWords): string {
+function scriptWords(words: GateWords, row: GateRow): string {
   const { hideNote, addNote, showNote, needsNote, sending, full, exitFull } = words;
 
-  return escapeHtml(JSON.stringify({ hideNote, addNote, showNote, needsNote, sending, full, exitFull, ...noteWords(words) }));
+  return escapeHtml(JSON.stringify({ hideNote, addNote, showNote, needsNote, sending, full, exitFull, ...noteWords(words, row) }));
 }
 
 const iconButton = (id: string, icon: string, says: string): string =>
@@ -413,7 +416,7 @@ export function gatePanelHtml(input: GatePanelInput): string {
 <style>
 ${PANEL_STYLE}</style>
 </head>
-<body${railed ? ' class="railed"' : ''} data-file="${escapeHtml(row.fileId)}" data-sha="${escapeHtml(row.sha256)}" data-words="${scriptWords(words)}" data-texts="${view.texts}" data-screens="${view.screens}"${chosenMark(row)}>
+<body${railed ? ' class="railed"' : ''} data-file="${escapeHtml(row.fileId)}" data-sha="${escapeHtml(row.sha256)}" data-words="${scriptWords(words, row)}" data-texts="${view.texts}" data-screens="${view.screens}"${chosenMark(row)}>
 <header class="bar">
 <div class="row">
   ${title(at)}${choice(at)}

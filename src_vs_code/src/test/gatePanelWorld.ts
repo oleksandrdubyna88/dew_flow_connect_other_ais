@@ -116,6 +116,9 @@ export class PanelWorld {
     return event.defaultPrevented;
   }
 
+  /** Opens the note of a decided file. */
+  async opensNote(): Promise<void> { this.id('add-note').click(); await this.settled(); }
+
   /** Presses Send and waits for the answer of the side that owns the file. */
   async sends(): Promise<void> {
     const answered = new Promise<void>((resolve) => { this.answered = resolve; });

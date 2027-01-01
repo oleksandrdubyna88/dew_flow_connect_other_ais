@@ -1,7 +1,7 @@
 /**
  * The screenshots of a gate's note (issue #1255): what may be added, what goes to the server, and what it may answer.
  *
- * <p>The person pastes them in the panel. Their bytes live in the extension's memory until the choice is recorded or the panel is closed (`gatePanel.ts`), and
+ * <p>The person pastes them in the panel. Their bytes live in the extension's memory until the panel is closed or the file is decided elsewhere (`gatePanel.ts`), and
  * travel through stdin only: no file is written on the way. `coai-mcp` checks them again and keeps them beside the gate file, where the agent reads them.</p>
  */
 import { pastedImage } from './chatImage';
@@ -38,7 +38,7 @@ const STARTS: Readonly<Record<string, RegExp>> = {
   'image/gif': /^474946383[79]61/,
   'image/webp': /^52494646.{8}57454250/,
 };
-const startsAs = (type: string, base64: string): boolean => STARTS[type]!.test(Buffer.from(base64.slice(0, 24), 'base64').toString('hex'));
+const startsAs = (type: string, base64: string): boolean => STARTS[type]?.test(Buffer.from(base64.slice(0, 24), 'base64').toString('hex')) === true;
 
 /** The type of a file's bytes, for a picture that is read back. */
 export const typeOf = (bytes: Buffer): string | undefined => Object.keys(STARTS).find((type) => STARTS[type]!.test(bytes.subarray(0, 16).toString('hex')));

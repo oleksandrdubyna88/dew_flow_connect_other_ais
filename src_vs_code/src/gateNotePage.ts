@@ -8,7 +8,7 @@
 import { escapeHtml } from './escapeHtml';
 import { filled, type GateWords } from './gatePanelWords';
 import { type GateNotePicture, type GateRow, isDecided } from './gatesList';
-import { MOST_PICTURE_BYTES } from './gatePictures';
+import { MOST_PICTURE_BYTES, MOST_PICTURES } from './gatePictures';
 
 /** What the column is written from. */
 export interface NoteOf {
@@ -28,8 +28,8 @@ export function noteColumn(at: NoteOf): string {
 /** Says that the host holds pictures for this page: the script asks for them, and Send waits until they are here. */
 const asks = ({ pictures }: NoteOf): string => (pictures > 0 ? ' data-pictures' : '');
 
-const written = ({ words }: NoteOf): string => `<label for="note">${words.noteLabel}</label>
-<textarea id="note" rows="4" placeholder="${escapeHtml(words.notePlaceholder)}"></textarea>
+const written = ({ words, row }: NoteOf): string => `<label for="note">${words.noteLabel}</label>
+<textarea id="note" rows="4" placeholder="${escapeHtml(row.side?.textOnly === true ? words.notePlaceholder : `${words.notePlaceholder} ${words.addPicture}`)}"></textarea>
 <div id="pictures"></div>
 <div id="more-pictures" class="hint" hidden>${escapeHtml(words.morePictures)}</div>`;
 
@@ -53,9 +53,13 @@ function sentPictures(at: NoteOf, images: readonly GateNotePicture[]): string {
 /** The side of a file as the sentences about its server name it. */
 export const sideName = (row: GateRow, words: GateWords): string => row.side?.label ?? words.thisSide;
 
-/** The words that the note's script writes itself. */
-export const noteWords = ({ picture, pictureWords, removePicture, openPicture, pictureGone, readingPicture, sendingPictures, notPicture, tooLarge }: GateWords): object =>
-  ({ picture, pictureWords, removePicture, openPicture, pictureGone, readingPicture, sendingPictures, notPicture, tooLarge });
+/** The words that the note's script writes itself. `noPictures` is there only for a side that can never take one; the host knows about a server that is too old. */
+export function noteWords(words: GateWords, row: GateRow): object {
+  const { picture, pictureWords, removePicture, openPicture, pictureGone, readingPicture, sendingPictures, notPicture, tooLarge, tooMany } = words;
+  const noPictures = row.side?.textOnly === true ? filled(words.textOnly, sideName(row, words)) : undefined;
+
+  return { picture, pictureWords, removePicture, openPicture, pictureGone, readingPicture, sendingPictures, notPicture, tooLarge, tooMany, noPictures };
+}
 
 export const NOTE_STYLE = `  #note-row { width: min(340px, 42vw); box-sizing: border-box; overflow-y: auto; padding: 8px 10px; border-left: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder)); }
   .noted { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 6px; }
@@ -84,6 +88,8 @@ export const NOTE_SCRIPT = `
   let reading = 0; // pictures that are not here yet: Send waits for them
   let closed = false; // sent, or over: nothing is added or taken away
   let pasted = 0;
+  let refused = ''; // why a picture of the last paste was not added: it stays said while the others come
+  let asked = false; // the host was asked for the pictures it holds, and has not answered
   const wait = {}; // what was given to the host and not answered yet, by the number of the paste
 
   function showBig(src) {
@@ -161,6 +167,7 @@ export const NOTE_SCRIPT = `
   }
   function setClosed(on) {
     closed = on;
+    note.disabled = on;
     pictures.forEach(function (one) { one.text.disabled = on; one.remove.disabled = on; });
   }
 
@@ -176,17 +183,32 @@ export const NOTE_SCRIPT = `
   }
   function readDone(problem) {
     reading -= 1;
-    said.textContent = problem;
+    refused = problem || refused;
+    sayReading();
+  }
+  function sayReading() {
+    said.textContent = refused || (reading > 0 ? words.readingPicture : '');
     refreshSend();
   }
+  // What is refused here is not even read; the host checks the rest.
+  function refusal(file) {
+    if (words.noPictures) {
+      return words.noPictures;
+    }
+    if (pictures.length + reading >= ${MOST_PICTURES}) {
+      return words.tooMany;
+    }
+    return file.size > ${MOST_PICTURE_BYTES} ? words.tooLarge : '';
+  }
   function readPicture(file) {
-    if (file.size > ${MOST_PICTURE_BYTES}) {
-      said.textContent = words.tooLarge;
+    const problem = refusal(file);
+    if (problem) {
+      refused = problem;
+      sayReading();
       return;
     }
     reading += 1;
-    refreshSend();
-    said.textContent = words.readingPicture;
+    sayReading();
     const reader = new FileReader();
     reader.onerror = function () { readDone(words.notPicture); };
     reader.onload = function () {
@@ -202,6 +224,7 @@ export const NOTE_SCRIPT = `
       if (files.length > 0) {
         event.preventDefault();
         showNote(true);
+        refused = '';
         files.forEach(readPicture);
       }
     });
@@ -221,6 +244,10 @@ export const NOTE_SCRIPT = `
   }
   // The pictures that the host holds for a page that was just written.
   function heedPictures(message) {
+    if (!asked) {
+      return;
+    }
+    asked = false;
     if (send) {
       message.images.forEach(function (one) { addPicture(one.n, one.src, (keptWords[one.n] || '')); });
       readDone('');
@@ -229,6 +256,10 @@ export const NOTE_SCRIPT = `
     }
     message.images.forEach(function (one) {
       const slot = noteRow.querySelector('[data-slot="' + one.n + '"]');
+      if (!slot) {
+        return;
+      }
+      slot.textContent = '';
       if (one.src) {
         slot.appendChild(thumb(one.src, one.n));
       } else {
@@ -238,9 +269,13 @@ export const NOTE_SCRIPT = `
   }
   const heeds = { pictured: heedPicture, pictures: heedPictures };
   let keptWords = {};
+  // Once for a page: at once for a note that is being written, and for a sent one when it is opened.
   function askForPictures() {
     if (noteRow && noteRow.hasAttribute('data-pictures')) {
+      noteRow.removeAttribute('data-pictures');
+      asked = true;
       reading += send ? 1 : 0;
+      noteRow.querySelectorAll('[data-slot]').forEach(function (slot) { slot.textContent = words.readingPicture; });
       vscode.postMessage({ type: 'pictures' });
     }
   }

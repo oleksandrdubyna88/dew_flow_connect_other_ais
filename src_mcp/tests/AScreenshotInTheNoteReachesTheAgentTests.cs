@@ -118,7 +118,7 @@ public sealed class AScreenshotInTheNoteReachesTheAgentTests : FakeCliRoundTests
         }
     }
 
-    public static TheoryData<string> Refused => ["six", "large", "together", "number", "twice", "svg", "bytes", "base64", "json", "null"];
+    public static TheoryData<string> Refused => ["six", "large", "together", "number", "twice", "svg", "bytes", "base64", "json", "null", "nothing"];
 
     [Theory]
     [MemberData(nameof(Refused))]
@@ -133,13 +133,15 @@ public sealed class AScreenshotInTheNoteReachesTheAgentTests : FakeCliRoundTests
         {
             "six" => Send(meta, "v1", "n", [.. Enumerable.Range(1, 6).Select(n => one with { N = n })]),
             "large" => Send(meta, "v1", "n", Picture(1, [.. large, 1], "image/png")),
-            "together" => Send(meta, "v1", "n", [.. Enumerable.Range(1, 3).Select(n => Picture(n, large, "image/png"))]),
+            // One byte over 12 MB, and as text still less than stdin may have.
+            "together" => Send(meta, "v1", "n", Picture(1, large, "image/png"), Picture(2, large, "image/png"), Picture(3, [.. large[..(2 * 1024 * 1024)], 1], "image/png")),
             "number" => Send(meta, "v1", "n", one with { N = 0 }),
             "twice" => Send(meta, "v1", "n", one, one),
             "svg" => Send(meta, "v1", "n", Picture(1, "<svg/>"u8.ToArray(), "image/svg+xml")),
             "bytes" => Send(meta, "v1", "n", Picture(1, Png, "image/jpeg")),
             "base64" => Send(meta, "v1", "n", one with { Base64 = "not base64!" }),
             "json" => Send(meta, "v1", "{ damaged"u8.ToArray()),
+            "nothing" => Send(meta, "v1", """{"note":"n","images":[null]}"""u8.ToArray()),
             _ => Send(meta, "v1", "null"u8.ToArray()),
         };
 
@@ -148,7 +150,7 @@ public sealed class AScreenshotInTheNoteReachesTheAgentTests : FakeCliRoundTests
         NothingIsRecorded(FolderOf(State()));
 
         // The largest that is allowed is taken, so each refusal above is that one rule.
-        Send(meta, "v1", "n", Picture(1, large, "image/png"), one with { N = 2 }).Should().Be(GatesMode.Done, _said.ToString());
+        Send(meta, "v1", "n", Picture(1, large, "image/png"), Picture(2, large, "image/png"), Picture(3, large[..(2 * 1024 * 1024)], "image/png")).Should().Be(GatesMode.Done, _said.ToString());
     }
 
     [Fact]
@@ -156,7 +158,7 @@ public sealed class AScreenshotInTheNoteReachesTheAgentTests : FakeCliRoundTests
     {
         var (_, meta) = await Waiting();
         var folder = FolderOf(State());
-        foreach (var rest in new[] { "note-images", "note-images.1.tmp" })
+        foreach (var rest in new[] { "note-images", $"note-images.{Guid.NewGuid():N}.tmp", "note-images-backup" })
         {
             Directory.CreateDirectory(Path.Combine(folder, rest));
             File.WriteAllBytes(Path.Combine(folder, rest, "2.png"), Png);
@@ -165,7 +167,7 @@ public sealed class AScreenshotInTheNoteReachesTheAgentTests : FakeCliRoundTests
         Send(meta, "v1", "n", Picture(1, Jpeg, "image/jpeg")).Should().Be(GatesMode.Done, _said.ToString());
         Send(meta, "v1", "late", Picture(1, Png, "image/png")).Should().Be(GatesMode.Stale);
 
-        Directory.GetDirectories(folder).Select(Path.GetFileName).Should().Equal("note-images");
+        Directory.GetDirectories(folder).Select(Path.GetFileName).Should().BeEquivalentTo("note-images", "note-images-backup");
         Directory.GetFiles(Path.Combine(folder, "note-images")).Select(Path.GetFileName).Should().Equal("1.jpg");
         File.ReadAllBytes(Path.Combine(folder, "note-images", "1.jpg")).Should().Equal(Jpeg);
     }
@@ -180,6 +182,7 @@ public sealed class AScreenshotInTheNoteReachesTheAgentTests : FakeCliRoundTests
         Send(meta, "v1", "n", Picture(1, Png, "image/png")).Should().Be(GatesMode.NotRead);
 
         GateFiles.ReadChoice(folder).Should().BeNull("the person can send it again");
+        Directory.GetDirectories(folder).Should().BeEmpty("no screenshot stays that no choice names");
     }
 
     [Fact]
@@ -190,6 +193,7 @@ public sealed class AScreenshotInTheNoteReachesTheAgentTests : FakeCliRoundTests
         File.WriteAllBytes(Path.Combine(folder, "2.png"), Png);
         Directory.CreateDirectory(Path.Combine(folder, "note-images"));
         File.WriteAllBytes(Path.Combine(folder, "note-images", "1.png"), Png);
+        File.WriteAllBytes(Path.Combine(folder, "note-images", "none"), Png);
         string[] names = ["1.png", "../2.png", Path.Combine(folder, "2.png"), "3.png", "1.png\n"];
         var choice = new GateChoiceRecord(1, meta.FinalSha256, "v1", "One", "n", "person", [], DateTime.UtcNow,
             [.. names.Select((name, i) => new GateStoredImage(i + 1, name, "words"))]);

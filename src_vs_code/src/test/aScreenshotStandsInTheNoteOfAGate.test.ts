@@ -87,6 +87,7 @@ test('each pasted picture has its own words; taken away they go up into the note
     images: [{ n: 2, type: 'image/png', base64: OTHER, text: 'this button' }, { n: 3, type: 'image/png', base64: PNG, text: 'the list' }],
   }, 'a picture keeps its number when another one goes: the note may name it');
   assert.equal(world.doc.getElementById('send'), null);
+  await world.opensNote();
   assert.deepEqual(world.shown, [url(OTHER), url(PNG)], 'the sent note shows its pictures');
   assert.ok(world.doc.querySelector('.count')!.textContent.endsWith(': 2'));
 });
@@ -103,8 +104,9 @@ test('a picture that cannot go is refused when it is pasted, in the language of 
   };
 
   const creds = await at({ side: { ...server1, textOnly: true } });
-  await creds.paste([clip(PNG)]);
-  assert.equal(creds.said, filled(words.textOnly, 'rose'));
+  await creds.paste([{ size: MOST_PICTURE_BYTES + 1, data: url(PNG) }]);
+  assert.equal(creds.said, filled(words.textOnly, 'rose'), 'a smaller one would not go either');
+  assert.ok(!creds.id('note').getAttribute('placeholder')!.includes('Ctrl+V'));
   const old = await at({ side: server1, takesPictures: undefined as never });
   await old.paste([clip(PNG)]);
   assert.equal(old.said, filled(words.oldServer, 'rose'));
@@ -124,7 +126,12 @@ test('a picture that cannot go is refused when it is pasted, in the language of 
   }
   await world.paste([{ ...clip(PNG), broken: true }]);
   assert.equal(world.said, words.notPicture);
-  await world.paste(Array.from({ length: 6 }, () => clip(PNG)));
+  const before = world.posted.length;
+  await world.paste([clip(PNG), { size: 20, data: url(Buffer.from('text').toString('base64')) }, ...Array.from({ length: 8 }, () => clip(PNG))]);
+  assert.equal(world.posted.length - before, 5, 'what is over the limit is not read');
+  assert.equal(world.cards.length, 4);
+  assert.notEqual(world.said, '', 'a picture that came does not hide why another one did not');
+  await world.paste([clip(PNG), clip(PNG)]);
   assert.equal(world.cards.length, 5, 'the newest listing says that this server was updated meanwhile');
   assert.equal(world.said, words.tooMany);
   assert.equal(world.send.disabled, false);
@@ -180,6 +187,8 @@ test('a decided file shows the pictures of its folder and nothing else, one larg
   }
   const world = new PanelWorld(rowIn(home, { state: 'chosen', chosen: 'v1', by: 'person', images }), {});
   await world.open();
+  assert.deepEqual(world.posted, [], 'the pictures are read when the note is opened');
+  await world.opensNote();
 
   assert.deepEqual(world.shown, [url(PNG)]);
   const gone = images.length - 1;
@@ -192,6 +201,35 @@ test('a decided file shows the pictures of its folder and nothing else, one larg
   world.id('full').click();
   world.doc.dispatch('keydown', big, { key: 'Escape' });
   assert.deepEqual([big.hidden, world.doc.body!.classList.contains('full')], [true, true], 'Esc closes one thing at a time');
+});
+
+test('a file that is decided elsewhere while this note is on its way shows that choice, and none of the pictures of this note', async () => {
+  let answered = (_said: GateChooseResult): void => undefined;
+  const choose = (): Promise<GateChooseResult> => new Promise((resolve) => { answered = resolve; });
+  const row = rowIn(folder(), { side: { key: 'wsl:Garden', label: 'WSL: Garden' } });
+  const world = new PanelWorld(row, { others: { page: () => Promise.resolve({ html: builtPage('gate-design.html') }), choose } });
+  await world.open();
+  world.pick('v1');
+  await world.paste([clip(PNG)]);
+  const sent = world.sends();
+  await world.settled();
+  assert.equal(world.id('note').disabled, true, 'words written now would not go');
+  await world.listed({ ...row, state: 'chosen', chosen: 'v1', by: 'person', note: 'from another window' });
+  answered({ type: 'result', done: false, sentence: 'Already chosen' });
+  await sent;
+  await world.opensNote();
+  assert.equal(world.id('note-row').textContent.trim(), 'from another window');
+  assert.deepEqual([world.shown, world.doc.querySelector('.count')], [[], null]);
+});
+
+test('no picture is read through a folder that is a link', POSIX, async () => {
+  const [home, other] = [folder(), folder()];
+  writeFileSync(join(other, '1.png'), Buffer.from(PNG, 'base64'));
+  symlinkSync(other, join(home, 'note-images'));
+  const world = new PanelWorld(rowIn(home, { state: 'chosen', chosen: 'v1', by: 'person', images: [{ n: 1, text: '', path: join(home, 'note-images', '1.png') }] }), {});
+  await world.open();
+  await world.opensNote();
+  assert.deepEqual(world.shown, []);
 });
 
 test('a closed panel forgets its pictures', async () => {

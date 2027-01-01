@@ -80,9 +80,10 @@ internal static partial class GateImages
         return images.Sum(i => (long)i.Bytes.Length) > MostBytesTogether ? $"the pictures together are larger than {MostBytesTogether / (1024 * 1024)} MB" : string.Empty;
     }
 
-    private static (CheckedImage? Image, string Problem) CheckOne(GateNoteImage one)
+    private static (CheckedImage? Image, string Problem) CheckOne(GateNoteImage? one)
     {
-        if (one.N is < 1 or > 99)
+        // JSON may say null where a picture must stand.
+        if (one is null or { N: < 1 or > 99 })
         {
             return (null, "a picture has a number from 1 to 99");
         }
@@ -128,13 +129,13 @@ internal static partial class GateImages
 
     /// <summary>
     /// Keeps the pictures in the folder of a gate file and answers how <c>choice.json</c> names them; null for none. The caller holds the session's claim and has
-    /// seen that no choice exists, so whatever stands there is the rest of an attempt that died: it goes first. All of them are there, or none is.
+    /// seen that no choice exists, so what stands there under these names is the rest of an attempt that died: it goes first. All of them are there, or none is.
     /// </summary>
     /// <exception cref="IOException">The pictures could not be written.</exception>
     /// <exception cref="UnauthorizedAccessException">The folder may not be written.</exception>
     public static IReadOnlyList<GateStoredImage>? Store(string folder, IReadOnlyList<CheckedImage> images)
     {
-        foreach (var rest in Directory.EnumerateDirectories(folder, Folder + "*"))
+        foreach (var rest in Directory.GetDirectories(folder, Folder + "*").Where(rest => OwnFolder().IsMatch(Path.GetFileName(rest))))
         {
             Directory.Delete(rest, recursive: true);
         }
@@ -145,15 +146,39 @@ internal static partial class GateImages
         }
 
         var scratch = Path.Combine(folder, $"{Folder}.{Guid.NewGuid():N}.tmp");
-        Directory.CreateDirectory(scratch);
         var stored = images.Select(i => (Image: i, Name: $"{Say(i.N)}.{i.Extension}")).ToList();
-        foreach (var (image, name) in stored)
+        try
         {
-            File.WriteAllBytes(Path.Combine(scratch, name), image.Bytes);
+            Directory.CreateDirectory(scratch);
+            foreach (var (image, name) in stored)
+            {
+                File.WriteAllBytes(Path.Combine(scratch, name), image.Bytes);
+            }
+
+            Directory.Move(scratch, Path.Combine(folder, Folder));
+        }
+        finally
+        {
+            Discard(scratch);
         }
 
-        Directory.Move(scratch, Path.Combine(folder, Folder));
         return [.. stored.Select(s => new GateStoredImage(s.Image.N, s.Name, s.Image.Text))];
+    }
+
+    /// <summary>Takes away what a failed write left: no screenshot stays that no choice names. What cannot be deleted now goes with the next attempt.</summary>
+    private static void Discard(string scratch)
+    {
+        try
+        {
+            if (Directory.Exists(scratch))
+            {
+                Directory.Delete(scratch, recursive: true);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // The failure of the write is the one to say.
+        }
     }
 
     /// <summary>
@@ -166,12 +191,21 @@ internal static partial class GateImages
 
     private static string? PathOf(string folder, string name)
     {
+        if (!FileName().IsMatch(name))
+        {
+            return null;
+        }
+
         var root = new DirectoryInfo(Path.GetFullPath(Path.Combine(folder, Folder)));
-        var file = new FileInfo(Path.Combine(root.FullName, FileName().IsMatch(name) ? name : "none"));
+        var file = new FileInfo(Path.Combine(root.FullName, name));
 
         return root.LinkTarget is null && file is { Exists: true, LinkTarget: null } ? file.FullName : null;
     }
 
     [GeneratedRegex(@"\A[1-9][0-9]?\.(png|jpg|gif|webp)\z", RegexOptions.CultureInvariant)]
     private static partial Regex FileName();
+
+    /// <summary>The names of the folders that <see cref="Store"/> makes; any other folder beside the gate file is not its own.</summary>
+    [GeneratedRegex(@"\Anote-images(\.[0-9a-f]{32}\.tmp)?\z", RegexOptions.CultureInvariant)]
+    private static partial Regex OwnFolder();
 }

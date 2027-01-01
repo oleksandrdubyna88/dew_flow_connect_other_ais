@@ -10,12 +10,16 @@ export interface ShownPicture {
   readonly src?: string;
 }
 
-/** Only a plain file in the `note-images` folder beside the gate page, whatever a listing says. */
-const isOwnPicture = (row: GateRow, path: string): boolean => dirname(path) === join(dirname(row.path), 'note-images');
+/** Only a plain file in the `note-images` folder beside the gate page, whatever a listing says, and no folder that a link stands for. */
+async function isOwnPicture(row: GateRow, path: string): Promise<boolean> {
+  const own = join(dirname(row.path), 'note-images');
+
+  return dirname(path) === own && (await lstat(own)).isDirectory();
+}
 
 /** The bytes of a picture, or none for what this page does not show. */
 async function bytesOf(row: GateRow, path: string): Promise<Buffer> {
-  if (!isOwnPicture(row, path)) {
+  if (!(await isOwnPicture(row, path))) {
     return Buffer.alloc(0);
   }
   const file = await lstat(path);
@@ -36,4 +40,4 @@ async function shown(row: GateRow, one: GateNotePicture): Promise<ShownPicture> 
   return src === undefined ? { n: one.n } : { n: one.n, src };
 }
 
-export const picturesOnDisk = (row: GateRow): Promise<readonly ShownPicture[]> => Promise.all((row.images ?? []).slice(0, MOST_PICTURES).map((one) => shown(row, one)));
+export const picturesOnDisk = (row: GateRow): Promise<readonly ShownPicture[]> => Promise.all((row.side === undefined ? row.images ?? [] : []).slice(0, MOST_PICTURES).map((one) => shown(row, one)));
