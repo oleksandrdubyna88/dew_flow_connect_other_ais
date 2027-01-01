@@ -68,10 +68,7 @@ internal static class GatesMode
             return (args, false, string.Empty);
         }
 
-        var (folder, refusal) = DataFolder.OfClaude(env, InstallHost.From(env, OperatingSystem.IsWindows()));
-        folder?.IntoThisProcess();
-
-        return ([.. args.Where(arg => arg != DataFolder.ClaudeFlag)], true, refusal.Length > 0 ? refusal : PanelSettings.NamedRootMissing(env, File.GetAttributes));
+        return ([.. args.Where(arg => arg != DataFolder.ClaudeFlag)], true, DataFolder.EnterClaude(env).Refusal);
     }
 
     /// <summary>How many finished files per gate are listed besides every one that waits.</summary>

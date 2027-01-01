@@ -42,7 +42,7 @@ export interface ServersPorts {
 const realSsh = (args: readonly string[], call: SideCall): Promise<SideRun> => {
   const exe = sshExecutable();
 
-  return capture(exe.path, args, false, call.ms, undefined, undefined, call.input ?? '', { cwd: exe.cwd, maxStdoutBytes: call.maxBytes, killTree: true });
+  return capture(exe.path, args, false, call.ms, call.stop, undefined, call.input ?? '', { cwd: exe.cwd, maxStdoutBytes: call.maxBytes, killTree: true });
 };
 
 const answerless = (why: string): SideRun => ({ code: -1, output: '', why });
@@ -101,6 +101,24 @@ const keyOf = (one: Open): string => (one.target === undefined ? `title:${nameOf
 /** Each server once, in the order of the terminals. Two terminals of one title that do not say their place are one: the title is all that is known of either. */
 const once = (all: readonly Open[]): readonly Open[] =>
   all.filter((one, index) => all.findIndex((other) => keyOf(other) === keyOf(one)) === index).map((one) => ({ ...one, titles: all.filter((other) => keyOf(other) === keyOf(one)).map((other) => other.title) }));
+
+/** A server of the open terminals: where it is, or `title:<name>` when its terminal does not say, and how a person calls it. */
+export interface OpenServer {
+  readonly key: string;
+  readonly label: string;
+}
+
+/** The servers that are open in the terminals, each place once: nothing is asked for it. Two places of one name say their place too. */
+export function openPlaces(terminals: readonly OpenTerminal[]): readonly OpenServer[] {
+  const all = once(openServers(terminals)).map((one) => ({ key: keyOf(one), label: nameOf(one), target: one.target }));
+
+  return all.map(({ key, label, target }) => ({ key, label: target !== undefined && all.filter((other) => other.label === label).length > 1 ? `${label} (${key})` : label }));
+}
+
+/** Whether a side that the road found is that server. A title says it only of a side that was found by its title: another server may have the same name. */
+export const isPlace = ({ key }: OpenServer, { server }: GateSide): boolean =>
+  [server?.place, titleKey(server?.title)].includes(key);
+const titleKey = (title: string | undefined): string | undefined => (title === undefined ? undefined : `title:${title}`);
 
 // ---- the entries of creds
 
@@ -256,9 +274,10 @@ const SERVER = { key: 'server', label: 'Servers' } as const;
 
 /** The key names the PLACE, so a file, or a panel that is still open, never belongs to another server that has the same name now. */
 const sideOf = (key: string, label: string, run: GateSide['run'], one: Open, entry?: Entry): GateSide =>
-  ({ key: `${SERVER.key}:${key}`, label, run, server: entry === undefined ? { names: namesIn(one), ...placed(placeOf(one)) } : { names: [...new Set([...namesIn(one), titleOf(entry)])], place: entry.place, entry: entry.id } });
+  ({ key: `${SERVER.key}:${key}`, label, run, server: { ...(entry === undefined ? { names: namesIn(one), ...placed(placeOf(one)) } : { names: [...new Set([...namesIn(one), titleOf(entry)])], place: entry.place, entry: entry.id }), ...titled(one) } });
 
 const placeOf = (one: Open): string | undefined => (one.target === undefined ? undefined : placeKey(one.target));
+const titled = (one: Open): { readonly title?: string } => (one.target === undefined ? { title: nameOf(one) } : {});
 const placed = (place: string | undefined): { readonly place?: string } => (place === undefined ? {} : { place });
 
 const namesIn = (one: Open): readonly string[] => [...new Set(one.titles.map(nameIn))];

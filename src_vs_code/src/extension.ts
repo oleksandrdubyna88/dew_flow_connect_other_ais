@@ -46,6 +46,9 @@ import { makeDataDirectory, refusalError } from './dataDirMaker';
 import { notify, notifyAndAsk, notifyResolved, notifyThen } from './notify';
 import { DbLog } from './roundsDb';
 import { readLog, serverRun, serverRunAt } from './roundsDbRead';
+import { type FindingsReader, isOwnToken, type ShownStore, whileOwn } from './roundStores';
+import { storesHtml } from './roundStoresHtml';
+import { BACKUP_PLACE } from './backupProbe';
 import { FEATURES, FeaturesCache, hasFeature } from './binaryFeatures';
 import { FIRST_SEEN_KEY, NEW_CONTROLS, seenNow } from './newTags';
 import { sideHereOf, sidesIn, stampThisSide, type SeenSide } from './sidesSeen';
@@ -54,7 +57,7 @@ import { type RemoteSessionsTestDoor } from './remoteSessionHost';
 import { type SkipShellTestDoor } from './skipShellHost';
 import { backupOfferOf, StorageFingerprint } from './dataMove';
 import { flushChatUsage } from './chatUsageFile';
-import { RoundsLogPanel } from './roundsLogPanel';
+import { RoundsLogPanel, type StoresPush } from './roundsLogPanel';
 import { NO_TEAM_PUSH, TeamPush } from './teamServerTab';
 import { regionOr } from './logRegions';
 import { PRICE_BOOK } from './priceBook';
@@ -176,24 +179,41 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
     // *What it keeps missing*'s period: the server counts it, so the log is read again over it.
     onSpotsPeriod: async (period) => {
       panelRef.setSpotsPeriod(period);
+      await panelRef.roundStores.recount();
       await refreshRoundsLog(roundsLog, panelRef, true);
     },
-    onForget: async (provider) => {
-      await panelRef.forgetUsage(provider);
-      await refreshRoundsLog(roundsLog, panelRef, true);
+    // The three presses that WRITE change the database of this window only. A press brings the name of the database that
+    // the page showed when it was made: another one, or a folder that this window left, and nothing is written.
+    onForget: async (provider, store) => {
+      if (panelRef.roundStores.isOwnNow(store)) {
+        await panelRef.forgetUsage(provider);
+        await refreshRoundsLog(roundsLog, panelRef, true);
+      }
     },
     // The log is where every consultation is, including the ones that have lapsed out of the
     // sidebar — so this is the only surface from which the state the issue describes can be ended.
-    onCloseConsultation: async (id) => {
-      await panelRef.closeConsultation(id);
-      await refreshRoundsLog(roundsLog, panelRef, true);
+    onCloseConsultation: async (id, store) => {
+      if (panelRef.roundStores.isOwnNow(store)) {
+        await panelRef.closeConsultation(id);
+        await refreshRoundsLog(roundsLog, panelRef, true);
+      }
     },
+    // The databases above the table (issue #1256). What a press came to arrives through `landed`, like every look.
+    onStore: (key) => panelRef.roundStores.choose(key),
+    onTouched: () => {
+      panelRef.roundStores.touch();
+
+      return Promise.resolve();
+    },
+    onWhereTheDataIs: async () => { await vscode.commands.executeCommand('coai.openSettings', BACKUP_PLACE); },
     // The Gates tab: the same two presses as in the sidebar, answered by its provider, which holds the listings.
     onOpenGate: (key) => panelRef.openGate(key),
     onRefreshGates: () => panelRef.refreshGates(),
-    onForgetChat: async (provider, model) => {
-      await panelRef.forgetChatUsage(provider, model);
-      await refreshRoundsLog(roundsLog, panelRef, true);
+    onForgetChat: async (provider, model, store) => {
+      if (panelRef.roundStores.isOwnNow(store)) {
+        await panelRef.forgetChatUsage(provider, model);
+        await refreshRoundsLog(roundsLog, panelRef, true);
+      }
     },
     // A row was opened. The list no longer carries findings — 3.78 MB of a 3.83 MB payload, for
     // rounds nobody had opened — so this is the read that replaces them, for the one round clicked.
@@ -203,7 +223,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
     // imports no `vscode` and is therefore reachable from a test; this supplies the three things
     // that genuinely need the editor — the dialog, the write, and the two ways of saying what
     // happened. The in-flight state is the notification itself, so there is nothing to leave stuck.
-    onExport: async (rows) => {
+    onExport: async (rows, store) => {
       // The whole job — the reads AND the write — runs inside the queue. It used to read first and
       // queue afterwards, so a hundred quick clicks started a hundred batches of four and stepped
       // straight around the cap that exists to protect the machine. (Code round, three reviewers.)
@@ -246,20 +266,20 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
               progress.report({ message: `read ${done} of ${total}`, increment: step });
             },
             cancelled: () => token.isCancellationRequested,
-          }, panelRef);
+          }, findingsOf(panelRef, store));
         })
-        : runExport(rows, {}, panelRef)));
+        : runExport(rows, {}, findingsOf(panelRef, store))));
     },
-    onFindings: async (key, round) => {
+    onFindings: async (key, round, store) => {
       try {
-        const found = await panelRef.roundFindings(round.sessionId, round.stage, round.number);
-        await roundsLog.tell(key, found.state, found.findings, found.orders);
+        const found = await findingsOf(panelRef, store).one(round);
+        await roundsLog.tell(key, store, found.state, found.findings, found.orders);
       } catch (reason: unknown) {
         // The row is already showing "Reading…" and only this call can move it off. A rejection
         // here — the binary gone between the list read and the click — would otherwise leave it
         // spinning for ever, which is the state this whole change exists to end.
         console.error('ConnectOtherAIs: a round\'s findings could not be read', reason);
-        await roundsLog.tell(key, 'failed', []);
+        await roundsLog.tell(key, store, 'failed', []);
       }
     },
     // The Team server tab (1.3): each of these changes what the host asks for,
@@ -279,6 +299,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
     onVisible: (visible) => {
       panelRef.teamPageVisible(visible);
       panelRef.gatesPageVisible(visible);
+      panelRef.roundStoresVisible(visible);
       if (visible) {
         void panelRef.refreshTeamUsage();
       }
@@ -322,6 +343,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
   // figures are, and it may be open with the sidebar closed (1.1).
   // A gate listing landed: only its own tab is drawn. The rest of the page is a read of the database, and one press of ⟳ lands a listing per side.
   panel.onGatesChanged = () => { void showGates(roundsLog, panel); };
+  panel.onRoundStoresChanged = () => { void storesLanded(roundsLog, panel); };
   panel.onTeamUsageChanged = () => { void refreshRoundsLog(roundsLog, panel); };
   // The Rounds page draws from the cached store reach and does not wait for the probe; when the probe changes the cache it repaints.
   // `refreshRoundsLog` returns at once when the page is closed, so a probe landing late never paints a disposed webview.
@@ -516,6 +538,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
       void panel.phrasesChanged(); // the directory moved: the band's phrase file is written into the new one
       await panel.render();
     }),
+    bridge.registerCommand('coai.useOneFolder', () => panel.useOneFolder()),
     bridge.registerCommand('coai.deleteOldDataFolder', async () => {
       // The same counter the move used: the old folder is read ONE more time, right before it is
       // deleted, and compared with what the move recorded. It is the only thing standing between a
@@ -1097,16 +1120,15 @@ async function showRoundsLog(log: RoundsLogPanel, panel: PanelProvider): Promise
   // it is complete without the database. Reading the database spawns the server, and a person who
   // opened a log should not wait on a process to see it: the findings arrive in the next push, a
   // moment later. Raised by the gate as blocking the panel on an unannounced read.
-  log.show(
-    await logRows(panel, undefined),
-    await regionOr('spending', () => panel.usageTab()));
+  const first = await firstPaint(panel);
+  log.show(first.rows, first.usage, undefined, undefined, undefined, undefined, first.stores);
   // The page's own clock for the Team-server figures: every minute while it is open, whether or not the sidebar is,
   // and stopped when it closes. Company figures only while the Team server tab is the one showing (teamTabSelection.ts).
   // The page's closing is what ends both — and tells the host the Team server tab is no longer showing, which no
   // message from a closing page ever could (teamTabHost.ts).
   // The gate files of the Gates tab are read on that same clock's terms: only while the page is open (issue #1228).
   log.whileOpen(() => {
-    const stops = [panel.teamPageOpened(), panel.gatesPageOpened()];
+    const stops = [panel.teamPageOpened(), panel.gatesPageOpened(), panel.roundStoresOpened()];
     return () => { stops.forEach((stop) => { stop(); }); };
   });
   await refreshRoundsLog(log, panel, true);
@@ -1123,6 +1145,15 @@ async function askTheTeamServers(log: RoundsLogPanel, panel: PanelProvider, forc
   await asking;
 }
 
+/** What a page opens with, all of one database: built again when another one was chosen meanwhile. */
+async function firstPaint(panel: PanelProvider): Promise<{ readonly rows: readonly LogRow[]; readonly usage: string; readonly stores: StoresPush }> {
+  const shown = panel.roundStores.shown();
+  const rows = await logRows(panel, undefined, shown);
+  const usage = await regionOr('spending', () => panel.usageTab());
+
+  return isStillShown(panel, shown) ? { rows, usage, stores: storesPush(panel, panel.roundStores.shown()) } : firstPaint(panel);
+}
+
 /** The Gates tab of an OPEN log, from the listings the provider holds. */
 async function showGates(log: RoundsLogPanel, panel: PanelProvider): Promise<void> {
   if (log.isOpen) {
@@ -1135,7 +1166,9 @@ async function refreshRoundsLog(log: RoundsLogPanel, panel: PanelProvider, force
   if (!log.isOpen) {
     return;
   }
-  const fresh = await panel.roundsLog();
+  // Everything below is of ONE database: the one that is shown now. Another one may be chosen while this is built.
+  const shown = panel.roundStores.shown();
+  const fresh = await logOf(panel, shown);
   // Each tab built on its own: one that throws becomes a sentence in its own place and the push still
   // runs. Built inline as arguments, an unpriced consultation's TypeError skipped this whole call, and
   // the date switch and *What it keeps missing* stopped answering with it (2026-09-23).
@@ -1145,9 +1178,12 @@ async function refreshRoundsLog(log: RoundsLogPanel, panel: PanelProvider, force
   // The Questions tab: what `--log` carried of question_consults — none from an older server, which is an empty tab.
   const qconsults = await regionOr('questions', async () => qconsultLogHtml(fresh.questions ?? []));
   const team = teamRegion(panel);
-  const rows = await logRows(panel, fresh);
+  const rows = await logRows(panel, fresh, shown);
   // Last: a listing that landed while the rest was read has been pushed already, and must not be taken back.
   const gates = await regionOr('gates', () => gateLogHtml(...panel.gateListings()));
+  if (!isStillShown(panel, shown)) {
+    return; // the press or the look that changed it draws the page itself, and this one must not land after it
+  }
   log.update(
     rows,
     usage,
@@ -1157,8 +1193,38 @@ async function refreshRoundsLog(log: RoundsLogPanel, panel: PanelProvider, force
     consultations,
     qconsults,
     team,
-    gates);
+    gates,
+    storesPush(panel, panel.roundStores.shown()));
 }
+
+/** An answer about the databases: the cards alone, unless the rows are other ones now. A page with ten databases is not built ten times. */
+async function storesLanded(log: RoundsLogPanel, panel: PanelProvider): Promise<void> {
+  if (!log.isOpen) {
+    return;
+  }
+  const now = storesPush(panel, panel.roundStores.shown());
+  if (log.holds(now)) {
+    log.showStores(now);
+  } else {
+    await refreshRoundsLog(log, panel);
+  }
+}
+
+const isStillShown = (panel: PanelProvider, { token, version }: ShownStore): boolean => {
+  const now = panel.roundStores.shown();
+
+  return now.token === token && now.version === version;
+};
+
+const storesPush = ({ roundStores }: PanelProvider, { token, version, store }: ShownStore): StoresPush =>
+  ({ token, version, html: storesHtml({ stores: roundStores.cards(), shown: store, offer: roundStores.offer(), problem: roundStores.problem() }) });
+
+const logOf = async (panel: PanelProvider, { read }: ShownStore): Promise<DbLog> => (read === undefined ? panel.roundsLog() : read.log);
+
+/** The reads of a round go to the database that its row was drawn from. */
+const findingsOf = (panel: PanelProvider, store: string): FindingsReader => (isOwnToken(store)
+  ? whileOwn(() => panel.roundStores.isOwnNow(store), { one: (key) => panel.roundFindings(key.sessionId, key.stage, key.number), many: (keys, stop) => panel.roundFindingsMany(keys, stop) })
+  : { one: (key) => panel.roundStores.findings(store, key), many: (keys, stop) => panel.roundStores.findingsMany(store, keys, stop) });
 
 /** The Team server tab's push, or — when it cannot be built — no tab at all, said where errors are found. */
 function teamRegion(panel: PanelProvider): TeamPush {
@@ -1184,12 +1250,13 @@ function teamRegion(panel: PanelProvider): TeamPush {
  * table at all: the answer to "what did today cost" is a sum, and a sum of two differently-derived
  * numbers is not one.</p>
  */
-async function logRows(panel: PanelProvider, database: DbLog | undefined): Promise<LogRow[]> {
+async function logRows(panel: PanelProvider, database: DbLog | undefined, { read }: Pick<ShownStore, 'read'> = {}): Promise<LogRow[]> {
   const priceOf = await panel.modelPrice();
 
   return mergedRows(
     rowsFrom(
-      await readSessions(), Date.now(), priceOf, await panel.usageLines(), database, panel.vendorIds()),
+      // A database of another folder brings its rounds with it; the ledger here knows nothing of them.
+      read === undefined ? await readSessions() : read.sessions, Date.now(), priceOf, read === undefined ? await panel.usageLines() : [], database, panel.vendorIds()),
     chatRows(await panel.chatLines(), priceOf),
   );
 }
@@ -1225,7 +1292,7 @@ function isRoundKey(value: unknown): value is { sessionId: string; stage: string
 async function runExport(
   rows: readonly ExportableRow[],
   extra: Partial<ExportPorts>,
-  panel: PanelProvider,
+  reader: FindingsReader,
 ): Promise<ExportOutcome> {
   return readAndExport(rows, async (row) => {
     // A row we cannot build a database key from is FAILED, not `absent`. `absent` says the database
@@ -1235,7 +1302,7 @@ async function runExport(
     if (!isRoundKey(key)) {
       return { state: 'failed' as const, findings: [] };
     }
-    const found = await panel.roundFindings(key.sessionId, key.stage, key.number);
+    const found = await reader.one(key);
 
     // Spread rather than cast: `DbFinding` is a closed type and the CSV writer takes the open shape
     // a bridge message has, so the copy is what makes the two agree honestly.
@@ -1269,7 +1336,7 @@ async function runExport(
     // The token goes with it. `readAndExport` asks `cancelled` again when the read returns, but a
     // selection is ONE process now, so a cancel that did not reach the child would do nothing at all
     // until that process finished. (Plan round, three reviewers.)
-    const found = await panel.roundFindingsMany(
+    const found = await reader.many(
       keys.filter((key) => key !== undefined), extra.cancelled);
 
     // Matched by the WHOLE key, never by position. The reader answers in the order asked, so an

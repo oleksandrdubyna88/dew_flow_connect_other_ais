@@ -1045,26 +1045,52 @@ internal static class Program
 
     private static int LogJson(string[] args)
     {
+        // First of all: the settings below read the data folder of this process.
+        var entered = Server.Rounds.ClaudeStore.Enter(args, Environment.GetEnvironmentVariable);
+
+        return entered.Code != 0 ? Refused(entered) : LogOf(args, entered.Store);
+    }
+
+    /// <summary>Why the log cannot be asked for like this, or nothing. Never 64, which an extension reads as an older binary.</summary>
+    private static string? WhyNoLog(string[] args, Store.LoggedStore? store)
+    {
+        if (store is not null && !Paged(args))
+        {
+            // Without the answer's `store` the caller would take this server for an older one that passed the flag over.
+            return $"--log names its folder only with --paged: {Install.DataFolder.ClaudeFlag} and {Server.Rounds.ClaudeStore.GivenFlag} need it.";
+        }
+
+        return SinceOf(args) is null ? "--since needs an instant, such as 2026-09-25T00:00:00Z." : null;
+    }
+
+    private static Store.LoggedLog LogRead(string[] args, string dataDir, Store.LoggedStore? store)
+    {
+        // A caller that cannot page also cannot ask for a second page, so its default stays
+        // the three hundred it has always been. (CodeRabbit, on the pull request.)
+        var paged = Paged(args);
+
+        return Store.RoundsQuery.Read(
+            dataDir,
+            Limit(args, paged ? Store.RoundsQuery.DefaultLimit : Store.RoundsQuery.LegacyLimit),
+            Before(args),
+            withFindings: !paged,
+            since: SinceOf(args)!,
+            store: store);
+    }
+
+    private static int LogOf(string[] args, Store.LoggedStore? store)
+    {
+        if (WhyNoLog(args, store) is { } why)
+        {
+            Note(why);
+
+            return BadRequest;
+        }
+
         var settings = Server.PanelSettings.FromEnvironment(Environment.GetEnvironmentVariable);
         try
         {
-            // A caller that cannot page also cannot ask for a second page, so its default stays
-            // the three hundred it has always been. (CodeRabbit, on the pull request.)
-            var paged = Paged(args);
-            if (SinceOf(args) is not { } since)
-            {
-                Note("--since needs an instant, such as 2026-09-25T00:00:00Z.");
-
-                return 65; // EX_DATAERR — never 64, which an extension reads as an older binary
-            }
-            Console.Out.WriteLine(System.Text.Json.JsonSerializer.Serialize(
-                Store.RoundsQuery.Read(
-                    settings.DataDir,
-                    Limit(args, paged ? Store.RoundsQuery.DefaultLimit : Store.RoundsQuery.LegacyLimit),
-                    Before(args),
-                    withFindings: !paged,
-                    since: since),
-                Server.ServerJsonContext.Default.LoggedLog));
+            Console.Out.WriteLine(System.Text.Json.JsonSerializer.Serialize(LogRead(args, settings.DataDir, store), Server.ServerJsonContext.Default.LoggedLog));
         }
         catch (Exception e) when (Unreadable(e))
         {
@@ -1856,14 +1882,28 @@ internal static class Program
     /// </remarks>
     private const int BadRequest = 65;
 
+    /// <summary>A read that may not read the folder it was asked about (issue #1256): nothing on stdout, never 64.</summary>
+    private static int Refused(Server.Rounds.ClaudeStore.Entered entered)
+    {
+        Note(entered.Why);
+
+        return entered.Code;
+    }
+
     internal static int FindingsManyJson(string[] args)
     {
+        var entered = Server.Rounds.ClaudeStore.Enter(args, Environment.GetEnvironmentVariable);
+        if (entered.Code != 0)
+        {
+            return Refused(entered);
+        }
+
         var flags = Flags(args);
         var settings = Server.PanelSettings.FromEnvironment(Environment.GetEnvironmentVariable);
         var keysFile = flags.GetValueOrDefault("--keys-file", string.Empty);
         if (keysFile.Length == 0)
         {
-            Note("--findings-many needs --keys-file <path> holding a JSON array of {session, stage, number}");
+            Note("--findings-many needs --keys-file <path, or - for stdin> holding a JSON array of {sessionId, stage, number}");
 
             return BadRequest;
         }
@@ -1872,7 +1912,7 @@ internal static class Program
         try
         {
             asked = System.Text.Json.JsonSerializer.Deserialize(
-                File.ReadAllText(keysFile), Server.ServerJsonContext.Default.ListRoundKeyDto);
+                Server.Rounds.RoundKeysInput.Read(keysFile), Server.ServerJsonContext.Default.ListRoundKeyDto);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
@@ -1943,6 +1983,12 @@ internal static class Program
 
     private static int FindingsJson(string[] args)
     {
+        var entered = Server.Rounds.ClaudeStore.Enter(args, Environment.GetEnvironmentVariable);
+        if (entered.Code != 0)
+        {
+            return Refused(entered);
+        }
+
         var flags = Flags(args);
         var settings = Server.PanelSettings.FromEnvironment(Environment.GetEnvironmentVariable);
         try
@@ -2879,6 +2925,12 @@ internal static class Program
         `--findings --session <id> --stage <stage> --number <n>` prints one round's findings; it
         exits 69 when the database has never heard of that round, which is not the same as finding
         nothing.
+        `--claude-folder` after `--log --paged`, `--findings` or `--findings-many` reads the data folder that Claude Code's
+        server uses on this machine: the one its `coai` entry names, then COAI_DATA_DIR, then the default one. The log then
+        says it as `store` (id, dataDir, client claude or none, newestRound) and gives each round its whole `row`.
+        `--store <id>` with it binds a read to that folder: 75 when it is another one by now, before anything is read.
+        74 when the folder cannot be known or is not there. `--given-folder` in place of it answers the same for the folder of
+        COAI_DATA_DIR, else the default one. `--findings-many --keys-file -` reads the keys from stdin.
         `--normalize --in <requests.json> --out <answers.json>` reads methods out of source and
         rewrites them so nothing of the project is left in them — the corpus collector's parser. It
         reads no source files itself; each request carries the text. Exits 66 when the request cannot

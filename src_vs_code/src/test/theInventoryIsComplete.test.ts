@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { DATA_TO_MOVE } from '../dataDir';
+import { WINDOW_DATA } from '../oneFolder';
 
 /**
  * What is written under the data directory, and whether anything has been forgotten.
@@ -37,6 +38,8 @@ interface Entry {
   readonly clash?: boolean;
   /** What a backup of the data folder does with it (data folder backup plan, D7): copied, a snapshot (coai.db only) or never. */
   readonly backup?: boolean | string;
+  /** What the window itself writes and "Use one folder" takes along (issue #1256). */
+  readonly window?: boolean;
   readonly why: string;
 }
 
@@ -108,6 +111,13 @@ function composedSegments(): Map<string, string> {
 
   return found;
 }
+
+test('"Use one folder" takes what the inventory marks as the window\'s own, and none of it is a thing that never moves', () => {
+  const marked = INVENTORY.filter((entry) => entry.window === true);
+
+  assert.deepEqual([...WINDOW_DATA].sort(), marked.map((entry) => entry.path).sort());
+  assert.deepEqual(marked.filter((entry) => !entry.move), []);
+});
 
 test('every path either half composes under the data directory is in the inventory', () => {
   const composed = composedSegments();

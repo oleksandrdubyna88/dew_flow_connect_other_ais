@@ -29,6 +29,8 @@ export interface SideCall {
   readonly input?: string;
   readonly ms: number;
   readonly maxBytes: number;
+  /** Asked while the call runs: true ends it. */
+  readonly stop?: () => boolean;
 }
 
 /** One side that can be asked NOW: good for the call right after the road named it, because a side may stop. */
@@ -72,8 +74,8 @@ export const SIDE_SCRIPT = [
 
 const NOT_FOUND = 'coai-mcp-not-found';
 
-/** The only words that may follow the script: modes, flags, a file id, a hash and a variant. */
-const WORD = /^[A-Za-z0-9_.-]{1,80}$/;
+/** The only words that may follow the script: modes, flags, a file id, a hash, a variant, and a moment (`2026-12-31T22:00:00.000Z`). No shell gives any of these characters a meaning. */
+const WORD = /^[A-Za-z0-9_.:+-]{1,80}$/;
 
 /** The `/bin/sh` command of one call, or nothing when a word is not one that may be sent. */
 export const sideCommand = (args: readonly string[]): readonly string[] | undefined =>

@@ -53,6 +53,8 @@ export interface GateServer {
   readonly names: readonly string[];
   /** Where it is, `user@host:port`, when a terminal or the entry says it. */
   readonly place?: string;
+  /** The title of its terminals, when they do not say where they go. */
+  readonly title?: string;
   readonly entry?: string;
   /** Another server that is open has one of these names too: then a title does not say which of them it is. */
   readonly shared?: true;

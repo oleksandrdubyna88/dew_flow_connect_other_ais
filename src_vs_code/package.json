@@ -188,6 +188,11 @@
         "category": "ConnectOtherAIs"
       },
       {
+        "command": "coai.useOneFolder",
+        "title": "Use one data folder with Claude Code",
+        "category": "ConnectOtherAIs"
+      },
+      {
         "command": "coai.moveDataDirectory",
         "title": "Move your data to another folder",
         "category": "ConnectOtherAIs"

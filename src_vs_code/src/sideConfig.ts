@@ -4,6 +4,7 @@ import { declaresSetting, refusalNotice, settingRefusal, type RefusalSentences, 
 import { readOverlay, sideConfigReader, writeOverlay } from './sideSettings';
 import { asText } from './asText';
 import { storageChoiceFrom, useStorageSettings } from './dataDir';
+import { sideKey } from './coaiInstall';
 import { thisSide } from './installer';
 import { notify, notifyThen } from './notify';
 import { copyWouldReplace, ignoredWorkspaceValues, IgnoredValue, userLayerReader } from './modelKeys';
@@ -215,6 +216,9 @@ export function storageReadsThisSide(context: vscode.ExtensionContext): void {
     storageChoiceFrom((section) => config.get(section)),
   );
 }
+
+/** The side whose own settings this window keeps, as a key of `globalState`. */
+export const overlaySide = (context: vscode.ExtensionContext): string => sideKey(thisSide(context.globalStorageUri));
 
 /** The label of the one action that cures a stale window, and the words VS Code knows it by. */
 const RELOAD = 'Reload Window';

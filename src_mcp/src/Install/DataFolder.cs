@@ -28,7 +28,7 @@ internal sealed record DataFolder(string Directory, string Side)
     /// written into a hook of every project it would let a repository bring its own settings.
     /// </summary>
     internal static DataFolder? Chosen(Func<string, string?> env, ConfigRead claudeEntry) =>
-        Of(env) is { } given ? given with { Directory = Path.GetFullPath(given.Directory) }
+        Around(env) is { } given ? given
         : claudeEntry is ConfigRead.Found { Entry: { IsOurs: true } entry } && Of(name => entry.Env.GetValueOrDefault(name)) is { } used && Path.IsPathFullyQualified(used.Directory) ? used
         : null;
 
@@ -36,10 +36,11 @@ internal sealed record DataFolder(string Directory, string Side)
     internal const string ClaudeFlag = "--claude-folder";
 
     /// <summary>
-    /// <see cref="Chosen"/> for a caller that lists what it finds: the folder (none: the default one), or why it cannot be known. An unreadable user file and a relative folder are refusals here, never the default folder: an
-    /// empty list of the wrong folder reads as "nothing waits".
+    /// The folder that the server of Claude Code really gets here: the one its <c>coai</c> entry names, then the one of the environment, which a server without a folder in its entry inherits, else none (the default one). Not
+    /// <see cref="Chosen"/>, where the run's own environment wins: that is the installer being told a folder. Or why the folder cannot be known: an unreadable user file and a relative folder are refusals here, never the
+    /// default folder, because an empty list of the wrong folder reads as "nothing waits". <c>HasEntry</c> says whether Claude Code has a <c>coai</c> entry at all.
     /// </summary>
-    internal static (DataFolder? Folder, string Refusal) OfClaude(Func<string, string?> env, InstallHost host)
+    internal static (DataFolder? Folder, string Refusal, bool HasEntry) OfClaude(Func<string, string?> env, InstallHost host)
     {
         ConfigRead entry;
         try
@@ -52,20 +53,39 @@ internal sealed record DataFolder(string Directory, string Side)
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return (null, $"Claude Code's user file {host.ClaudeJson} could not be read, so the data folder is not known.");
+            return (null, $"Claude Code's user file {host.ClaudeJson} could not be read, so the data folder is not known.", false);
         }
 
         if (entry is ConfigRead.Unreadable)
         {
-            return (null, $"Claude Code's user file {host.ClaudeJson} is not readable JSON, so the data folder is not known.");
+            return (null, $"Claude Code's user file {host.ClaudeJson} is not readable JSON, so the data folder is not known.", false);
         }
 
-        var folder = Chosen(env, entry);
-        var named = entry is ConfigRead.Found { Entry: { IsOurs: true } own } ? Of(name => own.Env.GetValueOrDefault(name)) : null;
+        if (entry is not ConfigRead.Found { Entry: { IsOurs: true } own })
+        {
+            return (Around(env), string.Empty, false);
+        }
 
-        return folder is null && named is not null
-            ? (null, $"the coai entry in {host.ClaudeJson} names the relative data folder '{named.Directory}', which is another place in every project; write a full path there.")
-            : (folder, string.Empty);
+        return Of(name => own.Env.GetValueOrDefault(name)) switch
+        {
+            null => (Around(env), string.Empty, true),
+            { } named when Path.IsPathFullyQualified(named.Directory) => (named, string.Empty, true),
+            { } named => (null, $"the coai entry in {host.ClaudeJson} names the relative data folder '{named.Directory}', which is another place in every project; write a full path there.", true),
+        };
+    }
+
+    private static DataFolder? Around(Func<string, string?> env) => Of(env) is { } given ? given with { Directory = Path.GetFullPath(given.Directory) } : null;
+
+    /// <summary>
+    /// Makes the folder of <see cref="OfClaude"/> the data folder of this process. A refusal says why it cannot be read: it is not known, or the named one is not there (a drive that is not connected must not read as an
+    /// empty folder).
+    /// </summary>
+    internal static (bool HasEntry, string Refusal) EnterClaude(Func<string, string?> env)
+    {
+        var (folder, refusal, hasEntry) = OfClaude(env, InstallHost.From(env, OperatingSystem.IsWindows()));
+        folder?.IntoThisProcess();
+
+        return (hasEntry, refusal.Length > 0 ? refusal : Server.PanelSettings.NamedRootMissing(env, File.GetAttributes));
     }
 
     /// <summary>The folder a command line names after its mode word, or none. A flag that another flag or nothing follows has no value, and an unknown word is passed over.</summary>
