@@ -260,7 +260,7 @@ function tellGateViews(view: () => GateView, save: () => Promise<unknown> = () =
     unsaved -= 1;
     // Only after the last one: an answer between two presses would take the second one back on the page.
     if (unsaved === 0) {
-      const kept = { type: 'kept', ...view() };
+      const kept = { type: 'kept', ...view() } as const;
       panels.forEach((open) => { tell(open, kept); });
     }
   });
