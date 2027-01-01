@@ -74,17 +74,22 @@ plain ssh, which never asks anything. Any other server, and always one behind a 
 through `creds_exec`, and CredsForDevs asks the person as it is set to. That call takes its turn in the lane of the session calls
 (`sessionsLane.ts`), so one VS Code window never asks for two dialogs of creds at once. It has no stdin and a 256 KB limit, so the note
 travels in the command and the answer comes back packed.
+How a gate page looks is the person's (issue #1263): `coai.gateTexts` (hidden, narrow, wide) and `coai.gateScreens` (list, buttons) are
+settings of the window, and the server never gets them. The panel tells the page what is kept when it opens. The gear menu of the page
+is the one thing a panel takes from its frame: one known question with one known word (`gateView.ts`), from the window of coai's own page;
+the agent's drawings are frames inside that page, so nothing they send passes. One answer saves one setting, and then every open page is told
+what is kept. A page is built once, so a file from an older server keeps its look.
+The database of that side holds a copy for analysis (issue #1228): `gate_files` has a row per shown file with the decision, who
+made it, when and the note, `gate_variants` what was offered. `GateProjection` writes it after `show_variants`, after a
+choice and after the models' pick, always from the files; a write that fails costs nothing, because the agent waits for
+`choice.json`, and the next start of the server writes what is missing, also the files from before the tables (a file whose `meta.json` is damaged is passed over, with a line in the log). The review of a
+file is its row in `rounds`:
 **Whose rounds these are** (issue #1256). The page asks the `coai-mcp` of each side for its log (`--log --paged --claude-folder`): this side, the running WSL
 distros, and a server at the press. Each answer names its folder (`store`) and carries the rows (`row`), so no `coai.db` is opened across the WSL
 boundary. `roundStores.ts` opens the page on the store with the newest round and, once the person touched the page, only offers a newer one; the
 name above the table, the rows and the road of the next reads change together, and every read is bound to the folder that was listed (`--store`,
 exit 75 when it changed). Another store than the window's own is read only. Setup names the same places, and "Use one folder" (`oneFolder.ts`) copies
 what the window wrote (`window: true` in `shared/data-inventory.json`) into the folder of Claude Code, checks it, and changes the setting last.
-The database of that side holds a copy for analysis (issue #1228): `gate_files` has a row per shown file with the decision, who
-made it, when and the note, `gate_variants` what was offered. `GateProjection` writes it after `show_variants`, after a
-choice and after the models' pick, always from the files; a write that fails costs nothing, because the agent waits for
-`choice.json`, and the next start of the server writes what is missing, also the files from before the tables (a file whose `meta.json` is damaged is passed over, with a line in the log). The review of a
-file is its row in `rounds`:
 
 ```sql
 SELECT f.gate, f.title, f.recommended, f.chosen, f.chosen_name, f.decided_by, f.decided_utc, r.verdict, r.gating
@@ -404,6 +409,42 @@ flowchart LR
 ```
 
 The page lists the plans of the open workspace as a tree with a status, a progress and a report per item. The status is **computed when the tree is read, from the task file, the coder jobs and the gate rounds; coai writes no file** (the table is in [shared/work-method.md](shared/work-method.md)). The extension never parses YAML: `--plan-tree` is the only reader. The design record is `v2/architecture/server.md` section 28.
+
+## The workspace that comes back when VS Code starts (v2)
+
+After a start of the PC, VS Code can open an empty window; the terminals of local sessions belong to a workspace and come back
+only with it. The person chooses one in the first row of **Saved sessions**, and the first window of a start opens it. Everything
+is in the `globalState` of the extension, which all windows of a profile on one PC share, a WSL window and a Windows window too.
+It is not synced.
+
+| Key | What it holds | Written by |
+|---|---|---|
+| `coai.startWorkspace` | the choice, `{uri}`; absent = nothing opens | the person's choice |
+| `coai.workspace@<hash of the URI>` | one workspace opened last, `{uri, opened}`; at most 20, the chosen one among them | every window with one folder or a saved workspace file |
+| `coai.startUsed` | the last start whose first window has started: the name of its log folder | the first local window of a start, empty or not |
+| `coai.remoteWindowAt` | when a remote window last started | every remote window |
+| `coai.startUnknown` | `true` while the log folder has another shape than the one below | every local window |
+
+**How a start is told.** VS Code has no event for it. The log folder of a local window is
+`…/logs/<local time of the start>/window<N>/exthost/…`: it is made once per start, and a reload of a window (Close Folder and Close
+Remote are reloads) keeps both names. So the workspace opens only in `window1` of a start that no window has used, at most five
+minutes old, and with no remote window started between the start and this window's own start. The last rule is for Close Remote: a
+remote window cannot see this log folder and can only leave the time. One that starts later is another window and blocks nothing. A time in the future comes from a clock that is ahead and is ignored. The marks are written at
+once when a window starts (`shell/startMarks.ts`, in the entry bundle), not with the step a second later, so a window that is
+closed within that second has left them.
+
+**Which window it opens in.** The path is checked first, for at most 30 seconds, and the person can cancel; then the window is looked at again,
+right before the open. It is replaced only when it is empty and holds nothing of the person's: no unsaved document, no tab except
+Welcome, no terminal, no session remembered for it. Otherwise the workspace opens in a new window. Nothing is handed from one
+window to the other.
+
+**The URI** is kept as a local window opens it: `file` for this PC, `vscode-remote://wsl+<distro>` for a path of a WSL distro
+(`src/recentWorkspaces.ts`). The extension is not told the host of an SSH or container window, so a workspace there is neither
+kept nor offered.
+
+In an empty window with nothing to open this costs a few reads and one or two writes, and no module is loaded. Otherwise the small
+`start` module runs the rules of `src/startWorkspace.ts`. If a later VS Code names its log folders in another way, nothing opens,
+and the row says so.
 
 ## Install
 

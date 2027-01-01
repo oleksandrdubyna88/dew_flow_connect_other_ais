@@ -1,5 +1,5 @@
   // The one layout of both gates (issue #1248): tabs Today / 1 / 2 (/ 3) / Compare / All in the row of the tools, and the
-  // texts in a panel at the right that a button opens and closes. The two gates differ in what a pane shows and in the tab
+  // texts in a panel at the right, narrow or wide (issue #1263). The two gates differ in what a pane shows and in the tab
   // that opens first (data-first on the body): a design opens on its first variant, an architecture on All.
   var tabs = $$('[data-tab]');
   var ids = Object.keys(docs);
@@ -72,14 +72,75 @@
   });
 
   var notes = $('#coai-notes');
-  var notesButton = $('#coai-texts');
-  setNotes = function (on) {
-    notes.hidden = !on;
-    notesButton.classList.toggle('on', on);
-    notesButton.setAttribute('aria-expanded', on ? 'true' : 'false');
+  var widths = $$('[data-texts]');
+  var texts = 'narrow'; // or 'wide', or 'hidden'
+  setTexts = function (word) {
+    texts = word;
+    notes.hidden = word === 'hidden';
+    notes.classList.toggle('coai-wide', word === 'wide');
+    widths.forEach(function (button) {
+      var on = button.getAttribute('data-texts') === word;
+      button.classList.toggle('on', on);
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
     refit(); // the panes got wider or narrower
   };
-  notesButton.addEventListener('click', function () { setNotes(notes.hidden); });
+  // The width that is on, pressed again, hides the texts.
+  widths.forEach(function (button) {
+    button.addEventListener('click', function () {
+      var width = button.getAttribute('data-texts');
+      setTexts(width === texts ? 'hidden' : width);
+    });
+  });
+
+  // The gear: what the panel keeps for the gates that are opened later. The menu shows what is KEPT, which may be another thing
+  // than what this page shows now; a choice changes its own part of the page and tells the panel that one thing.
+  var gear = $('#coai-gear');
+  var menu = $('#coai-menu');
+  var answers = $$('[data-keep]', menu);
+  function may(question, value) {
+    return answers.some(function (one) { return one.getAttribute('data-keep') === question && one.value === value; });
+  }
+  heedKept = function (message) {
+    if (!may('texts', message.texts) || !may('screens', message.screens)) {
+      return false;
+    }
+    answers.forEach(function (one) { one.checked = one.value === message[one.getAttribute('data-keep')]; });
+    gear.hidden = false;
+    return true;
+  };
+  function openMenu(on) {
+    menu.hidden = !on;
+    gear.setAttribute('aria-expanded', on ? 'true' : 'false');
+  }
+  gear.addEventListener('click', function () { openMenu(menu.hidden); });
+  // A press in a drawing, or in the panel around the page, never reaches this document: the page only loses the focus.
+  window.addEventListener('blur', function () { openMenu(false); });
+  document.addEventListener('pointerdown', function (event) {
+    if (!(event.target instanceof Element && event.target.closest('.coai-settings'))) {
+      openMenu(false);
+    }
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && !menu.hidden) {
+      openMenu(false);
+      gear.focus();
+    }
+  });
+  answers.forEach(function (one) {
+    one.addEventListener('change', function () {
+      var question = one.getAttribute('data-keep');
+      if (question === 'texts') {
+        setTexts(one.value);
+      } else {
+        state.screensAs = one.value;
+        renderScreens();
+        refit(); // a row came or went
+      }
+      // The panel checks that this page sent it; it holds one of the words above and nothing else, and the panel's id is not told here.
+      window.parent.postMessage({ coai: 'view', set: question, value: one.value }, '*'); // NOSONAR
+    });
+  });
 
   opensOn = choose; // a decided file opens on the chosen variant
   state.autoFit = opensAt;

@@ -28,6 +28,8 @@ export interface ViewItem {
   readonly collapsible: 'none' | 'expanded' | 'collapsed';
   /** What a menu or a command tests: `coai.session`, `coai.text`, `coai.waiting` and so on. */
   readonly contextValue: string;
+  /** The command that a press on the row runs, when it has one. */
+  readonly command?: string;
   readonly children: readonly ViewItem[];
 }
 

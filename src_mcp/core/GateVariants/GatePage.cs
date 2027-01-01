@@ -122,8 +122,40 @@ public static class GatePage
             .Append("<button type=\"button\" data-zoom=\"reset\" id=\"coai-zoom-value\" title=\"").Append(say.ZoomReset).Append("\">100%</button>")
             .Append("<button type=\"button\" data-zoom=\"in\" aria-label=\"").Append(say.ZoomIn).Append("\">+</button>")
             .Append("<button type=\"button\" data-zoom=\"fit\">").Append(say.Fit).Append("</button>")
-            .Append("<button type=\"button\" id=\"coai-texts\" class=\"on\" aria-expanded=\"true\" aria-controls=\"coai-notes\" title=\"").Append(say.TextsTip)
-            .Append("\">").Append(say.Texts).Append("</button></div>\n");
+            .Append("<span class=\"coai-seg\" role=\"group\" aria-label=\"").Append(say.Texts).Append("\" title=\"").Append(say.TextsTip).Append("\">");
+        Width(html, "narrow", say.Narrow, on: true);
+        Width(html, "wide", say.Wide, on: false);
+        html.Append("</span>");
+        Settings(html, say);
+        html.Append("</div>\n<div class=\"coai-screen-row\" id=\"coai-screen-buttons\" role=\"group\" aria-label=\"").Append(say.Screen).Append("\" hidden></div>\n");
+    }
+
+    /// <summary>One width of the texts. A saved copy opens with the narrow ones.</summary>
+    private static void Width(StringBuilder html, string width, string label, bool on) =>
+        html.Append("<button type=\"button\" data-texts=\"").Append(width).Append(on ? "\" class=\"on\" aria-pressed=\"true\"" : "\" aria-pressed=\"false\"")
+            .Append(" aria-controls=\"coai-notes\">").Append(label).Append("</button>");
+
+    /// <summary>The gear and its menu (issue #1263): hidden until the panel around the page says that it keeps a choice.</summary>
+    private static void Settings(StringBuilder html, GateLabels say)
+    {
+        html.Append("<span class=\"coai-settings\"><button type=\"button\" id=\"coai-gear\" hidden aria-expanded=\"false\" aria-controls=\"coai-menu\" aria-label=\"")
+            .Append(say.PageSettings).Append("\" title=\"").Append(say.PageSettings).Append("\">\u2699\uFE0E</button><div id=\"coai-menu\" hidden>");
+        Question(html, "texts", say.TextsAtOpening, [("hidden", say.Hidden), ("narrow", say.Narrow), ("wide", say.Wide)]);
+        Question(html, "screens", say.ScreensAs, [("list", say.AsList), ("buttons", say.AsButtons)]);
+        html.Append("<p class=\"coai-small\">").Append(say.KeptNote).Append("</p></div></span>");
+    }
+
+    /// <summary>One question of the menu, with a name of its own: a choice in one clears nothing in the other.</summary>
+    private static void Question(StringBuilder html, string name, string legend, (string Value, string Label)[] answers)
+    {
+        html.Append("<fieldset><legend>").Append(legend).Append("</legend>");
+        foreach (var (value, label) in answers)
+        {
+            html.Append("<label><input type=\"radio\" name=\"coai-keep-").Append(name).Append("\" data-keep=\"").Append(name).Append("\" value=\"").Append(value)
+                .Append("\"> ").Append(label).Append("</label>");
+        }
+
+        html.Append("</fieldset>");
     }
 
     private static void Tab(StringBuilder html, string id, string label, string tip) =>
@@ -166,35 +198,44 @@ public static class GatePage
         }
     }
 
-    /// <summary>The texts, beside the drawings: everything the file says in words.</summary>
+    /// <summary>
+    /// The texts, beside the drawings: everything the file says in words. Three blocks in the order they are read; the wide view
+    /// puts the second one, the variants and their comparison, in a column of its own (issue #1263).
+    /// </summary>
     private static void Notes(StringBuilder html, GateVariantsFile file, GatePageInfo info, GateLabels say)
     {
-        html.Append("<aside class=\"coai-notes\" id=\"coai-notes\">\n<p class=\"coai-small coai-choice\">").Append(say.WhereToChoose).Append("</p>\n");
+        html.Append("<aside class=\"coai-notes\" id=\"coai-notes\">\n<div class=\"coai-said\">\n<p class=\"coai-small coai-choice\">").Append(say.WhereToChoose).Append("</p>\n");
         About(html, file, info, say);
         Section(html, say.Problem, file.Problem);
         Section(html, say.WhatChanges, file.WhatChanges);
         Section(html, say.How, file.How);
         Section(html, say.Affects, file.Affects);
-        html.Append("<h2>").Append(say.Variants).Append("</h2>\n");
+        html.Append("</div>\n<div class=\"coai-options\">\n<h2>").Append(say.Variants).Append("</h2>\n");
         foreach (var variant in file.Variants)
         {
-            Card(html, variant, file.Recommended == variant.Id, say);
+            Card(html, variant, file.Recommended == variant.Id ? file.RecommendedWhy : null, say);
         }
 
         html.Append("<h2>").Append(say.Comparison).Append("</h2>\n");
         ComparisonTable(html, file.Comparison, say);
-        Recommendation(html, file, say);
+        html.Append("</div>\n<div class=\"coai-more\">\n");
         Review(html, info, say);
         html.Append("<h2>").Append(say.Marks).Append("</h2>\n");
         Legend(html, say);
-        html.Append("<p class=\"coai-small\">").Append(file.Gate == GateKind.Design ? say.DesignHint : say.DiagramHint).Append("</p>\n</aside></main>\n");
+        html.Append("<p class=\"coai-small\">").Append(file.Gate == GateKind.Design ? say.DesignHint : say.DiagramHint).Append("</p>\n</div>\n</aside></main>\n");
     }
 
-    private static void Card(StringBuilder html, GateView variant, bool recommended, GateLabels say)
+    /// <summary>One variant. The recommended one says so beside its name, and why, in its own card: there is no section for it.</summary>
+    private static void Card(StringBuilder html, GateView variant, string? recommendedWhy, GateLabels say)
     {
         html.Append("<div class=\"coai-card\" data-card=\"").Append(Attr(variant.Id)).Append("\"><h3>")
-            .Append(Text(Label(variant, say))).Append(recommended ? "<span class=\"coai-badge\">" + say.Recommended + "</span>" : string.Empty)
+            .Append(Text(Label(variant, say))).Append(recommendedWhy is not null ? "<span class=\"coai-badge\">" + say.Recommended + "</span>" : string.Empty)
             .Append("</h3><p>").Append(Text(variant.Summary)).Append("</p>");
+        if (recommendedWhy is not null)
+        {
+            html.Append("<p class=\"coai-text\"><b>").Append(say.Why).Append(":</b> ").Append(Text(recommendedWhy)).Append("</p>");
+        }
+
         List(html, "coai-good", variant.Good);
         List(html, "coai-bad", variant.Bad);
         html.Append("<p class=\"coai-meta\">").Append(say.Effort).Append(": ").Append(Text(say.Size(variant.Effort))).Append(" · ").Append(say.Risk).Append(": ")
@@ -225,13 +266,6 @@ public static class GatePage
         }
 
         html.Append("</table>\n");
-    }
-
-    private static void Recommendation(StringBuilder html, GateVariantsFile file, GateLabels say)
-    {
-        var variant = file.Variants.FirstOrDefault(v => v.Id == file.Recommended);
-        html.Append("<h2>").Append(say.Recommendation).Append("</h2><p class=\"coai-text\"><b>")
-            .Append(Text(variant is null ? file.Recommended : Label(variant, say))).Append("</b> — ").Append(Text(file.RecommendedWhy)).Append("</p>\n");
     }
 
     private static void Review(StringBuilder html, GatePageInfo info, GateLabels say)
