@@ -32,7 +32,9 @@ import { waitingCallOf, type ViewItem } from '../../../src/sessionsView';
 import type { RestoreTabs } from '../../../src/restoreTabs';
 import type { SessionsModule } from '../../lazy';
 import { adoptSession, claudesOf, localPicks } from './adopt';
-import { editorTerminals, localHereOf } from './here';
+import { editorTerminals } from './here';
+import { rowAsked } from '../../../src/sessionRowAsked';
+import { localHereOf } from '../../../src/localHere';
 import { pasteImage } from './pasteImage';
 import { credsRuns, keeperOf, openTabsOf, reconnectInLane, restoreOf, trackOpen, type RestoreParts } from './restore';
 
@@ -733,7 +735,7 @@ const RUN = new Map<string, (open: Window, id: string, args: readonly unknown[])
   ['coai.refreshSessions', (open) => { open.controller.refresh(); }],
   ['coai.cancelSessionsWait', (open, _id, args) => { open.client.cancelWaiting(waitingCallOf(args[0])); }],
   ['coai.createSession', (open) => createCommand(open)],
-  ['coai.attachSession', (open, id, args) => nodeCommand(open, id, args[0])],
+  ['coai.attachSession', async (open, id, args) => nodeCommand(open, id, await rowAsked(open.controller, args[0]))],
   ['coai.resumeSession', (open, id, args) => nodeCommand(open, id, args[0])],
   ['coai.removeSession', (open, _id, args) => removeCommand(open, args[0])],
   ['coai.endSession', (open, _id, args) => endCommand(open, args[0])],

@@ -34,6 +34,19 @@ export interface GateCard {
 export interface GateSideName {
   readonly key: string;
   readonly label: string;
+  /** What the terminals and the saved sessions of a server know it by; a side that is no server has none. */
+  readonly server?: GateServer;
+}
+
+/** A server as the titles of its terminals say it, and its entry in CredsForDevs when that is known for certain. */
+export interface GateServer {
+  /** The names in the titles of its terminals, and the title of its entry when that is known. */
+  readonly names: readonly string[];
+  /** Where it is, `user@host:port`, when a terminal or the entry says it. */
+  readonly place?: string;
+  readonly entry?: string;
+  /** Another server that is open has one of these names too: then a title does not say which of them it is. */
+  readonly shared?: true;
 }
 
 /** One gate file, as `--gates-json` lists it. */
@@ -60,6 +73,9 @@ export interface GateRow {
   readonly frameScriptHash: string;
   readonly cards: readonly GateCard[];
   readonly recommended: string;
+  /** The tmux session of the agent that drew the file, and its conversation (issue #1254); absent when the server does not know, or is older. */
+  readonly terminal?: string;
+  readonly caller?: string;
 }
 
 /** What is known of one other side: its last files, and why it was not read when the last read failed. */
@@ -124,6 +140,8 @@ function fieldsOf(raw: Record<string, unknown>): GateRow {
     frameScriptHash: text(raw['frameScriptHash']),
     cards: list(raw['cards']).flatMap(cardOf),
     recommended: text(raw['recommended']),
+    ...maybe('terminal', raw['terminal']),
+    ...maybe('caller', raw['caller']),
   };
 }
 
@@ -260,12 +278,55 @@ export function notRows(read: Exclude<GatesRead, { kind: 'rows' }> | undefined):
 /** Where a file is from: its side when that is not this window's own, its repository and its branch. */
 export const gatePlace = (row: GateRow): string => [...(row.side === undefined ? [] : [row.side.label]), repoNameOf(row.repo), row.branch].join(' · ');
 
+/** One file of a list. Every file here waits for the person, so the row does not say it. */
 function fileRow(row: GateRow): string {
   return `<div class="gate-file waiting">
   <div class="subject">${escapeHtml(row.title)}</div>
-  <div class="line"><b>${escapeHtml(`${gatePlace(row)} · ${gateStateText(row)}`)}</b></div>
+  <div class="line"><b>${escapeHtml(gatePlace(row))}</b></div>
   <button type="button" data-command="openGate" data-id="${escapeHtml(gateKey(row))}">Open</button>
 </div>`;
+}
+
+/** The name of the terminal session that asks at a file, or nothing when it is not known (`gateSession.ts`). */
+export type GateAsker = (row: GateRow) => string | undefined;
+
+/** The files of one terminal session. */
+interface Group {
+  readonly name: string | undefined;
+  /** The key of the side, which tells two sides apart; its label may be any word, also “here”. */
+  readonly at: string | undefined;
+  readonly side: string;
+  readonly rows: readonly GateRow[];
+}
+
+const sameAsker = (one: Pick<Group, 'name' | 'at'>, other: Pick<Group, 'name' | 'at'>): boolean => one.name === other.name && one.at === other.at;
+const sideOf = (row: GateRow): string => row.side?.label ?? 'here';
+
+/** The files by the session that asks, the session of the newest file first; the files nobody can name come last. */
+function groupsOf(rows: readonly GateRow[], asker: GateAsker): readonly Group[] {
+  const named = rows.map((row) => ({ row, name: asker(row), at: row.side?.key, side: sideOf(row) }));
+  const known = named.filter((one) => one.name !== undefined);
+  const heads = known.filter((one, at) => known.findIndex((other) => sameAsker(one, other)) === at);
+  const unknown = named.filter((one) => one.name === undefined).map((one) => one.row);
+
+  return [...heads.map((head) => ({ name: head.name, at: head.at, side: head.side, rows: known.filter((one) => sameAsker(one, head)).map((one) => one.row) })),
+    ...(unknown.length === 0 ? [] : [{ name: undefined, at: undefined, side: '', rows: unknown }])];
+}
+
+/** A group under its terminal's name, which says its side only when another side has a session of this name. */
+function groupHtml(group: Group, all: readonly Group[]): string {
+  const twin = group.name !== undefined && all.filter((one) => one.name === group.name).length > 1;
+  const heading = group.name === undefined ? '<i>?</i><span>Terminal not known</span>' : `<i>&gt;_</i><span>${escapeHtml(group.name)}</span>`;
+
+  return `<section class="gate-group"><div class="gate-terminal">${heading}${twin ? `<small>· ${escapeHtml(group.side)}</small>` : ''}</div>
+${group.rows.map(fileRow).join('\n')}</section>`;
+}
+
+/** The files under the terminals that ask. With no terminal known at all a heading says nothing, so there is none. */
+function grouped(rows: readonly GateRow[], asker: GateAsker): readonly string[] {
+  const groups = groupsOf(rows, asker);
+
+  return groups.every((one) => one.name === undefined) ? rows.map(fileRow) : groups.map((one) => groupHtml(one, groups));
 }
 
 /** The rows of a read, or none. */
@@ -274,13 +335,14 @@ export const rowsOf = (read: GatesRead | undefined): readonly GateRow[] => (read
 /**
  * One sidebar list, of this window's own side and the others: only the files that wait for the person (issue #1228), newest first; an empty list says what fills it, and a side that was not read is named at the end.
  *
+ * @param asker who asks at a file: the files stand under that terminal's name (issue #1254)
  * @param others the other sides, or `reading` until the first of them answered: an empty list may not be claimed yet
  */
-export function gatesBody(read: GatesRead | undefined, gate: GateKind, others: OtherGates = []): string {
+export function gatesBody(read: GatesRead | undefined, gate: GateKind, others: OtherGates = [], asker: GateAsker = () => undefined): string {
   const rows = allRows(read, others)
     .filter((row) => row.gate === gate && row.state === 'waiting')
     .sort((a, b) => b.created.localeCompare(a.created));
-  const drawn = [...rows.map(fileRow), ...ownNotRead(read)];
+  const drawn = [...grouped(rows, asker), ...ownNotRead(read)];
 
   return [...(drawn.length === 0 ? [emptyOf(gate, others)] : drawn), ...sidesOf(others).filter(notRead).map(unreadLine)].join('\n');
 }

@@ -134,7 +134,8 @@ public static class CallerTranscriptLocator
 
     private static bool IsVendorChar(char c) => char.IsAsciiLetterLower(c) || c == '-';
 
-    private static CallerSessionId SessionFor(Func<string, string?> env, ClaudeHome home)
+    /// <summary>The conversation of the calling Claude as it is now: the registry first, because after <c>/clear</c> the inherited variable names the one before.</summary>
+    internal static CallerSessionId SessionFor(Func<string, string?> env, ClaudeHome home)
     {
         var fromRegistry = FromRegistry(env("CLAUDE_PID") ?? string.Empty, home);
 

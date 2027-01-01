@@ -21,8 +21,10 @@ commits: pass it to `review_variants`, fix what you accept after `resolve`, then
   it names no language, write in English. Words inside a mockup and names in a diagram stay as the product has them.
   `effort` (small, medium, large) and `risk` (low, medium, high) are always these English words: the page translates them.
 - Short sentences (at most 25 words), common words, one idea per sentence.
-- Fill every text field: `whatChanges`, `how`, `affects`, each variant's `name`, `summary`, `good`, `bad`, `effort`,
-  `risk`, the `comparison` (`difference`, `better`, `worse`, `tradeOffs`, `why`) and the `recommendation`.
+- `problem` comes first on the page: one to three sentences on what is wrong or missing today and whom it troubles. Write
+  it for a person who has not read the plan. It is not the solution: that is `whatChanges`.
+- Fill every text field: `problem`, `whatChanges`, `how`, `affects`, each variant's `name`, `summary`, `good`, `bad`,
+  `effort`, `risk`, the `comparison` (`difference`, `better`, `worse`, `tradeOffs`, `why`) and the `recommendation`.
 
 **Marks** — every change is marked, or the person cannot see it.
 

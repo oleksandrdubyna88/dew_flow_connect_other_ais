@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createContext, Script } from 'node:vm';
 import { chooseArgs, chooseResult, GATE_FRAME_SANDBOX, gatePanelCsp, gatePanelHtml } from '../gatePanelPage';
+import type { GateSession } from '../gateSession';
 import { type GateRow, readGates, rowsOf } from '../gatesList';
 import { GATE_LANGUAGES, type GateLanguage } from '../gateLanguage';
 import { gateWords } from '../gatePanelWords';
@@ -217,6 +218,27 @@ test('the words around a drawing are in the language of the setting, also those 
   assert.match(new Panel({ ...ROW, state: 'chosen', chosen: 'v1', by: 'person', decided: '2026-03-02T12:00:00Z' }, 'es').doc.getElementById('state')!.textContent, /^Usted, 2 mar 2026/);
 });
 
+test('the number and the way to the agent are beside the choice, before and after it, and a terminal nobody knows turns the way off', () => {
+  const page = (row: GateRow, language: GateLanguage, session?: string): Panel =>
+    new Panel(row, language, undefined, undefined, gatePanelHtml({ nonce: 'N0nce', row, language, session, gateHtml: builtPage(`gate-${row.gate}.html`) }));
+  const buttons = ({ doc }: Panel): DomElement[] => ['number', 'go'].map((id) => doc.getElementById(id)!);
+
+  for (const row of [ROW, { ...ROW, gate: 'architecture' as const }, { ...ROW, state: 'chosen', chosen: 'v1', by: 'person' }]) {
+    const panel = page(row, 'en', 'a <b>garden</b>');
+    const [number, go] = buttons(panel);
+    assert.ok(number!.textContent.includes(row.fileId));
+    assert.equal(go!.textContent.trim(), '>_ Go to a <b>garden</b>', 'a name is text, never markup');
+    number!.click();
+    go!.click();
+    assert.deepEqual(panel.posted, [{ type: 'copyNumber' }, { type: 'goToSession' }]);
+  }
+
+  const [number, go] = buttons(page(ROW, 'ru'));
+  assert.deepEqual([number!.disabled, go!.disabled], [false, true], 'the number can always be copied');
+  assert.equal(go!.textContent.trim(), `>_ ${gateWords('ru').noTerminal}`);
+  assert.equal(go!.getAttribute('title'), gateWords('ru').noTerminalTip);
+});
+
 test('opened again in another language the panel says the same file in other words; right after Send it shows the recorded choice, and an older listing takes nothing back', async () => {
   const bundle = mappedBundle(process.cwd(), 'gatePanel', 'src/gatePanel.ts', { format: 'cjs', platform: 'node', external: ['vscode'] });
   const shim = { exports: {} as Record<string, unknown> };
@@ -231,8 +253,11 @@ test('opened again in another language the panel says the same file in other wor
   let language: GateLanguage = 'en';
   let answered = (): void => undefined;
   let recorded = true;
+  const went: string[] = [];
+  let session: GateSession | undefined = { name: 'garden', way: () => ({ why: 'not asked here' }) };
   const host = (): import('../gatePanel').GatePanelHost => ({
     executable: () => '', latest: () => row, onChoice: () => { answered(); }, language: () => language,
+    session: () => session, copyNumber: (id) => { went.push(id); }, goTo: (id, to) => { went.push(`${id} ${to.name}`); },
     others: { page: () => Promise.resolve({ html: builtPage('gate-design.html') }), choose: async (asked) => {
       // Opened again in another language while the choice is being recorded: a new page would offer Send again.
       const sent = webview.html;
@@ -251,6 +276,13 @@ test('opened again in another language the panel says the same file in other wor
     return [doc.body!.getAttribute('data-file'), doc.body!.getAttribute('data-sha'), doc.getElementById('gate')!.getAttribute('srcdoc')];
   };
   await panels.openGatePanel(row, host());
+  // The number and the way to the agent: the page says only what was pressed, and the button leads to the session it was drawn for.
+  session = { ...session, name: 'another' };
+  for (const type of ['copyNumber', 'goToSession']) {
+    webview.heard({ type, fileId: 'another-file', session: 'another' });
+  }
+  assert.deepEqual(went, [row.fileId, `${row.fileId} garden`]);
+  session = undefined;
   const before = shown();
   assert.ok(before.every(Boolean));
   language = 'de';

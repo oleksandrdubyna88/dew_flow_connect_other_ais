@@ -31,7 +31,7 @@ public static class GateLanguages
     /// <summary>What the drawing agent is told about the language; empty for English, which the instructions already say.</summary>
     public static string ForTheAgent(string language) => Of(language) == English
         ? string.Empty
-        : $"The person reads the gate in {NameOf(language)}: write every text of the file in {NameOf(language)} (title, whatChanges, how, "
+        : $"The person reads the gate in {NameOf(language)}: write every text of the file in {NameOf(language)} (title, problem, whatChanges, how, "
           + "affects, names, summaries, good, bad, comparison, recommendation, data-note, data-explain). Words inside a mockup and names "
           + "in a diagram stay as the product has them, and effort and risk stay the English words of the format.";
 

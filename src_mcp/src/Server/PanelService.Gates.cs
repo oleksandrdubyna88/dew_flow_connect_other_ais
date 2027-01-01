@@ -47,6 +47,7 @@ public sealed partial class PanelService
         }
 
         var scope = Scope(repoPath, branch, string.Empty);
+        var asking = GateAsker.OfAsync(_launcher, _environment, _settings.TranscriptHome, ct); // beside the round's own start, not before it
         var answer = await _engine.RunStageAsync(repoPath, branch, scope, new StageRun(
             // No worktree from the engine: the gate makes its own copy of the code (GateCode), and goes on without one when it cannot.
             RoundMachine.BeginVariantsRound(gate), NeedsWorktree: false, Stage: stage, ReadsCheckout: true,
@@ -55,7 +56,7 @@ public sealed partial class PanelService
                 var track = session.State.TrackOf(gate);
                 var folder = GateFiles.FolderOf(_settings.DataDir, session.State.SessionId, gate, track.FileNumber);
                 GateFiles.WriteText(folder, "variants.reviewed.json", json);
-                GateFiles.WriteMeta(folder, NewMeta(session, gate, track.FileNumber, file, json));
+                GateFiles.WriteMeta(folder, (await asking).Of(NewMeta(session, gate, track.FileNumber, file, json)));
                 var context = VariantsContext(scope, gate, track, json, warnings, pick: false);
                 var round = session.State.RoundsRunThisStage + 1;
                 var tiers = await _roster.CodexTiersAsync(_launcher, roundToken);
@@ -108,6 +109,7 @@ public sealed partial class PanelService
 
         GateMeta meta;
         string folder;
+        var asker = await GateAsker.OfAsync(_launcher, _environment, _settings.TranscriptHome, ct);
         // The pick lock is taken BEFORE the meta says "picking" and held until the pick ends, so "picking" with the lock free means a pick
         // that died: a reader may hand the file to the person at once (GateChoices.Unstuck).
         FileStream? pickLock = null;
@@ -178,7 +180,7 @@ public sealed partial class PanelService
                     { Language = _settings.GateLanguage }, GateKit.Embedded);
                     GateFiles.WriteText(folder, "variants.final.json", json);
                     GateFiles.WriteText(folder, "gate.html", page.Html);
-                    meta = stored with
+                    meta = asker.Of(stored) with
                     {
                         Title = file.Title,
                         FinalSha256 = sha,

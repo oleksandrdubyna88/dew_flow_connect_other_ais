@@ -116,11 +116,16 @@ import { isApiSettingKey, resetTarget, withApiSetting, withoutApiSetting } from 
 import { modelsForKey } from './apiModelsProbe';
 import { NOT_INSTALLED, pressClearMarker } from './kimiMarker';
 import { Found, FoundRound, keysFileIn, readBugs, readFileAt, readPairs, readRealMethod, RoundKey, serverRun, uploadRun, writeDecisions } from './roundsDbRead';
-import { allRows, type GateRow, gatesArgs, type GatesRead, gateKey, keepsLastList, type OtherGates, readGates } from './gatesList';
+import { type GateGoPorts, type GateSession, gateSession, goToGateSession, numberCopy } from './gateSession';
+import { localHereOf } from './localHere';
+import { allRows, type GateAsker, type GateRow, gatesArgs, type GatesRead, gateKey, keepsLastList, type OtherGates, readGates } from './gatesList';
 import { GateSides, isOther } from './gateSides';
-import { serversRoad } from './gateRoadServers';
+import { serversRoad, terminalPlace } from './gateRoadServers';
 import { wslRoad } from './gateRoadWsl';
-import { gatePanelsOpen, openGatePanel, refreshGatePanels } from './gatePanel';
+import { type GatePanelHost, gatePanelsOpen, openGatePanel, refreshGatePanels } from './gatePanel';
+import { textCopier } from './copyText';
+import { type SavedRecord, SavedRecords } from './sessionRecords';
+import type { LocalHere } from './sessionsLocal';
 import { BinaryFeatures, FEATURES, FeaturesCache, hasFeature, settledFeatures } from './binaryFeatures';
 import { collectWithPick } from './bugzCollect';
 import { bugzInputsOf, type BugzInputs } from './bugzPick';
@@ -1181,8 +1186,62 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       return;
     }
     await openGatePanel(row, { executable: () => this.serverExecutable(), onChoice: (chosen) => { this.readGatesOf(chosen); }, latest: (one) => this.gateRow(one),
-      language: () => this.settings().gateLanguage, others: this.otherGates });
+      language: () => this.settings().gateLanguage, others: this.otherGates, ...this.gateWays });
   }
+
+  /** What this window is for the sessions: asked once, it does not change. */
+  private hereForGates: LocalHere | undefined;
+
+  /** The terminal session that asks at a gate file (issue #1254), from the saved sessions as they are now. */
+  private gateSessionOf(row: GateRow, records = (): readonly SavedRecord[] => new SavedRecords(this.context.globalState).list()): GateSession | undefined {
+    this.hereForGates ??= localHereOf();
+
+    return gateSession(row, records, this.hereForGates);
+  }
+
+  /** The names for one paint: the saved sessions are read once for all its files. */
+  private gateAsker(): GateAsker {
+    const records = new SavedRecords(this.context.globalState).list();
+
+    return (row) => this.gateSessionOf(row, () => records)?.name;
+  }
+
+  /** The saved sessions that “Go to …” opens now: a second press meanwhile is the same one. */
+  private readonly attaching = new Set<string>();
+
+  /** Attaches a saved session. The status bar says so, because its host may take a while and its row may have to be read first. */
+  private async attachForGate({ hostEntryId, sessionName }: SavedRecord): Promise<void> {
+    const key = `${hostEntryId}/${sessionName}`;
+    if (this.attaching.has(key)) {
+      return;
+    }
+    this.attaching.add(key);
+    try {
+      await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: `Saved sessions: opening “${sessionName}”` },
+        () => vscode.commands.executeCommand('coai.attachSession', { hostEntryId, sessionName }));
+    } catch {
+      this.gateGo.say(`“${sessionName}” could not be opened. Open it in Saved Sessions.`);
+    } finally {
+      this.attaching.delete(key);
+    }
+  }
+
+  private readonly gateGo: GateGoPorts = {
+    copier: textCopier({
+      writeText: (text) => Promise.resolve(vscode.env.clipboard.writeText(text)),
+      say: (message, forMs) => vscode.window.setStatusBarMessage(message, forMs),
+    }),
+    terminals: () => vscode.window.terminals.filter((one) => one.exitStatus === undefined).map((one) => ({ name: one.name, place: terminalPlace(one.creationOptions), show: () => { one.show(); } })),
+    attach: (saved) => { void this.attachForGate(saved); },
+    say: (sentence) => { void vscode.window.showInformationMessage(`ConnectOtherAIs: ${sentence}`); },
+  };
+
+  /** What the number and “Go to …” of an opened file do. */
+  private readonly gateWays: Pick<GatePanelHost, 'session' | 'copyNumber' | 'goTo'> = {
+    session: (row) => this.gateSessionOf(row),
+    copyNumber: (fileId) => { void this.gateGo.copier.copy(() => numberCopy(fileId)); },
+    goTo: (fileId, session) => { void goToGateSession(fileId, session, this.gateGo); },
+  };
 
   private gateRow(key: string): GateRow | undefined {
     return allRows(this.gates, this.otherGates.state()).find((one) => gateKey(one) === key);
@@ -1708,12 +1767,13 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   }
 
   /** The live regions' own caches and the rest of what the host already holds in memory — read, never asked. */
-  private sidebarCaches(): Pick<SidebarReads, 'openSections' | 'notifications' | 'gates' | 'otherGates' | 'phrases' | 'localEngines'> {
+  private sidebarCaches(): Pick<SidebarReads, 'openSections' | 'notifications' | 'gates' | 'otherGates' | 'gateAsker' | 'phrases' | 'localEngines'> {
     return {
       openSections: this.openSections,
       notifications: this.notificationsGlance,
       gates: this.gates,
       otherGates: this.otherGates.state(),
+      gateAsker: this.gateAsker(),
       phrases: this.phrases(),
       localEngines: this.localEngines,
     };
@@ -1877,6 +1937,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       notifications: this.notificationsGlance,
       gates: this.gates,
       otherGates: this.otherGates.state(),
+      gateAsker: this.gateAsker(),
       localEngines: after('renderLocalEngines', staged?.localEngines ?? await this.probeLocalEngines(vendors)),
       rankByRuntime: hasFeature(features, FEATURES.bugzRuntime),
       // The Settings page (the "one model catalog" plan E3): what the binary takes once it has said, when each new

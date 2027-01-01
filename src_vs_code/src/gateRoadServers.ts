@@ -62,7 +62,8 @@ interface Open {
 }
 
 const SESSION = / \[[^\]]*\]$/;
-const nameOf = (one: Open): string => one.title.replace(SESSION, '');
+const nameIn = (title: string): string => title.replace(SESSION, '');
+const nameOf = (one: Open): string => nameIn(one.title);
 
 const startsSsh = (started: { readonly shellPath?: unknown }): boolean => PROGRAM.test(String(started.shellPath));
 
@@ -75,6 +76,13 @@ function targetOf(started: { readonly shellPath?: unknown; readonly shellArgs?: 
   const certain = [startsSsh(started), dash === '--', typeof destination === 'string', onlyCredsWords(before), ports.length < 2].every(Boolean);
 
   return certain ? { destination: String(destination), port: ports.map(String)[0] } : undefined;
+}
+
+/** Where a terminal of creds goes, `user@host:port`, when the words that it was started with say it for certain. */
+export function terminalPlace(started: object): string | undefined {
+  const target = targetOf(started);
+
+  return target === undefined ? undefined : placeKey(target);
 }
 
 const openServers = (terminals: readonly OpenTerminal[]): readonly Open[] =>
@@ -247,9 +255,18 @@ async function changedSince(entry: Entry, ports: ServersPorts): Promise<string |
 const SERVER = { key: 'server', label: 'Servers' } as const;
 
 /** The key names the PLACE, so a file, or a panel that is still open, never belongs to another server that has the same name now. */
-const sideOf = (key: string, label: string, run: GateSide['run']): GateSide => ({ key: `${SERVER.key}:${key}`, label, run });
+const sideOf = (key: string, label: string, run: GateSide['run'], one: Open, entry?: Entry): GateSide =>
+  ({ key: `${SERVER.key}:${key}`, label, run, server: entry === undefined ? { names: namesIn(one), ...placed(placeOf(one)) } : { names: [...new Set([...namesIn(one), titleOf(entry)])], place: entry.place, entry: entry.id } });
 
-const unasked = (one: Open, why: string): GateSide => sideOf(keyOf(one), nameOf(one), () => Promise.resolve(answerless(why)));
+const placeOf = (one: Open): string | undefined => (one.target === undefined ? undefined : placeKey(one.target));
+const placed = (place: string | undefined): { readonly place?: string } => (place === undefined ? {} : { place });
+
+const namesIn = (one: Open): readonly string[] => [...new Set(one.titles.map(nameIn))];
+
+/** How creds titles a terminal of this entry. Another terminal of the same server may have it while this one is called otherwise. */
+const titleOf = ({ folder, name }: Entry): string => (folder === '' ? name : `${folder} / ${name}`);
+
+const unasked = (one: Open, why: string): GateSide => sideOf(keyOf(one), nameOf(one), () => Promise.resolve(answerless(why)), one);
 
 /** creds could not be read: the server keeps its key of the last press, so its files stay beside the reason. A terminal that says its place has the same key always. */
 const unlisted = (one: Open, why: string, last: ReadonlyMap<string, GateSide>): GateSide => ({ ...unasked(one, why), ...named(one.target === undefined ? last.get(one.title) : undefined) });
@@ -262,15 +279,22 @@ function credsSide(one: Open, entries: readonly Entry[] | string, ports: Servers
     return { side: typeof entries === 'string' ? unlisted(one, entries, last) : unasked(one, 'creds lists no entry that is this server for certain') };
   }
 
-  return { side: sideOf(entryKey(one, entry), entry.name, throughCreds(entry, ports)), entry };
+  return { side: sideOf(entryKey(one, entry), entry.name, throughCreds(entry, ports), one, entry), entry };
 }
 
 /** A terminal that does not say its place is known by its entry, and by where that one leads. */
 const entryKey = (one: Open, entry: Entry): string => (one.target === undefined ? `${entry.place} ${entry.id}` : keyOf(one));
 
+/** Whether the titles of two servers can be the same. */
+const oneName = (one: GateSide, other: GateSide): boolean => one !== other && namesOf(one).some((name) => namesOf(other).includes(name));
+const namesOf = (side: GateSide): readonly string[] => side.server?.names ?? [];
+
+const withShared = (sides: readonly GateSide[]): readonly GateSide[] =>
+  sides.map((one) => (sides.some((other) => oneName(one, other)) ? { ...one, server: { ...one.server!, shared: true as const } } : one));
+
 /** Two servers may have one name: then each says its place too. */
 const toldApart = (sides: readonly GateSide[]): readonly GateSide[] =>
-  sides.map((one) => (sides.filter((other) => other.label === one.label).length === 1 ? one : { ...one, label: `${one.label} (${one.key.split(' ', 1)[0]!.replace(/^server:/, '')})` }));
+  withShared(sides).map((one) => (sides.filter((other) => other.label === one.label).length === 1 ? one : { ...one, label: `${one.label} (${one.key.split(' ', 1)[0]!.replace(/^server:/, '')})` }));
 
 /** The servers that only creds reaches. */
 async function credsSides(open: readonly Open[], places: ReadonlySet<string>, ports: ServersPorts, last: Map<string, GateSide>): Promise<readonly GateSide[]> {
@@ -307,7 +331,7 @@ export function serversRoad(ports: ServersPorts): GateRoad {
       const open = once(openServers(ports.terminals()));
       const config = new SshConfig(ports.resolve, ports.home);
       const matched = await Promise.all(open.map(async (one) => ({ one, match: one.target === undefined ? undefined : await config.match(one.target) })));
-      const direct = matched.flatMap(({ one, match }) => (match === undefined ? [] : [sideOf(`${keyOf(one)} ${match.address}`, nameOf(one), overSsh(match, ports))]));
+      const direct = matched.flatMap(({ one, match }) => (match === undefined ? [] : [sideOf(`${keyOf(one)} ${match.address}`, nameOf(one), overSsh(match, ports), one)]));
       const places = new Set(matched.flatMap(({ one, match }) => (match === undefined ? [] : [keyOf(one)])));
 
       return toldApart([...direct, ...await credsSides(matched.filter(({ match }) => match === undefined).map(({ one }) => one), places, ports, last)]);

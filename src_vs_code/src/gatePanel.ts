@@ -11,6 +11,7 @@ import { type GateSides, isOther } from './gateSides';
 import { type GateLanguage } from './gateLanguage';
 import { gateWords } from './gatePanelWords';
 import { chooseArgs, chooseResult, type GateChooseResult, gatePanelHtml } from './gatePanelPage';
+import { type GateSession } from './gateSession';
 import { serverRun } from './roundsDbRead';
 import { webviewNonce } from './webviewNonce';
 
@@ -29,6 +30,9 @@ interface OpenPanel {
   readonly gateHtml: string;
   /** The language the words around the drawing were last drawn in: the setting's, as it was when the file was opened. */
   language: GateLanguage;
+  /** The session the button was last drawn for: a press leads there, and not to another one that is known since. */
+  session: GateSession | undefined;
+  readonly sessionOf: GatePanelHost['session'];
 }
 
 const panels = new Map<string, OpenPanel>();
@@ -55,6 +59,12 @@ export interface GatePanelHost {
   readonly language: () => GateLanguage;
   /** The other sides: a file of one is read and chosen there (issue #1217). */
   readonly others: Pick<GateSides, 'page' | 'choose'>;
+  /** The terminal session that asks at a file, when it is known (issue #1254). */
+  readonly session: (row: GateRow) => GateSession | undefined;
+  /** Puts the number of a file on the clipboard. */
+  readonly copyNumber: (fileId: string) => void;
+  /** Copies the number and shows the session's terminal. */
+  readonly goTo: (fileId: string, session: GateSession) => void;
 }
 
 /** Reveals the open panel of this file, drawn for this row and in the language of now, when there is one. */
@@ -73,8 +83,9 @@ const panelTitle = (row: GateRow, language: GateLanguage): string => `${gateWord
 
 /** Writes the whole page of a panel, and its tab's title. */
 function draw(open: OpenPanel): void {
+  open.session = open.sessionOf(open.row);
   open.panel.title = panelTitle(open.row, open.language);
-  open.panel.webview.html = gatePanelHtml({ nonce: webviewNonce(), row: open.row, gateHtml: open.gateHtml, language: open.language });
+  open.panel.webview.html = gatePanelHtml({ nonce: webviewNonce(), row: open.row, gateHtml: open.gateHtml, language: open.language, session: open.session?.name });
 }
 
 /** The page the server built for this file, or nothing (and a message) when it cannot be read. */
@@ -115,7 +126,7 @@ async function openPanel(row: GateRow, host: GatePanelHost): Promise<void> {
     vscode.ViewColumn.Active,
     { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] },
   );
-  const open: OpenPanel = { panel, row, gateHtml, language, sending: false, ended: false };
+  const open: OpenPanel = { panel, row, gateHtml, language, sending: false, ended: false, session: undefined, sessionOf: host.session };
   panels.set(gateKey(row), open);
   draw(open);
   // A listing that landed while the page was read found no panel to redraw, and the next one may say nothing new.
@@ -124,6 +135,8 @@ async function openPanel(row: GateRow, host: GatePanelHost): Promise<void> {
   const handlers: Readonly<Record<string, (message: ChooseMessage) => void>> = {
     choose: (message) => { void choose(message, open, host); },
     save: () => { void saveCopy(open.row, gateHtml); },
+    copyNumber: () => { host.copyNumber(open.row.fileId); },
+    goToSession: () => { if (open.session !== undefined) { host.goTo(open.row.fileId, open.session); } },
   };
   panel.webview.onDidReceiveMessage((message: ChooseMessage | undefined) => { handlers[String(message?.type)]?.(message!); });
   panel.onDidDispose(() => {

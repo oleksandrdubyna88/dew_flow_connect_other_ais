@@ -21,7 +21,7 @@ import type { BugCorpus } from './roundsDb';
 
 /** What the sidebar's page is drawn from. Every field is a thing the sidebar's sections read; nothing else is asked for. */
 export type SidebarReads = Pick<PanelState, 'settings' | 'vendors' | 'catalogRows' | 'sessions' | 'openSections'
-| 'notifications' | 'gates' | 'otherGates' | 'phrases' | 'localEngines' | 'rankByRuntime' | 'hostKind'> & {
+| 'notifications' | 'gates' | 'otherGates' | 'gateAsker' | 'phrases' | 'localEngines' | 'rankByRuntime' | 'hostKind'> & {
   /** The corpus as the server read it; `undefined` while that read has not landed — the card then says it is loading. */
   readonly bugz: BugCorpus | undefined;
 };
