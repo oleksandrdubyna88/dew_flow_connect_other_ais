@@ -4,6 +4,7 @@ using CoaiMcp.Core.GateVariants;
 using CoaiMcp.Core.Rounds;
 using CoaiMcp.Server;
 using CoaiMcp.Server.Gates;
+using CoaiMcp.Store;
 using FluentAssertions;
 using Xunit;
 
@@ -83,6 +84,11 @@ public sealed class AScreenshotInTheNoteReachesTheAgentTests : FakeCliRoundTests
         var row = GatesMode.Listing(new PanelSettings { DataDir = _data }, TimeProvider.System, null).Files.Should().ContainSingle().Subject;
         row.Note.Should().Be("Two corrections.", "the panel shows the words of a picture under it, not in the note");
         row.Images!.Select(image => image.Text).Should().Equal("Take the frame away.", string.Empty);
+
+        using var db = RoundsDb.OpenExisting(_data, Serilog.Core.Logger.None)!;
+        using var read = db.Command();
+        read.CommandText = "SELECT note FROM gate_files";
+        read.ExecuteScalar().Should().Be("Two corrections.\nimage 1: Take the frame away.\nimage 3: (no words)", "the database keeps all the words");
     }
 
     [Fact]
@@ -125,8 +131,7 @@ public sealed class AScreenshotInTheNoteReachesTheAgentTests : FakeCliRoundTests
     public async Task What_is_not_a_picture_within_the_limits_records_nothing(string what)
     {
         var (_, meta) = await Waiting();
-        var large = new byte[GateImages.MostBytes];
-        Png.CopyTo(large, 0);
+        var large = Large();
         var one = Picture(1, Png, "image/png");
 
         var code = what switch
@@ -148,9 +153,23 @@ public sealed class AScreenshotInTheNoteReachesTheAgentTests : FakeCliRoundTests
         code.Should().Be(GatesMode.BadRequest);
         _said.ToString().Should().Contain("Nothing was recorded");
         NothingIsRecorded(FolderOf(State()));
+    }
 
-        // The largest that is allowed is taken, so each refusal above is that one rule.
+    [Fact]
+    public async Task The_largest_pictures_that_are_allowed_are_taken()
+    {
+        var (_, meta) = await Waiting();
+        var large = Large();
+
         Send(meta, "v1", "n", Picture(1, large, "image/png"), Picture(2, large, "image/png"), Picture(3, large[..(2 * 1024 * 1024)], "image/png")).Should().Be(GatesMode.Done, _said.ToString());
+    }
+
+    private static byte[] Large()
+    {
+        var bytes = new byte[GateImages.MostBytes];
+        Png.CopyTo(bytes, 0);
+
+        return bytes;
     }
 
     [Fact]

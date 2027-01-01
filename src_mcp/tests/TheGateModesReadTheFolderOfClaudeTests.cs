@@ -119,6 +119,7 @@ public sealed class TheGateModesReadTheFolderOfClaudeTests : IDisposable
         new SessionStore(data).Load("/work/repo", "feature")!.State.TrackOf(GateKind.Design).ChoiceNote.Should().Be("ширше\nimage 1: тут");
         var row = JsonNode.Parse(Run("", "--gates-json", "--claude-folder").Out)!["files"]![0]!;
         row["images"]![0]!["path"]!.GetValue<string>().Should().Be(Path.Combine(GateFiles.FolderOf(data, "abcd1234", GateKind.Design, 1), "note-images", "1.png"));
+        row["images"]![0]!["text"]!.GetValue<string>().Should().Be("тут", "the panel reads the words under this name");
     }
 
     [Fact]

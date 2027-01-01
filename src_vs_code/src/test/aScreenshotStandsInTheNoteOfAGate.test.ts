@@ -214,12 +214,12 @@ test('a file that is decided elsewhere while this note is on its way shows that 
   const sent = world.sends();
   await world.settled();
   assert.equal(world.id('note').disabled, true, 'words written now would not go');
-  await world.listed({ ...row, state: 'chosen', chosen: 'v1', by: 'person', note: 'from another window' });
+  await world.listed({ ...row, state: 'chosen', chosen: 'v1', by: 'person', note: 'from another window', images: [{ n: 1, text: 'theirs' }] });
   answered({ type: 'result', done: false, sentence: 'Already chosen' });
   await sent;
   await world.opensNote();
-  assert.equal(world.id('note-row').textContent.trim(), 'from another window');
-  assert.deepEqual([world.shown, world.doc.querySelector('.count')], [[], null]);
+  assert.match(world.id('note-row').textContent, /from another window.*image 1: theirs/s);
+  assert.deepEqual(world.shown, [], 'picture 1 of that choice is not picture 1 of this note');
 });
 
 test('no picture is read through a folder that is a link', POSIX, async () => {
