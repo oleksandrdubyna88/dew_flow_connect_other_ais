@@ -51,21 +51,26 @@ internal static class ClaudeStore
         }
 
         var dataDir = PanelSettings.FromEnvironment(env).DataDir;
-        var store = new LoggedStore(IdOf(dataDir), dataDir, hasClient ? "claude" : "none");
+        var place = PlaceOf(dataDir);
+        // From here on the run reads the very place that the id is of: a link that is turned to another folder now changes nothing.
+        new DataFolder(place, string.Empty).IntoThisProcess();
+        var store = new LoggedStore(IdOf(place), dataDir, hasClient ? "claude" : "none");
 
         return bound is null || bound == store.Id
             ? new(store, 0, string.Empty)
             : new(null, Changed, "the data folder changed since the rounds were listed; list them again");
     }
 
-    /// <summary>The id of a folder. Two spellings of one place, a link and its target, are one store.</summary>
-    internal static string IdOf(string dataDir)
+    /// <summary>Where a folder really is: two spellings of one place, a link and its target, are one store. A folder that is not there yet is its own place.</summary>
+    private static string PlaceOf(string dataDir)
     {
         var real = RealPath.Resolve(Path.GetFullPath(dataDir));
-        var path = Path.TrimEndingDirectorySeparator(real.Ok ? real.Path : Path.GetFullPath(dataDir));
 
-        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(OperatingSystem.IsWindows() ? path.ToUpperInvariant() : path)))[..16];
+        return Path.TrimEndingDirectorySeparator(real.Ok ? real.Path : Path.GetFullPath(dataDir));
     }
+
+    private static string IdOf(string place) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(OperatingSystem.IsWindows() ? place.ToUpperInvariant() : place)))[..16];
 
     /// <summary>The store a caller names, empty when the flag has no value: that is no store, so it never fits.</summary>
     private static string? BoundTo(IReadOnlyList<string> args)

@@ -1120,10 +1120,8 @@ async function showRoundsLog(log: RoundsLogPanel, panel: PanelProvider): Promise
   // it is complete without the database. Reading the database spawns the server, and a person who
   // opened a log should not wait on a process to see it: the findings arrive in the next push, a
   // moment later. Raised by the gate as blocking the panel on an unannounced read.
-  const shown = panel.roundStores.shown();
-  log.show(
-    await logRows(panel, undefined, shown),
-    await regionOr('spending', () => panel.usageTab()), undefined, undefined, undefined, undefined, storesPush(panel, shown));
+  const first = await firstPaint(panel);
+  log.show(first.rows, first.usage, undefined, undefined, undefined, undefined, first.stores);
   // The page's own clock for the Team-server figures: every minute while it is open, whether or not the sidebar is,
   // and stopped when it closes. Company figures only while the Team server tab is the one showing (teamTabSelection.ts).
   // The page's closing is what ends both — and tells the host the Team server tab is no longer showing, which no
@@ -1145,6 +1143,15 @@ async function askTheTeamServers(log: RoundsLogPanel, panel: PanelProvider, forc
   const asking = panel.refreshTeamUsage(force);
   await refreshRoundsLog(log, panel, true);
   await asking;
+}
+
+/** What a page opens with, all of one database: built again when another one was chosen meanwhile. */
+async function firstPaint(panel: PanelProvider): Promise<{ readonly rows: readonly LogRow[]; readonly usage: string; readonly stores: StoresPush }> {
+  const shown = panel.roundStores.shown();
+  const rows = await logRows(panel, undefined, shown);
+  const usage = await regionOr('spending', () => panel.usageTab());
+
+  return isStillShown(panel, shown) ? { rows, usage, stores: storesPush(panel, panel.roundStores.shown()) } : firstPaint(panel);
 }
 
 /** The Gates tab of an OPEN log, from the listings the provider holds. */
@@ -1187,7 +1194,7 @@ async function refreshRoundsLog(log: RoundsLogPanel, panel: PanelProvider, force
     qconsults,
     team,
     gates,
-    storesPush(panel, shown));
+    storesPush(panel, panel.roundStores.shown()));
 }
 
 /** An answer about the databases: the cards alone, unless the rows are other ones now. A page with ten databases is not built ten times. */
@@ -1209,8 +1216,8 @@ const isStillShown = (panel: PanelProvider, { token, version }: ShownStore): boo
   return now.token === token && now.version === version;
 };
 
-const storesPush = ({ roundStores }: PanelProvider, { token, version }: ShownStore): StoresPush =>
-  ({ token, version, html: storesHtml({ stores: roundStores.list(), shown: roundStores.shown().store, offer: roundStores.offer(), problem: roundStores.problem() }) });
+const storesPush = ({ roundStores }: PanelProvider, { token, version, store }: ShownStore): StoresPush =>
+  ({ token, version, html: storesHtml({ stores: roundStores.list(), shown: store, offer: roundStores.offer(), problem: roundStores.problem() }) });
 
 const logOf = async (panel: PanelProvider, { read }: ShownStore): Promise<DbLog> => (read === undefined ? panel.roundsLog() : read.log);
 

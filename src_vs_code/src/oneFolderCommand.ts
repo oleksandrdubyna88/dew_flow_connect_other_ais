@@ -64,10 +64,11 @@ async function copyAndSwitch(context: vscode.ExtensionContext, from: string, to:
   if (copied.kind === 'stopped') {
     return stopped(copied.why, from);
   }
+  // First: a window that ends right after the setting changed must still know where the old rounds are. `keptFolders` leaves out the folder of now, so a switch that fails shows nothing of it.
+  await context.globalState.update(keyOf(context), [...new Set([...keptFolders(context), from])]);
   if (await saveChoice(context, to, '') !== 'saved' || !await samePlace(coaiDataDir(), to)) {
     return { done: false, lines: [notSwitchedLine(to, coaiDataDir())] };
   }
-  await context.globalState.update(keyOf(context), [...new Set([...keptFolders(context), from])]);
 
   return { done: true, lines: copiedLines(copied), already: copied.already };
 }

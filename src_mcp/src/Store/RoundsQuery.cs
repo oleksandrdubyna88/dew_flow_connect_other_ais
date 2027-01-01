@@ -445,6 +445,8 @@ public static class RoundsQuery
         // never blocks a WAL writer, but the open itself can still meet a checkpoint.
         using var db = new SqliteConnection($"Data Source={file};Pooling=False;Mode=ReadOnly;Default Timeout=5");
         db.Open();
+        // Asked before the page is: a round that starts in between is in the rows then, and never only in the name of the newest one.
+        var named = store is null ? null : store with { NewestRound = Newest(db) };
         IReadOnlyList<LoggedRound> rounds = Rounds(db, Math.Clamp(limit, 1, MaxLimit), Cursor(before), withFindings);
 
         return new LoggedLog(
@@ -458,7 +460,7 @@ public static class RoundsQuery
             // The echo is the proof it was applied: a coai-mcp 0.36.0 given `--since` was measured to
             // ignore it and answer all time with exit 0, so nothing else could tell the two apart.
             Since = since,
-            Store = store is null ? null : store with { NewestRound = Newest(db) },
+            Store = named,
         };
     }
 
