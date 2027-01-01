@@ -36,6 +36,7 @@ import { editorTerminals } from './here';
 import { rowAsked } from '../../../src/sessionRowAsked';
 import { localHereOf } from '../../../src/localHere';
 import { pasteImage } from './pasteImage';
+import { chooseStart, pressable, startRow } from './startChoice';
 import { credsRuns, keeperOf, openTabsOf, reconnectInLane, restoreOf, trackOpen, type RestoreParts } from './restore';
 
 mark('sessionsBody');
@@ -731,7 +732,7 @@ async function resumeOne(open: Window, session: SessionLeaf, named: NamedStart):
 }
 
 /** What each command of the module does, by its id. A Map: an id like `constructor` is no command. */
-const RUN = new Map<string, (open: Window, id: string, args: readonly unknown[]) => unknown>([
+const RUN = new Map<string, (open: Window, id: string, args: readonly unknown[], context: vscode.ExtensionContext) => unknown>([
   ['coai.refreshSessions', (open) => { open.controller.refresh(); }],
   ['coai.cancelSessionsWait', (open, _id, args) => { open.client.cancelWaiting(waitingCallOf(args[0])); }],
   ['coai.createSession', (open) => createCommand(open)],
@@ -743,6 +744,7 @@ const RUN = new Map<string, (open: Window, id: string, args: readonly unknown[])
   ['coai.includeSession', (open, _id, args) => markCommand(open, args[0], false)],
   ['coai.resumeAllSessions', (open, _id, args) => resumeAllCommand(open, args[0])],
   ['coai.pasteImage', (open) => pasteImage(open)],
+  ['coai.chooseStartWorkspace', (open, _id, _args, context) => chooseStart(context, () => { open.controller.recordsChanged(); })],
 ]);
 
 export const command: SessionsModule['command'] = (context, id, args) => {
@@ -751,21 +753,21 @@ export const command: SessionsModule['command'] = (context, id, args) => {
     throw new Error(`ConnectOtherAIs: the command ${id} is registered by the shell for the sessions module, but the module does not run it`);
   }
 
-  return run(windowOf(context), id, args);
+  return run(windowOf(context), id, args, context);
 };
 
 export const children: SessionsModule['children'] = (element, changed, context) => {
   fire = changed;
 
-  return element === undefined ? rootRows(windowOf(context)) : Promise.resolve([...(element as ViewItem).children]);
+  return element === undefined ? rootRows(windowOf(context), context) : Promise.resolve([...(element as ViewItem).children]);
 };
 
 /** The rows of the view. When they are there, the terminals that are open already are tracked, the tabs of before a reload come back (once for each start of the window), and the missing user names are read. */
-async function rootRows(open: Window): Promise<object[]> {
+async function rootRows(open: Window, context: vscode.ExtensionContext): Promise<object[]> {
   const rows = await open.controller.items();
   setTimeout(() => { afterRows(open); }, 0);
 
-  return [...rows];
+  return [startRow(context), ...rows];
 }
 
 function afterRows(open: Window): void {
@@ -779,7 +781,7 @@ function afterRows(open: Window): void {
 /** The start of the window, asked for by the shell only when tabs are remembered: they are attached again (`src/restoreTabs.ts`), with or without the view. */
 export const restore: SessionsModule['restore'] = (context) => windowOf(context).restore.run();
 
-export const item: SessionsModule['item'] = (element) => treeItem(element as ViewItem);
+export const item: SessionsModule['item'] = (element) => pressable(element as ViewItem, treeItem(element as ViewItem));
 
 /** The window ends: the subscriptions go, and the answer waits (a few seconds at most) until the child's tree has ended, SIGKILL included. */
 export const deactivate: SessionsModule['deactivate'] = () => {

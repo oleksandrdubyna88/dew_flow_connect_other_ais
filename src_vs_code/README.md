@@ -179,6 +179,11 @@ coai saw; a switch in the last minute before the restart can be missed. When Cla
 stays open with a shell: no new, empty conversation is started in its place. When the conversation of a session changed, the
 tooltip of its row lists the last ones.
 
+The terminals of the sessions in WSL and on this machine belong to a workspace, and VS Code can start with an empty window.
+The first row of **Saved sessions**, *When VS Code starts: …*, names the workspace that coai then opens by itself: press it
+and choose one of the last ones, or **Browse…**. It opens once, in the first window of a start of VS Code, and in a new window
+when the empty one holds something of yours. Nothing is chosen until you choose.
+
 ---
 
 ## Give a session on another machine your screenshot

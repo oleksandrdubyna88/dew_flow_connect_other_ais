@@ -411,6 +411,11 @@
         "icon": "$(run-all)"
       },
       {
+        "command": "coai.chooseStartWorkspace",
+        "title": "Choose the workspace that comes back when VS Code starts",
+        "category": "ConnectOtherAIs"
+      },
+      {
         "command": "coai.openPage",
         "title": "CoAI: open a page",
         "category": "ConnectOtherAIs"

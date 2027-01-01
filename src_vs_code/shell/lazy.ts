@@ -1,9 +1,10 @@
 // The loader: one `require` per module id, memoised, with a timing mark. It reads no file itself —
 // `require` does, when a command or a view first needs the module — and this file imports only `node:path`.
-// Allowed inputs of the entry bundle: shell/entry.ts, lazy.ts, ids.ts, measure.ts (scripts/entry-firewall.mjs).
+// Allowed inputs of the entry bundle: shell/entry.ts, lazy.ts, ids.ts, measure.ts, startMarks.ts (scripts/entry-firewall.mjs).
 import { join } from 'node:path';
 import type * as vscode from 'vscode';
 import { LOADING, mark } from './measure';
+import type { StartClaim } from './startMarks';
 import { MODULE_LEGACY, MODULE_RUNTIME, MODULE_SESSIONS, SHELL_KEY_NAME } from './ids';
 
 /** What the person did on the menu the sidebar module drew first, handed to the old code with the view (v2 E4). */
@@ -101,6 +102,15 @@ export interface SessionsModule extends Pick<ShellModule, 'command' | 'deactivat
   readonly restore: (context: vscode.ExtensionContext) => Promise<void>;
   /** The `TreeItem` of a row this module made. */
   readonly item: (element: object) => vscode.TreeItem;
+}
+
+/** What the start module exports (issue #1260). `claim` is there only in the first window of a start of VS Code. */
+export interface StartModule {
+  /**
+   * Keeps the workspace of this window in the list of the last ones, or opens the chosen workspace when this is the first, empty window of a start. `hadSessions`: the window remembered saved sessions before the sessions
+   * module started, which may forget them meanwhile.
+   */
+  readonly atStart: (context: vscode.ExtensionContext, claim: StartClaim | undefined, hadSessions: boolean) => Promise<void>;
 }
 
 /**
