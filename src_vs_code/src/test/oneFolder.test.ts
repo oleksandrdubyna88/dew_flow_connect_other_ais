@@ -1,7 +1,7 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { besideName } from '../atomicFile';
@@ -109,9 +109,12 @@ test('a window that said nothing for three minutes is gone, and a chat of this w
 
 test('a chat that was written while it was copied undoes the whole copy', async (context) => {
   const { from, to } = folders(context);
+  const chat = join(from, 'chat-conversations/c1.json');
+  const { atime, mtime } = statSync(chat);
 
+  // Of the same length and with the same time: only the content says it.
   const outcome = await copyWindowData(from, to, {
-    ...PORTS, step: (path) => { if (path === 'pictures/p.png') { put(from, { 'chat-conversations/c1.json': '{"id":"c1","more":1}' }); } },
+    ...PORTS, step: (path) => { if (path === 'pictures/p.png') { writeFileSync(chat, '{"id":"c7"}'); utimesSync(chat, atime, mtime); } },
   });
 
   assert.ok(outcome.kind === 'stopped');

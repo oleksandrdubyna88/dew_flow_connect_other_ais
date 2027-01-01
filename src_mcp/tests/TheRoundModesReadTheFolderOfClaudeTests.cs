@@ -50,12 +50,12 @@ public sealed class TheRoundModesReadTheFolderOfClaudeTests : IDisposable
         },
     }.ToJsonString());
 
-    private static void Round(string folder, string subject, DateTime started)
+    private static void Round(string folder, string subject, DateTime started, int number = 1, string provider = "codex")
     {
         using var db = RoundsDb.Open(folder, Serilog.Core.Logger.None)!;
         db.RecordRound(
             new SessionState("s1", "/work/garden", "feat/beds", new PanelConfig()) { Stage = Stage.CodeReview },
-            new RoundRecord("CodeReview", 1, "proceed", 0, "both reviewers answered", started.AddMinutes(4))
+            new RoundRecord("CodeReview", number, "proceed", 0, "both reviewers answered", started.AddMinutes(4))
             {
                 StartedUtc = started,
                 Subject = subject,
@@ -63,7 +63,7 @@ public sealed class TheRoundModesReadTheFolderOfClaudeTests : IDisposable
                 TokensIn = 1200,
                 TokensOut = 340,
                 CostUsd = 0.25,
-                ReviewerStates = [new ReviewerState("codex", "SecurityReliability", "done", 1, "", 61.5, Model: "gpt-9")],
+                ReviewerStates = [new ReviewerState(provider, "SecurityReliability", "done", 1, "", 61.5, Model: "gpt-9")],
             },
             [new Finding(Severity.Major, Category.Reliability, "src/Bed.cs", 4, $"{subject} finding", "because", "do this", ["codex"]) { Role = "SecurityReliability" }]);
     }
@@ -140,8 +140,13 @@ public sealed class TheRoundModesReadTheFolderOfClaudeTests : IDisposable
     {
         ClaudeNames(_named);
         Round(_named, "the beds", Newest);
+        Round(_named, "the paths", Newest.AddDays(-1), number: 2, provider: "gemini");
 
-        var row = Parsed(Run("", Log))["rounds"]![0]!["row"]!;
+        var log = Parsed(Run("", Log));
+
+        log["rounds"]!.AsArray().Select(round => $"{round!["number"]} {round["row"]!["subject"]} {string.Join(",", round["row"]!["reviewers"]!.AsArray().Select(one => one!["provider"]))}")
+            .Should().Equal("1 the beds codex", "2 the paths gemini");
+        var row = log["rounds"]![0]!["row"]!;
 
         row["status"]!.GetValue<string>().Should().Be("done");
         row["verdict"]!.GetValue<string>().Should().Be("proceed");
@@ -235,6 +240,7 @@ public sealed class TheRoundModesReadTheFolderOfClaudeTests : IDisposable
         var run = Run("""[{"sessionId":"s1","stage":"CodeReview","number":1}]""".PadRight((1024 * 1024) + 1), "--findings-many", "--keys-file", "-", "--claude-folder");
 
         run.Code.Should().Be(65);
+        run.Err.Should().Contain("bytes of keys");
         run.Out.Should().BeEmpty();
     }
 
@@ -256,14 +262,6 @@ public sealed class TheRoundModesReadTheFolderOfClaudeTests : IDisposable
     }
 
     [Fact]
-    public void A_log_that_cannot_name_its_folder_is_refused_instead_of_looking_like_an_older_server()
-    {
-        ClaudeNames(_named);
-
-        Run("", "--log", "--claude-folder").Code.Should().Be(65);
-    }
-
-    [Fact]
     public void Without_the_flags_the_log_is_what_it_was()
     {
         ClaudeNames(_named);
@@ -275,5 +273,6 @@ public sealed class TheRoundModesReadTheFolderOfClaudeTests : IDisposable
         log["rounds"]![0]!["row"].Should().BeNull();
         log["rounds"]![0]!["sessionId"]!.GetValue<string>().Should().Be("s1");
         Run("", _around, ["--log", "--paged", "--store", "0123456789abcdef"]).Code.Should().Be(65, "a store is named only together with --claude-folder or --given-folder");
+        Run("", "--log", "--claude-folder").Code.Should().Be(65, "without --paged the answer could not name its folder, as if the server were an older one");
     }
 }

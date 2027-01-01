@@ -27,15 +27,11 @@ export type CopyOutcome =
   | { readonly kind: 'copied'; readonly files: number; readonly already: readonly string[] }
   | { readonly kind: 'stopped'; readonly why: string };
 
-/** A file to copy, as it was when it was listed. */
-interface Source {
+/** A file that this run gave its name, as it was then. */
+interface PlacedFile {
   readonly path: string;
   readonly size: number;
   readonly mtimeMs: number;
-}
-
-/** A file that this run gave its name, as it was then. */
-interface PlacedFile extends Source {
   readonly hash: string;
 }
 
@@ -93,16 +89,18 @@ class Stop extends Error {}
 
 async function copyAll(from: string, to: string, ports: CopyPorts, placed: Placed): Promise<CopyOutcome> {
   await nobodyWrites([from, to], ports);
-  const sources = await windowFiles(from);
+  const read = new Map<string, string>();
   const already: string[] = [];
-  for (const one of sources) {
-    ports.step?.(one.path);
-    if (!await copyOne(join(from, one.path), join(to, one.path), ports, placed)) {
-      already.push(one.path);
+  for (const path of await windowFiles(from)) {
+    ports.step?.(path);
+    const hash = await hashOf(join(from, path));
+    read.set(path, hash);
+    if (!await copyOne({ path: join(from, path), hash }, join(to, path), ports, placed)) {
+      already.push(path);
     }
   }
   await nobodyWrites([from, to], ports);
-  await sameAsListed(from, sources);
+  await sameAsRead(from, read);
 
   return { kind: 'copied', files: placed.files.length, already };
 }
@@ -116,28 +114,22 @@ async function nobodyWrites(folders: readonly string[], { pid, now }: CopyPorts)
   }
 }
 
-const windowFiles = async (root: string): Promise<readonly Source[]> => (await Promise.all(WINDOW_DATA.map((entry) => filesIn(root, entry.replace(/\/$/, ''))))).flat();
+const windowFiles = async (root: string): Promise<readonly string[]> => (await Promise.all(WINDOW_DATA.map((entry) => filesIn(root, entry.replace(/\/$/, ''))))).flat();
 
-/** The folder is listed a second time: a file that is new, gone or changed since the first time was not copied as it is now. */
-async function sameAsListed(from: string, sources: readonly Source[]): Promise<void> {
-  const before = new Map(sources.map((one) => [one.path, one]));
-  const now = new Map((await windowFiles(from)).map((one) => [one.path, one]));
-  const other = [...new Set([...before.keys(), ...now.keys()])].find((path) => !isSame(before.get(path), now.get(path)));
-  if (other !== undefined) {
-    throw new Stop(`${other} was changed while it was copied. Press again`);
+/** The folder is listed and read a second time: a file that is new, gone or changed since the first time was not copied as it is now. By content, because a size and a time may stay the same. */
+async function sameAsRead(from: string, read: ReadonlyMap<string, string>): Promise<void> {
+  for (const path of new Set([...read.keys(), ...await windowFiles(from)])) {
+    if (await hashOf(join(from, path)).catch(() => 'gone') !== read.get(path)) {
+      throw new Stop(`${path} was changed while it was copied. Press again`);
+    }
   }
 }
-
-type Look = Pick<Source, 'size' | 'mtimeMs'> | undefined;
-
-const isSame = (one: Look, other: Look): boolean => lookOf(one) === lookOf(other);
-const lookOf = (one: Look): string => (one === undefined ? 'not there' : `${one.size} ${one.mtimeMs}`);
 
 /** Belongs to the moment or to a window, not to the chats: locks, temporary files, and the announcements of the windows. */
 const isPassing = (name: string): boolean => name.endsWith(LOCK_SUFFIX) || name.endsWith(BESIDE_SUFFIX) || name === HOUSEKEEPING_DIR;
 
 /** The files under one entry of the inventory, each by its path in the data folder. No link is followed. */
-async function filesIn(root: string, path: string): Promise<readonly Source[]> {
+async function filesIn(root: string, path: string): Promise<readonly string[]> {
   const found = await lstat(join(root, path)).catch(absent);
   if (found === undefined) {
     return [];
@@ -148,7 +140,7 @@ async function filesIn(root: string, path: string): Promise<readonly Source[]> {
     return (await Promise.all(names.map((name) => filesIn(root, join(path, name))))).flat();
   }
 
-  return found.isFile() ? [{ path, size: found.size, mtimeMs: found.mtimeMs }] : [];
+  return found.isFile() ? [path] : [];
 }
 
 const codeOf = (error: unknown): unknown => (error as { code?: unknown } | undefined)?.code;
@@ -160,14 +152,13 @@ const absent = (error: unknown): undefined => {
 };
 
 /** Whether the file of that name is the source's now: copied, or the same already. */
-async function copyOne(source: string, target: string, ports: CopyPorts, placed: Placed): Promise<boolean> {
-  const wanted = await hashOf(source);
+async function copyOne({ path, hash: wanted }: Pick<PlacedFile, 'path' | 'hash'>, target: string, ports: CopyPorts, placed: Placed): Promise<boolean> {
   if (await lstat(target).catch(absent) !== undefined) {
     return await hashOf(target) === wanted;
   }
   await folderFor(target, placed);
   const beside = besideName(target, ports.pid);
-  await copyFile(source, beside, constants.COPYFILE_EXCL); // a name that is taken, by a link too, is not written through
+  await copyFile(path, beside, constants.COPYFILE_EXCL); // a name that is taken, by a link too, is not written through
   try {
     if (await hashOf(beside) !== wanted) {
       throw new Stop(`${target} did not hold what was written to it`);
@@ -223,7 +214,8 @@ async function takeBack({ files, folders }: Placed): Promise<readonly string[]> 
 const removed = async (file: PlacedFile): Promise<boolean> => await isStill(file) && await rm(file.path, { force: true }).then(() => true, () => false);
 
 /** Read first and looked at last, so that a write during the reading is seen. */
-const isStill = async (file: PlacedFile): Promise<boolean> => await hashOf(file.path).catch(() => '') === file.hash && isSame(file, await lstat(file.path).catch(() => undefined));
+const isStill = async (file: PlacedFile): Promise<boolean> => await hashOf(file.path).catch(() => '') === file.hash && lookOf(file) === lookOf(await lstat(file.path).catch(() => undefined));
+const lookOf = (one: Pick<PlacedFile, 'size' | 'mtimeMs'> | undefined): string => (one === undefined ? 'not there' : `${one.size} ${one.mtimeMs}`);
 
 const filesWere = (count: number): string => (count === 1 ? '1 file was' : `${count} files were`);
 
