@@ -218,7 +218,7 @@ test('the keys of an export travel on stdin, in parts for a server', async () =>
   let listed = 0;
   const servers: StorePorts['servers'] = {
     open: () => [{ key: 'title:plants', label: 'plants' }],
-    road: { name: { key: 'servers', label: 'servers' }, onRequest: true, sides: () => { listed += 1; return Promise.resolve([{ key: 'x', label: 'plants', run: plants.run }]); } },
+    road: { name: { key: 'servers', label: 'servers' }, onRequest: true, sides: () => { listed += 1; return Promise.resolve([{ key: 'x', label: 'plants', run: plants.run, server: { names: ['plants'], title: 'plants' } }]); } },
   };
   const { stores: all } = stores(own, own, { servers });
   all.pageOpened();
@@ -359,6 +359,13 @@ test('two servers of one name are two cards, and each press asks its own', async
   assert.equal(first.asked.length, 0, 'the other server was not asked');
   await all.choose('server:ann@one.example:22');
   assert.equal(all.shown().store.folder, '/srv/one');
+
+  // A third terminal of that name does not say where it goes: the card of it is no way to the other two.
+  const asked = first.asked.length + second.asked.length;
+  await all.choose('server:title:plants');
+  assert.equal(all.shown().store.folder, '/srv/one');
+  assert.match(String(all.problem()?.why), /does not say for certain/);
+  assert.equal(first.asked.length + second.asked.length, asked);
 });
 
 test('a later press, a closed page and a look have their place beside a server that is still looked for', async () => {
@@ -368,7 +375,7 @@ test('a later press, a closed page and a look have their place beside a server t
   const waiting: (() => void)[] = [];
   const servers: StorePorts['servers'] = {
     open: () => [{ key: 'title:plants', label: 'plants' }],
-    road: { name: { key: 'servers', label: 'servers' }, onRequest: true, sides: () => new Promise((found) => { waiting.push(() => { found([{ key: 'x', label: 'plants', run: plants.run }]); }); }) },
+    road: { name: { key: 'servers', label: 'servers' }, onRequest: true, sides: () => new Promise((found) => { waiting.push(() => { found([{ key: 'x', label: 'plants', run: plants.run, server: { names: ['plants'], title: 'plants' } }]); }); }) },
   };
   const { stores: all } = stores(own, claude, { servers });
   const isLookedFor = async (calls: number): Promise<void> => { while (waiting.length < calls) { await new Promise((next) => { setImmediate(next); }); } };

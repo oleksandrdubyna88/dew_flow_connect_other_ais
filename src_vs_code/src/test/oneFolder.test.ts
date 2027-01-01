@@ -1,12 +1,12 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { besideName } from '../atomicFile';
 import { heartbeatText } from '../chatStoreSweep';
-import { changedSince, copiedLines, copyWindowData, lateLine, oneCopyInto } from '../oneFolder';
+import { changesSince, copiedLines, copyWindowData, lateLines, oneCopyInto } from '../oneFolder';
 
 const NOW = Date.parse('2026-12-31T10:00:00Z');
 const PORTS = { pid: 11, now: () => NOW };
@@ -196,16 +196,29 @@ test('a chat that was opened while the files were compared undoes the copy', asy
   assert.deepEqual(tree(to), {});
 });
 
-test('what was written in the old folder after the copy is found, and said with its place', async (context) => {
+test('everything that changed in the old folder after the copy is found, and said as what it is', async (context) => {
   const { from, to } = folders(context);
   const outcome = await copyWindowData(from, to, PORTS);
   assert.ok(outcome.kind === 'copied');
-  assert.equal(await changedSince(from, outcome.read), undefined);
+  assert.deepEqual(lateLines(await changesSince(from, outcome.read), from), []);
 
-  put(from, { 'chat-conversations/c2.json': '{"id":"c2","more":1}' });
+  put(from, { 'chat-conversations/c2.json': '{"id":"c2","more":1}', 'chat-conversations/c3.json': '{"id":"c3"}' });
+  rmSync(join(from, 'pictures/p.png'));
 
-  assert.equal(await changedSince(from, outcome.read), 'chat-conversations/c2.json');
-  assert.match(lateLine('chat-conversations/c2.json', from), /c2\.json was written in the old folder at the last moment[\s\S]*the newer one is in /);
+  const late = await changesSince(from, outcome.read);
+  assert.deepEqual(late?.map(({ path, what }) => [path.replaceAll('\\', '/'), what]), [['chat-conversations/c3.json', 'new'], ['pictures/p.png', 'gone'], ['chat-conversations/c2.json', 'changed']]);
+  assert.match(lateLines(late, '/home/ann/old')[0]!, /c3\.json is new, .*p\.png was deleted, .*c2\.json was changed\. The old folder is \/home\/ann\/old\.$/);
+});
+
+test('an old folder that cannot be read after the switch is said, and is no failure', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, async (context) => {
+  const { from, to } = folders(context);
+  const outcome = await copyWindowData(from, to, PORTS);
+  assert.ok(outcome.kind === 'copied');
+  chmodSync(join(from, 'chat-conversations'), 0);
+  const late = await changesSince(from, outcome.read);
+  chmodSync(join(from, 'chat-conversations'), 0o700);
+
+  assert.match(lateLines(late, from)[0]!, /could not be read again/);
 });
 
 test('one copy into a folder at a time, and the next may begin when it is done or has failed', async (context) => {
@@ -225,4 +238,19 @@ test('one copy into a folder at a time, and the next may begin when it is done o
   assert.deepEqual(tree(to), before, 'nothing of the lock is in the folder');
   await assert.rejects(oneCopyInto(to, () => Promise.reject(new Error('failed')), locks));
   assert.equal(await oneCopyInto(to, () => Promise.resolve('ran'), locks), 'ran');
+});
+
+test('two names of a folder that is not made yet are one place', { skip: process.platform === 'win32' }, async (context) => {
+  const { from } = folders(context);
+  const root = join(from, '..');
+  symlinkSync(root, join(root, 'alias'));
+  const locks = join(root, 'locks');
+
+  const second = await oneCopyInto(join(root, 'alias', 'new', 'data'), () => {
+    mkdirSync(join(root, 'new'));
+
+    return oneCopyInto(join(root, 'new', 'data'), () => Promise.resolve('ran'), locks);
+  }, locks);
+
+  assert.match((second as { held: string }).held, /another window/);
 });

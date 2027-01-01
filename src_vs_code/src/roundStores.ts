@@ -572,13 +572,15 @@ async function inParts(road: BoundRoad, keys: readonly RoundKey[], stop?: () => 
 }
 
 /** The way to the server of that name, or one that says why there is none. */
+const whyNoWay = ({ key }: OpenServer): string => (key.startsWith('title:') ? 'its terminal does not say for certain which server it is' : 'no open terminal leads there now');
+
 function wayTo(server: OpenServer, sides: Awaited<ReturnType<GateRoad['sides']>>): StoreRun {
   const none = (why: string): StoreRun => () => Promise.resolve({ code: -1, output: '', why });
   if ('why' in sides) {
     return none(sides.why);
   }
 
-  return sides.find((one) => isPlace(server, one))?.run ?? none('no open terminal leads there now');
+  return sides.find((one) => isPlace(server, one))?.run ?? none(whyNoWay(server));
 }
 
 const SERVER = 'server:';

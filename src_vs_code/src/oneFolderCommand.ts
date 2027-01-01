@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { saveChoice } from './dataCommands';
 import { coaiDataDir, whereData } from './dataDir';
 import { notify, notifyAndAsk } from './notify';
-import { changedSince, copiedLines, copyWindowData, type CopyOutcome, lateLine, notSwitchedLine, oneCopyInto, stoppedLine } from './oneFolder';
+import { changesSince, copiedLines, copyWindowData, type CopyOutcome, lateLines, notSwitchedLine, oneCopyInto, stoppedLine } from './oneFolder';
 import type { RoundStore } from './roundStores';
 import { samePlace } from './roundStoresHost';
 import type { OneFolderResult } from './roundStoresHtml';
@@ -66,24 +66,40 @@ async function oneByOne(from: string, to: string, copy: () => Promise<OneFolderR
   return 'held' in result ? stopped(result.held, from) : result;
 }
 
-async function copyAndSwitch(context: vscode.ExtensionContext, from: string, to: string, target: () => Promise<RoundStore | undefined>): Promise<OneFolderResult> {
-  const copied = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Copying the chats…' }, (progress) =>
-    copyWindowData(from, to, { pid: process.pid, now: Date.now, step: (path) => { progress.report({ message: path }); } }));
-  if (copied.kind === 'stopped') {
-    return stopped(copied.why, from);
+/** One progress for all of it: the last look reads the old folder whole again. */
+const copyAndSwitch = async (context: vscode.ExtensionContext, from: string, to: string, target: () => Promise<RoundStore | undefined>): Promise<OneFolderResult> =>
+  vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Copying the chats…' }, async (progress) => {
+    const step = (path: string): void => { progress.report({ message: path }); };
+    const copied = await copyWindowData(from, to, { pid: process.pid, now: Date.now, step });
+    if (copied.kind === 'stopped') {
+      return stopped(copied.why, from);
+    }
+    // The person may have read the question for a while, and the copy took its time.
+    const why = whyNotThere(await target(), to);
+
+    return why === undefined ? switchTo(context, { from, to, step }, copied) : { done: false, lines: [notSwitchedLine(to, from, why)] };
+  });
+
+function whyNotThere(now: RoundStore | undefined, to: string): string | undefined {
+  if (now === undefined) {
+    return 'coai could not ask again which folder Claude Code uses';
   }
 
-  // The person may have read the question for a while, and the copy took its time.
-  return (await target())?.folder === to ? switchTo(context, from, to, copied) : { done: false, lines: [notSwitchedLine(to, from, 'Claude Code uses another folder now')] };
+  return now.folder === to ? undefined : 'Claude Code uses another folder now';
 }
 
-async function switchTo(context: vscode.ExtensionContext, from: string, to: string, copied: Extract<CopyOutcome, { readonly kind: 'copied' }>): Promise<OneFolderResult> {
+interface Move {
+  readonly from: string;
+  readonly to: string;
+  readonly step: (path: string) => void;
+}
+
+async function switchTo(context: vscode.ExtensionContext, { from, to, step }: Move, copied: Extract<CopyOutcome, { readonly kind: 'copied' }>): Promise<OneFolderResult> {
   // First: a window that ends right after the setting changed must still know where the old rounds are. `keptFolders` leaves out the folder of now, so a switch that fails shows nothing of it.
   await context.globalState.update(keyOf(context), [...new Set([...keptFolders(context), from])]);
   if (await saveChoice(context, to, '') !== 'saved' || !await samePlace(coaiDataDir(), to)) {
     return { done: false, lines: [notSwitchedLine(to, coaiDataDir(), 'the setting could not be changed')] };
   }
-  const late = await changedSince(from, copied.read);
 
-  return { done: true, lines: [...copiedLines(copied), ...(late === undefined ? [] : [lateLine(late, from)])], already: copied.already };
+  return { done: true, lines: [...copiedLines(copied), ...lateLines(await changesSince(from, copied.read, step), from)], already: copied.already };
 }
