@@ -533,6 +533,7 @@ export const PANEL_SECTIONS: readonly SectionSpec<PanelState>[] = [
   // shell's own menu draws the same headers before this code has loaded.
   { id: 'designGates', title: menuTitle('designGates'), surface: 'sidebar', tool: LOOK_BUTTON, body: (_state, live) => liveRegion('designGates', live) },
   { id: 'architectureGates', title: menuTitle('architectureGates'), surface: 'sidebar', tool: LOOK_BUTTON, body: (_state, live) => liveRegion('architectureGates', live) },
+  { id: 'manualTests', title: menuTitle('manualTests'), surface: 'sidebar', tool: LOOK_BUTTON, body: (_state, live) => liveRegion('manualTests', live) },
   { id: 'phrases', title: menuTitle('phrases'), surface: 'sidebar', body: (state) => phrasesBody(state.phrases ?? []) },
   { id: 'bugz', title: menuTitle('bugz'), surface: 'sidebar', body: (state) => bugzSection(state) },
 ];
@@ -2729,11 +2730,12 @@ const STATUS_MARKS: Readonly<Record<string, string>> = {
 export function liveRegions(
   state: PanelState,
   nowMs: number = Date.now(),
-): { qconsults: string; designGates: string; architectureGates: string; notifications: string } {
+): { qconsults: string; designGates: string; architectureGates: string; manualTests: string; notifications: string } {
   return {
     qconsults: activeQuestionsBody(state.qconsults ?? [], nowMs),
     designGates: gatesBody(state.gates, 'design', state.otherGates, state.gateAsker),
     architectureGates: gatesBody(state.gates, 'architecture', state.otherGates, state.gateAsker),
+    manualTests: gatesBody(state.gates, 'manual', state.otherGates, state.gateAsker),
     notifications: notificationsBody(state),
   };
 }
@@ -2955,10 +2957,16 @@ ${MENU_SECTION_CSS}
   }
   .usage { font-size: calc(11rem / 13); opacity: .7; margin: 0 0 4px; }
   /* The gate files (issue #1174): a list of unknown length inside a sidebar section, so it scrolls in place. */
-  #live-designGates, #live-architectureGates { max-height: 640px; overflow-y: auto; }
+  #live-designGates, #live-architectureGates, #live-manualTests { max-height: 640px; overflow-y: auto; }
   .gate-file { margin: 0 0 6px; }
   .gate-file .subject { font-weight: 600; }
   .gate-file .line { white-space: normal; overflow-wrap: anywhere; }
+  /* Manual tests (issue #1264): before or after the release, and the quiet line of the ones that wait for one. */
+  .gate-kind { font-size: calc(11rem / 13); padding: 0 6px; border-radius: 8px; border: 1px solid var(--vscode-charts-yellow); }
+  .gate-kind.after { border-color: var(--vscode-charts-purple); }
+  .gate-later { margin: 4px 0 6px; font-size: calc(11rem / 13); opacity: .8; overflow-wrap: anywhere; }
+  .gate-later summary { cursor: pointer; }
+  .gate-later div { margin: 2px 0 0 12px; }
   /* The files of one terminal session, under its name (issue #1254). */
   .gate-terminal { display: flex; gap: 6px; align-items: baseline; margin: 6px 0 3px; font-weight: 600; }
   .gate-terminal i { font-style: normal; font-size: calc(9rem / 13); padding: 0 3px; border: 1px solid currentColor; border-radius: 3px; opacity: .7; }

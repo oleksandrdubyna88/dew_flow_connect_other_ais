@@ -1,11 +1,13 @@
 /**
- * The design and architecture gate files (issue #1174, plan section 11), and the two sidebar lists of those that wait for the person.
+ * The design and architecture gate files (issue #1174, plan section 11) and the rounds of manual tests (issue #1264), and the three sidebar lists of those that wait for the person.
  *
  * <p>The server owns the files: `coai-mcp --gates-json` prints every open file and the newest finished ones, and `--gate-choose` records a click.
  * This module only reads that answer and draws the sidebar's lists; the files that do not wait are on the Gates tab of the Review rounds page
  * (`gateLog.ts`, issue #1228), and the panel that opens a file is `gatePanel.ts`.</p>
  */
 import { escapeHtml } from './escapeHtml';
+import { agoWords } from './gaugeWords';
+import { type ManualFeature, manualFeaturesOf, manualPartOf, type ManualRowPart } from './manualTests';
 import { repoNameOf } from './pathTail';
 
 /** The one-shot mode that lists the gate files. */
@@ -17,7 +19,7 @@ export const gatesArgs = (history: boolean): readonly string[] => (history ? [..
 /** An older `coai-mcp` answers 64 to a mode it does not know. */
 export const EX_UNKNOWN_MODE = 64;
 
-export type GateKind = 'design' | 'architecture';
+export type GateKind = 'design' | 'architecture' | 'manual';
 
 /** One variant's card, as the variants file wrote it (plain text). */
 export interface GateCard {
@@ -66,7 +68,12 @@ export interface GateRow {
   readonly side?: GateSideName;
   readonly fileId: string;
   readonly gate: GateKind;
+  /** The checkout that the file was drawn in: often a worktree, whose folder does not say which repository it is. */
   readonly repo: string;
+  /** The name of the repository; a file of an older server has none, and then the folder is shown. */
+  readonly repoName?: string;
+  /** What a round of manual tests says more; there for the gate `manual` and only for it. */
+  readonly manual?: ManualRowPart;
   readonly branch: string;
   readonly title: string;
   readonly created: string;
@@ -103,11 +110,13 @@ export interface SideGates {
   readonly old?: true;
   /** It has older finished files that it did not list. */
   readonly more?: true;
+  /** Its work with manual tests that stand in no round. */
+  readonly features?: readonly ManualFeature[];
 }
 
 /** What the last read said: the files, an older server, or why there is nothing to show. */
 export type GatesRead =
-  | { readonly kind: 'rows'; readonly rows: readonly GateRow[]; readonly more?: true }
+  | { readonly kind: 'rows'; readonly rows: readonly GateRow[]; readonly more?: true; readonly features?: readonly ManualFeature[] }
   | { readonly kind: 'old' }
   | { readonly kind: 'none'; readonly why: string };
 
@@ -119,7 +128,7 @@ const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const maybe = <K extends string>(key: K, value: unknown): Partial<Record<K, string>> => (typeof value === 'string' ? { [key]: value } as Record<K, string> : {});
 const SHA = /^[0-9a-f]{64}$/;
 const SCRIPT_HASH = /^sha256-[A-Za-z0-9+/]{43}=$/;
-const GATES: readonly string[] = ['design', 'architecture'];
+const GATES: readonly GateKind[] = ['design', 'architecture', 'manual'];
 
 function cardOf(raw: unknown): GateCard[] {
   if (!isRecord(raw) || text(raw['id']).length === 0) {
@@ -142,13 +151,22 @@ function imagesIn(raw: unknown): { readonly images?: readonly GateNotePicture[] 
 /** A row the panel can open safely: a known gate, a file and a path, and hashes of the right shape (they reach a CSP). */
 const fileSound = (row: GateRow): boolean => row.fileId.length > 0 && row.path.length > 0 && SHA.test(row.sha256);
 const scriptsSound = (row: GateRow): boolean => SCRIPT_HASH.test(row.pageScriptHash) && SCRIPT_HASH.test(row.frameScriptHash);
-const sound = (row: GateRow, gate: string): boolean => GATES.includes(gate) && fileSound(row) && scriptsSound(row);
+/** A round of manual tests has no page of its own: the panel draws it, so there are no scripts to trust. */
+const sound = (row: GateRow): boolean => fileSound(row) && (row.gate === 'manual' ? row.manual !== undefined : scriptsSound(row));
 
-function fieldsOf(raw: Record<string, unknown>): GateRow {
+function manualIn(gate: GateKind, raw: unknown): { readonly manual?: ManualRowPart } {
+  const manual = gate === 'manual' ? manualPartOf(raw) : undefined;
+
+  return manual === undefined ? {} : { manual };
+}
+
+function fieldsOf(raw: Record<string, unknown>, gate: GateKind): GateRow {
   return {
     fileId: text(raw['fileId']),
-    gate: raw['gate'] === 'architecture' ? 'architecture' : 'design',
+    gate,
+    ...manualIn(gate, raw['manual']),
     repo: text(raw['repo']),
+    ...maybe('repoName', raw['repoName']),
     branch: text(raw['branch']),
     title: text(raw['title']),
     created: text(raw['created']),
@@ -171,14 +189,21 @@ function fieldsOf(raw: Record<string, unknown>): GateRow {
 
 /** One row, or none when it is not one the panel could open safely. */
 function rowOf(raw: unknown): GateRow[] {
-  if (!isRecord(raw)) {
+  const gate = isRecord(raw) ? GATES.find((one) => one === raw['gate']) : undefined;
+  if (gate === undefined) {
     return [];
   }
-  const row = fieldsOf(raw);
-  return sound(row, text(raw['gate'])) ? [row] : [];
+  const row = fieldsOf(raw as Record<string, unknown>, gate);
+  return sound(row) ? [row] : [];
 }
 
 const moreOf = (said: Record<string, unknown>): { readonly more?: true } => (said['more'] === true ? { more: true } : {});
+
+const featuresIn = (said: Record<string, unknown>): { readonly features?: readonly ManualFeature[] } => {
+  const features = manualFeaturesOf(said['manualFeatures']);
+
+  return features.length === 0 ? {} : { features };
+};
 
 const takesOf = (said: Record<string, unknown>): { readonly takesPictures?: true } => (said['noteImages'] === true ? { takesPictures: true } : {});
 
@@ -189,7 +214,7 @@ function listing(output: string): GatesRead {
     const said = isRecord(parsed) ? parsed : {};
     const files = said['files'];
     return Array.isArray(files)
-      ? { kind: 'rows', rows: files.flatMap(rowOf).map((row) => ({ ...row, ...takesOf(said) })), ...moreOf(said) }
+      ? { kind: 'rows', rows: files.flatMap(rowOf).map((row) => ({ ...row, ...takesOf(said) })), ...moreOf(said), ...featuresIn(said) }
       : { kind: 'none', why: 'coai-mcp --gates-json printed no file list.' };
   } catch {
     return { kind: 'none', why: 'coai-mcp --gates-json printed something that is not JSON.' };
@@ -270,7 +295,12 @@ export function gateStateText(row: GateRow): string {
   return STATE_WORDS[row.state] ?? row.state;
 }
 
-const PLAN_WORDS: Readonly<Record<GateKind, string>> = { design: 'UI change: yes', architecture: 'Architecture change: yes' };
+/** What an empty list says, and what fills it. */
+const EMPTY: Readonly<Record<GateKind, readonly [string, string]>> = {
+  design: ['No design gate file waits', 'A plan that says <b>UI change: yes</b> brings one here after its plan round. Decided files are in the log, on its <b>Gates</b> tab.'],
+  architecture: ['No architecture gate file waits', 'A plan that says <b>Architecture change: yes</b> brings one here after its plan round. Decided files are in the log, on its <b>Gates</b> tab.'],
+  manual: ['No manual test waits', 'An agent brings one here when something can be checked only by you. Sent rounds are in the log, on its <b>Gates</b> tab.'],
+};
 
 /** What the other sides said, or that none of them has answered yet. */
 export type OtherGates = readonly SideGates[] | 'reading';
@@ -285,8 +315,9 @@ export function whereRead(others: readonly SideGates[]): string {
 }
 
 function emptyText(gate: GateKind, others: readonly SideGates[]): string {
-  return `<div class="empty">No ${gate} gate file waits for you${escapeHtml(whereRead(others))}. A plan that says <b>${PLAN_WORDS[gate]}</b> brings one here after its plan round. `
-    + 'Decided files are in the log, on its <b>Gates</b> tab.</div>';
+  const [none, filledBy] = EMPTY[gate];
+
+  return `<div class="empty">${none} for you${escapeHtml(whereRead(others))}. ${filledBy}</div>`;
 }
 
 /** The line of a side that gave no list: it is never passed over, because its files may wait for the person. */
@@ -306,14 +337,32 @@ export function notRows(read: Exclude<GatesRead, { kind: 'rows' }> | undefined):
     : `<div class="empty">${escapeHtml(read.why)}</div>`;
 }
 
-/** Where a file is from: its side when that is not this window's own, its repository and its branch. */
-export const gatePlace = (row: GateRow): string => [...(row.side === undefined ? [] : [row.side.label]), repoNameOf(row.repo), row.branch].join(' · ');
+/** Where a file is from: its side when that is not this window's own, its repository and its branch. Of an older server the folder of the checkout has to do. */
+export const gatePlace = (row: GateRow): string => [...(row.side === undefined ? [] : [row.side.label]), row.repoName ?? repoNameOf(row.repo), row.branch].join(' · ');
+
+/** {@link gatePlace} as HTML: the folder of the checkout is its tooltip. */
+export const placeHtml = (row: GateRow, tag: 'b' | 'span' = 'span'): string => `<${tag} title="${escapeHtml(row.repo)}">${escapeHtml(gatePlace(row))}</${tag}>`;
+
+const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+/** Before or after the release, and then of which version. */
+export const manualKindText = ({ kind, version }: ManualRowPart): string => (kind === 'before' ? 'Before the release' : ['After the release', ...(version === undefined ? [] : [version])].join(' · '));
+
+/** What a round of manual tests says more in its list: when it is due, how long it is, and since when it waits. */
+function manualLines(row: GateRow): string {
+  const { manual } = row;
+  const asked = Date.now() - Date.parse(row.created);
+
+  return manual === undefined ? '' : `
+  <div class="line"><span class="gate-kind ${manual.kind}">${escapeHtml(manualKindText(manual))}</span></div>
+  <div class="line">Round ${manual.round} · ${plural(manual.tests, 'test')} · asked ${agoWords(asked)}</div>`;
+}
 
 /** One file of a list. Every file here waits for the person, so the row does not say it. */
 function fileRow(row: GateRow): string {
   return `<div class="gate-file waiting">
   <div class="subject">${escapeHtml(row.title)}</div>
-  <div class="line"><b>${escapeHtml(gatePlace(row))}</b></div>
+  <div class="line">${placeHtml(row, 'b')}</div>${manualLines(row)}
   <button type="button" data-command="openGate" data-id="${escapeHtml(gateKey(row))}">Open</button>
 </div>`;
 }
@@ -372,10 +421,26 @@ export const rowsOf = (read: GatesRead | undefined): readonly GateRow[] => (read
 export function gatesBody(read: GatesRead | undefined, gate: GateKind, others: OtherGates = [], asker: GateAsker = () => undefined): string {
   const rows = allRows(read, others)
     .filter((row) => row.gate === gate && row.state === 'waiting')
-    .sort((a, b) => b.created.localeCompare(a.created));
+    .sort((a, b) => holdsNothing(a) - holdsNothing(b) || b.created.localeCompare(a.created));
   const drawn = [...grouped(rows, asker), ...ownNotRead(read)];
 
-  return [...(drawn.length === 0 ? [emptyOf(gate, others)] : drawn), ...sidesOf(others).filter(notRead).map(unreadLine)].join('\n');
+  return [...(drawn.length === 0 ? [emptyOf(gate, others)] : drawn), ...laterLine(gate, allFeatures(read, others)), ...sidesOf(others).filter(notRead).map(unreadLine)].join('\n');
+}
+
+/** The tests after a release stand below everything that holds one back. */
+const holdsNothing = (row: GateRow): number => (row.manual?.kind === 'after' ? 1 : 0);
+
+/** The work of every side whose manual tests stand in no round. */
+export const allFeatures = (read: GatesRead | undefined, others: OtherGates): readonly ManualFeature[] =>
+  [...(read?.kind === 'rows' ? read.features ?? [] : []), ...sidesOf(others).flatMap((one) => one.features ?? [])];
+
+/** The checks that wait for a release: one quiet line, because there is nothing to do yet. */
+function laterLine(gate: GateKind, features: readonly ManualFeature[]): readonly string[] {
+  const waiting = features.filter((one) => gate === 'manual' && one.later.length > 0);
+  const count = waiting.reduce((sum, one) => sum + one.later.length, 0);
+  const rows = waiting.flatMap((one) => one.later.map((title) => `<div>${escapeHtml(title)} · ${escapeHtml(one.repoName)} · ${escapeHtml(one.branch)}</div>`));
+
+  return count === 0 ? [] : [`<details class="gate-later"><summary>After a release: ${plural(count, 'test')}, nothing to do yet</summary>${rows.join('')}</details>`];
 }
 
 export const ownNotRead = (read: GatesRead | undefined): readonly string[] => (read?.kind === 'rows' ? [] : [notRows(read)]);

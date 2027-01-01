@@ -16,7 +16,7 @@ export interface ClipFile {
 }
 
 /** The reader of the page, over {@link ClipFile}. */
-class ClipReader {
+export class ClipReader {
   result = '';
   onload: () => void = () => undefined;
   onerror: () => void = () => undefined;

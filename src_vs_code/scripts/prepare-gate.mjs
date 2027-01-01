@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const LIMIT = 256 * 1024;
 
 /**
- * The ONE source of the coai snippet (v22): the text a person pastes into a repository's `AGENTS.md`.
+ * The ONE source of the coai snippet (v23): the text a person pastes into a repository's `AGENTS.md`.
  *
  * <p>Six rule files ("halves") until v21, each with its own marker; the server's instructions and the tool
  * descriptions now say what most of them said, so what is left is one short block. The other five files are

@@ -117,6 +117,23 @@ their absolute paths to the listing and to `variant_choice`, and takes no name t
 database and the reviewers get the note and the words under the pictures as one text; only the agent gets the files. The listing says
 `noteImages`, and the panel takes a picture only for a side that says it. A server behind `creds_exec` takes none (`textOnly`): that way has no stdin.
 
+**Manual tests** (issue #1264). Checks that only a person can do come from the `acceptance` of `review_tests` (`by: "person"`, with the whole
+test that the person will read) and are kept in a record of their own, `manual-tests/<record>/` in the data folder, because they outlive the branch:
+some are possible only after the release. `core/ManualTests` holds the rules with no file access, `src/Server/ManualTests` the files, the
+refusals and the sentences. The session stores the checks in the save of the round and the record is made from it at `resolve`, or later if
+the server died between. `show_manual_tests` writes a round, `manual_test_result` only reads, `record_manual_skip` keeps the address of the
+issue comment that the agent wrote, and `close_manual_tests` gives the work up, which never counts as passed. A round before the release stands on the commit of the last tests
+round. One after it names the release, and never holds anything back. That nothing is merged while a check is due is a word to the agent: coai
+has no hook in git or GitHub.
+The window reads and answers a round through the `coai-mcp` of its side (`--manual-tests-json`, `--manual-tests-answer`, `--manual-tests-image`), on the roads of
+the gate files. The page is the extension's own (`manualPage.ts`, `manualPageScript.ts`): the server sends texts and no HTML, and every text is escaped. The
+answers that are not sent lie in the extension's storage, by file and hash (`manualDraft.ts`), and go when the server has recorded them, when the
+person clears them, or after 30 days. An answer is published once, by a file that takes its name last; the same answer again is the same success.
+`--gates-json` lists the rounds as gate `manual`, and the work that waits for a release as `manualFeatures`.
+
+**The name of the repository** in the lists, the pages and the log is decided by the server when a file is written (`RepositoryName`): the last part of
+`origin`, else the folder of the main checkout, else the folder. The owner and the address are never shown, and the folder of the checkout is the tooltip.
+
 `--gates-json` lists every open file and the newest 20 finished ones per gate; with `--history` up to 200 finished ones, for the
 Logs page.
 
