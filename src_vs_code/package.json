@@ -2,7 +2,7 @@
   "name": "connect-other-ais",
   "displayName": "ConnectOtherAIs",
   "description": "Your AI writes the code; other vendors' models review it — the plan before it is built, the diff after. A gate that holds until they agree, or until you decide.",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "publisher": "remsoftdev",
   "license": "MIT",
   "repository": {
@@ -409,6 +409,11 @@
         "title": "Resume the sessions under this row",
         "category": "ConnectOtherAIs",
         "icon": "$(run-all)"
+      },
+      {
+        "command": "coai.chooseStartWorkspace",
+        "title": "Choose the workspace that comes back when VS Code starts",
+        "category": "ConnectOtherAIs"
       },
       {
         "command": "coai.openPage",

@@ -7,11 +7,11 @@ import { test } from 'node:test';
 import { build, type Plugin } from 'esbuild';
 
 /**
- * `activate()` of the shell's entry only REGISTERS, and sets ONE timer for the step of the window's start (v2 extension.md § 2, epic E2, story S1, task t4; issue #1221).
+ * `activate()` of the shell's entry only REGISTERS, and sets TWO timers, for the marks and for the step of the window's start (v2 extension.md § 2, epic E2, story S1, task t4; issues #1221 and #1260).
  *
  * <p>The entry bundle is built in memory with the options `scripts/bundle-entries.json` gives it (the same list
  * `npm run bundle` builds from), loaded against a RECORDING `vscode`, and `activate` is called. What it did is a
- * list of calls and reads, and the list may hold only `register*` calls, `context.subscriptions.push` and that one timer. A file
+ * list of calls and reads, and the list may hold only `register*` calls, `context.subscriptions.push` and those two timers. A file
  * read, a spawn, a request, a memento read or write, a configuration read or another timer is a call this recorder sees — the
  * bundle's own `require` is limited to `vscode` and `node:path`, and the globals a start-up could use are replaced
  * by recorders — and the bundle's text is not what is asserted on, so a forbidden call hidden behind a helper still
@@ -151,7 +151,7 @@ function runActivate(code: string, env: Readonly<Record<string, string>> = {}): 
   return { calls, reads, forbidden, timers, commandIds, pushed, returned };
 }
 
-test('what activate registers is what the manifest declares: every command, the sidebar view, the saved-sessions tree, the chat serializer, a uri handler; besides that it sets one timer', async () => {
+test('what activate registers is what the manifest declares: every command, the sidebar view, the saved-sessions tree, the chat serializer, a uri handler; besides that it sets two timers', async () => {
   const run = runActivate(await entryCode());
   const declared = manifest.contributes.commands.map((one) => one.command);
   const registerCommands = run.calls.filter((call) => call === 'commands.registerCommand');
@@ -160,7 +160,7 @@ test('what activate registers is what the manifest declares: every command, the 
   assert.deepEqual([...run.commandIds].sort(), [...declared].sort(), 'the entry registers other command ids than package.json declares (shell/ids.ts is out of date)');
   assert.deepEqual(run.calls.filter((call) => call !== 'commands.registerCommand' && call !== 'subscriptions.push').sort(),
     ['window.registerTreeDataProvider', 'window.registerUriHandler', 'window.registerWebviewPanelSerializer', 'window.registerWebviewPanelSerializer', 'window.registerWebviewViewProvider']);
-  assert.deepEqual([run.forbidden, run.timers], [[], [1000]], 'activate read or started something: it may only register, and set the one timer of the window\'s start');
+  assert.deepEqual([run.forbidden, run.timers], [[], [0, 1000]], 'activate read or started something: it may only register, and set the two timers of the window\'s start');
   const returned = run.returned as { readonly legacy?: unknown; readonly chat?: unknown };
   assert.equal(typeof returned.legacy, 'function', 'activate returns no door for the test host to start the old code');
   assert.equal(typeof returned.chat, 'function', 'activate returns no door for the test host to start the chat module');

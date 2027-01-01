@@ -7,7 +7,7 @@
       "entry": "shell/entry.ts",
       "out": "dist/extension.js",
       "budgetBytes": 16384,
-      "firewall": { "inputs": ["shell/entry.ts", "shell/lazy.ts", "shell/ids.ts", "shell/measure.ts"], "imports": ["vscode", "node:path", "path"] },
+      "firewall": { "inputs": ["shell/entry.ts", "shell/lazy.ts", "shell/ids.ts", "shell/measure.ts", "shell/startMarks.ts"], "imports": ["vscode", "node:path", "path"] },
       "forbidInputs": ["src/runtimeState.ts", "shell/modules/runtime.ts"]
     },
     {
@@ -43,6 +43,13 @@
       "entry": "shell/modules/sessions/index.ts",
       "out": "dist/modules/sessions.js",
       "budgetBytes": 163840,
+      "forbidInputs": ["src/runtimeState.ts", "shell/modules/runtime.ts"]
+    },
+    {
+      "id": "start",
+      "entry": "shell/modules/start.ts",
+      "out": "dist/modules/start.js",
+      "budgetBytes": 24576,
       "forbidInputs": ["src/runtimeState.ts", "shell/modules/runtime.ts"]
     },
     {
