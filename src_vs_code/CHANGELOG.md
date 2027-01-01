@@ -1,5 +1,40 @@
 # Changelog
 
+## Extension 3.6.0 — 2027-01-02
+
+Install it together with Server 3.6.0. Each half works with an older other one, but pictures in a note and the list of databases need both.
+
+**The Review rounds page says whose rounds it shows (#1256).** The page could show an old database and say that there was nothing
+for today, while the rounds of the day were in another one.
+
+- A card for each database stands above the table: this side, the running WSL distros, old folders, and the servers of the open
+  terminals. The page opens on the database with the newest round. A server is asked only when you press its card.
+- **Setup → MCP server** has one table, **Where the data is**. When the window reads another folder than Claude Code writes to,
+  **Use one folder…** copies the chats of the window into that one, checks every file, and changes the setting last. Nothing is
+  overwritten and nothing is deleted.
+
+**Screenshots in the note of a drawing (#1255).** Paste a picture with Ctrl+V into the note of a design or architecture gate and say
+under it what you mean. Up to 5 pictures, 5 MB each, 12 MB together. A server that is reached only through CredsForDevs takes no
+pictures yet.
+
+**The workspace comes back when VS Code starts (#1260).** The first row of **Saved sessions** says what opens when VS Code starts.
+Press it and choose one of the workspaces opened last. It opens once, in the first window of a start, so the sessions of that
+workspace come back too. Nothing opens until you choose.
+
+**A gate page is easier to read (#1263).** The texts are larger. **Narrow** puts them in one column, **Wide** puts the variants and
+the comparison in a second one. The gear in the page keeps how the next gate opens: its texts, and the screens of a drawing as a list
+or as buttons.
+
+## Server 3.6.0 — 2027-01-02
+
+Install it together with Extension 3.6.0.
+
+**The agent gets the pictures of a note (#1255).** They are kept beside the drawing, and `variant_choice` names each file with its words.
+The reviewers get the words only.
+
+**The log names its folder (#1256).** The server answers for the folder that the settings of Claude Code name, and says which one it
+was, so that a page never shows one database under the name of another.
+
 ## Extension 3.5.0 — 2027-01-01
 
 Install it together with Server 3.5.0. With an older server new gate files have no section **The problem**.
