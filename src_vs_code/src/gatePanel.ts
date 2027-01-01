@@ -9,7 +9,7 @@ import * as vscode from 'vscode';
 import { decidedRow, GATE_CHANGED, GATE_GONE, type GateRow, gateKey, isDecided, whenText } from './gatesList';
 import { type GateSides, isOther } from './gateSides';
 import { type GateLanguage } from './gateLanguage';
-import { gateViewChange, type GateView, type GateViewChange } from './gateView';
+import { GATE_VIEW_SETTINGS, gateViewChange, type GateView, type GateViewChange } from './gateView';
 import { gateWords } from './gatePanelWords';
 import { chooseArgs, chooseResult, type GateChooseResult, gatePanelHtml } from './gatePanelPage';
 import { type GateSession } from './gateSession';
@@ -40,6 +40,8 @@ interface OpenPanel {
 const panels = new Map<string, OpenPanel>();
 /** The files being opened: the page of another side takes a while, and a second press meanwhile is the same Open. */
 const opening = new Map<string, Promise<void>>();
+/** Hears a change of the two gate settings, wherever it was made, while any gate is open. */
+let watching: vscode.Disposable | undefined;
 
 interface ChooseMessage {
   readonly type?: unknown;
@@ -136,6 +138,7 @@ async function openPanel(row: GateRow, host: GatePanelHost): Promise<void> {
   );
   const open: OpenPanel = { panel, row, gateHtml, language, sending: false, ended: false, session: undefined, sessionOf: host.session, view: host.view };
   panels.set(gateKey(row), open);
+  watchGateView(host.view);
   draw(open);
   // A listing that landed while the page was read found no panel to redraw, and the next one may say nothing new.
   redraw(open, host.latest(gateKey(row)) ?? row);
@@ -151,6 +154,18 @@ async function openPanel(row: GateRow, host: GatePanelHost): Promise<void> {
   panel.onDidDispose(() => {
     if (panels.get(gateKey(row)) === open) {
       panels.delete(gateKey(row));
+    }
+    if (panels.size === 0) {
+      watching?.dispose();
+      watching = undefined;
+    }
+  });
+}
+
+function watchGateView(view: () => GateView): void {
+  watching ??= vscode.workspace.onDidChangeConfiguration((change) => {
+    if (Object.values(GATE_VIEW_SETTINGS).some((setting) => change.affectsConfiguration(`coai.${setting}`))) {
+      void tellGateViews(view);
     }
   });
 }
@@ -239,7 +254,7 @@ let unsaved = 0;
  * choice that was refused or that the Settings page or another page changed since. No page is drawn again for it: a note that is
  * being written stays.
  */
-export function tellGateViews(view: () => GateView, save: () => Promise<unknown> = () => Promise.resolve()): Promise<void> {
+function tellGateViews(view: () => GateView, save: () => Promise<unknown> = () => Promise.resolve()): Promise<void> {
   unsaved += 1;
   saves = saves.then(save).catch(() => undefined).then(() => {
     unsaved -= 1;

@@ -124,7 +124,7 @@ import { allRows, type GateAsker, type GateRow, gatesArgs, type GatesRead, gateK
 import { GateSides, isOther } from './gateSides';
 import { serversRoad, terminalPlace } from './gateRoadServers';
 import { wslRoad } from './gateRoadWsl';
-import { type GatePanelHost, gatePanelsOpen, openGatePanel, refreshGatePanels, tellGateViews } from './gatePanel';
+import { type GatePanelHost, gatePanelsOpen, openGatePanel, refreshGatePanels } from './gatePanel';
 import { textCopier } from './copyText';
 import { type SavedRecord, SavedRecords } from './sessionRecords';
 import type { LocalHere } from './sessionsLocal';
@@ -1195,9 +1195,6 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       view: gateViewKept,
       keepView: (change) => this.save(vscode.workspace.getConfiguration('coai'), change.setting, change.value) });
   }
-
-  /** A setting changed somewhere: the gear menus of the open gates show what is kept now (issue #1263). */
-  gateViewChanged(): void { void tellGateViews(gateViewKept); }
 
   /** What this window is for the sessions: asked once, it does not change. */
   private hereForGates: LocalHere | undefined;

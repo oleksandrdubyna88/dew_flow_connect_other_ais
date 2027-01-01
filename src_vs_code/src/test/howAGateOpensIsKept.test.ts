@@ -27,9 +27,11 @@ const ROW: GateRow = {
 test('a choice in the gear is how the next gate opens; a refused one is not, and no page is drawn again for it', async () => {
   const bundle = mappedBundle(process.cwd(), 'gatePanel', 'src/gatePanel.ts', { format: 'cjs', platform: 'node', external: ['vscode'] });
   const shim = { exports: {} as Record<string, unknown> };
-  const opened: { html: string; drawn: number; heard: (message: unknown) => void; told: unknown[] }[] = [];
+  const opened: { html: string; drawn: number; heard: (message: unknown) => void; told: unknown[]; close: () => void }[] = [];
+  const listeners = new Set<(change: unknown) => void>();
+  const workspace = { onDidChangeConfiguration: (hear: (change: unknown) => void) => { listeners.add(hear); return { dispose: () => { listeners.delete(hear); } }; } };
   const createWebviewPanel = (): unknown => {
-    const one = { html: '', drawn: 0, heard: (_message: unknown): void => undefined, told: [] as unknown[] };
+    const one = { html: '', drawn: 0, heard: (_message: unknown): void => undefined, told: [] as unknown[], close: (): void => undefined };
     opened.push(one);
     return {
       webview: {
@@ -39,13 +41,13 @@ test('a choice in the gear is how the next gate opens; a refused one is not, and
         postMessage: (message: unknown) => { one.told.push(message); return Promise.resolve(true); },
       },
       reveal() { /* shown */ },
-      onDidDispose() { /* never closed here */ },
+      onDidDispose: (closed: () => void) => { one.close = closed; },
     };
   };
   const real = require;
   compileScript(bundle.text, ['module', 'exports', 'require'], bundle.url)(shim, shim.exports,
-    (name: string) => (name === 'vscode' ? { ViewColumn: { Active: -1 }, window: { createWebviewPanel } } : real(name) as unknown));
-  const { openGatePanel, tellGateViews } = shim.exports as unknown as typeof import('../gatePanel');
+    (name: string) => (name === 'vscode' ? { ViewColumn: { Active: -1 }, workspace, window: { createWebviewPanel } } : real(name) as unknown));
+  const { openGatePanel } = shim.exports as unknown as typeof import('../gatePanel');
 
   const kept: Record<string, unknown> = {};
   const saved: unknown[] = [];
@@ -85,8 +87,9 @@ test('a choice in the gear is how the next gate opens; a refused one is not, and
   }
 
   refuses = true;
+  const heardBefore = [0, 1].map((page) => opened[page]!.told.length);
   await say(0, 'texts', 'narrow');
-  assert.deepEqual(opened[0]!.told.at(-1), { type: 'kept', texts: 'wide', screens: 'buttons' }, 'the menu goes back to what is kept');
+  assert.deepEqual([0, 1].map((page) => opened[page]!.told.slice(heardBefore[page])), [0, 1].map(() => [{ type: 'kept', texts: 'wide', screens: 'buttons' }]), 'the menu goes back to what is kept');
   assert.deepEqual(await open('d.design-1'), { texts: 'wide', screens: 'buttons' });
   const before = saved.length;
   await say(0, 'texts', 'huge');
@@ -105,11 +108,25 @@ test('a choice in the gear is how the next gate opens; a refused one is not, and
   await say(0, 'none', 'none');
   assert.deepEqual(opened[0]!.told.slice(told), [{ type: 'kept', texts: 'hidden', screens: 'buttons' }]);
 
-  // The same settings were changed on the Settings page.
-  kept['gateTexts'] = 'wide';
-  await tellGateViews(() => host.view());
-  assert.deepEqual(opened[1]!.told.at(-1), { type: 'kept', texts: 'wide', screens: 'buttons' });
+  // The same settings were changed on the Settings page or in VS Code's own settings; another setting is no news for a gate.
+  const changed = async (setting: string): Promise<void> => {
+    listeners.forEach((hear) => { hear({ affectsConfiguration: (asked: string) => asked === setting }); });
+    await new Promise((resolve) => { setImmediate(resolve); });
+  };
+  for (const [setting, value] of [['gateTexts', 'wide'], ['gateScreens', 'list']] as const) {
+    kept[setting] = value;
+    const count = opened[1]!.told.length;
+    await changed(`coai.${setting}`);
+    assert.deepEqual(opened[1]!.told.slice(count), [{ type: 'kept', ...host.view() }]);
+  }
+  const quiet = opened[1]!.told.length;
+  await changed('coai.gateLanguage');
+  assert.equal(opened[1]!.told.length, quiet);
   assert.deepEqual(drawn(), [1, 1], 'no page was drawn again through all of it: a note being written stays');
+  opened.slice(1).forEach((one) => { one.close(); });
+  assert.equal(listeners.size, 1, 'a gate is still open');
+  opened[0]!.close();
+  assert.equal(listeners.size, 0, 'with the last gate the settings are no longer listened to');
 });
 
 test('the Settings page asks the same two questions, and its press says the setting and the value', () => {

@@ -262,7 +262,7 @@ test('opened again in another language the panel says the same file in other wor
   const bundle = mappedBundle(process.cwd(), 'gatePanel', 'src/gatePanel.ts', { format: 'cjs', platform: 'node', external: ['vscode'] });
   const shim = { exports: {} as Record<string, unknown> };
   const webview = { html: '', heard: (_message: unknown): void => undefined, onDidReceiveMessage: (hear: (message: unknown) => void) => { webview.heard = hear; }, postMessage: () => Promise.resolve(true) };
-  const vscode = { ViewColumn: { Active: -1 }, window: { createWebviewPanel: () => ({ webview, reveal() { /* shown */ }, onDidDispose() { /* never closed here */ } }) } };
+  const vscode = { ViewColumn: { Active: -1 }, workspace: { onDidChangeConfiguration: () => ({ dispose() { /* nothing is heard here */ } }) }, window: { createWebviewPanel: () => ({ webview, reveal() { /* shown */ }, onDidDispose() { /* never closed here */ } }) } };
   const real = require;
   compileScript(bundle.text, ['module', 'exports', 'require'], bundle.url)(shim, shim.exports, (name: string) => (name === 'vscode' ? vscode : real(name) as unknown));
   const panels = shim.exports as unknown as typeof import('../gatePanel');
