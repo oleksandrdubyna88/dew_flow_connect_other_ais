@@ -167,6 +167,18 @@ export interface ConsultantRow {
   readonly healthUnreadable: string;
   /** The last check, settled by the server that answered — undefined when none was ever run. */
   readonly check: CheckRecord | undefined;
+  /** What the last short question of coai itself came to (issue #1266); undefined from a server that does not ask one. */
+  readonly hello: ConsultantHello | undefined;
+}
+
+/** Whether a consultant answers now. */
+export interface ConsultantHello {
+  /** `answers`, `refuses`, `unknown`, `resting` or `off`. */
+  readonly state: string;
+  readonly reason: string;
+  readonly sinceUtc: string;
+  readonly checkedUtc: string;
+  readonly resetUtc: string;
 }
 
 /** `--consultants`'s answer, and `consultants.json`'s contents. */
@@ -484,6 +496,17 @@ function rowOf(fields: Fields): ConsultantRow {
     failureCurrent: flag(fields['failureCurrent']),
     healthUnreadable: text(fields['healthUnreadable']),
     check: checkOf(objectOf(fields['check'])),
+    hello: helloOf(objectOf(fields['hello'])),
+  };
+}
+
+function helloOf(fields: Fields | undefined): ConsultantHello | undefined {
+  return fields === undefined || text(fields['state']).length === 0 ? undefined : {
+    state: text(fields['state']),
+    reason: text(fields['reason']),
+    sinceUtc: text(fields['sinceUtc']),
+    checkedUtc: text(fields['checkedUtc']),
+    resetUtc: text(fields['resetUtc']),
   };
 }
 

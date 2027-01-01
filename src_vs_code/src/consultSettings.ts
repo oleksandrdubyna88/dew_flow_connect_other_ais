@@ -81,6 +81,10 @@ export interface ConsultSettings {
   readonly idleMinutes: number;
   /** Whether the tool answers at all. Off is a named refusal, not a silent no-op. */
   readonly enabled: boolean;
+  /** Whether an AI has to ask before a plan, after it, and before every gate page (issue #1266). Nobody answering never stops the work. */
+  readonly mandatory: boolean;
+  /** How often coai asks the consultants whether they answer, while agents work with it; 0 is never. */
+  readonly helloMinutes: number;
 }
 
 /**
@@ -153,17 +157,19 @@ export const DEFAULT_CONSULT: ConsultSettings = {
   callsPerSession: 100,
   idleMinutes: 15,
   enabled: true,
+  mandatory: true,
+  helloMinutes: 5,
 };
 
 /** A raw configuration reader, as `settingsShape` defines it. */
 type Read = (section: string) => unknown;
 
 /**
- * The five settings this feature owns, parsed from whatever `settings.json` actually holds.
+ * The seven settings this feature owns, parsed from whatever `settings.json` actually holds.
  *
- * <p><b>FIVE stored keys, one value.</b> `coai.consultants` holds the caller map and each cap is a
- * setting of its own — the shape the chat feature already uses, and the shape of the wire: five
- * settings, five `COAI_CONSULT*` env keys, one for one. One nested object would have read better in
+ * <p><b>SEVEN stored keys, one value.</b> `coai.consultants` holds the caller map and each cap is a
+ * setting of its own — the shape the chat feature already uses, and the shape of the wire: seven
+ * settings, seven `COAI_CONS*` env keys, one for one. One nested object would have read better in
  * this file and worse everywhere else: VS Code describes and completes a declared key, the panel's
  * ordinary write path stores one, and the per-side overlay copies one. It cannot do any of the three
  * for a field buried inside an object.</p>
@@ -197,13 +203,24 @@ export function consultSettingsFrom(read: Read): ConsultSettings {
     // already use, for the same reason: a consultant wrongly available costs nothing because nobody
     // calls it, while one wrongly unavailable is a refusal in the one moment it was wanted.
     enabled: read('consultEnabled') !== false,
+    mandatory: read('consMandatory') !== false,
+    helloMinutes: minutesOrOff(read('consHelloMinutes')),
   };
+}
+
+const MOST_HELLO_MINUTES = 120;
+
+/** Whole minutes up to two hours, where 0 is a choice: the checks are off. Anything else is the shipped number. */
+function minutesOrOff(value: unknown): number {
+  return Number.isInteger(value) && Number(value) >= 0 && Number(value) <= MOST_HELLO_MINUTES ? Number(value) : DEFAULT_CONSULT.helloMinutes;
 }
 
 /** The stored keys this feature owns, so no list of them is written out twice. */
 export const CONSULT_SETTINGS: readonly string[] = [
-  'consultants', 'consultTurns', 'consultCallsPerSession', 'consultIdleMinutes', 'consultEnabled',
+  'consultants', 'consultTurns', 'consultCallsPerSession', 'consultIdleMinutes', 'consultEnabled', 'consMandatory', 'consHelloMinutes',
 ];
+
+const PLAIN_FIELDS = ['turns', 'callsPerSession', 'idleMinutes', 'enabled', 'mandatory', 'helloMinutes'] as const;
 
 /**
  * Whether this is exactly what the server would do with no configuration at all.
@@ -211,10 +228,7 @@ export const CONSULT_SETTINGS: readonly string[] = [
  * <p>Read off the STORED map, never the resolved one — {@link ConsultSettings.stored} says why.</p>
  */
 export function isDefaultConsult(settings: ConsultSettings): boolean {
-  return settings.turns === DEFAULT_CONSULT.turns
-    && settings.callsPerSession === DEFAULT_CONSULT.callsPerSession
-    && settings.idleMinutes === DEFAULT_CONSULT.idleMinutes
-    && settings.enabled === DEFAULT_CONSULT.enabled
+  return PLAIN_FIELDS.every((one) => settings[one] === DEFAULT_CONSULT[one])
     && sameCallers(settings.stored, DEFAULT_CONSULT.stored);
 }
 

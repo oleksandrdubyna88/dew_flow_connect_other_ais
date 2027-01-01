@@ -1228,6 +1228,18 @@
           "default": true,
           "markdownDescription": "Whether the `consult` tool answers at all — for all three kinds: a stuck AI asking on its own, and the cadence and risk consultations the gate orders. Off refuses by NAME, so the AI is told the feature is switched off rather than left to guess why nothing came back, and a consultation cadence on Require stands its refusal down with the reason on the round."
         },
+        "coai.consMandatory": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Whether an AI has to call `cons` before it writes a plan, after the plan is written, and before it shows an architecture, design or manual test page. When nobody answers, the log says so and the work goes on. Off: `cons` is asked only when the AI wants it."
+        },
+        "coai.consHelloMinutes": {
+          "type": "integer",
+          "default": 5,
+          "minimum": 0,
+          "maximum": 120,
+          "description": "How often, in minutes, coai checks that the consultants answer, while agents work with it. After 30 quiet minutes the checks rest. 0 switches them off. Each check is a small real call and uses a little quota."
+        },
         "coai.qconsultEnabled": {
           "type": "boolean",
           "default": true,
