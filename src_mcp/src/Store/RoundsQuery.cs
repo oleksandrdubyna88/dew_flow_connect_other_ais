@@ -118,6 +118,9 @@ public sealed record LoggedRound(
     /// and is ABSENT from the JSON — the rule <c>size</c> and <c>planSource</c> follow — never the words "not recorded".
     /// </summary>
     public string? AuthorsState { get; init; }
+
+    /// <summary>The whole row, for a window that cannot read the session files (<see cref="RoundRowsLog"/>); null, and absent from the JSON, unless <c>--claude-folder</c> asked for it.</summary>
+    public LoggedRow? Row { get; init; }
 }
 
 
@@ -231,6 +234,9 @@ public sealed record LoggedLog(
     /// The instant the blind spots and the defended list were counted from, or empty for all time.
     /// </summary>
     public string Since { get; init; } = string.Empty;
+
+    /// <summary>The folder this was read from: there only with <c>--claude-folder</c> (issue #1256).</summary>
+    public Server.Rounds.LoggedStore? Store { get; init; }
 }
 
 /// <summary>
@@ -427,21 +433,22 @@ public static class RoundsQuery
     /// otherwise show a log with every findings list silently empty.
     /// </param>
     public static LoggedLog Read(
-        string dataDir, int limit = DefaultLimit, string before = "", bool withFindings = false, string since = "")
+        string dataDir, int limit = DefaultLimit, string before = "", bool withFindings = false, string since = "", Server.Rounds.LoggedStore? store = null)
     {
         var file = Path.Combine(dataDir, RoundsDb.FileName);
         if (!File.Exists(file))
         {
-            return new LoggedLog([], [], [], new LoggedTotals()) { Since = since };
+            return new LoggedLog([], [], [], new LoggedTotals()) { Since = since, Store = store };
         }
 
         // Read-only, unpooled, and with a busy timeout rather than the default of none: a reader
         // never blocks a WAL writer, but the open itself can still meet a checkpoint.
         using var db = new SqliteConnection($"Data Source={file};Pooling=False;Mode=ReadOnly;Default Timeout=5");
         db.Open();
+        IReadOnlyList<LoggedRound> rounds = Rounds(db, Math.Clamp(limit, 1, MaxLimit), Cursor(before), withFindings);
 
         return new LoggedLog(
-            Rounds(db, Math.Clamp(limit, 1, MaxLimit), Cursor(before), withFindings),
+            store is null ? rounds : RoundRowsLog.Attach(db, rounds),
             BlindSpots(db, since),
             Defended(db, since),
             Totals(db))
@@ -451,7 +458,17 @@ public static class RoundsQuery
             // The echo is the proof it was applied: a coai-mcp 0.36.0 given `--since` was measured to
             // ignore it and answer all time with exit 0, so nothing else could tell the two apart.
             Since = since,
+            Store = store is null ? null : store with { NewestRound = Newest(db) },
         };
+    }
+
+    /// <summary>When the newest round started, whatever page was asked for.</summary>
+    private static string? Newest(SqliteConnection db)
+    {
+        using var read = db.CreateCommand();
+        read.CommandText = "SELECT MAX(started_utc) FROM rounds";
+
+        return read.ExecuteScalar() is string { Length: > 0 } newest ? newest : null;
     }
 
     /// <summary>

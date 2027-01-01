@@ -54,6 +54,10 @@ cd src_vs_code && npm ci && npm test
   request fault that presented as an old binary would send the client down the fallback and hide the
   fault behind a successful-looking export. Reviewers read this list literally, and have
   been right to (2026-09-07, 2026-09-15).
+  **`--claude-folder` is how a caller outside this side names the data folder** (issues #1217, #1256): the gate modes, `--log --paged`,
+  `--findings` and `--findings-many` then read the folder that Claude Code's server uses here (its `coai` entry, then the environment,
+  then the default folder), and the answer names it (`dataDir`, or `store` of the log). A read after the log carries `--store <id>`, and a
+  folder that is another one by then is **75** before anything is read. 74 is a folder that cannot be known or is not there.
   **Adding a one-shot mode means adding it here — in THIS file.** Inside `ServeAsync`
   the rule is unchanged and absolute.
 

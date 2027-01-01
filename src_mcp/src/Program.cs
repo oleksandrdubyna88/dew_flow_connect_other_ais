@@ -1035,6 +1035,13 @@ internal static class Program
 
     private static int LogJson(string[] args)
     {
+        // First of all: the settings below read the data folder of this process.
+        var entered = Server.Rounds.ClaudeStore.Enter(args, Environment.GetEnvironmentVariable);
+        if (entered.Code != 0)
+        {
+            return Refused(entered);
+        }
+
         var settings = Server.PanelSettings.FromEnvironment(Environment.GetEnvironmentVariable);
         try
         {
@@ -1053,7 +1060,8 @@ internal static class Program
                     Limit(args, paged ? Store.RoundsQuery.DefaultLimit : Store.RoundsQuery.LegacyLimit),
                     Before(args),
                     withFindings: !paged,
-                    since: since),
+                    since: since,
+                    store: paged ? entered.Store : null),
                 Server.ServerJsonContext.Default.LoggedLog));
         }
         catch (Exception e) when (Unreadable(e))
@@ -1846,14 +1854,31 @@ internal static class Program
     /// </remarks>
     private const int BadRequest = 65;
 
-    internal static int FindingsManyJson(string[] args)
+    /// <summary>A read that may not read the folder it was asked about (issue #1256): nothing on stdout, never 64.</summary>
+    private static int Refused(Server.Rounds.ClaudeStore.Entered entered)
     {
+        Note(entered.Why);
+
+        return entered.Code;
+    }
+
+    internal static int FindingsManyJson(string[] args) => FindingsManyJson(args, Console.OpenStandardInput);
+
+    /// <summary>The mode over an injected stdin, which holds the keys for <c>--keys-file -</c>.</summary>
+    internal static int FindingsManyJson(string[] args, Func<Stream> input)
+    {
+        var entered = Server.Rounds.ClaudeStore.Enter(args, Environment.GetEnvironmentVariable);
+        if (entered.Code != 0)
+        {
+            return Refused(entered);
+        }
+
         var flags = Flags(args);
         var settings = Server.PanelSettings.FromEnvironment(Environment.GetEnvironmentVariable);
         var keysFile = flags.GetValueOrDefault("--keys-file", string.Empty);
         if (keysFile.Length == 0)
         {
-            Note("--findings-many needs --keys-file <path> holding a JSON array of {session, stage, number}");
+            Note("--findings-many needs --keys-file <path, or - for stdin> holding a JSON array of {session, stage, number}");
 
             return BadRequest;
         }
@@ -1862,7 +1887,7 @@ internal static class Program
         try
         {
             asked = System.Text.Json.JsonSerializer.Deserialize(
-                File.ReadAllText(keysFile), Server.ServerJsonContext.Default.ListRoundKeyDto);
+                Server.Rounds.RoundKeysInput.Read(keysFile, input), Server.ServerJsonContext.Default.ListRoundKeyDto);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
@@ -1933,6 +1958,12 @@ internal static class Program
 
     private static int FindingsJson(string[] args)
     {
+        var entered = Server.Rounds.ClaudeStore.Enter(args, Environment.GetEnvironmentVariable);
+        if (entered.Code != 0)
+        {
+            return Refused(entered);
+        }
+
         var flags = Flags(args);
         var settings = Server.PanelSettings.FromEnvironment(Environment.GetEnvironmentVariable);
         try
@@ -2869,6 +2900,11 @@ internal static class Program
         `--findings --session <id> --stage <stage> --number <n>` prints one round's findings; it
         exits 69 when the database has never heard of that round, which is not the same as finding
         nothing.
+        `--claude-folder` after `--log --paged`, `--findings` or `--findings-many` reads the data folder that Claude Code's
+        server uses on this machine: the one its `coai` entry names, then COAI_DATA_DIR, then the default one. The log then
+        says it as `store` (id, dataDir, client claude or none, newestRound) and gives each round its whole `row`.
+        `--store <id>` with it binds a read to that folder: 75 when it is another one by now, before anything is read.
+        74 when the folder cannot be known or is not there. `--findings-many --keys-file -` reads the keys from stdin.
         `--normalize --in <requests.json> --out <answers.json>` reads methods out of source and
         rewrites them so nothing of the project is left in them — the corpus collector's parser. It
         reads no source files itself; each request carries the text. Exits 66 when the request cannot
