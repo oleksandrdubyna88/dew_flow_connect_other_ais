@@ -46,6 +46,7 @@ import { chatProvidersFromPresets, type ChatProviderList } from './chatModels';
 import { mainPrompt } from './chatPresets';
 import { ON_EXHAUSTED_CHOICES, gateNotes } from './onExhaustedPanel';
 import { GATE_LANGUAGES } from './gateLanguage';
+import { DEFAULT_GATE_VIEW, GATE_VIEW_SETTINGS, type GateView } from './gateView';
 import { CoaiSettings, LANGUAGES, OnExhausted, enabledCodeRoles, keptPerSide, roleIsOn } from './settingsShape';
 import { type GateAsker, type GatesRead, gatesBody, LOOK_BUTTON, type OtherGates } from './gatesList';
 import { HELP, HelpKey } from './help';
@@ -123,6 +124,8 @@ export interface PanelState {
    */
   readonly notifications?: LedgerGlance;
   readonly settings: CoaiSettings;
+  /** How the person likes a gate page: two settings of the window, which the server never gets (issue #1263). */
+  readonly gateView?: GateView;
   /**
    * The Team servers this machine knows, with whatever their catalogs last said.
    *
@@ -2255,6 +2258,16 @@ const GATE_PICKER_CHOICES: readonly (readonly [string, string])[] = [['person', 
 /** The languages of the gate texts, each in its own words (issue #1248). */
 const GATE_LANGUAGE_CHOICES = GATE_LANGUAGES.map((code) => [code, LANGUAGES.find((one) => one.code === code)?.label ?? code] as const);
 
+/** The two questions of the gear menu on a gate page, asked here too (issue #1263). */
+const GATE_TEXTS_CHOICES: readonly (readonly [GateView['texts'], string])[] = [['hidden', 'Hidden'], ['narrow', 'Narrow'], ['wide', 'Wide']];
+const GATE_SCREENS_CHOICES: readonly (readonly [GateView['screens'], string])[] = [['list', 'A list'], ['buttons', 'Buttons']];
+
+const gateViewFields = (view: GateView): string => `  <div class="field inline"><span class="label">Texts when a gate opens</span>
+    ${segmentedRadio(GATE_VIEW_SETTINGS.texts, view.texts, 'Texts when a gate opens', GATE_TEXTS_CHOICES)}</div>
+  <div class="field inline"><span class="label">Screens of a drawing</span>
+    ${segmentedRadio(GATE_VIEW_SETTINGS.screens, view.screens, 'Screens of a drawing', GATE_SCREENS_CHOICES)}</div>
+  <div class="hint">Count from the next gate you open. The gear on a gate page changes the same two.</div>`;
+
 /** Who chooses at each gate, and in which language the gates speak. */
 const gateFields = (s: CoaiSettings): string => `  <div class="field inline"><span class="label">Design gate</span>
     ${segmentedRadio('designGatePicker', s.designGatePicker, 'Who chooses at the design gate', GATE_PICKER_CHOICES)}</div>
@@ -2317,6 +2330,7 @@ ${tests}
   <div class="group-head">Design and architecture gates</div>
   <div class="hint">What <code>review_variants</code> runs, after a plan that declared <code>UI change: yes</code> or <code>Architecture change: yes</code>: one review round of the variants Claude drew, before you choose. The models that review plans review the variants. Whatever \u201CWhat a reviewer gets\u201D says, a CLI reviewer gets a read-only copy of the committed files here, to check the drawings against the product. An API, local or Team server reviewer gets the prompt only.</div>
 ${gateFields(s)}
+${gateViewFields(state.gateView ?? DEFAULT_GATE_VIEW)}
 ${gates}
 </div>
 <div class="field">

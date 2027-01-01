@@ -16,6 +16,7 @@
 import { BUTTONS_CSS } from './buttonsStyle';
 import { escapeHtml } from './escapeHtml';
 import { type GateLanguage } from './gateLanguage';
+import { GATE_VIEW_WORDS, type GateView } from './gateView';
 import { gateWhen, type GateWords, gateWords } from './gatePanelWords';
 import { EX_UNKNOWN_MODE, GATE_CHANGED, GATE_GONE, type GateRow, gatePlace, gateStateText, isDecided, variantName } from './gatesList';
 
@@ -28,6 +29,8 @@ export interface GatePanelInput {
   readonly language: GateLanguage;
   /** The terminal session of the agent that asks; absent when it is not known. */
   readonly session?: string | undefined;
+  /** How the person likes the page in the frame: it opens like that. */
+  readonly view: GateView;
 }
 
 /** What every part of the page is drawn from. */
@@ -209,7 +212,7 @@ const PANEL_SCRIPT = `(function () {
   // With a chosen variant a page with tabs opens on it (one that an older server drew ignores that).
   // The target is '*' because a sandboxed srcdoc frame has an opaque origin no name can match; the message carries no secret.
   const chosen = document.body.getAttribute('data-chosen');
-  const says = { coai: 'embedded' };
+  const says = { coai: 'embedded', texts: document.body.getAttribute('data-texts'), screens: document.body.getAttribute('data-screens') };
   if (document.querySelector('h1')) {
     says.titled = true;
   }
@@ -306,13 +309,29 @@ const PANEL_SCRIPT = `(function () {
     }
   });
 
-  // Only the host speaks to this page. A message from the frame (the agent's drawing lives there) changes nothing.
+  // The host sends results and what is kept. From the frame one thing is taken, a choice in the gear menu of coai's own page, and of it
+  // only words that are known: how a gate page looks is all it can change. The agent's drawing lives in frames INSIDE that page.
+  const view = ${JSON.stringify(GATE_VIEW_WORDS)};
+  function heedView(message) {
+    if (message && message.coai === 'view' && Object.keys(message).length === 3
+      && Object.prototype.hasOwnProperty.call(view, message.set) && view[message.set].includes(message.value)) {
+      vscode.postMessage({ type: 'view', set: message.set, value: message.value });
+    }
+  }
   window.addEventListener('message', function (event) {
-    // A frame nested inside the drawing reaches this page from its own window, with the opaque origin "null": ignored too.
-    if (event.source === frame.contentWindow || event.origin === 'null') {
+    if (event.source === frame.contentWindow) {
+      heedView(event.data);
+      return;
+    }
+    // A frame nested inside the drawing reaches this page from its own window, with the opaque origin "null": ignored.
+    if (event.origin === 'null') {
       return;
     }
     const message = event.data;
+    if (message && message.type === 'kept') {
+      frame.contentWindow.postMessage({ coai: 'kept', texts: message.texts, screens: message.screens }, '*'); // NOSONAR: as above
+      return;
+    }
     if (!said || !message || message.type !== 'result' || typeof message.sentence !== 'string') {
       return;
     }
@@ -353,7 +372,7 @@ function askerButtons(row: GateRow, words: GateWords, session: string | undefine
 
 /** The whole panel page. */
 export function gatePanelHtml(input: GatePanelInput): string {
-  const { nonce, row, gateHtml, language } = input;
+  const { nonce, row, gateHtml, language, view } = input;
   const words = gateWords(language);
   const at: Drawn = { row, words, language, oneLayout: hasOneLayout(gateHtml) };
   const railed = !at.oneLayout && row.gate === 'architecture';
@@ -369,7 +388,7 @@ export function gatePanelHtml(input: GatePanelInput): string {
 <style>
 ${PANEL_STYLE}</style>
 </head>
-<body${railed ? ' class="railed"' : ''} data-file="${escapeHtml(row.fileId)}" data-sha="${escapeHtml(row.sha256)}" data-words="${scriptWords(words)}"${chosenMark(row)}>
+<body${railed ? ' class="railed"' : ''} data-file="${escapeHtml(row.fileId)}" data-sha="${escapeHtml(row.sha256)}" data-words="${scriptWords(words)}" data-texts="${view.texts}" data-screens="${view.screens}"${chosenMark(row)}>
 <header class="bar">
 <div class="row">
   ${title(at)}${choice(at)}

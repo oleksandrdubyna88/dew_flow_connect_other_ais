@@ -74,6 +74,11 @@ plain ssh, which never asks anything. Any other server, and always one behind a 
 through `creds_exec`, and CredsForDevs asks the person as it is set to. That call takes its turn in the lane of the session calls
 (`sessionsLane.ts`), so one VS Code window never asks for two dialogs of creds at once. It has no stdin and a 256 KB limit, so the note
 travels in the command and the answer comes back packed.
+How a gate page looks is the person's (issue #1263): `coai.gateTexts` (hidden, narrow, wide) and `coai.gateScreens` (list, buttons) are
+settings of the window, and the server never gets them. The panel tells the page what is kept when it opens. The gear menu of the page
+is the one thing a panel takes from its frame: one known question with one known word (`gateView.ts`), from the window of coai's own page;
+the agent's drawings are frames inside that page, so nothing they send passes. One answer saves one setting, and then every open page is told
+what is kept. A page is built once, so a file from an older server keeps its look.
 The database of that side holds a copy for analysis (issue #1228): `gate_files` has a row per shown file with the decision, who
 made it, when and the note, `gate_variants` what was offered. `GateProjection` writes it after `show_variants`, after a
 choice and after the models' pick, always from the files; a write that fails costs nothing, because the agent waits for
