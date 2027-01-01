@@ -61,7 +61,7 @@ const startAsked = (context: vscode.ExtensionContext, claim: StartClaim | undefi
   vscode.workspace.workspaceFile !== undefined || vscode.workspace.workspaceFolders !== undefined || (claim !== undefined && context.globalState.get(START_WORKSPACE_KEY) !== undefined);
 
 /**
- * The workspace that comes back when VS Code starts (issue #1260). The marks are written at once and not with the step: a window that is closed or reloaded within the second must have left them. Answers the step's part.
+ * The workspace that comes back when VS Code starts (issue #1260). The marks are written at once and not with the step: a window that is closed or reloaded within the second must have left them. Answers both parts.
  */
 function workspaceAtStart(context: vscode.ExtensionContext): { readonly mark: () => void; readonly step: () => void } {
   const failed = (error: unknown): undefined => { console.error('ConnectOtherAIs: the workspace of the start could not be looked at', error); };

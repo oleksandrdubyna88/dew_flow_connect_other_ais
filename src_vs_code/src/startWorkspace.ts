@@ -47,53 +47,61 @@ export interface WindowUse {
   readonly terminals: number;
   /** Saved sessions were open in this window; they come back into it. */
   readonly sessions: boolean;
-  /** The language of the editor: the Welcome page has another name in another language. */
-  readonly language: string;
 }
 
-const isWelcome = (tab: TabUse, language: string): boolean => !tab.known && (tab.label === 'Welcome' || !/^en\b/u.test(language));
+/** The name of the Welcome page in English and in the language packs of VS Code (`gettingStartedInput` / `getStarted` of microsoft/vscode-loc). In any other language the tab counts as the person's: a new window opens. */
+const WELCOME: ReadonlySet<string> = new Set([
+  'Welcome', 'Willkommen', 'Bienvenido', 'Приветствие', 'Bienvenue', 'Introduzione', 'Bem-vindo', 'Witamy', 'Vítejte', 'Hoş Geldiniz', 'ようこそ', '시작', '欢迎', '歡迎',
+]);
+
+const isWelcome = (tab: TabUse): boolean => !tab.known && WELCOME.has(tab.label);
 
 /** Whether the workspace may take this window: nothing of the person's is in it. Otherwise it opens in a new one, and this one stays as it is. */
 export const mayReplace = (use: WindowUse): boolean =>
-  [use.empty, !use.unsaved, use.terminals === 0, !use.sessions, use.tabs.every((tab) => isWelcome(tab, use.language))].every(Boolean);
+  [use.empty, !use.unsaved, use.terminals === 0, !use.sessions, use.tabs.every(isWelcome)].every(Boolean);
+
+/** The person's Cancel. */
+export interface Stop {
+  readonly isCancellationRequested: boolean;
+}
 
 /** What the start needs of the window. */
-export interface StartPorts {
+export interface StartPorts<S extends Stop = Stop> {
   readonly now: () => number;
   readonly chosen: () => Place | undefined;
   readonly use: () => WindowUse;
-  /** Why a place on this PC cannot be opened, or `undefined` when it is there. */
-  readonly missing: (place: Place) => Promise<string | undefined>;
+  /** Why a place on this PC cannot be opened, or `undefined` when it is there. Answers in a bounded time, and at once when the person cancels. */
+  readonly missing: (place: Place, stop: S) => Promise<string | undefined>;
   readonly open: (place: Place, replace: boolean) => Promise<void>;
   /** Shows that the place is being opened while `work` runs: a drive that sleeps may take half a minute to answer. */
-  readonly showing: (place: Place, work: () => Promise<void>) => Promise<void>;
+  readonly showing: (place: Place, work: (stop: S) => Promise<void>) => Promise<void>;
   /** Tells the person why the place was not opened. */
   readonly say: (place: Place, why: string) => void;
 }
 
 /** Opens the chosen workspace when this is the first, empty window of a start of VS Code. */
-export async function openAtStart(claim: Claim, ports: StartPorts): Promise<void> {
+export async function openAtStart<S extends Stop>(claim: Claim, ports: StartPorts<S>): Promise<void> {
   const place = ports.chosen();
   if (place !== undefined && justStarted(claim, ports.now()) && ports.use().empty) {
-    await ports.showing(place, () => openWhenThere(place, ports));
+    await ports.showing(place, (stop) => openWhenThere(place, stop, ports));
   }
 }
 
 /**
- * The check of the path may take a while, so what is in the window and what is chosen are read after it, right before the open. A person who went on meanwhile (opened a folder, chose another place or nothing) is not
+ * The check of the path may take a while, so what is in the window and what is chosen are read after it, right before the open. A person who went on meanwhile (cancelled, opened a folder, chose another place or nothing) is not
  * disturbed, neither by the open nor by the reason why there is none.
  */
-async function openWhenThere(place: Place, ports: StartPorts): Promise<void> {
-  const why = await ports.missing(place);
+async function openWhenThere<S extends Stop>(place: Place, stop: S, ports: StartPorts<S>): Promise<void> {
+  const why = await ports.missing(place, stop);
   const use = ports.use();
-  if (use.empty && stillChosen(place, ports)) {
+  if (use.empty && stillWanted(place, stop, ports)) {
     await (why === undefined ? openNow(place, mayReplace(use), ports) : ports.say(place, why));
   }
 }
 
-const stillChosen = (place: Place, ports: StartPorts): boolean => ports.chosen()?.uri === place.uri;
+const stillWanted = (place: Place, stop: Stop, ports: Pick<StartPorts, 'chosen'>): boolean => !stop.isCancellationRequested && ports.chosen()?.uri === place.uri;
 
-const openNow = (place: Place, replace: boolean, ports: StartPorts): Promise<void> =>
+const openNow = (place: Place, replace: boolean, ports: Pick<StartPorts, 'open' | 'say'>): Promise<void> =>
   ports.open(place, replace).catch((error: unknown) => { ports.say(place, `VS Code answered “${error instanceof Error ? error.message : String(error)}”.`); });
 
 /** The words of the first row of Saved Sessions. */

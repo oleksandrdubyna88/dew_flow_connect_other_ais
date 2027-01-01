@@ -181,8 +181,8 @@ tooltip of its row lists the last ones.
 
 The terminals of the sessions in WSL and on this machine belong to a workspace, and VS Code can start with an empty window.
 The first row of **Saved sessions**, *When VS Code starts: …*, names the workspace that coai then opens by itself: press it
-and choose one of the last ones, or **Browse…**. It opens once, in the first window of a start of VS Code, and in a new window
-when the empty one holds something of yours. Nothing is chosen until you choose.
+and choose one of the last ones, **Browse for a folder…** or **Browse for a workspace file…**. It opens once, in the first
+window of a start of VS Code, and in a new window when the empty one holds something of yours. Nothing is chosen until you choose.
 
 ---
 

@@ -22,24 +22,29 @@ function useOf(context: vscode.ExtensionContext, hadSessions: boolean): WindowUs
     tabs: vscode.window.tabGroups.all.flatMap((group) => group.tabs.map((tab) => ({ label: tab.label, known: tab.input !== undefined }))),
     terminals: vscode.window.terminals.length,
     sessions: hadSessions || remembersTabs(context.workspaceState),
-    language: vscode.env.language,
   };
 }
 
 const isAbsent = (error: unknown): boolean => error instanceof vscode.FileSystemError && error.code === 'FileNotFound';
 
-/** Why a place on this PC cannot be opened. A place in a WSL distro is not looked at: a local window cannot, and VS Code says it itself. */
-async function missing(place: Place): Promise<string | undefined> {
-  if (place.distro !== '') {
-    return undefined;
-  }
-  try {
-    await vscode.workspace.fs.stat(vscode.Uri.parse(place.uri));
+/** How long a drive may take to answer: one that sleeps needs half a minute at most, a share that is gone may never answer. */
+const ANSWER_MS = 30_000;
 
-    return undefined;
-  } catch (error: unknown) {
-    return `${place.path} ${isAbsent(error) ? 'is not there' : 'cannot be read now'}.`;
-  }
+/** Why a place on this PC cannot be opened. A place in a WSL distro is not looked at: a local window cannot, and VS Code says it itself. */
+async function missing(place: Place, stop: vscode.CancellationToken): Promise<string | undefined> {
+  return place.distro === '' ? firstOf(look(place), stop, `${place.path} did not answer in ${ANSWER_MS / 1_000} seconds.`) : undefined;
+}
+
+const look = (place: Place): Promise<string | undefined> =>
+  Promise.resolve(vscode.workspace.fs.stat(vscode.Uri.parse(place.uri))).then(() => undefined, (error: unknown) => `${place.path} ${isAbsent(error) ? 'is not there' : 'cannot be read now'}.`);
+
+/** The answer of the drive, or `late` when it takes too long; a cancel ends the wait at once. */
+function firstOf(asked: Promise<string | undefined>, stop: vscode.CancellationToken, late: string): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => { resolve(late); }, ANSWER_MS);
+    const cancel = stop.onCancellationRequested(() => { resolve(undefined); });
+    void asked.then(resolve).finally(() => { clearTimeout(timer); cancel.dispose(); });
+  });
 }
 
 /** One notice; the choice stays, because the drive may only be unplugged. */
@@ -51,8 +56,8 @@ function say(place: Place, why: string): void {
   });
 }
 
-const showing = (place: Place, work: () => Promise<void>): Promise<void> =>
-  Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Opening ${place.label}…` }, work));
+const showing = (place: Place, work: (stop: vscode.CancellationToken) => Promise<void>): Promise<void> =>
+  Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Opening ${place.label}…`, cancellable: true }, (_progress, stop) => work(stop)));
 
 async function open(place: Place, replace: boolean): Promise<void> {
   await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.parse(place.uri), replace ? { forceReuseWindow: true } : { forceNewWindow: true });

@@ -160,7 +160,7 @@ export default tseslint.config(
   },
   // ONE ROAD IN, per import. These were source scans in the tests; the linter holds them now. Flat config REPLACES a rule's options
   // per file rather than merging them, so each file that is allowed one import gets its own block with the other bans, and these
-  // blocks come before the entry's firewall below, which replaces them for its four files with its stricter list.
+  // blocks come before the entry's firewall below, which replaces them for its five files with its stricter list.
   ...oneRoadIn(),
   {
     // THE ENTRY'S FIREWALL, source half (v2 extension.md § 2). The five files that make `dist/extension.js` (entry, lazy, ids, measure, startMarks) may import `vscode`,

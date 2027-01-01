@@ -100,7 +100,6 @@ async function profile(name: string) {
     const workspace = editor.vscode['workspace'] as Record<string, unknown>;
     const commands = editor.vscode['commands'] as Record<string, unknown>;
     (editor.vscode['env'] as Record<string, unknown>)['remoteName'] = options.remoteName;
-    (editor.vscode['env'] as Record<string, unknown>)['language'] = 'en';
     editor.vscode['FileSystemError'] = class extends Error { public constructor(public readonly code: string) { super(code); } };
     (editor.vscode['Uri'] as Record<string, unknown>)['parse'] = (text: string) => ({ toString: () => text });
     workspace['workspaceFile'] = options.file;
@@ -108,7 +107,12 @@ async function profile(name: string) {
     workspace['textDocuments'] = [];
     (workspace['fs'] as Record<string, unknown>)['stat'] = options.stat ?? ((uri: unknown) => (String(uri).startsWith('file:') ? Promise.resolve({}) : Promise.reject(new Error('a local window has no file system for it'))));
     const shown: string[] = [];
-    window['withProgress'] = (shows: { readonly title: string; readonly location: number }, work: () => Promise<unknown>) => { if (shows.location === 15) { shown.push(shows.title); } return work(); };
+    const pressed: (() => void)[] = [];
+    const stop = { isCancellationRequested: false, onCancellationRequested: (listener: () => void) => { pressed.push(listener); return { dispose: () => undefined }; } };
+    window['withProgress'] = (shows: { readonly title: string; readonly location: number }, work: (progress: unknown, stop: unknown) => Promise<unknown>) => {
+      if (shows.location === 15) { shown.push(shows.title); }
+      return work({}, stop);
+    };
     // A notice that nobody presses never answers, so nothing of it runs on after the window ended.
     window['showWarningMessage'] = (text: string, ...rest: readonly unknown[]) => { said.push(text); return rest.includes(options.press) ? Promise.resolve(options.press) : new Promise(() => undefined); };
     const ran: string[] = [];
@@ -131,13 +135,19 @@ async function profile(name: string) {
     const entry = require(join(dir, 'extension.js')) as { readonly activate: (context: unknown) => unknown; readonly deactivate: () => Thenable<void> | undefined };
     const realSetTimeout = globalThis.setTimeout;
     const timers: { readonly run: () => void; readonly ms: number }[] = [];
-    globalThis.setTimeout = ((run: () => void, ms: number) => timers.push({ run, ms })) as unknown as typeof setTimeout;
-    try { entry.activate(context); } finally { globalThis.setTimeout = realSetTimeout; }
+    /** Runs `work` with the timers of the extension kept for the test: the two of the entry, and the wait for a drive. */
+    const keepingTimers = async (work: () => unknown): Promise<void> => {
+      globalThis.setTimeout = ((run: () => void, ms: number) => (ms === 0 || ms >= 1_000 ? timers.push({ run, ms }) : realSetTimeout(run, ms))) as unknown as typeof setTimeout;
+      try { await work(); } finally { globalThis.setTimeout = realSetTimeout; }
+    };
+    await keepingTimers(() => entry.activate(context));
     const settle = async (): Promise<void> => { for (let turn = 0; turn < 40; turn += 1) { await new Promise((resolve) => { setImmediate(resolve); }); } };
-    const fire = async (ms: number): Promise<void> => { timers.filter((timer) => timer.ms === ms).forEach((timer) => { timer.run(); }); await settle(); };
+    const fire = (ms: number): Promise<void> => keepingTimers(async () => { timers.filter((timer) => timer.ms === ms).forEach((timer) => { timer.run(); }); await settle(); });
 
     return {
       editor, opened, said, shown, settle,
+      /** The person presses Cancel on the notice. */
+      cancel: () => { stop.isCancellationRequested = true; pressed.forEach((listener) => { listener(); }); },
       /** Waits for the notice, which goes through the ledger on the disk. */
       heard: () => comes(said),
       /** Waits for the first command that the window ran. */
@@ -147,6 +157,8 @@ async function profile(name: string) {
       begins: () => fire(0),
       /** A second later. */
       step: () => fire(1_000),
+      /** Half a minute later. */
+      waited: () => fire(30_000),
       end: async (): Promise<void> => { try { await entry.deactivate(); } finally { Date.now = realNow; restoreEditor(); delete process.env['COAI_DATA_DIR']; } },
     };
   }
@@ -217,7 +229,7 @@ test('a window that has saved sessions of its own stays, and the workspace opens
   assert.deepEqual((await runs({ sessions: true })).opened, [[GARDEN, { forceNewWindow: true }]]);
 });
 
-test('the window is looked at after the path was checked: a terminal opened meanwhile keeps it, and a folder opened or Nothing chosen meanwhile opens nothing', async () => {
+test('the window is looked at after the path was checked: a terminal opened meanwhile keeps it, and a folder opened, a Cancel or Nothing chosen meanwhile opens nothing', async () => {
   const { shared, open } = await profile('start-slow-drive');
   const startWith = async (meanwhile: (one: Awaited<ReturnType<typeof open>>) => unknown, options: WindowOptions = {}) => {
     let there: (value: unknown) => void = () => undefined;
@@ -241,15 +253,17 @@ test('the window is looked at after the path was checked: a terminal opened mean
   assert.deepEqual(await startWith(() => shared.update(CHOICE, undefined), nextStart()), []);
   clock += 60_000;
   assert.deepEqual(await startWith((one) => { one.workspace['workspaceFolders'] = [{ uri: fileUri('/d:/x') }]; }, { start: startName(clock) }), []);
+  clock += 60_000;
+  assert.deepEqual(await startWith((one) => { one.cancel(); }, { start: startName(clock) }), []);
 });
 
 test('a place that is not there is not spoken of when the person chose something else while the drive was asked', async () => {
-  const unused: WindowUse = { empty: true, unsaved: false, tabs: [], terminals: 0, sessions: false, language: 'en' };
+  const unused: WindowUse = { empty: true, unsaved: false, tabs: [], terminals: 0, sessions: false };
   for (const [after, expected] of [[GARDEN, ['garden: gone']], ['file:///d%3A/plants/orchard', []]] as const) {
     let chosen: string = GARDEN;
     const said: string[] = [];
     await openAtStart({ start: START, remoteAt: undefined }, {
-      now: () => T0 + 2_000, chosen: () => placeOf(chosen), use: () => unused, showing: (_place, work) => work(),
+      now: () => T0 + 2_000, chosen: () => placeOf(chosen), use: () => unused, showing: (_place, work) => work({ isCancellationRequested: false }),
       missing: async () => { chosen = after; return 'gone'; },
       open: async () => { said.push('opened'); },
       say: (place, why) => { said.push(`${place.label}: ${why}`); },
@@ -258,7 +272,7 @@ test('a place that is not there is not spoken of when the person chose something
   }
 });
 
-test('a workspace that is not there, and one that VS Code refuses, are said once, with a button that opens the choice; the choice stays and the window goes on', async () => {
+test('a workspace that is not there, one on a drive that never answers, and one that VS Code refuses, are said once, with a button that opens the choice; the choice stays and the window goes on', async () => {
   const { shared, open } = await profile('start-missing');
   await shared.update(CHOICE, { uri: GARDEN });
   const gone = await open({ press: 'Choose another' });
@@ -280,6 +294,16 @@ test('a workspace that is not there, and one that VS Code refuses, are said once
     assert.deepEqual([await refused.heard(), refused.opened.length], [['“garden” was not opened: VS Code answered “no”.'], 1]);
   } finally {
     await refused.end();
+  }
+  clock += 60_000;
+  const silent = await open({ start: startName(clock), stat: () => new Promise(() => undefined) });
+  try {
+    await silent.begins();
+    await silent.step();
+    await silent.waited();
+    assert.deepEqual([await silent.heard(), silent.opened], [['“garden” was not opened: D:\\plants\\garden.code-workspace did not answer in 30 seconds.'], []]);
+  } finally {
+    await silent.end();
   }
   assert.deepEqual(shared.get(CHOICE), { uri: GARDEN });
 });
@@ -355,9 +379,9 @@ test('a start of VS Code counts for five minutes, and not when a remote window s
 });
 
 test('a window is taken only when nothing of the person is in it', () => {
-  const unused: WindowUse = { empty: true, unsaved: false, tabs: [{ label: 'Welcome', known: false }], terminals: 0, sessions: false, language: 'en' };
+  const unused: WindowUse = { empty: true, unsaved: false, tabs: [{ label: 'Welcome', known: false }], terminals: 0, sessions: false };
   assert.equal(mayReplace(unused), true);
-  assert.equal(mayReplace({ ...unused, tabs: [{ label: 'Willkommen', known: false }], language: 'de' }), true);
+  assert.equal(mayReplace({ ...unused, tabs: [{ label: 'Willkommen', known: false }] }), true);
 
   const used: readonly Partial<WindowUse>[] = [
     { empty: false }, { unsaved: true }, { terminals: 1 }, { sessions: true }, { tabs: [{ label: 'notes.md', known: true }] }, { tabs: [{ label: 'Chat', known: false }] },

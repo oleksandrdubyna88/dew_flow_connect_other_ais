@@ -417,12 +417,12 @@ It is not synced.
 **How a start is told.** VS Code has no event for it. The log folder of a local window is
 `…/logs/<local time of the start>/window<N>/exthost/…`: it is made once per start, and a reload of a window (Close Folder and Close
 Remote are reloads) keeps both names. So the workspace opens only in `window1` of a start that no window has used, at most five
-minutes old, and with no remote window started after it. The last rule is for Close Remote: a remote window cannot see this log
-folder and can only leave the time. A time in the future comes from a clock that is ahead and is ignored. The marks are written at
+minutes old, and with no remote window started between the start and this window's own start. The last rule is for Close Remote: a
+remote window cannot see this log folder and can only leave the time. One that starts later is another window and blocks nothing. A time in the future comes from a clock that is ahead and is ignored. The marks are written at
 once when a window starts (`shell/startMarks.ts`, in the entry bundle), not with the step a second later, so a window that is
 closed within that second has left them.
 
-**Which window it opens in.** The path is checked first, because a drive may take its time; then the window is looked at again,
+**Which window it opens in.** The path is checked first, for at most 30 seconds, and the person can cancel; then the window is looked at again,
 right before the open. It is replaced only when it is empty and holds nothing of the person's: no unsaved document, no tab except
 Welcome, no terminal, no session remembered for it. Otherwise the workspace opens in a new window. Nothing is handed from one
 window to the other.
