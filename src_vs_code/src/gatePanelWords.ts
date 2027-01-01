@@ -21,7 +21,28 @@ const ROWS = {
   showNote: ['Show the note (it is sent too)', 'Показать заметку (она тоже отправится)', 'Показати нотатку (її теж буде надіслано)', 'Notiz zeigen (sie wird mitgesendet)', 'Mostrar la nota (también se envía)'],
   note: ['Note', 'Заметка', 'Нотатка', 'Notiz', 'Nota'],
   noteLabel: ['Note (needed for “Neither”)', 'Заметка (нужна для «Ни один»)', 'Нотатка (потрібна для «Жоден»)', 'Notiz (nötig für „Keine“)', 'Nota (necesaria para «Ninguna»)'],
-  notePlaceholder: ['What the agent should keep in mind, or what new drawings must do differently', 'Что агенту учесть или что новые рисунки должны сделать иначе', 'Що агентові врахувати або що нові малюнки мають зробити інакше', 'Was der Agent beachten soll oder was neue Zeichnungen anders machen müssen', 'Qué debe tener en cuenta el agente, o qué deben cambiar los dibujos nuevos'],
+  notePlaceholder: ['What the agent should keep in mind, or what new drawings must do differently.', 'Что агенту учесть или что новые рисунки должны сделать иначе.', 'Що агентові врахувати або що нові малюнки мають зробити інакше.', 'Was der Agent beachten soll oder was neue Zeichnungen anders machen müssen.', 'Qué debe tener en cuenta el agente, o qué deben cambiar los dibujos nuevos.'],
+  addPicture: ['Ctrl+V adds a screenshot.', 'Ctrl+V добавит скриншот.', 'Ctrl+V додасть знімок екрана.', 'Strg+V fügt einen Screenshot ein.', 'Ctrl+V añade una captura.'],
+  picture: ['image', 'картинка', 'знімок', 'Bild', 'imagen'],
+  pictures: ['Pictures', 'Картинок', 'Знімків', 'Bilder', 'Imágenes'],
+  pictureWords: ['What is meant on this picture', 'Что имеется в виду на этой картинке', 'Що мається на увазі на цьому знімку', 'Was auf diesem Bild gemeint ist', 'Qué se quiere decir con esta imagen'],
+  morePictures: ['Ctrl+V adds one more screenshot.', 'Ctrl+V добавит ещё один скриншот.', 'Ctrl+V додасть ще один знімок.', 'Strg+V fügt einen weiteren Screenshot ein.', 'Ctrl+V añade otra captura.'],
+  removePicture: ['Remove the picture; its words move up to the note', 'Убрать картинку; её слова перейдут в заметку', 'Прибрати знімок; його слова перейдуть у нотатку', 'Bild entfernen; sein Text kommt in die Notiz', 'Quitar la imagen; su texto pasa a la nota'],
+  openPicture: ['Open large', 'Открыть крупно', 'Відкрити великим', 'Groß öffnen', 'Abrir en grande'],
+  closePicture: ['Esc closes it', 'Esc закроет', 'Esc закриє', 'Esc schließt es', 'Esc la cierra'],
+  pictureGone: ['The file is missing', 'Файла нет', 'Файлу немає', 'Die Datei fehlt', 'Falta el archivo'],
+  picturesThere: ['The pictures are on {}.', 'Картинки на {}.', 'Знімки на {}.', 'Die Bilder sind auf {}.', 'Las imágenes están en {}.'],
+  readingPicture: ['Reading the picture…', 'Читаю картинку…', 'Читаю знімок…', 'Das Bild wird gelesen…', 'Leyendo la imagen…'],
+  sendingPictures: ['Sending the note and its pictures…', 'Отправляю заметку и картинки…', 'Надсилаю нотатку і знімки…', 'Notiz und Bilder werden gesendet…', 'Enviando la nota y sus imágenes…'],
+  notPicture: ['This is not a PNG, JPEG, GIF or WebP picture. It was not added.', 'Это не картинка PNG, JPEG, GIF или WebP. Она не добавлена.', 'Це не зображення PNG, JPEG, GIF чи WebP. Його не додано.', 'Das ist kein Bild in PNG, JPEG, GIF oder WebP. Es wurde nicht hinzugefügt.', 'No es una imagen PNG, JPEG, GIF ni WebP. No se añadió.'],
+  tooLarge: ['The picture is larger than 5 MB and was not added.', 'Картинка больше 5 МБ и не добавлена.', 'Знімок більший за 5 МБ, його не додано.', 'Das Bild ist größer als 5 MB und wurde nicht hinzugefügt.', 'La imagen supera los 5 MB y no se añadió.'],
+  tooMany: ['A note takes at most 5 pictures. This one was not added.', 'В заметке может быть не больше 5 картинок. Эта не добавлена.', 'У нотатці може бути щонайбільше 5 знімків. Цей не додано.', 'Eine Notiz fasst höchstens 5 Bilder. Dieses wurde nicht hinzugefügt.', 'Una nota admite como máximo 5 imágenes. Esta no se añadió.'],
+  tooLargeTogether: ['The pictures together would be larger than 12 MB. This one was not added.', 'Все картинки вместе были бы больше 12 МБ. Эта не добавлена.', 'Усі знімки разом були б більші за 12 МБ. Цей не додано.', 'Alle Bilder zusammen wären größer als 12 MB. Dieses wurde nicht hinzugefügt.', 'Todas las imágenes juntas superarían los 12 MB. Esta no se añadió.'],
+  textOnly: ['{} is reached through CredsForDevs, which cannot carry pictures. Write it in words.', '{}: связь идёт через CredsForDevs, он не передаёт картинки. Опишите словами.', '{}: зв’язок іде через CredsForDevs, він не передає знімки. Опишіть словами.', '{} ist über CredsForDevs erreichbar, das keine Bilder überträgt. Beschreiben Sie es in Worten.', 'A {} se llega por CredsForDevs, que no transmite imágenes. Descríbalo con palabras.'],
+  oldServer: ['Update coai-mcp on {} to send pictures.', 'Чтобы отправлять картинки, обновите coai-mcp на {}.', 'Щоб надсилати знімки, оновіть coai-mcp на {}.', 'Aktualisieren Sie coai-mcp auf {}, um Bilder zu senden.', 'Actualice coai-mcp en {} para enviar imágenes.'],
+  nothingSent: ['Nothing was sent.', 'Ничего не отправлено.', 'Нічого не надіслано.', 'Es wurde nichts gesendet.', 'No se envió nada.'],
+  notKnown: ['There was no answer, so it is not known whether the choice was recorded. coai reads the file again; if it still waits, send again.', 'Ответа не было, поэтому неизвестно, записан ли выбор. coai читает файл ещё раз; если он всё ещё ждёт, отправьте снова.', 'Відповіді не було, тож невідомо, чи записано вибір. coai читає файл ще раз; якщо він досі чекає, надішліть знову.', 'Es kam keine Antwort, daher ist nicht bekannt, ob die Wahl gespeichert wurde. coai liest die Datei erneut; wartet sie noch, senden Sie noch einmal.', 'No hubo respuesta, así que no se sabe si la elección se guardó. coai vuelve a leer el archivo; si aún espera, envíe de nuevo.'],
+  thisSide: ['this side', 'этой стороне', 'цьому боці', 'dieser Seite', 'este lado'],
   send: ['Send', 'Отправить', 'Надіслати', 'Senden', 'Enviar'],
   sending: ['Sending…', 'Отправляю…', 'Надсилаю…', 'Wird gesendet…', 'Enviando…'],
   needsNote: ['“Neither” needs a note: say what the new drawings must do differently.', 'Для «Ни один» нужна заметка: напишите, что новые рисунки должны сделать иначе.', 'Для «Жоден» потрібна нотатка: напишіть, що нові малюнки мають зробити інакше.', '„Keine“ braucht eine Notiz: Sagen Sie, was die neuen Zeichnungen anders machen müssen.', '«Ninguna» necesita una nota: diga qué deben cambiar los dibujos nuevos.'],
@@ -42,6 +63,9 @@ const ROWS = {
 } as const satisfies Readonly<Record<string, Row>>;
 
 export type GateWords = Readonly<Record<keyof typeof ROWS, string>>;
+
+/** A sentence with its one gap, `{}`, filled. */
+export const filled = (sentence: string, word: string): string => sentence.replace('{}', () => word);
 
 /** Every word of the panel in one language. */
 export function gateWords(language: GateLanguage): GateWords {

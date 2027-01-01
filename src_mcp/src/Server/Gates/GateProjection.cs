@@ -101,7 +101,7 @@ internal sealed class GateProjection(string dataDir, Serilog.ILogger log)
             meta.FileId, meta.SessionId, meta.RepoPath, meta.Branch, meta.Gate, RoundMachine.StageOf(GateFiles.GateOf(meta.Gate)!.Value).ToString(), meta.FileNumber, meta.Title,
             meta.PlanSha256, meta.FinalSha256, meta.Picker, Stamp(meta.Created), Stamp(meta.Shown), meta.Recommended, GateStates.Of(meta, choice),
             choice?.Choice ?? string.Empty, meta.Cards.FirstOrDefault(card => card.Id == choice?.Choice)?.Name ?? string.Empty, choice?.By ?? string.Empty, Stamp(choice?.Time),
-            choice?.Note ?? string.Empty, Listed(choice?.Reasons ?? [])),
+            choice is null ? string.Empty : GateImages.Words(choice), Listed(choice?.Reasons ?? [])),
         [.. meta.Cards.Select(card => new GateVariantRow(card.Id, card.Name, card.Summary, Listed(card.Good), Listed(card.Bad), card.Effort, card.Risk))]);
 
     private static string Listed(IReadOnlyList<string> texts) => JsonSerializer.Serialize(texts, ServerJsonContext.Default.IReadOnlyListString);

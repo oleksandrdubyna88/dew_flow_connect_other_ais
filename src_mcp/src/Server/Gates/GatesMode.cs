@@ -6,7 +6,7 @@ using CoaiMcp.Install;
 namespace CoaiMcp.Server.Gates;
 
 /// <summary>One gate file as the sidebar, the Logs page and the gate panel read it. <c>Decided</c> (UTC) is absent while nothing is chosen.
-/// <c>Terminal</c> is the tmux session of the agent that drew it and <c>Caller</c> its conversation; each is absent when it is not known.</summary>
+/// <c>Terminal</c> is the tmux session of the agent that drew it and <c>Caller</c> its conversation; each is absent when it is not known. <c>Images</c> are the pictures of the note with their absolute paths here; absent without any.</summary>
 public sealed record GateRow(
     string FileId,
     string Gate,
@@ -26,17 +26,19 @@ public sealed record GateRow(
     string Recommended,
     DateTime? Decided = null,
     string? Terminal = null,
-    string? Caller = null);
+    string? Caller = null,
+    IReadOnlyList<GateImagePath>? Images = null);
 
-/// <summary>What <c>--gate-choose</c> prints: <c>recorded</c>, <c>badrequest</c> or <c>stale</c>, and the sentence for the panel.</summary>
+/// <summary>What <c>--gate-choose</c> and <c>--gate-choose-images</c> print: <c>recorded</c>, <c>badrequest</c>, <c>stale</c> or <c>notkept</c>, and the sentence for the panel.</summary>
 public sealed record GateChooseAnswer(string Outcome, string Sentence);
 
 /// <summary>What <c>--gates-json</c> prints. <c>DataDir</c>, the folder that was read, is there only with <c>--claude-folder</c>: a caller on another side knows by it that the flag was understood (3.1.0 passes it over).
-/// <c>More</c> is there only with <c>--history</c>: whether older finished files exist that are not listed.</summary>
-public sealed record GatesListing(IReadOnlyList<GateRow> Files, string? DataDir = null, bool? More = null);
+/// <c>More</c> is there only with <c>--history</c>: whether older finished files exist that are not listed.
+/// <c>NoteImages</c> says that this server takes pictures in a note (<c>--gate-choose-images</c>); one before issue #1255 does not say it.</summary>
+public sealed record GatesListing(IReadOnlyList<GateRow> Files, string? DataDir = null, bool? More = null, bool NoteImages = true);
 
 /// <summary>
-/// The gates' three one-shot modes: <c>--gates-json</c> for the sidebar, <c>--gate-choose</c> for a person's click (issue #1174) and <c>--gate-page</c>, the page of a file, for a window on another side (issue #1217).
+/// The gates' one-shot modes: <c>--gates-json</c> for the sidebar, <c>--gate-choose</c> for a person's click (issue #1174), <c>--gate-choose-images</c> for a click whose note has screenshots (issue #1255) and <c>--gate-page</c>, the page of a file, for a window on another side (issue #1217).
 /// </summary>
 /// <remarks>
 /// With <c>--claude-folder</c> each of them reads the data folder that Claude Code's <c>coai</c> entry names on THIS side, so a window that reaches this side by any road needs no path of it.
@@ -49,7 +51,7 @@ internal static class GatesMode
     /// <summary>A bad request.</summary>
     public const int BadRequest = 65;
 
-    /// <summary>The data folder is not known or not there, or the page could not be read.</summary>
+    /// <summary>The data folder is not known or not there, the page could not be read, or the pictures of a note could not be written.</summary>
     public const int NotRead = 74;
 
     /// <summary>Stale: not the current file, or already chosen.</summary>
@@ -202,7 +204,7 @@ internal static class GatesMode
         var choice = GateFiles.ReadChoice(folder);
         return new GateRow(meta.FileId, meta.Gate, meta.RepoPath, meta.Branch, meta.Title, meta.Created, GateStates.Of(meta, choice),
             choice?.Choice, choice?.By, choice is { Note.Length: > 0 } ? choice.Note : null, System.IO.Path.Combine(folder, "gate.html"),
-            meta.FinalSha256, meta.PageScriptHash, meta.FrameScriptHash, meta.Cards, meta.Recommended, choice?.Time, meta.Terminal, meta.Caller);
+            meta.FinalSha256, meta.PageScriptHash, meta.FrameScriptHash, meta.Cards, meta.Recommended, choice?.Time, meta.Terminal, meta.Caller, GateImages.Of(folder, choice));
     }
 
     /// <summary><c>--gate-choose --file &lt;id&gt; --sha256 &lt;hex&gt; --choice &lt;v1|v2|v3|neither&gt; [--note-file &lt;path&gt;]</c>. A path <c>-</c> is stdin: a caller on another side has no file here.</summary>
@@ -210,28 +212,13 @@ internal static class GatesMode
         IReadOnlyList<string> args, Func<string, string?> env, Func<Stream> input, TextWriter output, Action<string> note, TimeProvider clock,
         Func<Core.Notices.ServerNotice, bool>? notice)
     {
-        var named = new Dictionary<string, string>(StringComparer.Ordinal);
-        for (var i = 0; i < args.Count; i++)
+        if (Named(args, "--gate-choose", "--note-file", note) is not { } named)
         {
-            if (args[i] is "--file" or "--sha256" or "--choice" or "--note-file" && i + 1 < args.Count)
-            {
-                named[args[i]] = args[++i];
-            }
-            else
-            {
-                note($"--gate-choose: '{args[i]}' is not one of --file, --sha256, --choice, --note-file (each with a value)");
-                return BadRequest;
-            }
-        }
-
-        if (!named.TryGetValue("--file", out var file) || !named.TryGetValue("--sha256", out var sha) || !named.TryGetValue("--choice", out var choice))
-        {
-            note("--gate-choose needs --file, --sha256 and --choice");
             return BadRequest;
         }
 
         var text = string.Empty;
-        if (named.TryGetValue("--note-file", out var noteFile))
+        if (named.Last is { } noteFile)
         {
             try
             {
@@ -244,22 +231,120 @@ internal static class GatesMode
             }
         }
 
+        return Recorded(named, text, [], env, output, note, clock, notice);
+    }
+
+    /// <summary>
+    /// <c>--gate-choose-images --file &lt;id&gt; --sha256 &lt;hex&gt; --choice &lt;v1|v2|v3|neither&gt; --in -</c>: the same, with the note and its pictures as JSON on stdin
+    /// (<see cref="GateNoteWithImages"/>). A mode of its own, so that a server before issue #1255 exits with 64 and records nothing.
+    /// </summary>
+    public static int ChooseWithImages(
+        IReadOnlyList<string> args, Func<string, string?> env, Func<Stream> input, TextWriter output, Action<string> note, TimeProvider clock,
+        Func<Core.Notices.ServerNotice, bool>? notice)
+    {
+        if (Named(args, ChooseImagesMode, "--in", note) is not { } named)
+        {
+            return BadRequest;
+        }
+
+        if (named.Last != "-")
+        {
+            note($"{ChooseImagesMode} needs --in - : the note and its pictures come through stdin");
+            return BadRequest;
+        }
+
+        var (sent, problem) = Sent(input);
+        var (images, wrong) = sent is null ? ([], problem) : GateImages.Check(sent.Images ?? []);
+        if (wrong.Length > 0)
+        {
+            return Said(new(ChoiceOutcome.BadRequest, $"Nothing was recorded: {wrong}."), output, note);
+        }
+
+        return Recorded(named, sent!.Note ?? string.Empty, images, env, output, note, clock, notice);
+    }
+
+    /// <summary>The word of <see cref="ChooseWithImages"/>.</summary>
+    private const string ChooseImagesMode = "--gate-choose-images";
+
+    /// <summary>A choice as the arguments name it. <c>Last</c> is the value of the mode's own fourth argument, null without it.</summary>
+    private sealed record NamedChoice(string File, string Sha256, string Choice, string? Last);
+
+    private static NamedChoice? Named(IReadOnlyList<string> args, string mode, string last, Action<string> note)
+    {
+        string[] known = ["--file", "--sha256", "--choice", last];
+        var named = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (var i = 0; i < args.Count; i += 2)
+        {
+            if (!known.Contains(args[i]) || i + 1 == args.Count)
+            {
+                note($"{mode}: '{args[i]}' is not one of {string.Join(", ", known)} (each with a value)");
+                return null;
+            }
+
+            named[args[i]] = args[i + 1];
+        }
+
+        if (!known.Take(3).All(named.ContainsKey))
+        {
+            note($"{mode} needs --file, --sha256 and --choice");
+            return null;
+        }
+
+        return new(named["--file"], named["--sha256"], named["--choice"], named.GetValueOrDefault(last));
+    }
+
+    /// <summary>The note and its pictures from stdin, never more than <see cref="GateImages.MostInput"/> bytes of it; or what is wrong. Nothing of them is said.</summary>
+    private static (GateNoteWithImages? Sent, string Problem) Sent(Func<Stream> input)
+    {
+        try
+        {
+            using var stdin = input();
+            var bytes = new byte[GateImages.MostInput + 1];
+            var read = stdin.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
+            if (read == bytes.Length)
+            {
+                return (null, "the pictures together are too large");
+            }
+
+            var sent = JsonSerializer.Deserialize(bytes.AsSpan(0, read), ServerJsonContext.Default.GateNoteWithImages);
+            return sent is null ? (null, "the note and its pictures were empty") : (sent, string.Empty);
+        }
+        catch (Exception e) when (e is JsonException or IOException)
+        {
+            return (null, "the note and its pictures could not be read");
+        }
+    }
+
+    private static int Recorded(
+        NamedChoice named, string text, IReadOnlyList<CheckedImage> images, Func<string, string?> env, TextWriter output, Action<string> note, TimeProvider clock,
+        Func<Core.Notices.ServerNotice, bool>? notice)
+    {
         var settings = PanelSettings.FromEnvironment(Roles.RolesMode.Layered(env));
         var store = new SessionStore(settings.DataDir, settings.Rounds.Catalog);
-        var answer = GateChoices.Record(settings.DataDir, store, file, sha, choice.Trim().ToLowerInvariant(), text, "person", [], clock, notice);
-        output.WriteLine(JsonSerializer.Serialize(new GateChooseAnswer(answer.Outcome.ToString().ToLowerInvariant(), answer.Sentence), ServerJsonContext.Default.GateChooseAnswer));
-        note(answer.Sentence);
+        var answer = GateChoices.Record(
+            settings.DataDir, store, named.File, named.Sha256, named.Choice.Trim().ToLowerInvariant(), text, "person", [], clock, notice, images);
+        var code = Said(answer, output, note);
         // After the answer: the choice is recorded and the agent goes on, whatever becomes of its row in the database.
-        if (answer.Outcome == ChoiceOutcome.Recorded && GateFiles.FolderOf(settings.DataDir, file) is { } folder
+        if (answer.Outcome == ChoiceOutcome.Recorded && GateFiles.FolderOf(settings.DataDir, named.File) is { } folder
             && !new GateProjection(settings.DataDir, Serilog.Core.Logger.None).Write(folder))
         {
             note("The choice is recorded, but it is not in the database yet: the next start of coai-mcp writes it there.");
         }
 
+        return code;
+    }
+
+    /// <summary>Prints an answer, and gives its exit code.</summary>
+    private static int Said(ChoiceAnswer answer, TextWriter output, Action<string> note)
+    {
+        output.WriteLine(JsonSerializer.Serialize(new GateChooseAnswer(answer.Outcome.ToString().ToLowerInvariant(), answer.Sentence), ServerJsonContext.Default.GateChooseAnswer));
+        note(answer.Sentence);
+
         return answer.Outcome switch
         {
             ChoiceOutcome.Recorded => Done,
             ChoiceOutcome.BadRequest => BadRequest,
+            ChoiceOutcome.NotKept => NotRead,
             _ => Stale,
         };
     }

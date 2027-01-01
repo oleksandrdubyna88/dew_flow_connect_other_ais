@@ -1,5 +1,5 @@
 import { escapeHtml } from './escapeHtml';
-import { chosenName, type GateCard, gateKey, gatePlace, type GateRow, type GatesRead, gateStateText, isDecided, LOOK_BUTTON, notRead, type OtherGates, ownNotRead, rowsOf, sidesOf, unreadLine, variantName, whenText, whereRead } from './gatesList';
+import { chosenName, type GateCard, gateKey, gatePlace, type GateRow, type GatesRead, gateStateText, isDecided, LOOK_BUTTON, notRead, type OtherGates, ownNotRead, rowsOf, sidesOf, unreadLine, variantName, wordsOf, whenText, whereRead } from './gatesList';
 
 /**
  * The *Gates* tab of the Review rounds page (issue #1228): every gate file that does not wait for the person, on this side and the others. The files that wait are in the sidebar.
@@ -62,7 +62,7 @@ function offer(row: GateRow, one: GateCard): string {
   return isDecided(row) && one.id === row.chosen ? `<div class="offer took">✓ ${said}</div>` : `<div class="offer">${said}</div>`;
 }
 
-const note = (row: GateRow): string => ((row.note ?? '').length === 0 ? '' : `<div class="note">Note: ${escapeHtml(row.note!)}</div>`);
+const note = (row: GateRow): string => (wordsOf(row) === '' ? '' : `<div class="note">Note: ${escapeHtml(wordsOf(row))}</div>`);
 
 /** The tab's look, in the page's own sheet. */
 export const GATE_TAB_CSS = `  .gate-tools { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }

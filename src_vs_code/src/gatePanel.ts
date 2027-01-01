@@ -10,8 +10,12 @@ import { decidedRow, GATE_CHANGED, GATE_GONE, type GateRow, gateKey, isDecided, 
 import { type GateSides, isOther } from './gateSides';
 import { type GateLanguage } from './gateLanguage';
 import { GATE_VIEW_SETTINGS, gateViewChange, type GateView, type GateViewChange } from './gateView';
-import { gateWords } from './gatePanelWords';
-import { chooseArgs, chooseResult, type GateChooseResult, gatePanelHtml } from './gatePanelPage';
+import { filled, gateWords } from './gatePanelWords';
+import { chooseArgs, chooseResult, type GateChooseResult } from './gateChoose';
+import { sideName } from './gateNotePage';
+import { gatePanelHtml } from './gatePanelPage';
+import { picturesOnDisk, type ShownPicture } from './gatePictureFiles';
+import { choosePicturesArgs, choosePicturesInput, choosePicturesResult, dataUrl, type GatePicture, type GateSentPicture, PICTURES_MS, sentPictures, withPicture } from './gatePictures';
 import { type GateSession } from './gateSession';
 import { serverRun } from './roundsDbRead';
 import { webviewNonce } from './webviewNonce';
@@ -35,6 +39,8 @@ interface OpenPanel {
   session: GateSession | undefined;
   readonly sessionOf: GatePanelHost['session'];
   readonly view: GatePanelHost['view'];
+  /** The pictures of the note that is being written here; after a choice made here, the ones that were sent. They go with the panel. */
+  pictures: readonly GatePicture[];
 }
 
 const panels = new Map<string, OpenPanel>();
@@ -51,8 +57,11 @@ interface ChooseMessage {
   readonly note?: unknown;
   readonly set?: unknown;
   readonly value?: unknown;
+  readonly pictures?: unknown;
+  readonly id?: unknown;
+  readonly data?: unknown;
+  readonly n?: unknown;
 }
-
 
 export interface GatePanelHost {
   /** The installed `coai-mcp`, or '' when none is. */
@@ -95,7 +104,12 @@ const panelTitle = (row: GateRow, language: GateLanguage): string => `${gateWord
 function draw(open: OpenPanel): void {
   open.session = open.sessionOf(open.row);
   open.panel.title = panelTitle(open.row, open.language);
-  open.panel.webview.html = gatePanelHtml({ nonce: webviewNonce(), row: open.row, gateHtml: open.gateHtml, language: open.language, session: open.session?.name, view: open.view() });
+  open.panel.webview.html = gatePanelHtml({ nonce: webviewNonce(), row: open.row, gateHtml: open.gateHtml, language: open.language, session: open.session?.name, view: open.view(), pictures: picturesFor(open) });
+}
+
+/** How many pictures the page can ask for: those of this panel, or those of a sent note on this side's own disk. */
+function picturesFor({ row, pictures }: OpenPanel): number {
+  return pictures.length > 0 || row.side !== undefined ? pictures.length : (row.images ?? []).length;
 }
 
 /** The page the server built for this file, or nothing (and a message) when it cannot be read. */
@@ -136,7 +150,7 @@ async function openPanel(row: GateRow, host: GatePanelHost): Promise<void> {
     vscode.ViewColumn.Active,
     { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] },
   );
-  const open: OpenPanel = { panel, row, gateHtml, language, sending: false, ended: false, session: undefined, sessionOf: host.session, view: host.view };
+  const open: OpenPanel = { panel, row, gateHtml, language, sending: false, ended: false, session: undefined, sessionOf: host.session, view: host.view, pictures: [] };
   panels.set(gateKey(row), open);
   watchGateView(host.view);
   draw(open);
@@ -145,6 +159,9 @@ async function openPanel(row: GateRow, host: GatePanelHost): Promise<void> {
   // The row a click is checked against is the one the panel was LAST drawn from: a redrawn panel takes clicks for its new state.
   const handlers: Readonly<Record<string, (message: ChooseMessage) => void>> = {
     choose: (message) => { void choose(message, open, host); },
+    picture: (message) => { if (isWriting(open)) { addPicture(message, open, host); } },
+    removePicture: (message) => { if (isWriting(open)) { removePicture(message, open); } },
+    pictures: () => { void showPictures(open); },
     save: () => { void saveCopy(open.row, gateHtml); },
     copyNumber: () => { host.copyNumber(open.row.fileId); },
     view: (message) => { keepView(message, host); },
@@ -181,11 +198,19 @@ const leaves = (shown: GateRow, row: GateRow): boolean => (shown.state === row.s
  * for the person, or was chosen elsewhere). A row whose state is the same leaves the panel alone, so a note being typed stays. A choice is
  * for good: a listing from before it, or a short one that does not hold the file any more, takes nothing back.
  */
-function redraw(open: OpenPanel, fresh: GateRow): void {
+function redraw(open: OpenPanel, fresh: GateRow, sent: readonly GatePicture[] = []): void {
   const row = rowToShow(open, fresh);
   if (row !== open.row) {
+    forgetPictures(open, row, sent);
     open.row = row;
     draw(open);
+  }
+}
+
+/** The file is decided: the pictures of a note that was being written here go, also while that note is on its way. Only the ones of the choice made here stay. */
+function forgetPictures(open: OpenPanel, row: GateRow, sent: readonly GatePicture[]): void {
+  if (open.row.state === 'waiting' && row.state !== 'waiting') {
+    open.pictures = sent;
   }
 }
 
@@ -208,7 +233,9 @@ function drawAgain(open: OpenPanel, fresh: GateRow, language: GateLanguage): voi
     redraw(open, fresh);
     return;
   }
-  open.row = rowToShow(open, fresh);
+  const row = rowToShow(open, fresh);
+  forgetPictures(open, row, []);
+  open.row = row;
   open.language = language;
   draw(open);
 }
@@ -229,15 +256,27 @@ function answer(open: OpenPanel, row: GateRow, click: Click, said: GateChooseRes
     return;
   }
   if (said.recorded) {
-    redraw(open, decidedRow(row, click.choice, click.note, new Date()));
+    redraw(open, decidedRow(row, click.choice, click.note, new Date(), click.pictures), click.pictures);
   } else {
     open.ended = said.done;
-    tell(open, said);
+    tell(open, { ...said, sentence: inWords(open, said) });
   }
 }
 
+/** What an answer says, in the panel's language where it has words for it. */
+function inWords({ row, language }: OpenPanel, { say, sentence }: GateChooseResult): string {
+  const words = gateWords(language);
+  const said = { oldServer: `${filled(words.oldServer, sideName(row, words))} ${words.nothingSent}`, notKnown: words.notKnown };
+
+  return say === undefined ? sentence : said[say];
+}
+
+/** What the panel's page is told. */
+type Told = GateChooseResult | ({ readonly type: 'kept' } & GateView) | { readonly type: 'pictures'; readonly images: readonly ShownPicture[] }
+  | { readonly type: 'pictured'; readonly id: unknown; readonly n?: number; readonly problem?: string };
+
 /** Posts to a panel that may have been closed meanwhile: a closed panel's answer goes nowhere, and that is fine. */
-function tell(open: OpenPanel, message: GateChooseResult | ({ readonly type: 'kept' } & GateView)): void {
+function tell(open: OpenPanel, message: Told): void {
   try {
     void Promise.resolve(open.panel.webview.postMessage(message)).catch(() => undefined);
   } catch {
@@ -275,18 +314,62 @@ function keepView(message: ChooseMessage, host: GatePanelHost): void {
   }
 }
 
+/** Why this file's side takes no pictures, in the panel's language; nothing when it does. The newest listing knows: a server may have been updated since the file was opened. */
+function noPictures(open: OpenPanel, host: GatePanelHost): string | undefined {
+  const words = gateWords(open.language);
+  const row = host.latest(gateKey(open.row)) ?? open.row;
+  const refusals: readonly (readonly [boolean, string])[] = [[row.side?.textOnly === true, words.textOnly], [row.takesPictures !== true, words.oldServer]];
+
+  return refusals.filter(([refused]) => refused).map(([, why]) => filled(why, sideName(row, words)))[0];
+}
+
+/** A picture that was pasted in the page: taken into this panel's note, or refused with the reason. */
+function addPicture({ id, data }: ChooseMessage, open: OpenPanel, host: GatePanelHost): void {
+  const refused = noPictures(open, host);
+  if (refused === undefined) {
+    tell(open, { type: 'pictured', id, ...taken(open, data) });
+  } else {
+    tell(open, { type: 'pictured', id, problem: refused });
+  }
+}
+
+function taken(open: OpenPanel, data: unknown): { readonly n: number } | { readonly problem: string } {
+  const answer = withPicture(open.pictures, data);
+  if ('problem' in answer) {
+    return { problem: gateWords(open.language)[answer.problem] };
+  }
+  open.pictures = [...open.pictures, answer.added];
+
+  return { n: answer.added.n };
+}
+
+/** Whether a note is being written in this panel: only then its pictures change. */
+const isWriting = (open: OpenPanel): boolean => !staysDrawn(open) && open.row.state === 'waiting';
+
+function removePicture({ n }: ChooseMessage, open: OpenPanel): void {
+  open.pictures = open.pictures.filter((one) => one.n !== n);
+}
+
+/** The pictures for a page that was just written: this panel's own, or the files of a sent note. */
+async function showPictures(open: OpenPanel): Promise<void> {
+  const images = open.pictures.length > 0 ? open.pictures.map((one) => ({ n: one.n, src: dataUrl(one) })) : await picturesOnDisk(open.row);
+  tell(open, { type: 'pictures', images });
+}
+
 interface Click {
   readonly choice: string;
   readonly note: string;
+  readonly pictures: readonly GateSentPicture[];
 }
 
 /** The choice this click names, when it is this file's: the page sends what it was drawn with, and anything else is not a click on it. */
-function clickOf(row: GateRow, message: ChooseMessage): Click | undefined {
+function clickOf({ row, pictures: held }: OpenPanel, message: ChooseMessage): Click | undefined {
   const choice = String(message.choice);
-  if (!isFileOf(row, message) || !isChoiceOf(row, choice)) {
+  const pictures = sentPictures(held, message.pictures);
+  if (!isFileOf(row, message) || !isChoiceOf(row, choice) || pictures === undefined) {
     return undefined;
   }
-  return { choice, note: noteOf(message.note) };
+  return { choice, note: noteOf(message.note), pictures };
 }
 
 const isFileOf = (row: GateRow, message: ChooseMessage): boolean => message.fileId === row.fileId && message.sha256 === row.sha256;
@@ -294,8 +377,9 @@ const isChoiceOf = (row: GateRow, choice: string): boolean => choice === 'neithe
 const noteOf = (note: unknown): string => (typeof note === 'string' ? note : '');
 
 /** Why a click cannot be sent, said to the person; nothing when it can. */
-function refusal(row: GateRow, message: ChooseMessage, host: GatePanelHost): string | undefined {
-  if (clickOf(row, message) === undefined) {
+function refusal(open: OpenPanel, message: ChooseMessage, host: GatePanelHost): string | undefined {
+  const { row } = open;
+  if (clickOf(open, message) === undefined) {
     return 'This click was for a page that is no longer shown. Choose again.';
   }
   return row.side === undefined && host.executable().length === 0 ? 'No coai-mcp is installed on this side.' : undefined;
@@ -304,7 +388,7 @@ function refusal(row: GateRow, message: ChooseMessage, host: GatePanelHost): str
 /** One click, one `--gate-choose`: a second Send while the first runs is not sent. */
 async function choose(message: ChooseMessage, open: OpenPanel, host: GatePanelHost): Promise<void> {
   const row = open.row;
-  const refused = refusal(row, message, host);
+  const refused = refusal(open, message, host);
   if (open.sending) {
     return;
   }
@@ -314,8 +398,8 @@ async function choose(message: ChooseMessage, open: OpenPanel, host: GatePanelHo
   }
   open.sending = true;
   try {
-    const click = clickOf(row, message)!;
-    answer(open, row, click, await (isOther(row) ? host.others.choose(row, click.choice, click.note) : send(row, click, host.executable())));
+    const click = clickOf(open, message)!;
+    answer(open, row, click, await (isOther(row) ? host.others.choose(row, click.choice, click.note, click.pictures) : sendHere(row, click, host.executable())));
   } finally {
     open.sending = false;
     host.onChoice(row);
@@ -330,6 +414,17 @@ async function run(executable: string, args: string[]): Promise<GateChooseResult
   const done = await serverRun(executable)(args, CHOOSE_CAP_MS).catch(() => ({ code: -1, output: '' }));
   return chooseResult(done.code, done.output);
 }
+
+/** A note with pictures goes through stdin whole: no screenshot stands in a temporary folder. */
+async function sendWithPictures(row: GateRow, click: Click, executable: string): Promise<GateChooseResult> {
+  const run = serverRun(executable, undefined, choosePicturesInput(click.note, click.pictures));
+  const done = await run(choosePicturesArgs(row, click.choice), PICTURES_MS).catch(() => ({ code: -1, output: '' }));
+
+  return choosePicturesResult(done.code, done.output);
+}
+
+const sendHere = (row: GateRow, click: Click, executable: string): Promise<GateChooseResult> =>
+  (click.pictures.length === 0 ? send : sendWithPictures)(row, click, executable);
 
 async function send(row: GateRow, click: Click, executable: string): Promise<GateChooseResult> {
   const folder = await mkdtemp(join(tmpdir(), 'coai-gate-note-')).catch(() => undefined);
