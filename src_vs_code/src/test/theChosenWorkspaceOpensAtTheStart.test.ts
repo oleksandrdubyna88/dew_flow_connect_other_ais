@@ -52,6 +52,8 @@ interface WindowOptions {
   /** Looks at a path; rejects when it is not there. */
   readonly stat?: () => Promise<unknown>;
   readonly openFolder?: () => Promise<void>;
+  /** The button of a notice that the person presses. */
+  readonly press?: string;
 }
 
 /** Runs `work` as the extension of a distro does, and gives the variable back what it was. */
@@ -66,6 +68,13 @@ async function inDistro<T>(distro: string, work: () => Promise<T>): Promise<T> {
 }
 
 interface Row { readonly label: string; readonly description?: string; readonly tooltip?: string }
+
+/** Waits for the first entry of `list`. */
+async function comes(list: readonly string[]): Promise<readonly string[]> {
+  for (let look = 0; look < 1_000 && list.length === 0; look += 1) { await new Promise((resolve) => { setTimeout(resolve, 10); }); }
+
+  return list;
+}
 
 /** The windows of one profile: they share `globalState` and the folder of the extension, and each has its own editor. */
 async function profile(name: string) {
@@ -97,12 +106,14 @@ async function profile(name: string) {
     workspace['workspaceFile'] = options.file;
     workspace['workspaceFolders'] = options.folders?.map((uri) => ({ uri }));
     workspace['textDocuments'] = [];
-    (workspace['fs'] as Record<string, unknown>)['stat'] = options.stat ?? (async () => ({}));
+    (workspace['fs'] as Record<string, unknown>)['stat'] = options.stat ?? ((uri: unknown) => (String(uri).startsWith('file:') ? Promise.resolve({}) : Promise.reject(new Error('a local window has no file system for it'))));
     const shown: string[] = [];
     window['withProgress'] = (shows: { readonly title: string; readonly location: number }, work: () => Promise<unknown>) => { if (shows.location === 15) { shown.push(shows.title); } return work(); };
-    // Nobody presses the button, so nothing of a notice runs on after the window ended.
-    window['showWarningMessage'] = (text: string) => { said.push(text); return new Promise(() => undefined); };
+    // A notice that nobody presses never answers, so nothing of it runs on after the window ended.
+    window['showWarningMessage'] = (text: string, ...rest: readonly unknown[]) => { said.push(text); return rest.includes(options.press) ? Promise.resolve(options.press) : new Promise(() => undefined); };
+    const ran: string[] = [];
     commands['executeCommand'] = async (id: string, uri: unknown, how: unknown) => {
+      ran.push(id);
       if (id === 'vscode.openFolder') {
         opened.push([String(uri), how]);
         await options.openFolder?.();
@@ -128,7 +139,9 @@ async function profile(name: string) {
     return {
       editor, opened, said, shown, settle,
       /** Waits for the notice, which goes through the ledger on the disk. */
-      heard: async (): Promise<readonly string[]> => { for (let look = 0; look < 1_000 && said.length === 0; look += 1) { await new Promise((resolve) => { setTimeout(resolve, 10); }); } return said; },
+      heard: () => comes(said),
+      /** Waits for the first command that the window ran. */
+      commandRan: () => comes(ran),
       window, workspace, loaded: () => holder[LOADED] as string[],
       /** The window is there, and its marks are written. */
       begins: () => fire(0),
@@ -175,6 +188,16 @@ test('the chosen workspace opens once for a start, in its first window only', as
   assert.deepEqual([second.opened, first.opened, again.opened], [[], [[GARDEN, { forceReuseWindow: true }]], []]);
 });
 
+test('a first window that VS Code brought back with a folder or a workspace stays alone: the chosen one is not opened beside it', async () => {
+  for (const held of [{ folders: [fileUri('/d:/plants/orchard')] }, { file: fileUri('/d:/plants/orchard.code-workspace') }]) {
+    const { shared, runs } = await profile('start-restored');
+    await shared.update(CHOICE, { uri: GARDEN });
+    const one = await runs(held);
+
+    assert.deepEqual([one.opened, one.shown], [[], []], JSON.stringify(held));
+  }
+});
+
 test('a first window that held a folder, or was a remote one, and is closed to an empty window within the first second opens nothing', async () => {
   for (const held of [{ folders: [fileUri('/d:/plants/orchard')] }, { remoteName: 'wsl' }, { remoteName: 'ssh-remote', folders: [fileUri('/srv')] }]) {
     const { shared, open, runs } = await profile('start-closed');
@@ -194,7 +217,7 @@ test('a window that has saved sessions of its own stays, and the workspace opens
   assert.deepEqual((await runs({ sessions: true })).opened, [[GARDEN, { forceNewWindow: true }]]);
 });
 
-test('the window is looked at after the path was checked: a terminal opened meanwhile keeps it, and Nothing chosen meanwhile opens nothing', async () => {
+test('the window is looked at after the path was checked: a terminal opened meanwhile keeps it, and a folder opened or Nothing chosen meanwhile opens nothing', async () => {
   const { shared, open } = await profile('start-slow-drive');
   const startWith = async (meanwhile: (one: Awaited<ReturnType<typeof open>>) => unknown, options: WindowOptions = {}) => {
     let there: (value: unknown) => void = () => undefined;
@@ -216,6 +239,8 @@ test('the window is looked at after the path was checked: a terminal opened mean
 
   assert.deepEqual(await startWith((one) => { one.window['terminals'] = [{}]; }), [[GARDEN, { forceNewWindow: true }]]);
   assert.deepEqual(await startWith(() => shared.update(CHOICE, undefined), nextStart()), []);
+  clock += 60_000;
+  assert.deepEqual(await startWith((one) => { one.workspace['workspaceFolders'] = [{ uri: fileUri('/d:/x') }]; }, { start: startName(clock) }), []);
 });
 
 test('a place that is not there is not spoken of when the person chose something else while the drive was asked', async () => {
@@ -233,16 +258,17 @@ test('a place that is not there is not spoken of when the person chose something
   }
 });
 
-test('a workspace that is not there, and one that VS Code refuses, are said once; the choice stays and the window goes on', async () => {
+test('a workspace that is not there, and one that VS Code refuses, are said once, with a button that opens the choice; the choice stays and the window goes on', async () => {
   const { shared, open } = await profile('start-missing');
   await shared.update(CHOICE, { uri: GARDEN });
-  const gone = await open();
+  const gone = await open({ press: 'Choose another' });
   try {
     const NotFound = gone.editor.vscode['FileSystemError'] as new (code: string) => Error;
     (gone.workspace['fs'] as Record<string, unknown>)['stat'] = () => Promise.reject(new NotFound('FileNotFound'));
     await gone.begins();
     await gone.step();
     assert.deepEqual([await gone.heard(), gone.opened], [['“garden” was not opened: D:\\plants\\garden.code-workspace is not there.'], []]);
+    assert.deepEqual(await gone.commandRan(), ['coai.chooseStartWorkspace'], 'its button opens the choice');
   } finally {
     await gone.end();
   }
@@ -285,7 +311,10 @@ test('the first row of Saved Sessions says the choice, and its press offers the 
     let drawn = 0;
     (view.editor.treeProviders.get('coai.sessions') as { readonly onDidChangeTreeData: (listener: () => void) => unknown }).onDidChangeTreeData(() => { drawn += 1; });
     const offered = await choose('garden');
-    assert.equal(drawn, 1, 'the view is asked to draw the row again');
+    assert.deepEqual([shared.get(CHOICE), drawn], [{ uri: GARDEN }, 1], 'the view is asked to draw the row again');
+    await choose('Nothing');
+    assert.deepEqual([shared.get(CHOICE), (await rows()).label, drawn], [undefined, 'When VS Code starts: nothing', 2], 'Nothing switches it off');
+    await choose('garden');
     assert.deepEqual(offered.map((row) => [row.label, row.description]), [
       ['$(window) greenhouse', '/home/ann/greenhouse · WSL: Ubuntu'], ['$(window) garden', 'D:\\plants\\garden.code-workspace'], ['', undefined],
       ['$(circle-slash) Nothing', '✓ chosen'], ['$(folder-opened) Browse for a folder…', undefined], ['$(file) Browse for a workspace file…', undefined],
@@ -306,12 +335,13 @@ test('the first row of Saved Sessions says the choice, and its press offers the 
     await choose('Browse for a folder');
     assert.match((await view.heard())[0] ?? '', /is not on this PC/u);
     assert.deepEqual(shared.get(CHOICE), { uri: 'file:///d%3A/plants/orchard' }, 'a folder of an SSH host is refused, and the choice stays');
+    await choose('greenhouse');
   } finally {
     await view.end();
   }
 
   const next = await runs(nextStart());
-  assert.deepEqual(next.opened, [['file:///d%3A/plants/orchard', { forceReuseWindow: true }]]);
+  assert.deepEqual(next.opened, [['vscode-remote://wsl+Ubuntu/home/ann/greenhouse', { forceReuseWindow: true }]], 'a workspace of a distro, which the local window cannot look at');
   assert.doesNotMatch(startRowWords(placeOf(GARDEN), shared.get('coai.startUnknown') === true).tooltip, /cannot tell/u, 'a start that is told again takes the sentence back');
 });
 
