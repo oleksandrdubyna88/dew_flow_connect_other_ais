@@ -26,7 +26,7 @@ import { EmbeddedPages, type EmbeddedDoor } from './embeddedPages';
 import { loadShellModule, MODULE_PAGES, MODULE_SESSIONS, type SessionsModuleDoor } from './hostRuntime';
 import { catalogHtml, catalogKey, type EmbeddedSource } from './catalogPage';
 import { FIRST_SEEN_KEY } from './newTags';
-import { gateViewFrom } from './gateView';
+import { gateViewFrom, type GateView } from './gateView';
 import { forgetSide, pathFieldsModeOf, sideHereOf, sidesIn, type SideHere } from './sidesSeen';
 import { appliedTextControl } from './textControlsHost';
 import { currentTextTone } from './textToneHost';
@@ -124,7 +124,7 @@ import { allRows, type GateAsker, type GateRow, gatesArgs, type GatesRead, gateK
 import { GateSides, isOther } from './gateSides';
 import { serversRoad, terminalPlace } from './gateRoadServers';
 import { wslRoad } from './gateRoadWsl';
-import { type GatePanelHost, gatePanelsOpen, openGatePanel, refreshGatePanels } from './gatePanel';
+import { type GatePanelHost, gatePanelsOpen, openGatePanel, refreshGatePanels, tellGateViews } from './gatePanel';
 import { textCopier } from './copyText';
 import { type SavedRecord, SavedRecords } from './sessionRecords';
 import type { LocalHere } from './sessionsLocal';
@@ -325,6 +325,9 @@ interface PanelMessage {
   readonly page?: unknown;
   readonly message?: unknown;
 }
+
+/** How the person likes a gate page, as the settings of this window say it now. */
+const gateViewKept = (): GateView => gateViewFrom((setting) => vscode.workspace.getConfiguration('coai').get(setting));
 
 export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   public static readonly viewType = 'coai.panel';
@@ -1189,9 +1192,12 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     }
     await openGatePanel(row, { executable: () => this.serverExecutable(), onChoice: (chosen) => { this.readGatesOf(chosen); }, latest: (one) => this.gateRow(one),
       language: () => this.settings().gateLanguage, others: this.otherGates, ...this.gateWays,
-      view: () => gateViewFrom((setting) => vscode.workspace.getConfiguration('coai').get(setting)),
+      view: gateViewKept,
       keepView: (change) => this.save(vscode.workspace.getConfiguration('coai'), change.setting, change.value) });
   }
+
+  /** A setting changed somewhere: the gear menus of the open gates show what is kept now (issue #1263). */
+  gateViewChanged(): void { void tellGateViews(gateViewKept); }
 
   /** What this window is for the sessions: asked once, it does not change. */
   private hereForGates: LocalHere | undefined;

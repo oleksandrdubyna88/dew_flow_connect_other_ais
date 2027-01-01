@@ -309,7 +309,7 @@ const PANEL_SCRIPT = `(function () {
     }
   });
 
-  // Only the host speaks to this page. From the frame one thing is taken, a choice in the gear menu of coai's own page, and of it
+  // The host sends results and what is kept. From the frame one thing is taken, a choice in the gear menu of coai's own page, and of it
   // only words that are known: how a gate page looks is all it can change. The agent's drawing lives in frames INSIDE that page.
   const view = ${JSON.stringify(GATE_VIEW_WORDS)};
   function heedView(message) {

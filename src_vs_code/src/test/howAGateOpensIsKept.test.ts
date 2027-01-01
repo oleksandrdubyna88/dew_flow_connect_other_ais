@@ -27,14 +27,14 @@ const ROW: GateRow = {
 test('a choice in the gear is how the next gate opens; a refused one is not, and no page is drawn again for it', async () => {
   const bundle = mappedBundle(process.cwd(), 'gatePanel', 'src/gatePanel.ts', { format: 'cjs', platform: 'node', external: ['vscode'] });
   const shim = { exports: {} as Record<string, unknown> };
-  const opened: { html: string; heard: (message: unknown) => void; told: unknown[] }[] = [];
+  const opened: { html: string; drawn: number; heard: (message: unknown) => void; told: unknown[] }[] = [];
   const createWebviewPanel = (): unknown => {
-    const one = { html: '', heard: (_message: unknown): void => undefined, told: [] as unknown[] };
+    const one = { html: '', drawn: 0, heard: (_message: unknown): void => undefined, told: [] as unknown[] };
     opened.push(one);
     return {
       webview: {
         get html() { return one.html; },
-        set html(html: string) { one.html = html; },
+        set html(html: string) { one.html = html; one.drawn += 1; },
         onDidReceiveMessage: (hear: (message: unknown) => void) => { one.heard = hear; },
         postMessage: (message: unknown) => { one.told.push(message); return Promise.resolve(true); },
       },
@@ -45,17 +45,19 @@ test('a choice in the gear is how the next gate opens; a refused one is not, and
   const real = require;
   compileScript(bundle.text, ['module', 'exports', 'require'], bundle.url)(shim, shim.exports,
     (name: string) => (name === 'vscode' ? { ViewColumn: { Active: -1 }, window: { createWebviewPanel } } : real(name) as unknown));
-  const { openGatePanel } = shim.exports as unknown as typeof import('../gatePanel');
+  const { openGatePanel, tellGateViews } = shim.exports as unknown as typeof import('../gatePanel');
 
   const kept: Record<string, unknown> = {};
   const saved: unknown[] = [];
   let refuses = false;
+  let slow = Promise.resolve();
   const host: GatePanelHost = {
     executable: () => '', latest: () => undefined, onChoice() { /* nothing is chosen here */ }, language: () => 'en', session: () => undefined,
     copyNumber() { /* not here */ }, goTo() { /* not here */ }, others: { page: () => Promise.resolve({ html: builtPage('gate-design.html') }), choose: () => assert.fail('nothing is chosen') },
     view: () => gateViewFrom((setting) => kept[setting]),
     keepView: async (change) => {
       saved.push(change);
+      await slow;
       if (!refuses) { kept[change.setting] = change.value; }
     },
   };
@@ -71,13 +73,13 @@ test('a choice in the gear is how the next gate opens; a refused one is not, and
 
   assert.deepEqual(await open('a.design-1'), DEFAULT_GATE_VIEW);
   assert.deepEqual(await open('b.design-1'), DEFAULT_GATE_VIEW);
-  const drawn = opened.map((one) => one.html);
+  const drawn = (): number[] => opened.slice(0, 2).map((one) => one.drawn);
+  assert.deepEqual(drawn(), [1, 1]);
   // Two pages that were opened with the same view: the second one's answer takes nothing of the first one's back.
   await say(0, 'texts', 'wide');
   await say(1, 'screens', 'buttons');
   assert.deepEqual(saved, [{ setting: 'gateTexts', value: 'wide' }, { setting: 'gateScreens', value: 'buttons' }]);
   assert.deepEqual(await open('c.design-1'), { texts: 'wide', screens: 'buttons' });
-  assert.ok(opened.slice(0, 2).every((one, index) => one.html === drawn[index]), 'no page was drawn again: a note being written stays');
   for (const page of [0, 1]) {
     assert.deepEqual(opened[page]!.told.at(-1), { type: 'kept', texts: 'wide', screens: 'buttons' }, 'every open menu says what is kept');
   }
@@ -90,6 +92,24 @@ test('a choice in the gear is how the next gate opens; a refused one is not, and
   await say(0, 'texts', 'huge');
   await say(0, 'gateLanguage', 'ru');
   assert.equal(saved.length, before, 'a word nobody knows is never saved');
+
+  // Two quick presses: the second waits for the first, and no menu is told anything between them.
+  refuses = false;
+  let done = (): void => undefined;
+  slow = new Promise((resolve) => { done = resolve; });
+  const told = opened[0]!.told.length;
+  await say(0, 'texts', 'narrow');
+  await say(0, 'texts', 'hidden');
+  assert.equal(saved.length, before + 1);
+  done();
+  await say(0, 'none', 'none');
+  assert.deepEqual(opened[0]!.told.slice(told), [{ type: 'kept', texts: 'hidden', screens: 'buttons' }]);
+
+  // The same settings were changed on the Settings page.
+  kept['gateTexts'] = 'wide';
+  await tellGateViews(() => host.view());
+  assert.deepEqual(opened[1]!.told.at(-1), { type: 'kept', texts: 'wide', screens: 'buttons' });
+  assert.deepEqual(drawn(), [1, 1], 'no page was drawn again through all of it: a note being written stays');
 });
 
 test('the Settings page asks the same two questions, and its press says the setting and the value', () => {

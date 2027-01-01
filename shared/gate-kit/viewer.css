@@ -88,7 +88,7 @@ body.coai-moving .coai-shield{display:block}
 .coai-bad{color:#ff9b93}
 .coai-good li::marker{content:"+ "}
 .coai-bad li::marker{content:"− "}
-.coai-badge{font-size:10px;background:var(--accent);color:#fff;border-radius:8px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+.coai-badge{font-size:12px;background:var(--accent);color:#fff;border-radius:8px;padding:1px 6px;margin-left:6px;vertical-align:1px}
 .coai-meta{color:var(--dim)}
 .coai-text{white-space:pre-line}
 table.coai-cmp{width:100%;border-collapse:collapse;font-size:inherit;line-height:1.45}

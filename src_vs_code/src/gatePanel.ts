@@ -144,7 +144,7 @@ async function openPanel(row: GateRow, host: GatePanelHost): Promise<void> {
     choose: (message) => { void choose(message, open, host); },
     save: () => { void saveCopy(open.row, gateHtml); },
     copyNumber: () => { host.copyNumber(open.row.fileId); },
-    view: (message) => { void keepView(message, host); },
+    view: (message) => { keepView(message, host); },
     goToSession: () => { if (open.session !== undefined) { host.goTo(open.row.fileId, open.session); } },
   };
   panel.webview.onDidReceiveMessage((message: ChooseMessage | undefined) => { handlers[String(message?.type)]?.(message!); });
@@ -230,18 +230,32 @@ function tell(open: OpenPanel, message: GateChooseResult | ({ readonly type: 'ke
   }
 }
 
+/** The saves of the gear menus, one after another: two quick presses must not write in the other order. */
+let saves: Promise<void> = Promise.resolve();
+let unsaved = 0;
+
 /**
- * A choice in the gear menu: kept, and then every open page is told what is kept now, so no menu shows a choice that was refused
- * or that another page changed since. No page is drawn again for it: a note that is being written stays.
+ * What is kept may have changed: after the saves that are under way every open page is told what is kept now, so no menu shows a
+ * choice that was refused or that the Settings page or another page changed since. No page is drawn again for it: a note that is
+ * being written stays.
  */
-async function keepView(message: ChooseMessage, host: GatePanelHost): Promise<void> {
+export function tellGateViews(view: () => GateView, save: () => Promise<unknown> = () => Promise.resolve()): Promise<void> {
+  unsaved += 1;
+  saves = saves.then(save).catch(() => undefined).then(() => {
+    unsaved -= 1;
+    // Only after the last one: an answer between two presses would take the second one back on the page.
+    for (const open of unsaved === 0 ? panels.values() : []) {
+      tell(open, { type: 'kept', ...view() });
+    }
+  });
+  return saves;
+}
+
+/** A choice in the gear menu: kept, when its words are known. */
+function keepView(message: ChooseMessage, host: GatePanelHost): void {
   const change = gateViewChange(message.set, message.value);
-  if (change === undefined) {
-    return;
-  }
-  await host.keepView(change);
-  for (const open of panels.values()) {
-    tell(open, { type: 'kept', ...host.view() });
+  if (change !== undefined) {
+    void tellGateViews(() => host.view(), () => host.keepView(change));
   }
 }
 
