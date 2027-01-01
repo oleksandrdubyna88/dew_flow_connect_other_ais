@@ -18,7 +18,8 @@ import { escapeHtml } from './escapeHtml';
 import { type GateLanguage } from './gateLanguage';
 import { GATE_VIEW_WORDS, type GateView } from './gateView';
 import { gateWhen, type GateWords, gateWords } from './gatePanelWords';
-import { EX_UNKNOWN_MODE, GATE_CHANGED, GATE_GONE, type GateRow, gatePlace, gateStateText, isDecided, variantName } from './gatesList';
+import { bigPicture, NOTE_SCRIPT, NOTE_STYLE, noteColumn, noteWords } from './gateNotePage';
+import { GATE_CHANGED, GATE_GONE, type GateRow, gatePlace, gateStateText, isDecided, variantName } from './gatesList';
 
 export interface GatePanelInput {
   readonly nonce: string;
@@ -31,24 +32,19 @@ export interface GatePanelInput {
   readonly session?: string | undefined;
   /** How the person likes the page in the frame: it opens like that. */
   readonly view: GateView;
+  /** The pictures of the note that the host holds for this page: of a note that is being written how many, of a sent one whether it can show them. Absent: none. */
+  readonly pictures?: number | undefined;
 }
 
 /** What every part of the page is drawn from. */
-interface Drawn {
+export interface Drawn {
   readonly row: GateRow;
   readonly words: GateWords;
   readonly language: GateLanguage;
   /** The page in the frame has the one layout of both gates and hides its title when it is told to. */
   readonly oneLayout: boolean;
-}
-
-/** What the host answers after a click: the sentence to show, and whether the choice is over (recorded or stale). */
-export interface GateChooseResult {
-  readonly type: 'result';
-  readonly done: boolean;
-  readonly sentence: string;
-  /** The server recorded this very choice: the panel is drawn again with it. */
-  readonly recorded?: true;
+  /** How many pictures the page is to ask the host for. */
+  readonly pictures: number;
 }
 
 /** The CSP of the panel: its own nonce, the two kit hashes stored for this file, inline styles, data: images, nothing else. */
@@ -104,10 +100,17 @@ function decision(at: Drawn): string {
   const parts = [row.by === 'models' ? words.models : words.you, gateWhen(row.decided, language), row.state === 'redraw' ? words.newDrawings : ''];
 
   return `<span id="state" role="status">${escapeHtml(parts.filter((one) => one !== '').join(', '))}</span>`
-    + (hasNote(row) ? ` ${noteButton(`${words.note} ▾`)}` : '');
+    + (hasNote(row) ? ` ${noteButton(`${words.note} ▾`)}${pictureCount(at)}` : '');
 }
 
-const hasNote = (row: GateRow): boolean => (row.note ?? '').trim() !== '';
+/** How many pictures were sent: said also while the note is closed. */
+function pictureCount({ row, words }: Drawn): string {
+  const count = (row.images ?? []).length;
+
+  return count === 0 ? '' : ` <span class="count">${words.pictures}: ${count}</span>`;
+}
+
+const hasNote = (row: GateRow): boolean => (row.note ?? '').trim() !== '' || (row.images ?? []).length > 0;
 
 /** What the row holds between the title and the tools: the choice, or, for a file nobody can choose at, its state. */
 function choice(at: Drawn): string {
@@ -123,15 +126,6 @@ function choice(at: Drawn): string {
   }
   const states: Readonly<Record<string, string>> = { picking: words.picking, [GATE_GONE]: words.gone, [GATE_CHANGED]: words.changed };
   return `<div id="state" role="status">${escapeHtml(states[row.state] ?? gateStateText(row))}</div>`;
-}
-
-/** The row under the buttons that opens on demand: a note to write, or the note that was sent. */
-function noteRow({ row, words }: Drawn): string {
-  if (row.state === 'waiting') {
-    return `<div id="note-row" hidden><label for="note">${words.noteLabel}</label>
-<textarea id="note" rows="2" placeholder="${words.notePlaceholder}"></textarea></div>`;
-  }
-  return isDecided(row) && hasNote(row) ? `<div id="note-row" hidden><div class="noted">${escapeHtml(row.note!)}</div></div>` : '';
 }
 
 /** The title and the gate, when the page in the frame hides its own. */
@@ -167,16 +161,15 @@ ${BUTTONS_CSS}
   button.choose[aria-pressed="true"]:not(.chosen) { color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground)); background: var(--vscode-inputOption-activeBackground);
     border-color: var(--vscode-inputOption-activeBorder, var(--vscode-focusBorder)); box-shadow: inset 0 0 0 1px var(--vscode-inputOption-activeBorder, var(--vscode-focusBorder)); }
   button.choose.chosen:disabled { opacity: 1; font-weight: 600; color: var(--vscode-foreground); background: transparent; border-color: var(--vscode-charts-green); box-shadow: inset 0 0 0 1px var(--vscode-charts-green); }
-  #note-row { padding: 0 10px 8px; }
-  .noted { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 9em; overflow-y: auto; }
+  .count { color: var(--vscode-descriptionForeground); }
   textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 3px; padding: 4px 6px; resize: vertical; font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background);
     border: 1px solid var(--vscode-input-border, var(--vscode-panel-border)); border-radius: 2px; }
   textarea::placeholder { color: var(--vscode-input-placeholderForeground); }
   textarea:disabled { opacity: .5; }
-  .layout { min-height: 0; display: grid; }
-  body.railed .layout { grid-template-columns: 300px minmax(0, 1fr); }
-  .stage { min-height: 0; display: flex; }
-  .stage iframe { flex: 1; border: 0; width: 100%; height: 100%; background: #1e1e1e; }
+  .layout { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); }
+  body.railed .layout { grid-template-columns: 300px minmax(0, 1fr) auto; }
+  .stage { min-height: 0; display: flex; position: relative; }
+${NOTE_STYLE}  .stage iframe { flex: 1; border: 0; width: 100%; height: 100%; background: #1e1e1e; }
   .rail { overflow-y: auto; padding: 8px 10px; border-right: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder)); }
   .card { border: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder)); border-radius: 4px; padding: 6px 8px; margin: 0 0 8px; }
   .card h3 { font-size: 1em; margin: 0 0 4px; }
@@ -230,7 +223,7 @@ const PANEL_SCRIPT = `(function () {
     noteRow.hidden = !on;
     addNote.setAttribute('aria-expanded', String(on));
     if (note) {
-      addNote.textContent = on ? words.hideNote : note.value.trim() === '' ? words.addNote : words.showNote;
+      addNote.textContent = on ? words.hideNote : note.value.trim() === '' && pictures.length === 0 ? words.addNote : words.showNote;
     }
   }
   if (addNote) {
@@ -246,14 +239,17 @@ const PANEL_SCRIPT = `(function () {
   // language, and nothing the person did may be lost with it. It counts only for this very file.
   const file = document.body.getAttribute('data-file') + ' ' + document.body.getAttribute('data-sha');
   function keep() {
-    vscode.setState({ file: file, picked: picked, note: note.value });
+    vscode.setState({ file: file, picked: picked, note: note.value, pictures: pictureWords() });
+  }
+  function refreshSend() {
+    send.disabled = picked === '' || reading > 0 || closed;
   }
   function pick(choice) {
     picked = choice;
     choices.forEach(function (other) { other.setAttribute('aria-pressed', String(other.getAttribute('data-choice') === picked)); });
-    send.disabled = picked === '';
+    refreshSend();
   }
-
+${NOTE_SCRIPT}
   choices.forEach(function (button) {
     button.addEventListener('click', function () {
       pick(button.getAttribute('data-choice'));
@@ -269,26 +265,37 @@ const PANEL_SCRIPT = `(function () {
     const kept = vscode.getState();
     if (kept && kept.file === file) {
       note.value = kept.note;
+      (kept.pictures || []).forEach(function (one) { keptWords[one.n] = one.text; });
       pick(kept.picked);
       showNote(kept.note !== '' || picked === 'neither');
     }
     note.addEventListener('input', keep);
     send.addEventListener('click', function () {
       const text = note.value.trim();
-      if (picked === '') {
+      const sent = pictureWords();
+      if (send.disabled) {
         return;
       }
-      if (picked === 'neither' && text === '') {
+      if (picked === 'neither' && text === '' && sent.every(function (one) { return one.text === ''; })) {
         said.textContent = words.needsNote;
         showNote(true);
         note.focus();
         return;
       }
-      send.disabled = true;
+      const message = { type: 'choose', fileId: document.body.getAttribute('data-file'), sha256: document.body.getAttribute('data-sha'), choice: picked, note: text };
+      if (sent.length > 0) {
+        message.pictures = sent;
+      }
+      setClosed(true);
+      refreshSend();
       choices.forEach(function (button) { button.disabled = true; });
-      said.textContent = words.sending;
-      vscode.postMessage({ type: 'choose', fileId: document.body.getAttribute('data-file'), sha256: document.body.getAttribute('data-sha'), choice: picked, note: text });
+      said.textContent = sent.length > 0 ? words.sendingPictures : words.sending;
+      vscode.postMessage(message);
     });
+  }
+  askForPictures();
+  if (send) {
+    refreshSend();
   }
 
   // The host knows the number and the session: the page only says what was pressed.
@@ -304,6 +311,9 @@ const PANEL_SCRIPT = `(function () {
   }
   full.addEventListener('click', function () { setFull(!document.body.classList.contains('full')); });
   document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && hideBig()) {
+      return;
+    }
     if (event.key === 'Escape' && document.body.classList.contains('full')) {
       setFull(false);
     }
@@ -332,18 +342,22 @@ const PANEL_SCRIPT = `(function () {
       frame.contentWindow.postMessage({ coai: 'kept', texts: message.texts, screens: message.screens }, '*'); // NOSONAR: as above
       return;
     }
+    if (message && Object.prototype.hasOwnProperty.call(heeds, message.type)) {
+      heeds[message.type](message);
+      return;
+    }
     if (!said || !message || message.type !== 'result' || typeof message.sentence !== 'string') {
       return;
     }
     said.textContent = message.sentence;
     if (message.done) {
       choices.forEach(function (button) { button.disabled = true; });
-      send.disabled = true;
       note.disabled = true;
     } else {
       choices.forEach(function (button) { button.disabled = false; });
-      send.disabled = picked === '';
+      setClosed(false);
     }
+    refreshSend();
   });
 })();
 `;
@@ -356,8 +370,11 @@ const framed = (gateHtml: string): string => gateHtml.replace(OLD_LABEL, OLD_LAB
 const chosenMark = (row: GateRow): string => (isDecided(row) ? ` data-chosen="${escapeHtml(row.chosen ?? '')}"` : '');
 
 /** The words the page's script writes itself, as data: the script is the same in every language. */
-const scriptWords = ({ hideNote, addNote, showNote, needsNote, sending, full, exitFull }: GateWords): string =>
-  escapeHtml(JSON.stringify({ hideNote, addNote, showNote, needsNote, sending, full, exitFull }));
+function scriptWords(words: GateWords): string {
+  const { hideNote, addNote, showNote, needsNote, sending, full, exitFull } = words;
+
+  return escapeHtml(JSON.stringify({ hideNote, addNote, showNote, needsNote, sending, full, exitFull, ...noteWords(words) }));
+}
 
 const iconButton = (id: string, icon: string, says: string): string =>
   `<button type="button" class="secondary" id="${id}" title="${says}" aria-label="${says}">${icon}</button>`;
@@ -370,11 +387,23 @@ function askerButtons(row: GateRow, words: GateWords, session: string | undefine
   <button type="button" id="go" title="${escapeHtml(tip)}"${off}>&gt;_ ${escapeHtml(label)}</button>`;
 }
 
+/** The note's column, and the cover that shows one of its pictures large; neither where there is no note. */
+function noteSide(at: Drawn): { readonly column: string; readonly big: string } {
+  const column = noteColumn(at);
+
+  return { column, big: column === '' ? '' : bigPicture(at.words) };
+}
+
+/** What the page's parts are drawn from. */
+const drawnFrom = ({ row, language, gateHtml, pictures }: GatePanelInput): Drawn =>
+  ({ row, words: gateWords(language), language, oneLayout: hasOneLayout(gateHtml), pictures: pictures ?? 0 });
+
 /** The whole panel page. */
 export function gatePanelHtml(input: GatePanelInput): string {
   const { nonce, row, gateHtml, language, view } = input;
-  const words = gateWords(language);
-  const at: Drawn = { row, words, language, oneLayout: hasOneLayout(gateHtml) };
+  const at = drawnFrom(input);
+  const { words } = at;
+  const side = noteSide(at);
   const railed = !at.oneLayout && row.gate === 'architecture';
   const rail = railed ? `<aside class="rail">${row.cards.map((_one, index) => card(row, index)).join('\n')}</aside>\n` : '';
 
@@ -395,52 +424,12 @@ ${PANEL_STYLE}</style>
   <span class="tools">${askerButtons(row, words, input.session)}
   ${iconButton('save', '⤓', words.save)} ${iconButton('full', '⛶', words.full)}</span>
 </div>
-${noteRow(at)}</header>
+</header>
 <div class="layout">
-${rail}<main class="stage"><iframe id="gate" sandbox="${GATE_FRAME_SANDBOX}" title="${escapeHtml(row.title)}" srcdoc="${escapeHtml(framed(gateHtml))}"></iframe></main>
-</div>
+${rail}<main class="stage"><iframe id="gate" sandbox="${GATE_FRAME_SANDBOX}" title="${escapeHtml(row.title)}" srcdoc="${escapeHtml(framed(gateHtml))}"></iframe>${side.big}</main>
+${side.column}</div>
 <script nonce="${nonce}">
 ${PANEL_SCRIPT}</script>
 </body>
 </html>`;
-}
-
-/** The arguments of one click: the file, its hash, the choice, and the note through a file (never an argument). */
-export function chooseArgs(row: GateRow, choice: string, noteFile: string): string[] {
-  return ['--gate-choose', '--file', row.fileId, '--sha256', row.sha256, '--choice', choice, '--note-file', noteFile];
-}
-
-/** The server's own sentence, when it printed one. */
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
-const sentenceIn = (parsed: unknown): unknown => (isObject(parsed) ? parsed['sentence'] : undefined);
-
-function serverSentence(output: string): string {
-  try {
-    const sentence = sentenceIn(JSON.parse(output));
-    return typeof sentence === 'string' ? sentence : '';
-  } catch {
-    return '';
-  }
-}
-
-/** Per known exit: whether the choice is over, and what to say when the server said nothing. */
-const CHOOSE_EXITS: Readonly<Record<number, { readonly done: boolean; readonly otherwise: string; readonly own?: true; readonly more?: { readonly recorded: true } }>> = {
-  0: { done: true, otherwise: 'Recorded. The agent continues.', more: { recorded: true } },
-  75: { done: true, otherwise: 'This file is no longer current.' },
-  65: { done: false, otherwise: 'The choice was refused.' },
-  [EX_UNKNOWN_MODE]: { done: true, otherwise: 'This coai-mcp cannot record a choice. Update coai-mcp, then open the file again.', own: true },
-};
-
-/** An exit `--gate-choose` does not name: nothing was recorded, and the person may try again. */
-const unknownExit = (code: number): GateChooseResult =>
-  ({ type: 'result', done: false, sentence: code < 0 ? 'coai-mcp did not answer. Try again.' : `coai-mcp did not record the choice (exit ${code}).` });
-
-/** What `--gate-choose` answered, for the person: 0 recorded, 75 stale, 65 a bad request, 64 an older server. */
-export function chooseResult(code: number, output: string): GateChooseResult {
-  const known = CHOOSE_EXITS[code];
-  if (known === undefined) {
-    return unknownExit(code);
-  }
-  const said = known.own ? '' : serverSentence(output);
-  return { type: 'result', done: known.done, sentence: said || known.otherwise, ...known.more };
 }

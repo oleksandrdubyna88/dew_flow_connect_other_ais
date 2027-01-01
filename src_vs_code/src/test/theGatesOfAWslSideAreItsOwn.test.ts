@@ -1,6 +1,6 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -54,6 +54,7 @@ async function until(done: () => boolean): Promise<void> {
 const SERVER = `case "$1" in
   --gates-json) cat "$HOME/listing" ;;
   --gate-page) printf %s '${PAGE}' ;;
+  --gate-choose-images) if [ -e "$HOME/old" ]; then exit 64; fi; cat > "$HOME/images"; printf %s '{"sentence":"Recorded: One (v1)."}' ;;
   --gate-choose) cat > "$HOME/note"; printf %s '{"sentence":"Recorded: One (v1)."}' ;;
 esac`;
 
@@ -112,7 +113,7 @@ test('the gate files of the running distros are listed, opened and chosen by the
   assert.deepEqual(await sides.page(row), { html: PAGE });
   const note = 'ширші кнопки "please"; $(exit 1)\n';
   writeFileSync(join(garden.home, 'listing'), listing('chosen'));
-  assert.deepEqual(await sides.choose(row, 'v1', note), { type: 'result', done: true, sentence: 'Recorded: One (v1).', recorded: true });
+  assert.deepEqual(await sides.choose(row, 'v1', note, []), { type: 'result', done: true, sentence: 'Recorded: One (v1).', recorded: true });
   assert.equal(readFileSync(join(garden.home, 'note'), 'utf8'), note, 'the note is on stdin, never a word of a shell');
   assert.deepEqual(garden.asked(), [
     '--gates-json|--claude-folder|',
@@ -155,7 +156,36 @@ test('the gate files of the running distros are listed, opened and chosen by the
   assert.match(gatesBody(own, 'design', sides.state()), /WSL was not read: /);
   broken = false;
   running = ['Old'];
-  assert.deepEqual(await sides.choose(row, 'v1', ''), { type: 'result', done: false, sentence: 'Not sent: WSL: Garden is not running.' });
+  assert.deepEqual(await sides.choose(row, 'v1', '', []), { type: 'result', done: false, sentence: 'Not sent: WSL: Garden is not running.' });
   await sides.look();
   assert.deepEqual(allRows(own, sides.state()), [], 'a distro that stopped leaves the lists');
+});
+
+test('a note with pictures goes whole through stdin of the side that owns the file; an older server and a lost answer are told apart', { skip: process.platform === 'win32' && 'the words of a call are run by /bin/sh' }, async () => {
+  const garden = new Distro(SERVER);
+  writeFileSync(join(garden.home, 'listing'), listing('waiting'));
+  let lost = false;
+  const exec: WslExec = async (args, call) => {
+    if (args[0] === '--list') {
+      return { code: 0, output: [...'Garden\r\n'].map((one) => `${one}\0`).join('') };
+    }
+    return lost ? { code: -1, output: '', ended: 'timeout' } : capture(args[5]!, args.slice(6), false, call.ms, undefined, { HOME: garden.home }, call.input ?? '', { cwd: tmpdir() });
+  };
+  const sides = new GateSides([wslRoad(exec)], () => undefined);
+  await sides.look();
+  const row = allRows({ kind: 'rows', rows: [] }, sides.state())[0] as OtherRow;
+  // 8 MB: more than a pipe holds, so a server that ends without reading it breaks the pipe.
+  const images = [{ n: 1, type: 'image/png', base64: 'A'.repeat(8 * 1024 * 1024), text: 'ширше' }];
+
+  writeFileSync(join(garden.home, 'old'), '');
+  const old = await sides.choose(row, 'v1', 'n', images);
+  assert.deepEqual([old.done, old.say], [false, 'oldServer'], 'nothing was recorded there, so the pictures stay');
+  lost = true;
+  const unknown = await sides.choose(row, 'v1', 'n', images);
+  assert.deepEqual([unknown.done, unknown.say], [false, 'notKnown']);
+  lost = false;
+  rmSync(join(garden.home, 'old'));
+  assert.deepEqual(await sides.choose(row, 'v1', 'n', images), { type: 'result', done: true, sentence: 'Recorded: One (v1).', recorded: true });
+  assert.equal(garden.asked().at(-1), `--gate-choose-images|--claude-folder|--file|${FILE}|--sha256|${SHA}|--choice|v1|--in|-|`);
+  assert.deepEqual(JSON.parse(readFileSync(join(garden.home, 'images'), 'utf8')), { note: 'n', images });
 });
