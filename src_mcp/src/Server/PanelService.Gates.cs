@@ -47,7 +47,7 @@ public sealed partial class PanelService
         }
 
         var scope = Scope(repoPath, branch, string.Empty);
-        var asking = GateAsker.OfAsync(_launcher, _environment, ct); // beside the round's own start, not before it
+        var asking = GateAsker.OfAsync(_launcher, _environment, _settings.TranscriptHome, ct); // beside the round's own start, not before it
         var answer = await _engine.RunStageAsync(repoPath, branch, scope, new StageRun(
             // No worktree from the engine: the gate makes its own copy of the code (GateCode), and goes on without one when it cannot.
             RoundMachine.BeginVariantsRound(gate), NeedsWorktree: false, Stage: stage, ReadsCheckout: true,
@@ -109,7 +109,7 @@ public sealed partial class PanelService
 
         GateMeta meta;
         string folder;
-        var asker = await GateAsker.OfAsync(_launcher, _environment, ct);
+        var asker = await GateAsker.OfAsync(_launcher, _environment, _settings.TranscriptHome, ct);
         // The pick lock is taken BEFORE the meta says "picking" and held until the pick ends, so "picking" with the lock free means a pick
         // that died: a reader may hand the file to the person at once (GateChoices.Unstuck).
         FileStream? pickLock = null;

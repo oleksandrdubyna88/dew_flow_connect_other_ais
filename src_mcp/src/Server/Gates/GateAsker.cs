@@ -1,4 +1,5 @@
 using CoaiMcp.Runners.Processes;
+using CoaiMcp.Store;
 
 namespace CoaiMcp.Server.Gates;
 
@@ -17,12 +18,24 @@ internal readonly record struct GateAsker(string? Terminal, string? Caller)
 
     private static readonly TimeSpan Drain = TimeSpan.FromMilliseconds(200);
 
-    /// <summary>Asks tmux for the session of this process's own pane, and reads the conversation from the environment.</summary>
-    public static async Task<GateAsker> OfAsync(IProcessLauncher launcher, Func<string, string?> env, CancellationToken ct) =>
-        new(await TerminalAsync(launcher, env, ct), CallerIdentity.From(env) is { Id.Length: > 0 } caller ? caller.Id : null);
+    /// <summary>Asks tmux for the session of this process's own pane, and reads which conversation calls.</summary>
+    /// <param name="home">Where Claude keeps which conversation a process is in now.</param>
+    public static async Task<GateAsker> OfAsync(IProcessLauncher launcher, Func<string, string?> env, ClaudeHome home, CancellationToken ct) =>
+        new(await TerminalAsync(launcher, env, ct), CallerOf(env, home));
 
-    /// <summary><paramref name="meta"/> with what is known now; what is not known leaves the earlier answer.</summary>
-    public GateMeta Of(GateMeta meta) => meta with { Terminal = Terminal ?? meta.Terminal, Caller = Caller ?? meta.Caller };
+    /// <summary><paramref name="meta"/> with what is known now; what is not known leaves the earlier answer, but never the terminal of another conversation.</summary>
+    public GateMeta Of(GateMeta meta) => meta with { Terminal = Terminal ?? (IsAnotherThan(meta) ? null : meta.Terminal), Caller = Caller ?? meta.Caller };
+
+    private bool IsAnotherThan(GateMeta meta) => Caller is not null && meta.Caller is not null && Caller != meta.Caller;
+
+    /// <summary>An id that the operator stated stands. Claude's own is asked of its registry first: the variable is stale after <c>/clear</c>.</summary>
+    private static string? CallerOf(Func<string, string?> env, ClaudeHome home)
+    {
+        var said = CallerIdentity.From(env);
+        var now = said.Vendor == CallerIdentity.Claude ? CallerTranscriptLocator.SessionFor(env, home).Id : string.Empty;
+
+        return new[] { now, said.Id }.FirstOrDefault(id => id.Length > 0);
+    }
 
     private static async Task<string?> TerminalAsync(IProcessLauncher launcher, Func<string, string?> env, CancellationToken ct)
     {

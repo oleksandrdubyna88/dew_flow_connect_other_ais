@@ -139,7 +139,7 @@ export interface GateGoPorts {
 }
 
 /** The number alone: a press on it. */
-export const numberCopy = (fileId: string): CopyDecision => ({ kind: 'copy', text: fileId, done: `Copied ${fileId}.`, failed: `The number could not be copied. It is ${fileId}.` });
+export const numberCopy = (fileId: string): Extract<CopyDecision, { kind: 'copy' }> => ({ kind: 'copy', text: fileId, done: `Copied ${fileId}.`, failed: `The number could not be copied. It is ${fileId}.` });
 
 function openWay(name: string, place: Place, saved: SavedRecord | 'unsure' | undefined, ports: GateGoPorts): Way {
   const open = ports.terminals().filter((one) => place.fits(one, name) !== 'no');
@@ -160,12 +160,12 @@ function savedWay(name: string, saved: SavedRecord | 'unsure' | undefined, ports
 
 /** “Go to …”: the number is copied first, so it is there to paste when the terminal shows. A clipboard that refuses does not stop the way. */
 export async function goToGateSession(fileId: string, session: GateSession, ports: GateGoPorts): Promise<void> {
-  const way = session.way(ports);
   const number = numberCopy(fileId);
-  const report = await ports.copier.copy(() => ('go' in way ? { ...number, done: `Copied ${fileId}. Paste it into “${session.name}”.` } : number));
+  const report = await ports.copier.copy(() => ('go' in session.way(ports) ? { ...number, done: `Copied ${fileId}. Paste it into “${session.name}”.` } : number));
+  const way = session.way(ports); // asked after the wait: the saved sessions may have changed while the clipboard took its time
   if ('go' in way) {
     way.go();
   } else {
-    ports.say(`${way.why} ${report.said}`);
+    ports.say(`${way.why} ${report.copied ? number.done : number.failed}`);
   }
 }

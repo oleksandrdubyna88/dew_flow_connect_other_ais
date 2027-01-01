@@ -293,22 +293,24 @@ export type GateAsker = (row: GateRow) => string | undefined;
 /** The files of one terminal session. */
 interface Group {
   readonly name: string | undefined;
+  /** The key of the side, which tells two sides apart; its label may be any word, also “here”. */
+  readonly at: string | undefined;
   readonly side: string;
   readonly rows: readonly GateRow[];
 }
 
-const sameAsker = (one: Pick<Group, 'name' | 'side'>, other: Pick<Group, 'name' | 'side'>): boolean => one.name === other.name && one.side === other.side;
+const sameAsker = (one: Pick<Group, 'name' | 'at'>, other: Pick<Group, 'name' | 'at'>): boolean => one.name === other.name && one.at === other.at;
 const sideOf = (row: GateRow): string => row.side?.label ?? 'here';
 
 /** The files by the session that asks, the session of the newest file first; the files nobody can name come last. */
 function groupsOf(rows: readonly GateRow[], asker: GateAsker): readonly Group[] {
-  const named = rows.map((row) => ({ row, name: asker(row), side: sideOf(row) }));
+  const named = rows.map((row) => ({ row, name: asker(row), at: row.side?.key, side: sideOf(row) }));
   const known = named.filter((one) => one.name !== undefined);
   const heads = known.filter((one, at) => known.findIndex((other) => sameAsker(one, other)) === at);
   const unknown = named.filter((one) => one.name === undefined).map((one) => one.row);
 
-  return [...heads.map((head) => ({ name: head.name, side: head.side, rows: known.filter((one) => sameAsker(one, head)).map((one) => one.row) })),
-    ...(unknown.length === 0 ? [] : [{ name: undefined, side: '', rows: unknown }])];
+  return [...heads.map((head) => ({ name: head.name, at: head.at, side: head.side, rows: known.filter((one) => sameAsker(one, head)).map((one) => one.row) })),
+    ...(unknown.length === 0 ? [] : [{ name: undefined, at: undefined, side: '', rows: unknown }])];
 }
 
 /** A group under its terminal's name, which says its side only when another side has a session of this name. */

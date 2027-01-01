@@ -2,6 +2,7 @@ using CoaiMcp.Core.GateVariants;
 using CoaiMcp.Runners.Processes;
 using CoaiMcp.Server;
 using CoaiMcp.Server.Gates;
+using CoaiMcp.Store;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Serilog.Core;
@@ -41,15 +42,18 @@ public sealed class AGateFileSaysWhoAsksTests : FakeCliRoundTests
 
     private static readonly Func<string, string?> InTmux = Env(("TMUX", "/tmp/tmux-1/default,1,0"), ("TMUX_PANE", "%7"), ("CLAUDE_CODE_SESSION_ID", Conversation));
 
-    private static Task<GateAsker> Ask(Func<ProcessResult> says, Func<string, string?>? env = null) =>
-        GateAsker.OfAsync(new Tmux(null!, says), env ?? InTmux, TestContext.Current.CancellationToken);
+    /// <summary>A Claude that keeps no registry, so the variable alone says the conversation.</summary>
+    private static readonly ClaudeHome NoRegistry = new("/nowhere/projects", "/nowhere/sessions");
+
+    private static Task<GateAsker> Ask(Func<ProcessResult> says, Func<string, string?>? env = null, ClaudeHome? home = null) =>
+        GateAsker.OfAsync(new Tmux(null!, says), env ?? InTmux, home ?? NoRegistry, TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task The_name_is_that_of_the_agents_own_pane()
     {
         var tmux = new Tmux(null!, () => Printed("garden work\n"));
 
-        var asker = await GateAsker.OfAsync(tmux, InTmux, TestContext.Current.CancellationToken);
+        var asker = await GateAsker.OfAsync(tmux, InTmux, NoRegistry, TestContext.Current.CancellationToken);
 
         asker.Should().Be(new GateAsker("garden work", Conversation));
         var asked = tmux.Asked.Should().ContainSingle().Which;
@@ -79,11 +83,34 @@ public sealed class AGateFileSaysWhoAsksTests : FakeCliRoundTests
     public async Task Without_tmux_nothing_is_started_and_a_tmux_that_cannot_start_costs_nothing()
     {
         var tmux = new Tmux(null!, () => Printed("garden"));
-        (await GateAsker.OfAsync(tmux, Env(("TMUX_PANE", "%7")), TestContext.Current.CancellationToken)).Should().Be(new GateAsker(null, null));
+        (await GateAsker.OfAsync(tmux, Env(("TMUX_PANE", "%7")), NoRegistry, TestContext.Current.CancellationToken)).Should().Be(new GateAsker(null, null));
         tmux.Asked.Should().BeEmpty();
 
         (await Ask(() => throw new InvalidOperationException("no such program"))).Terminal.Should().BeNull();
     }
+
+    /// <summary>After <c>/clear</c> the variable still names the conversation before; an id that the operator stated is not Claude's to correct.</summary>
+    [Theory]
+    [InlineData("CLAUDE_CODE_SESSION_ID", "99999999-2222-3333-4444-555555555555")]
+    [InlineData("COAI_CALLER_SESSION", Conversation)]
+    public async Task The_conversation_is_the_one_that_Claude_is_in_now(string variable, string asks)
+    {
+        var sessions = Directory.CreateDirectory(Path.Combine(_data, "claude-sessions")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(sessions, "4242.json"), """{"sessionId":"99999999-2222-3333-4444-555555555555"}""", TestContext.Current.CancellationToken);
+
+        var asker = await Ask(() => Printed("garden"), Env((variable, Conversation), ("CLAUDE_PID", "4242")), new ClaudeHome("/nowhere/projects", sessions));
+
+        asker.Caller.Should().Be(asks);
+    }
+
+    private static readonly GateMeta Meta = new("a.design-1", "a", "/garden", "main", "design", 1, "A file", "", "", "", "", "", default, "person", GateStates.Waiting, null, [], "v1");
+
+    [Theory]
+    [InlineData("another", null)]
+    [InlineData("one", "garden")]
+    [InlineData(null, "garden")]
+    public void Another_conversation_does_not_get_the_terminal_of_the_one_before(string? caller, string? terminal) =>
+        new GateAsker(null, caller).Of(Meta with { Terminal = "garden", Caller = "one" }).Should().Match<GateMeta>(meta => meta.Terminal == terminal && meta.Caller == (caller ?? "one"));
 
     /// <summary>Through the service: drawn in one terminal, then shown from another one, or where the name cannot be learned.</summary>
     [Theory]
@@ -118,6 +145,10 @@ public sealed class AGateFileSaysWhoAsksTests : FakeCliRoundTests
         AnotherSession("another agent's");
 
         Listed().Single().Caller.Should().Be("newest");
+        Sql("UPDATE rounds SET authors_session = 'found out' WHERE caller = 'newest'");
+        Listed().Single().Caller.Should().Be("found out", "the caller of a round can be the conversation before a /clear");
+        Sql("DROP INDEX rounds_by_authors_session; ALTER TABLE rounds DROP COLUMN authors_session");
+        Listed().Single().Caller.Should().Be("newest", "a database of an older server has no such column");
 
         GateChoices.Record(_data, new SessionStore(_data), meta.FileId, meta.FinalSha256, "v1", "", "person", [], TimeProvider.System).Outcome.Should().Be(ChoiceOutcome.Recorded);
         Listed().Single().Should().Match<GateRow>(row => row.State == GateStates.Chosen && row.Caller == "newest" && row.Terminal == null);
@@ -137,6 +168,15 @@ public sealed class AGateFileSaysWhoAsksTests : FakeCliRoundTests
     private (string?, string?) Stored() => GateFiles.All(_data).Single().Meta is var meta ? (meta.Terminal, meta.Caller) : default;
 
     private IReadOnlyList<GateRow> Listed() => GatesMode.Listing(Defaults(), TimeProvider.System, null).Files;
+
+    private void Sql(string words)
+    {
+        using var db = new SqliteConnection($"Data Source={Path.Combine(_data, RoundsDb.FileName)};Pooling=False");
+        db.Open();
+        using var write = db.CreateCommand();
+        write.CommandText = words;
+        write.ExecuteNonQuery();
+    }
 
     /// <summary>A newer round of another session: what it says is of another agent.</summary>
     private void AnotherSession(string caller)

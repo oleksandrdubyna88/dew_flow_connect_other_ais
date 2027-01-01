@@ -65,11 +65,11 @@ test('only the saved sessions of the file\'s own side count', () => {
 const NOT_ONE = 'More than one terminal or server of this window can be “work”, so coai does not choose one.';
 
 /** What one press of "Go to" did. */
-async function pressed(session: GateSession, titles: readonly (string | { readonly name: string; readonly place: string })[], clipboard = true): Promise<string[]> {
+async function pressed(session: GateSession, titles: readonly (string | { readonly name: string; readonly place: string })[], clipboard = true, meanwhile = (): void => undefined): Promise<string[]> {
   const did: string[] = [];
   await goToGateSession('abc123.design-1', session, {
     copier: textCopier({
-      writeText: (text) => { did.push(`copied ${text}`); return clipboard ? Promise.resolve() : Promise.reject(new Error('held')); },
+      writeText: (text) => { did.push(`copied ${text}`); meanwhile(); return clipboard ? Promise.resolve() : Promise.reject(new Error('held')); },
       say: (message) => { did.push(`bar: ${message}`); return { dispose: () => undefined }; },
     }),
     terminals: () => titles.map((one, at) => ({ ...(typeof one === 'string' ? { name: one } : one), show: () => { did.push(`show ${at}`); } })),
@@ -122,6 +122,11 @@ test('the saved sessions changed while the file was open: a removed one is not a
   assert.deepEqual((await pressed(session, [])).slice(2), gone);
   assert.deepEqual((await pressed(session, ['coai local: WSL: Ubuntu [work]'])).slice(2), gone);
 
+  const before = [saved('work', { claudeSessionId: CONVERSATION })];
+  const taken = [saved('design', { claudeSessionId: CONVERSATION }), saved('work', { claudeSessionId: OTHER })];
+  records = before;
+  assert.deepEqual((await pressed(session, [], true, () => { records = taken; })).slice(2), gone, 'the name went to another agent while the clipboard was written');
+
   records = [];
 
   assert.deepEqual((await pressed(session, [])).slice(2), ['say: “work” is not open in this window and is not in Saved Sessions. Copied abc123.design-1.']);
@@ -153,6 +158,10 @@ test('the files stand under the terminal that asks: newest first, the side only 
 
   assert.deepEqual(drawn(files), ['>_work', 'c', '>_main· here', 'd', 'a', '>_main· WSL: Ubuntu', 'e', '?Terminal not known', 'b']);
   assert.deepEqual(drawn([at('c', 14, { terminal: 'work' })]), ['>_work', 'c', '>_main', 'e']);
+
+  const called = { key: 'server:1', label: 'here' };
+  const twins = { side: called, rows: [at('e', 12, { side: called, terminal: 'main' })] };
+  assert.equal(new DomDocument(gatesBody({ kind: 'rows', rows: files }, 'design', [twins], (row) => row.terminal)).querySelectorAll('.gate-terminal').length, 4, 'a server that is called “here” is another side');
 
   const plain = new DomDocument(`<div id="all">${gatesBody({ kind: 'rows', rows: files }, 'design')}</div>`);
   assert.deepEqual(plain.querySelectorAll('.gate-terminal, .subject').map((one) => one.textContent.trim()), ['b', 'c', 'd', 'a'], 'with no terminal known there is no heading at all');

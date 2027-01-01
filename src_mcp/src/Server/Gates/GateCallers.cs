@@ -1,13 +1,21 @@
 using System.Text.Json;
 using CoaiMcp.Server;
+using CoaiMcp.Store;
 using Microsoft.Data.Sqlite;
 
 namespace CoaiMcp.Server.Gates;
 
-/// <summary>The conversation behind a gate file that was drawn before the file said it itself (issue #1254): the caller of its session's newest round that has one.</summary>
+/// <summary>The conversation behind a gate file that was drawn before the file said it itself (issue #1254): the conversation of its session's newest round that has one.</summary>
 internal static class GateCallers
 {
+    /// <summary>What a round was found to be of comes before what its caller said: after <c>/clear</c> the caller still says the conversation before.</summary>
     private const string Newest = """
+        SELECT session_id, CASE WHEN authors_session <> '' THEN authors_session ELSE caller END FROM rounds WHERE id IN (
+            SELECT MAX(id) FROM rounds WHERE (caller <> '' OR authors_session <> '') AND session_id IN (SELECT value FROM json_each($ids)) GROUP BY session_id)
+        """;
+
+    /// <summary>The same for a database from before a round's own conversation was stored.</summary>
+    private const string NewestSaid = """
         SELECT session_id, caller FROM rounds WHERE id IN (
             SELECT MAX(id) FROM rounds WHERE caller <> '' AND session_id IN (SELECT value FROM json_each($ids)) GROUP BY session_id)
         """;
@@ -33,13 +41,13 @@ internal static class GateCallers
         try
         {
             using var db = AuthorPeers.OpenReadOnly(dataDir);
-            using var read = db?.CreateCommand();
-            if (read is null)
+            if (db is null)
             {
                 return callers;
             }
 
-            read.CommandText = Newest;
+            using var read = db.CreateCommand();
+            read.CommandText = RoundsQuery.HasColumn(db, "rounds", "authors_session") ? Newest : NewestSaid;
             read.Parameters.AddWithValue("$ids", "[" + string.Join(",", sessions.Select(id => "\"" + JsonEncodedText.Encode(id) + "\"")) + "]");
             using var found = read.ExecuteReader();
             while (found.Read())
