@@ -120,7 +120,7 @@ import { type GateGoPorts, type GateSession, gateSession, goToGateSession, numbe
 import { localHereOf } from './localHere';
 import { allRows, type GateAsker, type GateRow, gatesArgs, type GatesRead, gateKey, keepsLastList, type OtherGates, readGates } from './gatesList';
 import { GateSides, isOther } from './gateSides';
-import { serversRoad } from './gateRoadServers';
+import { serversRoad, terminalPlace } from './gateRoadServers';
 import { wslRoad } from './gateRoadWsl';
 import { type GatePanelHost, gatePanelsOpen, openGatePanel, refreshGatePanels } from './gatePanel';
 import { textCopier } from './copyText';
@@ -1219,6 +1219,8 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     try {
       await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: `Saved sessions: opening “${sessionName}”` },
         () => vscode.commands.executeCommand('coai.attachSession', { hostEntryId, sessionName }));
+    } catch {
+      this.gateGo.say(`“${sessionName}” could not be opened. Open it in Saved Sessions.`);
     } finally {
       this.attaching.delete(key);
     }
@@ -1229,7 +1231,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       writeText: (text) => Promise.resolve(vscode.env.clipboard.writeText(text)),
       say: (message, forMs) => vscode.window.setStatusBarMessage(message, forMs),
     }),
-    terminals: () => vscode.window.terminals.filter((one) => one.exitStatus === undefined).map((one) => ({ name: one.name, show: () => { one.show(); } })),
+    terminals: () => vscode.window.terminals.filter((one) => one.exitStatus === undefined).map((one) => ({ name: one.name, place: terminalPlace(one.creationOptions), show: () => { one.show(); } })),
     attach: (saved) => { void this.attachForGate(saved); },
     say: (sentence) => { void vscode.window.showInformationMessage(`ConnectOtherAIs: ${sentence}`); },
   };

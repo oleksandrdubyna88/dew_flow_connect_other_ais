@@ -14,15 +14,12 @@ import { type LocalHere, localLabel, localTitle } from './sessionsLocal';
 /** The session that asks at a file. */
 export interface GateSession {
   readonly name: string;
-  /** Whether the title of an open terminal is that of this session. */
-  readonly fits: (title: string) => boolean;
-  /** A title does not say which server it is of: two that are open have one name. */
-  readonly shared: boolean;
-  /** Whether the file still leads to this name: the saved sessions may have changed since the button was drawn, and another agent may have the name. */
-  readonly still: () => boolean;
-  /** The saved session of this name as it is NOW, when there is exactly one for certain: it can be attached. */
-  readonly saved: () => SavedRecord | undefined;
+  /** Where a press leads NOW: the saved sessions and the terminals may have changed since the button was drawn. */
+  readonly way: (ports: GateGoPorts) => Way;
 }
+
+/** Into the one terminal that is open, to the saved session, or nowhere, and why. */
+type Way = { readonly go: () => void } | { readonly why: string };
 
 const WSL_SIDE = 'wsl:';
 
@@ -39,29 +36,36 @@ function targetOfSide(side: string | undefined, here: LocalHere): LocalTarget | 
 const ownTarget = (own: Exclude<LocalHere['window'], { readonly kind: 'windows' }>, here: LocalHere): LocalTarget =>
   (own.kind === 'wsl' ? { kind: 'wsl', machine: here.machine, distro: own.distro } : { kind: 'this', machine: here.machine, host: here.host });
 
-/** What a file's side says of sessions: whose records they are, and what the title of a terminal there is. */
+/** What a file's side says of sessions: whose records they are, and which terminals are there. */
 interface Place {
   readonly owns: (record: SavedRecord) => boolean;
   /** Whether `owns` is certain. Without it only the conversation proves that a record is of this side. */
   readonly certain: boolean;
-  readonly shared: boolean;
-  readonly titles: (session: string) => readonly string[];
+  /** Whether a terminal is of this session here; `unsure` when its title fits and two servers have that title. */
+  readonly fits: (terminal: GateTerminal, session: string) => 'yes' | 'no' | 'unsure';
 }
 
 const localPlace = (target: LocalTarget, here: LocalHere): Place => ({
   owns: (record) => record.hostEntryId === localIdOf(target),
   certain: true,
-  shared: false,
-  titles: (session) => [localTitle(localLabel(target, here), session)],
+  fits: ({ name }, session) => (name === localTitle(localLabel(target, here), session) ? 'yes' : 'no'),
 });
 
-/** A server whose entry in CredsForDevs is not known has only names, and two servers may have one. */
-const serverPlace = ({ names, entry, shared }: GateServer): Place => ({
-  owns: entry === undefined ? (record) => !isLocalId(record.hostEntryId) && names.some((name) => name === record.hostName || name.endsWith(` / ${record.hostName}`)) : (record) => record.hostEntryId === entry,
-  certain: entry !== undefined,
-  shared: shared === true,
-  titles: (session) => names.map((name) => `${TITLE_PREFIX}${name} [${session}]`),
+/** A server whose entry in CredsForDevs is not known may be any of the saved ones: only the conversation says which. */
+const serverPlace = (server: GateServer): Place => ({
+  owns: ({ hostEntryId }) => (server.entry === undefined ? !isLocalId(hostEntryId) : hostEntryId === server.entry),
+  certain: server.entry !== undefined,
+  fits: (terminal, session) => (server.names.some((name) => terminal.name === `${TITLE_PREFIX}${name} [${session}]`) ? sameServer(server, terminal.place) : 'no'),
 });
+
+/** The title fits. The place decides where both say one: the servers may have changed since the gate files were read. */
+function sameServer(server: GateServer, place: string | undefined): 'yes' | 'no' | 'unsure' {
+  const unsaid = [server.place, place].includes(undefined);
+  const same = unsaid ? server.shared !== true : place === server.place;
+  const otherwise = unsaid ? 'unsure' : 'no';
+
+  return same ? 'yes' : otherwise;
+}
 
 function placeOf(row: GateRow, here: LocalHere): Place | undefined {
   const target = targetOfSide(row.side?.key, here);
@@ -99,27 +103,29 @@ export function gateSession(row: GateRow, records: () => readonly SavedRecord[],
 
 function sessionAt(place: Place, row: GateRow, records: () => readonly SavedRecord[]): GateSession | undefined {
   const caller = (row.caller ?? '').toLowerCase();
-  const name = nameIn(row, caller, records().filter(place.owns));
+  const nameNow = (): string | undefined => nameIn(row, caller, records().filter(place.owns));
+  const name = nameNow();
 
-  return name === undefined ? undefined : { ...sessionNamed(name, place, caller, records), still: () => nameIn(row, caller, records().filter(place.owns)) === name };
+  return name === undefined ? undefined : {
+    name,
+    way: (ports) => (nameNow() === name ? openWay(name, place, savedOf(name, place, caller, records), ports) : { why: `“${name}” is not the session of this file any more. Close the file and open it again.` }),
+  };
 }
 
-const sessionNamed = (name: string, place: Place, caller: string, records: () => readonly SavedRecord[]): Omit<GateSession, 'still'> => ({
-  name,
-  fits: (title) => place.titles(name).includes(title),
-  shared: place.shared,
-  saved: () => {
-    const named = records().filter((one) => place.owns(one) && one.sessionName === name);
+/** The saved session of this name that is certainly the one that asks; `unsure` when there is one, and nothing says that it is the one. */
+function savedOf(name: string, place: Place, caller: string, records: () => readonly SavedRecord[]): SavedRecord | 'unsure' | undefined {
+  const named = records().filter((one) => place.owns(one) && one.sessionName === name);
 
-    return theOnly(place.certain ? named : talkedIn(caller, named));
-  },
-});
+  return theOnly(place.certain ? named : talkedIn(caller, named)) ?? (named.length === 0 ? undefined : 'unsure');
+}
 
 // ---- the way there
 
 /** A terminal of this window whose process still runs. */
 export interface GateTerminal {
   readonly name: string;
+  /** Where its own ssh goes, `user@host:port`, when its words say it. */
+  readonly place?: string | undefined;
   readonly show: () => void;
 }
 
@@ -135,33 +141,26 @@ export interface GateGoPorts {
 /** The number alone: a press on it. */
 export const numberCopy = (fileId: string): CopyDecision => ({ kind: 'copy', text: fileId, done: `Copied ${fileId}.`, failed: `The number could not be copied. It is ${fileId}.` });
 
-/** Where a press can lead: into the one terminal that is open, to the saved session, or nowhere, and why. */
-type Way = { readonly go: () => void } | { readonly why: string };
-
-const notOne = (open: readonly GateTerminal[], session: GateSession): boolean => open.length > 1 || (open.length === 1 && session.shared);
-
-function wayTo(session: GateSession, ports: GateGoPorts): Way {
-  return session.still() ? openWay(session, ports) : { why: `“${session.name}” is not the session of this file any more. Close the file and open it again.` };
-}
-
-function openWay(session: GateSession, ports: GateGoPorts): Way {
-  const open = ports.terminals().filter((one) => session.fits(one.name));
-  if (notOne(open, session)) {
-    return { why: `More than one terminal or server of this window can be “${session.name}”, so coai does not choose one.` };
+function openWay(name: string, place: Place, saved: SavedRecord | 'unsure' | undefined, ports: GateGoPorts): Way {
+  const open = ports.terminals().filter((one) => place.fits(one, name) !== 'no');
+  if (open.length === 0) {
+    return savedWay(name, saved, ports);
   }
 
-  return open.length === 1 ? { go: open[0]!.show } : savedWay(session, ports);
+  return open.length === 1 && place.fits(open[0]!, name) === 'yes' ? { go: open[0]!.show } : { why: `More than one terminal or server of this window can be “${name}”, so coai does not choose one.` };
 }
 
-function savedWay(session: GateSession, ports: GateGoPorts): Way {
-  const saved = session.saved();
+function savedWay(name: string, saved: SavedRecord | 'unsure' | undefined, ports: GateGoPorts): Way {
+  if (saved === 'unsure') {
+    return { why: `“${name}” is not open in this window, and coai cannot say for certain that the saved session of this name is the one that asks. Open it in Saved Sessions.` };
+  }
 
-  return saved === undefined ? { why: `“${session.name}” is not open in this window and is not in Saved Sessions.` } : { go: () => { ports.attach(saved); } };
+  return saved === undefined ? { why: `“${name}” is not open in this window and is not in Saved Sessions.` } : { go: () => { ports.attach(saved); } };
 }
 
 /** “Go to …”: the number is copied first, so it is there to paste when the terminal shows. A clipboard that refuses does not stop the way. */
 export async function goToGateSession(fileId: string, session: GateSession, ports: GateGoPorts): Promise<void> {
-  const way = wayTo(session, ports);
+  const way = session.way(ports);
   const number = numberCopy(fileId);
   const report = await ports.copier.copy(() => ('go' in way ? { ...number, done: `Copied ${fileId}. Paste it into “${session.name}”.` } : number));
   if ('go' in way) {

@@ -78,6 +78,13 @@ function targetOf(started: { readonly shellPath?: unknown; readonly shellArgs?: 
   return certain ? { destination: String(destination), port: ports.map(String)[0] } : undefined;
 }
 
+/** Where a terminal of creds goes, `user@host:port`, when the words that it was started with say it for certain. */
+export function terminalPlace(started: object): string | undefined {
+  const target = targetOf(started);
+
+  return target === undefined ? undefined : placeKey(target);
+}
+
 const openServers = (terminals: readonly OpenTerminal[]): readonly Open[] =>
   terminals.filter((one) => !one.ended && one.name.startsWith(TITLE_PREFIX)).map((one) => {
     const target = targetOf(one.creationOptions);
@@ -249,7 +256,10 @@ const SERVER = { key: 'server', label: 'Servers' } as const;
 
 /** The key names the PLACE, so a file, or a panel that is still open, never belongs to another server that has the same name now. */
 const sideOf = (key: string, label: string, run: GateSide['run'], one: Open, entry?: Entry): GateSide =>
-  ({ key: `${SERVER.key}:${key}`, label, run, server: entry === undefined ? { names: namesIn(one) } : { names: [...new Set([...namesIn(one), titleOf(entry)])], entry: entry.id } });
+  ({ key: `${SERVER.key}:${key}`, label, run, server: entry === undefined ? { names: namesIn(one), ...placed(placeOf(one)) } : { names: [...new Set([...namesIn(one), titleOf(entry)])], place: entry.place, entry: entry.id } });
+
+const placeOf = (one: Open): string | undefined => (one.target === undefined ? undefined : placeKey(one.target));
+const placed = (place: string | undefined): { readonly place?: string } => (place === undefined ? {} : { place });
 
 const namesIn = (one: Open): readonly string[] => [...new Set(one.titles.map(nameIn))];
 

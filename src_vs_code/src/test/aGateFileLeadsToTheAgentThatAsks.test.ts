@@ -19,8 +19,8 @@ const WINDOWS: LocalHere = { machine: MACHINE, host: '0b0b0b0b', hostLabel: 'pc'
 const WSL: LocalHere = { ...WINDOWS, window: { kind: 'wsl', distro: 'Ubuntu' }, home: '/home/me' };
 const UBUNTU = { key: 'wsl:Ubuntu', label: 'WSL: Ubuntu' };
 /** A server whose entry in CredsForDevs is known, and one that only its terminal's title names. */
-const SERVER = { key: 'server:me@rose.example:22', label: 'rose', server: { names: ['plants / rose'], entry: 'entry-1' } };
-const NAMED = { ...SERVER, server: { names: ['plants / rose'] } };
+const SERVER = { key: 'server:me@rose.example:22', label: 'rose', server: { names: ['plants / rose'], place: 'me@rose.example:22', entry: 'entry-1' } };
+const NAMED = { ...SERVER, server: { names: ['plants / rose'], place: 'me@rose.example:22' } };
 
 const file = (over: Partial<GateRow> = {}): GateRow => ({
   fileId: 'abc123.design-1', gate: 'design', repo: '/work/garden', branch: 'feat/plants', title: 'Where the plants live', created: '2026-12-30T10:00:00Z', state: 'waiting', path: '/p/gate.html', sha256: 'a'.repeat(64),
@@ -58,21 +58,21 @@ test('only the saved sessions of the file\'s own side count', () => {
   assert.equal(asks(NAMED, rose('s', held)), 's');
   assert.equal(asks(SERVER, saved('s', held)), undefined);
   assert.equal(asks(SERVER, rose('s', { ...held, hostEntryId: 'entry-2' })), undefined, 'another server of the same name');
-  assert.equal(asks({ ...NAMED, server: { names: ['lily'] } }, rose('s', held)), undefined);
+  assert.equal(asks({ ...NAMED, server: { names: ['lily'] } }, rose('s', held)), 's', 'the server has another name now, and the conversation is the same');
   assert.equal(asks(undefined, saved('s', held)), undefined, 'Windows itself runs no tmux');
 });
 
 const NOT_ONE = 'More than one terminal or server of this window can be “work”, so coai does not choose one.';
 
 /** What one press of "Go to" did. */
-async function pressed(session: GateSession, titles: readonly string[], clipboard = true): Promise<string[]> {
+async function pressed(session: GateSession, titles: readonly (string | { readonly name: string; readonly place: string })[], clipboard = true): Promise<string[]> {
   const did: string[] = [];
   await goToGateSession('abc123.design-1', session, {
     copier: textCopier({
       writeText: (text) => { did.push(`copied ${text}`); return clipboard ? Promise.resolve() : Promise.reject(new Error('held')); },
       say: (message) => { did.push(`bar: ${message}`); return { dispose: () => undefined }; },
     }),
-    terminals: () => titles.map((name, at) => ({ name, show: () => { did.push(`show ${at}`); } })),
+    terminals: () => titles.map((one, at) => ({ ...(typeof one === 'string' ? { name: one } : one), show: () => { did.push(`show ${at}`); } })),
     attach: (record) => { did.push(`attach ${record.hostEntryId}/${record.sessionName}`); },
     say: (sentence) => { did.push(`say: ${sentence}`); },
   });
@@ -96,15 +96,20 @@ test('"Go to" copies the number, then shows the one terminal of that side, attac
 });
 
 test('two servers of one name: a title does not say which, and a name alone attaches nothing', async () => {
-  const go = (side: GateRow['side'], records: readonly SavedRecord[], titles: readonly string[] = []): Promise<string[]> =>
+  const go = (side: GateRow['side'], records: readonly SavedRecord[], titles: Parameters<typeof pressed>[1] = []): Promise<string[]> =>
     pressed(gateSession(file({ ...(side === undefined ? {} : { side }), terminal: 'work', caller: CONVERSATION }), () => records, WINDOWS)!, titles).then((did) => did.slice(2));
   const shared = { ...SERVER, server: { ...SERVER.server, shared: true as const } };
   const nowhere = ['say: “work” is not open in this window and is not in Saved Sessions. Copied abc123.design-1.'];
 
-  assert.deepEqual(await go(shared, [rose('work')], ['Creds SSH: plants / rose [work]']), [`say: ${NOT_ONE} Copied abc123.design-1.`]);
+  const name = 'Creds SSH: plants / rose [work]';
+  const unsure = ['say: “work” is not open in this window, and coai cannot say for certain that the saved session of this name is the one that asks. Open it in Saved Sessions. Copied abc123.design-1.'];
+
+  assert.deepEqual(await go(shared, [rose('work')], [name]), [`say: ${NOT_ONE} Copied abc123.design-1.`]);
+  assert.deepEqual(await go(shared, [], [{ name, place: 'me@other.example:22' }, { name, place: 'me@rose.example:22' }]), ['show 1'], 'the words it was started with say which server it is');
+  assert.deepEqual(await go(SERVER, [], [{ name, place: 'me@other.example:22' }]), nowhere, 'a server of this name that was opened after the files were read');
   assert.deepEqual(await go(shared, [rose('work')]), ['attach entry-1/work'], 'the entry says which server it is');
   assert.deepEqual(await go(SERVER, [rose('work', { hostEntryId: 'entry-2' })]), nowhere);
-  assert.deepEqual(await go(NAMED, [rose('work')]), nowhere);
+  assert.deepEqual(await go(NAMED, [rose('work')]), unsure);
   assert.deepEqual(await go(NAMED, [rose('work', { claudeSessionId: CONVERSATION })]), ['attach entry-1/work'], 'the conversation says it too');
 });
 

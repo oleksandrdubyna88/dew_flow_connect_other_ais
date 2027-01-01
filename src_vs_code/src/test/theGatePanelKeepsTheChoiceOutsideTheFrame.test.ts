@@ -254,7 +254,7 @@ test('opened again in another language the panel says the same file in other wor
   let answered = (): void => undefined;
   let recorded = true;
   const went: string[] = [];
-  let session: GateSession | undefined = { name: 'garden', fits: () => true, shared: false, still: () => true, saved: () => undefined };
+  let session: GateSession | undefined = { name: 'garden', way: () => ({ why: 'not asked here' }) };
   const host = (): import('../gatePanel').GatePanelHost => ({
     executable: () => '', latest: () => row, onChoice: () => { answered(); }, language: () => language,
     session: () => session, copyNumber: (id) => { went.push(id); }, goTo: (id, to) => { went.push(`${id} ${to.name}`); },

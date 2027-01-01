@@ -169,7 +169,7 @@ test('a server that the SSH configuration does not name for certain goes through
   assert.match(body, /lilies · garden · feat\/plants/);
   assert.deepEqual(asked, ['t', 'l'], 'each server once');
   const [row] = allRows(own, sides.state()) as OtherRow[];
-  assert.deepEqual(row!.side.server, { names: ['not opened to agents', 'tulips', 'farm / tulips'], entry: 't' }, 'each name that a terminal of it may have, and its entry');
+  assert.deepEqual(row!.side.server, { names: ['not opened to agents', 'tulips', 'farm / tulips'], place: 'root@10.0.0.3:22', entry: 't' }, 'each name that a terminal of it may have, and its entry');
   assert.deepEqual(await sides.page(row!), { html: PAGE });
   const long = await sides.choose(row!, 'neither', 'x'.repeat(8000));
   assert.equal(long.done, false);
@@ -202,5 +202,5 @@ test('two servers whose terminals have one title are marked: the title does not 
     home: homeWith(''),
   }).sides();
 
-  assert.deepEqual((sides as readonly GateSideName[]).map((side) => side.server), [{ names: ['rose'], shared: true }, { names: ['rose'], shared: true }, { names: ['lily'] }]);
+  assert.deepEqual((sides as readonly GateSideName[]).map((side) => side.server), [{ names: ['rose'], place: 'me@10.0.0.1:22', shared: true }, { names: ['rose'], place: 'me@10.0.0.2:22', shared: true }, { names: ['lily'], place: 'me@10.0.0.3:22' }]);
 });

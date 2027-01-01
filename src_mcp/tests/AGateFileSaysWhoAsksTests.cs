@@ -55,7 +55,7 @@ public sealed class AGateFileSaysWhoAsksTests : FakeCliRoundTests
         var asked = tmux.Asked.Should().ContainSingle().Which;
         asked.Arguments.Should().Equal("display-message", "-p", "-t", "%7", "#{session_name}");
         asked.Timeout.Should().BePositive();
-        (asked.Timeout + asked.DrainGrace).Should().BeLessThanOrEqualTo(TimeSpan.FromSeconds(2), "a tmux that hangs holds no round up");
+        (asked.Timeout + asked.DrainGrace).Should().BeLessThanOrEqualTo(TimeSpan.FromSeconds(1), "a tmux that hangs holds no round up");
     }
 
     [Theory]
