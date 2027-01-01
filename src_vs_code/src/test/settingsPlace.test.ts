@@ -1,9 +1,12 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { test } from 'node:test';
 
 import { BACKUP_PLACE } from '../backupProbe';
 import { chooseSettingsTab, heldSettingsTab, moveSettingsTo } from '../settingsPlace';
+import type { SettingsHost } from '../settingsPanel';
+import { installEditor, recordingEditor } from './shellHarness';
 
 const HEALTH = 'consultants/consultant';
 const PLAIN = 'setup/keys';
@@ -32,4 +35,28 @@ test('a move that changes nothing that is read, or on a hidden page, tells the p
   assert.deepEqual(moved(BACKUP_PLACE, BACKUP_PLACE), { shown: [BACKUP_PLACE], renders: 0 });
   assert.equal(moved(HEALTH, 'models').renders, 0, 'both show the health');
   assert.deepEqual(moved(PLAIN, BACKUP_PLACE, false), { shown: [BACKUP_PLACE], renders: 0 }, 'hidden: showing it again renders');
+});
+
+test('a command that names Setup > MCP server on a page that is open and visible asks for that render too', () => {
+  const editor = recordingEditor();
+  const nothing = { dispose: () => undefined };
+  const page = { reveal: () => undefined, onDidDispose: () => nothing, webview: { html: '', postMessage: () => Promise.resolve(true) } };
+  Object.assign(editor.vscode, { Disposable: { from: () => nothing } });
+  Object.assign(editor.vscode['window'] as object, { createWebviewPanel: () => page });
+  const restoreEditor = installEditor(editor);
+  try {
+    const { openSettings } = createRequire(__filename)('../settingsPanel') as { readonly openSettings: (host: SettingsHost, requested?: unknown) => void };
+    const renderedOn: string[] = [];
+    const host = {
+      attachSettings: () => undefined,
+      settingsResourceRoot: () => ({}),
+      showPlace: (requested: unknown) => { moveSettingsTo(requested, { visible: () => true, show: () => undefined, render: () => { renderedOn.push(heldSettingsTab()); } }); },
+    } as unknown as SettingsHost;
+    openSettings(host, PLAIN);
+    openSettings(host, BACKUP_PLACE);
+
+    assert.deepEqual(renderedOn, [BACKUP_PLACE]);
+  } finally {
+    restoreEditor();
+  }
 });
