@@ -19,7 +19,8 @@ import { chatModelPresetsFrom, vendorOfPreset, type ModelPreset } from './chatPr
 import { savedModels } from './chatConfig';
 import { anyHeld, paintEach, SurfaceSlot } from './surfaceSlot';
 import { filledSidebarState, paintSidebarInStages, sidebarState, type SidebarReads } from './firstPaint';
-import { chooseSettingsTab, heldSettingsTab, type SettingsHost } from './settingsPanel';
+import type { SettingsHost } from './settingsPanel';
+import { heldSettingsTab, moveSettingsTo } from './settingsPlace';
 import { moduleOfPlace } from './catalogPlaces';
 import { EmbeddedPages, type EmbeddedDoor } from './embeddedPages';
 import { loadShellModule, MODULE_PAGES, MODULE_SESSIONS, type SessionsModuleDoor } from './hostRuntime';
@@ -1528,10 +1529,16 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       .then(() => this.render());
   }
 
-  /** The command asked for a tab of a Settings page already open: the page is told, and nothing repaints. */
-  showSettingsTab(tab: string): void {
-    this.settingsTab.post({ type: 'showTab', id: tab });
-    this.embedded?.changed();
+  /** A place was chosen on the open Settings page, by a press on it or by a command that names one (`settingsPlace.ts`). */
+  showPlace(requested: unknown): void {
+    moveSettingsTo(requested, {
+      visible: () => this.settingsTab.view?.visible === true,
+      show: (id) => {
+        this.settingsTab.post({ type: 'showTab', id });
+        this.embedded?.changed();
+      },
+      render: () => { void this.render(); },
+    });
   }
 
   /**
@@ -1571,14 +1578,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       // Held by the host, never drawn into the markup (D6), and answered with the tab now held: a page
       // that was repainted while the press was on its way shows the tab the person chose, and a page
       // that already shows it re-selects it, which changes nothing.
-      const before = heldSettingsTab();
-      const shown = chooseSettingsTab(m.id);
-      from.post({ type: 'showTab', id: shown });
-      this.embedded?.changed();
-      // Onto or off the Consultant tab: a render decides whether its health is watched (the whole-branch review, N2).
-      if (consultantTabShowing(true, before) !== consultantTabShowing(true, shown)) {
-        void this.render();
-      }
+      this.showPlace(m.id);
     }
   }
 

@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 
-import { placeOf } from './catalogPlaces';
 import { SETTINGS_LOADING } from './settingsPage';
+import { chooseSettingsTab } from './settingsPlace';
 import { pushTextControlsTo } from './textControlsHost';
 
 /**
@@ -14,35 +14,12 @@ import { pushTextControlsTo } from './textControlsHost';
 /** What the panel offers this host — its own surface to attach, and a way to move the open tab. */
 export interface SettingsHost {
   attachSettings(panel: vscode.WebviewPanel): void;
-  showSettingsTab(tab: string): void;
+  showPlace(requested: unknown): void;
   /** The one folder of the extension the Settings webview may read files from: `dist/pages`, where the pages of its Prompts & Commands and Plans tabs are (D2).*/
   settingsResourceRoot(): vscode.Uri;
 }
 
 let panel: vscode.WebviewPanel | undefined;
-
-/**
- * Which place is open (`catalogPlaces.ts`). Held HERE rather than on the page, because a repaint replaces the whole
- * document; a module variable, not a setting, so closing and reopening the tab in this window keeps it and nothing on
- * disk needs validating. Empty means the first tab.
- *
- * <p>One place, since E5.1 step 5 of the "one model catalog" plan removed the old page and the preview switch that
- * chose between the two: an old tab id (`coai.openSettings('gate')`, a keybinding, a notification's link) is taken to its
- * place by `placeOf` through `OLD_TAB_PLACES`.</p>
- */
-let held = '';
-
-/** The place the page should show — always one that exists. */
-export function heldSettingsTab(): string {
-  return placeOf(held, '');
-}
-
-/** A place was chosen, on the page or by the command's argument; anything unknown changes nothing. */
-export function chooseSettingsTab(requested: unknown): string {
-  held = placeOf(requested, held);
-
-  return held;
-}
 
 /**
  * Opens the one Settings tab of this window, or brings it back — on `requested`, when that names a tab.
@@ -52,13 +29,13 @@ export function chooseSettingsTab(requested: unknown): string {
  * find it on the second.</p>
  */
 export function openSettings(host: SettingsHost, requested?: unknown): void {
-  const shown = chooseSettingsTab(requested);
   if (panel !== undefined) {
     panel.reveal();
-    host.showSettingsTab(shown);
+    host.showPlace(requested);
 
     return;
   }
+  chooseSettingsTab(requested);
 
   panel = vscode.window.createWebviewPanel(
     'coaiSettings',
