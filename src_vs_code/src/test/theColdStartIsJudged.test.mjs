@@ -23,3 +23,11 @@ test('the menu\'s time includes the extension\'s own start before the clock, and
   assert.deepEqual([judge(record(1_950)).m2.max, judge(record(1_950)).pass], [2_030, false]);
   assert.equal(judge(record(500, [{ name: 'moduleRequire:sessions', at: 9_085 }])).pass, false);
 });
+
+test('the module of the window\'s own start may be loaded before the clock, and the menu\'s time pays for its load', () => {
+  const loaded = (ms) => [{ name: 'moduleRequire:start', at: 9_081 }, { name: 'moduleEval:start', at: 9_082 }, { name: 'moduleLoaded:start', at: 9_081 + ms }];
+  assert.deepEqual([judge(record(1_900, loaded(15))).m2.max, judge(record(1_900, loaded(15))).pass], [1_995, true]);
+  assert.deepEqual([judge(record(1_900, loaded(30))).m2.max, judge(record(1_900, loaded(30))).pass], [2_010, false]);
+  assert.equal(judge(record(1_900, loaded(30).slice(0, 2))).pass, false, 'a load that did not end by the clock counts up to it');
+  assert.equal(judge(record(500, [...loaded(1), { name: 'moduleRequire:startup', at: 9_085 }])).pass, false, 'another module is still a warm window');
+});
