@@ -1,4 +1,5 @@
 import { LogPeriod, periodOf } from './logPeriod';
+import { OWN } from './roundStores';
 
 /**
  * What a message from the rounds log page MEANS, decided without a host.
@@ -45,6 +46,8 @@ export interface LogPageMessage {
    * made about the findings request, and the same answer: the request carries what it is about.</p>
    */
   readonly rounds?: unknown;
+  /** Which database the page drew its rows from (`ShownStore.token`): a read goes there, whatever is shown by now. */
+  readonly store?: unknown;
 }
 
 export type LogCommand =
@@ -63,8 +66,15 @@ export type LogCommand =
     readonly sessionId: string;
     readonly stage: string;
     readonly number: number;
+    readonly store: string;
   }
-  | { readonly kind: 'export'; readonly rows: readonly ExportedRow[] }
+  | { readonly kind: 'export'; readonly rows: readonly ExportedRow[]; readonly store: string }
+  /** The press on a database (issue #1256). */
+  | { readonly kind: 'store'; readonly key: string }
+  /** The person began to read the table: from now on no other database takes its place by itself. */
+  | { readonly kind: 'touched' }
+  /** *Where the data is…*: that table of Setup. */
+  | { readonly kind: 'whereTheDataIs' }
   /**
    * The Team server tab (1.3). A window chip's id is `<serverId>|<window>` and is
    * its OWN kind: reusing `usageWindow` would move the spending tab. Refresh and the server picker carry the server
@@ -111,6 +121,22 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
+/** The presses on the databases above the table; any other word is not one of them. */
+function storePressOf(command: unknown, id: string): LogCommand {
+  switch (command) {
+    case 'store':
+      return { kind: 'store', key: id };
+    case 'touched':
+    case 'whereTheDataIs':
+      return { kind: command };
+    default:
+      return IGNORE;
+  }
+}
+
+/** A page that names no database is an older one: its rows are this window's own. */
+const storeOf = (message: LogPageMessage): string => text(message.store) || OWN;
+
 /**
  * A findings request, believed only as far as it is complete.
  *
@@ -126,7 +152,7 @@ function findingsOf(message: LogPageMessage, key: string): LogCommand {
     : -1;
 
   return sessionId.length > 0 && stage.length > 0 && number >= 0
-    ? { kind: 'findings', key, sessionId, stage, number }
+    ? { kind: 'findings', key, sessionId, stage, number, store: storeOf(message) }
     : IGNORE;
 }
 
@@ -143,7 +169,7 @@ function exportOf(message: LogPageMessage): LogCommand {
     typeof row === 'object' && row !== null && typeof (row as { key?: unknown }).key === 'string'
     && (row as { key: string }).key.length > 0);
 
-  return usable.length === 0 ? IGNORE : { kind: 'export', rows: usable };
+  return usable.length === 0 ? IGNORE : { kind: 'export', rows: usable, store: storeOf(message) };
 }
 
 /**
@@ -196,7 +222,7 @@ export function logCommandOf(message: LogPageMessage | undefined | null): LogCom
     case 'teamTab':
       return teamTabOf(id);
     default:
-      return IGNORE;
+      return storePressOf(message.command, id);
   }
 }
 
@@ -226,11 +252,18 @@ export interface RoundsLogHooks {
    * findings request carries its round's identity: `latest.rows` is the unfiltered set as of the
    * last tick, and a row somebody selected may already have left it.</p>
    */
-  readonly onExport: (rows: readonly ExportedRow[]) => Promise<void>;
+  readonly onExport: (rows: readonly ExportedRow[], store: string) => Promise<void>;
   readonly onFindings: (
     key: string,
     round: { readonly sessionId: string; readonly stage: string; readonly number: number },
+    store: string,
   ) => Promise<void>;
+  /** A database was pressed: its rounds are shown once its whole log was read. */
+  readonly onStore: (key: string) => Promise<void>;
+  /** The person began to read the table. */
+  readonly onTouched: () => Promise<void>;
+  /** *Where the data is…*: open that table of Setup. */
+  readonly onWhereTheDataIs: () => Promise<void>;
   /** Open on the Gates tab: the panel of that gate file. */
   readonly onOpenGate: (key: string) => Promise<void>;
   /** ⟳ on the Gates tab: every side now, and the servers that are open in the terminals. */
@@ -260,8 +293,11 @@ const WORK: { readonly [K in Exclude<LogCommand['kind'], 'ready' | 'ignore'>]: (
   forget: (command, hooks) => hooks.onForget(command.provider),
   closeConsultation: (command, hooks) => hooks.onCloseConsultation(command.id),
   forgetChat: (command, hooks) => hooks.onForgetChat(command.provider, command.model),
-  export: (command, hooks) => hooks.onExport(command.rows),
-  findings: (command, hooks) => hooks.onFindings(command.key, { sessionId: command.sessionId, stage: command.stage, number: command.number }),
+  export: (command, hooks) => hooks.onExport(command.rows, command.store),
+  findings: (command, hooks) => hooks.onFindings(command.key, { sessionId: command.sessionId, stage: command.stage, number: command.number }, command.store),
+  store: (command, hooks) => hooks.onStore(command.key),
+  touched: (_command, hooks) => hooks.onTouched(),
+  whereTheDataIs: (_command, hooks) => hooks.onWhereTheDataIs(),
   openGate: (command, hooks) => hooks.onOpenGate(command.key),
   refreshGates: (_command, hooks) => hooks.onRefreshGates(),
   teamWindow: (command, hooks) => hooks.onTeamWindow(command.id),

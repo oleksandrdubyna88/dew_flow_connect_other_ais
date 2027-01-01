@@ -239,6 +239,23 @@ public sealed class TheRoundModesReadTheFolderOfClaudeTests : IDisposable
     }
 
     [Fact]
+    public void The_folder_that_a_window_gives_is_read_the_same_way_and_never_that_of_the_entry()
+    {
+        ClaudeNames(_named);
+        Round(_named, "of the entry", Newest);
+        Round(_around, "of the window", Newest.AddDays(-1));
+
+        var log = Parsed(Run("", _around, ["--log", "--paged", "--given-folder"]));
+
+        Subjects(log).Should().Equal("of the window");
+        log["store"]!["dataDir"]!.GetValue<string>().Should().Be(_around);
+        log["store"]!["client"]!.GetValue<string>().Should().Be("none");
+        var id = log["store"]!["id"]!.GetValue<string>();
+        Run("", _named, ["--log", "--paged", "--given-folder", "--store", id]).Code.Should().Be(75);
+        Run("", _root.At("unplugged"), ["--log", "--paged", "--given-folder"]).Code.Should().Be(74);
+    }
+
+    [Fact]
     public void Without_the_flags_the_log_is_what_it_was()
     {
         ClaudeNames(_named);

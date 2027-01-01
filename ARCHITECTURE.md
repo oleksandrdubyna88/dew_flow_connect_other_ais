@@ -67,7 +67,13 @@ the choice, each with `--claude-folder`, which takes the data folder from Claude
 (`gateRoadServers.ts`, issue #1218) with one rule more: only the person's press of ⟳ lists their files, one server after
 another. No timer and no view does. The sidebar lists only the files that wait for the person; the others, up to 200 for each side, are on the Gates tab of the
 Review rounds page (`gateLog.ts`, issue #1228), drawn from the same listings. While that page is open they are asked with `--history`, and a
-server always is, so that one press serves both places. Of the page's tabs only this one shows other sides: the rest is this side's database.
+server always is, so that one press serves both places. The other tabs show one database at a time.
+**Whose rounds these are** (issue #1256). The page asks the `coai-mcp` of each side for its log (`--log --claude-folder`): this side, the running WSL
+distros, and a server at the press. Each answer names its folder (`store`) and carries the rows (`row`), so no `coai.db` is opened across the WSL
+boundary. `roundStores.ts` opens the page on the store with the newest round and, once the person touched the page, only offers a newer one; the
+name above the table, the rows and the road of the next reads change together, and every read is bound to the folder that was listed (`--store`,
+exit 75 when it changed). Another store than the window's own is read only. Setup names the same places, and "Use one folder" (`oneFolder.ts`) copies
+what the window wrote (`window: true` in `shared/data-inventory.json`) into the folder of Claude Code, checks it, and changes the setting last.
 For a server's file Open fetches the page, and Send records the choice without a new list. A session's terminal says where its own ssh goes. When the user's SSH configuration leads to the
 same place (`ssh -G`, `sshConfigMatch.ts`) by that very host name, or by exactly one `Host` line, the server is asked over
 plain ssh, which never asks anything. Any other server, and always one behind a jump host or in a plain Connect terminal, goes

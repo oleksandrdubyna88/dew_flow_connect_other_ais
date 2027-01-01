@@ -1,0 +1,283 @@
+import '../../scripts/inRunFolder.cjs';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { TITLE_PREFIX } from '../credsSessionContract';
+import { serverNames } from '../gateRoadServers';
+import { type GateRoad, type GateSide, sideCommand, type SideRun } from '../gateSides';
+import { isLeftBehind, OWN, RoundStores, type StorePorts } from '../roundStores';
+import type { StoreRun } from '../roundStoreRead';
+
+/** One database behind a `coai-mcp`: what it answers, and what it was asked. */
+class Folder {
+  readonly asked: string[][] = [];
+  readonly inputs: string[] = [];
+  id = 'a1';
+  /** Held answers: each call waits until it is let go. */
+  gate: Promise<void> | undefined;
+  answer: SideRun | undefined;
+
+  constructor(readonly dir: string, public newest: string, public client: 'claude' | 'none' = 'claude') {}
+
+  run: StoreRun = async (args, call) => {
+    this.asked.push([...args]);
+    this.inputs.push(call.input ?? '');
+    await this.gate;
+    const bound = args.indexOf('--store');
+    if (this.answer !== undefined) {
+      return this.answer;
+    }
+    if (bound >= 0 && args[bound + 1] !== this.id) {
+      return { code: 75, output: '', stderrTail: 'the data folder changed since the rounds were listed; list them again' };
+    }
+
+    return { code: 0, output: this.said(args) };
+  };
+
+  private said(args: readonly string[]): string {
+    if (args[0] === '--findings-many') {
+      const keys = JSON.parse(this.inputs.at(-1)!) as { sessionId: string; stage: string; number: number }[];
+
+      return JSON.stringify({ rounds: keys.map((key) => ({ ...key, known: true, findings: [{ ordinal: 1, title: `of ${this.dir}` }] })) });
+    }
+    if (args[0] === '--findings') {
+      return JSON.stringify({ findings: [{ ordinal: 1, title: `of ${this.dir}` }] });
+    }
+
+    return JSON.stringify({
+      paged: true,
+      rounds: this.newest === '' ? [] : [{
+        sessionId: `s-${this.dir}`, repoPath: '/w/repo', branch: 'main', stage: 'CodeReview', number: 1, startedUtc: this.newest, accepted: 1, rejected: 0, foundCount: 1, cursor: 'c', resolvedUtc: '',
+        row: { subject: `round of ${this.dir}`, status: 'done', verdict: 'proceed', gating: 0, completedUtc: this.newest, tokensIn: 0, tokensOut: 0, reviewers: [
+          { provider: 'codex', role: 'Architecture', status: 'done', findings: 1, seconds: 5, note: '' }, { provider: 'gemini', role: 'Architecture', status: 'timeout', findings: 0, seconds: 9, note: '' }] },
+      }],
+      blindSpots: [], defended: [], totals: { rounds: 1, findings: 1, accepted: 1, rejected: 0, gating: 0, tokensIn: 0, tokensOut: 0, costUsd: 0 },
+      store: { id: this.id, dataDir: this.dir, client: this.client, ...(this.newest === '' ? {} : { newestRound: this.newest }) },
+    });
+  }
+}
+
+const DAY = (day: string, time = '10:00'): string => `2026-12-${day}T${time}:00.000Z`;
+const side = (label: string, folder: Folder): GateSide => ({ key: `wsl:${label}`, label: `WSL: ${label}`, run: folder.run });
+const road = (...sides: GateSide[]): GateRoad => ({ name: { key: 'wsl', label: 'WSL' }, sides: () => Promise.resolve(sides) });
+
+function stores(own: Folder, claude: Folder, more: Partial<StorePorts> = {}): { stores: RoundStores; landed: () => number } {
+  let landed = 0;
+  const all = new RoundStores({
+    here: 'Windows', ownFolder: () => own.dir, claude: claude.run, inFolder: () => own.run, samePlace: (one, other) => Promise.resolve(one === other),
+    roads: [], servers: { names: () => [], road: road() }, seen: () => [], kept: () => [], since: () => '', ...more,
+  }, () => { landed += 1; });
+
+  return { stores: all, landed: () => landed };
+}
+
+const KEY = { sessionId: 's', stage: 'CodeReview', number: 1 };
+
+test('the page opens on the database with the newest round, and says whose it is', async () => {
+  const own = new Folder('D:\\old', DAY('11'), 'none');
+  const claude = new Folder('D:\\data', DAY('20'));
+  const wsl = new Folder('/home/ann/coai-data', DAY('31'));
+  const { stores: all } = stores(own, claude, { roads: [road(side('Ubuntu', wsl))] });
+
+  all.pageOpened();
+  assert.equal(all.shown().token, OWN, 'the window\'s own rounds are there at once');
+  await all.look();
+
+  const shown = all.shown();
+  assert.equal(shown.store.label, 'WSL: Ubuntu');
+  assert.equal(shown.store.folder, '/home/ann/coai-data');
+  assert.equal(shown.read?.sessions[0]?.rounds[0]?.subject, 'round of /home/ann/coai-data');
+  assert.equal(shown.read?.sessions[0]?.rounds[0]?.reviewers, '1 of 2 reviewers answered');
+  assert.equal(shown.read?.sessions[0]?.rounds[0]?.tokensIn, undefined, 'nobody counted the tokens: that is no zero');
+  assert.deepEqual(all.list().map((one) => [one.label, one.folder]), [['This window', 'D:\\old'], ['Windows', 'D:\\data'], ['WSL: Ubuntu', '/home/ann/coai-data']]);
+  assert.equal(all.offer(), undefined);
+});
+
+test('one folder under the window and Claude Code is one database, and nothing warns of it', async () => {
+  const both = new Folder('D:\\data', DAY('20'));
+  const { stores: all } = stores(both, both);
+
+  all.pageOpened();
+  await all.look();
+
+  assert.deepEqual(all.list().map((one) => [one.key, one.label, one.claude]), [[OWN, 'Windows', true]]);
+  assert.equal(all.shown().token, OWN);
+  assert.equal(isLeftBehind(all.shown().store, all.list()), false);
+});
+
+test('after the person touched the page a newer round is only offered, and the press takes it', async () => {
+  const own = new Folder('D:\\data', DAY('20'));
+  const wsl = new Folder('/home/ann/coai-data', DAY('10'));
+  const { stores: all } = stores(own, own, { roads: [road(side('Ubuntu', wsl))] });
+  all.pageOpened();
+  await all.look();
+  assert.equal(all.shown().token, OWN);
+
+  all.touch();
+  wsl.newest = DAY('21');
+  await all.look();
+
+  assert.equal(all.shown().token, OWN, 'nothing changes under a person who reads');
+  assert.equal(all.offer()?.label, 'WSL: Ubuntu');
+  await all.choose(all.offer()!.key);
+  assert.equal(all.shown().store.label, 'WSL: Ubuntu');
+  assert.equal(all.offer(), undefined);
+});
+
+test('a database that does not answer leaves the one that is shown, and says why', async () => {
+  const own = new Folder('D:\\data', DAY('20'));
+  const wsl = new Folder('/home/ann/coai-data', DAY('10'));
+  const { stores: all } = stores(own, own, { roads: [road(side('Ubuntu', wsl))] });
+  all.pageOpened();
+  await all.look();
+  wsl.answer = { code: -1, output: '', ended: 'timeout' };
+
+  await all.choose('wsl:Ubuntu');
+
+  assert.equal(all.shown().token, OWN);
+  assert.deepEqual(all.problem(), { key: 'wsl:Ubuntu', label: 'WSL: Ubuntu', why: 'it did not answer in 8 seconds' });
+  wsl.answer = undefined;
+  await all.choose('wsl:Ubuntu');
+  assert.equal(all.problem(), undefined);
+  assert.equal(all.shown().store.label, 'WSL: Ubuntu');
+});
+
+test('the last press wins, whatever answers first', async () => {
+  const own = new Folder('D:\\data', DAY('20'));
+  const slow = new Folder('/home/ann/slow', DAY('10'));
+  const quick = new Folder('/home/ann/quick', DAY('10'));
+  const { stores: all } = stores(own, own, { roads: [road(side('Slow', slow), side('Quick', quick))] });
+  all.pageOpened();
+  await all.look();
+  let go = (): void => undefined;
+  slow.gate = new Promise((resolve) => { go = resolve; });
+
+  const first = all.choose('wsl:Slow');
+  await all.choose('wsl:Quick');
+  go();
+  await first;
+
+  assert.equal(all.shown().store.label, 'WSL: Quick');
+});
+
+test('what a round found is read from the database of its row, also when another one is shown by now', async () => {
+  const own = new Folder('D:\\data', DAY('20'));
+  const wsl = new Folder('/home/ann/coai-data', DAY('31'));
+  const { stores: all } = stores(own, own, { roads: [road(side('Ubuntu', wsl))] });
+  all.pageOpened();
+  await all.look();
+  const { token } = all.shown();
+  await all.choose(OWN);
+  assert.equal(all.shown().token, OWN);
+
+  const found = await all.findings(token, KEY);
+
+  assert.equal(found.findings[0]?.title, 'of /home/ann/coai-data');
+  assert.deepEqual(wsl.asked.at(-1)?.slice(-3), ['--claude-folder', '--store', 'a1']);
+  assert.equal((await all.findings('nobody#1', KEY)).state, 'failed', 'a page of an earlier window names a database that nobody knows');
+});
+
+test('a folder that changed since its rounds were listed gives no findings of the new one, and the list is read again', async () => {
+  const own = new Folder('D:\\data', DAY('20'));
+  const wsl = new Folder('/home/ann/coai-data', DAY('31'));
+  const { stores: all } = stores(own, own, { roads: [road(side('Ubuntu', wsl))] });
+  all.pageOpened();
+  await all.look();
+  const { token } = all.shown();
+  wsl.id = 'b2';
+
+  const found = await all.findingsMany(token, [KEY, { ...KEY, number: 2 }]);
+
+  assert.deepEqual(found.map((one) => one.found.state), ['failed', 'failed']);
+  await all.look();
+  assert.equal(all.shown().token, 'wsl:Ubuntu#b2');
+});
+
+test('the keys of an export travel on stdin, in parts for a server', async () => {
+  const own = new Folder('D:\\data', DAY('20'));
+  const plants = new Folder('/srv/coai', DAY('12'));
+  let listed = 0;
+  const servers: StorePorts['servers'] = {
+    names: () => ['plants'],
+    road: { name: { key: 'servers', label: 'servers' }, onRequest: true, sides: () => { listed += 1; return Promise.resolve([{ key: 'x', label: 'plants', run: plants.run }]); } },
+  };
+  const { stores: all } = stores(own, own, { servers });
+  all.pageOpened();
+  await all.look();
+  assert.equal(listed, 0, 'a server is asked only at a press');
+  assert.equal(all.list().at(-1)?.state, 'ask');
+
+  await all.choose('server:plants');
+  const keys = Array.from({ length: 50 }, (_, number) => ({ ...KEY, number }));
+  const found = await all.findingsMany(all.shown().token, keys);
+
+  assert.equal(listed, 1);
+  assert.equal(found.length, 50);
+  assert.ok(found.every((one) => one.found.state === 'loaded'));
+  const many = plants.asked.filter((args) => args[0] === '--findings-many');
+  assert.deepEqual(many.map((args) => args[2]), ['-', '-']);
+  await all.look();
+  assert.equal(plants.asked.filter((args) => args[0] === '--log').length, 1, 'no timer reads a server again');
+});
+
+test('Claude Code writes elsewhere: that is said only when it has a newer round there', async () => {
+  const own = new Folder('D:\\old', DAY('11'), 'none');
+  const claude = new Folder('D:\\data', DAY('10'));
+  const { stores: all } = stores(own, claude);
+  await all.look();
+  assert.equal(isLeftBehind(all.shown().store, all.list()), false);
+
+  claude.newest = DAY('12');
+  await all.look();
+  assert.equal(isLeftBehind(all.shown().store, all.list()), true);
+  assert.equal(all.shown().token, OWN, 'with the page closed nothing is opened');
+  assert.ok(claude.asked.every((args) => args.includes('1')), 'and no whole log is read');
+});
+
+test('a coai-mcp that does not know the folder of Claude Code shows nothing of another folder, and this window goes on as before', async () => {
+  const own = new Folder('D:\\data', DAY('20'));
+  own.answer = { code: 64, output: 'usage' };
+  const wsl = new Folder('/home/ann/coai-data', DAY('31'));
+  wsl.answer = { code: 0, output: JSON.stringify({ paged: true, rounds: [], blindSpots: [], defended: [], totals: {} }) };
+  const none = new Folder('/', DAY('31'));
+  none.answer = { code: 127, output: 'coai-mcp-not-found' };
+  const { stores: all } = stores(own, own, { roads: [road(side('Ubuntu', wsl), side('docker', none))] });
+  all.pageOpened();
+  await all.look();
+
+  assert.deepEqual(all.list().map((one) => [one.label, one.state]), [['Windows', 'old'], ['WSL: Ubuntu', 'old']]);
+  assert.equal(all.shown().token, OWN);
+  assert.equal(isLeftBehind(all.shown().store, all.list()), false);
+});
+
+test('a look that brought nothing new draws nothing', async () => {
+  const own = new Folder('D:\\data', DAY('20'));
+  const { stores: all, landed } = stores(own, own);
+  await all.look();
+  const after = landed();
+
+  await all.look();
+
+  assert.equal(landed(), after);
+});
+
+test('a moment may travel to another side, and no word that a shell gives a meaning to', () => {
+  assert.ok(sideCommand(['--log', '--since', '2026-12-31T22:00:00.000Z']) !== undefined);
+  for (const word of ['a b', '$(x)', 'a;b', '`x`', "'", '', '*', '/etc']) {
+    assert.equal(sideCommand([word]), undefined, word);
+  }
+});
+
+test('the servers of the open terminals are named without a call', () => {
+  const terminal = (name: string, ended = false): { name: string; ended: boolean; creationOptions: object } => ({ name, ended, creationOptions: {} });
+
+  assert.deepEqual(serverNames([terminal(`${TITLE_PREFIX}plants [main]`), terminal(`${TITLE_PREFIX}plants [other]`), terminal(`${TITLE_PREFIX}gone`, true), terminal('bash')]), ['plants']);
+});
+
+test('a side that is not up is named and not started, and an old folder stays readable', async () => {
+  const own = new Folder('D:\\data', DAY('20'));
+  const { stores: all } = stores(own, own, { roads: [road()], seen: () => ['Windows', 'WSL: Ubuntu', 'macOS'], kept: () => ['D:\\old'] });
+  await all.look();
+
+  assert.deepEqual(all.list().map((one) => [one.label, one.state, one.kept ?? false]), [
+    ['Windows', 'ready', false], ['The old folder', 'ready', true], ['WSL: Ubuntu', 'stopped', false], ['macOS', 'unreached', false]]);
+});

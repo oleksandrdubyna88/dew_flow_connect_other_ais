@@ -86,6 +86,7 @@ public static class BackupSet
         new("settings.json", false, BackupFate.Never),
         new("settings.json.bak", false, BackupFate.Never),
         new("settings.lock", false, BackupFate.Never),
+        new("phrases.json", false, BackupFate.Never),
         new("settings.v1-removed.json", false, BackupFate.Never),
         new("migrations/", true, BackupFate.Never),
         new("schemas/", true, BackupFate.Never),

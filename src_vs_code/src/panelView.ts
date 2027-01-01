@@ -95,6 +95,8 @@ import { pathSidesOf, type PathSides } from './pathSides';
 import { thisSideLabel } from './consultantSides';
 import { cardColumns } from './cardColumns';
 import { promptPreview } from './promptPreview';
+import type { RoundStore } from './roundStores';
+import { dataPlacesHtml, type OneFolderResult } from './roundStoresHtml';
 
 /**
  * The panel's HTML, as a pure function of what it shows.
@@ -210,6 +212,8 @@ export interface PanelState {
    * D2). Never written from here, never `stat`ed. Absent draws none.
    */
   readonly otherSideData?: readonly OtherSideDataDirectory[] | undefined;
+  /** Every place where coai keeps data, and what the last "Use one folder" came to (issue #1256). Absent while the block does not show. */
+  readonly places?: { readonly here: string; readonly stores: readonly RoundStore[]; readonly result?: OneFolderResult };
   /** The questions the consultants are answering, and those finished a short while ago — Active questions' first stage. */
   readonly qconsults?: readonly QuestionConsult[] | undefined;
   /**
@@ -1771,7 +1775,7 @@ export function serverBody(state: PanelState): string {
 ${published}
 <div class="hint">Changes here are saved for the server straight away; it reads them when your MCP client next starts it. The config block in the ⋯ menu of the ConnectOtherAIs sidebar is pasted once, when you first set it up.</div>
 <button class="link" data-command="checkForUpdate">Check again</button>
-${storageBlock(state.storage, storagePathsOf(state))}
+${storageBlock(state.storage, storagePathsOf(state), placesOf(state))}
 ${state.backup === undefined ? '' : backupBlockHtml(backupModel(state.backup), HELP.backup)}`;
 }
 
@@ -1855,7 +1859,10 @@ function storagePathsOf(state: PanelState): StoragePaths {
   return { findings: state.pathFindings ?? [], sides: pathSidesOf(state.sides, state.hostFamily ?? hostFamily()), otherSideData: state.otherSideData ?? [] };
 }
 
-function storageBlock(storage: DataLocation | undefined, paths: StoragePaths): string {
+/** The table of every place, or nothing while nobody asked. */
+const placesOf = ({ places }: PanelState): string => (places === undefined ? '' : dataPlacesHtml(places.stores, places.here, places.result));
+
+function storageBlock(storage: DataLocation | undefined, paths: StoragePaths, places: string): string {
   if (storage === undefined) {
     return '';
   }
@@ -1885,7 +1892,7 @@ ${side}
 ${notes}
 ${otherSideDataHtml(paths.sides, paths.otherSideData)}
 ${watchedElsewhere(storage.alsoWatched, paths.findings, paths.sides)}
-<div class="hint">That is what <b>this window</b> reads. The server your assistant talks to reads whatever its own MCP client entry gives it — if the rounds list here is empty while your assistant says it is reviewing, the two have come apart.</div>
+${places}
 <button class="link" type="button" data-command="changeDataDirectory">Change where your data lives…</button>
 <button class="link" type="button" data-command="moveDataDirectory">Move what is here to another folder…</button>
 ${pointAServerHere(storage)}
@@ -2746,6 +2753,9 @@ function labelled(forId: string, text: string, key: HelpKey): string {
 export { escapeHtml } from './escapeHtml';
 
 const CSS = `
+  table.places { width: 100%; border-collapse: collapse; margin: 6px 0; }
+  table.places th, table.places td { text-align: left; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--vscode-panel-border); vertical-align: top; }
+  table.places td.path { font-family: var(--vscode-editor-font-family); font-size: .92em; overflow-wrap: anywhere; }
 ${MENU_BASE_CSS}
   h2 {
     font-size: calc(11rem / 13); text-transform: uppercase; letter-spacing: .06em; opacity: .75;
@@ -3129,6 +3139,7 @@ export const PANEL_COMMANDS = [
   // And moving what the old folder already holds, which is a different job with the opposite
   // refusal: a move wants an EMPTY destination where the change above wants a full one.
   'moveDataDirectory',
+  'useOneFolder',
   // And deleting what a VERIFIED move left behind, offered on the Settings page's MCP server tab after a reload (E4.5).
   'deleteOldDataFolder',
   // The Backup block's buttons (E4.S3): the first three run a registered command, so a press from the palette and one from the page are one flow; the series buttons are the page's own.
@@ -3179,6 +3190,7 @@ export const VSCODE_COMMAND_FOR = {
   editPhrases: 'coai.editPhrases',
   changeDataDirectory: 'coai.changeDataDirectory',
   moveDataDirectory: 'coai.moveDataDirectory',
+  useOneFolder: 'coai.useOneFolder',
   deleteOldDataFolder: 'coai.deleteOldDataFolder',
   backupNow: 'coai.backupNow',
   chooseBackupFolder: 'coai.changeBackupDirectory',

@@ -6,15 +6,15 @@ using CoaiMcp.Runners.Files;
 namespace CoaiMcp.Server.Rounds;
 
 /// <summary>
-/// Which data folder an answer of <c>--log</c> was read from (issue #1256): there only with <c>--claude-folder</c>, so a caller tells a server that understood the flag from an older one that passed it over.
+/// Which data folder an answer of <c>--log</c> was read from (issue #1256): there only with <c>--claude-folder</c> or <c>--given-folder</c>, so a caller tells a server that understood the flag from an older one that passed it over.
 /// </summary>
 /// <param name="Id">The start of the SHA-256 of the folder's real path: what the reads after this one are bound to.</param>
-/// <param name="Client"><c>claude</c>, or <c>none</c> when Claude Code has no <c>coai</c> entry here: then the folder is the one a server without any entry would use.</param>
+/// <param name="Client"><c>claude</c>, or <c>none</c> when Claude Code has no <c>coai</c> entry here (then the folder is the one a server without any entry would use) or was not asked about.</param>
 /// <param name="NewestRound">When the newest round of the folder started, in UTC; absent when it has none.</param>
 public sealed record LoggedStore(string Id, string DataDir, string Client, string? NewestRound = null);
 
 /// <summary>
-/// The reads of the rounds for a window that is on another side, or that has another folder in its own setting: with <c>--claude-folder</c> they read the folder of Claude Code's server here.
+/// The reads of the rounds for a window that has more than one folder to show: with <c>--claude-folder</c> they read the folder of Claude Code's server here, whatever side the window is on and whatever its own setting says.
 /// </summary>
 /// <remarks>
 /// <b>The reads after the log are bound to its folder.</b> The entry may be changed between the list and a round's findings, and a round of one folder must never be shown or exported under the name of another. So the caller
@@ -23,6 +23,9 @@ public sealed record LoggedStore(string Id, string DataDir, string Client, strin
 internal static class ClaudeStore
 {
     public const string StoreFlag = "--store";
+
+    /// <summary>The same answer for the folder that this run was given (<c>COAI_DATA_DIR</c>, else the default one): a window's own folder, or an old one that it kept.</summary>
+    public const string GivenFlag = "--given-folder";
 
     /// <summary>The folder is not the one that the caller listed: list again.</summary>
     public const int Changed = 75;
@@ -42,12 +45,13 @@ internal static class ClaudeStore
     public static Entered Enter(IReadOnlyList<string> args, Func<string, string?> env)
     {
         var bound = BoundTo(args);
-        if (!args.Contains(DataFolder.ClaudeFlag))
+        var ofClaude = args.Contains(DataFolder.ClaudeFlag);
+        if (!ofClaude && !args.Contains(GivenFlag))
         {
-            return bound is null ? Entered.Here : new(null, BadRequest, $"{StoreFlag} goes with {DataFolder.ClaudeFlag}");
+            return bound is null ? Entered.Here : new(null, BadRequest, $"{StoreFlag} goes with {DataFolder.ClaudeFlag} or {GivenFlag}");
         }
 
-        var (hasClient, refusal) = DataFolder.EnterClaude(env);
+        var (hasClient, refusal) = ofClaude ? DataFolder.EnterClaude(env) : (false, PanelSettings.NamedRootMissing(env, File.GetAttributes));
         if (refusal.Length > 0)
         {
             return new(null, NotRead, refusal);

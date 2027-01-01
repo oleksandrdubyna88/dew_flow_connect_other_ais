@@ -137,6 +137,7 @@ export const COMMANDS: readonly string[] = [
   'coai.editPhrases',
   'coai.changeDataDirectory',
   'coai.moveDataDirectory',
+  'coai.useOneFolder',
   'coai.deleteOldDataFolder',
   'coai.backupNow',
   'coai.changeBackupDirectory',

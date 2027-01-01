@@ -183,7 +183,7 @@ export type ChoiceOutcome = 'saved' | 'unchanged' | 'refused';
  * nobody had asked for, while the install record it had just written stopped the question ever being
  * asked again. (codex, code round.)</p>
  */
-async function saveChoice(
+export async function saveChoice(
   context: vscode.ExtensionContext,
   directory: string,
   side: string,

@@ -26,6 +26,7 @@ import {
 import { PLAIN_TEXT, TEXT_CONTROLS_CSS, textControlsHtml, textControlsScript, textControlsStyle, type TextSettings } from './textControls';
 import { escapeHtml, jsonForScript } from './webviewHtml';
 import { BUTTONS_CSS } from './buttonsStyle';
+import { STORES_CSS, STORES_SCRIPT } from './roundStoresHtml';
 import { GATE_TAB_CSS, GATE_TAB_SCRIPT } from './gateLog';
 import { BUSY_BAR, BUSY_CSS, busyMarkScript } from './busyMark';
 import { TEAM_TAB_BUTTON, TEAM_TAB_CSS, TEAM_TAB_SCRIPT, teamSectionHtml } from './teamServerTabPage';
@@ -1577,6 +1578,7 @@ ${BUTTONS_CSS}
   .view-conversations .facet-stage, .view-conversations .facet-verdict,
   .view-conversations #exportpicked, .view-conversations #clearpicked,
   .view-conversations #recorded { display: none; }
+${STORES_CSS}
 ${GATE_TAB_CSS}
 ${TEAM_TAB_CSS}
 ${BUSY_CSS}
@@ -1587,6 +1589,7 @@ ${BUSY_BAR}
 <header><h1>Review rounds</h1>${textControlsHtml(text.size, text.tone)}</header>
 <div id="failed" class="failed" hidden></div>
 <div class="tabs"><button type="button" class="tab on" data-tab="rounds">Rounds</button><button type="button" class="tab" data-tab="conversations">Conversations</button><button type="button" class="tab" data-tab="consultations">Consultations</button><button type="button" class="tab" data-tab="questions">Questions</button><button type="button" class="tab" data-tab="gates">Gates</button><button type="button" class="tab" data-tab="usage">What each AI has used</button><button type="button" class="tab" data-tab="spots">What it keeps missing</button>${TEAM_TAB_BUTTON}</div>
+<div id="stores"></div>
 <section id="tab-rounds" data-section="rounds" class="view-rounds">
 <div class="asChat">${periodButtonsHtml('conversations', DEFAULT_PERIOD)}</div>
 <div class="toolbar">
@@ -1974,6 +1977,7 @@ ${teamSectionHtml(waitingFor())}
       send({ type: 'command', command: 'teamTab', id: which === 'team' ? 'shown' : 'hidden' }, null);
     }
     currentTab = which;
+    storesOnTab(which);
     var tabs = document.querySelectorAll('[data-tab]');
     for (var i = 0; i < tabs.length; i++) {
       tabs[i].className = tabs[i].getAttribute('data-tab') === which ? 'tab on' : 'tab';
@@ -2022,6 +2026,7 @@ ${teamSectionHtml(waitingFor())}
       showTab(tab.getAttribute('data-tab'));
       return;
     }
+    if (storePressed(target)) { return; }
     // A window chip on the Team server tab: its id names the server it was pressed on, so a press that crosses a
     // switch of server still changes the one it was meant for.
     var teamChip = target.closest('[data-team-window]');
@@ -2069,6 +2074,7 @@ ${teamSectionHtml(waitingFor())}
     var picking = target.closest('[data-pick]');
     if (picking) {
       var picked = picking.getAttribute('data-pick');
+      touched();
       if (state.selected[picked]) { delete state.selected[picked]; } else { state.selected[picked] = true; }
       render();
       return;
@@ -2087,6 +2093,7 @@ ${teamSectionHtml(waitingFor())}
     }
     var tr = target.closest('tr[data-key]');
     if (tr) {
+      touched();
       var k = tr.getAttribute('data-key');
       if (state.expanded[k]) { delete state.expanded[k]; } else { state.expanded[k] = true; ask(k, false); }
       render();
@@ -2100,12 +2107,13 @@ ${teamSectionHtml(waitingFor())}
    * tick, and a row somebody selected may already have left it.
    */
   function askExport(keys) {
+    touched();
     var chosen = [];
     for (var i = 0; i < ROWS.length; i++) {
       if (keys.indexOf(ROWS[i].key) >= 0) { chosen.push(ROWS[i]); }
     }
     if (chosen.length === 0) { return; }
-    send({ type: 'command', command: 'export', id: chosen[0].key, rounds: chosen }, null);
+    send({ type: 'command', command: 'export', id: chosen[0].key, rounds: chosen, store: STORE }, null);
   }
 
   // Asked ONCE. A row keeps what it was told, so closing and reopening costs nothing — except after
@@ -2125,7 +2133,7 @@ ${teamSectionHtml(waitingFor())}
       // reviewers objected to and which answers wrongly for any row a later refresh dropped.
       send({
         type: 'command', command: 'findings', id: key,
-        session: ROWS[i].dbKey.sessionId, stage: ROWS[i].dbKey.stage, number: ROWS[i].dbKey.number,
+        session: ROWS[i].dbKey.sessionId, stage: ROWS[i].dbKey.stage, number: ROWS[i].dbKey.number, store: STORE,
       }, null);
       render();
       return;
@@ -2134,21 +2142,25 @@ ${teamSectionHtml(waitingFor())}
   var selects = document.querySelectorAll('[data-filter]');
   for (var s = 0; s < selects.length; s++) {
     selects[s].addEventListener('change', function (event) {
+      touched();
       state.filters[event.target.getAttribute('data-filter')] = event.target.value;
       firstPage();
       render();
     });
   }
   document.getElementById('search').addEventListener('input', function (event) {
+    touched();
     state.search = event.target.value;
     firstPage();
     render();
   });
   document.getElementById('prev').addEventListener('click', function () {
+    touched();
     state.page = state.page - 1;
     render();
   });
   document.getElementById('next').addEventListener('click', function () {
+    touched();
     state.page = state.page + 1;
     render();
   });
@@ -2172,13 +2184,15 @@ ${teamSectionHtml(waitingFor())}
   }
   // A date typed by hand is the person's own range, so no period is marked; Today and All dates are
   // two of the periods, so the Conversations row follows them. (The period switch, 2026-09-25.)
-  fromInput.addEventListener('change', function () { markPeriod('conversations', ''); readDates(); });
-  toInput.addEventListener('change', function () { markPeriod('conversations', ''); readDates(); });
+  fromInput.addEventListener('change', function () { touched(); markPeriod('conversations', ''); readDates(); });
+  toInput.addEventListener('change', function () { touched(); markPeriod('conversations', ''); readDates(); });
   document.getElementById('today').addEventListener('click', function () {
+    touched();
     setToday();
     markPeriod('conversations', 'day');
   });
   document.getElementById('alldates').addEventListener('click', function () {
+    touched();
     fromInput.value = '';
     toInput.value = '';
     readDates();
@@ -2201,6 +2215,7 @@ ${teamSectionHtml(waitingFor())}
       // technology or another extension — which would select rows the export cannot write, to be
       // found later on a view where the button is back. (gemini, the code round.)
       if (state.view === 'conversations') { return; }
+      touched();
       // Every MATCHING round, across every page — a person ticking the top box means the list they
       // have filtered to, not the twenty rows they can see. Untick clears only those same rows, so
       // a selection made under another filter is not silently thrown away.
@@ -2301,6 +2316,7 @@ ${teamSectionHtml(waitingFor())}
       if (open.has(one.getAttribute('data-fold'))) { one.open = true; }
     });
   }
+${STORES_SCRIPT}
 ${GATE_TAB_SCRIPT}
 ${TEAM_TAB_SCRIPT}
   window.addEventListener('message', function (event) {
@@ -2314,6 +2330,7 @@ ${TEAM_TAB_SCRIPT}
       told.consultations = true;
       replaceKeepingFolds(document.getElementById('consultations-body'), message.html);
       filterConsultations();
+      ownOnly();
       return;
     }
     // The Questions tab (S4): replaced whole, its open folds kept open, as the Consultations tab's are.
@@ -2335,6 +2352,7 @@ ${TEAM_TAB_SCRIPT}
     if (message.type === 'usage' && typeof message.html === 'string') {
       told.usage = true;
       document.getElementById('usage-body').innerHTML = message.html;
+      ownOnly();
       return;
     }
     if (message.type === 'totals' && message.totals) {
@@ -2365,8 +2383,10 @@ ${TEAM_TAB_SCRIPT}
     // absent and not unasked — those are derived from the log, and a fresh row derived from a
     // fresher log is the better answer. Holding absent is how a first paint with no database
     // outlived every push that knew better. (Code round, CodeRabbit.)
+    // The rows of ANOTHER database carry nothing over: what was open, ticked or read was of the one before.
+    var other = storePushed(message);
     var held = {};
-    for (var h = 0; h < ROWS.length; h++) {
+    for (var h = 0; h < ROWS.length && !other; h++) {
       var was = ROWS[h].foundState;
       if (was === 'loaded' || was === 'asking' || was === 'failed') { held[ROWS[h].key] = ROWS[h]; }
     }
@@ -2376,7 +2396,7 @@ ${TEAM_TAB_SCRIPT}
         ? r
         : Object.assign({}, r, { found: was.found, foundState: was.foundState, orders: was.orders });
     });
-    try { render(); } catch (e) { failed(String(e && e.message ? e.message : e)); }
+    try { if (other) { ownOnly(); datesFit(); } render(); } catch (e) { failed(String(e && e.message ? e.message : e)); }
   });
   // The listener is attached, so from this moment a push can actually be RECEIVED. Until this word
   // the panel sends nothing: postMessage answers true for a webview that merely exists, and one

@@ -102,6 +102,9 @@ const keyOf = (one: Open): string => (one.target === undefined ? `title:${nameOf
 const once = (all: readonly Open[]): readonly Open[] =>
   all.filter((one, index) => all.findIndex((other) => keyOf(other) === keyOf(one)) === index).map((one) => ({ ...one, titles: all.filter((other) => keyOf(other) === keyOf(one)).map((other) => other.title) }));
 
+/** The servers that are open in the terminals, by name: nothing is asked for it. */
+export const serverNames = (terminals: readonly OpenTerminal[]): readonly string[] => [...new Set(once(openServers(terminals)).map(nameOf))];
+
 // ---- the entries of creds
 
 interface Entry {

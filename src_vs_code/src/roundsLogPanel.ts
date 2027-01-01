@@ -7,8 +7,17 @@ import { LogCommand, logCommandOf, LogPageMessage, RoundsLogHooks, workFor } fro
 import { appliedTextControl, pushTextControlsTo } from './textControlsHost';
 import { currentTextTone } from './textToneHost';
 import { currentUiScale } from './uiScaleHost';
+import { OWN } from './roundStores';
 import { webviewNonce } from './webviewNonce';
 import { NO_TEAM_PUSH, TeamPush } from './teamServerTab';
+
+/** The databases above the table, and the one that the rows are of (issue #1256). */
+export interface StoresPush {
+  readonly token: string;
+  readonly html: string;
+}
+
+const NO_STORES: StoresPush = { token: OWN, html: '' };
 
 /** What the page can ask the extension to do. Everything else is page state and never comes back. */
 
@@ -58,7 +67,8 @@ export class RoundsLogPanel {
     qconsults: string;
     gates: string;
     team: TeamPush;
-  } = { rows: [], usage: '', spots: '', totals: EMPTY_TOTALS, consultations: '', qconsults: '', gates: '', team: NO_TEAM_PUSH };
+    stores: StoresPush;
+  } = { rows: [], usage: '', spots: '', totals: EMPTY_TOTALS, consultations: '', qconsults: '', gates: '', team: NO_TEAM_PUSH, stores: NO_STORES };
 
   /** What stops this page's own clock (`teamUsagePoll.ts`), while it runs. */
   private stopClock: (() => void) | undefined;
@@ -114,7 +124,7 @@ export class RoundsLogPanel {
     panel.webview.html = roundsLogHtml(
       rows, webviewNonce(), usageHtml, spotsHtml, totals,
       { consultations: consultationsHtml, qconsults: qconsultsHtml, text: { size: currentUiScale(), tone: currentTextTone() } });
-    this.latest = { rows, usage: usageHtml, spots: spotsHtml, totals, consultations: consultationsHtml, qconsults: qconsultsHtml, gates: '', team: this.latest.team };
+    this.latest = { rows, usage: usageHtml, spots: spotsHtml, totals, consultations: consultationsHtml, qconsults: qconsultsHtml, gates: '', team: this.latest.team, stores: NO_STORES };
     this.rebuilt();
 
     const text = pushTextControlsTo(panel.webview);
@@ -179,11 +189,12 @@ export class RoundsLogPanel {
     qconsultsHtml = '',
     team: TeamPush = this.latest.team,
     gatesHtml = this.latest.gates,
+    stores: StoresPush = this.latest.stores,
   ): void {
     if (this.panel === undefined) {
       return;
     }
-    this.latest = { rows, usage: usageHtml, spots: spotsHtml, totals, consultations: consultationsHtml, qconsults: qconsultsHtml, gates: gatesHtml, team };
+    this.latest = { rows, usage: usageHtml, spots: spotsHtml, totals, consultations: consultationsHtml, qconsults: qconsultsHtml, gates: gatesHtml, team, stores };
     void this.pushAll(force);
   }
 
@@ -287,14 +298,15 @@ export class RoundsLogPanel {
   }
 
   private async pushEach(force: boolean): Promise<void> {
-    const { rows, usage, spots, totals, consultations, qconsults, gates, team } = this.latest;
+    const { rows, usage, spots, totals, consultations, qconsults, gates, team, stores } = this.latest;
     // A RECORD over `Region` rather than a list: adding a region to the union without giving it a
     // push here is then a compile error rather than a region that silently never updates.
     // (gemini, the code round.)
     const regions: Record<Region, { readonly content: string; readonly message: () => unknown }> = {
       rows: {
-        content: payloadOf(rows),
-        message: () => ({ type: 'rows', rows }),
+        // The databases travel WITH the rows: the name above the table and the rows in it can never be of two databases.
+        content: `${stores.token}\n${stores.html}\n${payloadOf(rows)}`,
+        message: () => ({ type: 'rows', rows, store: stores.token, stores: stores.html }),
       },
       usage: { content: usage, message: () => ({ type: 'usage', html: usage }) },
       spots: { content: spots, message: () => ({ type: 'spots', html: spots }) },

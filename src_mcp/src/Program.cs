@@ -2904,7 +2904,8 @@ internal static class Program
         server uses on this machine: the one its `coai` entry names, then COAI_DATA_DIR, then the default one. The log then
         says it as `store` (id, dataDir, client claude or none, newestRound) and gives each round its whole `row`.
         `--store <id>` with it binds a read to that folder: 75 when it is another one by now, before anything is read.
-        74 when the folder cannot be known or is not there. `--findings-many --keys-file -` reads the keys from stdin.
+        74 when the folder cannot be known or is not there. `--given-folder` in place of it answers the same for the folder of
+        COAI_DATA_DIR, else the default one. `--findings-many --keys-file -` reads the keys from stdin.
         `--normalize --in <requests.json> --out <answers.json>` reads methods out of source and
         rewrites them so nothing of the project is left in them — the corpus collector's parser. It
         reads no source files itself; each request carries the text. Exits 66 when the request cannot

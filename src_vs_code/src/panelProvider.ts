@@ -107,7 +107,11 @@ import { executableOf, otherSideClis } from './pathFamily';
 import { thisSide } from './installer';
 import { knownServerVersion, latestServerVersion, latestTeamServerVersion, serverOnThisSide, serverPath } from './installer';
 import { DbLog } from './roundsDb';
-import { LogPeriod } from './logPeriod';
+import { LogPeriod, sinceOf } from './logPeriod';
+import { thisSideLabel } from './consultantSides';
+import { keptFolders, useOneFolder } from './oneFolderCommand';
+import { roundStoresOf } from './roundStoresHost';
+import type { OneFolderResult } from './roundStoresHtml';
 import { NO_NOTES, ProviderNotes, ProvidersAnswer, type SettingProblem, withoutCovered } from './providers';
 import { readProviders } from './providersProbe';
 import { presetEndpoint, VAULT_KEY_MARK, VaultKeyItem, vaultKeyItems, vaultKeyRow } from './apiKeyVendors';
@@ -121,7 +125,7 @@ import { type GateGoPorts, type GateSession, gateSession, goToGateSession, numbe
 import { localHereOf } from './localHere';
 import { allRows, type GateAsker, type GateRow, gatesArgs, type GatesRead, gateKey, keepsLastList, type OtherGates, readGates } from './gatesList';
 import { GateSides, isOther } from './gateSides';
-import { serversRoad, terminalPlace } from './gateRoadServers';
+import { type OpenTerminal, serversRoad, terminalPlace } from './gateRoadServers';
 import { wslRoad } from './gateRoadWsl';
 import { type GatePanelHost, gatePanelsOpen, openGatePanel, refreshGatePanels } from './gatePanel';
 import { textCopier } from './copyText';
@@ -324,6 +328,11 @@ interface PanelMessage {
   readonly page?: unknown;
   readonly message?: unknown;
 }
+
+/** This side, as every table names it. */
+const HERE = thisSideLabel(vscode.env.remoteName, process.env['WSL_DISTRO_NAME'] ?? '', hostPlatform());
+
+const openTerminals = (): readonly OpenTerminal[] => vscode.window.terminals.map((one) => ({ name: one.name, ended: one.exitStatus !== undefined, creationOptions: one.creationOptions }));
 
 export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   public static readonly viewType = 'coai.panel';
@@ -1159,9 +1168,77 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
 
   /** The servers that are open in this window's terminals (issue #1218). The module with the creds client is loaded only when a press needs it. */
   private readonly serversRoad = serversRoad({
-    terminals: () => vscode.window.terminals.map((one) => ({ name: one.name, ended: one.exitStatus !== undefined, creationOptions: one.creationOptions })),
+    terminals: openTerminals,
     creds: (...call) => loadShellModule<SessionsModuleDoor>(MODULE_SESSIONS).then((sessions) => sessions.credsCall(this.context, ...call)),
   });
+
+  /** The databases of rounds that this window can show, and the one that the Review rounds page shows (issue #1256). Setup names the same ones. */
+  readonly roundStores = roundStoresOf({
+    here: HERE,
+    executable: () => this.serverExecutable(),
+    ownFolder: coaiDataDir,
+    roads: hostPlatform() === 'win32' ? [wslRoad()] : [],
+    terminals: openTerminals,
+    servers: this.serversRoad,
+    seen: () => sidesIn(this.context.globalState, Date.now()).map((side) => side.label),
+    kept: () => keptFolders(this.context),
+    since: () => sinceOf(this.spotsPeriod(), new Date()),
+  }, () => { this.storesChanged(); });
+  onRoundStoresChanged: () => void = () => undefined;
+
+  private storesChanged(): void {
+    this.onRoundStoresChanged();
+    if (this.placesAreShowing()) {
+      void this.render();
+    }
+  }
+  private static readonly STORES_EVERY_MS = 30_000;
+  private roundStoresSeen = false;
+
+  /** The Review rounds page opened: the databases are looked at now, and every half a minute while it is in front. What it returns ends that. */
+  roundStoresOpened(): () => void {
+    this.roundStoresSeen = true;
+    this.roundStores.pageOpened();
+    const timer = setInterval(() => {
+      if (this.roundStoresSeen) {
+        this.roundStores.lookIfDue(PanelProvider.STORES_EVERY_MS / 2);
+      }
+    }, PanelProvider.STORES_EVERY_MS);
+
+    return () => { clearInterval(timer); this.roundStores.pageClosed(); };
+  }
+
+  roundStoresVisible(visible: boolean): void {
+    this.roundStoresSeen = visible;
+    if (visible) {
+      this.roundStores.lookIfDue(PanelProvider.STORES_EVERY_MS);
+    }
+  }
+
+  /** What the last press of "Use one folder" came to: it stays under the table of Setup. */
+  private oneFolder: OneFolderResult | undefined;
+
+  async useOneFolder(): Promise<void> {
+    this.oneFolder = await useOneFolder(this.context, this.roundStores.list()) ?? this.oneFolder;
+    void this.phrasesChanged(); // the phrase file is written into the folder of now
+    this.forgetRoundsLog();
+    await this.roundStores.look();
+    await this.render();
+  }
+
+  private placesAreShowing(): boolean {
+    return backupBlockShowing(this.settingsTab.view?.visible === true, heldSettingsTab());
+  }
+
+  /** The places of the data, read only while Setup › MCP server shows. */
+  private placesShowing(): Pick<PanelState, 'places'> {
+    if (!this.placesAreShowing()) {
+      return {};
+    }
+    this.roundStores.lookIfDue(PanelProvider.STORES_EVERY_MS);
+
+    return { places: { here: HERE, stores: this.roundStores.list(), ...(this.oneFolder === undefined ? {} : { result: this.oneFolder }) } };
+  }
 
   /** The gate files of the other sides: the running WSL distros of a Windows window (issue #1217), and the servers of the last press of ⟳. */
   private readonly otherGates = new GateSides([...(hostPlatform() === 'win32' ? [wslRoad()] : []), this.serversRoad], (one) => {
@@ -1931,6 +2008,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       droppedCliPaths: this.cliPathKeep?.dropped() ?? [],
       typedRefusals: this.typedRefusals,
       // The other side's data directory, read-only, from that side's overlay through the registry (E4.3, D2) — never stat'ed.
+      ...this.placesShowing(),
       otherSideData: otherSideDataDirectories(this.context.globalState, this.sideHere(), Date.now()),
       // Read from the cache and NEVER awaited here; the look is started below, after the html
       // has gone out, so a slow disk delays the count and not the panel.
@@ -3167,6 +3245,9 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
         // SAME flow the first install asks, so there is one question with one answer rather than two
         // that drift.
         await vscode.commands.executeCommand(VSCODE_COMMAND_FOR.changeDataDirectory);
+        break;
+      case 'useOneFolder':
+        await vscode.commands.executeCommand(VSCODE_COMMAND_FOR.useOneFolder);
         break;
       case 'moveDataDirectory':
         await vscode.commands.executeCommand(VSCODE_COMMAND_FOR.moveDataDirectory);
