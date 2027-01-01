@@ -25,6 +25,9 @@ const PAGES = [['gate-design.html', 'v1'], ['gate-architecture.html', 'all']] as
 
 const shown = (world: GateWorld): string[] => visiblePanes(world).map(caption);
 const tabOn = (world: GateWorld): string[] => world.doc.querySelectorAll('[data-tab]').filter((tab) => tab.getAttribute('aria-selected') === 'true').map((tab) => tab.getAttribute('data-tab')!);
+/** The width of the texts that is pressed; none while they are hidden. */
+const widthOn = (world: GateWorld): string | undefined => world.doc.querySelectorAll('[data-texts]').find((one) => one.getAttribute('aria-pressed') === 'true')?.getAttribute('data-texts') ?? undefined;
+const width = (world: GateWorld, name: string): void => { world.click(world.one(`[data-texts="${name}"]`)); };
 const pick = (world: GateWorld, pane: number, view: string): void => {
   const list = world.doc.querySelectorAll('.coai-pane')[pane]!.querySelector('.coai-pick')!;
   list.value = view;
@@ -296,21 +299,21 @@ test('in the VS Code panel the page takes "embedded" from the window around it, 
 
 for (const [page] of PAGES) {
   test(`${page}: who shows the title and the texts — a panel of 3.3, a panel that shows the title, and a saved copy`, () => {
-    const says = (world: GateWorld): unknown => ({ hidesTitle: world.doc.body!.classList.contains('coai-titled'), texts: !world.one('#coai-notes').hidden, pressed: world.one('#coai-texts').getAttribute('aria-expanded') });
+    const says = (world: GateWorld): unknown => ({ hidesTitle: world.doc.body!.classList.contains('coai-titled'), texts: !world.one('#coai-notes').hidden, pressed: widthOn(world) });
     const old = new GateWorld(builtPage(page), true);
     old.fromHost({ coai: 'embedded' });
-    assert.deepEqual(says(old), { hidesTitle: false, texts: true, pressed: 'true' }, 'a panel of 3.3 shows no title: the page keeps it, and its texts');
-    assert.deepEqual(says(new GateWorld(builtPage(page))), { hidesTitle: false, texts: true, pressed: 'true' }, 'a saved copy hears nothing');
+    assert.deepEqual(says(old), { hidesTitle: false, texts: true, pressed: 'narrow' }, 'a panel of 3.3 shows no title: the page keeps it, and its texts');
+    assert.deepEqual(says(new GateWorld(builtPage(page))), { hidesTitle: false, texts: true, pressed: 'narrow' }, 'a saved copy hears nothing');
 
     const now = new GateWorld(builtPage(page), true);
     now.fromHost({ coai: 'embedded', titled: true });
-    assert.deepEqual(says(now), { hidesTitle: true, texts: false, pressed: 'false' }, 'the drawing has the whole width');
-    now.click(now.one('#coai-texts'));
-    assert.deepEqual(says(now), { hidesTitle: true, texts: true, pressed: 'true' });
+    assert.deepEqual(says(now), { hidesTitle: true, texts: false, pressed: undefined }, 'the drawing has the whole width');
+    width(now, 'narrow');
+    assert.deepEqual(says(now), { hidesTitle: true, texts: true, pressed: 'narrow' });
     now.fromHost({ coai: 'embedded', titled: true });
-    assert.deepEqual(says(now), { hidesTitle: true, texts: true, pressed: 'true' }, 'the word said again, on load, closes nothing the person opened');
-    now.click(now.one('#coai-texts'));
-    assert.deepEqual(says(now), { hidesTitle: true, texts: false, pressed: 'false' });
+    assert.deepEqual(says(now), { hidesTitle: true, texts: true, pressed: 'narrow' }, 'the word said again, on load, closes nothing the person opened');
+    width(now, 'narrow');
+    assert.deepEqual(says(now), { hidesTitle: true, texts: false, pressed: undefined });
   });
 }
 
@@ -349,5 +352,85 @@ for (const [page] of PAGES) {
   test(`${page}: the texts begin with the problem, before what changes`, () => {
     const texts = new GateWorld(builtPage(page)).one('#coai-notes');
     assert.deepEqual(texts.querySelectorAll('h2').slice(0, 2).map((one) => one.textContent), ['The problem', 'What changes']);
+    // The variants and their comparison are the block that the wide view puts beside the rest. What is recommended, and why, is on its card.
+    assert.deepEqual(texts.querySelector('.coai-options')!.querySelectorAll('h2').map((one) => one.textContent), ['Variants', 'Comparison']);
+    assert.deepEqual(texts.querySelectorAll('.coai-badge').map((one) => one.closest('[data-card]')!.querySelector('b')?.textContent), ['Why:']);
   });
 }
+
+for (const [page] of PAGES) {
+  test(`${page}: narrow, wide and hidden texts, and the gear keeps one thing at a time`, () => {
+    const world = new GateWorld(builtPage(page), true);
+    const [notes, gear, menu] = ['#coai-notes', '#coai-gear', '#coai-menu'].map((one) => world.one(one)) as [DomElement, DomElement, DomElement];
+    const texts = (): string => (notes.hidden ? 'hidden' : notes.classList.contains('coai-wide') ? 'wide' : 'narrow');
+    const answer = (question: string, value: string): DomElement => world.doc.querySelectorAll('[data-keep]').find((one) => one.getAttribute('data-keep') === question && one.value === value)!;
+    const checked = (): string[] => world.doc.querySelectorAll('[data-keep]').filter((one) => one.checked).map((one) => one.value);
+
+    world.fromHost({ coai: 'embedded', titled: true, texts: 'wide', screens: 'list' });
+    assert.deepEqual([texts(), widthOn(world), gear.hidden, menu.hidden], ['wide', 'wide', false, true], 'it opens as it is kept');
+    width(world, 'narrow');
+    assert.equal(texts(), 'narrow');
+    width(world, 'narrow');
+    assert.deepEqual([texts(), widthOn(world)], ['hidden', undefined], 'the width that is on hides the texts');
+    assert.deepEqual(world.toHost, [], 'the widths are for this page only');
+
+    // The menu shows what is kept, not what this page shows now, and a choice changes and sends its own part only.
+    world.click(gear);
+    assert.deepEqual([menu.hidden, checked()], [false, ['wide', 'list']]);
+    width(world, 'narrow');
+    const buttons = answer('screens', 'buttons');
+    buttons.checked = true;
+    world.at(buttons, 'change');
+    assert.equal(texts(), 'narrow');
+    assert.deepEqual(world.toHost, [{ coai: 'view', set: 'screens', value: 'buttons' }]);
+    world.at(answer('texts', 'wide'), 'change');
+    assert.equal(texts(), 'wide');
+    assert.deepEqual(world.toHost.at(-1), { coai: 'view', set: 'texts', value: 'wide' });
+    world.fromHost({ coai: 'kept', texts: 'hidden', screens: 'list' });
+    assert.deepEqual([checked(), texts()], [['hidden', 'list'], 'wide'], 'what is kept changes the menu, never the page');
+    world.fromHost({ coai: 'kept', texts: 'huge', screens: 'list' });
+    assert.deepEqual(checked(), ['hidden', 'list']);
+
+    // It closes on Escape, which gives the focus back, on a press elsewhere, and when the press was in a drawing.
+    for (const [close, back] of [
+      [(): void => world.at(menu, 'keydown', { key: 'Escape' }), true],
+      [(): void => world.at(world.one('.coai-stage'), 'pointerdown'), false],
+      [(): void => { world.win.fire('blur'); }, false],
+    ] as const) {
+      if (menu.hidden) { world.click(gear); }
+      world.at(menu, 'pointerdown');
+      assert.equal(menu.hidden, false, 'a press in the menu leaves it open');
+      world.doc.activeElement = null;
+      close();
+      assert.deepEqual([menu.hidden, world.doc.activeElement === gear], [true, back]);
+    }
+  });
+}
+
+test('no gear where nothing keeps a choice: a saved copy, and a panel that does not say what it keeps', () => {
+  const older = new GateWorld(builtPage('gate-design.html'), true);
+  older.fromHost({ coai: 'embedded', titled: true });
+  for (const world of [older, new GateWorld(builtPage('gate-design.html'))]) {
+    assert.equal(world.one('#coai-gear').hidden, true);
+    assert.equal(world.one('#coai-screens').hidden, false);
+  }
+});
+
+test('the screens as buttons choose, follow a drawing, and press none when two drawings differ', () => {
+  const world = new GateWorld(builtPage('gate-design.html'), true);
+  world.fromHost({ coai: 'embedded', titled: true, texts: 'hidden', screens: 'buttons' });
+  const row = world.one('#coai-screen-buttons');
+  const button = (name: string): DomElement => row.querySelectorAll('button').find((one) => one.textContent === name)!;
+  const pressed = (): string[] => row.querySelectorAll('button').filter((one) => one.getAttribute('aria-pressed') === 'true').map((one) => one.textContent);
+
+  assert.deepEqual([world.one('#coai-screens').hidden, row.hidden, pressed()], [true, false, ['Main']]);
+  world.click(button('Details'));
+  assert.deepEqual([screenOf(world, 0), pressed()], ['Details', ['Details']]);
+
+  world.click(world.one('[data-tab="all"]'));
+  world.click(button('Main'));
+  world.inFrame(2, world.frame(2).doc!.querySelector('[data-goto="Details"]')!, 'click');
+  assert.deepEqual(pressed(), [], 'one drawing went on alone');
+  world.click(world.one('[data-tab="today"]'));
+  assert.equal(row.hidden, true, 'one screen needs no buttons');
+});

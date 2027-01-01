@@ -26,6 +26,7 @@ import { EmbeddedPages, type EmbeddedDoor } from './embeddedPages';
 import { loadShellModule, MODULE_PAGES, MODULE_SESSIONS, type SessionsModuleDoor } from './hostRuntime';
 import { catalogHtml, catalogKey, type EmbeddedSource } from './catalogPage';
 import { FIRST_SEEN_KEY } from './newTags';
+import { gateViewFrom } from './gateView';
 import { forgetSide, pathFieldsModeOf, sideHereOf, sidesIn, type SideHere } from './sidesSeen';
 import { appliedTextControl } from './textControlsHost';
 import { currentTextTone } from './textToneHost';
@@ -1187,7 +1188,9 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       return;
     }
     await openGatePanel(row, { executable: () => this.serverExecutable(), onChoice: (chosen) => { this.readGatesOf(chosen); }, latest: (one) => this.gateRow(one),
-      language: () => this.settings().gateLanguage, others: this.otherGates, ...this.gateWays });
+      language: () => this.settings().gateLanguage, others: this.otherGates, ...this.gateWays,
+      view: () => gateViewFrom((setting) => vscode.workspace.getConfiguration('coai').get(setting)),
+      keepView: (change) => this.save(vscode.workspace.getConfiguration('coai'), change.setting, change.value) });
   }
 
   /** What this window is for the sessions: asked once, it does not change. */
@@ -1899,6 +1902,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       perSide: this.perSide(config),
       // Read from globalState on EVERY render (E2.2): a side another window stamped appears at the next repaint.
       sides: { here: this.sideHere(), seen: sidesIn(this.context.globalState, Date.now()), mode: pathFieldsModeOf(config.get('pathFieldsPerSide')), now: Date.now() },
+      gateView: gateViewFrom((setting) => config.get(setting)),
       openSections: this.openSections,
       sessions,
       // Never awaited: the probe and the watcher land on their own and repaint (epic 5 of the consultant plan). Only while
