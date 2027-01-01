@@ -69,6 +69,9 @@ export class PanelWorld {
 
   close(): void { this.disposed(); }
 
+  /** A message as the page would send it. */
+  async posts(message: object): Promise<void> { this.heard(message); await this.settled(); }
+
   private write(html: string): void {
     this.written += 1;
     this.doc = new DomDocument(html);

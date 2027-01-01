@@ -18,7 +18,7 @@ import { escapeHtml } from './escapeHtml';
 import { type GateLanguage } from './gateLanguage';
 import { GATE_VIEW_WORDS, type GateView } from './gateView';
 import { gateWhen, type GateWords, gateWords } from './gatePanelWords';
-import { bigPicture, NOTE_SCRIPT, NOTE_STYLE, noteColumn, noteWords } from './gateNotePage';
+import { bigPicture, NOTE_SCRIPT, NOTE_STYLE, noteColumn, type NoteOf, noteWords } from './gateNotePage';
 import { GATE_CHANGED, GATE_GONE, type GateRow, gatePlace, gateStateText, isDecided, variantName } from './gatesList';
 
 export interface GatePanelInput {
@@ -37,14 +37,10 @@ export interface GatePanelInput {
 }
 
 /** What every part of the page is drawn from. */
-export interface Drawn {
-  readonly row: GateRow;
-  readonly words: GateWords;
+interface Drawn extends NoteOf {
   readonly language: GateLanguage;
   /** The page in the frame has the one layout of both gates and hides its title when it is told to. */
   readonly oneLayout: boolean;
-  /** How many pictures the page is to ask the host for. */
-  readonly pictures: number;
 }
 
 /** The CSP of the panel: its own nonce, the two kit hashes stored for this file, inline styles, data: images, nothing else. */

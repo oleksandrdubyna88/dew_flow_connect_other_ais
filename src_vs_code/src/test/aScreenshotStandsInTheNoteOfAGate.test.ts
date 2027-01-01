@@ -132,7 +132,7 @@ test('a picture that cannot go is refused when it is pasted, in the language of 
 
 test('Send waits for a picture that is still being read; "Neither" takes words that stand only under a picture', async () => {
   const sent: GateSentPicture[][] = [];
-  let answer: GateChooseResult = { type: 'result', done: false, sentence: 'x', say: 'notKnown' };
+  const answer: GateChooseResult = { type: 'result', done: false, sentence: 'x', say: 'notKnown' };
   const choose = (_row: GateRow, _choice: string, _note: string, images: readonly GateSentPicture[]): Promise<GateChooseResult> => { sent.push([...images]); return Promise.resolve(answer); };
   const row = rowIn(folder(), { side: { key: 'wsl:Garden', label: 'WSL: Garden' } });
   const world = new PanelWorld(row, { others: { page: () => Promise.resolve({ html: builtPage('gate-design.html') }), choose } });
@@ -154,6 +154,8 @@ test('Send waits for a picture that is still being read; "Neither" takes words t
   assert.equal(world.said, gateWords('en').needsNote, 'a picture alone does not say what must change');
   assert.deepEqual(sent, []);
   world.type(world.words(0), 'closer to the name');
+  await world.posts({ type: 'choose', fileId: row.fileId, sha256: row.sha256, choice: 'neither', note: 'n', pictures: [{ n: 1, text: '' }, { n: 2, text: 'lost' }] });
+  assert.deepEqual(sent, [], 'a choice that names a picture this panel does not hold would go without it');
   await world.sends();
   assert.deepEqual(sent, [[{ n: 1, type: 'image/png', base64: PNG, text: 'closer to the name' }]]);
   assert.equal(world.said, gateWords('en').notKnown, 'no answer is not "nothing was sent"');
@@ -163,7 +165,6 @@ test('Send waits for a picture that is still being read; "Neither" takes words t
   await world.listed({ ...row, state: 'redraw', chosen: 'neither', by: 'person', images: [{ n: 1, text: 'closer to the name', path: '/there/note-images/1.png' }] });
   assert.match(world.id('note-row').textContent, /image 1: closer to the name.*The pictures are on WSL: Garden\./);
   assert.deepEqual(world.shown, [], 'the draft of this panel is never shown as what was sent');
-  answer = { type: 'result', done: true, sentence: 'x' };
 });
 
 test('a decided file shows the pictures of its folder and nothing else, one large on a press, and says which is gone', async () => {

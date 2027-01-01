@@ -6,32 +6,39 @@
  * only their numbers.</p>
  */
 import { escapeHtml } from './escapeHtml';
-import type { Drawn } from './gatePanelPage';
 import { filled, type GateWords } from './gatePanelWords';
 import { type GateNotePicture, type GateRow, isDecided } from './gatesList';
 import { MOST_PICTURE_BYTES } from './gatePictures';
 
+/** What the column is written from. */
+export interface NoteOf {
+  readonly row: GateRow;
+  readonly words: GateWords;
+  /** How many pictures the page is to ask the host for. */
+  readonly pictures: number;
+}
+
 /** The column: a note to write, or the one that was sent. Nothing for a file that has none. */
-export function noteColumn(at: Drawn): string {
+export function noteColumn(at: NoteOf): string {
   const inside = at.row.state === 'waiting' ? written(at) : sentNote(at);
 
   return inside === '' ? '' : `<aside id="note-row" hidden${asks(at)}>${inside}</aside>\n`;
 }
 
 /** Says that the host holds pictures for this page: the script asks for them, and Send waits until they are here. */
-const asks = ({ pictures }: Drawn): string => (pictures > 0 ? ' data-pictures' : '');
+const asks = ({ pictures }: NoteOf): string => (pictures > 0 ? ' data-pictures' : '');
 
-const written = ({ words }: Drawn): string => `<label for="note">${words.noteLabel}</label>
+const written = ({ words }: NoteOf): string => `<label for="note">${words.noteLabel}</label>
 <textarea id="note" rows="4" placeholder="${escapeHtml(words.notePlaceholder)}"></textarea>
 <div id="pictures"></div>
 <div id="more-pictures" class="hint" hidden>${escapeHtml(words.morePictures)}</div>`;
 
-const sentNote = (at: Drawn): string => (isDecided(at.row) ? `${noted(at.row.note ?? '')}${sentPictures(at, at.row.images ?? [])}` : '');
+const sentNote = (at: NoteOf): string => (isDecided(at.row) ? `${noted(at.row.note ?? '')}${sentPictures(at, at.row.images ?? [])}` : '');
 
 const noted = (text: string): string => (text.trim() === '' ? '' : `<div class="noted">${escapeHtml(text)}</div>`);
 
 /** The pictures that were sent: each over its words, or, when they are on another side, the words alone and where the pictures are. */
-function sentPictures(at: Drawn, images: readonly GateNotePicture[]): string {
+function sentPictures(at: NoteOf, images: readonly GateNotePicture[]): string {
   if (images.length === 0) {
     return '';
   }
