@@ -1,14 +1,15 @@
-// The extension's entry: `activate` REGISTERS, and sets ONE timer (`startStep`, issue #1221). It reads no file, process, network,
-// memento or configuration; the timer's step reads one key of `workspaceState` (the remembered SSH sessions). Each command, view and panel loads its module when it is first used.
+// The extension's entry: `activate` REGISTERS, and sets TWO timers: one at once, for the marks of the window's start (`startMarks.ts`, issue #1260), and one for its step (`startStep`, issue #1221). It reads no file,
+// process, network, memento or configuration; the step reads `workspaceState` (the remembered SSH sessions), whether the window holds a workspace, and the workspace chosen for the start of VS Code. Each command, view and panel loads its module when it is first used.
 // The editor activates it after every window has started (`onStartupFinished`), so what it does there is paid by everybody:
-// the timer's step ends at once in a window that remembers no SSH session. `src/test/entryPurity.test.ts` runs this file against
-// a recording `vscode` and fails on any call that is not a `register*`, a `subscriptions.push` or that one timer; `scripts/entry-firewall.mjs` bounds what the bundle
-// may contain (shell/entry.ts, lazy.ts, ids.ts, measure.ts) and its size (16 KiB).
+// the step ends at once in an empty window that remembers no SSH session and has nothing to open. `src/test/entryPurity.test.ts` runs this file against
+// a recording `vscode` and fails on any call that is not a `register*`, a `subscriptions.push` or those two timers; `scripts/entry-firewall.mjs` bounds what the bundle
+// may contain (shell/entry.ts, lazy.ts, ids.ts, measure.ts, startMarks.ts) and its size (16 KiB).
 // `./measure` FIRST: its first statement is the module-evaluation mark of the cold-start measurement.
 import { mark, registerMeasure } from './measure';
 import * as vscode from 'vscode';
-import { COMMANDS, MODULE_CHAT, MODULE_INSTALL, MODULE_LEGACY, MODULE_PAGES, MODULE_SESSIONS, MODULE_SIDEBAR, moduleOf, PANEL_CHAT, PANEL_PAGE, remembersTabs, VIEW_PANEL, VIEW_SESSIONS } from './ids';
-import { type ChatModule, type InstallModule, lazy, loadedModule, type PagesModule, type SessionsModule, sessionsProvider, type ShellModule, type SidebarModule } from './lazy';
+import { COMMANDS, MODULE_CHAT, MODULE_INSTALL, MODULE_LEGACY, MODULE_PAGES, MODULE_SESSIONS, MODULE_SIDEBAR, MODULE_START, moduleOf, PANEL_CHAT, PANEL_PAGE, remembersTabs, START_WORKSPACE_KEY, VIEW_PANEL, VIEW_SESSIONS } from './ids';
+import { type ChatModule, type InstallModule, lazy, loadedModule, type PagesModule, type SessionsModule, sessionsProvider, type ShellModule, type SidebarModule, type StartModule } from './lazy';
+import { markStart, type StartClaim } from './startMarks';
 
 /** What `activate` returns: doors for the test host, which starts the legacy module, the chat module and the install work on demand. */
 export interface ShellExports {
@@ -55,6 +56,26 @@ const START_STEP_MS = 1_000;
 /** How long after the step a sidebar that was on screen has had its turn: more than its own fallback (`modules/sidebar.ts`, 5 s). Then the sessions are asked for also when it was closed or failed; they are attached once, whoever asks. */
 const AFTER_SIDEBAR_MS = 6_000;
 
+/** Whether this window has something to do for the workspace of the start: it holds one itself (which is kept in the list of the last ones), or it is the first of a start and one is chosen. */
+const startAsked = (context: vscode.ExtensionContext, claim: StartClaim | undefined): boolean =>
+  vscode.workspace.workspaceFile !== undefined || vscode.workspace.workspaceFolders !== undefined || (claim !== undefined && context.globalState.get(START_WORKSPACE_KEY) !== undefined);
+
+/**
+ * The workspace that comes back when VS Code starts (issue #1260). The marks are written at once and not with the step: a window that is closed or reloaded within the second must have left them. Answers both parts.
+ */
+function workspaceAtStart(context: vscode.ExtensionContext): { readonly mark: () => void; readonly step: () => void } {
+  const failed = (error: unknown): undefined => { console.error('ConnectOtherAIs: the workspace of the start could not be looked at', error); };
+  let claimed: Promise<StartClaim | undefined> = Promise.resolve(undefined);
+
+  return {
+    mark: () => { claimed = markStart(context.globalState, { logPath: context.logUri.path, remoteName: vscode.env.remoteName, now: Date.now() }).catch(failed); },
+    step: () => {
+      const hadSessions = remembersTabs(context.workspaceState);
+      claimed.then((claim) => (!ended && startAsked(context, claim) ? lazy<StartModule>(MODULE_START).then((module) => module.atStart(context, claim, hadSessions)) : undefined)).catch(failed);
+    },
+  };
+}
+
 /** The step of the window's start, dropped with the window. */
 let startStep: vscode.Disposable | undefined;
 /** `deactivate` was called: a module that finishes loading now may start nothing, because nobody would end it. */
@@ -65,9 +86,12 @@ let ended = false;
  * screen goes first: it asks for the sessions itself once its menu is ready.
  */
 function atWindowStart(context: vscode.ExtensionContext, startSessions: () => Promise<unknown>, sidebarAsked: () => boolean): vscode.Disposable {
+  const workspace = workspaceAtStart(context);
+  const marks = setTimeout(workspace.mark, 0);
   const attach = (): void => { startSessions().catch((error: unknown) => { console.error('ConnectOtherAIs: the SSH sessions of this window could not be attached again', error); }); };
   const step = (): void => {
     mark('startStep');
+    workspace.step();
     if (remembersTabs(context.workspaceState)) {
       if (sidebarAsked()) {
         timer = setTimeout(attach, AFTER_SIDEBAR_MS);
@@ -78,7 +102,7 @@ function atWindowStart(context: vscode.ExtensionContext, startSessions: () => Pr
   };
   let timer = setTimeout(step, START_STEP_MS);
 
-  return { dispose: () => { clearTimeout(timer); } };
+  return { dispose: () => { clearTimeout(marks); clearTimeout(timer); } };
 }
 
 export function activate(context: vscode.ExtensionContext): ShellExports {

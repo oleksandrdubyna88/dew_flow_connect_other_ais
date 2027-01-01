@@ -1,5 +1,5 @@
 // Every id the shell registers, as constants. This file imports nothing: the entry firewall
-// (scripts/entry-firewall.mjs) allows the entry bundle four files (entry, lazy, ids, measure) and no others.
+// (scripts/entry-firewall.mjs) allows the entry bundle five files (entry, lazy, ids, measure, startMarks) and no others.
 
 /** The module a command, view or panel belongs to when no other module has taken it: the old code (`moduleOf` says which commands have gone). */
 export const MODULE_LEGACY = 'legacy';
@@ -24,6 +24,9 @@ export const MODULE_INSTALL = 'install';
  * never at activation. It owns the commands in {@link SESSIONS_COMMANDS}.
  */
 export const MODULE_SESSIONS = 'sessions';
+
+/** What a window does about the workspace that comes back when VS Code starts (issue #1260): a window with a workspace keeps it in the list of the last ones, the first empty window of a start opens the chosen one. */
+export const MODULE_START = 'start';
 
 /**
  * The pages built on the UI kit (v2 epoch 4 E4 s1): `coai.openPage` and the `coaiPage` serializer load this module, never the legacy one. It is loaded on the first open
@@ -51,6 +54,18 @@ export const OPEN_TABS_KEY = 'coai.sessions.openTabs';
 
 /** The key of `workspaceState` that says that a saved LOCAL session had a terminal in this window (issue #1233): the editor revives that terminal itself, and the module must follow which conversation runs in it. */
 export const LOCAL_OPEN_KEY = 'coai.sessions.localOpen';
+
+/** The key of `globalState` with the workspace that comes back when VS Code starts (`{uri}`, issue #1260); absent when nothing is chosen. */
+export const START_WORKSPACE_KEY = 'coai.startWorkspace';
+
+/** The key of `globalState` with the last start of VS Code whose first window has started: the name of its log folder (`shell/startMarks.ts`). */
+export const START_USED_KEY = 'coai.startUsed';
+
+/** The key of `globalState` with the time of the last start of a remote window (WSL, SSH, a container). */
+export const REMOTE_WINDOW_KEY = 'coai.remoteWindowAt';
+
+/** The key of `globalState` that is `true` while the log folder of a local window has another shape than the one that tells a start. */
+export const START_UNKNOWN_KEY = 'coai.startUnknown';
 
 /** Whether this window had saved sessions open, so that the sessions module is needed at its start. */
 export const remembersTabs = (state: { readonly get: (key: string) => unknown }): boolean => {
@@ -110,6 +125,7 @@ export const SESSIONS_COMMANDS: readonly string[] = [
   'coai.includeSession',
   'coai.resumeAllSessions',
   'coai.pasteImage',
+  'coai.chooseStartWorkspace',
 ];
 
 /** The module that runs a command: chat for the chat commands, install for the install command, sessions for the sessions commands, legacy for everything else. */
@@ -177,6 +193,7 @@ export const COMMANDS: readonly string[] = [
   'coai.excludeSession',
   'coai.includeSession',
   'coai.resumeAllSessions',
+  'coai.chooseStartWorkspace',
   'coai.openPage',
   'coai.openPromptsPage',
   'coai.showPlans',

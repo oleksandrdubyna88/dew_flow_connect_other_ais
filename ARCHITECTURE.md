@@ -404,6 +404,42 @@ flowchart LR
 
 The page lists the plans of the open workspace as a tree with a status, a progress and a report per item. The status is **computed when the tree is read, from the task file, the coder jobs and the gate rounds; coai writes no file** (the table is in [shared/work-method.md](shared/work-method.md)). The extension never parses YAML: `--plan-tree` is the only reader. The design record is `v2/architecture/server.md` section 28.
 
+## The workspace that comes back when VS Code starts (v2)
+
+After a start of the PC, VS Code can open an empty window; the terminals of local sessions belong to a workspace and come back
+only with it. The person chooses one in the first row of **Saved sessions**, and the first window of a start opens it. Everything
+is in the `globalState` of the extension, which all windows of a profile on one PC share, a WSL window and a Windows window too.
+It is not synced.
+
+| Key | What it holds | Written by |
+|---|---|---|
+| `coai.startWorkspace` | the choice, `{uri}`; absent = nothing opens | the person's choice |
+| `coai.workspace@<hash of the URI>` | one workspace opened last, `{uri, opened}`; at most 20, the chosen one among them | every window with one folder or a saved workspace file |
+| `coai.startUsed` | the last start whose first window has started: the name of its log folder | the first local window of a start, empty or not |
+| `coai.remoteWindowAt` | when a remote window last started | every remote window |
+| `coai.startUnknown` | `true` while the log folder has another shape than the one below | every local window |
+
+**How a start is told.** VS Code has no event for it. The log folder of a local window is
+`…/logs/<local time of the start>/window<N>/exthost/…`: it is made once per start, and a reload of a window (Close Folder and Close
+Remote are reloads) keeps both names. So the workspace opens only in `window1` of a start that no window has used, at most five
+minutes old, and with no remote window started between the start and this window's own start. The last rule is for Close Remote: a
+remote window cannot see this log folder and can only leave the time. One that starts later is another window and blocks nothing. A time in the future comes from a clock that is ahead and is ignored. The marks are written at
+once when a window starts (`shell/startMarks.ts`, in the entry bundle), not with the step a second later, so a window that is
+closed within that second has left them.
+
+**Which window it opens in.** The path is checked first, for at most 30 seconds, and the person can cancel; then the window is looked at again,
+right before the open. It is replaced only when it is empty and holds nothing of the person's: no unsaved document, no tab except
+Welcome, no terminal, no session remembered for it. Otherwise the workspace opens in a new window. Nothing is handed from one
+window to the other.
+
+**The URI** is kept as a local window opens it: `file` for this PC, `vscode-remote://wsl+<distro>` for a path of a WSL distro
+(`src/recentWorkspaces.ts`). The extension is not told the host of an SSH or container window, so a workspace there is neither
+kept nor offered.
+
+In an empty window with nothing to open this costs a few reads and one or two writes, and no module is loaded. Otherwise the small
+`start` module runs the rules of `src/startWorkspace.ts`. If a later VS Code names its log folders in another way, nothing opens,
+and the row says so.
+
 ## Install
 
 1. **The server**: *ConnectOtherAIs: Install the MCP Server…* downloads the release asset for your

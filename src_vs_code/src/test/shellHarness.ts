@@ -190,6 +190,7 @@ export function recordingEditor(): RecordingEditor {
     }),
     workspace: section('workspace', {
       workspaceFolders: undefined,
+      workspaceFile: undefined,
       getConfiguration: () => ({ get: () => undefined, update: async () => undefined, has: () => false, inspect: () => undefined }),
       fs: { readFile: async () => new Uint8Array(), writeFile: async () => undefined, stat: async () => ({}) },
       // The watch of the hosts folder (`remoteSessionHost.ts`, F1) is started outside test mode; nothing here reports a file change.
@@ -226,6 +227,7 @@ export function extensionContext(dir: string, mode: number): Record<string, unkn
     workspaceState: memento(),
     globalStorageUri: uri(join(dir, 'global-storage')),
     storageUri: uri(join(dir, 'workspace-storage')),
+    logUri: uri(join(dir, 'logs', 'window1', 'exthost')),
     extensionUri: uri(dir),
     extensionPath: dir,
     extensionMode: mode,
