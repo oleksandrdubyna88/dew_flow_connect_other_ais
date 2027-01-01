@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { keepPlace, localUriOf, MOST_PLACES, PLACE_PREFIX, placeOf, recentPlaces, whereIs, type PlaceWindow } from '../recentWorkspaces';
-import { justStarted, mayReplace, startRowWords, type WindowUse } from '../startWorkspace';
+import { justStarted, mayReplace, openAtStart, startRowWords, type WindowUse } from '../startWorkspace';
 import { ownedTemp } from './ownedTemp';
 import { bundleText, extensionContext, installEditor, LOADED, recordingEditor, writeShell } from './shellHarness';
 
@@ -28,8 +28,14 @@ function startName(at: number): string {
   return `${date.getFullYear()}${two(date.getMonth() + 1)}${two(date.getDate())}T${two(date.getHours())}${two(date.getMinutes())}${two(date.getSeconds())}`;
 }
 
-const START = startName(Date.now() - 20_000);
-const NEXT_START = startName(Date.now() - 10_000);
+/** The clock of the windows; a window reads it while it is open. */
+const T0 = new Date(2027, 0, 4, 9, 30, 0).getTime();
+let clock = T0;
+const START = startName(T0);
+const NEXT_START = startName(T0 + 60_000);
+
+/** One start of the PC after another: the clock goes on to the next start. */
+const nextStart = (): WindowOptions => { clock = T0 + 62_000; return { start: NEXT_START }; };
 
 interface Uri { readonly scheme: string; readonly authority: string; readonly path: string }
 const fileUri = (path: string): Uri => ({ scheme: 'file', authority: '', path });
@@ -48,10 +54,22 @@ interface WindowOptions {
   readonly openFolder?: () => Promise<void>;
 }
 
+/** Runs `work` as the extension of a distro does, and gives the variable back what it was. */
+async function inDistro<T>(distro: string, work: () => Promise<T>): Promise<T> {
+  const before = process.env['WSL_DISTRO_NAME'];
+  process.env['WSL_DISTRO_NAME'] = distro;
+  try {
+    return await work();
+  } finally {
+    if (before === undefined) { delete process.env['WSL_DISTRO_NAME']; } else { process.env['WSL_DISTRO_NAME'] = before; }
+  }
+}
+
 interface Row { readonly label: string; readonly description?: string; readonly tooltip?: string }
 
 /** The windows of one profile: they share `globalState` and the folder of the extension, and each has its own editor. */
 async function profile(name: string) {
+  clock = T0 + 2_000;
   const dir = ownedTemp(name);
   await writeShell(dir);
   mkdirSync(join(dir, 'modules'), { recursive: true });
@@ -80,8 +98,10 @@ async function profile(name: string) {
     workspace['workspaceFolders'] = options.folders?.map((uri) => ({ uri }));
     workspace['textDocuments'] = [];
     (workspace['fs'] as Record<string, unknown>)['stat'] = options.stat ?? (async () => ({}));
-    window['withProgress'] = (_options: unknown, work: () => Promise<unknown>) => work();
-    window['showWarningMessage'] = async (text: string) => { said.push(text); };
+    const shown: string[] = [];
+    window['withProgress'] = (shows: { readonly title: string; readonly location: number }, work: () => Promise<unknown>) => { if (shows.location === 15) { shown.push(shows.title); } return work(); };
+    // Nobody presses the button, so nothing of a notice runs on after the window ended.
+    window['showWarningMessage'] = (text: string) => { said.push(text); return new Promise(() => undefined); };
     commands['executeCommand'] = async (id: string, uri: unknown, how: unknown) => {
       if (id === 'vscode.openFolder') {
         opened.push([String(uri), how]);
@@ -93,6 +113,8 @@ async function profile(name: string) {
       await (context as unknown as { workspaceState: typeof shared }).workspaceState.update('coai.sessions.localOpen', true);
     }
     const restoreEditor = installEditor(editor);
+    const realNow = Date.now;
+    Date.now = () => clock;
     const require = createRequire(__filename);
     Object.keys(require.cache).filter((file) => file.startsWith(dir)).forEach((file) => { delete require.cache[file]; });
     const entry = require(join(dir, 'extension.js')) as { readonly activate: (context: unknown) => unknown; readonly deactivate: () => Thenable<void> | undefined };
@@ -104,7 +126,7 @@ async function profile(name: string) {
     const fire = async (ms: number): Promise<void> => { timers.filter((timer) => timer.ms === ms).forEach((timer) => { timer.run(); }); await settle(); };
 
     return {
-      editor, opened, said, settle,
+      editor, opened, said, shown, settle,
       /** Waits for the notice, which goes through the ledger on the disk. */
       heard: async (): Promise<readonly string[]> => { for (let look = 0; look < 1_000 && said.length === 0; look += 1) { await new Promise((resolve) => { setTimeout(resolve, 10); }); } return said; },
       window, workspace, loaded: () => holder[LOADED] as string[],
@@ -112,7 +134,7 @@ async function profile(name: string) {
       begins: () => fire(0),
       /** A second later. */
       step: () => fire(1_000),
-      end: async (): Promise<void> => { await entry.deactivate(); restoreEditor(); delete process.env['COAI_DATA_DIR']; },
+      end: async (): Promise<void> => { try { await entry.deactivate(); } finally { Date.now = realNow; restoreEditor(); delete process.env['COAI_DATA_DIR']; } },
     };
   }
 
@@ -139,7 +161,7 @@ test('with nothing chosen an empty window loads no module and opens nothing, and
 
   await shared.update(CHOICE, { uri: GARDEN });
   assert.deepEqual((await runs()).opened, [], 'the same window again, made empty by Close Folder');
-  assert.deepEqual((await runs({ start: NEXT_START })).opened, [[GARDEN, { forceReuseWindow: true }]]);
+  assert.deepEqual((await runs(nextStart())).opened, [[GARDEN, { forceReuseWindow: true }]]);
 });
 
 test('the chosen workspace opens once for a start, in its first window only', async () => {
@@ -174,14 +196,14 @@ test('a window that has saved sessions of its own stays, and the workspace opens
 
 test('the window is looked at after the path was checked: a terminal opened meanwhile keeps it, and Nothing chosen meanwhile opens nothing', async () => {
   const { shared, open } = await profile('start-slow-drive');
-  const startWith = async (meanwhile: (one: Awaited<ReturnType<typeof open>>) => unknown, start: string) => {
+  const startWith = async (meanwhile: (one: Awaited<ReturnType<typeof open>>) => unknown, options: WindowOptions = {}) => {
     let there: (value: unknown) => void = () => undefined;
     await shared.update(CHOICE, { uri: GARDEN });
-    const one = await open({ start, stat: () => new Promise((resolve) => { there = resolve; }) });
+    const one = await open({ ...options, stat: () => new Promise((resolve) => { there = resolve; }) });
     try {
       await one.begins();
       await one.step();
-      assert.deepEqual(one.opened, [], 'the drive has not answered');
+      assert.deepEqual([one.opened, one.shown], [[], ['Opening garden…']], 'the drive has not answered, and the window says what it waits for');
       await meanwhile(one);
       there({});
       await one.settle();
@@ -192,8 +214,23 @@ test('the window is looked at after the path was checked: a terminal opened mean
     return one.opened;
   };
 
-  assert.deepEqual(await startWith((one) => { one.window['terminals'] = [{}]; }, START), [[GARDEN, { forceNewWindow: true }]]);
-  assert.deepEqual(await startWith(() => shared.update(CHOICE, undefined), NEXT_START), []);
+  assert.deepEqual(await startWith((one) => { one.window['terminals'] = [{}]; }), [[GARDEN, { forceNewWindow: true }]]);
+  assert.deepEqual(await startWith(() => shared.update(CHOICE, undefined), nextStart()), []);
+});
+
+test('a place that is not there is not spoken of when the person chose something else while the drive was asked', async () => {
+  const unused: WindowUse = { empty: true, unsaved: false, tabs: [], terminals: 0, sessions: false, language: 'en' };
+  for (const [after, expected] of [[GARDEN, ['garden: gone']], ['file:///d%3A/plants/orchard', []]] as const) {
+    let chosen: string = GARDEN;
+    const said: string[] = [];
+    await openAtStart({ start: START, remoteAt: undefined }, {
+      now: () => T0 + 2_000, chosen: () => placeOf(chosen), use: () => unused, showing: (_place, work) => work(),
+      missing: async () => { chosen = after; return 'gone'; },
+      open: async () => { said.push('opened'); },
+      say: (place, why) => { said.push(`${place.label}: ${why}`); },
+    });
+    assert.deepEqual(said, expected);
+  }
 });
 
 test('a workspace that is not there, and one that VS Code refuses, are said once; the choice stays and the window goes on', async () => {
@@ -210,7 +247,7 @@ test('a workspace that is not there, and one that VS Code refuses, are said once
     await gone.end();
   }
 
-  const refused = await open({ start: NEXT_START, openFolder: () => Promise.reject(new Error('no')) });
+  const refused = await open({ ...nextStart(), openFolder: () => Promise.reject(new Error('no')) });
   try {
     await refused.begins();
     await refused.step();
@@ -224,9 +261,8 @@ test('a workspace that is not there, and one that VS Code refuses, are said once
 test('the first row of Saved Sessions says the choice, and its press offers the workspaces opened last, Nothing and a dialog; what is chosen there opens at the next start', async () => {
   const { shared, open, runs } = await profile('start-choice');
   await runs({ file: fileUri('/d:/plants/garden.code-workspace') });
-  await new Promise((resolve) => { setTimeout(resolve, 5); });
-  process.env['WSL_DISTRO_NAME'] = 'Ubuntu';
-  await runs({ remoteName: 'wsl', folders: [fileUri('/home/ann/greenhouse')] });
+  clock += 1_000;
+  await inDistro('Ubuntu', () => runs({ remoteName: 'wsl', folders: [fileUri('/home/ann/greenhouse')] }));
   const view = await open({ number: 3, folders: [fileUri('/d:/x')], logPath: '/somewhere/else' });
   const rows = async (): Promise<Row> => {
     const tree = view.editor.treeProviders.get('coai.sessions') as { readonly getChildren: () => Promise<readonly object[]>; readonly getTreeItem: (row: object) => Promise<Row & { readonly command?: { readonly command: string } }> };
@@ -246,7 +282,10 @@ test('the first row of Saved Sessions says the choice, and its press offers the 
     await view.begins();
     assert.equal((await rows()).label, 'When VS Code starts: nothing');
 
+    let drawn = 0;
+    (view.editor.treeProviders.get('coai.sessions') as { readonly onDidChangeTreeData: (listener: () => void) => unknown }).onDidChangeTreeData(() => { drawn += 1; });
     const offered = await choose('garden');
+    assert.equal(drawn, 1, 'the view is asked to draw the row again');
     assert.deepEqual(offered.map((row) => [row.label, row.description]), [
       ['$(window) greenhouse', '/home/ann/greenhouse · WSL: Ubuntu'], ['$(window) garden', 'D:\\plants\\garden.code-workspace'], ['', undefined],
       ['$(circle-slash) Nothing', '✓ chosen'], ['$(folder-opened) Browse for a folder…', undefined], ['$(file) Browse for a workspace file…', undefined],
@@ -257,6 +296,7 @@ test('the first row of Saved Sessions says the choice, and its press offers the 
     assert.deepEqual((await choose('nobody')).filter((one) => one.description?.includes('✓ chosen')).map((one) => one.label), ['$(window) garden']);
     assert.deepEqual(shared.get(CHOICE), { uri: GARDEN }, 'a closed list changes nothing');
 
+    clock += 1_000;
     view.window['showOpenDialog'] = async () => [fileUri('/d:/plants/orchard')];
     await choose('Browse for a folder');
     assert.equal((await choose('nobody'))[0]?.label, '$(window) orchard', 'what a dialog named is in the list at once');
@@ -267,20 +307,16 @@ test('the first row of Saved Sessions says the choice, and its press offers the 
     assert.match((await view.heard())[0] ?? '', /is not on this PC/u);
     assert.deepEqual(shared.get(CHOICE), { uri: 'file:///d%3A/plants/orchard' }, 'a folder of an SSH host is refused, and the choice stays');
   } finally {
-    delete process.env['WSL_DISTRO_NAME'];
     await view.end();
   }
 
-  // The PC is switched on later than the last remote window started.
-  const late = startName(Date.now() + 1_000);
-  while (startName(Date.now()) < late) { await new Promise((resolve) => { setTimeout(resolve, 50); }); }
-  const next = await runs({ start: late });
+  const next = await runs(nextStart());
   assert.deepEqual(next.opened, [['file:///d%3A/plants/orchard', { forceReuseWindow: true }]]);
   assert.doesNotMatch(startRowWords(placeOf(GARDEN), shared.get('coai.startUnknown') === true).tooltip, /cannot tell/u, 'a start that is told again takes the sentence back');
 });
 
 test('a start of VS Code counts for five minutes, and not when a remote window started after it; a time of another clock that is ahead says nothing', () => {
-  const now = Date.now();
+  const now = T0;
   const at = (ago: number, remoteAt?: unknown): boolean => justStarted({ start: startName(now - ago), remoteAt }, now);
 
   assert.deepEqual([at(2_000), at(4 * 60_000), at(6 * 60_000), at(-60_000)], [true, true, false, false]);
@@ -319,7 +355,7 @@ test('a place is named the way a local window opens it, and what such a window c
   }
 });
 
-test('windows that start together keep each other\'s workspace; the oldest over twenty and the unreadable go, the chosen one stays', async () => {
+test('windows that start together keep each other\'s workspace; the oldest over twenty and the unreadable go, the chosen one stays among them', async () => {
   const held = new Map<string, unknown>([[`${PLACE_PREFIX}bad`, { uri: 'command:x', opened: 1 }], ['coai.other', 1]]);
   const store = { keys: () => [...held.keys()], get: (key: string) => held.get(key), update: async (key: string, value: unknown) => { await Promise.resolve(); if (value === undefined) { held.delete(key); } else { held.set(key, value); } } };
   const uri = (index: number): string => `file:///d%3A/p${index}`;
@@ -328,6 +364,6 @@ test('windows that start together keep each other\'s workspace; the oldest over 
 
   for (let index = 2; index < MOST_PLACES + 3; index += 1) { await keepPlace(store, uri(index), index + 1, uri(0)); }
   const labels = recentPlaces(store).map((place) => place.label);
-  assert.deepEqual([labels.length, labels[0], labels.at(-1), labels.includes('p1')], [MOST_PLACES + 1, `p${MOST_PLACES + 2}`, 'p0', false]);
+  assert.deepEqual([labels.length, labels[0], labels.at(-2), labels.at(-1)], [MOST_PLACES, `p${MOST_PLACES + 2}`, 'p4', 'p0']);
   assert.deepEqual([held.has(`${PLACE_PREFIX}bad`), held.has('coai.other')], [false, true]);
 });

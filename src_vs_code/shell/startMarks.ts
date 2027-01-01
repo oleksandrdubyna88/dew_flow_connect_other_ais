@@ -1,4 +1,4 @@
-// What a window writes down about the start of VS Code (issue #1260), before anything else of the extension runs in it. Part of the entry bundle: it imports nothing.
+// What a window writes down about the start of VS Code (issue #1260), before anything else of the extension runs in it. Part of the entry bundle: it imports only `./ids`.
 //
 // A window that was reloaded by Close Folder or Close Remote looks like an empty window of a fresh start. The marks tell them apart, so they are written at once, by every window, also while nothing is chosen.
 import { REMOTE_WINDOW_KEY, START_UNKNOWN_KEY, START_USED_KEY } from './ids';

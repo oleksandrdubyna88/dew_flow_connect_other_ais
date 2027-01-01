@@ -51,9 +51,12 @@ function say(place: Place, why: string): void {
   });
 }
 
-const open = (place: Place, replace: boolean): Promise<void> => Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Opening ${place.label}…` }, async () => {
+const showing = (place: Place, work: () => Promise<void>): Promise<void> =>
+  Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Opening ${place.label}…` }, work));
+
+async function open(place: Place, replace: boolean): Promise<void> {
   await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.parse(place.uri), replace ? { forceReuseWindow: true } : { forceNewWindow: true });
-}));
+}
 
 /** Keeps the workspace of this window in the list of the last ones. */
 async function keepOpened(context: vscode.ExtensionContext): Promise<void> {
@@ -66,6 +69,6 @@ async function keepOpened(context: vscode.ExtensionContext): Promise<void> {
 export const atStart: StartModule['atStart'] = async (context, claim, hadSessions) => {
   await keepOpened(context);
   if (claim !== undefined) {
-    await openAtStart(claim, { now: Date.now, chosen: () => storedPlace(context.globalState.get(START_WORKSPACE_KEY)), use: () => useOf(context, hadSessions), missing, open, say });
+    await openAtStart(claim, { now: Date.now, chosen: () => storedPlace(context.globalState.get(START_WORKSPACE_KEY)), use: () => useOf(context, hadSessions), missing, showing, open, say });
   }
 };

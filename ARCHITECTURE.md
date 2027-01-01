@@ -409,7 +409,7 @@ It is not synced.
 | Key | What it holds | Written by |
 |---|---|---|
 | `coai.startWorkspace` | the choice, `{uri}`; absent = nothing opens | the person's choice |
-| `coai.workspace@<hash of the URI>` | one workspace opened last, `{uri, opened}`; at most 20, and the chosen one | every window with one folder or a saved workspace file |
+| `coai.workspace@<hash of the URI>` | one workspace opened last, `{uri, opened}`; at most 20, the chosen one among them | every window with one folder or a saved workspace file |
 | `coai.startUsed` | the last start whose first window has started: the name of its log folder | the first local window of a start, empty or not |
 | `coai.remoteWindowAt` | when a remote window last started | every remote window |
 | `coai.startUnknown` | `true` while the log folder has another shape than the one below | every local window |

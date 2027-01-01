@@ -66,15 +66,15 @@ export async function chooseStart(context: vscode.ExtensionContext, changed: () 
   const picked = await vscode.window.showQuickPick(rows(recentPlaces(store), chosenIn(context)), { title: TITLE, matchOnDescription: true });
   const place = await taken(picked);
   if (place !== undefined) {
-    await (place === 'nothing' ? store.update(START_WORKSPACE_KEY, undefined) : choose(store, place));
+    await store.update(START_WORKSPACE_KEY, place === 'nothing' ? undefined : { uri: place.uri });
     changed();
+    await keepPicked(store, place);
   }
 }
 
-/** Keeps the choice first: a failure to write the list after it loses nothing that was asked for. A place that is in the list already keeps its time. */
-async function choose(store: vscode.Memento, place: Place): Promise<void> {
-  await store.update(START_WORKSPACE_KEY, { uri: place.uri });
-  if (!recentPlaces(store).some((one) => one.uri === place.uri)) {
+/** The place joins the list after the choice is stored and shown: a failure of this write loses nothing that was asked for. A place that is in the list already keeps its time. */
+async function keepPicked(store: vscode.Memento, place: Place | 'nothing'): Promise<void> {
+  if (place !== 'nothing' && !recentPlaces(store).some((one) => one.uri === place.uri)) {
     await keepPlace(store, place.uri, Date.now(), place.uri);
   }
 }

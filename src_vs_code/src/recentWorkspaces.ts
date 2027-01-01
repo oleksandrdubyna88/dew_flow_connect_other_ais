@@ -158,13 +158,14 @@ export const recentPlaces = (store: Pick<PlaceStore, 'keys' | 'get'>): readonly 
 
 const keyOf = (uri: string): string => PLACE_PREFIX + createHash('sha256').update(uri).digest('hex').slice(0, 16);
 
-/** Keeps the place as opened now, and drops the unreadable records and the oldest ones over {@link MOST_PLACES}; never the chosen one. */
+/** Keeps the place as opened now, and drops the unreadable records and the oldest ones over {@link MOST_PLACES}; the chosen one has its place among them. */
 export async function keepPlace(store: PlaceStore, uri: string, now: number, chosen: string | undefined): Promise<void> {
   await store.update(keyOf(uri), { uri, opened: now });
+  const stays = (one: Kept): boolean => one.place?.uri === uri || one.place?.uri === chosen;
   const kept = keptIn(store);
-  const readable = kept.filter(({ place }) => place !== undefined);
-  const old = readable.slice(MOST_PLACES).filter(({ place }) => place?.uri !== chosen && place?.uri !== uri);
-  for (const { key } of [...kept.filter(({ place }) => place === undefined), ...old]) {
+  const others = kept.filter((one) => one.place !== undefined && !stays(one));
+  const old = others.slice(MOST_PLACES - kept.filter((one) => one.place !== undefined && stays(one)).length);
+  for (const { key } of [...kept.filter((one) => one.place === undefined), ...old]) {
     await store.update(key, undefined);
   }
 }

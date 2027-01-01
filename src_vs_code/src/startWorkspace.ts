@@ -3,7 +3,8 @@ import { whereIs, type Place } from './recentWorkspaces';
 /**
  * The workspace that comes back when VS Code starts (issue #1260): what the person chose, whether this is a start of VS Code, and which window the workspace opens in. Free of `vscode`; `shell/modules/start.ts` runs it.
  *
- * <p>It opens in the FIRST window of a start, once, and only when that window is empty. `shell/startMarks.ts` gives the claim of that window; a reload, Close Folder, Close Remote and a window opened by hand have none.</p>
+ * <p>It opens in the FIRST window of a start, once, and only when that window is empty. `shell/startMarks.ts` gives that window its claim,
+ * once for a start: a reload, Close Folder and a window opened by hand have none. A window that Close Remote made empty can have one, and {@link justStarted} refuses it by the time that the remote window left.</p>
  */
 
 /** The first window of a start of VS Code (`StartClaim` of the shell). */
@@ -64,6 +65,8 @@ export interface StartPorts {
   /** Why a place on this PC cannot be opened, or `undefined` when it is there. */
   readonly missing: (place: Place) => Promise<string | undefined>;
   readonly open: (place: Place, replace: boolean) => Promise<void>;
+  /** Shows that the place is being opened while `work` runs: a drive that sleeps may take half a minute to answer. */
+  readonly showing: (place: Place, work: () => Promise<void>) => Promise<void>;
   /** Tells the person why the place was not opened. */
   readonly say: (place: Place, why: string) => void;
 }
@@ -72,26 +75,26 @@ export interface StartPorts {
 export async function openAtStart(claim: Claim, ports: StartPorts): Promise<void> {
   const place = ports.chosen();
   if (place !== undefined && justStarted(claim, ports.now()) && ports.use().empty) {
-    await openWhenThere(place, ports);
+    await ports.showing(place, () => openWhenThere(place, ports));
   }
 }
 
+/**
+ * The check of the path may take a while, so what is in the window and what is chosen are read after it, right before the open. A person who went on meanwhile (opened a folder, chose another place or nothing) is not
+ * disturbed, neither by the open nor by the reason why there is none.
+ */
 async function openWhenThere(place: Place, ports: StartPorts): Promise<void> {
   const why = await ports.missing(place);
-  if (why === undefined) {
-    await openNow(place, ports);
-  } else {
-    ports.say(place, why);
+  const use = ports.use();
+  if (use.empty && stillChosen(place, ports)) {
+    await (why === undefined ? openNow(place, mayReplace(use), ports) : ports.say(place, why));
   }
 }
 
-/** The check of the path may have taken a while (a drive that sleeps), so what is in the window and what is chosen are read again, right before the open. */
-async function openNow(place: Place, ports: StartPorts): Promise<void> {
-  const use = ports.use();
-  if (use.empty && ports.chosen()?.uri === place.uri) {
-    await ports.open(place, mayReplace(use)).catch((error: unknown) => { ports.say(place, `VS Code answered “${error instanceof Error ? error.message : String(error)}”.`); });
-  }
-}
+const stillChosen = (place: Place, ports: StartPorts): boolean => ports.chosen()?.uri === place.uri;
+
+const openNow = (place: Place, replace: boolean, ports: StartPorts): Promise<void> =>
+  ports.open(place, replace).catch((error: unknown) => { ports.say(place, `VS Code answered “${error instanceof Error ? error.message : String(error)}”.`); });
 
 /** The words of the first row of Saved Sessions. */
 export function startRowWords(place: Place | undefined, unknown: boolean): { readonly label: string; readonly tooltip: string } {
