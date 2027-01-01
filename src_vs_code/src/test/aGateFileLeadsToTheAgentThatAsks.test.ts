@@ -12,13 +12,15 @@ import { DomDocument } from './pageDom';
  * Issue #1254: several agents work at once and one of them asks at a gate. A miss sends the person to another agent, where they talk about a file that agent never drew, so nothing here may guess.
  */
 
-const CONVERSATION = '11111111-2222-3333-4444-555555555555';
+const CONVERSATION = 'abcdef11-2222-3333-4444-555555555555';
 const OTHER = '99999999-2222-3333-4444-555555555555';
 const MACHINE = '0a0a0a0a';
 const WINDOWS: LocalHere = { machine: MACHINE, host: '0b0b0b0b', hostLabel: 'pc', window: { kind: 'windows', system32: 'C:\\Windows\\System32' }, home: 'C:\\home' };
 const WSL: LocalHere = { ...WINDOWS, window: { kind: 'wsl', distro: 'Ubuntu' }, home: '/home/me' };
 const UBUNTU = { key: 'wsl:Ubuntu', label: 'WSL: Ubuntu' };
-const SERVER = { key: 'server:me@rose.example:22', label: 'plants / rose' };
+/** A server whose entry in CredsForDevs is known, and one that only its terminal's title names. */
+const SERVER = { key: 'server:me@rose.example:22', label: 'rose', server: { names: ['plants / rose'], entry: 'entry-1' } };
+const NAMED = { ...SERVER, server: { names: ['plants / rose'] } };
 
 const file = (over: Partial<GateRow> = {}): GateRow => ({
   fileId: 'abc123.design-1', gate: 'design', repo: '/work/garden', branch: 'feat/plants', title: 'Where the plants live', created: '2026-12-30T10:00:00Z', state: 'waiting', path: '/p/gate.html', sha256: 'a'.repeat(64),
@@ -26,7 +28,7 @@ const file = (over: Partial<GateRow> = {}): GateRow => ({
 });
 const saved = (sessionName: string, over: Partial<SavedRecord> = {}): SavedRecord => ({ hostEntryId: `wsl:${MACHINE}:Ubuntu`, sessionName, hostName: 'WSL: Ubuntu', ...over });
 const rose = (sessionName: string, over: Partial<SavedRecord> = {}): SavedRecord => saved(sessionName, { hostEntryId: 'entry-1', hostName: 'rose', ...over });
-const nameFor = (row: GateRow, records: readonly SavedRecord[], here = WINDOWS): string | undefined => gateSession(row, records, here)?.name;
+const nameFor = (row: GateRow, records: readonly SavedRecord[], here = WINDOWS): string | undefined => gateSession(row, () => records, here)?.name;
 
 test('the conversation says which session asks, also an earlier one; the stored name is taken only when no saved session holds it', () => {
   const row = file({ side: UBUNTU, terminal: 'work', caller: CONVERSATION });
@@ -38,7 +40,7 @@ test('the conversation says which session asks, also an earlier one; the stored 
   assert.equal(nameFor(file({ side: UBUNTU, caller: CONVERSATION.toUpperCase() }), renamed), 'design', 'an older file says only the conversation');
 
   assert.equal(nameFor(row, []), 'work');
-  assert.equal(nameFor(row, [saved('one', { claudeSessionId: CONVERSATION }), saved('two', { claudeSessionId: CONVERSATION })]), 'work', 'two sessions of one conversation: neither is taken by guess');
+  assert.equal(nameFor(row, [saved('one', { claudeSessionId: CONVERSATION }), saved('two', { claudeSessionId: CONVERSATION })]), undefined, 'two sessions of one conversation: none for certain, and the stored name may be a third one');
   assert.equal(nameFor(file({ side: UBUNTU }), [saved('one')]), undefined, 'a session without a conversation is not that of a file without one');
   assert.equal(nameFor(file({ side: UBUNTU, terminal: 'a\nb' }), []), undefined);
 });
@@ -53,10 +55,14 @@ test('only the saved sessions of the file\'s own side count', () => {
 
   assert.equal(asks({ key: 'wsl:Debian', label: 'WSL: Debian' }, saved('s', held)), undefined);
   assert.equal(asks(UBUNTU, saved('s', { ...held, hostEntryId: 'wsl:0c0c0c0c:Ubuntu' })), undefined, 'the same distro name on another PC');
+  assert.equal(asks(NAMED, rose('s', held)), 's');
   assert.equal(asks(SERVER, saved('s', held)), undefined);
-  assert.equal(asks({ key: 'server:me@lily.example:22', label: 'lily' }, rose('s', held)), undefined);
+  assert.equal(asks(SERVER, rose('s', { ...held, hostEntryId: 'entry-2' })), undefined, 'another server of the same name');
+  assert.equal(asks({ ...NAMED, server: { names: ['lily'] } }, rose('s', held)), undefined);
   assert.equal(asks(undefined, saved('s', held)), undefined, 'Windows itself runs no tmux');
 });
+
+const NOT_ONE = 'More than one terminal or server of this window can be “work”, so coai does not choose one.';
 
 /** What one press of "Go to" did. */
 async function pressed(session: GateSession, titles: readonly string[], clipboard = true): Promise<string[]> {
@@ -75,22 +81,43 @@ async function pressed(session: GateSession, titles: readonly string[], clipboar
 }
 
 test('"Go to" copies the number, then shows the one terminal of that side, attaches the saved session, or says why it does neither', async () => {
-  const session = gateSession(file({ side: UBUNTU, terminal: 'work' }), [saved('work')], WINDOWS)!;
+  const session = gateSession(file({ side: UBUNTU, terminal: 'work' }), () => [saved('work')], WINDOWS)!;
   const title = 'coai local: WSL: Ubuntu [work]';
   const wrongSides = ['coai local: WSL: Debian [work]', 'Creds SSH: plants / rose [work]', 'work', 'coai local: WSL: Ubuntu [work2]'];
 
   assert.deepEqual(await pressed(session, [...wrongSides, title]), ['copied abc123.design-1', 'bar: Copied abc123.design-1. Paste it into “work”.', 'show 4']);
   assert.deepEqual((await pressed(session, wrongSides)).slice(2), [`attach wsl:${MACHINE}:Ubuntu/work`]);
-  assert.deepEqual((await pressed(session, [title, title])).slice(1), ['bar: Copied abc123.design-1.', 'say: 2 terminals of “work” are open in this window, so coai does not choose one. Copied abc123.design-1.'],
+  assert.deepEqual((await pressed(session, [title, title])).slice(1), ['bar: Copied abc123.design-1.', `say: ${NOT_ONE} Copied abc123.design-1.`],
     'two fitting terminals: none is shown, and nothing is attached beside them');
 
-  const unsaved = gateSession(file({ side: SERVER, terminal: 'work' }), [], WINDOWS)!;
+  const unsaved = gateSession(file({ side: SERVER, terminal: 'work' }), () => [], WINDOWS)!;
   assert.deepEqual((await pressed(unsaved, ['Creds SSH: rose [work]', 'Creds SSH: plants / rose [work]'])).slice(2), ['show 1']);
   assert.deepEqual((await pressed(unsaved, [])).slice(2), ['say: “work” is not open in this window and is not in Saved Sessions. Copied abc123.design-1.']);
 });
 
+test('two servers of one name: a title does not say which, and a name alone attaches nothing', async () => {
+  const go = (side: GateRow['side'], records: readonly SavedRecord[], titles: readonly string[] = []): Promise<string[]> =>
+    pressed(gateSession(file({ ...(side === undefined ? {} : { side }), terminal: 'work', caller: CONVERSATION }), () => records, WINDOWS)!, titles).then((did) => did.slice(2));
+  const shared = { ...SERVER, server: { ...SERVER.server, shared: true as const } };
+  const nowhere = ['say: “work” is not open in this window and is not in Saved Sessions. Copied abc123.design-1.'];
+
+  assert.deepEqual(await go(shared, [rose('work')], ['Creds SSH: plants / rose [work]']), [`say: ${NOT_ONE} Copied abc123.design-1.`]);
+  assert.deepEqual(await go(shared, [rose('work')]), ['attach entry-1/work'], 'the entry says which server it is');
+  assert.deepEqual(await go(SERVER, [rose('work', { hostEntryId: 'entry-2' })]), nowhere);
+  assert.deepEqual(await go(NAMED, [rose('work')]), nowhere);
+  assert.deepEqual(await go(NAMED, [rose('work', { claudeSessionId: CONVERSATION })]), ['attach entry-1/work'], 'the conversation says it too');
+});
+
+test('a session that was removed from the saved ones while the file was open is not attached', async () => {
+  let records = [saved('work')];
+  const session = gateSession(file({ side: UBUNTU, terminal: 'work' }), () => records, WINDOWS)!;
+  records = [];
+
+  assert.deepEqual((await pressed(session, [])).slice(2), ['say: “work” is not open in this window and is not in Saved Sessions. Copied abc123.design-1.']);
+});
+
 test('a clipboard that refuses is said, and does not stop the way', async () => {
-  const session = gateSession(file({ side: UBUNTU, terminal: 'work' }), [], WINDOWS)!;
+  const session = gateSession(file({ side: UBUNTU, terminal: 'work' }), () => [], WINDOWS)!;
   const failed = 'The number could not be copied. It is abc123.design-1.';
 
   assert.deepEqual((await pressed(session, ['coai local: WSL: Ubuntu [work]'], false)).slice(1), [`bar: ${failed}`, 'show 0']);
@@ -116,8 +143,9 @@ test('the files stand under the terminal that asks: newest first, the side only 
   assert.deepEqual(drawn(files), ['>_work', 'c', '>_main· here', 'd', 'a', '>_main· WSL: Ubuntu', 'e', '?Terminal not known', 'b']);
   assert.deepEqual(drawn([at('c', 14, { terminal: 'work' })]), ['>_work', 'c', '>_main', 'e']);
 
-  const plain = gatesBody({ kind: 'rows', rows: files }, 'design');
-  assert.ok(!plain.includes('gate-terminal') && !plain.includes('Waiting for you'), 'with no terminal known there is no heading at all');
+  const plain = new DomDocument(`<div id="all">${gatesBody({ kind: 'rows', rows: files }, 'design')}</div>`);
+  assert.deepEqual(plain.querySelectorAll('.gate-terminal, .subject').map((one) => one.textContent.trim()), ['b', 'c', 'd', 'a'], 'with no terminal known there is no heading at all');
+  assert.ok(!plain.getElementById('all')!.textContent.includes('Waiting for you'));
 });
 
 test('the listing of an older server says neither, and what is no text is not taken', () => {

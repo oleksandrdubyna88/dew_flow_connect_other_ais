@@ -166,7 +166,7 @@ function leadOf(side: GateSideName, run: SideRun): string {
 const withChoice = (side: SideGates, row: GateRow): SideGates =>
   ({ ...side, rows: side.rows.map((one) => (one.fileId === row.fileId && one.sha256 === row.sha256 ? row : one)) });
 
-const named = (side: GateSideName): GateSideName => ({ key: side.key, label: side.label });
+const named = ({ key, label, server }: GateSideName): GateSideName => ({ key, label, ...(server === undefined ? {} : { server }) });
 
 /** The other sides of this window, what each said last, and the calls that open and choose a file of one. */
 export class GateSides {

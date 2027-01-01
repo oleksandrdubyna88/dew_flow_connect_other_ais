@@ -34,6 +34,17 @@ export interface GateCard {
 export interface GateSideName {
   readonly key: string;
   readonly label: string;
+  /** What the terminals and the saved sessions of a server know it by; a side that is no server has none. */
+  readonly server?: GateServer;
+}
+
+/** A server as the titles of its terminals say it, and its entry in CredsForDevs when that is known for certain. */
+export interface GateServer {
+  /** `folder / entry`, as in the title of each of its terminals. */
+  readonly names: readonly string[];
+  readonly entry?: string;
+  /** Another server that is open has one of these names too: then a title does not say which of them it is. */
+  readonly shared?: true;
 }
 
 /** One gate file, as `--gates-json` lists it. */

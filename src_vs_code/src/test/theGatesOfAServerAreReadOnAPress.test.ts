@@ -9,7 +9,7 @@ import type { CredsOutcome } from '../credsMcpWire';
 import { type OpenTerminal, serversRoad } from '../gateRoadServers';
 import { GateSides, type OtherRow } from '../gateSides';
 import { gateLogHtml } from '../gateLog';
-import { allRows, gatesBody } from '../gatesList';
+import { type GateSideName, allRows, gatesBody } from '../gatesList';
 import { SessionsLane, credsInTurn } from '../sessionsLane';
 import type { SshResolve } from '../sshConfigMatch';
 import { capture } from '../versionProbe';
@@ -169,6 +169,7 @@ test('a server that the SSH configuration does not name for certain goes through
   assert.match(body, /lilies · garden · feat\/plants/);
   assert.deepEqual(asked, ['t', 'l'], 'each server once');
   const [row] = allRows(own, sides.state()) as OtherRow[];
+  assert.deepEqual(row!.side.server, { names: ['not opened to agents', 'tulips', 'farm / tulips'], entry: 't' }, 'each name that a terminal of it may have, and its entry');
   assert.deepEqual(await sides.page(row!), { html: PAGE });
   const long = await sides.choose(row!, 'neither', 'x'.repeat(8000));
   assert.equal(long.done, false);
@@ -191,4 +192,15 @@ test('a server that the SSH configuration does not name for certain goes through
   await sides.look();
   assert.match(gatesBody(own, 'architecture', sides.state()), /No architecture gate file waits for you here or in lilies\. [^\n]*\n<div class="gate-side warn">tulips was not read: The person declined this request\.<\/div>/);
   assert.deepEqual(asked, ['t', 'l'], 'asked once, not again, and the next server had its turn');
+});
+
+test('two servers whose terminals have one title are marked: the title does not say which of them it is', POSIX, async () => {
+  const sides = await serversRoad({
+    terminals: () => [session('rose', 'me@10.0.0.1'), session('rose', 'me@10.0.0.2'), session('lily', 'me@10.0.0.3')],
+    creds: () => Promise.resolve({ kind: 'refused', error: 'The vault is locked.', hint: '' }),
+    resolve: resolver({}),
+    home: homeWith(''),
+  }).sides();
+
+  assert.deepEqual((sides as readonly GateSideName[]).map((side) => side.server), [{ names: ['rose'], shared: true }, { names: ['rose'], shared: true }, { names: ['lily'] }]);
 });

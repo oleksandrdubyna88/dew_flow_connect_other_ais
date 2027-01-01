@@ -87,11 +87,13 @@ FROM gate_files f LEFT JOIN rounds r ON r.session_id = f.session_id AND r.stage 
 
 **Who asks at a file** (issue #1254). `review_variants` and `show_variants` store two things of the agent in `meta.json`: the
 name of its tmux session, asked of tmux for the server's own pane (`GateAsker`), and the id of its conversation. For an older file
-`--gates-json` takes the conversation from the session's newest round (`GateCallers`). Neither is ever worth a failed round. In
+`--gates-json` takes the conversation from the session's newest round that has one (`GateCallers`). Neither is ever worth a failed round. In
 the extension (`gateSession.ts`) the conversation decides: the one saved session of the file's own side that holds it, and only
-without one the stored name, because a name can be given to another session. The sidebar groups the files by that session. **Go
-to …** in an opened file copies the file's id and shows the one open terminal of the session, or attaches the saved session; two
-terminals that fit are said and none is chosen.
+without one the stored name, because a name can be given to another session. Two that hold it say nothing for certain. The sidebar
+groups the files by that session. **Go to …** in an opened file copies the file's id and shows the one open terminal of the
+session, or attaches the saved session; two terminals that fit are said and none is chosen. A server is known by its entry in
+CredsForDevs. Without one only the conversation proves that a saved session is of that server, and when two open servers have one
+name, a terminal's title does not say which it is, so none is shown.
 
 `--gates-json` lists every open file and the newest 20 finished ones per gate; with `--history` up to 200 finished ones, for the
 Logs page.

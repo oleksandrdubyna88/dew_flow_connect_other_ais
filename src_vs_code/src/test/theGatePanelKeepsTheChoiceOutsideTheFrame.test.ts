@@ -254,7 +254,7 @@ test('opened again in another language the panel says the same file in other wor
   let answered = (): void => undefined;
   let recorded = true;
   const went: string[] = [];
-  let session: GateSession | undefined = { name: 'garden', fits: () => true };
+  let session: GateSession | undefined = { name: 'garden', fits: () => true, shared: false, saved: () => undefined };
   const host = (): import('../gatePanel').GatePanelHost => ({
     executable: () => '', latest: () => row, onChoice: () => { answered(); }, language: () => language,
     session: () => session, copyNumber: (id) => { went.push(id); }, goTo: (id, to) => { went.push(`${id} ${to.name}`); },
@@ -277,6 +277,7 @@ test('opened again in another language the panel says the same file in other wor
   };
   await panels.openGatePanel(row, host());
   // The number and the way to the agent: the page says only what was pressed, and the button leads to the session it was drawn for.
+  session = { ...session, name: 'another' };
   for (const type of ['copyNumber', 'goToSession']) {
     webview.heard({ type, fileId: 'another-file', session: 'another' });
   }

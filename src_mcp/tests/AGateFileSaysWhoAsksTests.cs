@@ -82,9 +82,11 @@ public sealed class AGateFileSaysWhoAsksTests : FakeCliRoundTests
         (await Ask(() => throw new InvalidOperationException("no such program"))).Terminal.Should().BeNull();
     }
 
-    /// <summary>Through the service: drawn in one terminal, shown from another one, and shown where the name cannot be learned.</summary>
-    [Fact]
-    public async Task The_file_says_the_terminal_that_showed_it_and_keeps_the_last_name_it_knew()
+    /// <summary>Through the service: drawn in one terminal, then shown from another one, or where the name cannot be learned.</summary>
+    [Theory]
+    [InlineData("shown there\n", "shown there")]
+    [InlineData("", "drawn here")]
+    public async Task The_file_says_the_terminal_that_showed_it_and_keeps_the_last_name_it_knew(string shownIn, string kept)
     {
         var name = "drawn here\n";
         var tmux = new Tmux(_launcher, () => Printed(name));
@@ -96,17 +98,17 @@ public sealed class AGateFileSaysWhoAsksTests : FakeCliRoundTests
         await Resolved(service, await service.ReviewVariantsAsync(_repo, "epic-1", "design", string.Empty, drawn));
         Stored().Should().Be(("drawn here", Conversation));
 
-        name = string.Empty;
+        name = shownIn;
         await service.ShowVariantsAsync(_repo, "epic-1", "design", string.Empty, drawn);
-        Stored().Should().Be(("drawn here", Conversation), "a name that is not known now takes nothing back");
-        Listed().Should().ContainSingle().Which.Should().Match<GateRow>(row => row.Terminal == "drawn here" && row.Caller == Conversation);
+        Stored().Should().Be((kept, Conversation), "a name that is not known now takes nothing back");
+        Listed().Should().ContainSingle().Which.Should().Match<GateRow>(row => row.Terminal == kept && row.Caller == Conversation);
     }
 
     /// <summary>A file of an older server: the conversation is that of its session's newest round that has one, decided or not.</summary>
     [Fact]
     public async Task An_older_file_gets_the_conversation_from_the_rounds()
     {
-        await The_file_says_the_terminal_that_showed_it_and_keeps_the_last_name_it_knew();
+        await The_file_says_the_terminal_that_showed_it_and_keeps_the_last_name_it_knew("", "drawn here");
         var (folder, meta) = GateFiles.All(_data).Single();
         GateFiles.WriteMeta(folder, meta with { Terminal = null, Caller = null });
         Callers("older", "newest", "");

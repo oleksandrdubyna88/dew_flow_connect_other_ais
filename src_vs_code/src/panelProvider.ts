@@ -124,7 +124,7 @@ import { serversRoad } from './gateRoadServers';
 import { wslRoad } from './gateRoadWsl';
 import { type GatePanelHost, gatePanelsOpen, openGatePanel, refreshGatePanels } from './gatePanel';
 import { textCopier } from './copyText';
-import { SavedRecords } from './sessionRecords';
+import { type SavedRecord, SavedRecords } from './sessionRecords';
 import type { LocalHere } from './sessionsLocal';
 import { BinaryFeatures, FEATURES, FeaturesCache, hasFeature, settledFeatures } from './binaryFeatures';
 import { collectWithPick } from './bugzCollect';
@@ -1193,13 +1193,36 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   private hereForGates: LocalHere | undefined;
 
   /** The terminal session that asks at a gate file (issue #1254), from the saved sessions as they are now. */
-  private gateSessionOf(row: GateRow): GateSession | undefined {
+  private gateSessionOf(row: GateRow, records = (): readonly SavedRecord[] => new SavedRecords(this.context.globalState).list()): GateSession | undefined {
     this.hereForGates ??= localHereOf();
 
-    return gateSession(row, new SavedRecords(this.context.globalState).list(), this.hereForGates);
+    return gateSession(row, records, this.hereForGates);
   }
 
-  private readonly gateAsker: GateAsker = (row) => this.gateSessionOf(row)?.name;
+  /** The names for one paint: the saved sessions are read once for all its files. */
+  private gateAsker(): GateAsker {
+    const records = new SavedRecords(this.context.globalState).list();
+
+    return (row) => this.gateSessionOf(row, () => records)?.name;
+  }
+
+  /** The saved sessions that “Go to …” opens now: a second press meanwhile is the same one. */
+  private readonly attaching = new Set<string>();
+
+  /** Attaches a saved session. The status bar says so, because its host may take a while and its row may have to be read first. */
+  private async attachForGate({ hostEntryId, sessionName }: SavedRecord): Promise<void> {
+    const key = `${hostEntryId}/${sessionName}`;
+    if (this.attaching.has(key)) {
+      return;
+    }
+    this.attaching.add(key);
+    try {
+      await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: `Saved sessions: opening “${sessionName}”` },
+        () => vscode.commands.executeCommand('coai.attachSession', { hostEntryId, sessionName }));
+    } finally {
+      this.attaching.delete(key);
+    }
+  }
 
   private readonly gateGo: GateGoPorts = {
     copier: textCopier({
@@ -1207,7 +1230,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       say: (message, forMs) => vscode.window.setStatusBarMessage(message, forMs),
     }),
     terminals: () => vscode.window.terminals.filter((one) => one.exitStatus === undefined).map((one) => ({ name: one.name, show: () => { one.show(); } })),
-    attach: ({ hostEntryId, sessionName }) => { void vscode.commands.executeCommand('coai.attachSession', { hostEntryId, sessionName }); },
+    attach: (saved) => { void this.attachForGate(saved); },
     say: (sentence) => { void vscode.window.showInformationMessage(`ConnectOtherAIs: ${sentence}`); },
   };
 
@@ -1748,7 +1771,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       notifications: this.notificationsGlance,
       gates: this.gates,
       otherGates: this.otherGates.state(),
-      gateAsker: this.gateAsker,
+      gateAsker: this.gateAsker(),
       phrases: this.phrases(),
       localEngines: this.localEngines,
     };
@@ -1912,7 +1935,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       notifications: this.notificationsGlance,
       gates: this.gates,
       otherGates: this.otherGates.state(),
-      gateAsker: this.gateAsker,
+      gateAsker: this.gateAsker(),
       localEngines: after('renderLocalEngines', staged?.localEngines ?? await this.probeLocalEngines(vendors)),
       rankByRuntime: hasFeature(features, FEATURES.bugzRuntime),
       // The Settings page (the "one model catalog" plan E3): what the binary takes once it has said, when each new

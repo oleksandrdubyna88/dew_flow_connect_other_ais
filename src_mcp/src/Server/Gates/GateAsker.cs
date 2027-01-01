@@ -12,7 +12,10 @@ internal readonly record struct GateAsker(string? Terminal, string? Caller)
     /// <summary>The longest name that is taken: what the extension saves of a session's name.</summary>
     public const int LongestName = 64;
 
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(2);
+    /// <summary>tmux answers in milliseconds. One that does not costs a call at most a second, both waits together.</summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromMilliseconds(800);
+
+    private static readonly TimeSpan Drain = TimeSpan.FromMilliseconds(200);
 
     /// <summary>Asks tmux for the session of this process's own pane, and reads the conversation from the environment.</summary>
     public static async Task<GateAsker> OfAsync(IProcessLauncher launcher, Func<string, string?> env, CancellationToken ct) =>
@@ -23,15 +26,16 @@ internal readonly record struct GateAsker(string? Terminal, string? Caller)
 
     private static async Task<string?> TerminalAsync(IProcessLauncher launcher, Func<string, string?> env, CancellationToken ct)
     {
-        if (env("TMUX") is not { Length: > 0 } || env("TMUX_PANE") is not { Length: > 0 } pane)
-        {
-            return null;
-        }
+        var pane = env("TMUX") is { Length: > 0 } ? env("TMUX_PANE") : null;
+        return pane is { Length: > 0 } ? await SessionOfAsync(launcher, pane, ct) : null;
+    }
 
+    private static async Task<string?> SessionOfAsync(IProcessLauncher launcher, string pane, CancellationToken ct)
+    {
         try
         {
             var said = await launcher.RunAsync(
-                new ProcessRequest("tmux", ["display-message", "-p", "-t", pane, "#{session_name}"], Path.GetTempPath()) { Timeout = Patience, DrainGrace = Patience }, ct);
+                new ProcessRequest("tmux", ["display-message", "-p", "-t", pane, "#{session_name}"], Path.GetTempPath()) { Timeout = Patience, DrainGrace = Drain }, ct);
             return said is { ExitCode: 0, TimedOut: false } ? NameIn(said.StdOut) : null;
         }
         catch (Exception e) when (e is not OperationCanceledException)

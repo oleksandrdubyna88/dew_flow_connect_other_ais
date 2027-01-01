@@ -4,13 +4,12 @@ using Microsoft.Data.Sqlite;
 
 namespace CoaiMcp.Server.Gates;
 
-/// <summary>The conversation behind a gate file that was drawn before the file said it itself (issue #1254): the caller of its session's newest round.</summary>
+/// <summary>The conversation behind a gate file that was drawn before the file said it itself (issue #1254): the caller of its session's newest round that has one.</summary>
 internal static class GateCallers
 {
-    private const string NewestLast = """
-        SELECT session_id, caller FROM rounds
-        WHERE caller <> '' AND session_id IN (SELECT value FROM json_each($ids))
-        ORDER BY id
+    private const string Newest = """
+        SELECT session_id, caller FROM rounds WHERE id IN (
+            SELECT MAX(id) FROM rounds WHERE caller <> '' AND session_id IN (SELECT value FROM json_each($ids)) GROUP BY session_id)
         """;
 
     /// <summary>The rows, each with its caller where the database knows one. A database that cannot answer leaves them as they are.</summary>
@@ -40,7 +39,7 @@ internal static class GateCallers
                 return callers;
             }
 
-            read.CommandText = NewestLast;
+            read.CommandText = Newest;
             read.Parameters.AddWithValue("$ids", "[" + string.Join(",", sessions.Select(id => "\"" + JsonEncodedText.Encode(id) + "\"")) + "]");
             using var found = read.ExecuteReader();
             while (found.Read())

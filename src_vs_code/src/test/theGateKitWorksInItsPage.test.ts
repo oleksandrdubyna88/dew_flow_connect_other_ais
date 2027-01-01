@@ -344,3 +344,10 @@ test('the blocks of a diagram explain themselves, by the pointer and by the keyb
   assert.equal(tip.hidden, true);
   assert.equal(block.getAttribute('tabindex'), '0', 'a block can be reached with Tab');
 });
+
+for (const [page] of PAGES) {
+  test(`${page}: the texts begin with the problem, before what changes`, () => {
+    const texts = new GateWorld(builtPage(page)).one('#coai-notes');
+    assert.deepEqual(texts.querySelectorAll('h2').slice(0, 2).map((one) => one.textContent), ['The problem', 'What changes']);
+  });
+}
