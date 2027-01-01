@@ -134,6 +134,20 @@ test('a file that came into the old folder after it was listed undoes the copy t
   assert.deepEqual(tree(to), {});
 });
 
+test('a copied file that became a link to the same content undoes the copy: a link is not a file of the window', { skip: process.platform === 'win32' }, async (context) => {
+  const { from, to } = folders(context);
+  const chat = join(from, 'chat-conversations/c1.json');
+  put(from, { 'elsewhere.json': '{"id":"c1"}' });
+
+  const outcome = await copyWindowData(from, to, {
+    ...PORTS, step: (path) => { if (path === 'pictures/p.png') { rmSync(chat); symlinkSync(join(from, 'elsewhere.json'), chat); } },
+  });
+
+  assert.ok(outcome.kind === 'stopped');
+  assert.match(outcome.why, /c1\.json was changed while it was copied/);
+  assert.deepEqual(tree(to), {});
+});
+
 test('what another window wrote over a copied file is not taken back, and is named', async (context) => {
   const { from, to } = folders(context);
 

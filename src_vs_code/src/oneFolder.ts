@@ -100,7 +100,7 @@ async function copyAll(from: string, to: string, ports: CopyPorts, placed: Place
     }
   }
   await nobodyWrites([from, to], ports);
-  await sameAsRead(from, read);
+  await sameAsRead(from, read, ports);
 
   return { kind: 'copied', files: placed.files.length, already };
 }
@@ -117,11 +117,19 @@ async function nobodyWrites(folders: readonly string[], { pid, now }: CopyPorts)
 const windowFiles = async (root: string): Promise<readonly string[]> => (await Promise.all(WINDOW_DATA.map((entry) => filesIn(root, entry.replace(/\/$/, ''))))).flat();
 
 /** The folder is listed and read a second time: a file that is new, gone or changed since the first time was not copied as it is now. By content, because a size and a time may stay the same. */
-async function sameAsRead(from: string, read: ReadonlyMap<string, string>): Promise<void> {
-  for (const path of new Set([...read.keys(), ...await windowFiles(from)])) {
-    if (await hashOf(join(from, path)).catch(() => 'gone') !== read.get(path)) {
-      throw new Stop(`${path} was changed while it was copied. Press again`);
-    }
+async function sameAsRead(from: string, read: ReadonlyMap<string, string>, { step }: CopyPorts): Promise<void> {
+  const now = new Set(await windowFiles(from));
+  // The two lists first: a file that became a link is not in the second one, and is never read through.
+  [...now, ...read.keys()].filter((path) => !(now.has(path) && read.has(path))).forEach(unchanged);
+  for (const [path, hash] of read) {
+    step?.(`${path} (checking)`);
+    unchanged(await hashOf(join(from, path)) === hash ? undefined : path);
+  }
+}
+
+function unchanged(other: string | undefined): void {
+  if (other !== undefined) {
+    throw new Stop(`${other} was changed while it was copied. Press again`);
   }
 }
 

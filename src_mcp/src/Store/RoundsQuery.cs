@@ -445,7 +445,8 @@ public static class RoundsQuery
         // never blocks a WAL writer, but the open itself can still meet a checkpoint.
         using var db = new SqliteConnection($"Data Source={file};Pooling=False;Mode=ReadOnly;Default Timeout=5");
         db.Open();
-        // Asked before the page is: a round that starts in between is in the rows then, and never only in the name of the newest one.
+        // One snapshot for the whole answer: a round that another process records meanwhile is in all of it or in none. Deferred, because a read-only file takes no other.
+        using var snapshot = db.BeginTransaction(deferred: true);
         var named = store is null ? null : store with { NewestRound = Newest(db) };
         IReadOnlyList<LoggedRound> rounds = Rounds(db, Math.Clamp(limit, 1, MaxLimit), Cursor(before), withFindings);
 
