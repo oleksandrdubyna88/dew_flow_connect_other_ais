@@ -36,6 +36,15 @@ export interface GateSideName {
   readonly label: string;
   /** What the terminals and the saved sessions of a server know it by; a side that is no server has none. */
   readonly server?: GateServer;
+  /** The way to it gives the command no stdin and only a little room, so the pictures of a note cannot go there. */
+  readonly textOnly?: true;
+}
+
+/** A screenshot of a note: its number, the person's words under it, and its file on the side that owns it; without `path` the file is missing. */
+export interface GateNotePicture {
+  readonly n: number;
+  readonly text: string;
+  readonly path?: string;
 }
 
 /** A server as the titles of its terminals say it, and its entry in CredsForDevs when that is known for certain. */
@@ -76,6 +85,10 @@ export interface GateRow {
   /** The tmux session of the agent that drew the file, and its conversation (issue #1254); absent when the server does not know, or is older. */
   readonly terminal?: string;
   readonly caller?: string;
+  /** The screenshots of the note (issue #1255); absent when it has none. */
+  readonly images?: readonly GateNotePicture[];
+  /** The `coai-mcp` that listed the file takes pictures in a note. */
+  readonly takesPictures?: true;
 }
 
 /** What is known of one other side: its last files, and why it was not read when the last read failed. */
@@ -116,6 +129,14 @@ function cardOf(raw: unknown): GateCard[] {
   }];
 }
 
+const isNumbered = (raw: unknown): raw is Record<string, unknown> & { readonly n: number } => isRecord(raw) && Number.isInteger(raw['n']);
+
+function imagesIn(raw: unknown): { readonly images?: readonly GateNotePicture[] } {
+  const images = list(raw).filter(isNumbered).map((one) => ({ n: one.n, text: text(one['text']), ...maybe('path', one['path']) }));
+
+  return images.length === 0 ? {} : { images };
+}
+
 /** A row the panel can open safely: a known gate, a file and a path, and hashes of the right shape (they reach a CSP). */
 const fileSound = (row: GateRow): boolean => row.fileId.length > 0 && row.path.length > 0 && SHA.test(row.sha256);
 const scriptsSound = (row: GateRow): boolean => SCRIPT_HASH.test(row.pageScriptHash) && SCRIPT_HASH.test(row.frameScriptHash);
@@ -142,6 +163,7 @@ function fieldsOf(raw: Record<string, unknown>): GateRow {
     recommended: text(raw['recommended']),
     ...maybe('terminal', raw['terminal']),
     ...maybe('caller', raw['caller']),
+    ...imagesIn(raw['images']),
   };
 }
 
@@ -156,6 +178,8 @@ function rowOf(raw: unknown): GateRow[] {
 
 const moreOf = (said: Record<string, unknown>): { readonly more?: true } => (said['more'] === true ? { more: true } : {});
 
+const takesOf = (said: Record<string, unknown>): { readonly takesPictures?: true } => (said['noteImages'] === true ? { takesPictures: true } : {});
+
 /** The listing's file rows, or why there are none. */
 function listing(output: string): GatesRead {
   try {
@@ -163,7 +187,7 @@ function listing(output: string): GatesRead {
     const said = isRecord(parsed) ? parsed : {};
     const files = said['files'];
     return Array.isArray(files)
-      ? { kind: 'rows', rows: files.flatMap(rowOf), ...moreOf(said) }
+      ? { kind: 'rows', rows: files.flatMap(rowOf).map((row) => ({ ...row, ...takesOf(said) })), ...moreOf(said) }
       : { kind: 'none', why: 'coai-mcp --gates-json printed no file list.' };
   } catch {
     return { kind: 'none', why: 'coai-mcp --gates-json printed something that is not JSON.' };
@@ -211,8 +235,13 @@ export function chosenName(row: GateRow): string {
 export const isDecided = (row: GateRow): boolean => row.state === 'chosen' || row.state === 'redraw';
 
 /** The row after a choice was recorded, before the side that owns the file is asked again. */
-export const decidedRow = (row: GateRow, choice: string, note: string, now: Date): GateRow =>
-  ({ ...row, state: choice === 'neither' ? 'redraw' : 'chosen', chosen: choice, by: 'person', note, decided: now.toISOString() });
+export const decidedRow = (row: GateRow, choice: string, note: string, now: Date, images: readonly GateNotePicture[] = []): GateRow =>
+  ({ ...row, state: choice === 'neither' ? 'redraw' : 'chosen', chosen: choice, by: 'person', note, decided: now.toISOString(),
+    ...(images.length === 0 ? {} : { images: images.map(({ n, text: words }) => ({ n, text: words })) }) });
+
+/** Everything the person wrote at a file: the note, and the words under each picture, as the server hands them to the agent. */
+export const wordsOf = (row: GateRow): string =>
+  [row.note ?? '', ...(row.images ?? []).map((one) => `image ${one.n}: ${one.text === '' ? '(no words)' : one.text}`)].filter((one) => one !== '').join('\n');
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const two = (n: number): string => String(n).padStart(2, '0');

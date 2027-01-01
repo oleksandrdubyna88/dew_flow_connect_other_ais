@@ -370,6 +370,7 @@ public sealed record ConsultantRow(string Consultant, string? Id, string Vendor,
 [JsonSerializable(typeof(VariantChoiceAnswer))]
 [JsonSerializable(typeof(Gates.GatesListing))]
 [JsonSerializable(typeof(Gates.GateChooseAnswer))]
+[JsonSerializable(typeof(Gates.GateNoteWithImages))]
 // What a plan round reviewed (E1.S6) — registered by name so the log's column (E2) writes it with the same context.
 [JsonSerializable(typeof(Core.Rounds.PlanSource))]
 

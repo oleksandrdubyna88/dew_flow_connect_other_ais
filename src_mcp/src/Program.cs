@@ -285,6 +285,9 @@ internal static class Program
         /// <summary>A person's choice at a gate (issue #1174): 0 recorded, 65 a bad request, 75 stale. See <see cref="Server.Gates.GatesMode.Choose"/>.</summary>
         GateChoose,
 
+        /// <summary>The same with screenshots in the note (issue #1255). See <see cref="Server.Gates.GatesMode.ChooseWithImages"/>.</summary>
+        GateChooseImages,
+
         /// <summary>The stored page of a gate file, for a window on another side (issue #1217). See <see cref="Server.Gates.GatesMode.Page"/>.</summary>
         GatePage,
 
@@ -515,6 +518,7 @@ internal static class Program
                 "--features" => Startup.Features,
                 "--gates-json" => Startup.GatesJson,
                 "--gate-choose" => Startup.GateChoose,
+                "--gate-choose-images" => Startup.GateChooseImages,
                 "--gate-page" => Startup.GatePage,
                 "--check-model" => Startup.CheckModel,
                 "--migrate-v2" => Startup.MigrateV2,
@@ -545,7 +549,7 @@ internal static class Program
         }
     }
 
-    /// <summary>The gates' one-shot modes: the list, the choice and the page (0; 65 a bad request; 74 the folder or the page cannot be read; 75 stale; never 64). A sentence goes to stderr.</summary>
+    /// <summary>The gates' one-shot modes: the list, the choice and the page (0; 65 a bad request; 74 the folder or the page cannot be read, or the pictures cannot be written; 75 stale; never 64). A sentence goes to stderr.</summary>
     private static int Gates(Startup startup, string[] args)
     {
         // First of all: the notices below, like the settings, read the data folder of this process.
@@ -565,9 +569,14 @@ internal static class Program
         var notices = MigrationNotices(Environment.GetEnvironmentVariable, NoticeWriter.Shared, Serilog.Core.Logger.None, RunIds.New());
 
         // One JSON object on stdout; the list turns a pick that cannot finish any more to waiting on the way, with its notice.
-        return startup == Startup.GatesJson
-            ? Server.Gates.GatesMode.List(ofClaude, rest.Contains(Server.Gates.GatesMode.HistoryFlag), Environment.GetEnvironmentVariable, Console.Out, TimeProvider.System, notices)
-            : Server.Gates.GatesMode.Choose(rest, Environment.GetEnvironmentVariable, Console.OpenStandardInput, Console.Out, Note, TimeProvider.System, notices);
+        return startup switch
+        {
+            Startup.GatesJson => Server.Gates.GatesMode.List(
+                ofClaude, rest.Contains(Server.Gates.GatesMode.HistoryFlag), Environment.GetEnvironmentVariable, Console.Out, TimeProvider.System, notices),
+            Startup.GateChooseImages => Server.Gates.GatesMode.ChooseWithImages(
+                rest, Environment.GetEnvironmentVariable, Console.OpenStandardInput, Console.Out, Note, TimeProvider.System, notices),
+            _ => Server.Gates.GatesMode.Choose(rest, Environment.GetEnvironmentVariable, Console.OpenStandardInput, Console.Out, Note, TimeProvider.System, notices),
+        };
     }
 
     internal static async Task<int> RunAsync(string[] args)
@@ -798,6 +807,7 @@ internal static class Program
 
             case Startup.GatesJson:
             case Startup.GateChoose:
+            case Startup.GateChooseImages:
             case Startup.GatePage:
                 return Gates(startup, args);
 
@@ -2952,9 +2962,10 @@ internal static class Program
         the check's lock cannot be opened.
         `--gates-json [--history]` prints the design and architecture gate files (--history: up to 200 decided ones); `--gate-page --file <id> --sha256 <hex>` prints the page of one;
         `--gate-choose --file <id> --sha256 <hex> --choice <v1|v2|v3|neither> [--note-file <path>]` records a person's choice
-        (`--note-file -` reads the note from stdin). `--claude-folder` after any of them reads the data folder that Claude Code's `coai` entry
+        (`--note-file -` reads the note from stdin); `--gate-choose-images` with `--in -` in place of the note file records it with screenshots, from stdin as
+        {"note":"...","images":[{"n":1,"type":"image/png","base64":"...","text":"..."}]} (up to 5, 5 MB each, 12 MB together). `--claude-folder` after any of them reads the data folder that Claude Code's `coai` entry
         names on this machine, and the list then says it as `dataDir`. Exits 0 done, 65 a bad argument, 74 the folder or the page
-        cannot be read, 75 the file is no longer current — never 64.
+        cannot be read or the pictures cannot be written, 75 the file is no longer current — never 64.
         `--features` prints the capabilities this build has as {"features":[...]} — what the extension asks
         before it sends a catalog field. A build too old for it exits 64.
         `--band-json` prints ONE JSON object {"phrases":[],"consultations":[],"failures":[]} for the Claude mod's band, read

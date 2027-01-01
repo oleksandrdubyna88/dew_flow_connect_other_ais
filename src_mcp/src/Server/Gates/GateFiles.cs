@@ -40,9 +40,13 @@ public sealed record GateMeta(
     string? Terminal = null,
     string? Caller = null);
 
-/// <summary><c>choice.json</c>: written once, create-new, so exactly one choice wins. It is the authority over the session.</summary>
+/// <summary>
+/// <c>choice.json</c>: written once, create-new, so exactly one choice wins. It is the authority over the session. <c>Images</c> are the screenshots of the note
+/// with the words under each (issue #1255), absent when it has none; <see cref="GateImages.Words(GateChoiceRecord)"/> is the whole text the person wrote.
+/// </summary>
 public sealed record GateChoiceRecord(
-    int FileNumber, string FinalSha256, string Choice, string ChoiceText, string Note, string By, IReadOnlyList<string> Reasons, DateTime Time);
+    int FileNumber, string FinalSha256, string Choice, string ChoiceText, string Note, string By, IReadOnlyList<string> Reasons, DateTime Time,
+    IReadOnlyList<GateStoredImage>? Images = null);
 
 /// <summary>The states of a gate file.</summary>
 public static class GateStates
@@ -69,7 +73,7 @@ public static class GateStates
 
 /// <summary>
 /// The gate files in the data folder: <c>gates/&lt;session&gt;/&lt;gate&gt;-&lt;n&gt;/</c> with <c>variants.reviewed.json</c>,
-/// <c>variants.final.json</c>, <c>gate.html</c>, <c>meta.json</c>, <c>choice.json</c> and the pick's lock file. Nothing is deleted.
+/// <c>variants.final.json</c>, <c>gate.html</c>, <c>meta.json</c>, <c>choice.json</c>, <c>note-images/</c> and the pick's lock file. Nothing is deleted.
 /// </summary>
 public static partial class GateFiles
 {
@@ -169,7 +173,7 @@ public static partial class GateFiles
                 break;
             }
 
-            state = RoundMachine.Choose(state, gate, track.FileNumber, choice.Choice, choice.ChoiceText, choice.Note, choice.By);
+            state = RoundMachine.Choose(state, gate, track.FileNumber, choice.Choice, choice.ChoiceText, GateImages.Words(choice), choice.By);
         }
 
         return state;

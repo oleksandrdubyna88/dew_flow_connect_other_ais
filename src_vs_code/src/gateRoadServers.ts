@@ -297,7 +297,7 @@ function credsSide(one: Open, entries: readonly Entry[] | string, ports: Servers
     return { side: typeof entries === 'string' ? unlisted(one, entries, last) : unasked(one, 'creds lists no entry that is this server for certain') };
   }
 
-  return { side: sideOf(entryKey(one, entry), entry.name, throughCreds(entry, ports), one, entry), entry };
+  return { side: { ...sideOf(entryKey(one, entry), entry.name, throughCreds(entry, ports), one, entry), textOnly: true }, entry };
 }
 
 /** A terminal that does not say its place is known by its entry, and by where that one leads. */

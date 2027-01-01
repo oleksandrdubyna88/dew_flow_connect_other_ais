@@ -94,9 +94,10 @@ test('a server is asked only on a press, over plain ssh where exactly one Host l
   await Promise.all([sides.request(), sides.request()]);
   assert.match(gatesBody(own, 'design', sides.state()), /<b>rose garden · garden · feat\/plants<\/b>/);
   const [row] = allRows(own, sides.state()) as OtherRow[];
+  assert.equal(row!.side.textOnly, undefined, 'plain ssh carries the pictures of a note');
   assert.deepEqual(await sides.page(row!), { html: PAGE });
   terminals.pop();
-  assert.deepEqual(await sides.choose(row!, 'v1', NOTE), { type: 'result', done: true, sentence: 'Recorded.', recorded: true });
+  assert.deepEqual(await sides.choose(row!, 'v1', NOTE, []), { type: 'result', done: true, sentence: 'Recorded.', recorded: true });
   await sides.again(row!);
   assert.equal(roses.note(), NOTE);
   assert.match(gatesBody(own, 'design', sides.state()), /No design gate file waits for you here or in rose garden\. /, 'a decided file leaves the sidebar');
@@ -114,7 +115,7 @@ test('a server is asked only on a press, over plain ssh where exactly one Host l
   }
 
   places['roses'] = '10.9.9.9:2222:root';
-  assert.deepEqual(await sides.choose(row!, 'v1', NOTE), { type: 'result', done: false, sentence: 'rose garden: its entry in the SSH configuration leads elsewhere now; look for gate files again.' });
+  assert.deepEqual(await sides.choose(row!, 'v1', NOTE, []), { type: 'result', done: false, sentence: 'rose garden: its entry in the SSH configuration leads elsewhere now; look for gate files again.' });
   assert.equal(calls.length, 3, 'an alias that leads to another server now is not followed');
 });
 
@@ -170,15 +171,16 @@ test('a server that the SSH configuration does not name for certain goes through
   assert.deepEqual(asked, ['t', 'l'], 'each server once');
   const [row] = allRows(own, sides.state()) as OtherRow[];
   assert.deepEqual(row!.side.server, { names: ['not opened to agents', 'tulips', 'farm / tulips'], place: 'root@10.0.0.3:22', entry: 't' }, 'each name that a terminal of it may have, and its entry');
+  assert.equal(row!.side.textOnly, true, 'the panel takes no picture for it');
   assert.deepEqual(await sides.page(row!), { html: PAGE });
-  const long = await sides.choose(row!, 'neither', 'x'.repeat(8000));
+  const long = await sides.choose(row!, 'neither', 'x'.repeat(8000), []);
   assert.equal(long.done, false);
-  assert.deepEqual(await sides.choose(row!, 'neither', NOTE), { type: 'result', done: true, sentence: 'Recorded.', recorded: true });
+  assert.deepEqual(await sides.choose(row!, 'neither', NOTE, []), { type: 'result', done: true, sentence: 'Recorded.', recorded: true });
   assert.equal(servers['t']!.note(), NOTE);
   assert.match(gateLogHtml(own, sides.state()), /tulips · garden · feat\/plants[\s\S]*Redraw asked/);
 
   list[0]!.host = '10.0.0.8';
-  assert.deepEqual(await sides.choose(row!, 'v1', NOTE), { type: 'result', done: false, sentence: 'tulips: its entry in CredsForDevs has changed; look for gate files again.' });
+  assert.deepEqual(await sides.choose(row!, 'v1', NOTE, []), { type: 'result', done: false, sentence: 'tulips: its entry in CredsForDevs has changed; look for gate files again.' });
   list[0]!.host = '10.0.0.3';
 
   locked = true;

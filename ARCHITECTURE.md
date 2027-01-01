@@ -60,7 +60,7 @@ links and the files that configure an AI CLI, and the worktree goes before the f
 the commit and says to read only what a statement of the variants needs. When the copy cannot be made the round runs
 without it, and the prompt and the `reviewers` line say so.
 The gate files live in the data folder of the side that made them, and the `coai-mcp` of that side lists them and records
-the choice (`--gates-json`, `--gate-choose`). The extension reads the page of its own side from the disk. A Windows window
+the choice (`--gates-json`, `--gate-choose`, `--gate-choose-images`). The extension reads the page of its own side from the disk. A Windows window
 also asks, over `wsl.exe`, the `coai-mcp` of every running WSL distro (issue #1217): the list, the page (`--gate-page`) and
 the choice, each with `--claude-folder`, which takes the data folder from Claude Code's `coai` entry there. How a side is reached is its road (`gateRoadWsl.ts`); the rest
 (`gateSides.ts`) is the same for every road. The servers with a CredsForDevs terminal open in the window are a second road
@@ -106,6 +106,16 @@ groups the files by that session. **Go to …** in an opened file copies the fil
 session, or attaches the saved session; two terminals that fit are said and none is chosen. A server is known by its entry in
 CredsForDevs. Without one only the conversation proves that a saved session is of that server. A terminal is known by the address
 that its own ssh was started with; where nobody says one, and two open servers have one name, no terminal is shown.
+
+**Screenshots in the note of a choice** (issue #1255). The note is a column of the panel beside the frame, never in it, so a drawing can read neither
+the words nor the pictures. The page holds the words, and the extension's host the bytes of an unsent note, in memory and for one panel
+(`gatePictures.ts`); they end when the panel closes or the file is decided elsewhere. Send passes the note, the pictures and the words under
+each through stdin to `--gate-choose-images`, a mode of its own: a server before it ends with 64 and records nothing, where an
+unknown flag would be refused as a bad choice. The server checks them again (`GateImages`), and under the session's claim writes
+`note-images/` and only then `choice.json`, which names each picture with its words; a failed write records nothing. One reader gives
+their absolute paths to the listing and to `variant_choice`, and takes no name that the server does not write itself. The session, the
+database and the reviewers get the note and the words under the pictures as one text; only the agent gets the files. The listing says
+`noteImages`, and the panel takes a picture only for a side that says it. A server behind `creds_exec` takes none (`textOnly`): that way has no stdin.
 
 `--gates-json` lists every open file and the newest 20 finished ones per gate; with `--history` up to 200 finished ones, for the
 Logs page.

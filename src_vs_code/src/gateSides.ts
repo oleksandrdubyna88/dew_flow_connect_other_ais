@@ -7,7 +7,8 @@
  * <p>No import of `vscode`, and nothing here starts by itself: the sidebar asks, and a side that hangs holds neither the sidebar nor another distro. Servers are asked in turn: each waits for the one before
  * it to answer or to run out of time.</p>
  */
-import { chooseArgs, chooseResult, type GateChooseResult } from './gatePanelPage';
+import { chooseArgs, chooseResult, type GateChooseResult } from './gateChoose';
+import { choosePicturesArgs, choosePicturesInput, choosePicturesResult, type GateSentPicture, PICTURES_MS } from './gatePictures';
 import { decidedRow, type GateRow, gatesArgs, type GateSideName, type OtherGates, readGates, sideDataDir, type SideGates } from './gatesList';
 
 /** Asks a mode of `coai-mcp` to read the data folder that Claude Code uses on ITS side. */
@@ -83,6 +84,9 @@ export const sideCommand = (args: readonly string[]): readonly string[] | undefi
 const LIST: SideCall = { ms: 15_000, maxBytes: 1024 * 1024 };
 const PAGE: SideCall = { ms: 15_000, maxBytes: 16 * 1024 * 1024 };
 const CHOICE: SideCall = { ms: 30_000, maxBytes: 64 * 1024 };
+/** How a choice goes to another side: with a note alone, and with pictures in it. */
+const PLAIN = { ms: CHOICE.ms, args: (row: GateRow, choice: string): string[] => chooseArgs(row, choice, '-'), input: (note: string): string => note, result: chooseResult };
+const WITH_PICTURES = { ms: PICTURES_MS, args: choosePicturesArgs, input: choosePicturesInput, result: choosePicturesResult };
 /** The data folder, or a page, could not be read (`GatesMode.NotRead`): the last line of stderr says why. */
 const EX_NOT_READ = 74;
 const LAST_LINE_MAX = 300;
@@ -168,7 +172,7 @@ function leadOf(side: GateSideName, run: SideRun): string {
 const withChoice = (side: SideGates, row: GateRow): SideGates =>
   ({ ...side, rows: side.rows.map((one) => (one.fileId === row.fileId && one.sha256 === row.sha256 ? row : one)) });
 
-const named = ({ key, label, server }: GateSideName): GateSideName => ({ key, label, ...(server === undefined ? {} : { server }) });
+const named = ({ key, label, server, textOnly }: GateSideName): GateSideName => ({ key, label, ...(server === undefined ? {} : { server }), ...(textOnly === undefined ? {} : { textOnly }) });
 
 /** The other sides of this window, what each said last, and the calls that open and choose a file of one. */
 export class GateSides {
@@ -239,14 +243,15 @@ export class GateSides {
   }
 
   /** The person's click, recorded by the side that owns the file. */
-  async choose(row: OtherRow, choice: string, note: string): Promise<GateChooseResult> {
-    const [mode, ...rest] = chooseArgs(row, choice, '-');
-    const run = await this.onSideOf(row, [mode!, CLAUDE_FOLDER, ...rest], { ...CHOICE, input: note });
+  async choose(row: OtherRow, choice: string, note: string, images: readonly GateSentPicture[]): Promise<GateChooseResult> {
+    const way = images.length === 0 ? PLAIN : WITH_PICTURES;
+    const [mode, ...rest] = way.args(row, choice);
+    const run = await this.onSideOf(row, [mode!, CLAUDE_FOLDER, ...rest], { ...CHOICE, ms: way.ms, input: way.input(note, images) });
     if (run.code === 0) {
-      this.decide(decidedRow(row, choice, note, new Date(this.now())) as OtherRow);
+      this.decide(decidedRow(row, choice, note, new Date(this.now()), images) as OtherRow);
     }
 
-    return unanswered(row.side, run) ?? chooseResult(run.code, run.output);
+    return unanswered(row.side, run) ?? way.result(run.code, run.output);
   }
 
   /** A side that is read only on a press shows the recorded choice at once; any other side is read again ({@link again}). */

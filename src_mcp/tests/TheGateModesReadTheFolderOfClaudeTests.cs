@@ -103,6 +103,26 @@ public sealed class TheGateModesReadTheFolderOfClaudeTests : IDisposable
     }
 
     [Fact]
+    public void A_choice_with_a_screenshot_comes_through_stdin_and_the_list_says_that_this_server_takes_one()
+    {
+        ClaudeNames(_chosen);
+        var data = Path.Combine(_chosen, "side-a");
+        Show(data);
+        string[] choose = ["--gate-choose-images", "--claude-folder", "--file", FileId, "--sha256", Sha, "--choice", "v1"];
+
+        JsonNode.Parse(Run("", "--gates-json", "--claude-folder").Out)!["noteImages"]!.GetValue<bool>().Should().BeTrue();
+        Run("{}", [.. choose, "--in", "/etc/hostname"]).Code.Should().Be(65, "no file is read, only stdin");
+        Run("{}", choose).Code.Should().Be(65);
+        var chosen = Run("""{"note":"ширше","images":[{"n":1,"type":"image/png","base64":"iVBORw0KGgoBAgM=","text":"тут"}]}""", [.. choose, "--in", "-"]);
+
+        chosen.Code.Should().Be(0, chosen.Err);
+        new SessionStore(data).Load("/work/repo", "feature")!.State.TrackOf(GateKind.Design).ChoiceNote.Should().Be("ширше\nimage 1: тут");
+        var row = JsonNode.Parse(Run("", "--gates-json", "--claude-folder").Out)!["files"]![0]!;
+        row["images"]![0]!["path"]!.GetValue<string>().Should().Be(Path.Combine(GateFiles.FolderOf(data, "abcd1234", GateKind.Design, 1), "note-images", "1.png"));
+        row["images"]![0]!["text"]!.GetValue<string>().Should().Be("тут", "the panel reads the words under this name");
+    }
+
+    [Fact]
     public void A_damaged_user_file_is_a_refusal_and_without_one_the_default_folder_is_read()
     {
         Show(Path.Combine(_home, ".local", "share", "coai-mcp"));
