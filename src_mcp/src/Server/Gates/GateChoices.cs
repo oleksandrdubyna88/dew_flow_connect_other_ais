@@ -15,6 +15,9 @@ public enum ChoiceOutcome
 
     /// <summary>Stale: not the current file of that gate, or a choice already exists (exit 75).</summary>
     Stale,
+
+    /// <summary>The pictures of the note could not be written, so nothing was recorded (exit 74).</summary>
+    NotKept,
 }
 
 /// <summary>A choice's outcome and the sentence that says it.</summary>
@@ -33,11 +36,13 @@ public static class GateChoices
     /// <summary>How long to wait for the session's claim before answering stale-busy.</summary>
     internal static TimeSpan ClaimWait { get; set; } = TimeSpan.FromSeconds(10);
 
-    /// <summary>Records <paramref name="choice"/> for <paramref name="fileId"/> when the SHA-256 is the current file's.</summary>
+    /// <summary>Records <paramref name="choice"/> for <paramref name="fileId"/> when the SHA-256 is the current file's, with the checked pictures of the note.</summary>
     public static ChoiceAnswer Record(
         string dataDir, SessionStore store, string fileId, string sha256, string choice, string note, string by,
-        IReadOnlyList<string> reasons, TimeProvider clock, Func<ServerNotice, bool>? notice = null)
+        IReadOnlyList<string> reasons, TimeProvider clock, Func<ServerNotice, bool>? notice = null,
+        IReadOnlyList<CheckedImage>? images = null)
     {
+        images ??= [];
         if (GateFiles.Parse(fileId) is not var (sessionId, gate, fileNumber))
         {
             return new(ChoiceOutcome.BadRequest, $"'{fileId}' is not a gate file id");
@@ -56,7 +61,7 @@ public static class GateChoices
                 $"'{choice}' is not a variant of '{fileId}' — choose {string.Join(", ", meta.Cards.Select(c => c.Id))} or neither");
         }
 
-        if (choice == Neither && string.IsNullOrWhiteSpace(note))
+        if (choice == Neither && string.IsNullOrWhiteSpace(note) && images.All(image => image.Text.Length == 0))
         {
             return new(ChoiceOutcome.BadRequest, "'Neither' needs a note: say what the new drawings must do differently");
         }
@@ -89,15 +94,21 @@ public static class GateChoices
             return new(ChoiceOutcome.Stale, "This file is no longer current: the gate has moved on.");
         }
 
+        var (kept, problem) = Kept(folder, images);
+        if (problem.Length > 0)
+        {
+            return new(ChoiceOutcome.NotKept, problem);
+        }
+
         var text = card is null ? string.Empty : $"{card.Name}: {card.Summary}";
-        var record = new GateChoiceRecord(fileNumber, meta.FinalSha256, choice, text, note.Trim(), by, reasons, clock.GetUtcNow().UtcDateTime);
+        var record = new GateChoiceRecord(fileNumber, meta.FinalSha256, choice, text, note.Trim(), by, reasons, clock.GetUtcNow().UtcDateTime, kept);
         if (!GateFiles.TryWriteChoice(folder, record))
         {
             return new(ChoiceOutcome.Stale, $"Already chosen: {Spoken(GateFiles.ReadChoice(folder))}.");
         }
 
         // The session moves in the same step. Should this process die here, the next load replays choice.json (GateFiles.Replayed).
-        var moved = RoundMachine.Choose(session.State, gate, fileNumber, choice, text, record.Note, by);
+        var moved = RoundMachine.Choose(session.State, gate, fileNumber, choice, text, GateImages.Words(record), by);
         store.Save(session with { State = moved });
         GateFiles.WriteMeta(folder, meta with { State = choice == Neither ? GateStates.Redraw : GateStates.Chosen, PickStarted = null });
         if (by == "models")
@@ -108,6 +119,27 @@ public static class GateChoices
         return new(ChoiceOutcome.Recorded, choice == Neither
             ? $"Recorded: neither. The agent draws file {fileNumber + 1} with the note."
             : $"Recorded: {card!.Name} ({choice}).");
+    }
+
+    /// <summary>
+    /// The pictures written beside the file, before its choice. A choice that is there but cannot be read keeps its pictures: the write that follows
+    /// answers that it exists. What a dead attempt left and cannot be deleted never stops a choice without pictures.
+    /// </summary>
+    private static (IReadOnlyList<GateStoredImage>? Images, string Problem) Kept(string folder, IReadOnlyList<CheckedImage> images)
+    {
+        if (File.Exists(Path.Combine(folder, "choice.json")))
+        {
+            return (null, string.Empty);
+        }
+
+        try
+        {
+            return (GateImages.Store(folder, images), string.Empty);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return (null, images.Count == 0 ? string.Empty : $"The pictures could not be kept, so nothing was recorded: {e.Message}");
+        }
     }
 
     /// <summary>How a recorded choice is said to a person.</summary>
