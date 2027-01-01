@@ -24,7 +24,8 @@
  * <p><b>What makes a sample not count.</b> The measure is a COLD start. Since issue #1221 the editor activates the extension after the start of every window
  * (`onStartupFinished`), so it IS active when the clock starts, and three rules keep the measure what it was: the clock starts only after the step of the window's
  * start has run (`startStep`); a sample is refused when a lazy module was loaded or the sidebar was asked for before the clock ({@link warmMarks}); and what the
- * extension's own start took before the clock is ADDED to M2 ({@link startCost}), so M2 still pays for all it paid for when the click activated the extension.
+ * extension's own start took before the clock is ADDED to M2 ({@link startCost}), so M2 still pays for all it paid for when the click activated the extension. The one
+ * module that may be loaded before the clock is `start` (issue #1260): that step loads it in every window with a workspace. Its load is a part of the start, so M2 pays for it too.
  * A sample with no `menuReady` made after the clock started is refused too — a missing menu is a failure, never a zero. `recordOnly` (the v1 baseline) turns the
  * limits off and lets the extension have been active, because v1 activates itself at start-up (`onStartupFinished`); v1 has no menu mark, so
  * a record-only sample without `menuReady` ends M2 at its `ready` (the sample says which, `m2End`).</p>
@@ -74,8 +75,8 @@ function sessionsLoadedBefore(marks, menu, t0) {
     : undefined;
 }
 
-/** The marks that say something of the extension was loaded or shown already: a lazy module's load, or the sidebar asked for. `eval` is the entry itself. */
-const WARM = /^(?:moduleRequire|moduleEval|viewResolve)(?::|$)/;
+/** The marks that say something of the extension was loaded or shown already: a lazy module's load, or the sidebar asked for. `eval` is the entry itself, and `start` is the module of the window's own start ({@link startModuleCost}). */
+const WARM = /^(?:moduleRequire|moduleEval|viewResolve)(?!:start$)(?::|$)/;
 
 /** The names of the marks before the clock that a cold start may not have. */
 const warmMarks = (marks, t0) => [...new Set(marks.filter((one) => one.at < t0 && WARM.test(one.name)).map((one) => one.name))];
@@ -93,6 +94,13 @@ function notCold(marks, t0) {
 
 /** What the start of the extension (evaluating the entry, the host's delay, `activate`) took BEFORE the clock, in ms: M2 pays for it, as it did when the click started the extension. */
 const startCost = (evaluated, returned, t0) => (evaluated === undefined || returned === undefined ? 0 : Math.max(0, Math.min(returned.at, t0) - evaluated.at));
+
+/** What the load of the `start` module took before the clock, in ms, from its first mark to its last one; a load that had not ended by then counts up to the clock. */
+function startModuleCost(marks, t0) {
+  const asked = first(marks, 'moduleRequire:start');
+
+  return asked === undefined ? 0 : Math.max(0, Math.min(first(marks, 'moduleLoaded:start', asked.at)?.at ?? t0, t0) - asked.at);
+}
 
 /**
  * One sample's numbers and problems, from the raw record a driver wrote:
@@ -131,7 +139,7 @@ export function deriveSample(raw, { recordOnly = false } = {}) {
   const menu = first(marks, 'menuReady', t0);
   const ready = first(marks, 'ready', t0);
   const end = menu ?? (recordOnly ? ready : undefined);
-  const before = recordOnly ? 0 : startCost(evaluated, returned, t0);
+  const before = recordOnly ? 0 : startCost(evaluated, returned, t0) + startModuleCost(marks, t0);
   const m2 = end === undefined ? null : end.at - t0 + before;
   if (end === undefined) {
     problems.push(marks.some((one) => one.name === 'menuReady')
