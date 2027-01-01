@@ -14,7 +14,8 @@ import { pushTextControlsTo } from './textControlsHost';
 /** What the panel offers this host — its own surface to attach, and a way to move the open tab. */
 export interface SettingsHost {
   attachSettings(panel: vscode.WebviewPanel): void;
-  showSettingsTab(tab: string): void;
+  /** `before` is the place that showed until now: a move can start or stop what a place reads while it shows. */
+  showSettingsTab(tab: string, before: string): void;
   /** The one folder of the extension the Settings webview may read files from: `dist/pages`, where the pages of its Prompts & Commands and Plans tabs are (D2).*/
   settingsResourceRoot(): vscode.Uri;
 }
@@ -52,10 +53,11 @@ export function chooseSettingsTab(requested: unknown): string {
  * find it on the second.</p>
  */
 export function openSettings(host: SettingsHost, requested?: unknown): void {
+  const before = heldSettingsTab();
   const shown = chooseSettingsTab(requested);
   if (panel !== undefined) {
     panel.reveal();
-    host.showSettingsTab(shown);
+    host.showSettingsTab(shown, before);
 
     return;
   }

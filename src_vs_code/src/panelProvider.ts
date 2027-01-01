@@ -70,6 +70,7 @@ import { BackupPanel } from './backupPanel';
 import type { BackupOffer } from './dataMove';
 import { backupBlockShowing } from './backupProbe';
 import { consultantTabShowing } from './consultantHealthWatcher';
+import { placeMoveNeedsRender } from './settingsTabProbes';
 import { ClaudeProbeCache } from './claudeProbeCache';
 import { ConsultPromptFile } from './consultPromptFile';
 import { QconsultHost, isQconsultCallerKey, type QconsultWriteHooks } from './qconsultHost';
@@ -1528,10 +1529,18 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       .then(() => this.render());
   }
 
-  /** The command asked for a tab of a Settings page already open: the page is told, and nothing repaints. */
-  showSettingsTab(tab: string): void {
+  /** The command asked for a tab of a Settings page already open: the page is told. */
+  showSettingsTab(tab: string, before: string): void {
     this.settingsTab.post({ type: 'showTab', id: tab });
     this.embedded?.changed();
+    this.placeMoved(before, tab);
+  }
+
+  /** Onto or off a place that reads something while it shows: a render decides what is read (the whole-branch review, N2). */
+  private placeMoved(before: string, shown: string): void {
+    if (placeMoveNeedsRender(before, shown)) {
+      void this.render();
+    }
   }
 
   /**
@@ -1575,10 +1584,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       const shown = chooseSettingsTab(m.id);
       from.post({ type: 'showTab', id: shown });
       this.embedded?.changed();
-      // Onto or off the Consultant tab: a render decides whether its health is watched (the whole-branch review, N2).
-      if (consultantTabShowing(true, before) !== consultantTabShowing(true, shown)) {
-        void this.render();
-      }
+      this.placeMoved(before, shown);
     }
   }
 
