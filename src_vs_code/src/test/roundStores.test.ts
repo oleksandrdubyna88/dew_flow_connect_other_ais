@@ -159,6 +159,26 @@ test('the last press wins, whatever answers first', async () => {
   assert.equal(all.shown().store.label, 'WSL: Quick');
 });
 
+test('a look does not take the turn of a press that is being read', async () => {
+  const own = new Folder('D:\\data', DAY('20'));
+  const slow = new Folder('/home/ann/slow', DAY('10'));
+  const other = new Folder('/home/ann/other', DAY('10'));
+  const { stores: all } = stores(own, own, { roads: [road(side('Slow', slow), side('Other', other))] });
+  all.pageOpened();
+  await all.look();
+  let go = (): void => undefined;
+  slow.gate = new Promise((resolve) => { go = resolve; });
+  const pressed = all.choose('wsl:Slow');
+  other.newest = DAY('31');
+  const looked = all.look();
+  await new Promise((resolve) => { setTimeout(resolve, 5); });
+  go();
+  await Promise.all([pressed, looked]);
+
+  assert.equal(all.shown().store.label, 'WSL: Slow');
+  assert.equal(all.offer()?.label, 'WSL: Other');
+});
+
 test('what a round found is read from the database of its row, also when another one is shown by now', async () => {
   const own = new Folder('D:\\data', DAY('20'));
   const wsl = new Folder('/home/ann/coai-data', DAY('31'));
@@ -217,6 +237,20 @@ test('the keys of an export travel on stdin, in parts for a server', async () =>
   assert.deepEqual(many.map((args) => args[2]), ['-', '-']);
   await all.look();
   assert.equal(plants.asked.filter((args) => args[0] === '--log').length, 1, 'no timer reads a server again');
+
+  // Another folder between the first part and the second: an export of two folders is none.
+  const { run } = plants;
+  const { token } = all.shown();
+  plants.run = async (args, call) => {
+    const answer = await run(args, call);
+    plants.id = 'b2';
+
+    return answer;
+  };
+  await all.choose('server:plants');
+  plants.id = 'a1';
+  const torn = await all.findingsMany(token, keys);
+  assert.ok(torn.every((one) => one.found.state === 'failed'));
 });
 
 test('Claude Code writes elsewhere: that is said only when it has a newer round there', async () => {
@@ -229,6 +263,7 @@ test('Claude Code writes elsewhere: that is said only when it has a newer round 
   claude.newest = DAY('12');
   await all.look();
   assert.equal(isLeftBehind(all.shown().store, all.list()), true);
+  assert.equal(isLeftBehind({ ...all.shown().store, claude: true }, all.list()), false, 'two sides of Claude Code are no mistake');
   assert.equal(all.shown().token, OWN, 'with the page closed nothing is opened');
   assert.ok(claude.asked.every((args) => args.includes('1')), 'and no whole log is read');
 });

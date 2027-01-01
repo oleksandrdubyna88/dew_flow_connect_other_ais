@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { RoundStore } from '../roundStores';
 import { dataPlacesHtml, newestText, storesHtml } from '../roundStoresHtml';
-import { bundledLogModule, NOW, runningDomPage, SESSION, type DomPage } from './roundsLogPageHarness';
+import { bundledLogModule, LOG, NOW, runningDomPage, SESSION, type DomPage } from './roundsLogPageHarness';
 
 const AT = new Date(2026, 11, 31, 12, 0);
 const own: RoundStore = { key: 'own', label: 'Windows', folder: 'D:\\data', newest: '2026-12-11T10:00:00Z', state: 'ready', own: true, here: true, claude: false };
@@ -13,7 +13,9 @@ const html = (shown: RoundStore): string => storesHtml({ stores: [own, wsl, stop
 
 const module_ = bundledLogModule();
 const OLD = { ...SESSION, state: { ...SESSION.state, sessionId: 's-old', branch: 'elsewhere' }, rounds: [{ ...SESSION.rounds[0], subject: 'an old round', startedUtc: '2026-11-02T10:00:00Z', completedUtc: '2026-11-02T10:01:00Z' }] };
-const rowsOf = (...sessions: unknown[]): unknown[] => module_.rowsFrom(sessions, NOW);
+/** As a server lists it: the count, and the findings only when a row is opened. */
+const LISTED = { ...LOG, rounds: LOG.rounds.map((one) => ({ ...one, findings: [] })) };
+const rowsOf = (...sessions: unknown[]): unknown[] => module_.rowsFrom(sessions, NOW, undefined, [], LISTED);
 
 /** A press, as the document hears it: on the element, and up. */
 function press(page: DomPage, selector: string): void {
@@ -53,6 +55,25 @@ test('the rows of another database take nothing over from the one before, and ol
   press(page, '[data-export]');
   const asked = page.sent.find((one) => one['command'] === 'export');
   assert.equal(asked?.['store'], 'wsl:Ubuntu#a1');
+});
+
+test('a round that is in both databases is not ticked, open or read in the second one', () => {
+  const page = runningDomPage(module_);
+  to(page, 'claude#9', { ...own, key: 'claude' }, SESSION);
+  press(page, '[data-pick]');
+  press(page, 'tr[data-key]');
+  const asked = page.sent.find((one) => one['command'] === 'findings');
+  assert.equal(asked?.['store'], 'claude#9');
+  page.message({ type: 'found', id: asked?.['id'], state: 'loaded', findings: [{ severity: 'Major', title: 'of the first database', file: '', why: '', providers: '', role: '' }] });
+  assert.match(shows(page), /of the first database/);
+
+  to(page, 'wsl:Ubuntu#a1', wsl, SESSION);
+
+  assert.doesNotMatch(shows(page), /of the first database/);
+  assert.equal(page.element('exportpicked').disabled, true);
+  press(page, 'tr[data-key]');
+  assert.doesNotMatch(shows(page), /of the first database/);
+  assert.equal(page.sent.filter((one) => one['command'] === 'findings').at(-1)?.['store'], 'wsl:Ubuntu#a1');
 });
 
 test('the host hears once that the person reads the table', () => {
