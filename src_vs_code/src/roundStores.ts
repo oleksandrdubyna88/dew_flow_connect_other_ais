@@ -9,6 +9,7 @@
  *
  * <p>The other side's `coai.db` is never opened from here: it is in WAL mode, and its locks do not reach across the boundary. Its own `coai-mcp` is asked. No import of `vscode`.</p>
  */
+import { createHash } from 'node:crypto';
 import type { GateRoad, GateSide } from './gateSides';
 import type { SessionFile } from './rounds';
 import { type DbLog } from './roundsDb';
@@ -45,6 +46,8 @@ export interface ShownStore {
   readonly store: RoundStore;
   /** Names the store AND the folder it had: what the page sends back with every read. */
   readonly token: string;
+  /** Another number when the rows have to be drawn again; only the cards change without it. */
+  readonly version: number;
   readonly read?: { readonly log: DbLog; readonly sessions: readonly SessionFile[] };
 }
 
@@ -77,6 +80,31 @@ interface Known extends RoundStore {
   /** creds takes a short command only, so the keys of an export go in parts. */
   readonly keysAtOnce?: number;
 }
+
+/** The token of the window's own rows: another one as soon as the window uses another folder. */
+const ownToken = (folder: string): string => `${OWN}#${createHash('sha256').update(folder).digest('hex').slice(0, 12)}`;
+
+export const isOwnToken = (token: string): boolean => token === OWN || token.startsWith(`${OWN}#`);
+
+/** The reads of what a round found, from the database that its row was drawn from. */
+export interface FindingsReader {
+  readonly one: (key: RoundKey) => Promise<Found>;
+  readonly many: (keys: readonly RoundKey[], stop?: () => boolean) => Promise<readonly FoundRound[]>;
+}
+
+/** The window's own reader knows no folder: it reads the one of this moment. So its answer counts only when the window used the folder of the rows before the read and after it. */
+export const whileOwn = (isOwn: () => boolean, { one, many }: FindingsReader): FindingsReader => ({
+  one: async (key) => {
+    const found = isOwn() ? await one(key) : FAILED;
+
+    return isOwn() ? found : FAILED;
+  },
+  many: async (keys, stop) => {
+    const found = isOwn() ? await many(keys, stop) : [];
+
+    return isOwn() ? found : keys.map((key) => ({ key, found: FAILED }));
+  },
+});
 
 const KEYS_THROUGH_CREDS = 40;
 const KEEP_ROWS_BYTES = 16 * 1024 * 1024;
@@ -124,7 +152,8 @@ export class RoundStores {
   private readonly groups = new Map<string, readonly Known[]>();
   /** The roads that said which of their sides are up. */
   private readonly listed = new Set<string>();
-  private current: ShownStore;
+  private current: Omit<ShownStore, 'version'>;
+  private version = 0;
   /** The road of each token the page may still hold. */
   private readonly bound = new Map<string, Known>();
   /** Whole logs are read only while the page is open; Setup needs no more than how new each store is. */
@@ -156,7 +185,16 @@ export class RoundStores {
   shown(): ShownStore {
     const now = this.all().find((one) => one.key === this.current.store.key);
 
-    return now === undefined ? this.current : { ...this.current, store: { ...plain(now), state: 'ready' } };
+    return { ...this.current, token: this.tokenNow(), version: this.version, ...(now === undefined ? {} : { store: { ...plain(now), state: 'ready' } }) };
+  }
+
+  private tokenNow(): string {
+    return this.current.token === OWN ? ownToken(this.ports.ownFolder()) : this.current.token;
+  }
+
+  /** Whether rows with this token are the window's own AND of the folder that it uses now: only then may a press change something, or the window's own reader answer for them. */
+  isOwnNow(token: string): boolean {
+    return token === ownToken(this.ports.ownFolder());
   }
 
   problem(): StoreProblem | undefined {
@@ -204,14 +242,21 @@ export class RoundStores {
     this.pageOpen = true;
     this.touched = false;
     this.failed = undefined;
-    this.turn += 1;
-    this.opening = undefined;
-    this.current = { store: this.list().find((one) => one.key === OWN)!, token: OWN };
+    this.startWithOwn();
     void this.look();
   }
 
   pageClosed(): void {
     this.pageOpen = false;
+    this.startWithOwn();
+  }
+
+  /** What is still being read for the page lands nowhere. */
+  private startWithOwn(): void {
+    this.turn += 1;
+    this.opening = undefined;
+    this.version += 1;
+    this.current = { store: this.list().find((one) => one.key === OWN)!, token: OWN };
   }
 
   /** Asks every store that may be asked without a press how new it is, and reads the shown one again. While one runs, a second look is that same one. */
@@ -398,7 +443,8 @@ export class RoundStores {
     }
   }
 
-  private show(shown: ShownStore, road: Known): void {
+  private show(shown: Omit<ShownStore, 'version'>, road: Known): void {
+    this.version += 1;
     this.current = shown;
     if (shown.token !== OWN) {
       this.bound.set(shown.token, road); // the window reads its own database itself

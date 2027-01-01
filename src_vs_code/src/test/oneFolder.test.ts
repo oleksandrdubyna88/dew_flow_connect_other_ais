@@ -1,9 +1,10 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { besideName } from '../atomicFile';
 import { heartbeatText } from '../chatStoreSweep';
 import { copiedLines, copyWindowData } from '../oneFolder';
 
@@ -55,7 +56,7 @@ test('a file that is there already stays as it is, and is named', async (context
   assert.deepEqual(outcome, { kind: 'copied', files: 3, already: ['chat-usage.jsonl'] });
   assert.equal(tree(to)['chat-usage.jsonl'], 'another\n');
   assert.ok(outcome.kind === 'copied');
-  assert.match(copiedLines(outcome).join('\n'), /3 files were copied and checked[\s\S]*1 file was there already and not replaced: chat-usage\.jsonl/);
+  assert.match(copiedLines(outcome).join('\n'), /3 files were copied and checked[\s\S]*1 file was there already with other content and not replaced/);
 });
 
 test('a failure on the way takes back what this run copied, and only that', async (context) => {
@@ -116,4 +117,50 @@ test('a chat that was written while it was copied undoes the whole copy', async 
   assert.ok(outcome.kind === 'stopped');
   assert.match(outcome.why, /was changed while it was copied/);
   assert.deepEqual(tree(to), {});
+});
+
+test('a file that came into the old folder after it was listed undoes the copy too', async (context) => {
+  const { from, to } = folders(context);
+
+  const outcome = await copyWindowData(from, to, {
+    ...PORTS, step: (path) => { if (path === 'pictures/p.png') { put(from, { 'chat-conversations/c3.json': '{"id":"c3"}' }); } },
+  });
+
+  assert.ok(outcome.kind === 'stopped');
+  assert.match(outcome.why, /c3\.json was changed while it was copied/);
+  assert.deepEqual(tree(to), {});
+});
+
+test('what another window wrote over a copied file is not taken back, and is named', async (context) => {
+  const { from, to } = folders(context);
+
+  const outcome = await copyWindowData(from, to, {
+    ...PORTS,
+    step: (path) => {
+      if (path === 'pictures/p.png') {
+        put(to, { 'chat-conversations/c1.json': '{"id":"c1","of":"another window"}', 'chat-conversations/housekeeping/window-9.json': heartbeatText(9, ['c1'], NOW) });
+      }
+    },
+  });
+
+  assert.ok(outcome.kind === 'stopped');
+  assert.match(outcome.why, /a chat is open in another window[\s\S]*Another window changed what was copied already, so it stays there: .*c1\.json$/);
+  const left = tree(to);
+  assert.equal(left['chat-conversations/c1.json'], '{"id":"c1","of":"another window"}');
+  assert.deepEqual(Object.keys(left), ['chat-conversations/c1.json', 'chat-conversations/housekeeping/window-9.json']);
+});
+
+test('a temporary name that is a link to another file is not written through', { skip: process.platform === 'win32' }, async (context) => {
+  const { from: root, to } = folders(context);
+  const from = join(root, 'another');
+  const other = join(to, 'mine.txt');
+  put(from, { 'chat-usage.jsonl': 'one\n' });
+  put(to, { 'mine.txt': 'mine' });
+  const [, sequence] = /\.(\d+)\.tmp$/.exec(besideName('x', PORTS.pid))!;
+  symlinkSync(other, join(to, `chat-usage.jsonl.${PORTS.pid}.${Number(sequence) + 1}.tmp`));
+
+  const outcome = await copyWindowData(from, to, PORTS);
+
+  assert.equal(outcome.kind, 'stopped');
+  assert.equal(readFileSync(other, 'utf8'), 'mine');
 });

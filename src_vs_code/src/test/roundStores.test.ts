@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { TITLE_PREFIX } from '../credsSessionContract';
 import { serverNames } from '../gateRoadServers';
 import { type GateRoad, type GateSide, sideCommand, type SideRun } from '../gateSides';
-import { isLeftBehind, OWN, RoundStores, type StorePorts } from '../roundStores';
+import { isLeftBehind, isOwnToken, OWN, RoundStores, type StorePorts, whileOwn } from '../roundStores';
 import type { StoreRun } from '../roundStoreRead';
 
 /** One database behind a `coai-mcp`: what it answers, and what it was asked. */
@@ -79,7 +79,7 @@ test('the page opens on the database with the newest round, and says whose it is
   const { stores: all } = stores(own, claude, { roads: [road(side('Ubuntu', wsl))] });
 
   all.pageOpened();
-  assert.equal(all.shown().token, OWN, 'the window\'s own rounds are there at once');
+  assert.equal(isOwnToken(all.shown().token), true, 'the window\'s own rounds are there at once');
   await all.look();
 
   const shown = all.shown();
@@ -100,7 +100,7 @@ test('one folder under the window and Claude Code is one database, and nothing w
   await all.look();
 
   assert.deepEqual(all.list().map((one) => [one.key, one.label, one.claude]), [[OWN, 'Windows', true]]);
-  assert.equal(all.shown().token, OWN);
+  assert.equal(isOwnToken(all.shown().token), true);
   assert.equal(isLeftBehind(all.shown().store, all.list()), false);
 });
 
@@ -110,13 +110,13 @@ test('after the person touched the page a newer round is only offered, and the p
   const { stores: all } = stores(own, own, { roads: [road(side('Ubuntu', wsl))] });
   all.pageOpened();
   await all.look();
-  assert.equal(all.shown().token, OWN);
+  assert.equal(isOwnToken(all.shown().token), true);
 
   all.touch();
   wsl.newest = DAY('21');
   await all.look();
 
-  assert.equal(all.shown().token, OWN, 'nothing changes under a person who reads');
+  assert.equal(isOwnToken(all.shown().token), true, 'nothing changes under a person who reads');
   assert.equal(all.offer()?.label, 'WSL: Ubuntu');
   await all.choose(all.offer()!.key);
   assert.equal(all.shown().store.label, 'WSL: Ubuntu');
@@ -133,7 +133,7 @@ test('a database that does not answer leaves the one that is shown, and says why
 
   await all.choose('wsl:Ubuntu');
 
-  assert.equal(all.shown().token, OWN);
+  assert.equal(isOwnToken(all.shown().token), true);
   assert.deepEqual(all.problem(), { key: 'wsl:Ubuntu', label: 'WSL: Ubuntu', why: 'it did not answer in 8 seconds' });
   wsl.answer = undefined;
   await all.choose('wsl:Ubuntu');
@@ -187,7 +187,7 @@ test('what a round found is read from the database of its row, also when another
   await all.look();
   const { token } = all.shown();
   await all.choose(OWN);
-  assert.equal(all.shown().token, OWN);
+  assert.equal(isOwnToken(all.shown().token), true);
 
   const found = await all.findings(token, KEY);
 
@@ -264,7 +264,7 @@ test('Claude Code writes elsewhere: that is said only when it has a newer round 
   await all.look();
   assert.equal(isLeftBehind(all.shown().store, all.list()), true);
   assert.equal(isLeftBehind({ ...all.shown().store, claude: true }, all.list()), false, 'two sides of Claude Code are no mistake');
-  assert.equal(all.shown().token, OWN, 'with the page closed nothing is opened');
+  assert.equal(isOwnToken(all.shown().token), true, 'with the page closed nothing is opened');
   assert.ok(claude.asked.every((args) => args.includes('1')), 'and no whole log is read');
 });
 
@@ -280,8 +280,41 @@ test('a coai-mcp that does not know the folder of Claude Code shows nothing of a
   await all.look();
 
   assert.deepEqual(all.list().map((one) => [one.label, one.state]), [['Windows', 'old'], ['WSL: Ubuntu', 'old']]);
-  assert.equal(all.shown().token, OWN);
+  assert.equal(isOwnToken(all.shown().token), true);
   assert.equal(isLeftBehind(all.shown().store, all.list()), false);
+});
+
+test('the window\'s own rows belong to the folder that it uses now: after "Use one folder" a press and a read from the old page do nothing', async () => {
+  const own = new Folder('D:\\old', DAY('20'));
+  let folder = 'D:\\old';
+  const { stores: all } = stores(own, own, { ownFolder: () => folder });
+  const { token } = all.shown();
+  const reads = whileOwn(() => all.isOwnNow(token), {
+    one: () => Promise.resolve({ state: 'loaded' as const, findings: [] }),
+    many: (keys) => { folder = 'D:\\data'; return Promise.resolve(keys.map((key) => ({ key, found: { state: 'loaded' as const, findings: [] } }))); },
+  });
+  assert.equal(all.isOwnNow(token), true);
+  assert.equal(all.isOwnNow('wsl:Ubuntu#a1'), false);
+  assert.equal((await reads.one(KEY)).state, 'loaded');
+
+  assert.equal((await reads.many([KEY]))[0]?.found.state, 'failed', 'the folder changed while it was read');
+
+  assert.equal(all.isOwnNow(token), false);
+  assert.equal((await reads.one(KEY)).state, 'failed');
+  assert.notEqual(all.shown().token, token, 'the page has to draw its rows again');
+});
+
+test('an answer about a database that is not shown changes the cards, not the rows', async () => {
+  const own = new Folder('D:\\data', DAY('20'));
+  const old = new Folder('/home/ann/old', DAY('10'));
+  const { stores: all, landed } = stores(own, own, { roads: [road(side('Old', old))] });
+  all.pageOpened();
+  const before = all.shown();
+
+  await all.look();
+
+  assert.ok(landed() > 0);
+  assert.deepEqual([all.shown().token, all.shown().version], [before.token, before.version]);
 });
 
 test('a look that brought nothing new draws nothing', async () => {

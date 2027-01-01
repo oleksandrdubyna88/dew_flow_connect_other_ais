@@ -129,7 +129,8 @@ const STORE_TABS: readonly string[] = ['rounds', 'consultations', 'questions', '
  * The page's half. `STORE` is the token of the rows on the page: every read is sent back with it, so a row is never read from another database than the one it was drawn from.
  */
 export const STORES_SCRIPT = `
-  var STORE = '${OWN}';
+  var STORE = document.getElementById('stores').getAttribute('data-of') || '${OWN}';
+  function ownShown() { return STORE === '${OWN}' || STORE.indexOf('${OWN}#') === 0; }
   var touchedStores = false;
   function touched() {
     if (touchedStores) { return; }
@@ -150,7 +151,7 @@ export const STORES_SCRIPT = `
     var presses = document.querySelectorAll('[data-command]');
     for (var i = 0; i < presses.length; i++) {
       if (${JSON.stringify(OWN_ONLY)}.indexOf(presses[i].getAttribute('data-command')) < 0) { continue; }
-      var off = STORE !== '${OWN}';
+      var off = !ownShown();
       if (off && !presses[i].disabled) { presses[i].disabled = true; presses[i].setAttribute('data-was', presses[i].getAttribute('title') || ''); presses[i].setAttribute('title', ${JSON.stringify(OWN_ONLY_HINT)}); }
       else if (!off && presses[i].getAttribute('data-was') !== null) { presses[i].disabled = false; presses[i].setAttribute('title', presses[i].getAttribute('data-was')); presses[i].removeAttribute('data-was'); }
     }
@@ -161,8 +162,15 @@ export const STORES_SCRIPT = `
     document.getElementById('stores').innerHTML = message.stores;
     var other = message.store !== STORE;
     STORE = message.store;
-    if (other) { state.selected = {}; state.expanded = {}; firstPage(); }
+    if (other) {
+      state.selected = {}; state.expanded = {}; firstPage();
+      document.getElementById('consultations-body').innerHTML = ''; // the next push brings those of this database: none of the one before may be closed here
+    }
     return other;
+  }
+  /** Only the cards: an answer about another database, while the rows stay. */
+  function cardsPushed(message) {
+    if (message.store === STORE) { document.getElementById('stores').innerHTML = message.stores; }
   }
   /** A database whose rounds are all older than the dates on the page shows them, not an empty table. */
   function datesFit() {
@@ -217,12 +225,17 @@ const ONE_FOLDER = '<button type="button" data-command="useOneFolder">Use one fo
 export interface OneFolderResult {
   readonly done: boolean;
   readonly lines: readonly string[];
+  /** The files that were in the new folder already with other content. */
+  readonly already?: readonly string[];
 }
 
 const explained = (target: RoundStore): string =>
   `<div class="hint">“Use one folder” makes this window keep its data where ${escapeHtml(program(target))} keeps it: <code>${escapeHtml(target.folder)}</code>. Chats and phrases are copied and checked first. The old folder stays as it is.</div>`;
 
-const resultLines = ({ done, lines }: OneFolderResult): string => lines.map((one) => `<div class="${done ? 'hint' : 'stale'}" role="status">${escapeHtml(one)}</div>`).join('\n');
+const resultLines = ({ done, lines, already = [] }: OneFolderResult): string => lines.map((one) => `<div class="${done ? 'hint' : 'stale'}" role="status">${escapeHtml(one)}</div>`).join('\n') + notReplaced(already);
+
+const notReplaced = (files: readonly string[]): string =>
+  (files.length === 0 ? '' : `\n<details class="hint"><summary>The files that were not replaced (${files.length})</summary><ul>${files.map((one) => `<li><code>${escapeHtml(one)}</code></li>`).join('')}</ul></details>`);
 
 /** The table that names every place where coai keeps data. Servers are not in it: they are asked only on the rounds page. */
 export function dataPlacesHtml(stores: readonly RoundStore[], here: string, result: OneFolderResult | undefined, now = new Date()): string {

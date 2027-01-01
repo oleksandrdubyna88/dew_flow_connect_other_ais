@@ -227,12 +227,12 @@ public sealed class TheRoundModesReadTheFolderOfClaudeTests : IDisposable
     }
 
     [Fact]
-    public void More_keys_than_a_page_can_hold_are_a_bad_request()
+    public void A_list_of_keys_over_one_mebibyte_is_refused_for_its_size()
     {
         ClaudeNames(_named);
         Round(_named, "the beds", Newest);
 
-        var run = Run(new string(' ', (1024 * 1024) + 1), "--findings-many", "--keys-file", "-", "--claude-folder");
+        var run = Run("""[{"sessionId":"s1","stage":"CodeReview","number":1}]""".PadRight((1024 * 1024) + 1), "--findings-many", "--keys-file", "-", "--claude-folder");
 
         run.Code.Should().Be(65);
         run.Out.Should().BeEmpty();
@@ -256,6 +256,14 @@ public sealed class TheRoundModesReadTheFolderOfClaudeTests : IDisposable
     }
 
     [Fact]
+    public void A_log_that_cannot_name_its_folder_is_refused_instead_of_looking_like_an_older_server()
+    {
+        ClaudeNames(_named);
+
+        Run("", "--log", "--claude-folder").Code.Should().Be(65);
+    }
+
+    [Fact]
     public void Without_the_flags_the_log_is_what_it_was()
     {
         ClaudeNames(_named);
@@ -266,6 +274,6 @@ public sealed class TheRoundModesReadTheFolderOfClaudeTests : IDisposable
         log["store"].Should().BeNull();
         log["rounds"]![0]!["row"].Should().BeNull();
         log["rounds"]![0]!["sessionId"]!.GetValue<string>().Should().Be("s1");
-        Run("", _around, ["--log", "--paged", "--store", "0123456789abcdef"]).Code.Should().Be(65, "a store is named only together with the folder of Claude");
+        Run("", _around, ["--log", "--paged", "--store", "0123456789abcdef"]).Code.Should().Be(65, "a store is named only together with --claude-folder or --given-folder");
     }
 }

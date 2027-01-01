@@ -58,7 +58,8 @@ cd src_vs_code && npm ci && npm test
   `--findings` and `--findings-many` then read the folder that Claude Code's server uses here (its `coai` entry, then the environment,
   then the default folder), and the answer names it (`dataDir`, or `store` of the log). A read after the log carries `--store <id>`, and a
   folder that is another one by then is **75** before anything is read. 74 is a folder that cannot be known or is not there.
-  `--given-folder` in place of it gives the same answer for the folder of the caller's own environment.
+  For the three round modes `--given-folder` in place of it gives the same answer for the folder of the caller's own environment; the gate
+  modes do not know it.
   **Adding a one-shot mode means adding it here — in THIS file.** Inside `ServeAsync`
   the rule is unchanged and absolute.
 

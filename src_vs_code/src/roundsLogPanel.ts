@@ -14,10 +14,12 @@ import { NO_TEAM_PUSH, TeamPush } from './teamServerTab';
 /** The databases above the table, and the one that the rows are of (issue #1256). */
 export interface StoresPush {
   readonly token: string;
+  /** Of the rows (`ShownStore.version`). */
+  readonly version: number;
   readonly html: string;
 }
 
-const NO_STORES: StoresPush = { token: OWN, html: '' };
+const NO_STORES: StoresPush = { token: OWN, version: -1, html: '' };
 
 /** What the page can ask the extension to do. Everything else is page state and never comes back. */
 
@@ -100,10 +102,11 @@ export class RoundsLogPanel {
     totals: DbTotals = EMPTY_TOTALS,
     consultationsHtml = '',
     qconsultsHtml = '',
+    stores: StoresPush = NO_STORES,
   ): void {
     if (this.panel !== undefined) {
       this.panel.reveal();
-      this.update(rows, usageHtml, true, spotsHtml, totals, consultationsHtml, qconsultsHtml);
+      this.update(rows, usageHtml, true, spotsHtml, totals, consultationsHtml, qconsultsHtml, undefined, undefined, stores);
       return;
     }
     const panel = vscode.window.createWebviewPanel(
@@ -123,8 +126,8 @@ export class RoundsLogPanel {
     this.panel = panel;
     panel.webview.html = roundsLogHtml(
       rows, webviewNonce(), usageHtml, spotsHtml, totals,
-      { consultations: consultationsHtml, qconsults: qconsultsHtml, text: { size: currentUiScale(), tone: currentTextTone() } });
-    this.latest = { rows, usage: usageHtml, spots: spotsHtml, totals, consultations: consultationsHtml, qconsults: qconsultsHtml, gates: '', team: this.latest.team, stores: NO_STORES };
+      { consultations: consultationsHtml, qconsults: qconsultsHtml, text: { size: currentUiScale(), tone: currentTextTone() }, store: stores.token });
+    this.latest = { rows, usage: usageHtml, spots: spotsHtml, totals, consultations: consultationsHtml, qconsults: qconsultsHtml, gates: '', team: this.latest.team, stores };
     this.rebuilt();
 
     const text = pushTextControlsTo(panel.webview);
@@ -204,6 +207,17 @@ export class RoundsLogPanel {
     void this.pushAll(false);
   }
 
+  /** Whether the page draws (or is about to draw) exactly these rows, so that only the cards above them may have changed. */
+  holds({ token, version }: StoresPush): boolean {
+    return this.latest.stores.token === token && this.latest.stores.version === version;
+  }
+
+  /** The cards of the databases alone. */
+  showStores(stores: StoresPush): void {
+    this.latest = { ...this.latest, stores };
+    void this.pushAll(false);
+  }
+
   /**
    * What one opened row was told.
    *
@@ -211,7 +225,7 @@ export class RoundsLogPanel {
    * about it changed, and this is not a region — it is the answer to a question the page asked a
    * moment ago, addressed to one row by its key.</p>
    */
-  async tell(key: string, state: string, findings: readonly unknown[], orders?: unknown): Promise<void> {
+  async tell(key: string, store: string, state: string, findings: readonly unknown[], orders?: unknown): Promise<void> {
     const panel = this.panel;
     if (panel === undefined) {
       return;
@@ -219,7 +233,7 @@ export class RoundsLogPanel {
     try {
       // `orders` only when the server sent them (issue #131) — an older server or a round recorded
       // before them sends none, and the page draws no block for that or for an empty list.
-      await panel.webview.postMessage({ type: 'found', id: key, state, findings, ...(orders === undefined ? {} : { orders }) });
+      await panel.webview.postMessage({ type: 'found', id: key, store, state, findings, ...(orders === undefined ? {} : { orders }) });
     } catch (reason: unknown) {
       // The row stays on "Reading…" until the person closes and opens it, which asks again. Silence
       // here would be the blank this whole change exists to end.
@@ -305,13 +319,15 @@ export class RoundsLogPanel {
     const regions: Record<Region, { readonly content: string; readonly message: () => unknown }> = {
       rows: {
         // The databases travel WITH the rows: the name above the table and the rows in it can never be of two databases.
-        content: `${stores.token}\n${stores.html}\n${payloadOf(rows)}`,
+        content: `${stores.token}\n${payloadOf(rows)}`,
         message: () => ({ type: 'rows', rows, store: stores.token, stores: stores.html }),
       },
+      cards: { content: `${stores.token}\n${stores.html}`, message: () => ({ type: 'cards', store: stores.token, stores: stores.html }) },
       usage: { content: usage, message: () => ({ type: 'usage', html: usage }) },
       spots: { content: spots, message: () => ({ type: 'spots', html: spots }) },
       consultations: {
-        content: consultations,
+        // With the name of their database: the page empties the tab when another one is chosen, also when both say the same.
+        content: `${stores.token}\n${consultations}`,
         message: () => ({ type: 'consultations', html: consultations }),
       },
       // The Questions tab (S4).

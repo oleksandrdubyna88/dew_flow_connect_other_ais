@@ -17,7 +17,7 @@ import { conversationsDir } from './chatStoreFile';
 import { ChatStoreKeeper } from './chatStoreKeeper';
 import { LOCK_SUFFIX } from './chatStoreLock';
 import { HEARTBEAT_EVERY_MS, HOUSEKEEPING_DIR } from './chatStoreSweep';
-import { BESIDE_SUFFIX } from './atomicFile';
+import { BESIDE_SUFFIX, besideName } from './atomicFile';
 
 /** What a window writes and its next folder should have. `theInventoryIsComplete.test.ts` holds it level with the inventory. */
 export const WINDOW_DATA: readonly string[] = ['chat-conversations/', 'chat-usage.jsonl', 'chat-doors.jsonl', 'pictures/', 'probe-usage.jsonl', 'config-backups/'];
@@ -34,9 +34,14 @@ interface Source {
   readonly mtimeMs: number;
 }
 
+/** A file that this run gave its name, as it was then. */
+interface PlacedFile extends Source {
+  readonly hash: string;
+}
+
 /** What this run put into the other folder, for the way back. */
 interface Placed {
-  readonly files: string[];
+  readonly files: PlacedFile[];
   readonly folders: string[];
 }
 
@@ -74,17 +79,21 @@ export async function copyWindowData(from: string, to: string, ports: CopyPorts)
   try {
     return await copyAll(from, to, ports, placed);
   } catch (error) {
-    await takeBack(placed);
-
-    return { kind: 'stopped', why: error instanceof Stop ? error.message : `a file could not be copied (${error instanceof Error ? error.message : String(error)})` };
+    return { kind: 'stopped', why: whyStopped(error) + whatStays(await takeBack(placed)) };
   }
 }
+
+const whyStopped = (error: unknown): string =>
+  (error instanceof Stop ? error.message : `a file could not be copied (${error instanceof Error ? error.message : String(error)})`);
+
+const whatStays = (files: readonly string[]): string =>
+  (files.length === 0 ? '' : `. Another window changed what was copied already, so it stays there: ${files.join(', ')}`);
 
 class Stop extends Error {}
 
 async function copyAll(from: string, to: string, ports: CopyPorts, placed: Placed): Promise<CopyOutcome> {
   await nobodyWrites([from, to], ports);
-  const sources = (await Promise.all(WINDOW_DATA.map((entry) => filesIn(from, entry.replace(/\/$/, ''))))).flat();
+  const sources = await windowFiles(from);
   const already: string[] = [];
   for (const one of sources) {
     ports.step?.(one.path);
@@ -107,14 +116,22 @@ async function nobodyWrites(folders: readonly string[], { pid, now }: CopyPorts)
   }
 }
 
+const windowFiles = async (root: string): Promise<readonly Source[]> => (await Promise.all(WINDOW_DATA.map((entry) => filesIn(root, entry.replace(/\/$/, ''))))).flat();
+
+/** The folder is listed a second time: a file that is new, gone or changed since the first time was not copied as it is now. */
 async function sameAsListed(from: string, sources: readonly Source[]): Promise<void> {
-  for (const one of sources) {
-    const now = await lstat(join(from, one.path));
-    if (now.size !== one.size || now.mtimeMs !== one.mtimeMs) {
-      throw new Stop(`${one.path} was changed while it was copied. Press again`);
-    }
+  const before = new Map(sources.map((one) => [one.path, one]));
+  const now = new Map((await windowFiles(from)).map((one) => [one.path, one]));
+  const other = [...new Set([...before.keys(), ...now.keys()])].find((path) => !isSame(before.get(path), now.get(path)));
+  if (other !== undefined) {
+    throw new Stop(`${other} was changed while it was copied. Press again`);
   }
 }
+
+type Look = Pick<Source, 'size' | 'mtimeMs'> | undefined;
+
+const isSame = (one: Look, other: Look): boolean => lookOf(one) === lookOf(other);
+const lookOf = (one: Look): string => (one === undefined ? 'not there' : `${one.size} ${one.mtimeMs}`);
 
 /** Belongs to the moment or to a window, not to the chats: locks, temporary files, and the announcements of the windows. */
 const isPassing = (name: string): boolean => name.endsWith(LOCK_SUFFIX) || name.endsWith(BESIDE_SUFFIX) || name === HOUSEKEEPING_DIR;
@@ -149,14 +166,15 @@ async function copyOne(source: string, target: string, ports: CopyPorts, placed:
     return await hashOf(target) === wanted;
   }
   await folderFor(target, placed);
-  const beside = `${target}.${ports.pid}${BESIDE_SUFFIX}`;
+  const beside = besideName(target, ports.pid);
+  await copyFile(source, beside, constants.COPYFILE_EXCL); // a name that is taken, by a link too, is not written through
   try {
-    await copyFile(source, beside);
     if (await hashOf(beside) !== wanted) {
       throw new Stop(`${target} did not hold what was written to it`);
     }
     await (ports.place ?? placeNew)(beside, target);
-    placed.files.push(target);
+    const { size, mtimeMs } = await lstat(target);
+    placed.files.push({ path: target, size, mtimeMs, hash: wanted });
   } finally {
     await rm(beside, { force: true });
   }
@@ -189,27 +207,36 @@ function hashOf(path: string): Promise<string> {
   });
 }
 
-/** Only what this run made: its files, and its folders when nothing else came into them. */
-async function takeBack({ files, folders }: Placed): Promise<void> {
+/** Only what this run made: its files while nobody else wrote to them, and its folders when nothing else came into them. What stays is the answer. */
+async function takeBack({ files, folders }: Placed): Promise<readonly string[]> {
+  const stay: string[] = [];
   for (const file of files) {
-    await rm(file, { force: true }).catch(() => undefined);
+    stay.push(...await removed(file) ? [] : [file.path]);
   }
   for (const folder of [...folders].sort((a, b) => b.length - a.length)) {
     await rmdir(folder).catch(() => undefined);
   }
+
+  return stay;
 }
+
+const removed = async (file: PlacedFile): Promise<boolean> => await isStill(file) && await rm(file.path, { force: true }).then(() => true, () => false);
+
+/** Read first and looked at last, so that a write during the reading is seen. */
+const isStill = async (file: PlacedFile): Promise<boolean> => await hashOf(file.path).catch(() => '') === file.hash && isSame(file, await lstat(file.path).catch(() => undefined));
 
 const filesWere = (count: number): string => (count === 1 ? '1 file was' : `${count} files were`);
 
-/** The sentences under the table. */
+/** The sentences under the table; the files that were there already have a list of their own. */
 export function copiedLines({ files, already }: Extract<CopyOutcome, { readonly kind: 'copied' }>): readonly string[] {
-  const named = already.slice(0, 5).join(', ') + (already.length > 5 ? ` and ${already.length - 5} more` : '');
-
   return [
     `Done: ${filesWere(files)} copied and checked. Nothing was deleted.`,
-    ...(already.length === 0 ? [] : [`${filesWere(already.length)} there already and not replaced: ${named}. The window uses those.`]),
+    ...(already.length === 0 ? [] : [`${filesWere(already.length)} there already with other content and not replaced. The window uses those; the other ones are still in the old folder.`]),
     'Reload the open VS Code windows of this side, so that their chats use the folder too.',
   ];
 }
+
+/** The copy is done and the setting is not: the copies stay, for they overwrote nothing and a second press finds them equal. */
+export const notSwitchedLine = (to: string, now: string): string => `The chats are copied to ${to}, but the setting was not changed there. The copies stay. The window uses ${now}. Press again to try once more.`;
 
 export const stoppedLine = (why: string, folder: string): string => `Not changed: ${why.replace(/\.$/, '')}. The window still uses ${folder}.`;

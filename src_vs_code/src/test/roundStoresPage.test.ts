@@ -76,6 +76,32 @@ test('a round that is in both databases is not ticked, open or read in the secon
   assert.equal(page.sent.filter((one) => one['command'] === 'findings').at(-1)?.['store'], 'wsl:Ubuntu#a1');
 });
 
+test('a late answer of a database that was left does not get into the row of the one that is shown', () => {
+  const page = runningDomPage(module_);
+  to(page, 'wsl:Ubuntu#a1', wsl, SESSION);
+  press(page, 'tr[data-key]');
+  const { id } = page.sent.find((one) => one['command'] === 'findings')!;
+  const late = { type: 'found', id, state: 'loaded', findings: [{ severity: 'Major', title: 'a late answer', file: '', why: '', providers: '', role: '' }] };
+
+  page.message({ ...late, store: 'claude#9' });
+  assert.doesNotMatch(shows(page), /a late answer/);
+  page.message({ ...late, store: 'wsl:Ubuntu#a1' });
+  assert.match(shows(page), /a late answer/);
+});
+
+test('the cards change without the rows, and only those of the database that is shown', () => {
+  const page = runningDomPage(module_);
+  to(page, 'own#1', own, SESSION);
+  press(page, '[data-pick]');
+
+  page.message({ type: 'cards', store: 'own#1', stores: html(own).replace('WSL: Ubuntu', 'WSL: Another') });
+  assert.match(page.element('stores').innerHTML, /WSL: Another/);
+  assert.match(page.element('exportpicked').textContent, /Export 1 selected/);
+
+  page.message({ type: 'cards', store: 'own#2', stores: 'late' });
+  assert.match(page.element('stores').innerHTML, /WSL: Another/);
+});
+
 test('the host hears once that the person reads the table', () => {
   const page = runningDomPage(module_);
   to(page, 'own', own, SESSION);
@@ -101,8 +127,12 @@ test('a press that writes is off while the rows are of another database, and on 
   assert.equal(button().disabled, true);
   assert.match(String(button().title), /Only the database of this window/);
 
-  to(page, 'own', own, SESSION);
+  to(page, 'own#1', own, SESSION);
+  assert.equal(page.document.querySelectorAll('[data-command="closeConsultation"]').length, 0, 'one of the other database cannot be closed here');
+  page.message({ type: 'consultations', html: close });
   assert.deepEqual(button(), { disabled: false, title: 'Close it' });
+  press(page, '[data-command="closeConsultation"]');
+  assert.equal(page.sent.find((one) => one['command'] === 'closeConsultation')?.['store'], 'own#1', 'the host writes only into the database that the page showed');
 });
 
 test('the databases show only over what is read from them', () => {
@@ -133,9 +163,9 @@ test('Setup names every place, who writes there, and offers one folder only when
   assert.match(two, /Claude on Windows<\/td><td class="path">D:\\data</);
   assert.match(two, /Claude in WSL: Ubuntu[\s\S]*✓ in use/);
 
-  const one = dataPlacesHtml([{ ...own, claude: true }, { ...window_, key: 'kept:D:\\old', own: false as never, kept: true }], 'Windows', { done: true, lines: ['Done: 2 files'] }, AT);
+  const one = dataPlacesHtml([{ ...own, claude: true }, { ...window_, key: 'kept:D:\\old', own: false as never, kept: true }], 'Windows', { done: true, lines: ['Done: 2 files'], already: ['a', 'b', 'c', 'd', 'e', 'f', 'pictures/<g>.png'] }, AT);
   assert.match(one, /Claude on Windows and this VS Code window[\s\S]*✓ one folder/);
   assert.match(one, /Nobody: the old folder[\s\S]*kept, read only/);
   assert.doesNotMatch(one, /useOneFolder/);
-  assert.match(one, /Done: 2 files/);
+  assert.match(one, /Done: 2 files[\s\S]*not replaced \(7\)[\s\S]*pictures\/&lt;g&gt;\.png/, 'every file is named, not the first five');
 });

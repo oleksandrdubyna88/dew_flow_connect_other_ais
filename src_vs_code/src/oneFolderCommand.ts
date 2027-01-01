@@ -1,8 +1,8 @@
 import * as vscode from 'vscode';
 import { saveChoice } from './dataCommands';
 import { coaiDataDir, whereData } from './dataDir';
-import { notifyAndAsk } from './notify';
-import { copiedLines, copyWindowData, stoppedLine } from './oneFolder';
+import { notify, notifyAndAsk } from './notify';
+import { copiedLines, copyWindowData, notSwitchedLine, stoppedLine } from './oneFolder';
 import { claudeFolderHere, type RoundStore } from './roundStores';
 import { samePlace } from './roundStoresHost';
 import type { OneFolderResult } from './roundStoresHtml';
@@ -39,6 +39,11 @@ export async function useOneFolder(context: vscode.ExtensionContext, stores: rea
 
 const stopped = (why: string, folder: string): OneFolderResult => ({ done: false, lines: [stoppedLine(why, folder)] });
 
+/** The same sentences as under the table of Setup, for a person who does not see that one. */
+export const sayResult = ({ done, lines }: OneFolderResult): void => {
+  void notify({ as: done ? 'information' : 'warning', class: 'outcome', source: 'dataDirectory', code: 'use-one-folder-result', title: lines[0]!, detail: lines.slice(1).join(' ') });
+};
+
 const GO = 'Use one folder';
 
 const said = async (from: string, to: string): Promise<boolean> => await notifyAndAsk({
@@ -59,11 +64,10 @@ async function copyAndSwitch(context: vscode.ExtensionContext, from: string, to:
   if (copied.kind === 'stopped') {
     return stopped(copied.why, from);
   }
-  // The copies stay when the setting is refused: they overwrote nothing, and a second press finds them equal.
   if (await saveChoice(context, to, '') !== 'saved' || !await samePlace(coaiDataDir(), to)) {
-    return stopped('the setting could not be saved', from);
+    return { done: false, lines: [notSwitchedLine(to, coaiDataDir())] };
   }
   await context.globalState.update(keyOf(context), [...new Set([...keptFolders(context), from])]);
 
-  return { done: true, lines: copiedLines(copied) };
+  return { done: true, lines: copiedLines(copied), already: copied.already };
 }

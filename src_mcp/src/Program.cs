@@ -1048,6 +1048,13 @@ internal static class Program
             // A caller that cannot page also cannot ask for a second page, so its default stays
             // the three hundred it has always been. (CodeRabbit, on the pull request.)
             var paged = Paged(args);
+            if (entered.Store is not null && !paged)
+            {
+                // Without the answer's `store` the caller would take this server for an older one that passed the flag over.
+                Note($"--log names its folder only with --paged: {Install.DataFolder.ClaudeFlag} and {Server.Rounds.ClaudeStore.GivenFlag} need it.");
+
+                return BadRequest;
+            }
             if (SinceOf(args) is not { } since)
             {
                 Note("--since needs an instant, such as 2026-09-25T00:00:00Z.");
@@ -1061,7 +1068,7 @@ internal static class Program
                     Before(args),
                     withFindings: !paged,
                     since: since,
-                    store: paged ? entered.Store : null),
+                    store: entered.Store),
                 Server.ServerJsonContext.Default.LoggedLog));
         }
         catch (Exception e) when (Unreadable(e))
@@ -1862,10 +1869,7 @@ internal static class Program
         return entered.Code;
     }
 
-    internal static int FindingsManyJson(string[] args) => FindingsManyJson(args, Console.OpenStandardInput);
-
-    /// <summary>The mode over an injected stdin, which holds the keys for <c>--keys-file -</c>.</summary>
-    internal static int FindingsManyJson(string[] args, Func<Stream> input)
+    internal static int FindingsManyJson(string[] args)
     {
         var entered = Server.Rounds.ClaudeStore.Enter(args, Environment.GetEnvironmentVariable);
         if (entered.Code != 0)
@@ -1878,7 +1882,7 @@ internal static class Program
         var keysFile = flags.GetValueOrDefault("--keys-file", string.Empty);
         if (keysFile.Length == 0)
         {
-            Note("--findings-many needs --keys-file <path, or - for stdin> holding a JSON array of {session, stage, number}");
+            Note("--findings-many needs --keys-file <path, or - for stdin> holding a JSON array of {sessionId, stage, number}");
 
             return BadRequest;
         }
@@ -1887,7 +1891,7 @@ internal static class Program
         try
         {
             asked = System.Text.Json.JsonSerializer.Deserialize(
-                Server.Rounds.RoundKeysInput.Read(keysFile, input), Server.ServerJsonContext.Default.ListRoundKeyDto);
+                Server.Rounds.RoundKeysInput.Read(keysFile), Server.ServerJsonContext.Default.ListRoundKeyDto);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {

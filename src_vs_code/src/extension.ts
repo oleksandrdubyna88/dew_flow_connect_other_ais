@@ -45,8 +45,8 @@ import { renameWithRetry, writeFileAtomically } from './atomicFile';
 import { makeDataDirectory, refusalError } from './dataDirMaker';
 import { notify, notifyAndAsk, notifyResolved, notifyThen } from './notify';
 import { DbLog } from './roundsDb';
-import { type Found, type FoundRound, readLog, type RoundKey, serverRun, serverRunAt } from './roundsDbRead';
-import { OWN, type ShownStore } from './roundStores';
+import { readLog, serverRun, serverRunAt } from './roundsDbRead';
+import { type FindingsReader, isOwnToken, type ShownStore, whileOwn } from './roundStores';
 import { storesHtml } from './roundStoresHtml';
 import { BACKUP_PLACE } from './backupProbe';
 import { FEATURES, FeaturesCache, hasFeature } from './binaryFeatures';
@@ -57,7 +57,7 @@ import { type RemoteSessionsTestDoor } from './remoteSessionHost';
 import { type SkipShellTestDoor } from './skipShellHost';
 import { backupOfferOf, StorageFingerprint } from './dataMove';
 import { flushChatUsage } from './chatUsageFile';
-import { RoundsLogPanel } from './roundsLogPanel';
+import { RoundsLogPanel, type StoresPush } from './roundsLogPanel';
 import { NO_TEAM_PUSH, TeamPush } from './teamServerTab';
 import { regionOr } from './logRegions';
 import { PRICE_BOOK } from './priceBook';
@@ -182,18 +182,18 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
       await panelRef.roundStores.recount();
       await refreshRoundsLog(roundsLog, panelRef, true);
     },
-    // The three presses that WRITE change the database of this window only, so with another one shown they do nothing
-    // (the page turns them off and says why; this is the same rule for a page that is older than it).
-    onForget: async (provider) => {
-      if (showsItsOwn(panelRef)) {
+    // The three presses that WRITE change the database of this window only. A press brings the name of the database that
+    // the page showed when it was made: another one, or a folder that this window left, and nothing is written.
+    onForget: async (provider, store) => {
+      if (panelRef.roundStores.isOwnNow(store)) {
         await panelRef.forgetUsage(provider);
         await refreshRoundsLog(roundsLog, panelRef, true);
       }
     },
     // The log is where every consultation is, including the ones that have lapsed out of the
     // sidebar — so this is the only surface from which the state the issue describes can be ended.
-    onCloseConsultation: async (id) => {
-      if (showsItsOwn(panelRef)) {
+    onCloseConsultation: async (id, store) => {
+      if (panelRef.roundStores.isOwnNow(store)) {
         await panelRef.closeConsultation(id);
         await refreshRoundsLog(roundsLog, panelRef, true);
       }
@@ -209,8 +209,8 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
     // The Gates tab: the same two presses as in the sidebar, answered by its provider, which holds the listings.
     onOpenGate: (key) => panelRef.openGate(key),
     onRefreshGates: () => panelRef.refreshGates(),
-    onForgetChat: async (provider, model) => {
-      if (showsItsOwn(panelRef)) {
+    onForgetChat: async (provider, model, store) => {
+      if (panelRef.roundStores.isOwnNow(store)) {
         await panelRef.forgetChatUsage(provider, model);
         await refreshRoundsLog(roundsLog, panelRef, true);
       }
@@ -273,13 +273,13 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
     onFindings: async (key, round, store) => {
       try {
         const found = await findingsOf(panelRef, store).one(round);
-        await roundsLog.tell(key, found.state, found.findings, found.orders);
+        await roundsLog.tell(key, store, found.state, found.findings, found.orders);
       } catch (reason: unknown) {
         // The row is already showing "Reading…" and only this call can move it off. A rejection
         // here — the binary gone between the list read and the click — would otherwise leave it
         // spinning for ever, which is the state this whole change exists to end.
         console.error('ConnectOtherAIs: a round\'s findings could not be read', reason);
-        await roundsLog.tell(key, 'failed', []);
+        await roundsLog.tell(key, store, 'failed', []);
       }
     },
     // The Team server tab (1.3): each of these changes what the host asks for,
@@ -343,7 +343,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
   // figures are, and it may be open with the sidebar closed (1.1).
   // A gate listing landed: only its own tab is drawn. The rest of the page is a read of the database, and one press of ⟳ lands a listing per side.
   panel.onGatesChanged = () => { void showGates(roundsLog, panel); };
-  panel.onRoundStoresChanged = () => { void refreshRoundsLog(roundsLog, panel); };
+  panel.onRoundStoresChanged = () => { void storesLanded(roundsLog, panel); };
   panel.onTeamUsageChanged = () => { void refreshRoundsLog(roundsLog, panel); };
   // The Rounds page draws from the cached store reach and does not wait for the probe; when the probe changes the cache it repaints.
   // `refreshRoundsLog` returns at once when the page is closed, so a probe landing late never paints a disposed webview.
@@ -1120,9 +1120,10 @@ async function showRoundsLog(log: RoundsLogPanel, panel: PanelProvider): Promise
   // it is complete without the database. Reading the database spawns the server, and a person who
   // opened a log should not wait on a process to see it: the findings arrive in the next push, a
   // moment later. Raised by the gate as blocking the panel on an unannounced read.
+  const shown = panel.roundStores.shown();
   log.show(
-    await logRows(panel, undefined),
-    await regionOr('spending', () => panel.usageTab()));
+    await logRows(panel, undefined, shown),
+    await regionOr('spending', () => panel.usageTab()), undefined, undefined, undefined, undefined, storesPush(panel, shown));
   // The page's own clock for the Team-server figures: every minute while it is open, whether or not the sidebar is,
   // and stopped when it closes. Company figures only while the Team server tab is the one showing (teamTabSelection.ts).
   // The page's closing is what ends both — and tells the host the Team server tab is no longer showing, which no
@@ -1173,7 +1174,7 @@ async function refreshRoundsLog(log: RoundsLogPanel, panel: PanelProvider, force
   const rows = await logRows(panel, fresh, shown);
   // Last: a listing that landed while the rest was read has been pushed already, and must not be taken back.
   const gates = await regionOr('gates', () => gateLogHtml(...panel.gateListings()));
-  if (panel.roundStores.shown().token !== shown.token) {
+  if (!isStillShown(panel, shown)) {
     return; // the press or the look that changed it draws the page itself, and this one must not land after it
   }
   log.update(
@@ -1186,22 +1187,36 @@ async function refreshRoundsLog(log: RoundsLogPanel, panel: PanelProvider, force
     qconsults,
     team,
     gates,
-    { token: shown.token, html: storesHtml({ stores: panel.roundStores.list(), shown: panel.roundStores.shown().store, offer: panel.roundStores.offer(), problem: panel.roundStores.problem() }) });
+    storesPush(panel, shown));
 }
+
+/** An answer about the databases: the cards alone, unless the rows are other ones now. A page with ten databases is not built ten times. */
+async function storesLanded(log: RoundsLogPanel, panel: PanelProvider): Promise<void> {
+  if (!log.isOpen) {
+    return;
+  }
+  const now = storesPush(panel, panel.roundStores.shown());
+  if (log.holds(now)) {
+    log.showStores(now);
+  } else {
+    await refreshRoundsLog(log, panel);
+  }
+}
+
+const isStillShown = (panel: PanelProvider, { token, version }: ShownStore): boolean => {
+  const now = panel.roundStores.shown();
+
+  return now.token === token && now.version === version;
+};
+
+const storesPush = ({ roundStores }: PanelProvider, { token, version }: ShownStore): StoresPush =>
+  ({ token, version, html: storesHtml({ stores: roundStores.list(), shown: roundStores.shown().store, offer: roundStores.offer(), problem: roundStores.problem() }) });
 
 const logOf = async (panel: PanelProvider, { read }: ShownStore): Promise<DbLog> => (read === undefined ? panel.roundsLog() : read.log);
 
-/** Whether the page shows the database of this window: the only one that a press may change. */
-const showsItsOwn = (panel: PanelProvider): boolean => panel.roundStores.shown().token === OWN;
-
-/** The reads of what a round found, from the database that its row was drawn from. */
-interface FindingsReader {
-  readonly one: (key: RoundKey) => Promise<Found>;
-  readonly many: (keys: readonly RoundKey[], stop?: () => boolean) => Promise<readonly FoundRound[]>;
-}
-
-const findingsOf = (panel: PanelProvider, store: string): FindingsReader => (store === OWN
-  ? { one: (key) => panel.roundFindings(key.sessionId, key.stage, key.number), many: (keys, stop) => panel.roundFindingsMany(keys, stop) }
+/** The reads of a round go to the database that its row was drawn from. */
+const findingsOf = (panel: PanelProvider, store: string): FindingsReader => (isOwnToken(store)
+  ? whileOwn(() => panel.roundStores.isOwnNow(store), { one: (key) => panel.roundFindings(key.sessionId, key.stage, key.number), many: (keys, stop) => panel.roundFindingsMany(keys, stop) })
   : { one: (key) => panel.roundStores.findings(store, key), many: (keys, stop) => panel.roundStores.findingsMany(store, keys, stop) });
 
 /** The Team server tab's push, or — when it cannot be built — no tab at all, said where errors are found. */

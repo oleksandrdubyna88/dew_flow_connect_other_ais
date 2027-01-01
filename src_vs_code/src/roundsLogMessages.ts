@@ -55,11 +55,11 @@ export type LogCommand =
   | { readonly kind: 'usageWindow'; readonly window: string }
   /** The period *What it keeps missing* is counted over — the server counts it, so the host is asked. */
   | { readonly kind: 'spotsPeriod'; readonly period: LogPeriod }
-  | { readonly kind: 'forget'; readonly provider: string }
+  | { readonly kind: 'forget'; readonly provider: string; readonly store: string }
   /** Record how a consultation ended. The id is the consultation, not a round. */
-  | { readonly kind: 'closeConsultation'; readonly id: string }
+  | { readonly kind: 'closeConsultation'; readonly id: string; readonly store: string }
   /** One CHAT row, which is a vendor AND a model — one id cannot name the pair. */
-  | { readonly kind: 'forgetChat'; readonly provider: string; readonly model: string }
+  | { readonly kind: 'forgetChat'; readonly provider: string; readonly model: string; readonly store: string }
   | {
     readonly kind: 'findings';
     readonly key: string;
@@ -200,11 +200,11 @@ export function logCommandOf(message: LogPageMessage | undefined | null): LogCom
     case 'spotsPeriod':
       return spotsPeriodOf(id);
     case 'closeConsultation':
-      return { kind: 'closeConsultation', id };
+      return { kind: 'closeConsultation', id, store: storeOf(message) };
     case 'forgetUsage':
-      return { kind: 'forget', provider: id };
+      return { kind: 'forget', provider: id, store: storeOf(message) };
     case 'forgetChat':
-      return { kind: 'forgetChat', provider: id, model: text(message.model) };
+      return { kind: 'forgetChat', provider: id, model: text(message.model), store: storeOf(message) };
     case 'findings':
       return findingsOf(message, id);
     case 'export':
@@ -232,11 +232,11 @@ export interface RoundsLogHooks {
   /** Today … All on *What it keeps missing*, which the server counts, so the host is asked. */
   readonly onSpotsPeriod: (period: LogPeriod) => Promise<void>;
   /** ✕ beside a vendor on the spending tab. */
-  readonly onForget: (provider: string) => Promise<void>;
+  readonly onForget: (provider: string, store: string) => Promise<void>;
   /** Record how a consultation ended — the log is where every one of them is, lapsed included. */
-  readonly onCloseConsultation: (id: string) => Promise<void>;
+  readonly onCloseConsultation: (id: string, store: string) => Promise<void>;
   /** The ✕ beside a CHAT row on the spending tab — a vendor and a model, not a vendor. */
-  readonly onForgetChat: (provider: string, model: string) => Promise<void>;
+  readonly onForgetChat: (provider: string, model: string, store: string) => Promise<void>;
   /**
    * A row was opened, and wants to know what that round found.
    *
@@ -290,9 +290,9 @@ type CommandOf<K extends LogCommand['kind']> = Extract<LogCommand, { readonly ki
 const WORK: { readonly [K in Exclude<LogCommand['kind'], 'ready' | 'ignore'>]: (command: CommandOf<K>, hooks: RoundsLogHooks) => Promise<void> } = {
   usageWindow: (command, hooks) => hooks.onUsageWindow(command.window),
   spotsPeriod: (command, hooks) => hooks.onSpotsPeriod(command.period),
-  forget: (command, hooks) => hooks.onForget(command.provider),
-  closeConsultation: (command, hooks) => hooks.onCloseConsultation(command.id),
-  forgetChat: (command, hooks) => hooks.onForgetChat(command.provider, command.model),
+  forget: (command, hooks) => hooks.onForget(command.provider, command.store),
+  closeConsultation: (command, hooks) => hooks.onCloseConsultation(command.id, command.store),
+  forgetChat: (command, hooks) => hooks.onForgetChat(command.provider, command.model, command.store),
   export: (command, hooks) => hooks.onExport(command.rows, command.store),
   findings: (command, hooks) => hooks.onFindings(command.key, { sessionId: command.sessionId, stage: command.stage, number: command.number }, command.store),
   store: (command, hooks) => hooks.onStore(command.key),

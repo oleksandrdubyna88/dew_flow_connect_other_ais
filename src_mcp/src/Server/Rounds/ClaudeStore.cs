@@ -2,16 +2,9 @@ using System.Security.Cryptography;
 using System.Text;
 using CoaiMcp.Install;
 using CoaiMcp.Runners.Files;
+using CoaiMcp.Store;
 
 namespace CoaiMcp.Server.Rounds;
-
-/// <summary>
-/// Which data folder an answer of <c>--log</c> was read from (issue #1256): there only with <c>--claude-folder</c> or <c>--given-folder</c>, so a caller tells a server that understood the flag from an older one that passed it over.
-/// </summary>
-/// <param name="Id">The start of the SHA-256 of the folder's real path: what the reads after this one are bound to.</param>
-/// <param name="Client"><c>claude</c>, or <c>none</c> when Claude Code has no <c>coai</c> entry here (then the folder is the one a server without any entry would use) or was not asked about.</param>
-/// <param name="NewestRound">When the newest round of the folder started, in UTC; absent when it has none.</param>
-public sealed record LoggedStore(string Id, string DataDir, string Client, string? NewestRound = null);
 
 /// <summary>
 /// The reads of the rounds for a window that has more than one folder to show: with <c>--claude-folder</c> they read the folder of Claude Code's server here, whatever side the window is on and whatever its own setting says.
@@ -95,14 +88,14 @@ internal static class RoundKeysInput
     /// <summary>A thousand keys are about 100 KB.</summary>
     public const int MaxBytes = 1024 * 1024;
 
-    public static string Read(string keysFile, Func<Stream> input)
+    public static string Read(string keysFile)
     {
         if (keysFile != "-")
         {
             return File.ReadAllText(keysFile);
         }
 
-        using var stdin = input();
+        using var stdin = Console.OpenStandardInput();
         var buffer = new byte[MaxBytes + 1];
         var read = stdin.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
 

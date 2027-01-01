@@ -2,6 +2,14 @@ using Microsoft.Data.Sqlite;
 
 namespace CoaiMcp.Store;
 
+/// <summary>
+/// Which data folder an answer of <c>--log</c> was read from (issue #1256): there only with <c>--claude-folder</c> or <c>--given-folder</c>, so a caller tells a server that understood the flag from an older one that passed it over.
+/// </summary>
+/// <param name="Id">The start of the SHA-256 of the folder's real path: what the reads after this one are bound to.</param>
+/// <param name="Client"><c>claude</c>, or <c>none</c> when Claude Code has no <c>coai</c> entry here (then the folder is the one a server without any entry would use) or was not asked about.</param>
+/// <param name="NewestRound">When the newest round of the folder started, in UTC; absent when it has none.</param>
+public sealed record LoggedStore(string Id, string DataDir, string Client, string? NewestRound = null);
+
 /// <summary>One reviewer of a round, as the log page draws it.</summary>
 public sealed record LoggedReviewer(string Provider, string Role, string Status, int Findings, double Seconds, string Note, string? Model, string? Effort);
 

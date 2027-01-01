@@ -26,6 +26,7 @@ import {
 import { PLAIN_TEXT, TEXT_CONTROLS_CSS, textControlsHtml, textControlsScript, textControlsStyle, type TextSettings } from './textControls';
 import { escapeHtml, jsonForScript } from './webviewHtml';
 import { BUTTONS_CSS } from './buttonsStyle';
+import { OWN } from './roundStores';
 import { STORES_CSS, STORES_SCRIPT } from './roundStoresHtml';
 import { GATE_TAB_CSS, GATE_TAB_SCRIPT } from './gateLog';
 import { BUSY_BAR, BUSY_CSS, busyMarkScript } from './busyMark';
@@ -1377,7 +1378,7 @@ export function roundsLogHtml(
   usageHtml = '',
   spotsHtml = '',
   totals: DbTotals = EMPTY_TOTALS,
-  { consultations: consultationsHtmlText = '', qconsults: qconsultsHtmlText = '', text = PLAIN_TEXT }: { readonly consultations?: string; readonly qconsults?: string; readonly text?: TextSettings } = {},
+  { consultations: consultationsHtmlText = '', qconsults: qconsultsHtmlText = '', text = PLAIN_TEXT, store = OWN }: { readonly consultations?: string; readonly qconsults?: string; readonly text?: TextSettings; readonly store?: string } = {},
 ): string {
   const headers = COLUMNS
     .map((c) => (c.sortable === false
@@ -1589,7 +1590,7 @@ ${BUSY_BAR}
 <header><h1>Review rounds</h1>${textControlsHtml(text.size, text.tone)}</header>
 <div id="failed" class="failed" hidden></div>
 <div class="tabs"><button type="button" class="tab on" data-tab="rounds">Rounds</button><button type="button" class="tab" data-tab="conversations">Conversations</button><button type="button" class="tab" data-tab="consultations">Consultations</button><button type="button" class="tab" data-tab="questions">Questions</button><button type="button" class="tab" data-tab="gates">Gates</button><button type="button" class="tab" data-tab="usage">What each AI has used</button><button type="button" class="tab" data-tab="spots">What it keeps missing</button>${TEAM_TAB_BUTTON}</div>
-<div id="stores"></div>
+<div id="stores" data-of="${escapeHtml(store)}"></div>
 <section id="tab-rounds" data-section="rounds" class="view-rounds">
 <div class="asChat">${periodButtonsHtml('conversations', DEFAULT_PERIOD)}</div>
 <div class="toolbar">
@@ -2057,7 +2058,7 @@ ${teamSectionHtml(waitingFor())}
       // What it keeps missing's period is counted by the server, which takes a spawn to answer: the
       // press marks itself now and the push confirms it. (Our own code reviewer.)
       if (button.getAttribute('data-command') === 'spotsPeriod') { markPeriod('spots', button.getAttribute('data-id')); }
-      send({ type: 'command', command: button.getAttribute('data-command'), id: button.getAttribute('data-id'), model: button.getAttribute('data-model') }, button);
+      send({ type: 'command', command: button.getAttribute('data-command'), id: button.getAttribute('data-id'), model: button.getAttribute('data-model'), store: STORE }, button);
       return;
     }
     var th = target.closest('th[data-sort]');
@@ -2363,7 +2364,9 @@ ${TEAM_TAB_SCRIPT}
       try { render(); } catch (e) { failed(String(e && e.message ? e.message : e)); }
       return;
     }
+    if (message.type === 'cards') { cardsPushed(message); return; }
     if (message.type === 'found' && typeof message.id === 'string') {
+      if (message.store !== undefined && message.store !== STORE) { return; } // the same round in a database that was left meanwhile
       for (var f = 0; f < ROWS.length; f++) {
         if (ROWS[f].key === message.id) {
           ROWS[f] = Object.assign({}, ROWS[f], {

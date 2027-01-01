@@ -119,7 +119,7 @@ public sealed record LoggedRound(
     /// </summary>
     public string? AuthorsState { get; init; }
 
-    /// <summary>The whole row, for a window that cannot read the session files (<see cref="RoundRowsLog"/>); null, and absent from the JSON, unless <c>--claude-folder</c> asked for it.</summary>
+    /// <summary>The whole row, for a window that cannot read the session files (<see cref="RoundRowsLog"/>); null, and absent from the JSON, unless the log was asked for with <c>--paged</c> and <c>--claude-folder</c> or <c>--given-folder</c>.</summary>
     public LoggedRow? Row { get; init; }
 }
 
@@ -235,8 +235,8 @@ public sealed record LoggedLog(
     /// </summary>
     public string Since { get; init; } = string.Empty;
 
-    /// <summary>The folder this was read from: there only with <c>--claude-folder</c> (issue #1256).</summary>
-    public Server.Rounds.LoggedStore? Store { get; init; }
+    /// <summary>The folder this was read from: there only with <c>--paged</c> and <c>--claude-folder</c> or <c>--given-folder</c> (issue #1256).</summary>
+    public LoggedStore? Store { get; init; }
 }
 
 /// <summary>
@@ -433,7 +433,7 @@ public static class RoundsQuery
     /// otherwise show a log with every findings list silently empty.
     /// </param>
     public static LoggedLog Read(
-        string dataDir, int limit = DefaultLimit, string before = "", bool withFindings = false, string since = "", Server.Rounds.LoggedStore? store = null)
+        string dataDir, int limit = DefaultLimit, string before = "", bool withFindings = false, string since = "", LoggedStore? store = null)
     {
         var file = Path.Combine(dataDir, RoundsDb.FileName);
         if (!File.Exists(file))
