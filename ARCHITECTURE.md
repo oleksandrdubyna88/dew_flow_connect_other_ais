@@ -84,17 +84,18 @@ made it, when and the note, `gate_variants` what was offered. `GateProjection` w
 choice and after the models' pick, always from the files; a write that fails costs nothing, because the agent waits for
 `choice.json`, and the next start of the server writes what is missing, also the files from before the tables (a file whose `meta.json` is damaged is passed over, with a line in the log). The review of a
 file is its row in `rounds`:
+
+```sql
+SELECT f.gate, f.title, f.recommended, f.chosen, f.chosen_name, f.decided_by, f.decided_utc, r.verdict, r.gating
+FROM gate_files f LEFT JOIN rounds r ON r.session_id = f.session_id AND r.stage = f.stage AND r.number = f.file_number;
+```
+
 **Whose rounds these are** (issue #1256). The page asks the `coai-mcp` of each side for its log (`--log --paged --claude-folder`): this side, the running WSL
 distros, and a server at the press. Each answer names its folder (`store`) and carries the rows (`row`), so no `coai.db` is opened across the WSL
 boundary. `roundStores.ts` opens the page on the store with the newest round and, once the person touched the page, only offers a newer one; the
 name above the table, the rows and the road of the next reads change together, and every read is bound to the folder that was listed (`--store`,
 exit 75 when it changed). Another store than the window's own is read only. Setup names the same places, and "Use one folder" (`oneFolder.ts`) copies
 what the window wrote (`window: true` in `shared/data-inventory.json`) into the folder of Claude Code, checks it, and changes the setting last.
-
-```sql
-SELECT f.gate, f.title, f.recommended, f.chosen, f.chosen_name, f.decided_by, f.decided_utc, r.verdict, r.gating
-FROM gate_files f LEFT JOIN rounds r ON r.session_id = f.session_id AND r.stage = f.stage AND r.number = f.file_number;
-```
 
 **Who asks at a file** (issue #1254). `review_variants` and `show_variants` store two things of the agent in `meta.json`: the
 name of its tmux session, asked of tmux for the server's own pane (`GateAsker`), and the id of its conversation. For an older file
