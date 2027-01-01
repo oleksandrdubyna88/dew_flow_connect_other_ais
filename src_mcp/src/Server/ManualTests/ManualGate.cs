@@ -1,0 +1,241 @@
+using CoaiMcp.Core.ManualTests;
+using CoaiMcp.Runners.Processes;
+using CoaiMcp.Runners.Worktrees;
+using CoaiMcp.Server.Gates;
+
+namespace CoaiMcp.Server.ManualTests;
+
+/// <summary>Where a call of a manual test tool points: a record by its id, or the record of the session of a checkout and a branch.</summary>
+internal sealed record ManualPlace(string RepoPath, string Branch, string Record);
+
+/// <summary>
+/// The gate of the manual tests (issue #1264): shows a round, reads what it came to, and records a comment or a closing. It calls no model and no network, and it changes no
+/// session: coai has no hook in git, so "wait for the person" is a word to the agent and never a lock.
+/// </summary>
+internal sealed partial class ManualGate(
+    string dataDir, SessionStore store, IProcessLauncher launcher, WorktreeManager worktrees, TimeProvider clock, Func<Core.Notices.ServerNotice, bool> notice,
+    Action<string> project)
+{
+    private const string Busy = "the manual tests of this data folder are being written by another call; try again in a moment";
+    private static readonly TimeSpan Git = TimeSpan.FromSeconds(20);
+    private readonly ManualRecords _records = new(dataDir, clock);
+
+    public ManualRecords Records => _records;
+
+    /// <summary>The record a call means, or the sentence that says why there is none.</summary>
+    public (ManualHistory? History, string Refusal) Find(ManualPlace place)
+    {
+        if (place.Record.Length > 0)
+        {
+            return ManualFiles.Read(dataDir, place.Record) is { } named ? (named, string.Empty) : (null, $"there are no manual tests '{place.Record}' in this data folder");
+        }
+
+        if (store.Load(place.RepoPath, place.Branch) is { } session && _records.OfSession(session) is { } own)
+        {
+            return (own, string.Empty);
+        }
+
+        // Found by the name of the branch alone it may be other work, so the ids are named and the caller chooses.
+        var others = _records.InRepository(place.RepoPath).Where(one => one.Record.Branch == place.Branch).Select(one => one.Record.Id).ToList();
+
+        return (null, others.Count > 0
+            ? $"this checkout has no session with manual tests for '{place.Branch}'. Other work on a branch of this name has: {string.Join(", ", others)}. Pass the one you mean as `record`."
+            : "no check for a person is known for this repo+branch: they come from `acceptance` of review_tests, and that round must be resolved. Without one nothing is asked of the person.");
+    }
+
+    /// <summary>Shows a round, or answers the one that waits when the same is sent again.</summary>
+    public async Task<(ShowManualTestsAnswer? Answer, string Refusal)> ShowAsync(ManualPlace place, ManualShow show, GateAsker asker, CancellationToken ct)
+    {
+        var (found, missing) = Find(place);
+        if (found is null)
+        {
+            return (null, missing);
+        }
+
+        var outside = await OutsideAsync(place.RepoPath, found.Record, show, ct);
+        if (outside.Length > 0)
+        {
+            return (null, outside);
+        }
+
+        var (answer, refusal) = ShownUnderTheLock(found.Record, show, asker);
+        if (answer is not null)
+        {
+            project(answer.Record);
+        }
+
+        return (answer, refusal);
+    }
+
+    private (ShowManualTestsAnswer? Answer, string Refusal) ShownUnderTheLock(ManualRecord found, ManualShow show, GateAsker asker)
+    {
+        using var held = ManualFiles.Lock(dataDir);
+        if (held is null || ManualFiles.Read(dataDir, found.Id) is not { } history)
+        {
+            return (null, Busy);
+        }
+
+        return history.Record.Commit == found.Commit ? Shown(history, show, asker) : (null, "a tests round was settled meanwhile; call again");
+    }
+
+    /// <summary>What git has to say: the checkout before a release, the released commit after it.</summary>
+    private async Task<string> OutsideAsync(string repoPath, ManualRecord record, ManualShow show, CancellationToken ct)
+    {
+        if (show.Release is null)
+        {
+            return await WrongCheckoutAsync(repoPath, record, ct);
+        }
+
+        return show.Release.Commit is { Length: > 0 } commit && (await GitAsync(repoPath, ["rev-parse", "--verify", "-q", "--end-of-options", $"{commit}^{{commit}}"], ct)).Length == 0
+            ? $"this repository has no commit '{commit}': leave release.commit out, or fetch it first."
+            : string.Empty;
+    }
+
+    /// <summary>Why this checkout is not the one that was reviewed, or an empty sentence.</summary>
+    private async Task<string> WrongCheckoutAsync(string repoPath, ManualRecord record, CancellationToken ct)
+    {
+        var branch = await GitAsync(repoPath, ["symbolic-ref", "--short", "-q", "HEAD"], ct);
+        if (branch != record.Branch)
+        {
+            return $"'{repoPath}' stands on '{branch}', and these tests are of '{record.Branch}': give the checkout of that branch.";
+        }
+
+        var head = await GitAsync(repoPath, ["rev-parse", "HEAD"], ct);
+        if (head != record.Commit)
+        {
+            return $"the branch is at {Short(head)}, and the last resolved tests round read {Short(record.Commit)}. What was not reviewed is not shown to the person: call review_code "
+                + "(again: true), resolve, review_tests, resolve, and then show the tests.";
+        }
+
+        return (await GitAsync(repoPath, ["status", "--porcelain", "--untracked-files=no"], ct)).Length > 0
+            ? "this checkout has uncommitted changes in tracked files, so the build would not be the commit that was reviewed: commit them and have them reviewed, or take them away."
+            : string.Empty;
+    }
+
+    private static string Short(string sha) => sha.Length > 9 ? sha[..9] : sha;
+
+    private async Task<string> GitAsync(string repoPath, IReadOnlyList<string> args, CancellationToken ct)
+    {
+        var said = await launcher.RunAsync(new ProcessRequest("git", args, repoPath) { Timeout = Git }, ct);
+
+        return said is { ExitCode: 0, TimedOut: false } ? said.StdOut.Trim() : string.Empty;
+    }
+
+    private (ShowManualTestsAnswer? Answer, string Refusal) Shown(ManualHistory history, ManualShow show, GateAsker asker)
+    {
+        var waiting = history.WaitingRound(show.Kind);
+        if (waiting is not null && Same(history, waiting, show))
+        {
+            return (AnswerOf(waiting.Meta), string.Empty); // the answer got lost: the same round again
+        }
+
+        if (waiting is not null && show.ReplaceReason.Length == 0)
+        {
+            return (null, $"round {waiting.Meta.Round} already waits for the person and may be half filled in. Another one takes its place only with `replaceReason`, which the log keeps.");
+        }
+
+        if (ManualRoundRules.Refusal(history, show) is { Length: > 0 } refusal)
+        {
+            return (null, refusal);
+        }
+
+        // The duty of a consultation before a gate is shown to the person (issue #1266) is checked here: everything else about this round is right, and nothing is written yet.
+        return (AnswerOf(Written(history, show, asker, waiting)), string.Empty);
+    }
+
+    /// <summary>Whether the waiting round is the one that is sent: its tests are the record's own, so only one of this very list can be built again.</summary>
+    private static bool Same(ManualHistory history, ManualRound waiting, ManualShow show) =>
+        show.Release is { } release && release.Same(waiting.File.Release)
+        || ManualFiles.TextOf(ManualPageText.Build(history, show, waiting.Meta.Round)) == ManualFiles.TextOf(waiting.File);
+
+    private ManualMeta Written(ManualHistory history, ManualShow show, GateAsker asker, ManualRound? waiting)
+    {
+        var number = history.Rounds.Select(round => round.Meta.Round).DefaultIfEmpty(0).Max() + 1;
+        var file = ManualPageText.Build(history, show, number);
+        var text = ManualFiles.TextOf(file);
+        var meta = new ManualMeta(
+            file.FileId, history.Record.Id, number, show.Kind, GateFiles.Sha256(text), clock.GetUtcNow().UtcDateTime, waiting?.Meta.FileId,
+            waiting is null ? null : show.ReplaceReason, ManualAsk.Trimmed(show.Again), asker.Terminal, asker.Caller);
+        if (show.Kind == PersonCheck.After && !history.Record.Sealed)
+        {
+            ManualFiles.Write(dataDir, history.Record with { Sealed = true });
+        }
+
+        ManualFiles.WriteRound(dataDir, meta, text);
+        notice(ManualNotices.Waiting(file, history.Record, clock.GetUtcNow()));
+
+        return meta;
+    }
+
+    private static ShowManualTestsAnswer AnswerOf(ManualMeta meta) => new(
+        meta.FileId, meta.Record, meta.Round, meta.Kind, ManualStates.Waiting,
+        "The tests wait in the coai sidebar, under Manual tests. Call manual_test_result (it waits up to 50 s), or end your turn and tell the person that they wait there. "
+            + "Do not repeat the tests in the chat.");
+
+    /// <summary>Records the comment of a skip, once.</summary>
+    public async Task<(ManualNoted? Noted, string Refusal)> SkipAsync(string record, SkipComment comment)
+    {
+        using (var held = ManualFiles.Lock(dataDir))
+        {
+            if (held is null || ManualFiles.Read(dataDir, record) is not { } history)
+            {
+                return (null, held is null ? Busy : $"there are no manual tests '{record}' in this data folder");
+            }
+
+            if (WrongSkip(history, comment) is { Length: > 0 } wrong)
+            {
+                return (null, wrong);
+            }
+
+            ManualFiles.Write(dataDir, history.Record with
+            {
+                Skips = [.. history.Record.Skips.Where(one => (one.FileId, one.Test) != (comment.FileId, comment.Test)), comment],
+            });
+        }
+
+        return (await NotedAsync(record, "Recorded: this skip stands in the issue."), string.Empty);
+    }
+
+    private static string WrongSkip(ManualHistory history, SkipComment comment)
+    {
+        var round = history.Rounds.FirstOrDefault(one => one.Meta.FileId == comment.FileId);
+        if (round?.Result?.Answers.Any(answer => answer.Id == comment.Test && answer.Answer == ManualAnswers.Skipped) is not true)
+        {
+            return $"the person did not skip \"{comment.Test}\" in '{comment.FileId}'";
+        }
+
+        return round.File.Issue is { } issue && IsCommentOf(issue, comment.Url)
+            ? string.Empty
+            : $"'{comment.Url}' is not the address of a comment in {round.File.Issue ?? "an issue: this round has none"}";
+    }
+
+    private static bool IsCommentOf(string issue, string url) =>
+        url.StartsWith(issue + "#issuecomment-", StringComparison.Ordinal) && url[(issue.Length + "#issuecomment-".Length)..] is { Length: > 0 } number && number.All(char.IsAsciiDigit);
+
+    /// <summary>Ends manual tests of work that is given up. They never count as passed.</summary>
+    public async Task<(ManualNoted? Noted, string Refusal)> CloseAsync(string record, string reason)
+    {
+        using (var held = ManualFiles.Lock(dataDir))
+        {
+            if (held is null || ManualFiles.Read(dataDir, record) is not { } history)
+            {
+                return (null, held is null ? Busy : $"there are no manual tests '{record}' in this data folder");
+            }
+
+            if (history.Record.Closed is null)
+            {
+                ManualFiles.Write(dataDir, history.Record with { Closed = reason, ClosedAt = clock.GetUtcNow().UtcDateTime });
+            }
+        }
+
+        return (await NotedAsync(record, "Closed by the agent, not tested."), string.Empty);
+    }
+
+    private async Task<ManualNoted> NotedAsync(string record, string said)
+    {
+        var states = await StatesAsync(ManualFiles.Read(dataDir, record)!);
+        project(record);
+
+        return new(record, said, states.Before, states.After);
+    }
+}

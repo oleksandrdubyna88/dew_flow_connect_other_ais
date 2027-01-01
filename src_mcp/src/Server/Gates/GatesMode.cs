@@ -27,7 +27,14 @@ public sealed record GateRow(
     DateTime? Decided = null,
     string? Terminal = null,
     string? Caller = null,
-    IReadOnlyList<GateImagePath>? Images = null);
+    IReadOnlyList<GateImagePath>? Images = null)
+{
+    /// <summary>The name of the repository; absent in a file of a server before it, and then the reader takes the folder.</summary>
+    public string? RepoName { get; init; }
+
+    /// <summary>What a row of the manual tests says more (issue #1264); absent for the drawn gates.</summary>
+    public ManualTests.ManualRowPart? Manual { get; init; }
+}
 
 /// <summary>What <c>--gate-choose</c> and <c>--gate-choose-images</c> print: <c>recorded</c>, <c>badrequest</c>, <c>stale</c> or <c>notkept</c>, and the sentence for the panel.</summary>
 public sealed record GateChooseAnswer(string Outcome, string Sentence);
@@ -35,7 +42,11 @@ public sealed record GateChooseAnswer(string Outcome, string Sentence);
 /// <summary>What <c>--gates-json</c> prints. <c>DataDir</c>, the folder that was read, is there only with <c>--claude-folder</c>: a caller on another side knows by it that the flag was understood (3.1.0 passes it over).
 /// <c>More</c> is there only with <c>--history</c>: whether older finished files exist that are not listed.
 /// <c>NoteImages</c> says that this server takes pictures in a note (<c>--gate-choose-images</c>); one before issue #1255 does not say it.</summary>
-public sealed record GatesListing(IReadOnlyList<GateRow> Files, string? DataDir = null, bool? More = null, bool NoteImages = true);
+public sealed record GatesListing(IReadOnlyList<GateRow> Files, string? DataDir = null, bool? More = null, bool NoteImages = true)
+{
+    /// <summary>Work whose checks for a person stand in no round yet, or were closed untested; absent without any.</summary>
+    public IReadOnlyList<ManualTests.ManualFeature>? ManualFeatures { get; init; }
+}
 
 /// <summary>
 /// The gates' one-shot modes: <c>--gates-json</c> for the sidebar, <c>--gate-choose</c> for a person's click (issue #1174), <c>--gate-choose-images</c> for a click whose note has screenshots (issue #1255) and <c>--gate-page</c>, the page of a file, for a window on another side (issue #1217).
@@ -160,27 +171,32 @@ internal static class GatesMode
             }
         }
 
+        var manual = ManualTests.ManualFiles.All(settings.DataDir);
+        var rounds = ManualTests.ManualRows.Of(settings.DataDir, manual);
+        var features = ManualTests.ManualRows.Features(manual) is { Count: > 0 } some ? some : null;
+        open.AddRange(rounds.Where(row => row.State == ManualTests.ManualRows.Waiting));
+        var sent = rounds.Where(row => row.State != ManualTests.ManualRows.Waiting).OrderByDescending(row => row.Created).ToList();
         if (history)
         {
-            var newest = History(open, done);
-            return new GatesListing(Listed(settings, open.Concat(newest)), More: newest.Count < done.Count);
+            var newest = History(open, done.Select(d => RowOf(d.Folder, d.Meta)).Concat(sent));
+            return new GatesListing(Listed(settings, open.Concat(newest)), More: newest.Count < done.Count + sent.Count) { ManualFeatures = features };
         }
 
         var finished = done.GroupBy(d => d.Meta.Gate)
             .SelectMany(g => g.OrderByDescending(d => d.Meta.Created).Take(FinishedPerGate))
             .Select(d => RowOf(d.Folder, d.Meta));
-        return new GatesListing(Listed(settings, open.Concat(finished)));
+        return new GatesListing(Listed(settings, open.Concat(finished).Concat(sent.Take(FinishedPerGate)))) { ManualFeatures = features };
     }
 
     private static IReadOnlyList<GateRow> Listed(PanelSettings settings, IEnumerable<GateRow> rows) =>
         GateCallers.Fill(settings.DataDir, [.. rows.OrderByDescending(r => r.Created)]);
 
     /// <summary>The finished files decided last that fit beside the open ones.</summary>
-    private static List<GateRow> History(List<GateRow> open, List<(string Folder, GateMeta Meta)> done)
+    private static List<GateRow> History(List<GateRow> open, IEnumerable<GateRow> done)
     {
         var left = HistoryBytes - open.Sum(SizeOf);
         var rows = new List<GateRow>();
-        foreach (var row in done.Select(d => RowOf(d.Folder, d.Meta)).OrderByDescending(r => r.Decided ?? r.Created).Take(FinishedInHistory))
+        foreach (var row in done.OrderByDescending(r => r.Decided ?? r.Created).Take(FinishedInHistory))
         {
             left -= SizeOf(row);
             if (left < 0)
@@ -201,7 +217,10 @@ internal static class GatesMode
         var choice = GateFiles.ReadChoice(folder);
         return new GateRow(meta.FileId, meta.Gate, meta.RepoPath, meta.Branch, meta.Title, meta.Created, GateStates.Of(meta, choice),
             choice?.Choice, choice?.By, choice is { Note.Length: > 0 } ? choice.Note : null, System.IO.Path.Combine(folder, "gate.html"),
-            meta.FinalSha256, meta.PageScriptHash, meta.FrameScriptHash, meta.Cards, meta.Recommended, choice?.Time, meta.Terminal, meta.Caller, GateImages.Of(folder, choice));
+            meta.FinalSha256, meta.PageScriptHash, meta.FrameScriptHash, meta.Cards, meta.Recommended, choice?.Time, meta.Terminal, meta.Caller, GateImages.Of(folder, choice))
+        {
+            RepoName = meta.RepoName,
+        };
     }
 
     /// <summary><c>--gate-choose --file &lt;id&gt; --sha256 &lt;hex&gt; --choice &lt;v1|v2|v3|neither&gt; [--note-file &lt;path&gt;]</c>. A path <c>-</c> is stdin: a caller on another side has no file here.</summary>
@@ -332,7 +351,7 @@ internal static class GatesMode
     }
 
     /// <summary>Prints an answer, and gives its exit code.</summary>
-    private static int Said(ChoiceAnswer answer, TextWriter output, Action<string> note)
+    public static int Said(ChoiceAnswer answer, TextWriter output, Action<string> note)
     {
         output.WriteLine(JsonSerializer.Serialize(new GateChooseAnswer(answer.Outcome.ToString().ToLowerInvariant(), answer.Sentence), ServerJsonContext.Default.GateChooseAnswer));
         note(answer.Sentence);
@@ -342,6 +361,7 @@ internal static class GatesMode
             ChoiceOutcome.Recorded => Done,
             ChoiceOutcome.BadRequest => BadRequest,
             ChoiceOutcome.NotKept => NotRead,
+            ChoiceOutcome.NoFile => ManualTests.ManualTestsMode.NoFile,
             _ => Stale,
         };
     }

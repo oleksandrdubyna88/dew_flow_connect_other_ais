@@ -22,8 +22,38 @@ public sealed class TheTestsGateTests
 
     private const string Checks = """
         [{"check": "run the cart tests and read the totals", "by": "claude"},
-         {"check": "open the checkout page and see the total", "by": "person", "why": "a person looks at the rendered page"}]
+         {"by": "person", "id": "total", "when": "before", "title": "The total on the checkout page", "affects": "the checkout", "where": "the shop window",
+          "steps": ["open the checkout page and see the total"], "expect": "the total is there", "failure": "no total", "whyHuman": {"kind": "looks", "text": "a person looks at the rendered page"}}]
         """;
+
+    private static string Person(string changed) => "[{" + string.Join(", ", new Dictionary<string, string>
+    {
+        ["by"] = "\"person\"",
+        ["id"] = "\"total\"",
+        ["when"] = "\"before\"",
+        ["title"] = "\"The total\"",
+        ["affects"] = "\"the checkout\"",
+        ["where"] = "\"the window\"",
+        ["steps"] = "[\"look\"]",
+        ["expect"] = "\"a total\"",
+        ["failure"] = "\"none\"",
+        ["whyHuman"] = """{"kind": "looks", "text": "seen"}""",
+    }.Where(field => changed.Length == 0 || !changed.StartsWith($"\"{field.Key}\"", StringComparison.Ordinal)).Select(field => $"\"{field.Key}\": {field.Value}").Concat(changed.Length == 0 ? [] : [changed])) + "}]";
+
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("\"expect\": \"\"", "`expect` is missing")]
+    [InlineData("\"when\": \"after\"", "whyNotBefore")]
+    [InlineData("\"whyHuman\": {\"kind\": \"busy\", \"text\": \"no time\"}", "whyHuman.kind")]
+    [InlineData("\"steps\": [\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\"]", "9 steps")]
+    public void ACheckForAPerson_IsAWholeTest_OrTheRoundIsRefused(string changed, string refused)
+    {
+        var (inputs, refusal) = TestsInputs.Parse(Inventory(1, 0), Done, Person(changed));
+
+        (inputs is null).Should().Be(refused.Length > 0, refusal);
+        refusal.Contains(refused, StringComparison.Ordinal).Should().BeTrue(refusal);
+    }
+
 
     private static string Inventory(int critical, int additional) => JsonSerializer.Serialize(
         Enumerable.Range(0, critical).Select(i => new Dictionary<string, string> { ["name"] = $"critical {i}", ["suite"] = "critical" })
@@ -100,6 +130,9 @@ public sealed class TheTestsGateTests
 
         var resolved = await service.ResolveAsync(harness.Repo, "feature", "[]");
         JsonDocument.Parse(resolved).RootElement.GetProperty("stage").GetString().Should().Be(nameof(Core.Rounds.Stage.Done), resolved);
+        resolved.Should().Contain("show_manual_tests", "the agent hears that a person has to look before the merge");
+        var manual = JsonDocument.Parse(await service.StatusAsync(harness.Repo, "feature", string.Empty)).RootElement.GetProperty("manualTests");
+        manual.GetProperty("before").GetString().Should().Be("not_shown");
     }
 
     private static string StageOf(string status) => JsonDocument.Parse(status).RootElement.GetProperty("stage").GetString() ?? string.Empty;

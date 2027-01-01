@@ -291,6 +291,15 @@ internal static class Program
         /// <summary>The stored page of a gate file, for a window on another side (issue #1217). See <see cref="Server.Gates.GatesMode.Page"/>.</summary>
         GatePage,
 
+        /// <summary>A round of manual tests for its page (issue #1264). See <see cref="Server.ManualTests.ManualTestsMode.Json"/>.</summary>
+        ManualTestsJson,
+
+        /// <summary>What the person answered to a round of manual tests. See <see cref="Server.ManualTests.ManualTestsMode.Answer"/>.</summary>
+        ManualTestsAnswer,
+
+        /// <summary>One picture of a sent round of manual tests. See <see cref="Server.ManualTests.ManualTestsMode.Image"/>.</summary>
+        ManualTestsImage,
+
         /// <summary>
         /// ONE paid check of a catalog row read on stdin — the consultant's check, of any row. See
         /// <see cref="Server.ConsultantCheckMode.AnswerModelAsync"/>.
@@ -520,6 +529,9 @@ internal static class Program
                 "--gate-choose" => Startup.GateChoose,
                 "--gate-choose-images" => Startup.GateChooseImages,
                 "--gate-page" => Startup.GatePage,
+                "--manual-tests-json" => Startup.ManualTestsJson,
+                "--manual-tests-answer" => Startup.ManualTestsAnswer,
+                "--manual-tests-image" => Startup.ManualTestsImage,
                 "--check-model" => Startup.CheckModel,
                 "--migrate-v2" => Startup.MigrateV2,
                 "--role-run" => Startup.RoleRun,
@@ -573,6 +585,10 @@ internal static class Program
         {
             Startup.GatesJson => Server.Gates.GatesMode.List(
                 ofClaude, rest.Contains(Server.Gates.GatesMode.HistoryFlag), Environment.GetEnvironmentVariable, Console.Out, TimeProvider.System, notices),
+            Startup.ManualTestsJson => Server.ManualTests.ManualTestsMode.Json(rest, Environment.GetEnvironmentVariable, Console.Out, Note),
+            Startup.ManualTestsImage => Server.ManualTests.ManualTestsMode.Image(rest, Environment.GetEnvironmentVariable, Console.Out, Note),
+            Startup.ManualTestsAnswer => Server.ManualTests.ManualTestsMode.Answer(
+                rest, Environment.GetEnvironmentVariable, Console.OpenStandardInput, Console.Out, Note, TimeProvider.System),
             Startup.GateChooseImages => Server.Gates.GatesMode.ChooseWithImages(
                 rest, Environment.GetEnvironmentVariable, Console.OpenStandardInput, Console.Out, Note, TimeProvider.System, notices),
             _ => Server.Gates.GatesMode.Choose(rest, Environment.GetEnvironmentVariable, Console.OpenStandardInput, Console.Out, Note, TimeProvider.System, notices),
@@ -809,6 +825,9 @@ internal static class Program
             case Startup.GateChoose:
             case Startup.GateChooseImages:
             case Startup.GatePage:
+            case Startup.ManualTestsJson:
+            case Startup.ManualTestsAnswer:
+            case Startup.ManualTestsImage:
                 return Gates(startup, args);
 
             case Startup.CheckModel:
@@ -2966,6 +2985,9 @@ internal static class Program
         {"note":"...","images":[{"n":1,"type":"image/png","base64":"...","text":"..."}]} (up to 5, 5 MB each, 12 MB together). `--claude-folder` after any of them reads the data folder that Claude Code's `coai` entry
         names on this machine, and the list then says it as `dataDir`. Exits 0 done, 65 a bad argument, 74 the folder or the page
         cannot be read or the pictures cannot be written, 75 the file is no longer current — never 64.
+        `--manual-tests-json --file <id>` prints one round of manual tests; `--manual-tests-answer --file <id> --sha256 <hex> --in -` records the person's answers from stdin as
+        {"answers":[{"id":"...","answer":"passed|failed|skipped|cannot_run|automate","words":"...","images":[...]}]}; `--manual-tests-image --file <id> --image <n>` prints one picture of a
+        sent round as {"type":"...","base64":"..."}. They take `--claude-folder` and exit like the gate modes, and 66 when there is no such round or picture.
         `--features` prints the capabilities this build has as {"features":[...]} — what the extension asks
         before it sends a catalog field. A build too old for it exits 64.
         `--band-json` prints ONE JSON object {"phrases":[],"consultations":[],"failures":[]} for the Claude mod's band, read

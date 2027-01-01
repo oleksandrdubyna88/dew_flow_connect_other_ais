@@ -34,7 +34,7 @@ internal static class Schema
         TheRunsThemselves, ThePairsThemselves, WhatWasSent, HowItEnded, WhoSaidSo,
         TheSendsThemselves, WhatAPersonSaid, WhatItWasTold, WhatTheCadenceCounts,
         WhyARoundDidNotRun, TheQuestionsAsked, SecurityEvidence, WhyAConsultationFailed,
-        TheReviewersModel, TheRoundsKey, TheRoundsSize, ThePlanSource, TheRoundsAuthors, TheWorkItem, TheRoleJobs, TheKeyOfAnAttempt, TheGateFiles,
+        TheReviewersModel, TheRoundsKey, TheRoundsSize, ThePlanSource, TheRoundsAuthors, TheWorkItem, TheRoleJobs, TheKeyOfAnAttempt, TheGateFiles, TheManualTests,
     ];
 
     internal const string SecurityEvidence = """
@@ -855,5 +855,40 @@ internal static class Schema
             PRIMARY KEY (file_id, variant_id)
         );
         CREATE INDEX IF NOT EXISTS gate_files_by_session ON gate_files (session_id, stage, file_number);
+        """;
+
+    /// <summary>
+    /// Step 29: the rounds of manual tests and what the person answered (issue #1264) — a PROJECTION of <c>manual-tests/&lt;record&gt;/round-&lt;n&gt;/</c>, which stays the authority. A
+    /// round has a row when it was shown; <c>manual_answers</c> gets its rows when it was sent. No path of a picture is kept, only how many there were.
+    /// </summary>
+    internal const string TheManualTests = """
+        CREATE TABLE IF NOT EXISTS manual_rounds (
+            file_id    TEXT PRIMARY KEY,
+            record     TEXT NOT NULL,
+            session_id TEXT NOT NULL,
+            repo_path  TEXT NOT NULL DEFAULT '',
+            branch     TEXT NOT NULL DEFAULT '',
+            round      INTEGER NOT NULL,
+            kind       TEXT NOT NULL,
+            title      TEXT NOT NULL DEFAULT '',
+            sha        TEXT NOT NULL DEFAULT '',
+            target     TEXT NOT NULL DEFAULT '',
+            version    TEXT NOT NULL DEFAULT '',
+            shown_utc  TEXT NOT NULL,
+            state      TEXT NOT NULL,
+            sent_utc   TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS manual_answers (
+            file_id  TEXT NOT NULL REFERENCES manual_rounds(file_id),
+            test     TEXT NOT NULL,
+            ordinal  INTEGER NOT NULL,
+            title    TEXT NOT NULL DEFAULT '',
+            answer   TEXT NOT NULL,
+            words    TEXT NOT NULL DEFAULT '',
+            pictures INTEGER NOT NULL DEFAULT 0,
+            comment  TEXT NOT NULL DEFAULT '',
+            PRIMARY KEY (file_id, test)
+        );
+        CREATE INDEX IF NOT EXISTS manual_rounds_by_record ON manual_rounds (record, round);
         """;
 }
