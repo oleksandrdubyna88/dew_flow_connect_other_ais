@@ -1,5 +1,31 @@
 # Changelog
 
+## Extension 3.5.0 — 2027-01-01
+
+Install it together with Server 3.5.0. With an older server new gate files have no section **The problem**.
+
+**You see which agent asks at a gate (#1257).** With several agents at work nothing said whose drawing waits.
+
+- In **Design gates** and **Architecture gates** the waiting files stand under the name of the terminal session whose agent asks,
+  newest first. Files whose terminal is not known come last.
+- An opened file shows its number; a press copies it. **Go to …** copies the number too and shows the terminal of that agent, or
+  attaches its saved session. So you can talk a drawing over before you choose.
+- Nothing is guessed: when two terminals or two saved sessions fit, the panel says so and opens neither.
+
+**The Backup block is there when you choose its tab (#1259).** **Setup → MCP server** had no **Backup** block when you came from
+another settings tab. It appeared only after the page was hidden and shown again, or after another setting changed.
+
+## Server 3.5.0 — 2027-01-01
+
+Install it together with Extension 3.5.0.
+
+**A gate page says the problem first (#1257).** The texts of a drawing begin with **The problem**: what is wrong today and for whom.
+The agent that draws must write it; a variants file without the field `problem` is refused, with a sentence that names it. Files that
+are shown already stay as they are.
+
+**A gate file knows who asks (#1257).** The server stores the tmux session and the conversation of the agent with each new file. For
+an older file it takes the conversation from the newest round of its session.
+
 ## Extension 3.4.0 — 2026-12-31
 
 Install it together with Server 3.4.0. With an older server the pages of new gate files keep their old look and English.
