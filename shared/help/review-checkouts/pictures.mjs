@@ -7,9 +7,9 @@ const CSS = `
 export async function pictures(kit) {
   const { treeLine } = kit.from('reviewTree.js');
   const home = '/home/alex/.local/share/coai-mcp/review-worktrees';
-  const line = ([repo, sha, days, state]) => ({ repository: `/home/alex/work/${repo}/.git`, repoPath: `/home/alex/work/${repo}`, sha, created: kit.data.ago(60 * 24 * days), state, path: `${home}/coai-review-${sha.slice(0, 7)}` });
-  const trees = [['shop', '4be19d2c07', 1, 'ready'], ['shop', 'a07c3316f5', 3, 'ready'], ['billing', 'c51e8f90ab', 9, 'incomplete']].map(line);
-  const rows = trees.map((tree, at) => `<div class="line${at === 0 ? ' here' : ''}">${kit.escaped(treeLine(tree))}<small>${kit.escaped(tree.path)}</small></div>`).join('');
+  const line = ([repo, sha, days, state, digest]) => ({ repository: `/home/alex/work/${repo}/.git`, repoPath: `/home/alex/work/${repo}`, sha, created: kit.data.ago(60 * 24 * days), state, path: `${home}/coai-review-${digest}-${sha}` });
+  const trees = [['billing', 'c51e8f90ab41', 9, 'unreachable', '7d20b6e1'], ['shop', 'a07c3316f5d8', 3, 'ready', '19fa4c08'], ['shop', '4be19d2c07a6', 1, 'ready', '19fa4c08']].map(line);
+  const rows = trees.map((tree, at) => `<div class="line${at === 1 ? ' here' : ''}">${kit.escaped(treeLine(tree))}<small>${kit.escaped(tree.path)}</small></div>`).join('');
 
   return { list: { html: kit.drawing(`<div class="pick"><div class="ask">${trees.length} review checkouts on this machine</div>${rows}</div>`, CSS), width: 660, height: 260 } };
 }
