@@ -43,13 +43,21 @@ public sealed class AGreenTreeRecordTests : IDisposable
     {
         public DateTimeOffset Now { get; set; } = now;
 
-        public override DateTimeOffset GetUtcNow() => Now;
+        /// <summary>What happens when the clock is asked: the sweep asks it between the listing and the deletions.</summary>
+        public Action Asked { get; set; } = () => { };
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            Asked();
+
+            return Now;
+        }
     }
 
     [Fact]
-    public void TheSweepKeepsTheNewest500OfARepository()
+    public void TheSweepKeepsTheNewest500OfARepository_AndARecordWrittenAgainMeanwhile_AndACancelledOneRemovesNothing()
     {
-        var paths = Enumerable.Range(0, GreenTrees.KeepNewest + 1).Select(minutes =>
+        var paths = Enumerable.Range(0, GreenTrees.KeepNewest + 2).Select(minutes =>
         {
             var inputs = Inputs(tree: minutes.ToString("x40"));
             Written(inputs);
@@ -59,10 +67,15 @@ public sealed class AGreenTreeRecordTests : IDisposable
             return path;
         }).ToList();
 
-        Trees.Sweep(Repo).Should().Be(1);
+        using var run = new CancellationTokenSource();
+        _clock.Asked = run.Cancel;
+        Trees.Sweep(Repo, run.Token).Should().Be(0, "the run was cancelled after the listing");
 
-        File.Exists(paths[^1]).Should().BeFalse("it is the oldest of 501");
-        paths.SkipLast(1).Should().OnlyContain(path => File.Exists(path));
+        _clock.Asked = () => File.SetLastWriteTimeUtc(paths[^1], _clock.Now.UtcDateTime);
+        Trees.Sweep(Repo, TestContext.Current.CancellationToken).Should().Be(1, "two are beyond the newest 500, and one of them was written again after the listing");
+
+        File.Exists(paths[^2]).Should().BeFalse();
+        paths.Where(path => path != paths[^2]).Should().OnlyContain(path => File.Exists(path));
     }
 
     [Fact]

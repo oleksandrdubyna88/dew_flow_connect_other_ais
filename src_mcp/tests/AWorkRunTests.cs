@@ -76,16 +76,17 @@ public sealed class AWorkRunTests
     }
 
     [Fact]
-    public async Task ARunClearsTheOldGreenRecordsOfItsOwnRepository_AndNoOthers()
+    public async Task ARunClearsTheOldGreenRecordsOfItsOwnRepository_AndNoOthers_BeforeItsBaseCheck()
     {
-        await using var rig = await WorkRunRig.CreateAsync(WorkRunPlan.OneEpic(("s1-a", "[]", false, 3)));
+        await using var rig = await WorkRunRig.CreateAsync(WorkRunPlan.OneEpic(("s1-a", "[]", false, 3)), withBaseCheck: true);
+        rig.Integration.Checker.ForcedState = CandidateChecksResult.Red;
         var old = RecordOf(rig, IntegratorRig.RepositoryId, 'a', days: 31);
         var young = RecordOf(rig, IntegratorRig.RepositoryId, 'b', days: 29);
         var another = RecordOf(rig, "fedcba9876543210", 'a', days: 31);
 
-        await rig.RunAsync(TestContext.Current.CancellationToken);
+        (await rig.RunAsync(TestContext.Current.CancellationToken)).Should().BeOfType<RoleWorkOutcome.Failed>().Which.Stop.Should().Be("base-red");
 
-        File.Exists(old).Should().BeFalse("it is older than 30 days");
+        File.Exists(old).Should().BeFalse("it is older than 30 days, and a red base does not keep it");
         File.Exists(young).Should().BeTrue();
         File.Exists(another).Should().BeTrue("it is of another repository");
     }
