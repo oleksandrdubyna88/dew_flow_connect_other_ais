@@ -38,6 +38,20 @@ public sealed class AConsultantThatIsSilentIsNotWaitedForTests : MandatoryConsSc
         HelloPace.Worth(State(answers, reason, now.AddMinutes(-minutesAgo)), Every, now).ToString().Should().Be(worth);
     }
 
+    /// <summary>A hello is paid for, and only a person or a date changes these two answers.</summary>
+    [Theory]
+    [InlineData(ConsultReasons.Quota, 29, false)]
+    [InlineData(ConsultReasons.Quota, 30, true)]
+    [InlineData(ConsultReasons.SignIn, 29, false)]
+    [InlineData(ConsultReasons.SignIn, 30, true)]
+    [InlineData(ConsultReasons.TimeLimit, 5, true)]
+    public void A_spent_quota_and_a_missing_sign_in_are_asked_about_every_half_hour(string reason, int minutesAgo, bool due)
+    {
+        var now = new DateTime(2027, 1, 2, 12, 0, 0, DateTimeKind.Utc);
+
+        HelloPace.Due(State(false, reason, now.AddMinutes(-minutesAgo)), Every, now).Should().Be(due);
+    }
+
     [Fact]
     public void A_quota_with_a_named_end_is_believed_until_then_and_not_after()
     {
