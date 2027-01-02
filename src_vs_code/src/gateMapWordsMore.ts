@@ -9,7 +9,7 @@ export const uk: MapWords = {
     PlanReview: 'зауваження: план ще раз', ArchitectureGate: '«Жоден»: малюємо знову', DesignGate: '«Жоден»: малюємо знову', CodeReview: 'зауваження: виправити код',
     TestsReview: 'зауваження: виправити тести', FeatureReview: 'блокує: читають ще раз',
   },
-  codeAgain: 'новий коміт: код ще раз', noArchitecture: 'архітектура не змінюється', noDesign: 'екран не змінюється', noFeature: 'план невеликий',
+  codeAgain: 'новий коміт: код ще раз', manualAgain: 'тест не пройшов: виправити, код ще раз', noArchitecture: 'архітектура не змінюється', noDesign: 'екран не змінюється', noFeature: 'план невеликий', noManual: 'для вас перевірок немає',
   who: 'Кого питають', whatTheySee: 'Що вони бачать', steps: 'По кроках', next: 'Що буде далі', limits: 'Межі', use: 'Скільки разів',
   nobody: 'Для цього нікого не ввімкнено.', leftOut: 'Увімкнені, але тут не беруть участі:', off: 'Цю перевірку вимкнено в налаштуваннях.', settings: 'Налаштування', log: 'Показати в журналі',
   roundsNow: 'Зараз у налаштуваннях: раундів до {0}, у кожної ролі відкритих зауважень не більше {1}.', turnsNow: 'Зараз у налаштуваннях: до {0} відповідей в одній бесіді.',
@@ -60,6 +60,16 @@ export const uk: MapWords = {
       },
       rule: 'Якщо її роль вимкнено, перевірка відмовляє. Мовчки вона не проходить.',
     },
+    ManualTests: {
+      name: 'Ручні тести', when: 'Лише якщо після перевірки тестів лишилося те, що можете перевірити тільки ви.', sees: 'Яку збірку відкрити, а для кожного тесту кроки, що має бути і як виглядає помилка.',
+      steps: ['агент складає список', 'ви проходите тести', 'агент читає ваші відповіді'],
+      next: {
+        passed: 'Усе пройшло: далі до pull request.', failed: 'Щось не так. Агент виправляє, код і тести перевіряють ще раз, і до вас приходить наступний раунд.',
+        cannot_run: 'Збірка не запустилася або була не та. Агент пише, як її запустити, і питає знову.', automate: 'Агент може перевірити це без вас: він перевіряє сам, і тест зникає зі списку.',
+        skipped: 'Ви пропустили тест: причину запишуть в issue, і робота йде далі.',
+      },
+      rule: 'До 5 тестів перед випуском і до 2 після нього, або агент пояснює, чому їх більше. Тести після випуску йдуть окремим раундом і нічого не затримують.',
+    },
     FeatureReview: {
       name: 'Перевірка фічі', when: 'Один раз перед випуском, якщо в плані кілька епіків.', sees: 'Уся фіча: її план і огляд усіх змін.', steps: ['моделі читають', 'просять файли', 'агент вирішує кожне зауваження'],
       next: {
@@ -96,7 +106,7 @@ export const de: MapWords = {
     PlanReview: 'Befunde: Plan noch einmal', ArchitectureGate: '„Keine“: neu zeichnen', DesignGate: '„Keine“: neu zeichnen', CodeReview: 'Befunde: Code korrigieren',
     TestsReview: 'Befunde: Tests korrigieren', FeatureReview: 'blockiert: noch einmal lesen',
   },
-  codeAgain: 'neuer Commit: Code noch einmal', noArchitecture: 'Architektur bleibt', noDesign: 'Oberfläche bleibt', noFeature: 'kleiner Plan',
+  codeAgain: 'neuer Commit: Code noch einmal', manualAgain: 'Test fehlgeschlagen: korrigieren, Code noch einmal', noArchitecture: 'Architektur bleibt', noDesign: 'Oberfläche bleibt', noFeature: 'kleiner Plan', noManual: 'keine Prüfung für Sie',
   who: 'Wer gefragt wird', whatTheySee: 'Was sie sehen', steps: 'Schritt für Schritt', next: 'Was danach kommt', limits: 'Grenzen', use: 'Nutzung',
   nobody: 'Dafür ist niemand eingeschaltet.', leftOut: 'Eingeschaltet, aber hier nie gefragt:', off: 'Diese Prüfung ist in den Einstellungen ausgeschaltet.', settings: 'Einstellungen', log: 'Im Protokoll zeigen',
   roundsNow: 'Jetzt in den Einstellungen: bis zu {0} Runden, und jede Rolle besteht mit bis zu {1} offenen Befunden.', turnsNow: 'Jetzt in den Einstellungen: bis zu {0} Antworten in einer Beratung.',
@@ -148,6 +158,16 @@ export const de: MapWords = {
       },
       rule: 'Ist ihre Rolle aus, lehnt diese Prüfung ab. Sie besteht nicht stillschweigend.',
     },
+    ManualTests: {
+      name: 'Manuelle Tests', when: 'Nur wenn die Test-Prüfung etwas übrig lässt, das nur Sie prüfen können.', sees: 'Welchen Build Sie öffnen, und für jeden Test die Schritte, was zu sehen sein muss und wie ein Fehler aussieht.',
+      steps: ['der Agent stellt die Liste auf', 'Sie gehen die Tests durch', 'der Agent liest Ihre Antworten'],
+      next: {
+        passed: 'Alles bestanden: weiter zum Pull Request.', failed: 'Etwas stimmt nicht. Der Agent korrigiert es, Code und Tests werden noch einmal geprüft, und Sie bekommen die nächste Runde.',
+        cannot_run: 'Der Build startete nicht oder war der falsche. Der Agent sagt, wie er startet, und fragt noch einmal.', automate: 'Der Agent kann es ohne Sie prüfen: Er tut es selbst, und der Test verlässt Ihre Liste.',
+        skipped: 'Sie haben einen Test übersprungen: Der Grund kommt ins Issue, und die Arbeit geht weiter.',
+      },
+      rule: 'Bis zu 5 Tests vor dem Release und 2 danach, oder der Agent sagt, warum es mehr sind. Die nach dem Release sind eine eigene Runde und halten nichts auf.',
+    },
     FeatureReview: {
       name: 'Feature-Prüfung', when: 'Einmal vor dem Release, bei einem Plan mit mehreren Epics.', sees: 'Das ganze Feature: seinen Plan und einen Überblick über alle Änderungen.', steps: ['die Modelle lesen', 'sie bitten um Dateien', 'der Agent entscheidet jeden Befund'],
       next: {
@@ -185,7 +205,7 @@ export const es: MapWords = {
     PlanReview: 'hallazgos: el plan otra vez', ArchitectureGate: '«Ninguna»: se dibuja de nuevo', DesignGate: '«Ninguna»: se dibuja de nuevo', CodeReview: 'hallazgos: corregir el código',
     TestsReview: 'hallazgos: corregir las pruebas', FeatureReview: 'bloquea: se lee otra vez',
   },
-  codeAgain: 'nuevo commit: el código otra vez', noArchitecture: 'la arquitectura no cambia', noDesign: 'la pantalla no cambia', noFeature: 'un plan pequeño',
+  codeAgain: 'nuevo commit: el código otra vez', manualAgain: 'falló una prueba: corregir, el código otra vez', noArchitecture: 'la arquitectura no cambia', noDesign: 'la pantalla no cambia', noFeature: 'un plan pequeño', noManual: 'nada que comprobar usted',
   who: 'A quién se pregunta', whatTheySee: 'Qué ven', steps: 'Paso a paso', next: 'Qué viene después', limits: 'Límites', use: 'Uso',
   nobody: 'No hay nadie activado para esto.', leftOut: 'Activados, pero aquí no participan:', off: 'Esta revisión está desactivada en los ajustes.', settings: 'Ajustes', log: 'Mostrar en el registro',
   roundsNow: 'Ahora en los ajustes: hasta {0} rondas, y cada rol pasa con hasta {1} hallazgos abiertos.', turnsNow: 'Ahora en los ajustes: hasta {0} respuestas en una consulta.',
@@ -236,6 +256,16 @@ export const es: MapWords = {
         not_reviewed: 'Nadie respondió. El trabajo sigue, y el registro lo dice.',
       },
       rule: 'Si su rol está desactivado, esta revisión se niega. No pasa en silencio.',
+    },
+    ManualTests: {
+      name: 'Pruebas manuales', when: 'Solo si la revisión de las pruebas deja algo que solo usted puede comprobar.', sees: 'Qué versión abrir y, para cada prueba, los pasos, lo que debe verse y cómo se ve un fallo.',
+      steps: ['el agente prepara la lista', 'usted hace las pruebas', 'el agente lee sus respuestas'],
+      next: {
+        passed: 'Todo pasó: adelante al pull request.', failed: 'Algo está mal. El agente lo corrige, el código y las pruebas se revisan otra vez, y usted recibe la siguiente ronda.',
+        cannot_run: 'La versión no arrancó o no era la correcta. El agente dice cómo arranca y pregunta de nuevo.', automate: 'El agente puede comprobarlo sin usted: lo hace él, y la prueba sale de su lista.',
+        skipped: 'Usted omitió una prueba: el motivo va a la issue, y el trabajo sigue.',
+      },
+      rule: 'Hasta 5 pruebas antes de publicar y 2 después, o el agente dice por qué hay más. Las de después son una ronda propia y no retienen nada.',
     },
     FeatureReview: {
       name: 'Revisión de la función', when: 'Una vez antes de publicar, si el plan tiene varias épicas.', sees: 'Toda la función: su plan y un resumen de todos los cambios.', steps: ['los modelos leen', 'piden archivos', 'el agente decide cada hallazgo'],

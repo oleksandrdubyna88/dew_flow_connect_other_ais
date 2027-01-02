@@ -35,6 +35,8 @@ public sealed class TheManualTestsGoRoundByRoundTests
         work.Commit("two");
         (await work.Show(Ask("total", "a fix"))).Refusal.Should().Contain("review_code", "the new commit was not reviewed");
         ManualFiles.Read(work.Data, first.Record)!.RefusalOf(new PersonChecks([ManualWork.Check("colour")], [], string.Empty)).Should().Contain("total", "a failed check cannot be left out");
+        ManualFiles.Read(work.Data, first.Record)!.RefusalOf(new PersonChecks([ManualWork.Check("total", PersonCheck.After), ManualWork.Check("colour")], [], string.Empty))
+            .Should().Contain("cannot become a check after", "that would be a way around the rule");
         work.Reviewed(ManualWork.Check("total"), ManualWork.Check("colour"));
         (await work.Show(Ask("total"))).Refusal.Should().Contain("`changed`");
 
@@ -121,6 +123,9 @@ public sealed class TheManualTestsGoRoundByRoundTests
     {
         using var work = new ManualWork();
         work.Reviewed(ManualWork.Check("total"), ManualWork.Check("colour"));
+        File.WriteAllText(Path.Combine(work.Repo, "app.txt"), "not committed");
+        (await work.Show(Ask("total"), Ask("colour"))).Refusal.Should().Contain("uncommitted", "the build would not be the commit that was reviewed");
+        work.Git("checkout", "-q", "--", "app.txt");
         var first = (await work.Show(Ask("total"), Ask("colour"))).Answer!;
 
         (await work.Show(Ask("total"), Ask("colour"))).Answer.Should().Be(first, "the same call again is the same round");
@@ -134,5 +139,17 @@ public sealed class TheManualTestsGoRoundByRoundTests
         work.Send(second.FileId, answers).Outcome.Should().Be(ChoiceOutcome.Recorded, "the answer got lost and the same was sent again");
         work.Send(second.FileId, Said("total", ManualAnswers.Passed), Said("colour", ManualAnswers.Passed)).Outcome.Should().Be(ChoiceOutcome.Stale);
         (await work.Result()).Tests.Single(one => one.Check.Id == "total").Answer.Should().Be(ManualAnswers.CannotRun);
+
+        var third = (await work.Show(Ask("total", "new words"), Ask("colour"))).Answer!;
+        work.Send(third.FileId, Said("total", ManualAnswers.Automate, "проверь сам"));
+        (await work.Show(Ask("total"), Ask("colour"))).Refusal.Should().Contain("you can check \"total\" yourself");
+        work.Reviewed(ManualWork.Check("colour"));
+        var fourth = (await work.Show(Ask("colour"))).Answer!;
+        fourth.Round.Should().Be(4, "the check that was given back changed no code, and the open one still needs the person");
+
+        (await work.Gate.CloseAsync(fourth.Record, "another way was taken")).Refusal.Should().BeEmpty();
+        work.Send(fourth.FileId, Said("colour", ManualAnswers.Passed)).Outcome.Should().Be(ChoiceOutcome.Stale, "the work was given up");
+        (await work.Show(Ask("colour"))).Refusal.Should().Contain("another way was taken");
+        (await work.Result()).Before.Should().Be(ManualStates.NotShown, "closed is never passed");
     }
 }
