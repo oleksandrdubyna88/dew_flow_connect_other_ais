@@ -4,7 +4,7 @@
 
 ## whatItIs
 
-Show review rounds (mostrar las rondas de revisión) es la página con todo lo que otros modelos hicieron para usted: revisiones, chats, consejos, respuestas y costes. También está lo que se está haciendo ahora.
+Show review rounds (mostrar las rondas de revisión) es la página con todo lo que otros modelos hicieron para usted: revisiones, chats, consejos, respuestas y costes. También aparece lo que está en marcha ahora.
 
 Tiene siete pestañas. El administrador de un Team server ve una más.
 
@@ -37,9 +37,9 @@ No hay nada que configurar. Para abrir el registro, pulse el botón de la lista 
 
 **Consultations** (consultas) muestra cada vez que su IA pidió consejo a otro modelo: porque estaba atascada o porque un paso de su trabajo lo necesita. Una tabla por trabajo dice qué paso tiene ya su consejo y dónde no respondió nadie. La lista de debajo muestra quién preguntó a quién, el problema, el consejo y el coste. Pulse **record…** (anotar) para escribir cómo terminó, si su IA no lo hizo. El artículo sobre cons explica cada palabra de la tabla.
 
-**Questions** (preguntas) muestra las preguntas de su IA que se hicieron antes a otros modelos, y qué pasó después. Pulse el número de modelos en una fila para ver cada respuesta.
+**Questions** (preguntas) muestra las preguntas de su IA que se hicieron primero a otros modelos, y qué pasó después. Pulse el número de modelos en una fila para ver cada respuesta.
 
-**Gates** (puertas) muestra los dibujos de diseño y de arquitectura sobre los que se eligió: qué variante, cuándo y quién. También están allí las pruebas manuales que usted respondió, una fila para cada trabajo. Pulse el título de una fila para ver más.
+**Gates** (controles) muestra los dibujos de diseño y de arquitectura sobre los que se eligió: qué variante, cuándo y quién. También están allí las pruebas manuales que usted respondió, una fila para cada trabajo. Pulse el título de una fila para ver más.
 
 **What each AI has used** (lo que ha usado cada IA) muestra tokens, dinero y tiempo. Tiene su propio artículo.
 
@@ -62,9 +62,9 @@ No hay nada que configurar. Para abrir el registro, pulse el botón de la lista 
 ## whatCanGoWrong
 
 - **La tabla está vacía.** Se abre en el día de hoy. Pulse **All dates**.
-- **Su IA dice que revisa, pero aquí no hay ninguna ronda en marcha.** Puede que escriba en otra base de datos. Mire las tarjetas encima de la tabla y pulse la otra.
+- **Su IA dice que está revisando, pero aquí no hay ninguna ronda en marcha.** Puede que escriba en otra base de datos. Mire las tarjetas encima de la tabla y pulse la otra.
 - **«Claude Code does not use this folder.» (Claude Code no usa esta carpeta).** Esta ventana lee una carpeta antigua. Pulse **Where the data is…** (dónde están los datos) y después **Use one folder…** (usar una sola carpeta) en la tabla que se abre.
 - **Una ronda dice interrupted (interrumpida).** El servidor se detuvo mientras la ronda estaba en marcha. Pídale a su IA que repita la revisión.
 - **Una ronda dice «skipped — did not block» (omitida, no bloqueó).** No se hizo ninguna revisión, y el trabajo siguió. Abra la fila para leer por qué.
-- **No se puede pulsar una tarjeta.** El otro lado no está en marcha, su servidor es demasiado antiguo o esta ventana no puede acceder a él. La tarjeta dice cuál es el caso, y su texto emergente dice qué hacer.
+- **No se puede pulsar una tarjeta.** El otro lado no está en marcha, su servidor es demasiado antiguo o esta ventana no puede acceder a él. La tarjeta indica el motivo, y su texto emergente dice qué hacer.
 - **La exportación no escribió nada.** No se pudo leer ninguno de los hallazgos. El mensaje indica las rondas. Abra una e inténtelo de nuevo. Si solo fallan algunas rondas, el archivo se escribe y dice `failed` en ellas.

@@ -21,7 +21,7 @@ La recopilación no empieza sin un modelo que funcione en este PC. Por ahora sol
 
 Enviar es un segundo paso, y puede prescindir de él. Necesita la dirección de un servidor y una clave:
 
-- Pulse **Set the ingest server…** (definir el servidor de recogida) y escriba la dirección. Hágalo antes que la clave. La dirección debe empezar por `https://`. Después el botón la muestra.
+- Pulse **Set the ingest server…** (definir el servidor de recogida) y escriba la dirección. Hágalo antes de introducir la clave. La dirección debe empezar por `https://`. Después el botón la muestra.
 - Pulse **Set the contributor key…** (definir la clave de contribuidor) y escriba la clave que le dio el administrador del servidor. En la paleta de comandos se llama **ConnectOtherAIs: Set the bugs contributor key**.
 
 La clave se guarda en el almacén de secretos de VS Code en este PC, no en los ajustes.
