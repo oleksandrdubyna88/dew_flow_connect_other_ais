@@ -81,6 +81,24 @@ public sealed class GateHistoryQueryTests : IAsyncLifetime
         history.NotAttached.Should().Be(0, "a round of another repository is not a round of this one at all");
     }
 
+    /// <summary>
+    /// Issue #1295: a feature named by its pull requests is not told what was argued about another feature of the same release, though both stand in
+    /// <c>base..head</c>.
+    /// </summary>
+    [Fact]
+    public async Task ARoundOfAnotherPullRequestInTheSameRange_IsNotAttached_WhenTheFeatureNamesItsCommits()
+    {
+        var mine = await CommitOnMainAsync("this feature");
+        var foreign = await CommitOnMainAsync("another feature of the same release");
+        SeedRound("mine#x", "feat/mine", "CodeReview", 1, _t0.AddMinutes(1), mine, ("Mine", "about this feature"));
+        SeedRound("foreign#y", "feat/foreign", "CodeReview", 1, _t0.AddMinutes(2), foreign, ("Foreign", "about the other feature"));
+
+        var history = await GateHistoryQuery.ReadAsync(Ask(foreign, []) with { Commits = [mine] }, _launcher);
+
+        history.Rounds.Should().ContainSingle().Which.SessionId.Should().Be("mine#x");
+        GateHistoryText.Render(history).Should().NotContain("about the other feature");
+    }
+
     // ----------------------------------------------------------------------------------------------
 
     private async Task<string> CommitOnMainAsync(string message)

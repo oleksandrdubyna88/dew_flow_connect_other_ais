@@ -1,7 +1,9 @@
 using System.Text.Json;
+using CoaiMcp.Core.Findings;
 using CoaiMcp.Core.Rounds;
 using CoaiMcp.Runners.Processes;
 using CoaiMcp.Server;
+using CoaiMcp.Store;
 using FluentAssertions;
 using Serilog.Core;
 using Xunit;
@@ -351,6 +353,17 @@ public sealed class AFeatureIsReviewedEndToEndTests : IAsyncLifetime
             $"[{string.Join(',', pulls.Select(p => $$"""{"pr":{{p.Pr}},"commit":"{{p.Commit}}","title":"Part {{p.Pr}}","summary":"What part {{p.Pr}} does.","stories":[{{p.Stories}}]}"""))}]",
             Lessons, again, "claude-opus-5", string.Empty, string.Empty, string.Empty, string.Empty, TestContext.Current.CancellationToken, Issue, PlanText);
 
+    /// <summary>A code round over one commit, with a finding its author rejected: what the gate's history would show of it.</summary>
+    private void ArguedAt(string commit, string reason)
+    {
+        Finding[] findings = [new(Severity.Major, Category.Reliability, "src/Any.cs", 1, $"Title {commit[..8]}", "why", "fix it", ["codex"])];
+        var branch = $"feat/{commit[..8]}";
+        var round = new RoundRecord("CodeReview", 1, "revise", 1, "1 reviewer answered", DateTime.UtcNow) { StartedUtc = DateTime.UtcNow };
+        using var db = RoundsDb.Open(_data, Logger.None)!;
+        db.RecordRound(new SessionState(branch, _repo, branch, new PanelConfig()), round, findings, new RoundContext(PlanText: "", HeadSha: commit));
+        db.RecordDecisions(branch, "CodeReview", 1, [Decisions.Reject(findings, 0, reason)]);
+    }
+
     private static string? Text(JsonElement answer, string name) => answer.TryGetProperty(name, out var value) ? value.GetString() : null;
 
     [Fact]
@@ -359,6 +372,8 @@ public sealed class AFeatureIsReviewedEndToEndTests : IAsyncLifetime
         var one = await Rev("HEAD");
         Write("src/Foreign.cs", "public sealed class Foreign\n{\n    public int Value() => 1;\n}\n");
         await Commit("somebody else's work");
+        ArguedAt(one, "what was argued about this feature");
+        ArguedAt(await Rev("HEAD"), "what was argued about somebody else's work");
         var service = Service();
         Script(BlockingFinding);
 
@@ -368,6 +383,7 @@ public sealed class AFeatureIsReviewedEndToEndTests : IAsyncLifetime
         Text(first, "verdict").Should().Be("revise");
         Text(first, "issueComment").Should().BeNull("the review has not ended");
         Prompts()[0].Should().Contain("issue #1275").And.Contain("the cart holds what a customer picked").And.Contain("src/Cart.cs").And.NotContain("Foreign.cs");
+        Prompts()[0].Should().Contain("what was argued about this feature").And.NotContain("what was argued about somebody else's work", "a review reads the pull requests of its own feature");
         await service.ResolveAsync(_repo, "any-branch", RejectTheFinding, feature: "1275");
 
         await CommitMore(2);
