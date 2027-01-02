@@ -48,6 +48,14 @@ public sealed class TheManualTestsGoRoundByRoundTests
 
         work.Commit("three");
         (await work.Result()).Before.Should().Be(ManualSentences.Moved, "what passed is not what would be released");
+        work.Gate.Find(new ManualPlace(work.Data, string.Empty, first.Record)).Refusal.Should().Contain("another repository");
+
+        work.Reviewed(ManualWork.Check("total"), ManualWork.Check("colour", title: "Look at every colour"));
+        var third = (await work.Show(Ask("colour"))).Answer!;
+        work.Send(third.FileId, Said("colour", ManualAnswers.Failed, "красный"));
+        work.Reviewed(ManualWork.Check("total"), ManualWork.Check("colour"));
+        work.Gate.Find(work.Place, make: false).Refusal.Should().Contain("call status", "a read does not write the record, and the old one is not the answer");
+        (await work.Gate.StatusAsync(work.Store.Load(work.Repo, "feature")!))!.Before.Should().Be(ManualStates.NotShown, "the old words do not bring back a pass that is older than the failure");
 
         File.WriteAllText(Path.Combine(ManualFiles.FolderOf(work.Data, first.Record, 2), "result.json"), "{ half");
         var read = async () => await work.Result();
@@ -95,6 +103,9 @@ public sealed class TheManualTestsGoRoundByRoundTests
         second.Round.Should().Be(2, "a reason replaces the round also for the same release");
         (await work.Show(release, "a wrong window was named", string.Empty, Ask("store"), Ask("mail"))).Answer.Should().Be(second, "the same call again is the same round");
         work.Send(second.FileId, Said("store", ManualAnswers.Automate, "проверь сам"));
+        var open = await work.Result();
+        open.After.Should().Be(ManualStates.Failed, "the release is out, so the open test does not wait for one");
+        open.Instruction.Should().Contain("the same release and `again`");
 
         (await work.Show(release, string.Empty, string.Empty, Ask("mail"))).Refusal.Should().Contain("`again`");
         var third = (await work.Show(release, string.Empty, "the other one was left open", Ask("mail"))).Answer!;

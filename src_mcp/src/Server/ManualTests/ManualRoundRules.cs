@@ -28,8 +28,9 @@ internal static class ManualRoundRules
 
         var due = history.Due(PersonCheck.Before);
 
-        return show.Release is not null && due.Count > 0
-            ? $"{Named(due)} must be answered before the release, so no round after it can be shown. Show a round without `release` first."
+        return show.Release is null ? string.Empty
+            : due.Count > 0 ? $"{Named(due)} must be answered before the release, so no round after it can be shown. Show a round without `release` first."
+            : history.WaitingRound(PersonCheck.Before) is { } waiting ? $"round {waiting.Meta.Round} before the release still waits for the person: read its answer first."
             : string.Empty;
     }
 

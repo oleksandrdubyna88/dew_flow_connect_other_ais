@@ -2,7 +2,6 @@ using System.Text.Json;
 using CoaiMcp.Core.ManualTests;
 using CoaiMcp.Core.Rounds;
 using CoaiMcp.Runners.Processes;
-using CoaiMcp.Runners.Worktrees;
 using CoaiMcp.Server;
 using CoaiMcp.Server.Gates;
 using CoaiMcp.Server.ManualTests;
@@ -29,7 +28,7 @@ internal sealed class ManualWork : IDisposable
         Commit("one");
         Store = new SessionStore(Data);
         Gate = new ManualGate(
-            Data, Store, _launcher, new WorktreeManager(_launcher, _root.At("worktrees"), _ => { }), TimeProvider.System, _ => true,
+            Data, Store, _launcher, TimeProvider.System, _ => true,
             record => new ManualProjection(Data, Serilog.Core.Logger.None).Write(record));
     }
 

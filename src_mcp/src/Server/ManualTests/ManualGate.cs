@@ -1,6 +1,5 @@
 using CoaiMcp.Core.ManualTests;
 using CoaiMcp.Runners.Processes;
-using CoaiMcp.Runners.Worktrees;
 using CoaiMcp.Server.Gates;
 
 namespace CoaiMcp.Server.ManualTests;
@@ -13,7 +12,7 @@ internal sealed record ManualPlace(string RepoPath, string Branch, string Record
 /// session: coai has no hook in git, so "wait for the person" is a word to the agent and never a lock.
 /// </summary>
 internal sealed partial class ManualGate(
-    string dataDir, SessionStore store, IProcessLauncher launcher, WorktreeManager worktrees, TimeProvider clock, Func<Core.Notices.ServerNotice, bool> notice,
+    string dataDir, SessionStore store, IProcessLauncher launcher, TimeProvider clock, Func<Core.Notices.ServerNotice, bool> notice,
     Action<string> project)
 {
     private const string Busy = "the manual tests of this data folder are being written by another call; try again in a moment";
@@ -33,12 +32,22 @@ internal sealed partial class ManualGate(
 
         if (place.Record.Length > 0)
         {
-            return ManualFiles.Read(dataDir, place.Record) is { } named ? (named, string.Empty) : (null, $"there are no manual tests '{place.Record}' in this data folder");
+            return ManualFiles.Read(dataDir, place.Record) is not { } named ? (null, $"there are no manual tests '{place.Record}' in this data folder")
+                : ManualRecords.IsOf(named.Record, place.RepoPath) ? (named, string.Empty)
+                : (null, $"the manual tests '{place.Record}' belong to another repository than '{place.RepoPath}'");
         }
 
-        if (store.Load(place.RepoPath, place.Branch) is { } session && (make ? _records.OfSession(session) : _records.Current(session.State.SessionId)) is { } own)
+        if (store.Load(place.RepoPath, place.Branch) is { } session)
         {
-            return (own, string.Empty);
+            if (!make && _records.IsBehind(session))
+            {
+                return (null, "the checks of the last tests round are not in the record yet, because the server ended too early: call status, which writes them, and then this again");
+            }
+
+            if (_records.OfSession(session) is { } own)
+            {
+                return (own, string.Empty);
+            }
         }
 
         // Found by the name of the branch alone it may be other work, so the ids are named and the caller chooses.

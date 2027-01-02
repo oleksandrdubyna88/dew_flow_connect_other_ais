@@ -94,10 +94,17 @@ internal static partial class ManualFiles
     /// <summary>A round that was written whole: its meta is the last of its files.</summary>
     private static ManualRound? RoundIn(string folder) =>
         ReadFile(Path.Combine(folder, "meta.json"), ServerJsonContext.Default.ManualMeta) is { } meta
-            ? new ManualRound(
-                meta, ReadFile(Path.Combine(folder, "tests.json"), ServerJsonContext.Default.ManualTestsFile) ?? throw new IOException($"the manual tests in '{folder}' have lost their tests.json"),
-                ReadFile(Path.Combine(folder, "result.json"), ServerJsonContext.Default.ManualResult))
+            ? new ManualRound(meta, TestsIn(folder, meta), ReadFile(Path.Combine(folder, "result.json"), ServerJsonContext.Default.ManualResult))
             : null;
+
+    /// <summary>The tests as they were shown: an answer to other words would be an answer to nothing.</summary>
+    private static ManualTestsFile TestsIn(string folder, ManualMeta meta)
+    {
+        var file = Path.Combine(folder, "tests.json");
+        var tests = ReadFile(file, ServerJsonContext.Default.ManualTestsFile) ?? throw new IOException($"the manual tests in '{folder}' have lost their tests.json");
+
+        return GateFiles.Sha256(SharedRead.Text(file)) == meta.Sha256 ? tests : throw new IOException($"'{file}' was changed after it was shown");
+    }
 
     /// <summary>Writes a record (atomically). The caller holds <see cref="Lock"/>.</summary>
     public static void Write(string dataDir, ManualRecord record)

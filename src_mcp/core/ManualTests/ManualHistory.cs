@@ -42,19 +42,20 @@ public sealed class ManualHistory(ManualRecord record, IReadOnlyList<ManualRound
     /// <summary>What the person said last to exactly this check; <see cref="ManualAnswers.Open"/> when they said nothing to it.</summary>
     public string AnswerTo(PersonCheck check) => LastTo(check) is var (_, answer) ? answer.Answer : ManualAnswers.Open;
 
-    /// <summary>The last round in which exactly this check had an answer.</summary>
-    public (ManualRound Round, ManualAnswer Answer)? LastTo(PersonCheck check) => Answered(check.Id, test => test.Check.Same(check));
+    /// <summary>The last answer to this check. One that was given to other words does not count, and nothing older does either: a text put back as it was does not bring its old pass back.</summary>
+    public (ManualRound Round, ManualAnswer Answer)? LastTo(PersonCheck check) =>
+        Answered(check.Id) is var (round, answer) && round.File.Tests.Any(test => test.Check.Same(check)) ? (round, answer) : null;
 
     /// <summary>The person's last words to a check of this id, whatever its text was then.</summary>
-    public ManualEarlier? Earlier(string id) => Answered(id, _ => true) is var (round, answer)
+    public ManualEarlier? Earlier(string id) => Answered(id) is var (round, answer)
         ? new ManualEarlier(round.Meta.FileId, round.Meta.Round, answer.Answer, answer.Words, answer.Images)
         : null;
 
-    private (ManualRound Round, ManualAnswer Answer)? Answered(string id, Func<ManualTest, bool> asks)
+    private (ManualRound Round, ManualAnswer Answer)? Answered(string id)
     {
         foreach (var round in Rounds.Reverse())
         {
-            if (round.Result?.Answers.FirstOrDefault(one => one.Id == id && one.Answer != ManualAnswers.Open) is { } answer && round.File.Tests.Any(test => test.Check.Id == id && asks(test)))
+            if (round.Result?.Answers.FirstOrDefault(one => one.Id == id && one.Answer != ManualAnswers.Open) is { } answer)
             {
                 return (round, answer);
             }
@@ -98,13 +99,16 @@ public sealed class ManualHistory(ManualRecord record, IReadOnlyList<ManualRound
         }
 
         var due = Due(kind);
-        if (due.Any(check => ManualAnswers.EndsTheRound(AnswerTo(check))))
+        if (due.Any(check => ManualAnswers.EndsTheRound(AnswerTo(check))) || (due.Count > 0 && WasReleased(kind)))
         {
             return ManualStates.Failed;
         }
 
         return due.Count > 0 ? NotAsked(kind) : Settled(kind);
     }
+
+    /// <summary>The release is out and was asked about: what is still open waits for the next round and not for a release.</summary>
+    private bool WasReleased(string kind) => kind == PersonCheck.After && Rounds.Any(round => round.File.Kind == kind && round.Result is not null);
 
     private static string NotAsked(string kind) => kind == PersonCheck.After ? ManualStates.WaitingForRelease : ManualStates.NotShown;
 

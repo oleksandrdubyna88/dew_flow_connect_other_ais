@@ -83,7 +83,7 @@ public sealed partial class PanelService
         _gateCode = new Gates.GateCode(launcher, settings.WorktreeRoot, log);
         _gateRows = new Gates.GateProjection(settings.DataDir, log);
         var manualRows = new ManualTests.ManualProjection(settings.DataDir, log);
-        _manual = new ManualTests.ManualGate(settings.DataDir, _store, launcher, _worktrees, _gateClock, _noticing.Offer, record => manualRows.Write(record));
+        _manual = new ManualTests.ManualGate(settings.DataDir, _store, launcher, _gateClock, _noticing.Offer, record => manualRows.Write(record));
         _context = new ContextAssembler(launcher);
         var scheduler = new BoundedScheduler(
             settings.GlobalConcurrency,

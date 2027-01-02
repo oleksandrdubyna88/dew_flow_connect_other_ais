@@ -1,5 +1,4 @@
 using CoaiMcp.Core.ManualTests;
-using CoaiMcp.Runners.Worktrees;
 using CoaiMcp.Server.Gates;
 
 namespace CoaiMcp.Server.ManualTests;
@@ -41,7 +40,7 @@ internal sealed partial class ManualGate
         ? new(check, answer.Answer, answer.Words, round.Meta.FileId, ManualFiles.PicturesOf(dataDir, round, answer.Images))
         : new(check, ManualAnswers.Open);
 
-    /// <summary>Both states. "Before" is passed only while the branch is still at the commit that was read; a branch that is gone was merged.</summary>
+    /// <summary>Both states. "Before" is passed only while the branch is still at the commit that was read; one that is gone cannot move on.</summary>
     private async Task<(string Before, string After)> StatesAsync(ManualHistory history)
     {
         var before = history.StateOf(PersonCheck.Before);
@@ -51,14 +50,16 @@ internal sealed partial class ManualGate
 
     private async Task<bool> MovedAsync(ManualRecord record)
     {
-        try
-        {
-            return Directory.Exists(record.RepoPath) && await worktrees.ResolveShaAsync(record.RepoPath, record.Branch) != record.Commit;
-        }
-        catch (WorktreeException)
+        // Asked of the repository and not of the worktree, which may be gone while the branch goes on in another one.
+        if (!Directory.Exists(record.CommonDir))
         {
             return false;
         }
+
+        var head = await GitAsync(record.CommonDir, ["for-each-ref", "--format=%(objectname)", $"refs/heads/{record.Branch}"], CancellationToken.None)
+            ?? throw new IOException($"git could not say where the branch '{record.Branch}' stands");
+
+        return head.Length > 0 && head != record.Commit;
     }
 
     /// <summary>What a tests round that was just settled asks of the person, in one sentence; empty when it asks nothing.</summary>

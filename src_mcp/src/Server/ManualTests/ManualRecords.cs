@@ -14,12 +14,7 @@ internal sealed class ManualRecords(string dataDir, TimeProvider clock)
     /// </summary>
     public ManualHistory? OfSession(PersistedSession session)
     {
-        if (session.Manual is not { Settled: true } round)
-        {
-            return Current(session.State.SessionId);
-        }
-
-        if (Taken(session.State.SessionId, round))
+        if (!IsBehind(session) || session.Manual is not { } round)
         {
             return Current(session.State.SessionId);
         }
@@ -32,6 +27,9 @@ internal sealed class ManualRecords(string dataDir, TimeProvider clock)
 
         return Current(session.State.SessionId);
     }
+
+    /// <summary>Whether the last settled tests round is not in a record yet.</summary>
+    public bool IsBehind(PersistedSession session) => session.Manual is { Settled: true } round && !Taken(session.State.SessionId, round);
 
     private IReadOnlyList<ManualHistory> Of(string sessionId) => ManualFiles.OfSession(dataDir, sessionId);
 
@@ -60,6 +58,9 @@ internal sealed class ManualRecords(string dataDir, TimeProvider clock)
             id, state.SessionId, state.RepoPath, GitFolders.CommonDir(state.RepoPath) ?? string.Empty, state.Branch, clock.GetUtcNow().UtcDateTime, round.Round, round.Sha,
             round.Person.Checks, [], round.Remarks ?? [], [], round.Person.OverLimit, RepoName: RepositoryName.Of(state.RepoPath)));
     }
+
+    /// <summary>Whether a record is of the repository at <paramref name="repoPath"/>, whichever of its checkouts that is.</summary>
+    public static bool IsOf(ManualRecord record, string repoPath) => (GitFolders.CommonDir(repoPath) ?? string.Empty) == record.CommonDir;
 
     /// <summary>The records of the repository at <paramref name="repoPath"/>, whichever checkout they came from.</summary>
     public IReadOnlyList<ManualHistory> InRepository(string repoPath) =>

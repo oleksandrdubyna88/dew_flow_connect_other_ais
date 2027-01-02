@@ -43,8 +43,8 @@ internal static class ManualSentences
     private static string NotPassed(ManualHistory history) => history.Due(PersonCheck.After).Any(check => history.AnswerTo(check) == ManualAnswers.Failed)
         ? "A test after the release did not pass. The release stays as it is: fix it as new work on a new branch, and call show_manual_tests with "
             + $"record \"{history.Record.Id}\", the next release and `changed`."
-        : "The person could not run the release: read the words, say in `build` and in the file how it does start, and call show_manual_tests with "
-            + $"record \"{history.Record.Id}\", the same release and `again`, the reason. No new release is needed for that.";
+        : "The round after the release ended before every test was answered. If the person could not run it, read the words and say in `build` how it does start. Then call show_manual_tests "
+            + $"with record \"{history.Record.Id}\", the same release and `again`, the reason. No new release is needed for that.";
 
     private static string HandedBack(ManualHistory history) => history.HandedBack is { Count: > 0 } yours
         ? $"The person says that you can check this yourself: {string.Join(", ", yours.Select(check => $"\"{check.Title}\""))}. Do it on the released version and tell them what you found."
