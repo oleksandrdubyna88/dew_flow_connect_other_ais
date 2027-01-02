@@ -17,7 +17,7 @@ function managed(kit) {
       catalog: { serverVersion: '1.9.0', isAdmin: true, error: '', platform: 'linux-x64', modelsRevision: 'r', vendors, manage: { models: true, modelsNote: '', clis: true, clisNote: '', previous: { codex: '0.179.0' }, ...running } },
       manage: { now, newest, asking: '', refusal: '', lists },
     }],
-  }, { then: "document.documentElement.style.colorScheme = 'dark'; const open = document.querySelector('.ts-list'); if (open) { open.parentElement.id = 'open-list'; }" });
+  }, { then: "document.documentElement.style.colorScheme = 'dark'; const open = document.querySelector('.ts-list'); if (open) { open.parentElement.id = 'open-list'; open.parentElement.style.marginTop = '16px'; }" });
 
   return {
     clis: { html: page({ operation }, closed), width: 820, height: 900, cut: '.ts-row' },
