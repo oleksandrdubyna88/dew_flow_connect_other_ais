@@ -23,7 +23,7 @@ Zu installieren ist nichts. Die Modelle, die Code prüfen, prüfen auch Tests. E
 - **Rounds** (Runden): wie viele Runden das Gate hat. Wenn Sie nichts ändern, ist es 1.
 - **Passes at or under** (bestanden bis zu dieser Zahl): wie viele wichtige Befunde übrig bleiben dürfen. Wenn Sie nichts ändern, sind es 5.
 
-Das Häkchen **Active** (aktiv) dieser Rolle lässt sich nicht entfernen, solange sie die einzige ihrer Stufe ist. Möchten Sie das Gate nicht, sagen Sie Ihrer KI, dass sie es nicht aufrufen soll. Sonst wartet nichts darauf.
+Das Häkchen **Active** (aktiv) dieser Rolle lässt sich nicht entfernen, solange sie die einzige ihrer Stufe ist. Möchten Sie das Gate nicht, sagen Sie Ihrer KI, dass sie es nicht aufrufen soll. Nichts anderes wartet darauf.
 
 ## usage
 
@@ -48,7 +48,7 @@ Die Prüfungen für Sie kommen nach diesem Gate. Ihre KI zeigt sie im Abschnitt 
 
 ## whatCanGoWrong
 
-- **Der Aufruf wird abgelehnt, weil die Code-Stufe offen ist.** Zuerst muss die Code-Prüfung beendet sein: Ihr letztes Urteil ist nicht mehr `revise`, und alle Befunde sind beantwortet.
+- **Der Aufruf wird abgelehnt, weil die Code-Stufe offen ist.** Zuerst muss die Code-Prüfung beendet sein: Das letzte Urteil ist nicht mehr `revise`, und alle Befunde sind beantwortet.
 - **Der Aufruf wird wegen einer Prüfung für Sie abgelehnt.** Ein Teil davon fehlt, zum Beispiel die Schritte oder der Grund. Ihre KI muss ihn ergänzen. Eine Prüfung, die schon auf Sie wartet, lässt sich nicht einfach aus der Liste weglassen.
 - **Der Aufruf wird wegen der Zahl abgelehnt.** Ihre KI muss Additional-Tests löschen oder zusammenlegen, in den Dateien und in der Liste. Steht ein Test in der falschen Gruppe, korrigiert sie die Liste.
 - **Beim Reparieren der Tests hat sich Code geändert.** Diese Änderung hat die Code-Runde nicht gesehen. Ihre KI beantwortet die Befunde zu den Tests und ruft dann `review_code` mit `again: true` auf.

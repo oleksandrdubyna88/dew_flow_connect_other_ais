@@ -33,7 +33,7 @@
     "setting-unknown-to-window": {
       "means": "Die Erweiterung wurde aktualisiert, während das Fenster offen war. Das Fenster kennt die neue Einstellung darum noch nicht.",
       "check": "Zu prüfen ist nichts: Die Meldung nennt die Einstellung.",
-      "do": "Bitten Sie die Person, das Getippte zu kopieren, **Developer: Reload Window** (Fenster neu laden) auszuführen und die Änderung noch einmal zu machen.",
+      "do": "Bitten Sie die Person, die Eingabe zu kopieren, **Developer: Reload Window** (Fenster neu laden) auszuführen und die Änderung noch einmal zu machen.",
       "askPersonWhen": "Immer: Das Neuladen des Fensters ist Sache der Person, denn es kann ihre Arbeit schließen."
     },
     "phrase-not-saved": {
@@ -115,7 +115,7 @@
       "askPersonWhen": "Die Person muss sich einmal in einem Terminal dieser Umgebung anmelden."
     },
     "usage-limit": {
-      "means": "Das Abo dieses Kontos ist für den Moment aufgebraucht. Am Ende des Zeitfensters geht es von selbst wieder.",
+      "means": "Das Kontingent dieses Kontos ist vorerst aufgebraucht. Am Ende des Zeitfensters gibt es von selbst wieder neues.",
       "check": "Lesen Sie die Zeit in der Meldung. Für Claude Code, Codex und Antigravity zeigt sie auch die Seite AI accounts and usage.",
       "do": "Machen Sie mit anderen Modellen weiter, oder warten Sie bis zu der Zeit, die die Meldung nennt.",
       "askPersonWhen": "Die Person möchte vielleicht ein anderes Konto oder ein anderes Modell benutzen."
@@ -249,7 +249,7 @@
     "consultant-busy": {
       "means": "In einem Repository läuft immer nur eine Beratung auf einmal, und gerade läuft eine andere.",
       "check": "Sehen Sie nach, ob ein Aufruf von `cons`, den Sie gestartet haben, noch nicht geantwortet hat. Die Beratung kann auch zu einer anderen Sitzung gehören.",
-      "do": "Warten Sie ein paar Minuten, und fragen Sie noch einmal. Ändern Sie inzwischen keine Dateien des Repositorys.",
+      "do": "Warten Sie ein paar Minuten, und fragen Sie noch einmal. Ändern Sie währenddessen keine Dateien des Repositorys.",
       "askPersonWhen": "Es ist nach einer halben Stunde immer noch so."
     },
     "consultation-unknown": {
@@ -279,7 +279,7 @@
     "consultation-manual-owed": {
       "means": "Sie wollen eine Runde manueller Tests zeigen, und die Beratung `gate_manual` für diese Runde fehlt. Jede neue Runde braucht ihre eigene.",
       "check": "Lesen Sie Ihre Prüfungen noch einmal so, wie die Person sie lesen wird: die Schritte, was sie sehen muss und warum es einen Menschen braucht.",
-      "do": "Rufen Sie `cons` mit dem Schritt `gate_manual` auf. Schreiben Sie in `problem` die Schritte, und sagen Sie, welchen Sie bezweifeln. Verbessern Sie den Text, und rufen Sie dann `show_manual_tests` auf.",
+      "do": "Rufen Sie `cons` mit dem Schritt `gate_manual` auf. Schreiben Sie in `problem` die Schritte, und sagen Sie, bei welchem Sie Zweifel haben. Verbessern Sie den Text, und rufen Sie dann `show_manual_tests` auf.",
       "askPersonWhen": "Wegen dieser Meldung nie."
     },
     "consultation-problem-short": {
@@ -302,7 +302,7 @@
     },
     "consultant-does-not-answer": {
       "means": "coai fragt jedes Modell ab und zu, ob es antworten kann. Dieses hat nicht geantwortet, darum wurde ihm Ihre Frage nicht gestellt.",
-      "check": "Lesen Sie in der Meldung den Grund, etwa das Kontingent oder die Anmeldung, und seit wann.",
+      "check": "Lesen Sie in der Meldung, seit wann das Modell nicht antwortet und warum, etwa wegen des Kontingents oder der Anmeldung.",
       "do": "Machen Sie mit den Antworten der anderen weiter oder ohne Rat. Fragen Sie nicht sofort noch einmal: coai fragt das Modell von Zeit zu Zeit selbst.",
       "askPersonWhen": "Der Grund ist die Anmeldung. Bitten Sie die Person, sich im Programm dieses Modells neu anzumelden."
     },
@@ -338,7 +338,7 @@
     },
     "manual-every-check": {
       "means": "Eine Runde enthält alle Tests, die noch offen sind, und Ihre Liste hat mehr oder weniger.",
-      "check": "Vergleichen Sie die beiden Listen der ids in der Meldung.",
+      "check": "Vergleichen Sie die beiden Listen mit den ids in der Meldung.",
       "do": "Schicken Sie genau die Tests, die die Meldung nennt, und dazu den richtigen `build`.",
       "askPersonWhen": "Wegen dieser Meldung nie."
     },
@@ -351,7 +351,7 @@
     "manual-check-left-out": {
       "means": "Ein Test für die Person ist offen, und in Ihrem neuen `acceptance` fehlt er. Er kann nicht einfach verschwinden.",
       "check": "Lesen Sie in der Meldung die id des Tests und wie weit er ist.",
-      "do": "Nehmen Sie den Test mit derselben id wieder in `acceptance` auf. Ein Test nach der Veröffentlichung, nach dem noch niemand gefragt wurde, darf mit einem Grund wegfallen.",
+      "do": "Nehmen Sie den Test mit derselben id wieder in `acceptance` auf. Ein Test nach der Veröffentlichung, der noch niemandem gezeigt wurde, darf mit einer Begründung wegfallen.",
       "askPersonWhen": "Der Test hat keinen Sinn mehr. Die Person kann ihn auf der Seite überspringen."
     },
     "jobs-at-cap": {
@@ -375,7 +375,7 @@
     "exit-64": {
       "means": "`coai-mcp` endete mit 64: Diese Version kennt das Argument überhaupt nicht. Sie ist zu alt, oder das Argument ist falsch geschrieben.",
       "check": "Führen Sie `coai-mcp --version` und `coai-mcp --help` aus.",
-      "do": "Korrigieren Sie die Schreibweise. Stimmt sie, kommen Sie ohne dieses Argument aus, bis das Programm aktualisiert ist.",
+      "do": "Korrigieren Sie die Schreibweise. Ist sie richtig, verzichten Sie auf dieses Argument, bis das Programm aktualisiert ist.",
       "askPersonWhen": "Die Person aktualisiert den MCP-Server unter Setup, MCP server."
     },
     "exit-65": {
@@ -391,7 +391,7 @@
       "askPersonWhen": "Ein Programm muss installiert oder ein Server gestartet werden."
     },
     "exit-70": {
-      "means": "`coai-mcp` endete mit 70: Darin ist ein Fehler aufgetreten, oder ein Modell hat eine Antwort gegeben, mit der es nichts anfangen kann.",
+      "means": "`coai-mcp` endete mit 70: Im Programm ist ein Fehler aufgetreten, oder ein Modell hat eine Antwort gegeben, die nicht zu gebrauchen ist.",
       "check": "Lesen Sie die Fehlerausgabe und die neueste Datei im Ordner `logs` des Datenordners.",
       "do": "Versuchen Sie es noch einmal. Endet es genauso, hören Sie auf.",
       "askPersonWhen": "Es passiert zweimal. Geben Sie der Person die Zeilen aus dem Protokoll."

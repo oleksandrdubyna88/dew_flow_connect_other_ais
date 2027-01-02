@@ -1,4 +1,4 @@
-<!-- en: 00ab293af664 -->
+<!-- en: 18d5f1c4dd96 -->
 <!-- words: copia de seguridad, respaldo, backup, copiar, guardar, restaurar, recuperar, datos perdidos, horario, diario, unidad, disco, fallo del disco, punto de restauración, serie, NAS, coai-backups -->
 # Hacer una copia de seguridad de sus datos y restaurarla
 
@@ -15,7 +15,7 @@ Sus rondas de revisión, sus chats y sus prompts están en una sola carpeta de u
 ## setup
 
 - Abra la página Settings en **Setup**, luego **MCP server**, y vaya a **Backup** (copia de seguridad).
-- Elija un horario en **Schedule**: off (desactivado), daily (diario) o every 12 hours (cada 12 horas). Al principio está en daily, es decir, una vez al día a partir de las 5 de la mañana, hora local.
+- Elija un horario en **Schedule**: **Off** (desactivado), **Daily** (diario) o **Every 12 hours** (cada 12 horas). Al principio está en **Daily**, es decir, una vez al día a partir de las 5 de la mañana, hora local.
 - Pulse **Choose…** (elegir) y seleccione una carpeta de otra unidad. coai crea dentro la carpeta `coai-backups` y empieza la primera copia.
 - Espere a que la línea **Last backup** (última copia) muestre la palabra complete.
 

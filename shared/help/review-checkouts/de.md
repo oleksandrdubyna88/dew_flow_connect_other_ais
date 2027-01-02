@@ -4,7 +4,7 @@
 
 ## whatItIs
 
-Ein Review-Checkout ist ein Ordner mit Ihrem ganzen Repository, so wie es bei einem bestimmten Commit war. Der Befehl **Review checkouts on this machine** (Review-Checkouts auf diesem Rechner) zeigt diese Ordner und öffnet oder entfernt einen davon.
+Ein Review-Checkout (eine Kopie für die Prüfung) ist ein Ordner mit Ihrem ganzen Repository, so wie es bei einem bestimmten Commit war. Der Befehl **Review checkouts on this machine** (Review-Checkouts auf diesem Rechner) zeigt diese Ordner und öffnet oder entfernt einen davon.
 
 ![list] Zeichnung: die Liste, die der Befehl zeigt.
 
@@ -18,7 +18,7 @@ Nichts. Der Befehl benutzt den MCP-Server, den die Erweiterung installiert hat.
 
 ## usage
 
-**Einen anlegen.** Öffnen Sie auf der Seite **Review bugs** einen Befund, und klicken Sie auf **Check out … in a new window** (in einem neuen Fenster öffnen). Beim ersten Mal dauert das für einen Commit eine Weile; später öffnet sich derselbe Ordner wieder. Submodule werden aus Ihrem eigenen Checkout gefüllt. Ist eines dort leer, bleibt es leer, und coai nennt es.
+**Einen anlegen.** Öffnen Sie auf der Seite **Review bugs** einen Befund, und klicken Sie auf **Check out … in a new window** (diesen Stand in einem neuen Fenster öffnen). Beim ersten Mal dauert das für einen Commit eine Weile; später öffnet sich derselbe Ordner wieder. Den Inhalt der Submodule nimmt coai aus Ihrem eigenen Arbeitsordner. Ist eines dort leer, bleibt es leer, und coai nennt es.
 
 **Nachsehen, was da ist.** Führen Sie in der Befehlspalette **ConnectOtherAIs: Review checkouts on this machine** aus. Jede Zeile zeigt das Repository, den Commit, den Tag und den Zustand. Wählen Sie eine Zeile:
 
@@ -35,8 +35,8 @@ Die Liste zeigt den Pfad jedes Ordners. Normalerweise liegen sie in `~/.local/sh
 
 **In einer Zeile steht „never finished being made“ (nie fertig geworden).** Die Arbeit wurde unterbrochen, und **Remove it** funktioniert bei einer solchen Zeile nicht. Warten Sie zehn Minuten, und klicken Sie dann für denselben Commit noch einmal auf **Check out … in a new window**. coai räumt den halb fertigen Ordner weg und fängt neu an. Sind Änderungen darin, rührt coai ihn nicht an: Sehen Sie hinein, und löschen Sie ihn von Hand.
 
-**In einer Zeile steht „git no longer knows it“ (git kennt ihn nicht mehr) oder „the checkout it came from is gone“ (der Checkout, aus dem er stammt, ist weg).** coai kann nicht feststellen, ob die Dateien Ihnen gehören, darum entfernt es sie nicht. Sehen Sie in den Ordner, und löschen Sie ihn von Hand, wenn nichts darin von Ihnen ist.
+**In einer Zeile steht „git no longer knows it“ (git kennt ihn nicht mehr) oder „the checkout it came from is gone“ (der Checkout, aus dem er stammt, ist weg).** coai kann nicht feststellen, ob die Dateien Ihnen gehören, darum entfernt es sie nicht. Sehen Sie in dem Ordner nach, und löschen Sie ihn von Hand, wenn nichts darin von Ihnen ist.
 
 **In einer Zeile steht „its folder is gone“ (sein Ordner ist weg).** Jemand hat den Ordner von Hand gelöscht. **Remove it** nimmt die Zeile weg.
 
-**„this server is too old to list or remove review checkouts“ (der Server ist zu alt dafür)** Aktualisieren Sie den MCP-Server auf der Settings-Seite unter **Setup**, **MCP server**.
+**„this server is too old to list or remove review checkouts“ (der Server ist zu alt dafür)** Aktualisieren Sie den MCP-Server auf der Settings-Seite (Einstellungen) unter **Setup**, **MCP server**.

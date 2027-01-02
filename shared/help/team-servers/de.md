@@ -1,4 +1,4 @@
-<!-- en: ced17ada6cfd -->
+<!-- en: c400f3bdec16 -->
 <!-- words: Team-Server, Firma, Abo, gemeinsam, anmelden, abmelden, Konto, microsoft, Betreiber, Administrator, freie Plätze, Limit, Abopreis, entfernt, team server, sign in, rate limited -->
 # Team-Server: Prüfer über das Abo der Firma
 
@@ -6,7 +6,7 @@
 
 Ein Team-Server ist ein Computer Ihrer Firma, auf dem Codex, Claude Code und andere Werkzeuge mit einem Firmenabo laufen. Ihre Prüfungen gehen dorthin, und niemand braucht ein eigenes Abo.
 
-**Setup › Team servers** in den Settings zeigt die Server, die Sie benutzen.
+**Setup › Team servers** in den Settings (Einstellungen) zeigt die Server, die Sie benutzen.
 
 ![servers] Ein Team-Server mit zwei Anbietern und den Preisen seiner Abos.
 
@@ -45,8 +45,8 @@ Bei jedem Server sehen Sie Ihr Konto, den Zustand des Servers und wie viele Kont
 
 **In der Zeile steht, dass Sie in einer anderen Umgebung dieses Rechners angemeldet sind.** Sie haben sich zum Beispiel unter Windows angemeldet und benutzen jetzt VS Code in WSL. Klicken Sie auch in diesem Fenster auf **Sign in**.
 
-**Die Seite sagt, dass der Server eine ältere Version der API spricht.** Prüfungen gehen trotzdem hinaus, aber die Antworten werden vielleicht falsch gelesen. Wer den Server betreibt, muss ihn aktualisieren.
+**Die Seite sagt, dass der Server eine ältere Version der API benutzt.** Prüfungen werden trotzdem dorthin geschickt, aber die Antworten werden vielleicht falsch gelesen. Wer den Server betreibt, muss ihn aktualisieren.
 
-**Ein Modell eines entfernten Servers steht noch unter Models.** Sie haben **Remove the server only** (nur den Server entfernen) gewählt. Dieses Modell kann jetzt nur noch fehlschlagen: Entfernen Sie seine Karte, oder fügen Sie den Server wieder hinzu.
+**Ein Modell eines entfernten Servers steht noch unter Models.** Sie haben **Remove the server only** (nur den Server entfernen) gewählt. Anfragen an dieses Modell schlagen jetzt immer fehl: Entfernen Sie seine Karte, oder fügen Sie den Server wieder hinzu.
 
 **Ein Modell des Servers kann nicht alles.** Es kann Pläne, Code und Dokumente prüfen. Auch ein Chat kann es benutzen; dafür setzen Sie auf seiner Karte unter **Models** ein Häkchen bei **chat**. Tests, ein ganzes Feature und die Varianten der Design- und Architektur-Gates kann es nicht prüfen, und bei `cons` und `consask` kann es nicht antworten. Behalten Sie dafür ein anderes Modell.

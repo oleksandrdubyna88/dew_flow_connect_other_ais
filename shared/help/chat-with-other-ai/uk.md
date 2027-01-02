@@ -16,7 +16,7 @@
 
 ## setup
 
-У Settings на вкладці **Models** позначте **chat** принаймні для однієї моделі. Чат може працювати на Claude, Codex, Antigravity або на моделі з Team server.
+У Settings на вкладці **Models** позначте **chat** принаймні для однієї моделі. Чат може працювати на Claude, Codex, Antigravity або на моделі з Team server (командного сервера).
 
 Решта — у Settings, вкладка **Chat**. Усе там зберігається одразу, поки ви пишете.
 
