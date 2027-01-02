@@ -1,5 +1,36 @@
 # Changelog
 
+## Extension 3.7.1 — 2027-01-02
+
+**The sidebar, the settings and the review rounds open at once (#1291).** They waited for about twenty reads, one after another, and
+for every session file. With many sessions on a network drive that took up to a minute, and each changed setting took it again.
+
+- The page is there at once. What is slow, such as the lists of models, versions and prices, comes in later, each in its own place.
+  Until then the place says **Reading…**.
+- A changed setting is shown as saved at once.
+- **Show review rounds** first shows what the database has, when the server is 3.7.0 or newer, and reads the session files meanwhile.
+
+**The old data folder of another machine is not offered for deletion (#1293).** VS Code shares its memory between local, WSL and SSH
+windows, so a window could offer to delete a folder that another machine had moved. Each side now has its own notice.
+
+- **Delete the old folder…** refuses when the folder is in use, belongs to another side, or when coai cannot tell.
+- A notice from a move made with 3.7.0 or older disappears. Delete the old folder of such a move by hand, if you do not need it.
+
+**The line under Round limit counts a model's own time limit (#1281).** It also warns when the limit that you typed is shorter.
+
+**Better translations of the help (#1275).** The Russian, Ukrainian, German and Spanish articles were read a second time and corrected.
+The pages of the gates use the same words as the help.
+
+## Server 3.7.1 — 2027-01-02
+
+**A local model without an address finds vLLM (#1281).** A review always went to the port of Ollama. Now coai looks there first and then
+at port 8000, where it takes vLLM only if that has the model of the card. An address that you typed is used as before.
+
+**A round no longer ends a patient model too early (#1281).** When coai works out the round limit itself, it counts the time limit on the
+card of a model, and for an API model its review time in a feature review.
+
+**Old records of passed checks are cleared (#1147).** A work run removes the ones of its repository that are no longer needed.
+
 ## Extension 3.7.0 — 2027-01-02
 
 Install it together with Server 3.7.0. Each half works with an older other one, but the numbers on the map, the manual tests, the
