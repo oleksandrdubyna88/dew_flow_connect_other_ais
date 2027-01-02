@@ -14,7 +14,7 @@ Eine Meldung ist kurz, und sie kommt, während Sie mit etwas anderem beschäftig
 
 ## setup
 
-Nichts. Der Server trägt diese Liste und die ganze Hilfe auf Englisch in sich, darum antwortet sein Werkzeug `help` auch ohne Netz.
+Nichts. Diese Liste und die ganze Hilfe sind auf Englisch im Server enthalten, darum antwortet sein Werkzeug `help` auch ohne Netz.
 
 ## usage
 
@@ -34,4 +34,4 @@ Nichts. Der Server trägt diese Liste und die ganze Hilfe auf Englisch in sich, 
 
 **Kein Eintrag passt.** Geben Sie Ihrer KI die ganze Meldung, und sagen Sie, worauf Sie geklickt haben. Sie kann jeden Artikel dieser Hilfe lesen. Oft sagt die neueste Datei im Ordner `logs` Ihres Datenordners mehr als die Meldung.
 
-**Ihre KI hat kein Werkzeug `help`.** Der Server ist nicht mit ihr verbunden, oder er ist zu alt. Sehen Sie in den Artikel über die Installation des Servers. Bis dahin kopieren Sie den Eintrag von dieser Seite in Ihre Sitzung.
+**Ihre KI hat kein Werkzeug `help`.** Der Server ist nicht mit ihr verbunden, oder er ist zu alt. Lesen Sie den Artikel über die Installation des Servers. Bis dahin kopieren Sie den Eintrag von dieser Seite in Ihre Sitzung.

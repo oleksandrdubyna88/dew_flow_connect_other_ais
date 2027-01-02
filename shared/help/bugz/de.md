@@ -4,7 +4,7 @@
 
 ## whatItIs
 
-Bugz macht aus Ihren Prüfungen eine Sammlung echter Fehler. Es nimmt die wichtigen Befunde, die Ihre KI bei Code-Prüfungen angenommen hat, aber nur, wenn es darin um Zuverlässigkeit, Geschwindigkeit oder Sicherheit geht. Zu jedem sucht es den Code vor und nach der Reparatur und speichert beides als Paar.
+Bugz macht aus Ihren Prüfungen eine Sammlung echter Fehler. Es nimmt die wichtigen Befunde, die Ihre KI bei Code-Prüfungen angenommen hat, aber nur, wenn es darin um Zuverlässigkeit, Leistung oder Sicherheit geht. Zu jedem sucht es den Code vor und nach der Reparatur und speichert beides als Paar.
 
 Sie entscheiden, welche Paare gut sind. Erst dann können Sie sie an einen Server schicken, der sie für Ihr Team sammelt.
 
@@ -26,7 +26,7 @@ Das Senden ist ein zweiter Schritt, den Sie weglassen können. Dafür brauchen S
 
 Der Schlüssel liegt im geschützten Speicher von VS Code auf diesem PC, nicht in den Einstellungen.
 
-![section] Der Abschnitt Bugz nach einem Durchgang. Sechs Paare sind behalten und warten auf das Senden
+![section] Der Abschnitt Bugz nach einem Durchgang. Sechs Paare wurden behalten und warten auf das Senden
 
 ## usage
 
@@ -45,7 +45,7 @@ Nach neuen Prüfungen klicken Sie auf **Collect again** (noch einmal sammeln). D
 - **Es lässt sich kein Modell wählen.** Bei keinem Modell ist das Häkchen **Bugz ranking** gesetzt. Setzen können Sie es nur bei einem Modell, das auf diesem PC läuft.
 - **Viele Befunde werden übersprungen.** Das ist normal. Gelesen werden nur C#, TypeScript und JavaScript. Oft lässt sich die Reparatur nicht finden, oder der Befund betrifft nicht eine einzelne Methode.
 - **Der letzte Durchgang wurde unterbrochen.** Das Fenster wurde geschlossen, oder der PC ging in den Ruhezustand. Klicken Sie auf **Collect again**.
-- **Send ist grau.** Es gibt kein behaltenes Paar, das noch nicht gesendet wurde. Klicken Sie auf **Review bugs**, und behalten Sie einige.
-- **Das Senden hörte auf, bevor es fertig war.** Klicken Sie noch einmal auf **Send**. Paare, die schon angekommen sind, werden nicht doppelt gespeichert.
+- **Send ist grau.** Alle Paare, die Sie behalten haben, sind schon gesendet, oder Sie haben noch keines behalten. Klicken Sie auf **Review bugs**, und behalten Sie einige.
+- **Das Senden brach vorzeitig ab.** Klicken Sie noch einmal auf **Send**. Paare, die schon angekommen sind, werden nicht doppelt gespeichert.
 - **Beim Senden heißt es, der Server habe mit 401 geantwortet.** Der Server nimmt Ihren Schlüssel nicht an. Jeder Server hat eigene Schlüssel. Bitten Sie die Person, die den Server verwaltet, um einen, und geben Sie ihn neu ein.
 - **Nach einem Update ist Ihr Schlüssel weg.** Ältere Versionen haben den Schlüssel ohne seinen Server gespeichert. Führen Sie **ConnectOtherAIs: Settle old Bugz keys** (alte Bugz-Schlüssel klären) aus.

@@ -32,10 +32,10 @@ Wie viele Runden es gibt und wie viele Befunde übrig bleiben dürfen, stellen S
 - Ihre KI nimmt jeden Befund an oder lehnt ihn ab, wie in jeder anderen Stufe.
 - Ein Dokument, dessen Prüfung beendet ist, kann noch einmal von vorn geprüft werden. Ihre KI verlangt das mit `newReview: true`.
 
-**Ein ganzes Feature.** Das ist für einen Plan mit drei oder mehr Teilen, die Epics heißen. Ist das letzte committet, ruft Ihre KI `review_feature` auf. Sie schickt den Plan, die Liste der Epics und die Lehren: was schiefging, was die Arbeit aufhielt und was die Prüfungen gefunden haben. Die Prüfer bekommen eine Übersicht des Codes. Den vollen Text der Teile, die sie brauchen, können sie anfordern.
+**Ein ganzes Feature.** Das ist für einen Plan mit drei oder mehr Teilen, die Epics heißen. Ist das letzte Epic committet, ruft Ihre KI `review_feature` auf. Sie schickt den Plan, die Liste der Epics und die Erfahrungen aus der Arbeit: was schiefging, was die Arbeit aufhielt und was die Prüfungen gefunden haben. Die Prüfer bekommen eine Übersicht des Codes. Den vollen Text der Teile, die sie brauchen, können sie anfordern.
 
 - Bei weniger als drei Epics wird die Prüfung als `skipped` (übersprungen) eingetragen, und die Arbeit geht weiter. Dann genügt die Code-Prüfung.
-- Eine Prüfung ohne blockierenden Befund endet nach einer Runde. Ihr Urteil ist `proceed` (weiter) oder `good_enough` (gut genug), wenn mehr Befunde übrig sind, als Sie erlauben.
+- Eine Prüfung ohne blockierenden Befund endet nach einer Runde. Das Urteil ist `proceed` (weiter) oder `good_enough` (gut genug), wenn mehr Befunde übrig sind, als Sie erlauben.
 - Eine zweite Runde läuft nur, wenn ein Prüfer ausgefallen ist oder es einen blockierenden Befund gab. Eine dritte gibt es nie, auch wenn Sie eine höhere Zahl eintragen.
 
 ![feature-round] Eine Feature-Prüfung im Protokoll
@@ -45,5 +45,5 @@ Wie viele Runden es gibt und wie viele Befunde übrig bleiben dürfen, stellen S
 - **Das Dokument wird abgelehnt.** Die Datei liegt außerhalb des Repositorys, ist kein reiner Text oder ist größer als 256 KB. Bitten Sie Ihre KI, den Text selbst zu schicken, und ein langes Dokument in Teilen. Vielleicht ist auch der Zweck zu kurz beschrieben.
 - **Bei der Feature-Prüfung steht `skipped`.** Der Plan hat weniger als drei Epics, kein Modell hat das Häkchen **reviews features**, oder kein Modell mit Häkchen kann laufen. Was davon zutrifft, steht bei der Runde im Protokoll.
 - **Die Feature-Prüfung hat die letzte Änderung nicht gesehen.** Sie liest nur, was committet ist. Committen Sie die Änderung, und fragen Sie noch einmal.
-- **Eine Feature-Prüfung nennt eine Datei als ausgelassen.** Dateien, die aussehen, als enthielten sie Passwörter oder Schlüssel, werden nicht hingeschickt, und Geheimnisse im Code werden geschwärzt.
+- **Eine Feature-Prüfung nennt eine Datei als ausgelassen.** Dateien, die aussehen, als enthielten sie Passwörter oder Schlüssel, werden nicht hingeschickt, und im Code selbst werden solche Stellen geschwärzt.
 - **Ein Dokument enthält ein Passwort.** Der Text eines Dokuments wird so geschickt, wie er ist. Nehmen Sie Passwörter und Schlüssel heraus, bevor Sie um die Prüfung bitten.
