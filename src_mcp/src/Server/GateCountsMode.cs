@@ -25,44 +25,50 @@ internal static class GateCountsMode
     private const int BadRequest = 65;
 
     private static readonly string[] Folders = [DataFolder.ClaudeFlag, ClaudeStore.GivenFlag];
-    private static readonly string[] Valued = ["--now", ClaudeStore.StoreFlag];
+    private const string NowFlag = "--now";
+    private static readonly string[] Valued = [NowFlag, ClaudeStore.StoreFlag];
 
     internal static int Run(string[] args, Func<string, string?> env, TextWriter output, Action<string> note, TimeProvider clock)
     {
-        if (!Understood(args))
+        if (!Understood(args, out var given))
         {
             return Refused(Usage, BadRequest, note);
         }
 
-        var at = Array.IndexOf(args, "--now");
         var now = clock.GetUtcNow();
-        if (at > 0 && !Program.TryParseInstant(args[at + 1], out now))
+        if (given.TryGetValue(NowFlag, out var asked) && !Program.TryParseInstant(asked, out now))
         {
-            return Refused($"{Mode} --now needs an ISO-8601 UTC instant, such as 2026-10-10T12:00:00Z; '{args[at + 1]}' is not one", BadRequest, note);
+            return Refused($"{Mode} {NowFlag} needs an ISO-8601 UTC instant, such as 2026-10-10T12:00:00Z; '{asked}' is not one", BadRequest, note);
         }
 
+        // With a folder this makes it the data folder of this process, so that the read below is of that one.
         var entered = ClaudeStore.Enter(args, env);
 
         return entered.Code == 0 ? Answer(entered.Store, now.UtcDateTime, env, output, note) : Refused(entered.Why, entered.Code, note);
     }
 
     /// <summary>Every word is known, none is there twice, a flag with a value has one, and one folder at most is named.</summary>
-    private static bool Understood(string[] args)
+    /// <param name="given">Each flag with its value, or with nothing for a flag that takes none.</param>
+    private static bool Understood(string[] args, out Dictionary<string, string> given)
     {
-        var flags = new List<string>();
-        for (var at = 1; at < args.Length; at++)
+        given = new(StringComparer.Ordinal);
+        var rest = new Queue<string>(args.Skip(1));
+        while (rest.TryDequeue(out var flag))
         {
-            flags.Add(args[at]);
-            at += Valued.Contains(args[at]) ? 1 : 0;
-            if (at >= args.Length)
+            if (!Took(flag, rest, given))
             {
                 return false;
             }
         }
 
-        return flags.TrueForAll(flag => Folders.Contains(flag) || Valued.Contains(flag))
-            && flags.Distinct().Count() == flags.Count
-            && flags.Count(Folders.Contains) <= 1;
+        return given.Keys.Count(Folders.Contains) <= 1;
+    }
+
+    private static bool Took(string flag, Queue<string> rest, Dictionary<string, string> given)
+    {
+        var value = string.Empty;
+
+        return (Folders.Contains(flag) || (Valued.Contains(flag) && rest.TryDequeue(out value))) && given.TryAdd(flag, value);
     }
 
     private static int Answer(LoggedStore? store, DateTime nowUtc, Func<string, string?> env, TextWriter output, Action<string> note)

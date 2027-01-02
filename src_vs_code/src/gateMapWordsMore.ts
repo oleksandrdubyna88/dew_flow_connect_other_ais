@@ -1,5 +1,5 @@
 /** The map of the gates in Ukrainian, German and Spanish: {@link MapWords} says what each word is for. */
-import type { MapWords } from './gateMapWords';
+import type { MapWords } from './gateMapWordsShape';
 
 export const uk: MapWords = {
   title: 'Карта перевірок',

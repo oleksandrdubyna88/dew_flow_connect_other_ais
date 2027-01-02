@@ -1150,7 +1150,7 @@ async function showRoundsLog(log: RoundsLogPanel, panel: PanelProvider): Promise
   // message from a closing page ever could (teamTabHost.ts).
   // The gate files of the Gates tab are read on that same clock's terms: only while the page is open (issue #1228).
   log.whileOpen(() => {
-    const stops = [panel.teamPageOpened(), panel.gatesPageOpened(), panel.roundStoresOpened()];
+    const stops = [panel.teamPageOpened(), panel.gatesPageOpened(), panel.roundStoresOpened(), () => { gateMapStoreChanged(''); }];
     return () => { stops.forEach((stop) => { stop(); }); };
   });
   await refreshRoundsLog(log, panel, true);

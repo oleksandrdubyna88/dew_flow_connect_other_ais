@@ -5,7 +5,7 @@
  */
 import { type SideCall, type SideRun, whyNot } from './gateSides';
 
-/** One stop's use. `count` absent: this database has no table for it. */
+/** One stop's use. `count` absent: this database has no table for it, or one without the start times. */
 export interface StopCount {
   readonly count?: number;
   /** Rows that say `skipped`: nobody was asked, so they are not in `count`. */
@@ -19,6 +19,8 @@ export interface CountedStore {
   readonly key: string;
   readonly label: string;
   readonly folder: string;
+  /** The coai-mcp of this side reads it, so this window can install a newer one. */
+  readonly here?: true;
 }
 
 export type GateCounts =
@@ -38,8 +40,6 @@ export const COUNTS_ARGS: readonly string[] = ['--gate-counts'];
 
 const EX_USAGE = 64;
 const EX_NOT_FOUND = 127;
-/** The stores that the coai-mcp of this side reads (`roundStores.ts`). */
-const HERE: readonly string[] = ['own', 'claude'];
 
 export function gateCountsFrom(answer: CountsAnswer): GateCounts {
   if (answer === 'missing') {
@@ -54,7 +54,7 @@ type Reading = (run: SideRun, store: CountedStore) => GateCounts;
 const unread: Reading = (run) => ({ state: 'unread', why: whyNot(run, COUNTS_CALL) });
 const BY_CODE: ReadonlyMap<number, Reading> = new Map<number, Reading>([
   [0, (run, store) => parsed(run.output, store)],
-  [EX_USAGE, (_run, store) => ({ state: 'old', here: HERE.includes(store.key) })],
+  [EX_USAGE, (_run, store) => ({ state: 'old', here: store.here === true })],
   [EX_NOT_FOUND, () => ({ state: 'none' })],
 ]);
 

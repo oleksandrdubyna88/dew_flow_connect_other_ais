@@ -5,7 +5,6 @@
  */
 import { escapeHtml } from './escapeHtml';
 import type { CountedStore, GateCounts, StopCount } from './gateCounts';
-import { GATE_MAP } from './gateMap.generated';
 import { type Asked, factsOf, type MapSettings, type Stop, type StopFacts, STOPS } from './gateMapModel';
 import { type Ending, ENDINGS, filled, mapWords, type MapWords, type StopKey } from './gateMapWords';
 import { HELP_LANGUAGE_LABELS, HELP_LANGUAGES, type HelpLanguage } from './helpContent';
@@ -132,17 +131,17 @@ function stopHtml({ key, when }: Stop, words: MapWords, { off, picker }: StopFac
   const sign = picker === undefined ? '' : `<b class="sign ${PICKER_SIGN[picker]}">${escapeHtml(picker === 'person' ? words.you : words.models)}</b>`;
 
   return `<button type="button" class="stop ${when}${off ? ' off' : ''}" id="stop-${key}" data-stop="${key}" aria-pressed="false" aria-controls="card-${key}" style="top:${em(TOP[key])}">`
-    + `<strong>${escapeHtml(words.stops[key].name)}</strong><small>${escapeHtml(shortUse(words, key, view))}</small>${sign}</button>`;
+    + `<strong>${escapeHtml(words.stops[key].name)}</strong><small>${escapeHtml(useOfStop(words, key, view)[0]!)}</small>${sign}</button>`;
 }
 
 // ---- the use
 
-function shortUse(words: MapWords, key: StopKey, view: MapView): string {
-  if (view.counts.state === 'counting') {
-    return words.counting;
+function useOfStop(words: MapWords, key: StopKey, { counts, language }: MapView): readonly string[] {
+  switch (counts.state) {
+    case 'counting': return [words.counting];
+    case 'counted': return useOf(words, counts.stops[key], language);
+    default: return [words.noCounts];
   }
-
-  return view.counts.state === 'counted' ? useOf(words, view.counts.stops[key], view.language)[0]! : words.noCounts;
 }
 
 /** How many, when last, how many skipped. A stop that this database does not track says so: a nought would say that it never ran. */
@@ -179,7 +178,7 @@ function cardHtml(stop: Stop, words: MapWords, facts: StopFacts, view: MapView):
     + part(words.steps, `<ol class="steps">${own.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}</ol>`)
     + part(words.next, endings.join(''))
     + part(words.limits, [...limitsOf(words, facts), ...(own.rule === undefined ? [] : [own.rule])].map(said).join(''))
-    + part(words.use, said(view.counts.state === 'counted' ? useOf(words, view.counts.stops[stop.key], view.language).join(' · ') : words.noCounts))
+    + part(words.use, said(useOfStop(words, stop.key, view).join(' · ')))
     + `<div class="acts">${act('settings', words.settings)}${act('log', words.log, 'secondary')}</div></section>`;
 }
 
@@ -200,14 +199,12 @@ function whoHtml(words: MapWords, { asked, roles, leftOut, off, picker }: StopFa
 const askedHtml = (words: MapWords, { by, names }: Asked): string => (by === undefined ? '' : `${escapeHtml(by)}: `) + (names.length === 0 ? escapeHtml(words.nobody) : pills(names));
 
 const limitsOf = (words: MapWords, { rounds, turns, questions }: StopFacts): readonly string[] => [
-  ...when(rounds !== undefined, () => filled(words.roundsNow, rounds!.most, rounds!.open)),
+  ...(rounds ?? []).map(({ roles, most, open }, _at, all) => (all.length > 1 ? `${roles.join(', ')}: ` : '') + filled(words.roundsNow, most, open)),
   ...when(turns !== undefined, () => filled(words.turnsNow, turns!)),
   ...when(questions !== undefined, () => filled(words.questionsNow, questions!)),
 ];
 
 // ---- the page
-
-export const WAYS: readonly string[] = GATE_MAP.transitions.map(({ from, to }) => `${from}>${to}`);
 
 export function gateMapHtml(view: MapView, nonce: string, text: TextSettings): string {
   const { top, strip, road, cards } = mapParts(view);

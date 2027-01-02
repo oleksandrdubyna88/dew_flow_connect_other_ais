@@ -80,15 +80,18 @@ public sealed class TheMapOfTheGatesIsTheMachineTests
     private static IEnumerable<Step> Round(SessionState start, int findings, bool answered, int rounds)
     {
         var state = start with { Config = With(rounds) };
+        var gate = findings == 0 ? GateResult.Empty : new GateResult(findings, false, [Blocking], []);
+        var answers = answered ? ReviewerSummary.AllAnswered(2) : Nobody;
         for (var more = true; more;)
         {
-            var gate = findings == 0 ? GateResult.Empty : new GateResult(findings, false, [Blocking], []);
-            var ok = (Transition.Ok)RoundMachine.CompleteRound(state, gate, answered ? ReviewerSummary.AllAnswered(2) : Nobody);
+            var ok = (Transition.Ok)RoundMachine.CompleteRound(state, gate, answers);
             state = ((Transition.Moved)RoundMachine.Resolve(ok.State, [])).State;
             yield return new Step(start.Stage.ToString(), Word(ok.Verdict), state.Stage.ToString());
-            more = ok.Verdict is RoundVerdict.Revise && start.Stage == Stage.FeatureReview;
+            more = AsksForASecond(start, ok);
         }
     }
+
+    private static bool AsksForASecond(SessionState start, Transition.Ok ok) => ok.Verdict is RoundVerdict.Revise && start.Stage == Stage.FeatureReview;
 
     private static readonly ReviewerSummary Nobody = new(2, 0, ["codex: no answer", "antigravity: no answer"]);
 

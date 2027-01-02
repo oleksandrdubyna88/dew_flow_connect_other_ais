@@ -40,7 +40,7 @@ export function showGateMap(host: GateMapHost): void {
   }
 }
 
-/** What the open log shows. Another database than before is counted; the same one again is not, for the log says it at every look. */
+/** What the open log shows, and nothing when it closed. Another database than before is counted; the same one again is not, for the log says it at every look. */
 export function gateMapStoreChanged(key: string): void {
   shown?.storeIs(key);
 }
@@ -77,11 +77,15 @@ class GateMap {
   }
 
   storeIs(key: string): void {
-    const same = key === this.inTheLog || (this.counts.state === 'counted' && this.counts.store.key === key);
+    const known = ['', this.inTheLog, this.countedKey()].includes(key);
     this.inTheLog = key;
-    if (!same) {
+    if (!known) {
       void this.count();
     }
+  }
+
+  private countedKey(): string {
+    return this.counts.state === 'counted' ? this.counts.store.key : '';
   }
 
   private view(): MapView {
@@ -111,11 +115,20 @@ class GateMap {
     const turn = ++this.turn;
     this.counts = { state: 'counting' };
     this.draw();
-    const counts = gateCountsFrom(await this.host.count(COUNTS_ARGS, { ...COUNTS_CALL, stop: () => this.closed || turn !== this.turn }));
+    const counts = await this.host.count(COUNTS_ARGS, { ...COUNTS_CALL, stop: () => this.closed || turn !== this.turn })
+      .then(gateCountsFrom, (error: unknown): GateCounts => ({ state: 'unread', why: String(error) }));
     if (turn === this.turn) {
       this.counts = counts;
       this.countedAt = this.now();
       this.draw();
+    }
+  }
+
+  /** A failed install has said so itself. */
+  private async install(): Promise<void> {
+    await this.host.install().catch(() => undefined);
+    if (!this.closed) {
+      await this.count();
     }
   }
 
@@ -131,7 +144,7 @@ class GateMap {
   private readonly acts: ReadonlyMap<unknown, (of: unknown) => void> = new Map<unknown, (of: unknown) => void>([
     ['ready', () => { this.draw(); }],
     ['recount', () => { void this.count(); }],
-    ['install', () => { void this.host.install().then(() => this.count()); }],
+    ['install', () => { void this.install(); }],
     ['language', (language) => { this.choose(language); }],
     ['settings', (stop) => { this.at(stop, (one) => { this.host.openSettings(one.settings); }); }],
     ['log', (stop) => { this.at(stop, (one) => { this.host.openLog({ ...one.log, ...this.storeOfTheCounts() }); }); }],
@@ -147,7 +160,9 @@ class GateMap {
 
   /** The log opens the database whose numbers stood on the card. */
   private storeOfTheCounts(): Pick<LogPlace, 'store'> {
-    return this.counts.state === 'counted' ? { store: this.counts.store.key } : {};
+    const store = this.countedKey();
+
+    return store === '' ? {} : { store };
   }
 
   private choose(language: unknown): void {

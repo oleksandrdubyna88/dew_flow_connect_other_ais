@@ -179,9 +179,12 @@ test('the card names who is asked with THESE settings: a switched-off row, a ser
 
   await world.change({ vendors: ROWS.map((row) => ({ ...row, code: false })), roleEnabled: { PlanCritic: false, Tests: false, TestsCritic: false } });
   assert.match(world.text('#card-CodeReview'), /Nobody is switched on/);
-  await world.change({ rounds: { Architecture: 9 } });
-  assert.match(world.text('#card-CodeReview'), /up to 9 rounds/);
-  assert.match(world.text('#card-FeatureReview'), /up to 2 rounds/, 'whatever the setting says');
+  await world.change({ rounds: { Architecture: 9, FeatureReview: 9 }, thresholds: { Architecture: 0 } });
+  assert.match(world.text('#card-CodeReview'), /Architecture: In the settings now: up to 9 rounds, and each role passes with up to 0 open/, 'a stricter role is not hidden behind a wider one');
+  assert.match(world.text('#card-FeatureReview'), /up to 2 rounds/, 'never more than two, whatever the setting says');
+  await world.change({ vendors: [{ ...ROWS[2], code: false }] });
+  assert.deepEqual([...who('CodeReview', 'pill out'), ...who('TestsReview', 'pill out')], [], 'a server that is not set for code is not called left out');
+  assert.deepEqual(who('ArchitectureGate', 'pill out'), ['Far three']);
 });
 
 test('a count that was not made is never a nought, and each reason has its own sentence and its own button', async () => {
@@ -199,7 +202,7 @@ test('a count that was not made is never a nought, and each reason has its own s
   const store = { key: 'own', label: 'Windows', folder: 'D:/data' };
   const failures: readonly (readonly [CountsAnswer, RegExp, string])[] = [
     ['missing', /is not installed/, 'install'],
-    [{ store, run: { code: 64, output: '' } }, /is older than this page/, 'install'],
+    [{ store: { ...store, here: true }, run: { code: 64, output: '' } }, /is older than this page/, 'install'],
     [{ store: { ...store, key: 'wsl:Ubuntu' }, run: { code: 64, output: '' } }, /is older than this page/, 'recount'],
     [{ store, run: { code: -1, output: '', ended: 'timeout' } }, /did not answer in time/, 'recount'],
     [{ store, run: { code: 74, output: '', stderrTail: 'the file is locked' } }, /the file is locked/, 'recount'],
@@ -215,6 +218,9 @@ test('a count that was not made is never a nought, and each reason has its own s
     assert.deepEqual([...new Set(world.all('[data-stop] small').map((one) => one.textContent))], ['no numbers']);
     assert.equal((await world.stop('CodeReview')).getAttribute('data-card'), 'CodeReview', 'the map itself works');
   }
+  world.answer = Promise.reject(new Error('the window is closing'));
+  await world.shownAgain();
+  assert.match(world.text('#strip'), /the window is closing/, 'a count that broke does not stay on its way');
   // After a failure the page asks as soon as it is shown again; after a good answer not within a minute, unless the log shows another database.
   world.answer = PLAN_ONLY;
   await world.press('#strip [data-act="recount"]');
@@ -241,6 +247,11 @@ test('the log that turns to another database is counted once, also while a count
   late(counted([{ key: 'PlanReview', unit: 'round', count: 1 }]));
   await world.settled();
   assert.match(world.text('#stop-PlanReview small'), /^9 in 30 days/);
+  // The log closed, and the map counted another one: the log that opens on the first one again is news.
+  await world.storeIs('');
+  assert.equal(world.asked, asked);
+  await world.storeIs('server:x');
+  assert.equal(world.asked, asked + 1);
 });
 
 test('a changed setting or language is drawn at once with the same card open and the focus where it was', async () => {

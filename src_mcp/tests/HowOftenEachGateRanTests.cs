@@ -80,6 +80,7 @@ public sealed class HowOftenEachGateRanTests : IDisposable
     [InlineData(65, "--claude-folder", "--given-folder")]
     [InlineData(65, "--store", "x")]
     [InlineData(75, "--given-folder", "--store", "another")]
+    [InlineData(75, "--given-folder", "--store", "--now")]
     public void A_wrong_request_is_refused_and_never_64(int code, params string[] args)
     {
         Made();

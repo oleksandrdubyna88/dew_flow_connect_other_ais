@@ -2897,7 +2897,7 @@ internal static class Program
         that will not read is 74; a snapshot problem is never an exit code — never 64.
         `--gate-counts [--now <utc instant>] [(--claude-folder | --given-folder) [--store <id>]]` prints how often each stage,
         `cons` and `consask` ran in the trailing 30 days, how many were skipped, and when each last ran — from the rounds database
-        alone, read-only, as JSON. A missing database is noughts and exit 0; a stop without a `count` has no table in this database;
+        alone, read-only, as JSON. A missing database is noughts and exit 0; a stop without a `count` has no table, or no start times, in this database;
         a bad argument is 65, a database or folder that will not read is 74, another store than `--store` is 75 — never 64.
         `--round-authors [--since <utc>] [--until <utc>] [--split <utc>] [--stage code|plan] [--cohort first|corrective|all]
         [--with-before-open] [--kinds <k,…>] [--without-elided] [--with-uncovered] [--add <file.json>]… [--table]` reports who wrote the code

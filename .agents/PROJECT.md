@@ -60,9 +60,6 @@ cd src_vs_code && npm ci && npm test
   folder that is another one by then is **75** before anything is read. 74 is a folder that cannot be known or is not there.
   For the three round modes `--given-folder` in place of it gives the same answer for the folder of the caller's own environment; the gate
   modes do not know it.
-- **Who adds a stage or a tool that a person should see adds its stop to `shared/gate-map.json`** (issue #1274): its tools, its place in Settings and in
-  the log, and how `--gate-counts` counts it. Then write the ways with `COAI_WRITE_GATE_MAP=1` and the test `TheMapOfTheGatesIsTheMachine`, run
-  `node scripts/generate-gate-map.mjs`, and give the stop its words in `gateMapWords.ts` and its height in `gateMapPage.ts`; neither compiles without.
   **Adding a one-shot mode means adding it here — in THIS file.** Inside `ServeAsync`
   the rule is unchanged and absolute.
 
@@ -72,6 +69,11 @@ cd src_vs_code && npm ci && npm test
   non-zero codes, and as binding only `coai-mcp`; neither is what it says. It binds **every**
   binary here — that round found `coai-bugs` answering 64 for a missing `--id`, which is the
   defect the rule exists to prevent.
+
+- **Who adds a stage or a tool that a person should see adds its stop to `shared/gate-map.json`** (issue #1274): its tools, its place in Settings and in
+  the log, and how `--gate-counts` counts it. Then write the ways by running the tests of `TheMapOfTheGatesIsTheMachineTests` with
+  `COAI_WRITE_GATE_MAP=1`, and run `node src_vs_code/scripts/generate-gate-map.mjs`. Give the stop its words in `gateMapWords.ts` and its height in
+  `gateMapPage.ts` (neither compiles without), and draw its box and its ways there: `theMapOfTheGates.test.ts` fails on a stop or a way that is not drawn.
 
 - **`coai-bugs` one-shot modes**, same shape, chosen before Kestrel is built: `--issue-key`
   (prints the key once, stores only its hash), `--revoke --id`, `--promote --entry`,
