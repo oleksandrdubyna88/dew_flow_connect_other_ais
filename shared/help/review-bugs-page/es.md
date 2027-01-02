@@ -32,7 +32,7 @@ Para ver el código en su archivo:
 - El botón que empieza por **Open at** (abrir en) abre el archivo tal como lo vieron los revisores.
 - **Open CURRENT (may differ)** (abrir el actual, puede ser distinto) abre el archivo tal como está ahora. Su proyecto debe estar abierto en esta ventana.
 - El botón que empieza por **Check out** abre en una ventana nueva el proyecto entero de aquel momento. Tarda más y necesita espacio en el disco. Para quitar esas copias, ejecute **ConnectOtherAIs: Review checkouts on this machine**.
-- **Who calls this?** (¿quién llama a esto?) muestra los métodos que usan este ahora, y los métodos que él usa.
+- **Who calls this?** (¿quién llama a esto?) muestra los métodos que ahora usan este método, y los métodos que este usa.
 
 **CoAI: choose** (elegir) pone el par en un chat, siempre con los nombres sustituidos. Allí elige usted el modelo y la pregunta.
 

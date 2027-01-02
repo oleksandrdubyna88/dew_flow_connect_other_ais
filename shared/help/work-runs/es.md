@@ -29,7 +29,7 @@ Pídaselo a su IA con sus propias palabras.
 ![talk] Dibujo: cómo se inicia una ejecución en Claude Code y cómo se pregunta por ella.
 
 - **Iniciar**: «Construye la época 1 de este plan con `start_work` de coai». También puede ser una épica o una historia. La respuesta contiene el ID de la ejecución. Su IA lo necesita para preguntar por ella más tarde, así que guárdelo.
-- **Cuántas a la vez**: diga «como máximo dos al mismo tiempo». Pueden ser de una a tres; en WSL, dos. Dos historias solo van juntas si el plan marca las dos como paralelas, ninguna necesita a la otra, cambian archivos distintos y el equipo tiene capacidad.
+- **Cuántas a la vez**: diga «como máximo dos al mismo tiempo». Pueden ser de una a tres; en WSL, hasta dos. Dos historias solo van juntas si el plan marca las dos como paralelas, ninguna necesita a la otra, cambian archivos distintos y el equipo tiene capacidad.
 - **Cuánto tiempo**: una ejecución puede durar 8 horas, salvo que usted diga otro tiempo, hasta 24 horas.
 - **Preguntar**: «¿Cómo va la ejecución?». La IA llama a `work_status`. Dice el estado de cada historia y por qué alguna no funcionó.
 - **Detener**: «Detén la ejecución». La IA llama a `work_cancel`. Lo que ya se fusionó se queda.

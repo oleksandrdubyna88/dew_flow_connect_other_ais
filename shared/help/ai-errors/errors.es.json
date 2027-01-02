@@ -8,8 +8,8 @@
     },
     "data-folder-missing": {
       "means": "La carpeta de datos que eligió la persona no se encuentra, así que el servidor rechaza sus herramientas. Lo más habitual es que una unidad no esté conectada.",
-      "check": "Liste la carpeta que indica el mensaje y la carpeta que la contiene.",
-      "do": "Nada hasta que la carpeta vuelva. No la cree: una carpeta vacía parecería un historial perdido. Cuando vuelva, hay que reiniciar el servidor MCP.",
+      "check": "Mire el contenido de la carpeta que indica el mensaje y de la que la contiene.",
+      "do": "Nada hasta que la carpeta vuelva a estar disponible. No la cree: una carpeta vacía parecería un historial perdido. Cuando esté disponible, hay que reiniciar el servidor MCP.",
       "askPersonWhen": "Siempre. Pídale a la persona que conecte la unidad o que elija otra vez la carpeta, y que después reinicie el cliente de IA."
     },
     "settings-not-written": {
@@ -130,7 +130,7 @@
       "means": "Al modelo que da consejos no le queda uso en este periodo.",
       "check": "Lea la hora en el mensaje.",
       "do": "Resuelva el problema usted, o pregunte otra vez después de esa hora.",
-      "askPersonWhen": "Usted está atascado. La persona puede elegir un consultor de otro proveedor en Cons & consask."
+      "askPersonWhen": "No consigue avanzar. La persona puede elegir un consultor de otro proveedor en Cons & consask."
     },
     "server-not-restarted": {
       "means": "El cliente de IA sigue usando el servidor MCP tal como era antes de una actualización, o nunca lo inició. Por eso no conoce una herramienta nueva.",
@@ -158,7 +158,7 @@
     },
     "repo-path-wrong": {
       "means": "El servidor no puede ver la carpeta de `repoPath`. Puede que el servidor esté en otro lado: Windows y WSL escriben las rutas de forma distinta.",
-      "check": "Liste la carpeta en el lado donde está el servidor.",
+      "check": "Mire el contenido de la carpeta en el lado donde está el servidor.",
       "do": "Envíe la ruta tal como la escribe ese lado, por ejemplo `/mnt/c/work/shop` en WSL en lugar de `C:\\work\\shop`.",
       "askPersonWhen": "El repositorio está en otro equipo."
     },
@@ -262,13 +262,13 @@
       "means": "Esta sesión pidió consejo tantas veces como permiten los ajustes.",
       "check": "El mensaje dice cuántas llamadas se hicieron y después de cuántas horas la cuenta vuelve a empezar de cero.",
       "do": "Siga sin consejo.",
-      "askPersonWhen": "Usted está atascado. La persona puede subir el límite en Cons & consask."
+      "askPersonWhen": "No consigue avanzar. La persona puede subir el límite en Cons & consask."
     },
     "cons-switched-off": {
       "means": "La persona desactivó los consejos. No se envió nada a otro modelo.",
       "check": "No hay que comprobar nada.",
       "do": "Resuelva el problema usted, o pregunte a la persona en su propia conversación.",
-      "askPersonWhen": "Usted está atascado. No cambie usted el ajuste."
+      "askPersonWhen": "No consigue avanzar. No cambie usted el ajuste."
     },
     "jobs-at-cap": {
       "means": "Hay tantas tareas en marcha como permiten los ajustes.",
@@ -314,7 +314,7 @@
     },
     "exit-74": {
       "means": "`coai-mcp` terminó con 74: no se pudo leer o escribir un archivo, una carpeta o la base de datos. A menudo es la carpeta de datos la que falta.",
-      "check": "Lea la salida de errores: indica el archivo o la carpeta. Liste esa carpeta.",
+      "check": "Lea la salida de errores: indica el archivo o la carpeta. Mire el contenido de esa carpeta.",
       "do": "Si una unidad ha vuelto a estar conectada, ejecute otra vez el mismo comando.",
       "askPersonWhen": "Falta la carpeta, o hay que cambiar sus permisos o su espacio libre."
     },

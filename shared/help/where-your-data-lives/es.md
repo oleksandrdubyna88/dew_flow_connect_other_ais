@@ -46,9 +46,9 @@ Al mover los datos no se borra nada. Los inicios de sesión en los Team servers 
 
 **La lista de rondas está vacía, pero su IA dice que revisa.** La ventana y el servidor usan dos carpetas. Mire **Where the data is** (dónde están los datos) en la página **MCP server**, y pulse **Use one folder…** si aparece el botón.
 
-![missing] Una carpeta elegida que no se encontró está marcada en rojo, y las pestañas la cuentan.
+![missing] Una carpeta elegida que no se encontró está marcada en rojo y se cuenta en el número de las pestañas.
 
-**La carpeta está en rojo.** Usted la eligió, pero no se encuentra: una unidad no está conectada, o la ruta es incorrecta. coai no la crea, y el servidor rechaza sus herramientas hasta que la carpeta vuelva. Conecte la unidad, o elija otra carpeta. Después reinicie su cliente de IA.
+**La carpeta está en rojo.** Usted la eligió, pero no se encuentra: una unidad no está conectada, o la ruta es incorrecta. coai no la crea, y el servidor rechaza sus herramientas hasta que la carpeta esté otra vez disponible. Conecte la unidad, o elija otra carpeta. Después reinicie su cliente de IA.
 
 **«… still running against this folder.» (todavía se está usando esta carpeta).** coai no mueve una carpeta mientras un revisor escribe en ella. Deje que termine la ronda y empiece otra vez el traslado.
 

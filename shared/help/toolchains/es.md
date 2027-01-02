@@ -22,7 +22,7 @@ Un modelo puede decir que su código funciona. coai no se fía: ejecuta la compi
 
 **El toolchain.** En un proyecto de .NET o de Node con npm normalmente no hay que hacer nada: coai encuentra los archivos del proyecto y conoce los comandos. Node necesita un `package.json` y un archivo de bloqueo de npm.
 
-Para cualquier otro proyecto, escriba el archivo `.coai/toolchain.yaml` en la carpeta principal del proyecto y haga commit de él:
+Para cualquier otro proyecto, escriba el archivo `.coai/toolchain.yaml` en la carpeta principal del proyecto y haga commit del archivo:
 
 - `version` es siempre `1`.
 - `projects` es una lista. Cada proyecto tiene su carpeta en `path` y su tipo en `adapter`: `dotnet`, `node`, `php`, `rust`, `python` o `java`.

@@ -48,7 +48,7 @@ Pídaselo a su IA con sus propias palabras. Ella usa estas herramientas de coai:
 
 Puede pedir un modelo concreto: «Usa Haiku para eso». Un judge solo acepta un modelo de la lista **important**.
 
-Una tarea puede durar 30 minutos, y un coder 60, salvo que usted pida otro tiempo, hasta 24 horas. Puede haber tres tareas a la vez, en WSL dos. Los coders tienen un límite propio, que depende del equipo.
+Una tarea puede durar 30 minutos, y un coder 60, salvo que usted pida otro tiempo, hasta 24 horas. Puede haber tres tareas a la vez; en WSL, dos. Los coders tienen un límite propio, que depende del equipo.
 
 Un coder necesita una historia de un plan de trabajo, el archivo `story.yaml`. A un scout o a un judge le basta una pregunta. No cambie archivos del proyecto mientras trabaja un scout, un judge o un ba: la tarea se detendría.
 

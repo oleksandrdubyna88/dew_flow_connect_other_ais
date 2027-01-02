@@ -46,6 +46,6 @@ Los ajustes correspondientes son `coai.perSideSettings` y `coai.pathFieldsPerSid
 
 **No aparece el campo del otro lado.** Mire **Path fields per side**: puede estar en **Always one**. O ese lado no se ha visto en los últimos 90 días. O está activado **Separate settings for each side**; entonces abra una ventana en ese lado y ponga la ruta allí.
 
-**El otro lado ejecuta un programa antiguo después de que usted guardó una ruta.** La extensión se instala por separado en cada lado, y una más antigua solo conoce una ruta. Actualice la extensión en los dos lados. Si la antigua eliminó una ruta que usted había guardado, la tarjeta del modelo ofrece **Restore** (restaurar).
+**El otro lado ejecuta un programa antiguo después de guardar usted una ruta.** La extensión se instala por separado en cada lado, y una más antigua solo conoce una ruta. Actualice la extensión en los dos lados. Si la antigua eliminó una ruta que usted había guardado, la tarjeta del modelo ofrece **Restore** (restaurar).
 
 **Una carpeta vigilada está en rojo.** No se encontró. Conecte la unidad o inicie la distribución de WSL. Si no, quite la carpeta de la lista.

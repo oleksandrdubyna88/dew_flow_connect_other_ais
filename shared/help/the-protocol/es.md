@@ -10,7 +10,7 @@
 
 ## why
 
-coai no confía en que una IA respete el orden. Rechaza un paso equivocado. `review_code` se niega hasta que se haya pasado la etapa del plan. `review_tests` se niega hasta que se haya pasado la etapa del código. Después de cada ronda la IA debe llamar a `resolve`, también cuando no hay hallazgos. Hasta entonces nada avanza.
+coai no confía en que una IA respete el orden. Rechaza un paso equivocado. `review_code` se rechaza hasta que esté superada la etapa del plan. `review_tests` se rechaza hasta que esté superada la etapa del código. Después de cada ronda la IA debe llamar a `resolve`, también cuando no hay hallazgos. Hasta entonces nada avanza.
 
 ## setup
 
@@ -34,7 +34,7 @@ No hay que hacer nada. El fragmento de coai que está en su repositorio le dice 
 - `not_reviewed`: los revisores habituales no dieron respuesta. El trabajo sigue, pero nadie lo comprobó. Esto no es un aprobado.
 - `skipped`: esta revisión no se hizo, y coai da el motivo.
 
-Ningún veredicto espera a una persona. Solo el control de diseño y el de arquitectura pueden esperar a que usted elija una variante. Lea lo que su IA informa al final.
+Ningún veredicto espera a una persona. Solo el control de diseño y el de arquitectura pueden esperar a que usted elija una variante. Lea el informe que le da su IA al final.
 
 **Un hallazgo rechazado** no vuelve a contar en rondas posteriores, salvo que un revisor traiga un argumento nuevo.
 
@@ -58,7 +58,7 @@ Ningún veredicto espera a una persona. Solo el control de diseño y el de arqui
 
 ## whatCanGoWrong
 
-**La IA dice que `review_code` se rechazó.** Hay cuatro motivos habituales: no se ha pasado la etapa del plan, a la última ronda le falta `resolve`, un control de diseño o de arquitectura espera una elección, o los cambios no están en un commit. Dígale que llame a `status` y que termine eso primero.
+**La IA dice que `review_code` se rechazó.** Hay cuatro motivos habituales: la etapa del plan no está superada, a la última ronda le falta `resolve`, un control de diseño o de arquitectura espera una elección, o los cambios no están en un commit. Dígale que llame a `status` y que termine eso primero.
 
 **La IA lo acepta todo, y las rondas no se acaban.** Cada cambio trae texto nuevo y hallazgos nuevos. Dígale que rechace lo que sea incorrecto, con un motivo, en la primera ronda.
 

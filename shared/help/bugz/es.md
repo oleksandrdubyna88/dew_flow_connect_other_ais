@@ -26,7 +26,7 @@ Enviar es un segundo paso, y puede prescindir de él. Necesita la dirección de 
 
 La clave se guarda en el almacén de secretos de VS Code en este PC, no en los ajustes.
 
-![section] La sección Bugz después de una recopilación. Hay seis pares aceptados que esperan a ser enviados
+![section] La sección Bugz después de una recopilación. Hay seis pares conservados que esperan a ser enviados
 
 ## usage
 

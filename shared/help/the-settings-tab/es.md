@@ -8,7 +8,7 @@ La barra lateral muestra lo que usted mira cada día. La página Settings contie
 
 ![sidebar] La barra lateral: cinco secciones. Al pulsar un título, se abre.
 
-La barra lateral tiene cinco secciones: **Notifications** (avisos), **Design gates** (controles de diseño), **Architecture gates** (controles de arquitectura), **Phrases** (frases) y **Bugz**. Debajo hay una segunda vista, **Saved sessions** (sesiones guardadas).
+La barra lateral tiene cinco secciones: **Notifications** (notificaciones), **Design gates** (controles de diseño), **Architecture gates** (controles de arquitectura), **Phrases** (frases) y **Bugz**. Debajo hay una segunda vista, **Saved sessions** (sesiones guardadas).
 
 La página Settings tiene siete pestañas:
 

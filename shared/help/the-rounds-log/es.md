@@ -29,7 +29,7 @@ No hay nada que configurar. Para abrir el registro, pulse el botón de la lista 
 - **took** (aceptado), debajo de un hallazgo, significa que su IA lo aceptó. **declined** (rechazado) significa que se rechazó, y el motivo está al lado. **open** (abierto) significa que nadie lo ha respondido todavía.
 - **Status** (estado) dice en qué quedó una revisión. Por ejemplo, `1 ✓ 1 ✗` significa un hallazgo aceptado y uno rechazado. **awaiting decisions** (a la espera de decisiones) significa que su IA aún no ha respondido a los hallazgos.
 - **Took** (duración) es el tiempo que necesitaron los revisores. Cuando los hallazgos tienen respuesta aparece un segundo tiempo: cuánto se tardó en responderlos.
-- **Cost** (coste) se refiere a la entrada, a la salida y a las dos juntas. `~` es una estimación según una lista de precios, y `+` significa que es más, porque falta conocer algún precio.
+- **Cost** (coste) muestra el coste de la entrada, el de la salida y el de las dos juntas. `~` es una estimación según una lista de precios, y `+` significa que es más, porque falta conocer algún precio.
 
 ![opened] Una revisión abierta: dos revisores, un hallazgo aceptado y uno rechazado
 

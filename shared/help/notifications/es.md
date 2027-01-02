@@ -22,7 +22,7 @@ La sección **Notifications** (notificaciones) de la barra lateral dice cuántos
 
 ![section] Tres mensajes nuevos en la barra lateral
 
-La página tiene una pestaña para cada tipo de mensaje, como fallo, rechazo, confirmación o resultado. Una fila es un problema. Si ocurrió muchas veces, la columna **Repeats** (repeticiones) dice cuántas. **Where** (dónde) indica el modelo o la cosa de la que se trata.
+La página tiene una pestaña para cada tipo de mensaje, como fallo, rechazo, confirmación o resultado. Una fila es un problema. Si ocurrió muchas veces, la columna **Repeats** (repeticiones) dice cuántas. **Where** (dónde) indica a qué modelo o a qué elemento se refiere.
 
 ![page] La página de notificaciones con la pestaña de los fallos abierta
 
@@ -42,4 +42,4 @@ Cuando se abre la página, todos los mensajes que ha cargado cuentan como leído
 - **Una fila dice `1000+`.** Después de 1000 veces en una ventana, el mismo mensaje ya no se anota más. Corrija primero su causa.
 - **Faltan mensajes antiguos.** La página solo carga los más nuevos, y lo dice. Los anteriores siguen en el archivo.
 - **La barra lateral dice que no se pudieron leer las notificaciones.** No se puede acceder a la carpeta de datos, o responde demasiado despacio. Compruebe que su unidad está conectada y que usted tiene permiso para leerla.
-- **Hay un secreto encontrado.** La tarea no se detuvo, y los modelos han visto lo que mostró el comando. También está guardado en la carpeta de la tarea. Si el secreto es real, cambie la contraseña o la clave. Después cambie el comando para que no lo muestre más.
+- **Se ha encontrado un secreto.** La tarea no se detuvo, y los modelos han visto lo que mostró el comando. También está guardado en la carpeta de la tarea. Si el secreto es real, cambie la contraseña o la clave. Después cambie el comando para que no lo muestre más.
