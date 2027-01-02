@@ -93,14 +93,19 @@ public sealed class TheClisAreUpdatedFromOutsideTests : IDisposable
     }
 
     [Theory]
-    [InlineData("")]
-    [InlineData("[{")]
-    public async Task WithAVendorFileThatSaysNothingNoVersionComesIntoUseUntried(string vendors)
+    [InlineData("", "")]
+    [InlineData("[{", "[{")]
+    // The server still offers the last good list, which has no vendor for this CLI. The edit under way may be the one that adds it.
+    [InlineData("""[{ "id": "codex", "runtime": "codex", "models": ["m"], "slots": ["a"] }]""", "[{")]
+    public async Task WithAVendorFileThatSaysNothingNoVersionComesIntoUseUntried(string atTheStart, string now)
     {
         _host.SystemdStarts();
-        File.WriteAllText(Path.Combine(_host.Data, "vendors.json"), vendors);
+        var file = Path.Combine(_host.Data, "vendors.json");
+        File.WriteAllText(file, atTheStart);
+        var server = _host.Server();
+        File.WriteAllText(file, now);
 
-        (await Change(_host.Server(), "1.0.0")).Step.Should().Be("failed");
+        (await Change(server, "1.0.0")).Step.Should().Be("failed");
 
         InUse.Should().BeEmpty();
     }
