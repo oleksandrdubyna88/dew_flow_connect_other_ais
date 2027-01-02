@@ -1,10 +1,10 @@
 import { hostname } from 'node:os';
-import { join, resolve, sep } from 'node:path';
+import { join } from 'node:path';
 import * as vscode from 'vscode';
 import { adoptionSentence, defaultSideName, FolderReport, sideRefusal, sidesIn } from './dataChoice';
 import { copyFinishedJobs, ROLE_JOBS, type JobFiles, type JobReader } from './roleJobsMove';
 import { chosenRoot, coaiDataDir, DATABASE_FILE, DATA_TO_MOVE, dataSideName, defaultDataDir, directoryFor, serverEnv } from './dataDir';
-import { backupOfferAfterMove, destinationPlaceRefusal, destinationRefusal, logsStrandedInTheRoot, MoveRecord, sourceRefusal, sourceWarning, StorageFingerprint, verificationFailure } from './dataMove';
+import { backupOfferAfterMove, destinationPlaceRefusal, destinationRefusal, isInside, logsStrandedInTheRoot, MoveRecord, sourceRefusal, sourceWarning, StorageFingerprint, verificationFailure } from './dataMove';
 import { writeMove } from './moveRecord';
 import { notify, notifyAndAsk, notifyThen } from './notify';
 import { overlaySide, reportRefusal, saveDataFolder } from './sideConfig';
@@ -618,20 +618,6 @@ export async function moveDataDirectory(
     );
   }
   await tellClientsToCatchUp(context, landing.fsPath);
-}
-
-/**
- * Whether one path is the other, or sits inside it — the platform's own comparison.
- *
- * <p>Case-insensitive on Windows, where `C:\Coai` and `c:\coai` are one directory, and a separator
- * is appended before the prefix test so `C:\coai2` is not read as living inside `C:\coai`.</p>
- */
-export function isInside(outer: string, inner: string): boolean {
-  const fold = (path: string): string => (process.platform === 'win32' ? path.toLowerCase() : path);
-  const a = fold(resolve(outer));
-  const b = fold(resolve(inner));
-
-  return b === a || b.startsWith(a.endsWith(sep) ? a : `${a}${sep}`);
 }
 
 /** VS Code's reads, shaped for the role jobs' move: the entries of a folder, and a file's text, each empty when it cannot be read. */

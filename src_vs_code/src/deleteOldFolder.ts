@@ -1,9 +1,8 @@
 import * as vscode from 'vscode';
 import { asText } from './asText';
-import { isInside } from './dataCommands';
 import { coaiDataDir } from './dataDir';
-import { deleteRefusalForBackup, deleteRefusalForRealPaths, mayDeleteTheOldCopy, type MoveRecord, sourceChangedSince, type StorageFingerprint } from './dataMove';
-import { type FolderInUse, isGone, isStill, readMove, useRefusal, writeMove } from './moveRecord';
+import { deleteRefusalForBackup, deleteRefusalForRealPaths, type FolderInUse, isGone, isInside, mayDeleteTheOldCopy, type MoveRecord, sourceChangedSince, type StorageFingerprint, useRefusal } from './dataMove';
+import { isStill, readMove, writeMove } from './moveRecord';
 import { notify, notifyAndAsk } from './notify';
 import { backupFolderThisSide, overlaySide, storedDataDir } from './sideConfig';
 
@@ -40,11 +39,11 @@ export async function deleteTheOldDataFolder(context: vscode.ExtensionContext, c
   });
 }
 
-/** The record as the page may show it: nothing when the old folder is used again, or when it cannot be told which folder is used. A read of memory. */
+/** The record as the page may show it: nothing when the old folder is used again by this window or in this side's settings, or when it cannot be told which folder is used. A read of memory. */
 export function moveShown(context: vscode.ExtensionContext): MoveRecord | undefined {
   const record = readMove(context.globalState, overlaySide(context));
   try {
-    return record === undefined || isInside(record.from, coaiDataDir()) ? undefined : record;
+    return record === undefined || [coaiDataDir(), storedDataDir(context)].some((used) => isInside(record.from, used)) ? undefined : record;
   } catch {
     return undefined; // The name of this side cannot be used; the page says so in its own place.
   }
@@ -80,17 +79,14 @@ const refusalBefore = async (context: vscode.ExtensionContext, record: MoveRecor
 const NOT_COUNTED: StorageFingerprint = { rounds: 0, sessions: 0, usageLines: 0, read: true };
 
 /**
- * The same again after the question, which may have been open for hours, and the last read before the delete: the counts of the old folder, because a server that this extension can neither stop nor see may have written to it since the copy.
+ * After the question, which may have been open for hours: the counts of the old folder, because a server that this extension can neither stop nor see may have written to it since the copy; then its use and the backup again; the record last.
  */
 async function refusalAfter(context: vscode.ExtensionContext, record: MoveRecord, countAt: CountAt, startedWith: string): Promise<Refusal | undefined> {
-  const changed = (): Refusal | undefined => (isStill(context.globalState, overlaySide(context), record)
-    ? undefined
-    : refusalOf('delete-refused-the-move-changed', `${record.from} is not deleted: another window changed this side's data folder while the question was open. Look at Setup again.`));
-
-  return changed()
-    ?? refusalOf('delete-refused-the-old-folder-changed', sourceChangedSince(record, await countAt(record.from)))
+  return refusalOf('delete-refused-the-old-folder-changed', sourceChangedSince(record, await countAt(record.from)))
     ?? await folderRefusal(context, record.from, startedWith)
-    ?? changed();
+    ?? refusalOf('delete-refused-the-move-changed', isStill(context.globalState, overlaySide(context), record)
+      ? ''
+      : `${record.from} is not deleted: another window changed this side's data folder while the question was open. Look at Setup again.`);
 }
 
 async function folderRefusal(context: vscode.ExtensionContext, old: string, startedWith: string): Promise<Refusal | undefined> {
@@ -102,7 +98,7 @@ async function folderRefusal(context: vscode.ExtensionContext, old: string, star
 
 const usedRefusal = async (context: vscode.ExtensionContext, old: string, startedWith: string): Promise<string> => {
   try {
-    return await useRefusal(old, foldersInUse(context, startedWith), isInside);
+    return await useRefusal(old, foldersInUse(context, startedWith));
   } catch (error) {
     return `${old} is not deleted: it cannot be told which data folder coai uses (${asText(error)}).`;
   }

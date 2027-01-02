@@ -5,9 +5,9 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import type { MoveRecord, StorageFingerprint } from '../dataMove';
+import { isGone, type MoveRecord, type StorageFingerprint, useRefusal } from '../dataMove';
 import { SHELL_KEY } from '../hostRuntime';
-import { readMove, useRefusal, writeMove } from '../moveRecord';
+import { readMove, writeMove } from '../moveRecord';
 import { createRuntime } from '../runtimeState';
 import { movedFromHtml } from '../setupTab';
 import { ownedTemp } from './ownedTemp';
@@ -16,7 +16,6 @@ import { extensionContext, installEditor, recordingEditor, writeProbe } from './
 /** Issue #1293: a window offered to delete the old data folder of another machine, and nothing compared that folder with the one in use. */
 const HELD: StorageFingerprint = { rounds: 3, sessions: 2, usageLines: 1, read: true };
 const moved = (from: string, to: string): MoveRecord => ({ from, to, verified: true, held: HELD });
-const within = (outer: string, inner: string): boolean => inner === outer || inner.startsWith(`${outer}/`);
 const linkable = process.platform !== 'win32';
 
 interface Memory { get: (key: string) => undefined; update: (key: string, value: unknown) => Promise<void> }
@@ -40,24 +39,30 @@ test('a move is known to its own side only, the value without a side to none, an
   assert.deepEqual(readMove(store, 'wsl'), { from: '/a', to: '/b', verified: true });
 });
 
-test('a folder in use is not deleted, however the way to it is spelled, and a folder that cannot be looked at is taken for one', { skip: !linkable }, async () => {
+test('a folder in use is not deleted, however the way to it goes, and a folder that cannot be looked at is taken for one', { skip: !linkable }, async () => {
   const root = ownedTemp('folder-in-use');
   const at = (...parts: string[]): string => join(root, ...parts);
   ['old/part', 'old2', 'live', 'elsewhere'].forEach((one) => { mkdirSync(at(one), { recursive: true }); });
   symlinkSync(at('old', 'part'), at('elsewhere', 'into'));
   symlinkSync(at('live'), at('old', 'current'));
   symlinkSync(at('old'), at('alias'));
-  const why = (folder: string): Promise<string> => useRefusal(at('old'), [{ folder, cure: 'The cure.' }], within);
+  symlinkSync(join('old', 'current'), at('chain')); // Ends in `live`, and stands outside: only the link in the middle is in the old folder.
+  symlinkSync(at('circle'), at('circle'));
+  const why = (folder: string): Promise<string> => useRefusal(at('old'), [{ folder, cure: 'The cure.' }]);
 
-  for (const used of [at('old'), at('old', 'part'), at('elsewhere', 'into'), at('alias', 'current')]) {
+  for (const used of [at('old'), at('old', 'part'), at('elsewhere', 'into'), at('alias', 'current'), at('chain')]) {
     assert.match(await why(used), /is still in use\. The cure\./u, used);
   }
   assert.equal(await why(at('old2')), '', 'a longer name is another folder');
-  assert.equal(await why(at('live', 'never-made')), '', 'a folder that was never made holds nothing');
+  for (const unknown of [at('live', 'away'), at('circle')]) {
+    assert.match(await why(unknown), /cannot be told/u, unknown);
+  }
+});
 
-  const unread = (code: string) => (path: string): Promise<string> => (path === at('old') ? Promise.resolve(path) : Promise.reject(Object.assign(new Error(code), { code })));
-  assert.match(await useRefusal(at('old'), [{ folder: '/drive/x', cure: '' }], within, unread('EACCES')), /cannot be told/u);
-  assert.match(await useRefusal(at('old'), [{ folder: '/drive/x', cure: '' }], within, unread('ENOENT')), /cannot be told/u, 'nothing of the way is there: the drive is away');
+test('an old folder counts as removed only when the folder above it can be read', { skip: !linkable }, async () => {
+  const root = ownedTemp('folder-gone');
+  symlinkSync(join(root, 'away'), join(root, 'link'));
+  assert.deepEqual(await Promise.all(['removed', 'link', join('drive', 'old')].map((one) => isGone(join(root, one)))), [true, false, false]);
 });
 
 interface Probe extends Pick<typeof import('../deleteOldFolder'), 'deleteTheOldDataFolder' | 'moveShown'>, Pick<typeof import('../sideConfig'), 'overlaySide' | 'saveDataFolder'>, Pick<typeof import('../coaiInstall'), 'overlayKey'>, Pick<typeof import('../installer'), 'thisSide'> {}
@@ -69,6 +74,8 @@ interface World {
   readonly old: string;
   readonly now: string;
   readonly record: () => MoveRecord | undefined;
+  /** Another window of this side goes back to the old folder: it writes the stored choice, and this one still holds the new folder. */
+  readonly choosesInAnotherWindow: () => Promise<void>;
   /** What happens while the question is open; the person then says yes. */
   whileAsked: () => Promise<void>;
   whileDeleted: () => Promise<void>;
@@ -97,6 +104,7 @@ async function inWorld(body: (world: World) => Promise<void>): Promise<void> {
     const world: World = {
       probe, context: context as never, store: context.globalState, old, now, asked: 0, said: [],
       record: () => readMove(context.globalState, probe.overlaySide(context as never)),
+      choosesInAnotherWindow: () => context.globalState.update(probe.overlayKey(probe.thisSide((context as unknown as { globalStorageUri: never }).globalStorageUri)), { dataDirectory: old, dataSide: '' }),
       whileAsked: async () => undefined,
       whileDeleted: async () => undefined,
       press: (startedWith = now) => probe.deleteTheOldDataFolder(context as never, async () => HELD, startedWith),
@@ -128,8 +136,7 @@ test('the old folder of this side is deleted after the question, and its record 
 
 test('what another window did while the question was open keeps the folder', async () => {
   await inWorld(async (world) => {
-    // Another window writes the stored choice; this one still holds the new folder.
-    world.whileAsked = () => world.store.update(world.probe.overlayKey(world.probe.thisSide((world.context as { globalStorageUri: never }).globalStorageUri)), { dataDirectory: world.old, dataSide: '' });
+    world.whileAsked = world.choosesInAnotherWindow;
     await world.press();
     assert.deepEqual([world.asked, existsSync(world.old)], [1, true], 'the side went back to the old folder');
   });
@@ -165,10 +172,17 @@ test('Setup shows the move of this side, and not when the old folder is the one 
   const page = (): string => movedFromHtml(world.probe.moveShown(world.context));
   assert.match(page(), /Delete the old folder…/u);
 
+  process.env['COAI_DATA_DIR'] = world.old;
+  assert.equal(page(), '', 'the environment of this window names it');
+  delete process.env['COAI_DATA_DIR'];
+
   for (const back of [world.old, join(world.old, 'inner')]) {
     await world.probe.saveDataFolder(world.context, back, '');
     assert.equal(page(), '', back);
   }
+  await world.probe.saveDataFolder(world.context, world.now, '');
+  await world.choosesInAnotherWindow();
+  assert.equal(page(), '', 'another window of this side went back to it');
   await world.probe.saveDataFolder(world.context, world.now, 'not/a/name');
   assert.equal(page(), '');
 
