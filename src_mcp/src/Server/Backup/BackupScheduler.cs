@@ -103,12 +103,13 @@ internal static class BackupScheduler
     /// <summary>One look: the settings, the due rule over the state file, the lease probe, and the launch.</summary>
     internal static async Task<BackupCheck> CheckOnceAsync(BackupSchedulerOptions options, CancellationToken ct)
     {
-        if (BackupSettings.Read(options.Env) is not BackupSettingsRead.Usable usable)
+        var env = BackupSettings.Layered(options.Env);
+        if (BackupSettings.Read(env) is not BackupSettingsRead.Usable usable)
         {
             return BackupCheck.Refused;
         }
 
-        return Skipped(usable.Settings, options) ?? await LaunchAsync(usable.Settings, options, ct);
+        return Skipped(usable.Settings, options) ?? await LaunchAsync(usable.Settings, options with { Env = env }, ct);
     }
 
     /// <summary>Why nothing is started now, or null when a backup is due and free to start.</summary>

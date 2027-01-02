@@ -46,6 +46,23 @@ public sealed record BackupSettings
     /// <summary>With no folder nothing is backed up, whatever the schedule says.</summary>
     public bool RunsBackups => Schedule != BackupSchedule.Off && HasFolder;
 
+    /// <summary>
+    /// What every road of a backup reads its settings through: the environment over the settings file of the data folder, which is where a person's choice in the extension is written.
+    /// The file is read each time, so a folder chosen now is used by the next look; it is never written.
+    /// </summary>
+    internal static Func<string, string?> Layered(Func<string, string?> env)
+    {
+        try
+        {
+            return Roles.RolesMode.Layered(env);
+        }
+        catch (InvalidOperationException)
+        {
+            // A data side that is refused names no file; Read says so in its own sentence.
+            return env;
+        }
+    }
+
     /// <summary>The settings, or the one refusal that stops a backup. The schedule word is checked first: an unknown word runs no backup.</summary>
     public static BackupSettingsRead Read(Func<string, string?> env)
     {

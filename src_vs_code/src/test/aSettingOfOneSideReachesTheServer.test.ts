@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { ownedTemp } from './ownedTemp';
-import { bundleText, extensionContext, installEditor, recordingEditor, writeShell } from './shellHarness';
+import { bundleText, extensionContext, installEditor, recordingEditor, writeProbe, writeShell } from './shellHarness';
 
 /** Both files are written by the real disk, so this waits on the clock, bounded. */
 async function until(done: () => boolean, what: string): Promise<void> {
@@ -34,11 +34,12 @@ test('the backup folder a person chooses is in the file the server reads, with t
   (globalThis as unknown as Record<symbol, unknown>)[Symbol.for('coai.shell')] = undefined;
   const file = join(data, 'settings.json');
   const said = (): string => (existsSync(file) ? readFileSync(file, 'utf8') : '');
+  const backsUpInto = (): string | undefined => (said() === '' ? undefined : (JSON.parse(said()) as Record<string, string>)['COAI_BACKUP_DIR']);
   const editor = recordingEditor();
   (editor.vscode['window'] as Record<string, unknown>)['showOpenDialog'] = async () => {
     // The person chooses after the start has written the file, so only the choice itself can bring the folder into it.
     await until(() => said() !== '', 'the first settings file');
-    assert.ok(!said().includes('other-drive'));
+    assert.equal(backsUpInto(), undefined);
 
     return [{ fsPath: chosen }];
   };
@@ -56,10 +57,41 @@ test('the backup folder a person chooses is in the file the server reads, with t
     const choose = editor.commands.get('coai.changeBackupDirectory');
     assert.ok(choose !== undefined);
     await choose();
-    await until(() => said().includes(JSON.stringify(chosen)), 'the chosen folder in the settings file');
+    await until(() => backsUpInto() === chosen, 'the chosen folder in the settings file');
   } finally {
     await entry.deactivate();
     restore();
     if (before === undefined) { delete process.env['COAI_DATA_DIR']; } else { process.env['COAI_DATA_DIR'] = before; }
+  }
+});
+
+test('a chosen data folder is announced once, when both its halves are kept; a refused one is not', async () => {
+  const dir = ownedTemp('data-folder-announced');
+  await writeProbe(dir, 'probe', "export { saveChoice } from '../src/dataCommands'; export { onOverlayWritten } from '../src/sideConfig';");
+  const editor = recordingEditor();
+  const restore = installEditor(editor);
+  try {
+    const probe = createRequire(__filename)(join(dir, 'modules', 'probe.js')) as Pick<typeof import('../dataCommands'), 'saveChoice'> & Pick<typeof import('../sideConfig'), 'onOverlayWritten'>;
+    const context = extensionContext(dir, 3) as unknown as { globalState: { update: (key: string, value: unknown) => Promise<void> } };
+    const keep = context.globalState.update;
+    const kept: unknown[] = [];
+    let refusesAfter = Infinity;
+    context.globalState.update = (key, value) => {
+      if (kept.length >= refusesAfter) { return Promise.reject(new Error('refused')); }
+      kept.push(value);
+
+      return keep(key, value);
+    };
+    const heard: [string, number][] = [];
+    probe.onOverlayWritten((what) => { heard.push([what, kept.length]); });
+
+    assert.equal(await probe.saveChoice(context as never, '/mnt/new', 'wsl'), 'saved');
+    assert.deepEqual(heard, [['data-folder', 2]]);
+
+    refusesAfter = 3;
+    assert.equal(await probe.saveChoice(context as never, '/mnt/other', 'wsl'), 'refused');
+    assert.equal(heard.length, 1);
+  } finally {
+    restore();
   }
 });
