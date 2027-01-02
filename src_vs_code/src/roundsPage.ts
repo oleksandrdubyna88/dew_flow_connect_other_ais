@@ -60,8 +60,8 @@ export class RoundsPage {
       this.pages += 1;
       this.panel.consults.reset();
     }
-    this.log.show(this.regions(true));
     void this.files.look();
+    this.log.show(this.regions(true));
   }
 
   /** An open page again, from what is known. Waits for nothing. */
@@ -90,6 +90,13 @@ export class RoundsPage {
       this.draw(); // a tab that nobody has asked for yet is asked now
       await this.reads.refresh(...pressed);
       this.draw();
+      await this.rebuilt(pressed);
+    }
+  }
+
+  /** The Consultations tab is built from the log, so another log asks for it again. */
+  private async rebuilt(pressed: readonly Pressed[]): Promise<void> {
+    if (pressed.includes('log')) {
       await this.reads.settled('consults');
       this.draw();
     }
@@ -167,6 +174,7 @@ export class RoundsPage {
     if (read !== undefined) {
       return { sessions: read.sessions, ledger: [], filling: '' };
     }
+    this.files.lookOnce();
     const { sessions, filling } = this.files.state();
     const ledger = this.reads.look({ name: 'ledger', key: this.own(), limitMs: LIMIT_MS, ttlMs: 0, read: () => this.panel.usageLines() }, afresh);
 

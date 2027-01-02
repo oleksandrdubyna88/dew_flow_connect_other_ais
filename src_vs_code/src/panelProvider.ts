@@ -5024,6 +5024,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   /** Every spending line on this side: `coai-mcp`'s ledger, and the extension's probe ledger beside it (story 3.3). */
   /** Both files of the ledger as one list, which is the same list for as long as neither file changed. */
   private usageAll: { readonly parts: readonly (readonly UsageEntry[])[]; readonly lines: readonly UsageEntry[] } = { parts: [], lines: [] };
+  /** By path: the window may get another folder. */
   private readonly usageFiles = new Map<string, { readonly stamp: string; readonly lines: readonly UsageEntry[] }>();
 
   private async readUsage(): Promise<readonly UsageEntry[]> {
@@ -5039,21 +5040,23 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   private async readUsageFile(name: string): Promise<readonly UsageEntry[]> {
     const file = vscode.Uri.joinPath(this.dataDir, name);
     const stamp = await this.ledgerStamp(file.fsPath);
-    const held = this.usageFiles.get(name);
-    if (held !== undefined && held.stamp === stamp) {
+    const held = this.usageFiles.get(file.fsPath) ?? { stamp: '', lines: NO_LINES };
+    if (held.stamp === stamp) {
       return held.lines;
     }
-    const lines = stamp === '' ? NO_LINES : await this.usageLinesOf(file);
-    this.usageFiles.set(name, { stamp, lines });
+    const lines = await this.usageLinesOf(file);
+    const now = lines === undefined ? held : { stamp, lines };
+    this.usageFiles.set(file.fsPath, now);
 
-    return lines;
+    return now.lines;
   }
 
-  private async usageLinesOf(file: vscode.Uri): Promise<readonly UsageEntry[]> {
+  /** Nothing while it cannot be read, as when somebody is writing it: what was known stands then, and the next read tries again. */
+  private async usageLinesOf(file: vscode.Uri): Promise<readonly UsageEntry[] | undefined> {
     try {
       return parseUsage(new TextDecoder().decode(await vscode.workspace.fs.readFile(file)));
     } catch {
-      return NO_LINES; // nothing has run yet, which the chart says in words
+      return undefined;
     }
   }
 }

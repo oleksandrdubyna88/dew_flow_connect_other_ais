@@ -1,8 +1,10 @@
+import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import type { ShownStore } from '../roundStores';
+import { bundledLogModule, runningDomPage } from './roundsLogPageHarness';
 import { askedSoFar, DATA, NEVER, type Page, panel, type Rig, turn, until, words } from './panelRig';
 
 /** The Review rounds page is there at once and fills in (issue #1291): it used to be made after each session file, the ledger and two processes had answered. */
@@ -43,8 +45,7 @@ test('CRITICAL: with every read hanging the page is there, and each tab says tha
   const { page } = rig.openRounds();
   await until('the first rows push', () => pushes(page).length > 0);
 
-  assert.match(words(page.documents[0]!), /Reading the log…/);
-  assert.doesNotMatch(words(page.documents[0]!), /No rounds yet/);
+  assert.equal(runningDomPage(bundledLogModule(), [], page.documents[0]).element('empty').textContent, 'Reading the log…');
   assert.deepEqual(last(page), { ...last(page), filling: 'reading', rows: [] });
   for (const type of ['usage', 'spots', 'consultations', 'qconsults']) {
     assert.match(tab(page, type), /Reading the log…/, type);

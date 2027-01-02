@@ -5,7 +5,7 @@ import { withinTheClock } from './withinTheClock';
  * The session files of the window's folder, kept in memory (issue #1291).
  *
  * <p>The Review rounds page used to read and parse every one of them, one after another, before it was on the screen and again at each refresh. Here
- * {@link SessionFiles.state} answers at once with what was read so far, and {@link SessionFiles.look} reads only what changed, a few files side by side.</p>
+ * {@link SessionFiles.state} answers at once with what was read so far, and {@link SessionFiles.look} reads what changed, a few files side by side; a file with a running round and one written just before it was read are read once more.</p>
  *
  * <p>No `vscode` here: the disk and the clock are handed in, so a test drives all of it.</p>
  */
@@ -19,7 +19,6 @@ export interface SessionFilesPorts {
   readonly read: (folder: string, name: string) => Promise<SessionFile | undefined>;
   /** More is known than before: said while files land, and when a look ends. */
   readonly changed: () => void;
-  readonly now?: () => number;
 }
 
 export interface FileStamp {
@@ -37,14 +36,14 @@ export interface SessionsNow {
 
 /** Node has four file threads, and the rest of the window needs one of them. */
 const SIDE_BY_SIDE = 3;
-/** A call that takes longer hangs: its worker goes on without it. */
-export const HANGS_MS = 10_000;
+/** A call that takes longer hangs: it keeps the thread of its worker, which ends, and the other workers go on. */
+const HANGS_MS = 10_000;
 /** Each call that hangs keeps one of the four threads. With so many in one folder nothing more is asked of it. */
 const HANGING_AT_MOST = 2;
 /** A file written so shortly before it was read may be written again in the same tick of its disk's clock: some shares count in two seconds. */
 const TICK_MS = 2_000;
 /** How often the owner is told while files land. */
-export const TELL_MS = 2_000;
+const TELL_MS = 2_000;
 
 interface Kept {
   readonly session: SessionFile;
@@ -62,6 +61,7 @@ interface Folder {
   readonly unread: Set<string>;
   /** As the last look left it. */
   filling: Filling;
+  endedAt: number;
 }
 
 interface Look {
@@ -70,20 +70,18 @@ interface Look {
   again: boolean;
 }
 
-const begin = (path: string): Folder => ({ path, kept: new Map(), there: new Set(), unread: new Set(), filling: 'reading' });
+const begin = (path: string): Folder => ({ path, kept: new Map(), there: new Set(), unread: new Set(), filling: 'reading', endedAt: Number.NEGATIVE_INFINITY });
 
 export class SessionFiles {
   private of = begin('');
   private looking: Look | undefined;
-  private endedAt = Number.NEGATIVE_INFINITY;
   /** The calls that hang, over all looks and folders: they hold threads of the one process. */
   private readonly hanging = new Set<string>();
   private toldAt = Number.NEGATIVE_INFINITY;
-  private readonly now: () => number;
+  /** Something changed that the owner was not told of. */
+  private news = false;
 
-  constructor(private readonly ports: SessionFilesPorts) {
-    this.now = ports.now ?? Date.now;
-  }
+  constructor(private readonly ports: SessionFilesPorts) {}
 
   state(): SessionsNow {
     const of = this.here();
@@ -99,27 +97,36 @@ export class SessionFiles {
 
       return this.looking.done;
     }
+    const before = this.looking?.done;
     const mine: Look = { of, again: false, done: Promise.resolve() };
     this.looking = mine;
-    mine.done = this.rounds(mine);
+    mine.done = this.rounds(mine, before);
 
     return mine.done;
   }
 
   /** {@link look}, unless the last one ended less than `everyMs` ago. */
   lookIfDue(everyMs: number): void {
-    if (this.looking === undefined && this.now() - this.endedAt >= everyMs) {
+    const of = this.here();
+    if (this.looking?.of !== of && Date.now() - of.endedAt >= everyMs) {
       void this.look();
     }
   }
 
-  private async rounds(mine: Look): Promise<void> {
+  /** {@link look}, when nobody has looked at this folder yet: the window may have got another one. */
+  lookOnce(): void {
+    this.lookIfDue(Number.POSITIVE_INFINITY);
+  }
+
+  /** The look at the folder before this one ends first: what it still asks holds threads too. */
+  private async rounds(mine: Look, before: Promise<void> | undefined): Promise<void> {
+    await before;
     do {
       mine.again = false;
       await this.lookAt(mine.of);
-      this.ports.changed();
+      this.tell();
     } while (mine.again && this.of === mine.of);
-    this.endedAt = this.now();
+    mine.of.endedAt = Date.now();
     if (this.looking === mine) {
       this.looking = undefined;
     }
@@ -135,18 +142,35 @@ export class SessionFiles {
   }
 
   private async lookAt(of: Folder): Promise<void> {
-    const listed = await this.bounded(`${of.path}/`, () => this.ports.list(of.path));
-    if (listed.value !== undefined) {
-      this.follow(of, listed.value);
-      await this.readAll(of, [...listed.value]);
+    const isWhole = this.goesOn(of) && await this.readListed(of);
+    this.fills(of, isWhole ? '' : 'unread');
+  }
+
+  /** Whether everything of the folder is known now. */
+  private async readListed(of: Folder): Promise<boolean> {
+    const { value: names } = await this.bounded(`${of.path}/`, () => this.ports.list(of.path));
+    if (names === undefined) {
+      return false;
     }
-    of.filling = listed.value !== undefined && of.unread.size === 0 ? '' : 'unread';
+    this.follow(of, names);
+    await this.readAll(of, [...names]);
+
+    return of.unread.size === 0;
+  }
+
+  private fills(of: Folder, filling: Filling): void {
+    this.news ||= of.filling !== filling;
+    of.filling = filling;
+  }
+
+  private forget(of: Folder, name: string): void {
+    this.news = of.kept.delete(name) || this.news;
   }
 
   /** What left the folder is forgotten, and what came is not read yet. */
   private follow(of: Folder, names: readonly string[]): void {
     of.there = new Set(names);
-    [...of.kept.keys()].filter((name) => !of.there.has(name)).forEach((name) => of.kept.delete(name));
+    [...of.kept.keys()].filter((name) => !of.there.has(name)).forEach((name) => { this.forget(of, name); });
     of.unread.clear();
     names.filter((name) => !of.kept.has(name)).forEach((name) => of.unread.add(name));
   }
@@ -174,7 +198,7 @@ export class SessionFiles {
   }
 
   private goesOn(of: Folder): boolean {
-    return this.of === of && [...this.hanging].filter((what) => what.startsWith(`${of.path}/`)).length < HANGING_AT_MOST;
+    return this.of === of && this.workers() > 0 && [...this.hanging].filter((what) => what.startsWith(`${of.path}/`)).length < HANGING_AT_MOST;
   }
 
   /** The answer of one call, or nothing when it failed or hangs. One that hangs stays noted until it ends and is not asked a second time; what it still brings is taken. */
@@ -182,10 +206,11 @@ export class SessionFiles {
     if (this.hanging.has(what)) {
       return { hangs: false };
     }
-    const answer = call().catch(() => undefined).finally(() => { this.freed(what); });
-    const said = await withinTheClock(answer, HANGS_MS);
-    if (said.inTime) {
-      return { value: said.value, hangs: false };
+    let ended = false;
+    const answer = call().catch(() => undefined).finally(() => { ended = true; this.freed(what); });
+    await withinTheClock(answer, HANGS_MS);
+    if (ended) {
+      return { value: await answer, hangs: false };
     }
     this.hanging.add(what);
 
@@ -202,7 +227,7 @@ export class SessionFiles {
   private async one(of: Folder, name: string): Promise<void> {
     const stamp = await this.ports.stat(of.path, name);
     if (stamp === undefined) {
-      of.kept.delete(name);
+      this.forget(of, name);
     } else {
       await this.readIfOther(of, name, stamp);
     }
@@ -211,22 +236,34 @@ export class SessionFiles {
 
   private async readIfOther(of: Folder, name: string, stamp: FileStamp): Promise<void> {
     if (!isSame(of.kept.get(name)?.stamp, stamp)) {
-      const begun = this.now();
-      keep(of, name, await this.ports.read(of.path, name), begun - stamp.mtime > TICK_MS ? stamp : undefined);
+      const begun = Date.now();
+      const session = await this.ports.read(of.path, name);
+      this.news = true;
+      keep(of, name, session, begun - stamp.mtime > TICK_MS ? stamp : undefined);
     }
   }
 
   private tellSometimes(): void {
-    if (this.now() - this.toldAt >= TELL_MS) {
-      this.toldAt = this.now();
+    if (Date.now() - this.toldAt >= TELL_MS) {
+      this.tell();
+    }
+  }
+
+  /** A look that found nothing new is nobody's news: every row would be made again for it. */
+  private tell(): void {
+    if (this.news) {
+      this.news = false;
+      this.toldAt = Date.now();
       this.ports.changed();
     }
   }
 }
 
-/** What was read, unless the file left the folder meanwhile: a late answer does not bring it back. */
+/** What was read, unless the file left the folder meanwhile: a late answer does not bring it back. A whole text that is no session any more takes the old one away. */
 function keep(of: Folder, name: string, session: SessionFile | undefined, stamp: FileStamp | undefined): void {
-  if (session !== undefined && of.there.has(name)) {
+  if (session === undefined) {
+    of.kept.delete(name);
+  } else if (of.there.has(name)) {
     of.kept.set(name, { session, stamp: session.rounds.some((round) => round.status === 'running') ? undefined : stamp });
   }
 }
