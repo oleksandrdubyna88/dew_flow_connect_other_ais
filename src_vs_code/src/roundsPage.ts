@@ -44,6 +44,8 @@ export class RoundsPage {
   private priceLists = 0;
   /** The number of the page: a new one begins with its own period and choice of consultations, and shows none of the last one's. */
   private pages = 0;
+  /** How often a round of it ended since. A log that was asked for before that does not have the round. */
+  private ended = 0;
   /** The newest round of the window's own database, when it was last looked at. */
   private newest: string | undefined;
 
@@ -131,6 +133,7 @@ export class RoundsPage {
     }
     this.newest = store.newest;
     if (before !== undefined) {
+      this.ended += 1;
       this.panel.forgetRoundsLog();
       this.draw(true);
       void this.files.look();
@@ -183,7 +186,7 @@ export class RoundsPage {
 
   private logOf({ read, token }: ShownStore, afresh: boolean): Known<DbLog> {
     return read === undefined
-      ? this.reads.look({ name: 'log', key: token, limitMs: LIMIT_MS, ttlMs: 0, read: () => this.ownLog() }, afresh)
+      ? this.reads.look({ name: 'log', key: token, also: String(this.ended), limitMs: LIMIT_MS, ttlMs: 0, read: () => this.ownLog() }, afresh)
       : { value: read.log, reading: false };
   }
 

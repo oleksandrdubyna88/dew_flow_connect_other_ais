@@ -82,3 +82,15 @@ test('CRITICAL: only a page looked at again, or a press, reads again; the press 
   await press;
   assert.equal(reads.look(spec('k')).value, 'newest');
 });
+
+test('CRITICAL: a read that takes too long is no longer said to be running, and its late answer is shown all the same', async () => {
+  const { reads, asked, spec, repaints, pass } = rig();
+  reads.look(spec('k'));
+  pass(10_000);
+  assert.deepEqual(reads.look(spec('k'), true), { value: undefined, reading: false });
+  pass(1_000);
+  await asked[0]!.answer('late');
+  pass(1_000);
+  assert.deepEqual([reads.look(spec('k')), repaints()], [{ value: 'late', reading: false }, 2]);
+  assert.equal(asked.length, 1, 'a second question to a disk that is gone holds one thread more');
+});

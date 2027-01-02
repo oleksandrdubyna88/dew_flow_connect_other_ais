@@ -23,13 +23,16 @@ interface Disk {
   /** The calls that run now, and the most that ran at the same time. */
   running: number;
   most: number;
+  /** How often the disk was asked. */
+  asked: number;
   /** How often the owner was told. */
   told: number;
 }
 
 function disk(...names: readonly string[]): { readonly on: Disk; readonly sessions: SessionFiles } {
-  const on: Disk = { files: new Map(names.map((name) => [name, { stamp: LONG_AGO, session: session(name) }])), read: [], folder: '/a', hangs: () => false, onRead: () => undefined, running: 0, most: 0, told: 0 };
+  const on: Disk = { files: new Map(names.map((name) => [name, { stamp: LONG_AGO, session: session(name) }])), read: [], folder: '/a', hangs: () => false, onRead: () => undefined, running: 0, most: 0, asked: 0, told: 0 };
   const call = async <T>(name: string, answer: () => T): Promise<T> => {
+    on.asked += 1;
     on.running += 1;
     on.most = Math.max(on.most, on.running);
     await (on.hangs(name) ? never() : new Promise((next) => { setImmediate(next); }));
@@ -70,6 +73,10 @@ test('CRITICAL: a file that hangs holds no other one, is not asked twice, and th
   assert.equal(sessions.state().filling, 'unread');
   assert.ok(on.most <= 3, `${on.most} calls at once leave no thread for the rest of the window`);
 
+  const asked = on.asked;
+  await ended(sessions.look());
+  assert.deepEqual([on.running, on.asked - asked], [1, 6], 'the listing and the five others, and not the one that hangs');
+
   // The disk goes away: what is known stays, and it costs one more thread at most, however often somebody looks.
   on.hangs = () => true;
   on.files.forEach((file) => { file.stamp = { size: 11, mtime: 1 }; });
@@ -95,9 +102,10 @@ test('CRITICAL: a folder that is left while its disk hangs costs the next one no
   on.files.forEach((file) => { file.stamp = { size: 11, mtime: 1 }; });
   on.hangs = (name) => ['b', 'c', 'd'].includes(name);
   const old = sessions.look();
-  while (on.running < 3) {
+  for (let turns = 0; on.running < 3 && turns < 500; turns += 1) {
     await new Promise((next) => { setImmediate(next); });
   }
+  assert.equal(on.running, 3);
   on.folder = '/b';
   on.hangs = () => false;
   on.most = 0;

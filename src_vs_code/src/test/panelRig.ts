@@ -80,7 +80,7 @@ function holdNodesDisk(): void {
   }
 }
 
-/** A program that prints what the test says and ends; one the test does not speak for cannot be started. */
+/** A program that prints what the test says and ends, with another code than 0 when that is `exit:<code>`; one the test does not speak for cannot be started. */
 function program(target: string, args: readonly string[]): ProcessHandle {
   const answer = ask<string | undefined>(`run:${[target.split(/[\\/]/).at(-1), ...args].join(' ')}`, () => undefined, (text) => text).catch(() => undefined);
   const when = (then: (text: string) => void, otherwise = (): void => undefined): void => { void answer.then((text) => { (text === undefined ? otherwise : () => { then(text); })(); }); };
@@ -88,11 +88,13 @@ function program(target: string, args: readonly string[]): ProcessHandle {
 
   return {
     pid: 0, writeLine: () => true, writeAndEnd: () => true, stderrTail: () => '', kill: off,
-    onStdout: (listener) => { when(listener); return off; }, onLine: (listener) => { when((text) => { text.split('\n').forEach(listener); }); return off; },
-    onExit: (listener) => { when(() => { listener(0); }); }, onError: (listener) => { when(off, () => { listener('not there'); }); },
+    onStdout: (listener) => { when((text) => { listener(exitOf(text) === 0 ? text : ''); }); return off; }, onLine: (listener) => { when((text) => { text.split('\n').forEach(listener); }); return off; },
+    onExit: (listener) => { when((text) => { listener(exitOf(text)); }); }, onError: (listener) => { when(off, () => { listener('not there'); }); },
     terminate: () => Promise.resolve({ clean: true } as Awaited<ReturnType<ProcessHandle['terminate']>>),
   };
 }
+
+const exitOf = (text: string): number => Number(/^exit:(\d+)$/.exec(text)?.[1] ?? 0);
 
 const settings = new Map<string, unknown>();
 const shipped = new Map(Object.entries((JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as { contributes: { configuration: unknown } }).contributes.configuration as object)
