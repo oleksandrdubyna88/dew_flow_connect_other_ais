@@ -294,6 +294,12 @@ public sealed class GaugeReaderCrashHarnessTests : IDisposable
             var start = new ProcessStartInfo(exe) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
             start.ArgumentList.Add("--urls");
             start.ArgumentList.Add($"http://127.0.0.1:{port}");
+            // A test that runs beside this one sets its server's settings in the environment of the whole process (`TeamServer`).
+            foreach (var inherited in start.Environment.Keys.Where(name => name.StartsWith("Coai__", StringComparison.OrdinalIgnoreCase)).ToList())
+            {
+                start.Environment.Remove(inherited);
+            }
+
             foreach (var (name, value) in Settings(dataDir, temp, fakeCodexDirectory))
             {
                 start.Environment[name] = value;
