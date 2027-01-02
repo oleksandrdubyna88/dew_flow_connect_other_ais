@@ -12,6 +12,8 @@ It says these things:
 - The work passes the gates in this order: plan, code, tests, then the pull request. The coai review comes in addition to the AI's own review.
 - If the result of a task is a document, the AI sends that document to `review_document`. A large plan, of three or more epics, gets one review of the whole at the end, with `review_feature`.
 - Every plan says whether it changes the user interface or the architecture. A yes opens the design gate or the architecture gate: the AI draws two or three variants, and one is chosen before the code is written.
+- At fixed moments the AI asks another model for advice with `cons`: before a plan, when it is written, before drawings and before manual tests.
+- What no program can check, the AI brings to you as manual tests. It does not merge while such a test before the release waits.
 - Before the AI asks you a question, it asks other models, with `cons` or `consask`. Often they can answer it.
 - Once per task the AI reads your shared conventions.
 - At the end it reports each verdict, what was not reviewed, and which findings it declined and why.
@@ -22,7 +24,7 @@ An AI that has the tools does not always use them. The snippet is the instructio
 
 ## setup
 
-- Run **ConnectOtherAIs: Copy the coai snippet (v22)**. It is also in the `⋯` menu of the ConnectOtherAIs sidebar.
+- Run **ConnectOtherAIs: Copy the coai snippet (v24)**. It is also in the `⋯` menu of the ConnectOtherAIs sidebar.
 - Paste it into `AGENTS.md` in the top folder of the repository.
 - Claude Code reads `CLAUDE.md`. Put the line `@AGENTS.md` into that file. Codex reads `AGENTS.md` itself. For another tool, use the file that it reads, for example `GEMINI.md`.
 - Commit both files.

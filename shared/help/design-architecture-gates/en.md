@@ -32,7 +32,7 @@ To change how the gates work, open **Settings**, then **Reviews**, then **Stages
 
 ## usage
 
-Your AI draws the variants, and the models that are ticked for **reviews plans** review the drawings. Then the file appears in the sidebar, in the section **Design gates** or **Architecture gates**. The name of the terminal session that asks stands above it. If no file is there, press ⟳ to look again.
+Your AI draws the variants, and the models that are ticked for **reviews plans** review the drawings. Then it asks for advice once more, with `cons`. After that the file appears in the sidebar, in the section **Design gates** or **Architecture gates**. Its row names the repository and the branch. The name of the terminal session that asks stands above it. If no file is there, press ⟳ to look again.
 
 ![sidebar] Two files wait for a choice, each from a session of its own
 
@@ -47,7 +47,7 @@ Your AI draws the variants, and the models that are ticked for **reviews plans**
 
 If you like none of them, press **Neither** and write in the note what has to be different. Your AI then draws a new file.
 
-**What the page shows.** **Marks** colours what is added, changed and removed. **Narrow** and **Wide** open the texts: the problem, each variant with its good and bad sides, the effort and the risk. There one variant is marked **Recommended**. With **Interact** you can press the buttons inside a drawing. With **Move** you drag the drawing. The zoom changes all drawings together. The two small buttons at the right end save a copy of the page and show it on the full screen.
+**What the page shows.** **Marks** colours what is added, changed and removed. **Narrow** and **Wide** open the texts: the problem, each variant with its good and bad sides, the effort and the risk. There one variant is marked **Recommended**. With **Interact** you can press the buttons inside a drawing. With **Move** you drag the drawing. The zoom changes all drawings together. The two small buttons at the right end save a copy of the page and show it on the full screen. If a model that gives advice did not answer, the page says which one and why.
 
 ![texts] The drawing with its explanations at the right
 
@@ -63,7 +63,7 @@ A note takes up to 5 pictures, each up to 5 MB, and 12 MB together. They can be 
 
 **To talk about the drawings first,** press the button that begins with **Go to**. It copies the number of the file and opens the terminal of the AI that asks. Paste the number there and write your question.
 
-**Later** you find decided files in **Show review rounds**, on the tab **Gates**. It says what was chosen, when and by whom. Press a title to see all variants that were offered and your note.
+**Later** you find decided files in **Show review rounds**, on the tab **Gates**. It says what was chosen, when and by whom. Press a title to see all variants that were offered and your note. The manual tests that you sent are on the same tab.
 
 Your AI uses three server tools for this: `review_variants` for the review of the drawings, `show_variants` to show them to you, and `variant_choice` to wait for your answer.
 

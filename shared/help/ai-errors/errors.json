@@ -451,6 +451,146 @@
       "article": "the-consultant"
     },
     {
+      "id": "consultation-owed",
+      "seen": "was not had yet",
+      "where": "src_mcp/core/Consultation/ConsultDuties.cs",
+      "means": "A step of the work needs a question to another model first, and it was not asked. The message names the step: before_plan, after_plan, gate_architecture, gate_design or gate_manual.",
+      "check": "Call `status`. Its `nextStep` names the same step and says what to send.",
+      "do": "Call `cons` with this step, wait until the call ends, and read the answers. Then repeat the call that was refused. It is enough that the call ended: a model that does not answer does not stop you.",
+      "askPersonWhen": "Never for this message. If the person finds these questions too many, the switch is in Settings › Cons & consask › Cons.",
+      "article": "the-consultant"
+    },
+    {
+      "id": "consultation-manual-owed",
+      "seen": "before show_manual_tests: coai sends the checks it knows",
+      "where": "src_mcp/core/Consultation/ConsultDuties.cs",
+      "means": "You want to show a round of manual tests, and the consultation `gate_manual` of this round is missing. Each new round needs its own.",
+      "check": "Read your checks once more as the person will read them: the steps, what they must see, and why it needs a person.",
+      "do": "Call `cons` with step `gate_manual`. In `problem` put the steps, and say which one you doubt. Correct the text, then call `show_manual_tests`.",
+      "askPersonWhen": "Never for this message.",
+      "article": "the-consultant"
+    },
+    {
+      "id": "consultation-problem-short",
+      "seen": "with a step, problem needs at least",
+      "where": "src_mcp/core/Consultation/ConsultDuties.cs",
+      "means": "The question for this step is too short to get good advice.",
+      "check": "Count the characters of `problem`. At least 100 are needed.",
+      "do": "Say the task, what you chose, what you rejected and what you want to know. Then call `cons` again. The refused call cost nothing.",
+      "askPersonWhen": "You do not know yourself what the task is for.",
+      "article": "the-consultant"
+    },
+    {
+      "id": "consultation-same-question",
+      "seen": "this is the same question you asked for",
+      "where": "src_mcp/core/Consultation/ConsultDuties.cs",
+      "means": "You sent the same words for two different steps. Each step needs a question of its own.",
+      "check": "Look what is new since the earlier question: the written plan, or the drawing.",
+      "do": "Ask about what this step adds, for example where the written plan is weakest.",
+      "askPersonWhen": "Never for this message.",
+      "article": "the-consultant"
+    },
+    {
+      "id": "consultation-not-this-step",
+      "seen": "is asked before the first plan round, and this session is past it",
+      "where": "src_mcp/core/Consultation/ConsultDuties.cs",
+      "means": "The step that you named belongs to an earlier moment of the work.",
+      "check": "Call `status` and read `nextStep`. It names a question only when one is due.",
+      "do": "If you are stuck, call `cons` without a step. If not, go on with the work.",
+      "askPersonWhen": "Never for this message.",
+      "article": "the-consultant"
+    },
+    {
+      "id": "consultant-does-not-answer",
+      "seen": "not called: it does not answer",
+      "where": "src_mcp/src/Server/Consultation/Hello/HelloDesk.cs",
+      "means": "coai asks each model now and then if it can answer. This one did not, so it was not asked your question.",
+      "check": "Read the reason in the message, such as the quota or the sign-in, and since when.",
+      "do": "Go on with the answers of the others, or without advice. Do not ask again at once: coai asks the model itself from time to time.",
+      "askPersonWhen": "The reason is the sign-in. Ask the person to sign in again in the tool of that model.",
+      "article": "the-consultant"
+    },
+    {
+      "id": "manual-uncommitted",
+      "seen": "this checkout has uncommitted changes in tracked files",
+      "where": "src_mcp/src/Server/ManualTests/ManualGate.cs",
+      "means": "The manual tests are shown only for the commit that was reviewed. This checkout has changes that are not committed.",
+      "check": "Run `git status` and `git diff` in the checkout that you named.",
+      "do": "If the changes belong to the work, commit them and have code and tests reviewed again. If they are not yours, do not delete them. Use another checkout of the same branch.",
+      "askPersonWhen": "The changes are not yours, and you do not know whose they are.",
+      "article": "manual-tests"
+    },
+    {
+      "id": "manual-not-reviewed",
+      "seen": "What was not reviewed is not shown to the person",
+      "where": "src_mcp/src/Server/ManualTests/ManualGate.cs",
+      "means": "The branch has a newer commit than the one that the last tests round read.",
+      "check": "Compare the two commits in the message with `git log`.",
+      "do": "Call `review_code` with `again: true`, answer the findings with `resolve`, then do the same with `review_tests`. Then show the manual tests.",
+      "askPersonWhen": "Somebody else made the newer commit, and you do not know why.",
+      "article": "manual-tests"
+    },
+    {
+      "id": "manual-round-waits",
+      "seen": "already waits for the person and may be half filled in",
+      "where": "src_mcp/src/Server/ManualTests/ManualGate.cs",
+      "means": "A round of manual tests is open at the person. A new one would take its place, and answers that are not sent would be lost for the work.",
+      "check": "Call `manual_test_result` and see if the answers came.",
+      "do": "Wait for the answers and do other work meanwhile. Only if the round makes no sense any more, show a new one with `replaceReason`.",
+      "askPersonWhen": "You want to replace the round. Ask first if they have begun it.",
+      "article": "manual-tests"
+    },
+    {
+      "id": "manual-nothing-to-show",
+      "seen": "no check for a person is known for this repo+branch",
+      "where": "src_mcp/src/Server/ManualTests/ManualGate.cs",
+      "means": "There is no manual test for this work. The tests come from `acceptance` of `review_tests`, with `\"by\": \"person\"`.",
+      "check": "Call `status` and look whether the last tests round is resolved. Check that the path and the branch are right.",
+      "do": "If only a person can check something, send it in `acceptance` of `review_tests` and answer the findings. If nothing needs a person, go on without manual tests.",
+      "askPersonWhen": "Never for this message. Most work needs no manual test.",
+      "article": "manual-tests"
+    },
+    {
+      "id": "manual-failed-same-commit",
+      "seen": "failed on the commit that would be shown again",
+      "where": "src_mcp/src/Server/ManualTests/ManualRoundRules.cs",
+      "means": "The person said that this test failed, and the code is still the same.",
+      "check": "Read what the person wrote and their pictures with `manual_test_result`.",
+      "do": "Repair it and commit. Then `review_code` with `again: true`, `resolve`, `review_tests`, `resolve`, and show the next round.",
+      "askPersonWhen": "You cannot make the failure happen. Ask what they did before it.",
+      "article": "manual-tests"
+    },
+    {
+      "id": "manual-every-check",
+      "seen": "`tests` must hold every check",
+      "where": "src_mcp/src/Server/ManualTests/ManualRoundRules.cs",
+      "means": "A round has all tests that are still open, and your list has more or fewer.",
+      "check": "Compare the two lists of ids in the message.",
+      "do": "Send exactly the tests that the message names, and give the right `build` with them.",
+      "askPersonWhen": "Never for this message.",
+      "article": "manual-tests"
+    },
+    {
+      "id": "manual-too-many",
+      "seen": "a person is asked for as little as possible",
+      "where": "src_mcp/core/ManualTests/PersonCheckReader.cs",
+      "means": "You sent more tests for the person than are allowed: 5 before the release and 2 after it.",
+      "check": "For each test ask: can a program or you yourself check this?",
+      "do": "Do yourself what you can, and join what is seen in one place. If all are needed, say why in `overLimitReason`. The person reads it.",
+      "askPersonWhen": "Never for this message.",
+      "article": "manual-tests"
+    },
+    {
+      "id": "manual-check-left-out",
+      "seen": "leaves out the person's check",
+      "where": "src_mcp/core/ManualTests/ManualHistory.cs",
+      "means": "A test for the person is open, and your new `acceptance` does not have it. It cannot just disappear.",
+      "check": "Read the id of the test in the message, and how far it is.",
+      "do": "Put the test into `acceptance` again with the same id. A test after the release that nobody was asked yet can be dropped with a reason.",
+      "askPersonWhen": "The test makes no sense any more. The person can skip it on the page.",
+      "article": "manual-tests"
+    },
+    {
       "id": "jobs-at-cap",
       "seen": "a start is refused, never queued",
       "where": "src_mcp/src/Server/RoleJobs/RoleJobService.cs",

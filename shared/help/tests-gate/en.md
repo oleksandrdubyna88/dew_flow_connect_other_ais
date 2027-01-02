@@ -1,4 +1,4 @@
-<!-- words: tests, critical tests, additional tests, definition of done, acceptance, review_tests, test review -->
+<!-- words: tests, critical tests, additional tests, definition of done, acceptance, review_tests, test review, manual tests -->
 # The tests gate: are these the right tests?
 
 ## whatItIs
@@ -30,7 +30,7 @@ Your AI calls the gate with the tool `review_tests` when the tests are written a
 
 - **The tests**: the name of each test, its group, and the file it is in when there is one.
 - **The definition of done**: what must be true when the work is finished, in 200 characters or more.
-- **The acceptance checks**: what else is checked at the end, and who does it, your AI or you. A check for you needs a reason why an AI cannot do it. The list may be empty.
+- **The acceptance checks**: what else is checked at the end, and who does it, your AI or you. The list may be empty. A check for you needs a reason why no program and no AI can do it. It also says what to do and what you must see. At most 5 checks may come before a release and 2 after it. For more, your AI gives a reason.
 
 The server counts the tests before any model is asked:
 
@@ -41,11 +41,14 @@ If the count is wrong, the call is refused with the reason. No round is used up.
 
 Your AI answers each finding. The article on the gate explains the verdicts. With `revise` it changes the tests, commits them and calls the gate once more.
 
+The checks for you come after this gate. Your AI shows them in the section **Manual tests** of the sidebar. The article on manual tests says how you answer them.
+
 ![round] One round of the tests gate in the log, with a finding that was accepted (took) and one that was rejected (declined)
 
 ## whatCanGoWrong
 
 - **The call is refused because the code stage is open.** The code review has to be finished first: its last verdict is not `revise`, and all its findings are answered.
+- **The call is refused because of a check for you.** A part of it is missing, for example the steps or the reason. Your AI has to complete it. A check that already waits for you cannot be left out of the list.
 - **The call is refused because of the count.** Your AI has to delete or join Additional tests, in the files and in the list. If a test is in the wrong group, it corrects the list.
 - **Code changed while the tests were being fixed.** The code round did not see that change. Your AI answers the findings about the tests, and then calls `review_code` with `again: true`.
 - **The verdict is `not_reviewed`.** No model answered. The tests were not checked. The round in the log says why. Repair the cause, then ask your AI to call `review_tests` again.

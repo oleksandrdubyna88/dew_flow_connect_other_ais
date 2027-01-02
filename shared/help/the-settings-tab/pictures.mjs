@@ -1,4 +1,4 @@
-/** The sidebar with its five sections, and a place of the Settings page. */
+/** The sidebar with its six sections, and a place of the Settings page. */
 export async function pictures(kit) {
   const { DEFAULTS } = kit.from('settingsShape.js');
   const limits = kit.settings('reviews/limits', { settings: { ...DEFAULTS, conventionsSource: kit.data.CONVENTIONS } });

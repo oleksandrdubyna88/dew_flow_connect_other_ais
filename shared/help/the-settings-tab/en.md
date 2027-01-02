@@ -5,9 +5,9 @@
 
 The sidebar shows what you look at every day. The Settings page holds everything you set up once.
 
-![sidebar] The sidebar: five sections. A press on a heading opens it.
+![sidebar] The sidebar: six sections. A press on a heading opens it.
 
-The sidebar has five sections: **Notifications**, **Design gates**, **Architecture gates**, **Phrases** and **Bugz**. Below it stands a second view, **Saved sessions**.
+The sidebar has six sections: **Notifications**, **Design gates**, **Architecture gates**, **Manual tests**, **Phrases** and **Bugz**. Below it stands a second view, **Saved sessions**.
 
 The Settings page has seven tabs:
 

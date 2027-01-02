@@ -7,6 +7,8 @@
     "place:consultants/consultant": "Open **Cons & consask**, then **Cons**",
     "setting:coai.consultants": "**Claude Code asks**, **Codex asks**, **Gemini asks** or **Another client asks**",
     "setting:coai.consultEnabled": "**Let an AI use cons**",
+    "setting:coai.consMandatory": "**cons is mandatory before a plan, after it, and before every gate page**",
+    "setting:coai.consHelloMinutes": "**Check that the consultants answer, every so many minutes**",
     "setting:coai.consultTurns": "**Turns per consultation**",
     "setting:coai.consultCallsPerSession": "**Calls per session**",
     "setting:coai.consultIdleMinutes": "**Close an idle consultation after, minutes**",
@@ -18,13 +20,18 @@
   "pictures": {
     "settings": {
       "width": 872,
-      "height": 574,
-      "page": "fb8fad9350629ccb"
+      "height": 735,
+      "page": "d3bd0723b72d5bde"
     },
     "limits": {
       "width": 872,
       "height": 479,
-      "page": "13cded1acce0cd52"
+      "page": "5121d33af10c7491"
+    },
+    "statistics": {
+      "width": 1180,
+      "height": 620,
+      "page": "a8360effd80fb08b"
     }
   }
 }

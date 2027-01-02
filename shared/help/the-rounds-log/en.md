@@ -1,4 +1,4 @@
-<!-- words: log, history, rounds, filter, search, export, csv, conversations, consultations, questions, missing, blind spots, team server, administrator, database, recent rounds -->
+<!-- words: log, history, rounds, filter, search, export, csv, conversations, consultations, questions, missing, blind spots, team server, administrator, database, recent rounds, statistics, manual tests -->
 # The log: Show review rounds
 
 ## whatItIs
@@ -34,11 +34,11 @@ There is nothing to set up. To open the log, press the list button at the top of
 
 **Conversations** shows your chats with other models, one row for each turn.
 
-**Consultations** shows each time your AI was stuck and asked for advice: who asked whom, the problem, the advice and the cost. Press **record…** to write down how it ended, if your AI did not.
+**Consultations** shows each time your AI asked another model for advice, because it was stuck or because a step of its work needs it. A table by work says which step has its advice and where nobody answered. The list under it shows who asked whom, the problem, the advice and the cost. Press **record…** to write down how it ended, if your AI did not. The article about cons explains each word of the table.
 
 **Questions** shows the questions of your AI that other models were asked first, and what happened next. Press the number of models in a row to see each answer.
 
-**Gates** shows the design and architecture drawings on which a choice was made: which variant, when and by whom.
+**Gates** shows the design and architecture drawings on which a choice was made: which variant, when and by whom. The manual tests that you answered are there too, one row for each piece of work. Press the title of a row to see more.
 
 **What each AI has used** shows tokens, money and time. It has an article of its own.
 

@@ -13,7 +13,7 @@ export async function pictures(kit) {
     ],
   };
   const page = (more = '') => kit.settings('setup/mcp', over, { then: then + more });
-  const items = ['Install the MCP server…', 'Copy the MCP config block', 'Copy the coai snippet (v22)', '', 'Export config', 'Import config', '', 'CoAI: hosts read over ssh'];
+  const items = ['Install the MCP server…', 'Copy the MCP config block', 'Copy the coai snippet (v24)', '', 'Export config', 'Import config', '', 'CoAI: hosts read over ssh'];
   const menu = items.map((one) => (one === '' ? '<hr>' : `<div>${kit.escaped(one)}</div>`)).join('');
 
   return {
