@@ -1,15 +1,13 @@
-/* eslint-disable max-lines -- 811 lines, over the 800 this package sets for NEW code.
-   The limit is a boundary, not a rewrite mandate: splitting this file is a change with its own
-   review. `reportUnusedDisableDirectives` turns this line into an error the day that happens. */
 import { hostname } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import * as vscode from 'vscode';
 import { adoptionSentence, defaultSideName, FolderReport, sideRefusal, sidesIn } from './dataChoice';
 import { copyFinishedJobs, ROLE_JOBS, type JobFiles, type JobReader } from './roleJobsMove';
 import { chosenRoot, coaiDataDir, DATABASE_FILE, DATA_TO_MOVE, dataSideName, defaultDataDir, directoryFor, serverEnv } from './dataDir';
-import { backupOfferAfterMove, deleteRefusalForBackup, deleteRefusalForRealPaths, destinationPlaceRefusal, destinationRefusal, logsStrandedInTheRoot, mayDeleteTheOldCopy, MoveRecord, sourceChangedSince, sourceRefusal, sourceWarning, StorageFingerprint, verificationFailure } from './dataMove';
+import { backupOfferAfterMove, destinationPlaceRefusal, destinationRefusal, logsStrandedInTheRoot, MoveRecord, sourceRefusal, sourceWarning, StorageFingerprint, verificationFailure } from './dataMove';
+import { writeMove } from './moveRecord';
 import { notify, notifyAndAsk, notifyThen } from './notify';
-import { backupFolderThisSide, reportRefusal, saveDataFolder } from './sideConfig';
+import { overlaySide, reportRefusal, saveDataFolder } from './sideConfig';
 import { mcpServerBlock } from './mcpBlock';
 import { serverPath } from './installer';
 import { asText } from './asText';
@@ -377,9 +375,6 @@ async function exists(path: vscode.Uri): Promise<boolean> {
 // Moving what is already there
 // ---------------------------------------------------------------------------------------------
 
-/** Where the last move is remembered, so the delete can be offered — or refused — after a reload. */
-export const MOVE_RECORD = 'coai.lastDataMove';
-
 /**
  * Copy this directory's history into another folder, check it arrived, and point this window there.
  *
@@ -532,7 +527,7 @@ export async function moveDataDirectory(
   if (copied.length > 0) {
     // NOTHING is recorded. A record written here could never be cleared except by another whole
     // move, and a record that cannot be cleared is a state a person is trapped in. (gemini.)
-    await context.globalState.update(MOVE_RECORD, undefined);
+    await writeMove(context.globalState, overlaySide(context), undefined);
     void notify({
       as: 'error',
       class: 'failure',
@@ -551,7 +546,7 @@ export async function moveDataDirectory(
   if (await saveChoice(context, destination.fsPath, side) !== 'saved') {
     // The settings did not land, so this window still reads the OLD folder. Recording the move as
     // verified here would enable a delete of the directory in use. (codex, code round.)
-    await context.globalState.update(MOVE_RECORD, undefined);
+    await writeMove(context.globalState, overlaySide(context), undefined);
     void notify({
       as: 'warning',
       class: 'failure',
@@ -569,7 +564,7 @@ export async function moveDataDirectory(
 
   // The record is written LAST, when the copy verified and the settings landed — the two conditions
   // under which deleting the old folder is a safe thing to offer.
-  await context.globalState.update(MOVE_RECORD, {
+  await writeMove(context.globalState, overlaySide(context), {
     from,
     to: landing.fsPath,
     verified: true,
@@ -637,128 +632,6 @@ export function isInside(outer: string, inner: string): boolean {
   const b = fold(resolve(inner));
 
   return b === a || b.startsWith(a.endsWith(sep) ? a : `${a}${sep}`);
-}
-
-/**
- * Delete what a verified move left behind, and only that.
- *
- * <p>Separate from the move on purpose, and gated on a record the move wrote: a copy that did not
- * verify is a copy that may have lost something, and the old folder is then the only place that
- * something still exists. The gate survives a window reload because the record does — an in-memory
- * flag would make this offer disappear at exactly the moment somebody went away to check their
- * history and came back.</p>
- */
-export async function deleteTheOldDataFolder(
-  context: vscode.ExtensionContext,
-  countAt: (resolvedDirectory: string) => Promise<StorageFingerprint>,
-): Promise<void> {
-  const record = context.globalState.get<MoveRecord>(MOVE_RECORD);
-  if (!mayDeleteTheOldCopy(record)) {
-    void notify({
-      as: 'information',
-      class: 'refusal',
-      source: 'dataDirectory',
-      code: 'nothing-to-delete',
-      subject: record === undefined ? 'no-move' : 'move-did-not-verify',
-      title: record === undefined
-        ? 'Nothing has been moved from this window, so there is no old folder to delete.'
-        : 'That move did not check out, so its old folder is the only copy of anything it missed. '
-          + 'Nothing will be deleted until a move verifies.',
-    });
-
-    return;
-  }
-
-  const old = record!.from;
-
-  // A backup home inside the folder to delete would go with it (D17 step 5): refused before anything is asked.
-  // The spelled paths first, then the real ones: a link in either (a backup folder that is a link into the old folder) is no way round it, and a folder that cannot be resolved refuses.
-  const backupFolder = backupFolderThisSide(context);
-  const backup = deleteRefusalForBackup(old, backupFolder, isInside) || await deleteRefusalForRealPaths(old, backupFolder, isInside);
-  if (backup.length > 0) {
-    void notify({
-      as: 'warning',
-      class: 'refusal',
-      source: 'dataDirectory',
-      code: 'delete-refused-a-backup-is-inside',
-      subject: old,
-      title: backup,
-    });
-
-    return;
-  }
-
-  const go = 'Delete it';
-  // The most destructive question this product asks, so both the asking and the answer are written
-  // down — including a decline, which is the case nobody can otherwise account for afterwards.
-  const confirmed = await notifyAndAsk({
-    as: 'warning',
-    class: 'confirmation',
-    source: 'dataDirectory',
-    code: 'delete-the-old-data-folder',
-    subject: old,
-    modal: true,
-    title: `Delete ${old}?`,
-    detail: `Its contents were copied to ${record!.to} and read back the same.\n\nBefore you press `
-      + 'this: every MCP client must already have been given the new block and restarted. A client '
-      + 'still configured for this folder will recreate it and write there, and you will be reading '
-      + 'one history while it writes another.\n\nWhat is checked is that nothing has been ADDED to '
-      + 'or removed from the old folder since the copy. A file edited in place is not something '
-      + 'this can see.\n\nThe folder goes to the trash where this system has one. It is the last copy of anything the move did '
-      + 'not take — the sign-in tokens and the scratch worktrees are deliberately not copied.',
-    action: go,
-  });
-  if (confirmed !== go) {
-    return;
-  }
-
-  // READ AGAIN, and AFTER the confirmation rather than before it. The extension cannot stop the MCP
-  // client's server and cannot detect one attached — the server opens the database per write and
-  // closes it, so an idle-looking folder proves nothing. A move can copy, verify, and then have a
-  // round appended to the SOURCE before anybody presses this; reading it once more turns that silent
-  // loss into a refusal. (codex and gemini, plan round.)
-  //
-  // The modal is a wait of unbounded length, and a write arriving DURING it used to pass a check
-  // made before it opened. The last thing before the delete is the read. (CodeRabbit, Minor.)
-  const moved = sourceChangedSince(record!, await countAt(old));
-  if (moved.length > 0) {
-    void notify({
-      as: 'warning',
-      class: 'refusal',
-      source: 'dataDirectory',
-      code: 'delete-refused-the-old-folder-changed',
-      subject: old,
-      title: moved,
-    });
-
-    return;
-  }
-
-  try {
-    await vscode.workspace.fs.delete(vscode.Uri.file(old), { recursive: true, useTrash: true });
-  } catch (error) {
-    void notify({
-      as: 'error',
-      class: 'failure',
-      source: 'dataDirectory',
-      code: 'old-folder-not-deleted',
-      subject: old,
-      title: `${old} was not deleted: ${asText(error)}`,
-      detail: asText(error),
-    });
-
-    return;
-  }
-
-  await context.globalState.update(MOVE_RECORD, undefined);
-  void notify({
-    as: 'information',
-    class: 'outcome',
-    source: 'dataDirectory',
-    code: 'old-folder-deleted',
-    subject: old,
-    title: `${old} is gone. Your data is in ${record!.to}.`,
-  });
 }
 
 /** VS Code's reads, shaped for the role jobs' move: the entries of a folder, and a file's text, each empty when it cannot be read. */

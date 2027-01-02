@@ -37,7 +37,7 @@ The folder is kept for each side of your PC in `coai.dataDirectory`, because Win
 
 Nothing is deleted by a move. Sign-ins to Team servers and the Claude keys for jobs stay behind: they belong to the PC that made them. Jobs that are not finished stay behind too.
 
-**Delete the old folder.** Restart every AI client first, so that nobody writes into it. Look whether your history is in the new one. Then press **Delete the old folder…** on the same page, or run **ConnectOtherAIs: Delete the old data folder**. coai asks once more. It refuses if the copy was not checked, if something was written into the old folder after the copy, or if your backup is inside it.
+**Delete the old folder.** Restart every AI client first, so that nobody writes into it. Look whether your history is in the new one. Then press **Delete the old folder…** on the same page, or run **ConnectOtherAIs: Delete the old data folder**. coai asks once more. It refuses if the copy was not checked, if something was written into the old folder after the copy, or if your backup is inside it. It refuses too if this side of your PC still uses the folder; if this window does, reload it first. It knows only moves made on this side, and none made with version 3.7.0 or older. Delete the folder of such a move yourself.
 
 **Use one folder with Claude Code.** Close the chats of coai and press **Use one folder…**. coai copies the chats of this window into the folder of Claude Code, checks each file, and then changes the setting. It overwrites nothing and deletes nothing. Reload your VS Code windows afterwards. The rounds of the old folder are not copied. You can still read them: choose the old folder above the list in **Show review rounds**.
 

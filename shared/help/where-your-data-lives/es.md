@@ -1,4 +1,4 @@
-<!-- en: 916f367c56ca -->
+<!-- en: 7630d999c816 -->
 <!-- words: datos, carpeta, carpeta de datos, base de datos, historial, disco, NAS, unidad de red, reinstalar, mover, trasladar, borrar, una carpeta, dos carpetas, lista vacía, COAI_DATA_DIR, nombre del lado -->
 # Dónde están sus datos y cómo moverlos
 
@@ -38,7 +38,7 @@ La carpeta se guarda para cada lado de su PC en `coai.dataDirectory`, porque Win
 
 Al mover los datos no se borra nada. Los inicios de sesión en los Team servers y las claves de Claude para tareas se quedan donde estaban: pertenecen al PC que los creó. Las tareas sin terminar también se quedan.
 
-**Borrar la carpeta anterior.** Reinicie primero todos los clientes de IA, para que nadie escriba en ella. Mire si su historial está en la nueva. Después pulse **Delete the old folder…** (borrar la carpeta anterior) en la misma página, o ejecute **ConnectOtherAIs: Delete the old data folder**. coai pregunta una vez más. Se niega si la copia no se comprobó, si se escribió algo en la carpeta anterior después de la copia, o si su copia de seguridad está dentro.
+**Borrar la carpeta anterior.** Reinicie primero todos los clientes de IA, para que nadie escriba en ella. Mire si su historial está en la nueva. Después pulse **Delete the old folder…** (borrar la carpeta anterior) en la misma página, o ejecute **ConnectOtherAIs: Delete the old data folder**. coai pregunta una vez más. Se niega si la copia no se comprobó, si se escribió algo en la carpeta anterior después de la copia, o si su copia de seguridad está dentro. También se niega si este lado de su PC todavía usa la carpeta; si la usa esta ventana, recárguela antes. coai solo conoce los traslados hechos en este lado, y ninguno hecho con la versión 3.7.0 o anterior. Borre usted mismo la carpeta de un traslado así.
 
 **Usar una sola carpeta con Claude Code.** Cierre los chats de coai y pulse **Use one folder…**. coai copia los chats de esta ventana a la carpeta de Claude Code, comprueba cada archivo y después cambia el ajuste. No sobrescribe ni borra nada. Después recargue sus ventanas de VS Code. Las rondas de la carpeta anterior no se copian. Puede seguir leyéndolas: elija la carpeta anterior encima de la lista, en **Show review rounds** (mostrar las rondas de revisión).
 

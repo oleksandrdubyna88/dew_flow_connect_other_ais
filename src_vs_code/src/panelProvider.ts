@@ -93,8 +93,7 @@ import { ALSO_MEMORY_KEY, type AlsoMemory, memoryFrom, rememberedFrom } from './
 import { furtherConsultants } from './consultantFurther';
 import { type PressPorts, pressConsultant, pressFor } from './consultantManyHost';
 import { clientFilesFor, ClientReader } from './mcpClientsRead';
-import { MOVE_RECORD } from './dataCommands';
-import type { MoveRecord } from './dataMove';
+import { moveShown } from './deleteOldFolder';
 import * as os from 'node:os';
 import { inCatalogTurn, MIGRATION_TRIGGERS } from './catalogMigrationHost';
 import { isReviewerRow } from './catalogRules';
@@ -2026,7 +2025,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       catalogRows: vendors,
       ...after('renderNewPageReads', await this.newPageReads(server)),
       // The data folder's last move (E4.5), which survives a reload so the delete can be offered — a read of memory.
-      lastDataMove: this.context.globalState.get<MoveRecord>(MOVE_RECORD),
+      lastDataMove: moveShown(this.context),
       codexModels: this.codexModels,
       agyModels: this.agyModels,
       // Never awaited. The probe is four real requests to a real CLI; a render that waited for one
