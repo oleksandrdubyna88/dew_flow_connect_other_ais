@@ -201,9 +201,15 @@ internal static class Tools
                     test you claim as its coverage. Critical = a realistic failure with a serious or likely consequence that should
                     block a pull request; Additional = on demand. You tell the suite per test; nothing is guessed.
                     `definitionOfDone` — the conditions that must be true when the work is done (at least 200 characters).
-                    `acceptance` — a JSON array (it may be []) of {"check", "by": "claude" | "person", "why"?}. Claude does every
-                    check it can; a person gets only what an AI cannot do (open the program and look at it, a real device, a real
-                    sign-in), and a person's check says so in `why`.
+                    `acceptance` — a JSON array (it may be []) of {"check", "by": "claude", "why"?} and of checks for a person. Claude does
+                    every check it can; a person gets only what no program can do (how a thing looks, an editor or the operating system
+                    itself, a real account or secret, a real device, taste), as few as possible and only critical ones. A check for a
+                    person is the whole test the person will read, in the person's language: {"by": "person", "id": "short-name", "when":
+                    "before" | "after" (the release), "title", "affects", "where", "steps": [at most 8 short ones], "expect", "failure",
+                    "whyHuman": {"kind": "looks" | "editor_or_os" | "account_or_secret" | "hardware" | "taste", "text"}, "whyNotBefore"?}.
+                    "before" is the rule; "after" is only for what is impossible on a build of the branch and says why in `whyNotBefore`.
+                    At most 5 before and 2 after, or say in one of them `overLimitReason`. In a later round the same id keeps its answer
+                    while its text is the same; a failed or open one cannot be left out.
                     `planText` — the scope; the plan stage's text is reused when you send none. `baseRef` — as for review_code.
 
                     The COUNT RULE is checked by the server, not by a model: Additional never outnumber Critical, and with 6 or
@@ -217,6 +223,7 @@ internal static class Tools
                     check Claude could do, a missing acceptance check. Commits after the last code round are named as not
                     code-reviewed. Same reply shape and the same `resolve` duty as the other gates; a `revise` means fix the
                     accepted ones and call again. After the tests stage, review_code with again: true reopens the code stage.
+                    With a check for a person, `resolve` says what comes next: show_manual_tests, and no merge before the answer.
                     """ + WorkItemHelp,
                 ReadOnly = true,
                 Idempotent = false,
@@ -293,6 +300,11 @@ internal static class Tools
                 Destructive = false,
                 OpenWorld = false,
             });
+
+        foreach (var tool in ManualTestTools.All(host))
+        {
+            yield return tool;
+        }
 
         yield return McpServerTool.Create(
             async (string repoPath, string branch, string purposeText,

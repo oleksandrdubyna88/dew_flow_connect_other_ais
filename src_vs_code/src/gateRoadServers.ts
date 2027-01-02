@@ -241,6 +241,13 @@ function contentOf(said: Readonly<Record<string, unknown>>, maxBytes: number, co
   }
 }
 
+/** How much of the person's text has to go: in base64 four characters are three bytes, and a letter may be more than one. */
+function tooLong(over: number, input: string): string {
+  const letters = Math.ceil(over * 0.75 * (input.length / Math.max(1, Buffer.byteLength(input, 'utf8'))));
+
+  return `what you wrote is too long for the way through CredsForDevs; shorten it by ${letters} characters and send again`;
+}
+
 function throughCreds(entry: Entry, ports: ServersPorts): GateSide['run'] {
   return async (args, call) => {
     const command = lineOf(args, packed(call.input));
@@ -248,7 +255,7 @@ function throughCreds(entry: Entry, ports: ServersPorts): GateSide['run'] {
       return REFUSED;
     }
 
-    return command.length > CREDS_COMMAND_MAX ? answerless('the note is too long for the way through CredsForDevs; shorten it and send again') : exec(entry, command, call, ports);
+    return command.length > CREDS_COMMAND_MAX ? answerless(tooLong(command.length - CREDS_COMMAND_MAX, call.input ?? '')) : exec(entry, command, call, ports);
   };
 }
 

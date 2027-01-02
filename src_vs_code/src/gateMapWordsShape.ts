@@ -4,7 +4,7 @@ import type { GATE_MAP } from './gateMap.generated';
 export type StopKey = (typeof GATE_MAP)['stops'][number]['key'];
 
 /** What a stop can end in, in the order of its card. Not all of them are verdicts: a person chooses, a model answers. */
-export const ENDINGS = ['proceed', 'answered', 'chosen', 'revise', 'neither', 'good_enough', 'not_reviewed', 'skipped', 'silent'] as const;
+export const ENDINGS = ['proceed', 'answered', 'chosen', 'passed', 'revise', 'neither', 'failed', 'cannot_run', 'automate', 'good_enough', 'not_reviewed', 'skipped', 'silent'] as const;
 export type Ending = (typeof ENDINGS)[number];
 
 export interface StopWords {
@@ -33,9 +33,13 @@ export interface MapWords {
   readonly release: string;
   readonly backTo: Partial<Readonly<Record<StopKey, string>>>;
   readonly codeAgain: string;
+  /** A test of the person failed. */
+  readonly manualAgain: string;
   readonly noArchitecture: string;
   readonly noDesign: string;
   readonly noFeature: string;
+  /** No check needs the person. */
+  readonly noManual: string;
   readonly who: string;
   readonly whatTheySee: string;
   readonly steps: string;

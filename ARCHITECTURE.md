@@ -99,7 +99,7 @@ what the window wrote (`window: true` in `shared/data-inventory.json`) into the 
 
 **The map of the gates** (issue #1274). `shared/gate-map.json` says which checks there are and which way each answer leads. The ways are not
 written by hand: `TheMapOfTheGatesIsTheMachineTests` runs `RoundMachine` through every stage and verdict and fails when the file says anything
-else, and a stage without a stop fails too. The extension gets the file through `generate-gate-map.mjs` (`gateMap.generated.ts`).
+else, and a stage without a stop fails too. The manual tests are a stop of the kind `person`: no stage and no model, so their way is drawn by hand. The extension gets the file through `generate-gate-map.mjs` (`gateMap.generated.ts`).
 `gateMapPage.ts` draws it as HTML parts on the host and `gateMapPanel.ts` sends them anew when a setting, the language or a count changes; the page
 only swaps them, so the open card, the focus and the scroll stay. Who is asked comes from the settings (`gateMapModel.ts`, the same rules as
 `ProviderSettings.Serves`). How often each check ran comes from `coai-mcp --gate-counts`, asked of the database that Review rounds shows or would
@@ -125,6 +125,24 @@ unknown flag would be refused as a bad choice. The server checks them again (`Ga
 their absolute paths to the listing and to `variant_choice`, and takes no name that the server does not write itself. The session, the
 database and the reviewers get the note and the words under the pictures as one text; only the agent gets the files. The listing says
 `noteImages`, and the panel takes a picture only for a side that says it. A server behind `creds_exec` takes none (`textOnly`): that way has no stdin.
+
+**Manual tests** (issue #1264). Checks that only a person can do come from the `acceptance` of `review_tests` (`by: "person"`, with the whole
+test that the person will read) and are kept in a record of their own, `manual-tests/<record>/` in the data folder, because they outlive the branch:
+some are possible only after the release. `core/ManualTests` holds the rules with no file access, `src/Server/ManualTests` the files, the
+refusals and the sentences. The session stores the checks in the save of the round and the record is made from it at `resolve`, or later if
+the server died between. `show_manual_tests` writes a round, `manual_test_result` only reads, `record_manual_skip` keeps the address of the
+issue comment that the agent wrote, and `close_manual_tests` gives the work up, which never counts as passed. A round before the release stands on the commit of the last tests
+round. One after it names the release, and never holds anything back; a check there that the person gives back ends as `handed_back`, because no
+tests round can take it out of the list any more. A published round that cannot be read stops every answer about its record: without it an older pass would be the last word. That nothing is merged while a check is due is a word to the agent: coai
+has no hook in git or GitHub.
+The window reads and answers a round through the `coai-mcp` of its side (`--manual-tests-json`, `--manual-tests-answer`, `--manual-tests-image`), on the roads of
+the gate files. The page is the extension's own (`manualPage.ts`, `manualPageScript.ts`): the server sends texts and no HTML, and every text is escaped. The
+answers that are not sent lie in the extension's storage, by file and hash (`manualDraft.ts`), and go when the server has recorded them, when the
+person clears them, or after 30 days. An answer is published once, by a file that takes its name last; the same answer again is the same success.
+`--gates-json` lists the rounds as gate `manual`, and the work that waits for a release as `manualFeatures`.
+
+**The name of the repository** in the lists, the pages and the log is decided by the server when a file is written (`RepositoryName`): the last part of
+`origin`, else the folder of the main checkout, else the folder. The owner and the address are never shown, and the folder of the checkout is the tooltip.
 
 `--gates-json` lists every open file and the newest 20 finished ones per gate; with `--history` up to 200 finished ones, for the
 Logs page.

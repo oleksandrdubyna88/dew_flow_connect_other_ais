@@ -92,7 +92,7 @@ test('a server is asked only on a press, over plain ssh where exactly one Host l
   logOpen = false; // the press comes from the sidebar, and still asks for the finished files too: the page may be opened later, and asks nobody
 
   await Promise.all([sides.request(), sides.request()]);
-  assert.match(gatesBody(own, 'design', sides.state()), /<b>rose garden · garden · feat\/plants<\/b>/);
+  assert.match(gatesBody(own, 'design', sides.state()), />rose garden · garden · feat\/plants<\/b>/);
   const [row] = allRows(own, sides.state()) as OtherRow[];
   assert.equal(row!.side.textOnly, undefined, 'plain ssh carries the pictures of a note');
   assert.deepEqual(await sides.page(row!), { html: PAGE });
@@ -175,6 +175,7 @@ test('a server that the SSH configuration does not name for certain goes through
   assert.deepEqual(await sides.page(row!), { html: PAGE });
   const long = await sides.choose(row!, 'neither', 'x'.repeat(8000), []);
   assert.equal(long.done, false);
+  assert.match(long.sentence, /shorten it by \d+ characters/);
   assert.deepEqual(await sides.choose(row!, 'neither', NOTE, []), { type: 'result', done: true, sentence: 'Recorded.', recorded: true });
   assert.equal(servers['t']!.note(), NOTE);
   assert.match(gateLogHtml(own, sides.state()), /tulips · garden · feat\/plants[\s\S]*Redraw asked/);

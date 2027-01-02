@@ -78,21 +78,10 @@ export const NOTE_STYLE = `  #note-row { width: min(340px, 42vw); box-sizing: bo
 export const bigPicture = (words: GateWords): string => `<button type="button" id="big" hidden><img alt=""><span>${escapeHtml(words.closePicture)}</span></button>`;
 
 /**
- * The note's part of the panel's script. It stands inside that script's function and uses its `vscode`, `words`, `send`, `note`, `noteRow`, `said`, `keep`, `showNote` and `refreshSend`.
- * `src` of a picture is a data: URL that the person pasted here or that the host read; nothing of the frame reaches it.
+ * What every page with pasted pictures shares (also `manualPageScript.ts`): the cover that shows one large, a small one that opens it, and the pictures of a paste. It stands inside a page's own script and
+ * uses its `words` and `big`.
  */
-export const NOTE_SCRIPT = `
-  const box = document.getElementById('pictures');
-  const big = document.getElementById('big');
-  let pictures = []; // of a note that is being written: { n, text: its field, buttons, card }
-  let reading = 0; // pictures that are not here yet: Send waits for them
-  let closed = false; // sent, or over: nothing is added or taken away
-  let pasted = 0;
-  let refused = ''; // why a picture of the last paste was not added: it stays said while the others come
-  let asked = false; // the host was asked for the pictures it holds, and has not answered
-  const wait = {}; // what was given to the host and not answered yet, by the number of the paste
-
-  function showBig(src) {
+export const PICTURE_TOOLS_SCRIPT = `  function showBig(src) {
     big.querySelector('img').setAttribute('src', src);
     big.hidden = false;
     big.focus();
@@ -128,7 +117,34 @@ export const NOTE_SCRIPT = `
     button.addEventListener('click', function () { showBig(src); });
     return button;
   }
-  // One card for each picture. Its words go up into the note when it is taken away.
+  // A paste with words in it is a paste of words, also when a program put a picture of them beside (a table, a page).
+  function picturesIn(data) {
+    if (!data || data.getData('text/plain').trim() !== '') {
+      return [];
+    }
+    return Array.from(data.items || [])
+      .filter(function (item) { return item.kind === 'file' && item.type.indexOf('image/') === 0; })
+      .map(function (item) { return item.getAsFile(); })
+      .filter(Boolean);
+  }
+`;
+
+/**
+ * The note's part of the panel's script. It stands inside that script's function and uses its `vscode`, `words`, `send`, `note`, `noteRow`, `said`, `keep`, `showNote` and `refreshSend`.
+ * `src` of a picture is a data: URL that the person pasted here or that the host read; nothing of the frame reaches it.
+ */
+export const NOTE_SCRIPT = `
+  const box = document.getElementById('pictures');
+  const big = document.getElementById('big');
+  let pictures = []; // of a note that is being written: { n, text: its field, buttons, card }
+  let reading = 0; // pictures that are not here yet: Send waits for them
+  let closed = false; // sent, or over: nothing is added or taken away
+  let pasted = 0;
+  let refused = ''; // why a picture of the last paste was not added: it stays said while the others come
+  let asked = false; // the host was asked for the pictures it holds, and has not answered
+  const wait = {}; // what was given to the host and not answered yet, by the number of the paste
+
+${PICTURE_TOOLS_SCRIPT}  // One card for each picture. Its words go up into the note when it is taken away.
   function addPicture(n, src, text) {
     const card = make('div', 'picture');
     const label = make('div', '');
@@ -171,16 +187,6 @@ export const NOTE_SCRIPT = `
     pictures.forEach(function (one) { one.text.disabled = on; one.remove.disabled = on; });
   }
 
-  // A paste with words in it is a paste of words, also when a program put a picture of them beside (a table, a page).
-  function picturesIn(data) {
-    if (!data || data.getData('text/plain').trim() !== '') {
-      return [];
-    }
-    return Array.from(data.items || [])
-      .filter(function (item) { return item.kind === 'file' && item.type.indexOf('image/') === 0; })
-      .map(function (item) { return item.getAsFile(); })
-      .filter(Boolean);
-  }
   function readDone(problem) {
     reading -= 1;
     refused = problem || refused;

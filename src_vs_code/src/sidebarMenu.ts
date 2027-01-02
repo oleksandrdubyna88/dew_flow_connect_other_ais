@@ -22,6 +22,7 @@ export const MENU_SECTIONS = [
   { id: 'notifications', title: 'Notifications' },
   { id: 'designGates', title: 'Design gates' },
   { id: 'architectureGates', title: 'Architecture gates' },
+  { id: 'manualTests', title: 'Manual tests' },
   { id: 'phrases', title: 'Phrases' },
   { id: 'bugz', title: 'Bugz' },
 ] as const;
@@ -77,9 +78,10 @@ export const MENU_SECTION_CSS = `
      about: something refused, failed, stood down or repeated. Sharing the hue with the gate's
      own reliability role says the two are asking the same question of different subjects. */
   .sec-notifications > summary { color: var(--tone-sec); }
-  /* The two gate lists (issue #1174): the design gate takes the UX tone, the architecture gate the plan tone. */
+  /* The gate lists (issue #1174): the design gate takes the UX tone, the architecture gate the plan tone, and the manual tests a third one (issue #1264). */
   .sec-designGates > summary { color: var(--tone-uxdx); }
   .sec-architectureGates > summary { color: var(--tone-plan); }
+  .sec-manualTests > summary { color: var(--tone-conv); }
   .sec-phrases   > summary { color: var(--tone-plan); }
   /* Bugz takes the security tone because that is what the corpus IS: the accepted findings it
      reads back are Reliability, Performance and Security ones, filtered to exactly those. Sharing

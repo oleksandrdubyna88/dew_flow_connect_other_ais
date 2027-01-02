@@ -439,6 +439,8 @@ internal sealed partial class RoundEngine(
                 // and a reviewer handed a bare diff answers a different question than the one the
                 // gate exists to ask.
                 PlanText = planText,
+                // Nothing of the checks for a person is lost between this save and the record that is made of them (issue #1264).
+                Manual = stage.Person is { } person ? new Core.ManualTests.TestsRoundChecks(person, session.Rounds.Count + 1, sha) : session.Manual,
                 // Round 1's decisions were carried into this round's verdict, or there were none: either
                 // way a completed round leaves nothing to carry.
                 Carried = [],

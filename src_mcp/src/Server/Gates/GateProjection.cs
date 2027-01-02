@@ -86,6 +86,8 @@ internal sealed class GateProjection(string dataDir, Serilog.ILogger log)
                 {
                     log.Information("{Count} gate file(s) were recorded in the database", recorded);
                 }
+
+                new ManualTests.ManualProjection(dataDir, log).CatchUp();
             }
             catch (Exception e)
             {

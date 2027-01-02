@@ -32,8 +32,14 @@ Look for these, and start each finding's title with its kind:
   and no acceptance check covers.
 - **acceptance check for a person that Claude could do** — Claude runs commands, reads output and files, drives a
   browser or a terminal; move such a check to Claude.
+- **person check could be before the release** — a check marked "after the release" that can be done earlier, on a build
+  of the branch: its reason says what really needs the release, so weigh it. Say how to do it before.
+- **person check is not needed** — it is not critical, or two of them look at the same thing in one place. A person is asked
+  for as little as possible, and every check says what, where, how, what it affects and what must be seen.
 - **acceptance missing** — something only a person can confirm (open the program and look at it, a real device, a real
   sign-in, a real payment) that no check covers.
+
+Name a check for a person by its id in backticks, as it is listed: the person reads what you wrote beside that check.
 
 Prefer deleting to adding: when a gap can be closed by changing an existing test, say so rather than asking for a new
 one. A finding you could not verify from what you were given says so and names what you would have needed.

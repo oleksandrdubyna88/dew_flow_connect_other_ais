@@ -54,11 +54,14 @@ public sealed class HowOftenEachGateRanTests : IDisposable
         }
 
         Execute("INSERT INTO question_consults (id, started_utc) VALUES ('q', '2026-10-21T12:00:00.0000000Z')");
+        Execute("INSERT INTO manual_rounds (file_id, record, session_id, round, kind, shown_utc, state) VALUES "
+            + "('a', 'r', 's', 1, 'before', '2026-10-21T12:00:00.000Z', 'answered'), ('b', 'r', 's', 2, 'before', '2025-10-21T12:00:00.000Z', 'answered')");
 
         var stops = Stops();
 
         stops["cons"].Count.Should().Be(3);
         stops["consask"].Count.Should().Be(1);
+        stops["ManualTests"].Count.Should().Be(1, "a round of manual tests counts from when the person was shown it");
     }
 
     [Fact]
