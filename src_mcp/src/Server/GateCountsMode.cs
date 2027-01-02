@@ -35,10 +35,9 @@ internal static class GateCountsMode
             return Refused(Usage, BadRequest, note);
         }
 
-        var now = clock.GetUtcNow();
-        if (given.TryGetValue(NowFlag, out var asked) && !Countable(asked, out now))
+        if (!Countable(given.GetValueOrDefault(NowFlag), clock, out var now))
         {
-            return Refused($"{Mode} {NowFlag} needs an ISO-8601 UTC instant, such as 2026-10-10T12:00:00Z; '{asked}' is not one", BadRequest, note);
+            return Refused($"{Mode} {NowFlag} needs an ISO-8601 UTC instant, such as 2026-10-10T12:00:00Z; '{given[NowFlag]}' is not one", BadRequest, note);
         }
 
         // With a folder this makes it the data folder of this process, so that the read below is of that one.
@@ -47,9 +46,13 @@ internal static class GateCountsMode
         return entered.Code == 0 ? Answer(entered.Store, now.UtcDateTime, env, output, note) : Refused(entered.Why, entered.Code, note);
     }
 
-    /// <summary>An instant with a whole window before it.</summary>
-    private static bool Countable(string asked, out DateTimeOffset now) =>
-        Program.TryParseInstant(asked, out now) && now.UtcDateTime - DateTime.MinValue >= GateCounts.Window;
+    /// <summary>The clock's instant, or the one that is asked for when a whole window is before it.</summary>
+    private static bool Countable(string? asked, TimeProvider clock, out DateTimeOffset now)
+    {
+        now = clock.GetUtcNow();
+
+        return asked is null || (Program.TryParseInstant(asked, out now) && now.UtcDateTime - DateTime.MinValue >= GateCounts.Window);
+    }
 
     /// <summary>Every word is known, none is there twice, a flag with a value has one, and one folder at most is named.</summary>
     /// <param name="given">Each flag with its value, or with nothing for a flag that takes none.</param>

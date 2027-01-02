@@ -488,9 +488,22 @@ export class RoundStores {
     if (!this.pageOpen) {
       await this.look();
     }
-    const store = this.ofTheMap();
+    const first = await this.countedBy(args, call);
+    if (first.run.code !== CHANGED) {
+      return first;
+    }
+    await this.look(); // another folder by now: the page gets its rounds, and the map its numbers
 
-    return { store: plain(store), run: await store.run!([...args, store.flag!], call).catch((error: unknown): SideRun => ({ code: -1, output: '', why: String(error) })) };
+    return this.countedBy(args, call);
+  }
+
+  /** The rows that are shown are of one folder, and only that one is counted: its id goes along. */
+  private async countedBy(args: readonly string[], call: SideCall): Promise<{ readonly store: RoundStore; readonly run: SideRun }> {
+    const store = this.ofTheMap();
+    const { token } = this.current;
+    const bind = this.pageOpen && token.startsWith(`${store.key}#`) ? ['--store', token.slice(store.key.length + 1)] : [];
+
+    return { store: plain(store), run: await store.run!([...args, store.flag!, ...bind], call).catch((error: unknown): SideRun => ({ code: -1, output: '', why: String(error) })) };
   }
 
   private ofTheMap(): Known {

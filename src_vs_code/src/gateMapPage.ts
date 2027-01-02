@@ -237,9 +237,9 @@ const CARD_BELOW = 1080 / TEXT_PX;
 const ONE_COLUMN = 735 / TEXT_PX;
 
 const CSS = `
-body { --go: var(--vscode-charts-green, #5fb884); --back: var(--vscode-charts-orange, #f0a35e); --plain: var(--vscode-descriptionForeground, #9aa0ab); --you: #ffd866; --ai: #9cdcfe;
+body { --go: var(--vscode-charts-green, #5fb884); --back: var(--vscode-charts-orange, #f0a35e); --plain: var(--vscode-descriptionForeground, #9aa0ab); --you: var(--vscode-charts-yellow, #ffd866); --ai: var(--vscode-charts-blue, #9cdcfe);
   --box: var(--vscode-editorWidget-background, #26282d); --edge: var(--vscode-widget-border, #3a3d45);
-  font-family: var(--vscode-font-family); color: var(--vscode-foreground); background: var(--vscode-editor-background); margin: 0; padding: 12px 22px 24px; }
+  font-family: var(--vscode-font-family); color: var(--coai-text); background: var(--vscode-editor-background); margin: 0; padding: 12px 22px 24px; }
 button { font: inherit; cursor: pointer; }
 button:focus-visible, select:focus-visible { outline: 2px solid var(--vscode-focusBorder, #4daafc); outline-offset: 2px; }
 .controls { float: right; }

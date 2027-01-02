@@ -493,6 +493,13 @@ test('the map of the gates counts the database that the log shows or would open 
   assert.equal(await ask(), OWN);
   await all.choose('wsl:Ubuntu');
   assert.equal(await ask(), 'wsl:Ubuntu');
+  // The entry of Claude Code names another folder by now: the rows on the page are not of the one that would be counted.
+  wsl.id = 'b2';
+  wsl.newest = DAY('31', '22:00');
+  const before = wsl.asked.length;
+  await ask();
+  assert.deepEqual(wsl.asked.slice(before).filter(([mode]) => mode === '--gate-counts').map((args) => args.at(-1)), ['a1', 'b2'], 'refused, looked at anew, and counted');
+  assert.equal(all.shown().token, 'wsl:Ubuntu#b2', 'the page has the rows of the same folder');
   await all.choose('server:ann@one.example:22');
   assert.equal(all.shown().store.folder, '/srv/one');
   assert.equal(await ask(), OWN);

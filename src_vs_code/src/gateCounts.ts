@@ -19,6 +19,8 @@ export interface CountedStore {
   readonly key: string;
   readonly label: string;
   readonly folder: string;
+  /** The id of the folder that was counted, as the log's own reads say it. */
+  readonly id?: string;
   /** The coai-mcp of this side reads it, so this window can install a newer one. */
   readonly here?: true;
 }
@@ -61,10 +63,10 @@ const BY_CODE: ReadonlyMap<number, Reading> = new Map<number, Reading>([
 
 function parsed(output: string, store: CountedStore): GateCounts {
   try {
-    const answer = JSON.parse(output) as { stops: readonly Record<string, unknown>[]; store?: { dataDir?: unknown } };
-    const folder = typeof answer.store?.dataDir === 'string' ? answer.store.dataDir : store.folder;
+    const answer = JSON.parse(output) as { stops: readonly Record<string, unknown>[]; store?: { dataDir: string; id: string } };
+    const { dataDir: folder, id } = answer.store ?? { dataDir: store.folder, id: '' };
 
-    return { state: 'counted', store: { ...store, folder }, stops: Object.fromEntries(answer.stops.map((one) => [String(one['key']), countOf(one)])) };
+    return { state: 'counted', store: { ...store, folder, id }, stops: Object.fromEntries(answer.stops.map((one) => [String(one['key']), countOf(one)])) };
   } catch {
     return { state: 'unread', why: 'its answer could not be read' };
   }

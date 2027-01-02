@@ -82,6 +82,10 @@ public sealed class HowOftenEachGateRanTests : IDisposable
 
         code.Should().Be(74);
         output.Trim().Should().BeEmpty("a nought would say that nothing ran");
+
+        File.Delete(_dir.At(RoundsDb.FileName));
+        Directory.CreateDirectory(_dir.At(RoundsDb.FileName));
+        OneShotProcess.Run(_dir, "--gate-counts").Code.Should().Be(74, "something is there, and it is no database");
     }
 
     [Theory]

@@ -51,7 +51,7 @@ internal static class GateCounts
     {
         var (from, to) = (RoundCounts.Stamp(nowUtc - Window), RoundCounts.Stamp(nowUtc));
         var file = Path.Combine(dataDir, RoundsDb.FileName);
-        if (!File.Exists(file))
+        if (!IsThere(file))
         {
             return new(from, to, store, [.. Sources.SelectMany(source => source.Keys.Select(key => NoneOf(source, key)))]);
         }
@@ -59,6 +59,21 @@ internal static class GateCounts
         using var db = RoundCounts.OpenReadOnly(file);
 
         return new(from, to, store, [.. Sources.SelectMany(source => Of(db, source, from, to))]);
+    }
+
+    /// <summary><c>File.Exists</c> also says no to a file that this process may not look at, which would read as noughts.</summary>
+    private static bool IsThere(string file)
+    {
+        try
+        {
+            File.GetAttributes(file);
+
+            return true;
+        }
+        catch (Exception absent) when (absent is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return false;
+        }
     }
 
     private static StopCount NoneOf(Source source, string key) => new(key, source.Unit, 0, 0, null);

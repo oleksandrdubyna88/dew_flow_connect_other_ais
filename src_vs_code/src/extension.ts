@@ -349,7 +349,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
   panel.onRoundStoresChanged = () => {
     void storesLanded(roundsLog, panel);
     if (roundsLog.isOpen) {
-      gateMapStoreChanged(panel.roundStores.shown().store.key);
+      gateMapStoreChanged(panel.roundStores.shown().token);
     }
   };
   panel.onTeamUsageChanged = () => { void refreshRoundsLog(roundsLog, panel); };

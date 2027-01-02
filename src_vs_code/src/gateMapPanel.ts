@@ -41,8 +41,8 @@ export function showGateMap(host: GateMapHost): void {
 }
 
 /** What the open log shows, and nothing when it closed. Another database than before is counted; the same one again is not, for the log says it at every look. */
-export function gateMapStoreChanged(key: string): void {
-  shown?.storeIs(key);
+export function gateMapStoreChanged(token: string): void {
+  shown?.storeIs(token);
 }
 
 class GateMap {
@@ -77,16 +77,17 @@ class GateMap {
     this.seen();
   }
 
-  storeIs(key: string): void {
-    const known = ['', this.inTheLog, this.countedKey()].includes(key);
-    this.inTheLog = key;
+  /** A token is the key of a side and the id of its folder; the window's own folder has the key alone. */
+  storeIs(token: string): void {
+    const known = ['', this.inTheLog, ...this.countedTokens()].includes(token);
+    this.inTheLog = token;
     if (!known) {
       void this.count();
     }
   }
 
-  private countedKey(): string {
-    return this.counts.state === 'counted' ? this.counts.store.key : '';
+  private countedTokens(): readonly string[] {
+    return this.counts.state === 'counted' ? [this.counts.store.key, `${this.counts.store.key}#${this.counts.store.id}`] : [];
   }
 
   private view(): MapView {
@@ -162,9 +163,7 @@ class GateMap {
 
   /** The log opens the database whose numbers stood on the card. */
   private storeOfTheCounts(): Pick<LogPlace, 'store'> {
-    const store = this.countedKey();
-
-    return store === '' ? {} : { store };
+    return this.counts.state === 'counted' ? { store: this.counts.store.key } : {};
   }
 
   private choose(language: unknown): void {

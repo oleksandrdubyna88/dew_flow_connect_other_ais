@@ -185,6 +185,16 @@ test('the card names who is asked with THESE settings: a switched-off row, a ser
   await world.change({ vendors: [{ ...ROWS[2], code: false }] });
   assert.deepEqual([...who('CodeReview', 'pill out'), ...who('TestsReview', 'pill out')], [], 'a server that is not set for code is not called left out');
   assert.deepEqual(who('ArchitectureGate', 'pill out'), ['Far three']);
+
+  // Two rows can share one key; the person knows a row by its own name. And a role of one's own has the limits that the server ships.
+  const high = { id: 'high', name: 'High effort', vaultKeyName: 'shared', runtime: 'codex', enabled: true, uses: ['consultant', 'qconsult'] };
+  await world.change({
+    vendors: [high, { ...high, id: 'shared', name: 'Another one' }], consultants: { claude: { vendor: 'high' } }, qconsultRows: [{ id: 'q', vendor: 'high', enabled: true }],
+    roles: [{ id: 'Mine', name: 'Mine', stage: 'result', bucket: 'code', prompt: 'look' }], thresholds: { PlanCritique: 2 },
+  });
+  assert.ok(who('cons').includes('High effort'), who('cons').join());
+  assert.deepEqual(who('consask'), ['High effort']);
+  assert.match(world.text('#card-CodeReview'), /Limits *In the settings now: up to 1 rounds, and each role passes with up to 5 open/, 'one sentence: no role has other limits');
 });
 
 test('a count that was not made is never a nought, and each reason has its own sentence and its own button', async () => {
@@ -239,6 +249,14 @@ test('a count that was not made is never a nought, and each reason has its own s
   assert.equal(world.asked, asked);
   await world.storeIs('own');
   assert.equal(world.asked, asked + 1);
+  // The same side with another folder behind it is another database.
+  world.answer = { store: { key: 'wsl:Ubuntu', label: 'WSL: Ubuntu', folder: '/a' }, run: { code: 0, output: JSON.stringify({ stops: [], store: { id: 'a1', dataDir: '/a' } }) } };
+  await world.press('#strip [data-act="recount"]');
+  const again = world.asked;
+  await world.storeIs('wsl:Ubuntu#a1');
+  assert.equal(world.asked, again);
+  await world.storeIs('wsl:Ubuntu#b2');
+  assert.equal(world.asked, again + 1);
 });
 
 test('the log that turns to another database is counted once, also while a count is on its way, and the older answer is dropped', async () => {

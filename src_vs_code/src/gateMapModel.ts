@@ -109,17 +109,21 @@ function limitsOf(key: StopKey, roles: readonly RoleRow[], settings: CoaiSetting
 
 const limitsOfRole = (key: StopKey, { id, name }: RoleRow, { rounds, thresholds }: CoaiSettings): RoleLimits => {
   const cap = key === 'FeatureReview' ? FEATURE_ROUNDS : Number.POSITIVE_INFINITY;
-  const [most, open] = [numberOf(rounds, id, 1), numberOf(thresholds, id, 0)];
+  const shipped = SHIPPED[key] ?? { most: 1, open: 5 };
+  const [most, open] = [numberOf(rounds, id, shipped.most), numberOf(thresholds, id, shipped.open)];
 
   return { roles: [name ?? id], most: Math.min(most, cap), open };
 };
 
-/** A role that the settings say nothing of has one round, and every finding gates. */
+/** What the server gives a role that the settings say nothing of, as one of the person's own: `SessionState.cs`, `ShippedDefault`. */
+const SHIPPED: Partial<Record<StopKey, { readonly most: number; readonly open: number }>> = {
+  PlanReview: { most: 1, open: 6 }, FeatureReview: { most: FEATURE_ROUNDS, open: 5 },
+};
 const numberOf = (of: Readonly<Record<string, number>>, role: string, unsaid: number): number => of[role] ?? unsaid;
 
 const nobody = { roles: [], leftOut: [] } as const;
 
-/** A consultant names its row by id; a person knows the row by its name. */
+/** A consultant names its row by id; a person knows the row by its name. The resolved settings name the key of the row instead, which two rows can share. */
 const nameOf = (id: string, vendors: readonly Vendor[]): string => {
   const row = vendors.find((one) => one.id === id);
 
@@ -128,14 +132,14 @@ const nameOf = (id: string, vendors: readonly Vendor[]): string => {
 
 const consultFacts = ({ consult }: CoaiSettings, vendors: readonly Vendor[]): StopFacts => ({
   ...nobody,
-  asked: CALLER_KINDS.map(({ id, label }) => ({ by: label, names: [...new Set((consult.byCaller[id] ?? []).map((one) => nameOf(one.vendor, vendors)))] })),
+  asked: CALLER_KINDS.map(({ id, label }) => ({ by: label, names: [...new Set((consult.stored[id] ?? []).map((one) => nameOf(one.vendor, vendors)))] })),
   off: !consult.enabled,
   turns: consult.turns,
 });
 
 const questionFacts = ({ qconsult }: CoaiSettings, vendors: readonly Vendor[]): StopFacts => ({
   ...nobody,
-  asked: [{ names: qconsult.rows.filter((row) => row.enabled).map((row) => nameOf(row.vendor || row.id, vendors)) }],
+  asked: [{ names: qconsult.rows.filter((row) => row.enabled).map((row) => nameOf(qconsult.catalogRows[row.id] ?? (row.vendor || row.id), vendors)) }],
   off: !qconsult.enabled,
   questions: qconsult.questionsPerSession,
 });
