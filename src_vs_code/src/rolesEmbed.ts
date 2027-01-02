@@ -46,7 +46,7 @@ function stages(all: readonly RoleRow[], texts: Readonly<Record<string, string>>
     stageGroup('Code stage', 'Roles that read the change itself.', blocksOf(all, [RESULT_CODE], texts, options),
       `\n<button type="button" class="add role" data-add="role">Add a role</button>\n${full}`),
     stageGroup('Document stage', 'Roles that read a document rather than a diff — what <code>review_document</code> runs.', blocksOf(all, [RESULT_DOCUMENT], texts, options)),
-    stageGroup('Feature stage', 'Roles that read a whole feature once every epic has landed — what <code>review_feature</code> runs.',
+    stageGroup('Feature stage', 'Roles that read a whole feature once every epic has landed — what <code>review_feature</code> runs. Only a role that is a programming task runs here.',
       blocksOf(all, [FEATURE_CODE, FEATURE_DOCUMENT], texts, options)),
     stageGroup('Tests stage', 'Roles that read the tests a change adds, after its code stage — what <code>review_tests</code> runs. Only a role that is a programming task runs here.',
       blocksOf(all, [TESTS_CODE, TESTS_DOCUMENT], texts, options)),

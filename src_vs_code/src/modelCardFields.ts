@@ -30,7 +30,7 @@ export function useRefusal(use: CatalogUse, runtime: Runtime): string {
 const CHAT_TICK = `chat can be ticked only for a program on this machine: ${CHAT.join(', ')}`;
 
 /** A chat preset of a Team server from before the catalog moved here with its tick and still answers (`chatPresetMove.ts`). */
-const TEAM_CHAT = '. A Team server model that you chatted with before the Models tab came still answers';
+const TEAM_CHAT = '. A Team server model that was set up for the chat before the Models tab came still answers';
 
 const USE_RULES: Partial<Readonly<Record<CatalogUse, (runtime: Runtime) => string>>> = {
   consultant: (runtime) => (CONSULTING.includes(runtime) ? '' : `a consultation runs on ${CONSULTING.join(', ')}`),

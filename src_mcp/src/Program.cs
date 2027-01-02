@@ -470,7 +470,7 @@ internal static class Program
             ? missing + Server.PanelSettings.WriterCure
             : string.Empty;
 
-    /// <summary>Every first argument this binary knows, and the mode it starts. <c>--help</c> names each one (<c>TheHelpNamesEveryModeTests</c>).</summary>
+    /// <summary>Every first argument this binary knows, and the mode it starts: one table for <see cref="Classify"/>, not a switch of 68 arms. <c>--help</c> names each one (<c>TheHelpNamesEveryModeTests</c>).</summary>
     internal static readonly IReadOnlyDictionary<string, Startup> Modes = new Dictionary<string, Startup>(StringComparer.Ordinal)
     {
         ["--help"] = Startup.Help,

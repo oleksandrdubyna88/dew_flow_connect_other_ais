@@ -68,6 +68,7 @@ export function installedMessage(binaryPath: string): string {
   return (
     `coai-mcp is installed at ${binaryPath}. ` +
     'coai registers it in Claude Code and Codex by itself: restart your AI client. ' +
-    'For another client, or by hand, the config block is on your clipboard, to be pasted once.'
+    'For another client, or by hand, the config block is on your clipboard, to be pasted once. ' +
+    'Settings you change later count from the server\'s next call.'
   );
 }
