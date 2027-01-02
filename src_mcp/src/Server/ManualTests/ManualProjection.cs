@@ -13,7 +13,7 @@ internal sealed class ManualProjection(string dataDir, Serilog.ILogger log)
     private readonly Projection _projection = new(dataDir, log);
 
     /// <summary>Records every round of a record as it stands on disk now. False when it is not in the database.</summary>
-    public bool Write(string record) => ManualFiles.Read(dataDir, record) is { } history && Write([history], $"the manual tests {record}");
+    public bool Write(string record) => ManualFiles.Readable(dataDir, record) is { } history && Write([history], $"the manual tests {record}");
 
     /// <summary>Records the rounds of every record of this data folder. No manual test, no database.</summary>
     public bool CatchUp() => ManualFiles.All(dataDir) is { Count: > 0 } all && Write(all, "the manual tests of this data folder");

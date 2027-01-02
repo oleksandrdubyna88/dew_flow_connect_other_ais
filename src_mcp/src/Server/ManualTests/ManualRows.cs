@@ -51,7 +51,13 @@ internal static class ManualRows
     }
 
     /// <summary>The work with checks that stand in no round: for the quiet line of the sidebar, and for the log what was closed untested.</summary>
-    public static IReadOnlyList<ManualFeature> Features(IReadOnlyList<ManualHistory> records) => [.. records.Select(FeatureOf).OfType<ManualFeature>()];
+    /// <param name="closed">How much closed work to name, the newest first: only the log shows it.</param>
+    public static IReadOnlyList<ManualFeature> Features(IReadOnlyList<ManualHistory> records, int closed)
+    {
+        var all = records.Select(FeatureOf).OfType<ManualFeature>().ToList();
+
+        return [.. all.Where(one => one.Closed is null), .. all.Where(one => one.Closed is not null).OrderByDescending(one => one.ClosedAt).Take(closed)];
+    }
 
     private static ManualFeature? FeatureOf(ManualHistory history)
     {

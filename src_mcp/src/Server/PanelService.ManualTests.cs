@@ -34,25 +34,38 @@ public sealed partial class PanelService
         }
 
         var asker = await GateAsker.OfAsync(_launcher, _environment, _settings.TranscriptHome, ct);
-        var (answer, refused) = await _manual.ShowAsync(place.Inner, new ManualShow(ask, released, replaceReason.Trim(), again.Trim()), asker, ct);
 
-        return answer is null ? Error(refused) : Json(answer, ServerJsonContext.Default.ShowManualTestsAnswer);
+        return await OrTheDiskAsync(() => _manual.ShowAsync(place.Inner, new ManualShow(ask, released, replaceReason.Trim(), again.Trim()), asker, ct), ServerJsonContext.Default.ShowManualTestsAnswer);
     }
 
     /// <summary>Where the manual tests of some work stand — a pure read that may wait for the person.</summary>
     public async Task<string> ManualTestResultAsync(ManualTestsPlace place, int maxSeconds, CancellationToken ct = default)
     {
-        var (answer, refusal) = await _manual.ResultAsync(place.Inner, _gateClock.GetUtcNow() + TimeSpan.FromSeconds(Math.Clamp(maxSeconds, 0, 50)), ct);
+        var until = _gateClock.GetUtcNow() + TimeSpan.FromSeconds(Math.Clamp(maxSeconds, 0, 50));
 
-        return answer is null ? Error(refusal) : Json(answer, ServerJsonContext.Default.ManualTestResultAnswer);
+        return await OrTheDiskAsync(() => _manual.ResultAsync(place.Inner, until, ct), ServerJsonContext.Default.ManualTestResultAnswer);
+    }
+
+    /// <summary>The answer of a tool, its refusal, or what the disk said: a folder that cannot be read is never an answer about the tests.</summary>
+    private async Task<string> OrTheDiskAsync<T>(Func<Task<(T? Answer, string Refusal)>> ask, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type)
+        where T : class
+    {
+        try
+        {
+            var (answer, refusal) = await ask();
+
+            return answer is null ? Error(refusal) : Json(answer, type);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return Error(e.Message);
+        }
     }
 
     /// <summary>Records the comment in the issue of a test that the person skipped.</summary>
     public async Task<string> RecordManualSkipAsync(string record, string fileId, string test, string commentUrl)
     {
-        var (noted, refusal) = await _manual.SkipAsync(record.Trim(), new SkipComment(fileId.Trim(), test.Trim(), commentUrl.Trim()));
-
-        return noted is null ? Error(refusal) : Json(noted, ServerJsonContext.Default.ManualNoted);
+        return await OrTheDiskAsync(() => _manual.SkipAsync(record.Trim(), new SkipComment(fileId.Trim(), test.Trim(), commentUrl.Trim())), ServerJsonContext.Default.ManualNoted);
     }
 
     /// <summary>Ends the manual tests of work that is given up.</summary>
@@ -63,9 +76,7 @@ public sealed partial class PanelService
             return Error("say in `reason` why these tests are given up: the person reads it in the log");
         }
 
-        var (noted, refusal) = await _manual.CloseAsync(record.Trim(), reason.Trim());
-
-        return noted is null ? Error(refusal) : Json(noted, ServerJsonContext.Default.ManualNoted);
+        return await OrTheDiskAsync(() => _manual.CloseAsync(record.Trim(), reason.Trim()), ServerJsonContext.Default.ManualNoted);
     }
 
     private static (string Json, string Refusal) PathOrText(string repoPath, string path, string text)
@@ -113,9 +124,16 @@ public sealed partial class PanelService
             return string.Empty; // the round itself says that there is no session
         }
 
-        _manual.Records.OfSession(session);
+        try
+        {
+            _manual.Records.OfSession(session);
 
-        return _manual.Records.Open(session.State.SessionId)?.RefusalOf(next) ?? string.Empty;
+            return _manual.Records.Open(session.State.SessionId)?.RefusalOf(next) ?? string.Empty;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return e.Message;
+        }
     }
 
     /// <summary>Whether a resolve ends the tests stage: only then its checks for a person are settled.</summary>
@@ -150,9 +168,8 @@ public sealed partial class PanelService
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // The session is what was asked for; a folder that cannot be read costs these lines only, and the next call says them.
             _log.Warning(e, "the manual tests of {SessionId} could not be read", session.State.SessionId);
-            return answer;
+            return answer with { ManualTests = ManualSentences.Unread(e.Message) };
         }
     }
 }

@@ -33,17 +33,18 @@ internal sealed class ManualRecords(string dataDir, TimeProvider clock)
         return Current(session.State.SessionId);
     }
 
-    private IReadOnlyList<ManualHistory> Of(string sessionId) =>
-        [.. ManualFiles.All(dataDir).Where(one => one.Record.SessionId == sessionId).OrderBy(one => one.Record.TestsRound)];
+    private IReadOnlyList<ManualHistory> Of(string sessionId) => ManualFiles.OfSession(dataDir, sessionId);
 
-    /// <summary>The newest record of the session, as long as its work goes on or its later checks are open. A sealed one is still the answer until a new tests round makes the next.</summary>
-    private ManualHistory? Current(string sessionId) => Of(sessionId).LastOrDefault();
+    /// <summary>
+    /// The newest record of the session, as long as its work goes on or its later checks are open. A sealed one is still the answer until a new tests round makes the next. A pure read.
+    /// </summary>
+    public ManualHistory? Current(string sessionId) => Of(sessionId).LastOrDefault();
 
     private bool Taken(string sessionId, TestsRoundChecks round) => round.Person.Checks.Count == 0 && Open(sessionId) is null
         || Of(sessionId).Any(one => one.Record.TestsRound >= round.Round);
 
     /// <summary>The record that a tests round of this session goes into; null when it makes a new one.</summary>
-    public ManualHistory? Open(string sessionId) => Of(sessionId).LastOrDefault(one => one.Record is { Sealed: false, Closed: null });
+    public ManualHistory? Open(string sessionId) => Of(sessionId).LastOrDefault(one => !one.Sealed);
 
     private void Take(PersistedSession session, TestsRoundChecks round)
     {
@@ -68,7 +69,7 @@ internal sealed class ManualRecords(string dataDir, TimeProvider clock)
 
     /// <summary>
     /// What <c>resolve</c> keeps of a tests round that ended its stage: the checks are settled now, and a finding against an "after" check that the agent rejected stays with that check.
-    /// A finding belongs to a check when its title or its text has the check's id in backticks.
+    /// A finding belongs to a check when its title or its text has the check's id in backticks; more than one is kept with the same check.
     /// </summary>
     public static TestsRoundChecks? Settled(TestsRoundChecks? round, IReadOnlyList<Decision> decisions) => round is null
         ? null
@@ -76,10 +77,14 @@ internal sealed class ManualRecords(string dataDir, TimeProvider clock)
 
     private static CheckRemark? RemarkOn(PersonCheck check, IReadOnlyList<Decision> decisions)
     {
-        var named = decisions.OfType<Decision.Rejected>().FirstOrDefault(one => Names(one.Finding, check.Id));
+        var named = decisions.OfType<Decision.Rejected>().Where(one => Names(one.Finding, check.Id)).ToList();
 
-        return named is null ? null : new CheckRemark(check.Id, $"{named.Finding.Title}. {named.Finding.Why} {named.Finding.Fix}".Trim(), named.Reason);
+        return named.Count == 0
+            ? null
+            : new CheckRemark(check.Id, Joined(named.Select(one => $"{one.Finding.Title}. {one.Finding.Why} {one.Finding.Fix}")), Joined(named.Select(one => one.Reason)));
     }
+
+    private static string Joined(IEnumerable<string> texts) => string.Join("\n\n", texts.Select(text => text.Trim()));
 
     private static bool Names(Finding finding, string id) =>
         $"{finding.Title}\n{finding.Why}\n{finding.Fix}".Contains($"`{id}`", StringComparison.Ordinal);

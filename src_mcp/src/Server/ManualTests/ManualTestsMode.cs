@@ -21,9 +21,6 @@ public sealed record ManualPictureOut(string Type, string Base64);
 /// </summary>
 internal static class ManualTestsMode
 {
-    /// <summary>There is no such round, or no such picture.</summary>
-    public const int NoFile = 66;
-
     /// <summary><c>--manual-tests-json --file &lt;id&gt;</c>.</summary>
     public static int Json(IReadOnlyList<string> args, Func<string, string?> env, TextWriter output, Action<string> note)
     {
@@ -33,14 +30,33 @@ internal static class ManualTestsMode
             return GatesMode.BadRequest;
         }
 
-        if (ManualFiles.Read(DataDir(env), record) is not { } history || history.Rounds.FirstOrDefault(round => round.Meta.Round == number) is not { } found)
+        if (Whole(DataDir(env), record, note) is not (var history, GatesMode.Done))
+        {
+            return GatesMode.NotRead;
+        }
+
+        if (history is null || history.Rounds.FirstOrDefault(round => round.Meta.Round == number) is not { } found)
         {
             note($"There are no manual tests '{file}' in this data folder.");
-            return NoFile;
+            return GatesMode.NoFile;
         }
 
         output.WriteLine(JsonSerializer.Serialize(PageOf(history, found), ServerJsonContext.Default.ManualPage));
         return GatesMode.Done;
+    }
+
+    /// <summary>The record, null when there is none, and the exit code of a folder that could not be read.</summary>
+    private static (ManualHistory? History, int Code) Whole(string dataDir, string record, Action<string> note)
+    {
+        try
+        {
+            return (ManualFiles.Read(dataDir, record), GatesMode.Done);
+        }
+        catch (IOException e)
+        {
+            note(e.Message);
+            return (null, GatesMode.NotRead);
+        }
     }
 
     private static ManualPage PageOf(ManualHistory history, ManualRound round) => new(
@@ -103,12 +119,17 @@ internal static class ManualTestsMode
         }
 
         var dataDir = DataDir(env);
-        var round = ManualFiles.Read(dataDir, record)?.Rounds.FirstOrDefault(one => one.Meta.Round == number);
+        if (Whole(dataDir, record, note) is not (var history, GatesMode.Done))
+        {
+            return GatesMode.NotRead;
+        }
+
+        var round = history?.Rounds.FirstOrDefault(one => one.Meta.Round == number);
         var wanted = round?.Result?.Answers.SelectMany(answer => answer.Images).FirstOrDefault(one => one.N == n);
         if (wanted is null || ManualFiles.PicturesOf(dataDir, round!, [wanted])?[0].Path is not { } path)
         {
             note($"'{file}' has no picture {image}.");
-            return NoFile;
+            return GatesMode.NoFile;
         }
 
         return Printed(path, output, note);

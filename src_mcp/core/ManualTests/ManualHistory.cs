@@ -13,6 +13,9 @@ public static class ManualStates
     public const string Failed = "failed";
     public const string SkipsToRecord = "skips_to_record";
     public const string Passed = "passed";
+
+    /// <summary>After a release: nothing is asked of the person any more, and they gave a check back to the agent.</summary>
+    public const string HandedBack = "handed_back";
 }
 
 /// <summary>A record with its rounds, and everything that follows from them (issue #1264). Nothing here reads a disk or a clock.</summary>
@@ -22,6 +25,9 @@ public sealed class ManualHistory(ManualRecord record, IReadOnlyList<ManualRound
 
     /// <summary>Every round, the oldest first.</summary>
     public IReadOnlyList<ManualRound> Rounds { get; } = [.. rounds.OrderBy(round => round.Meta.Round)];
+
+    /// <summary>A round after the release was shown, or the work was closed: later work of the same session gets a record of its own.</summary>
+    public bool Sealed => Record.Closed is not null || Rounds.Any(round => round.File.Kind == PersonCheck.After);
 
     /// <summary>The round that took the place of this one, or null.</summary>
     public ManualRound? ReplacedBy(ManualRound round) => Rounds.FirstOrDefault(other => other.Meta.Replaces == round.Meta.FileId);
@@ -61,9 +67,17 @@ public sealed class ManualHistory(ManualRecord record, IReadOnlyList<ManualRound
     public bool WasAsked(string id, string? when = null) =>
         Rounds.Any(round => round.File.Tests.Any(test => test.Check.Id == id && (when is null || test.Check.When == when)));
 
-    /// <summary>The checks of a kind that are not answered for good.</summary>
+    /// <summary>
+    /// The checks of a kind that are not answered for good. After the release no tests round can take a check out of the list any more, so one that the person gave back to the agent is
+    /// not asked again.
+    /// </summary>
     public IReadOnlyList<PersonCheck> Due(string kind) =>
-        [.. Record.Checks.Where(check => check.When == kind && !ManualAnswers.Settles(AnswerTo(check)))];
+        [.. Record.Checks.Where(check => check.When == kind && !ManualAnswers.Settles(AnswerTo(check)) && !IsHandedBack(check))];
+
+    /// <summary>The checks after the release that the person gave back: the agent does them itself.</summary>
+    public IReadOnlyList<PersonCheck> HandedBack => [.. Record.Checks.Where(IsHandedBack)];
+
+    private bool IsHandedBack(PersonCheck check) => check.When == PersonCheck.After && AnswerTo(check) == ManualAnswers.Automate;
 
     /// <summary>The skips of a kind, of every sent round, that no comment was recorded for. A check that left the list still owes it.</summary>
     public IReadOnlyList<PendingSkip> PendingSkips(string kind) =>
@@ -96,6 +110,7 @@ public sealed class ManualHistory(ManualRecord record, IReadOnlyList<ManualRound
 
     private string Settled(string kind) =>
         PendingSkips(kind).Count > 0 ? ManualStates.SkipsToRecord
+        : kind == PersonCheck.After && HandedBack.Count > 0 ? ManualStates.HandedBack
         : Record.Checks.Any(check => check.When == kind) ? ManualStates.Passed
         : ManualStates.NotNeeded;
 

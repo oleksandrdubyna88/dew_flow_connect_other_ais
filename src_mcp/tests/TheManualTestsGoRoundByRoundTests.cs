@@ -44,9 +44,14 @@ public sealed class TheManualTestsGoRoundByRoundTests
         shown.Done.Should().ContainSingle().Which.Id.Should().Be("colour");
         work.Send(second.FileId, Said("total", ManualAnswers.Passed)).Outcome.Should().Be(ChoiceOutcome.Recorded);
         (await work.Result()).Before.Should().Be(ManualStates.Passed);
+        (await work.Show(Ask("colour", null, "once more"))).Refusal.Should().Contain("passed on this very commit");
 
         work.Commit("three");
         (await work.Result()).Before.Should().Be(ManualSentences.Moved, "what passed is not what would be released");
+
+        File.WriteAllText(Path.Combine(ManualFiles.FolderOf(work.Data, first.Record, 2), "result.json"), "{ half");
+        var read = async () => await work.Result();
+        await read.Should().ThrowAsync<IOException>("without the last round an older answer would be the last word");
     }
 
     [Fact]
@@ -77,6 +82,27 @@ public sealed class TheManualTestsGoRoundByRoundTests
         (await work.Result()).After.Should().Be(ManualStates.Failed);
         (await work.Show(release, string.Empty, string.Empty, Ask("store", "a fix"))).Refusal.Should().Contain("next release");
         (await work.Show(release with { Version = "2.4.1" }, string.Empty, string.Empty, Ask("store", "a fix"))).Answer!.Round.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task A_check_after_the_release_that_goes_back_to_the_agent_ends_there_and_the_open_one_is_asked_on_the_same_version()
+    {
+        using var work = new ManualWork();
+        work.Reviewed(ManualWork.Check("store", PersonCheck.After), ManualWork.Check("mail", PersonCheck.After));
+        var release = new ManualRelease("extension", "2.4.0");
+        var first = (await work.Show(release, string.Empty, string.Empty, Ask("store"), Ask("mail"))).Answer!;
+        var second = (await work.Show(release, "a wrong window was named", string.Empty, Ask("store"), Ask("mail"))).Answer!;
+        second.Round.Should().Be(2, "a reason replaces the round also for the same release");
+        (await work.Show(release, "a wrong window was named", string.Empty, Ask("store"), Ask("mail"))).Answer.Should().Be(second, "the same call again is the same round");
+        work.Send(second.FileId, Said("store", ManualAnswers.Automate, "проверь сам"));
+
+        (await work.Show(release, string.Empty, string.Empty, Ask("mail"))).Refusal.Should().Contain("`again`");
+        var third = (await work.Show(release, string.Empty, "the other one was left open", Ask("mail"))).Answer!;
+        work.Send(third.FileId, Said("mail", ManualAnswers.Passed));
+
+        var end = await work.Result();
+        (end.Before, end.After).Should().Be((ManualStates.NotNeeded, ManualStates.HandedBack), "it did not pass, and nobody is asked again");
+        end.Instruction.Should().Contain("check this yourself");
     }
 
     [Fact]

@@ -35,7 +35,17 @@ internal static class ManualSending
             return new(ChoiceOutcome.NotKept, "The manual tests are being written by another call; try again in a moment.");
         }
 
-        if (ManualFiles.Read(dataDir, record) is not { } history || history.Rounds.FirstOrDefault(one => one.Meta.Round == number) is not { } round)
+        ManualHistory? found;
+        try
+        {
+            found = ManualFiles.Read(dataDir, record);
+        }
+        catch (IOException e)
+        {
+            return new(ChoiceOutcome.NotKept, $"Nothing was recorded: {e.Message}");
+        }
+
+        if (found is not { } history || history.Rounds.FirstOrDefault(one => one.Meta.Round == number) is not { } round)
         {
             return new(ChoiceOutcome.NoFile, $"There are no manual tests '{fileId}' in this data folder.");
         }
@@ -114,12 +124,16 @@ internal static class ManualSending
         return Pictures(answers, sent);
     }
 
+    /// <summary>The words under a picture say it as well, but not for a skip: its reason goes into the issue, and no picture does.</summary>
+    private static bool NeedsWords(string answer, IReadOnlyList<GateNoteImage> images) =>
+        answer == ManualAnswers.Skipped || (ManualAnswers.EndsTheRound(answer) && images.All(one => string.IsNullOrWhiteSpace(one?.Text)));
+
     private static (ManualAnswer? Answer, string Problem) CheckedOne(ManualTest test, ManualSentAnswer sent)
     {
         var (answer, words) = (sent.Answer ?? string.Empty, (sent.Words ?? string.Empty).Trim());
         var problem = !ManualAnswers.All.Contains(answer) && answer != ManualAnswers.Open ? $"'{answer}' is not an answer"
             : words.Length > MostWords ? $"the words to \"{test.Check.Title}\" are over {MostWords.ToString(CultureInfo.InvariantCulture)} characters"
-            : answer is not (ManualAnswers.Passed or ManualAnswers.Open) && words.Length == 0 && (sent.Images ?? []).All(one => string.IsNullOrWhiteSpace(one?.Text)) ? $"\"{test.Check.Title}\" needs words"
+            : words.Length == 0 && NeedsWords(answer, sent.Images ?? []) ? $"\"{test.Check.Title}\" needs words"
             : (sent.Images ?? []).Count > GateImages.MostImages ? $"\"{test.Check.Title}\" has more than {GateImages.MostImages} pictures"
             : string.Empty;
 

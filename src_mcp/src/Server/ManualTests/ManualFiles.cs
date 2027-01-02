@@ -15,7 +15,7 @@ namespace CoaiMcp.Server.ManualTests;
 internal static partial class ManualFiles
 {
     /// <summary>How long a writer waits for the others; each of them works for milliseconds.</summary>
-    internal static TimeSpan LockWait { get; set; } = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan LockWait = TimeSpan.FromSeconds(10);
 
     /// <summary>The folder of every record.</summary>
     public static string Root(string dataDir) => Path.Combine(dataDir, "manual-tests");
@@ -56,17 +56,37 @@ internal static partial class ManualFiles
         }
     }
 
-    /// <summary>A record with its rounds, or null when there is none of this id or it cannot be read.</summary>
+    /// <summary>
+    /// A record with its rounds, or null when there is none of this id. One that is there and cannot be read whole is an <see cref="IOException"/>: without a round that failed, an older
+    /// pass would be the last word.
+    /// </summary>
     public static ManualHistory? Read(string dataDir, string record) =>
         RecordShape().IsMatch(record) && ReadFile(Path.Combine(Root(dataDir), record, "record.json"), ServerJsonContext.Default.ManualRecord) is { } found
             ? new ManualHistory(found, RoundsIn(Path.Combine(Root(dataDir), record)))
             : null;
 
-    /// <summary>Every record of this data folder.</summary>
-    public static IReadOnlyList<ManualHistory> All(string dataDir) =>
-        Directory.Exists(Root(dataDir))
-            ? [.. Directory.EnumerateDirectories(Root(dataDir)).Select(folder => Read(dataDir, Path.GetFileName(folder))).OfType<ManualHistory>()]
-            : [];
+    /// <summary>Every record of this data folder that can be read: for the lists, which decide nothing.</summary>
+    public static IReadOnlyList<ManualHistory> All(string dataDir) => [.. Folders(dataDir, "*").Select(record => Readable(dataDir, record)).OfType<ManualHistory>()];
+
+    /// <summary>The records that were made from a session.</summary>
+    public static IReadOnlyList<ManualHistory> OfSession(string dataDir, string sessionId) =>
+        [.. Folders(dataDir, $"{sessionId}-m*").Select(record => Read(dataDir, record)).OfType<ManualHistory>().Where(one => one.Record.SessionId == sessionId).OrderBy(one => one.Record.TestsRound)];
+
+    private static IEnumerable<string> Folders(string dataDir, string pattern) =>
+        Directory.Exists(Root(dataDir)) ? Directory.EnumerateDirectories(Root(dataDir), pattern).Select(folder => Path.GetFileName(folder)) : [];
+
+    /// <summary>A record for a list or a database row; null also when it cannot be read.</summary>
+    public static ManualHistory? Readable(string dataDir, string record)
+    {
+        try
+        {
+            return Read(dataDir, record);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
 
     private static IReadOnlyList<ManualRound> RoundsIn(string folder) =>
         [.. Directory.EnumerateDirectories(folder, "round-*").Select(RoundIn).OfType<ManualRound>()];
@@ -74,8 +94,9 @@ internal static partial class ManualFiles
     /// <summary>A round that was written whole: its meta is the last of its files.</summary>
     private static ManualRound? RoundIn(string folder) =>
         ReadFile(Path.Combine(folder, "meta.json"), ServerJsonContext.Default.ManualMeta) is { } meta
-        && ReadFile(Path.Combine(folder, "tests.json"), ServerJsonContext.Default.ManualTestsFile) is { } file
-            ? new ManualRound(meta, file, ReadFile(Path.Combine(folder, "result.json"), ServerJsonContext.Default.ManualResult))
+            ? new ManualRound(
+                meta, ReadFile(Path.Combine(folder, "tests.json"), ServerJsonContext.Default.ManualTestsFile) ?? throw new IOException($"the manual tests in '{folder}' have lost their tests.json"),
+                ReadFile(Path.Combine(folder, "result.json"), ServerJsonContext.Default.ManualResult))
             : null;
 
     /// <summary>Writes a record (atomically). The caller holds <see cref="Lock"/>.</summary>
@@ -124,16 +145,22 @@ internal static partial class ManualFiles
     public static IReadOnlyList<GateImagePath>? PicturesOf(string dataDir, ManualRound round, IReadOnlyList<ManualPicture> images) =>
         GateImages.Of(FolderOf(dataDir, round.Meta.Record, round.Meta.Round), [.. images.Select(one => new GateStoredImage(one.N, one.File, one.Text))]);
 
+    /// <summary>A file of the manual tests; null only when it is not there.</summary>
     private static T? ReadFile<T>(string file, JsonTypeInfo<T> type)
         where T : class
     {
+        if (!File.Exists(file))
+        {
+            return null;
+        }
+
         try
         {
-            return File.Exists(file) ? JsonSerializer.Deserialize(SharedRead.Text(file), type) : null;
+            return JsonSerializer.Deserialize(SharedRead.Text(file), type) ?? throw new JsonException("it is empty");
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
-            return null;
+            throw new IOException($"the manual tests could not be read: '{file}': {e.Message}", e);
         }
     }
 

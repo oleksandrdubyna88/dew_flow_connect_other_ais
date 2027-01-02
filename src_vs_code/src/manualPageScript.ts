@@ -59,6 +59,8 @@ ${PICTURE_TOOLS_SCRIPT}
   });
   const byId = function (id) { return answers.find(function (one) { return one.id === id; }); };
   const hasWords = function (one) { return one.words.value.trim() !== '' || one.pictures.some(function (picture) { return picture.text.value.trim() !== ''; }); };
+  // No picture goes into the issue, so the reason of a skip stands in the words themselves.
+  const isBare = function (one) { return one.value !== '' && one.value !== 'passed' && !(one.value === 'skipped' ? one.words.value.trim() !== '' : hasWords(one)); };
   const ending = function () { return answers.some(function (one) { return ends.indexOf(one.value) >= 0; }); };
   function refresh() {
     if (!send) {
@@ -180,7 +182,7 @@ ${PICTURE_TOOLS_SCRIPT}
       }
     });
     send.addEventListener('click', function () {
-      const bare = answers.find(function (one) { return one.value !== '' && one.value !== 'passed' && !hasWords(one); });
+      const bare = answers.find(isBare);
       if (send.disabled) { return; }
       if (bare) {
         open(bare.step);
@@ -204,7 +206,7 @@ ${PICTURE_TOOLS_SCRIPT}
     pictured: heedPictured,
     // The pictures that are known for this page: of the answers, and of the words of an earlier round.
     pictures: function (message) {
-      reading = 0;
+      reading -= 1;
       message.images.forEach(function (image) {
         const one = image.id === undefined ? undefined : byId(image.id);
         if (one && image.src) { addPicture(one, image.n, image.src, image.text); return; }

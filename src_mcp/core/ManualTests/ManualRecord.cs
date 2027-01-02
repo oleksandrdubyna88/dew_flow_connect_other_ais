@@ -79,8 +79,7 @@ public sealed record SkipComment(string FileId, string Test, string Url);
 /// <param name="TestsRound">The tests round these checks are of (<see cref="TestsRoundChecks.Round"/>).</param>
 /// <param name="Commit">The commit of that round: a round before the release is shown on no other one.</param>
 /// <param name="RepoName">The repository as a person knows it; the folder of a worktree does not say it.</param>
-/// <param name="Sealed">A round after the release was shown: later work of the same session gets a record of its own.</param>
 public sealed record ManualRecord(
     string Id, string SessionId, string RepoPath, string CommonDir, string Branch, DateTime Created, int TestsRound, string Commit, IReadOnlyList<PersonCheck> Checks,
-    IReadOnlyList<RetiredCheck> Retired, IReadOnlyList<CheckRemark> Remarks, IReadOnlyList<SkipComment> Skips, string OverLimit = "", bool Sealed = false,
+    IReadOnlyList<RetiredCheck> Retired, IReadOnlyList<CheckRemark> Remarks, IReadOnlyList<SkipComment> Skips, string OverLimit = "",
     string? Closed = null, DateTime? ClosedAt = null, string? RepoName = null);

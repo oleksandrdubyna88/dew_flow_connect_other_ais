@@ -10,9 +10,9 @@ internal sealed partial class ManualGate
     /// <summary>Waits up to <paramref name="until"/> for the open round of the record, and tells where everything stands.</summary>
     public async Task<(ManualTestResultAnswer? Answer, string Refusal)> ResultAsync(ManualPlace place, DateTimeOffset until, CancellationToken ct)
     {
+        var (history, refusal) = Find(place, make: false);
         while (true)
         {
-            var (history, refusal) = Find(place);
             if (history is null)
             {
                 return (null, refusal);
@@ -24,6 +24,7 @@ internal sealed partial class ManualGate
             }
 
             await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+            history = ManualFiles.Read(dataDir, history.Record.Id);
         }
     }
 
@@ -45,7 +46,7 @@ internal sealed partial class ManualGate
     {
         var before = history.StateOf(PersonCheck.Before);
 
-        return (before == ManualStates.Passed && !history.Record.Sealed && await MovedAsync(history.Record) ? ManualSentences.Moved : before, history.StateOf(PersonCheck.After));
+        return (before == ManualStates.Passed && !history.Sealed && await MovedAsync(history.Record) ? ManualSentences.Moved : before, history.StateOf(PersonCheck.After));
     }
 
     private async Task<bool> MovedAsync(ManualRecord record)
@@ -71,14 +72,11 @@ internal sealed partial class ManualGate
     /// <summary>The records of other work in this repository that wait for a release, a fix or a comment, so that an agent that did not do the work can go on.</summary>
     public async Task<IReadOnlyList<ManualStatus>?> ElsewhereAsync(PersistedSession session)
     {
+        var own = _records.Current(session.State.SessionId)?.Record.Id;
         var found = new List<ManualStatus>();
-        foreach (var one in _records.InRepository(session.State.RepoPath).Where(one => one.Record.Closed is null && one.Record.SessionId != session.State.SessionId && IsLeft(one)))
+        foreach (var one in _records.InRepository(session.State.RepoPath).Where(one => one.Record.Closed is null && one.Record.Id != own && IsLeft(one) && !IsDone(one)))
         {
-            var status = await StatusOfAsync(one);
-            if (!Rests(status.Before) || !Rests(status.After))
-            {
-                found.Add(status with { Branch = one.Record.Branch });
-            }
+            found.Add(await StatusOfAsync(one) with { Branch = one.Record.Branch });
         }
 
         return found.Count == 0 ? null : found;
@@ -87,7 +85,9 @@ internal sealed partial class ManualGate
     /// <summary>Work whose agent may be gone: what comes before the release is answered, or its checkout is no more.</summary>
     private static bool IsLeft(ManualHistory one) => one.Due(PersonCheck.Before).Count == 0 || !Directory.Exists(one.Record.RepoPath);
 
-    private static bool Rests(string state) => state is ManualStates.Passed or ManualStates.NotNeeded;
+    private static bool IsDone(ManualHistory one) => Rests(one.StateOf(PersonCheck.Before)) && Rests(one.StateOf(PersonCheck.After));
+
+    private static bool Rests(string state) => state is ManualStates.Passed or ManualStates.NotNeeded or ManualStates.HandedBack;
 
     private async Task<ManualStatus> StatusOfAsync(ManualHistory history)
     {

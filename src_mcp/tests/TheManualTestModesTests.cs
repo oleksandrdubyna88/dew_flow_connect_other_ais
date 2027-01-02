@@ -60,7 +60,7 @@ public sealed class TheManualTestModesTests : IDisposable
         File.ReadAllBytes(picture.Path!).Should().Equal(Convert.FromBase64String(Png));
         picture.Text.Should().Be("тут");
         JsonNode.Parse(Run("", "--manual-tests-image", "--file", shown.FileId, "--image", "3").Out)!["base64"]!.GetValue<string>().Should().Be(Png);
-        Run("", "--manual-tests-image", "--file", shown.FileId, "--image", "4").Code.Should().Be(ManualTestsMode.NoFile);
+        Run("", "--manual-tests-image", "--file", shown.FileId, "--image", "4").Code.Should().Be(CoaiMcp.Server.Gates.GatesMode.NoFile);
         JsonNode.Parse(Run("", "--gates-json", "--history").Out)!["files"]![0]!["manual"]!["answers"]!["failed"]!.GetValue<int>().Should().Be(1);
     }
 }

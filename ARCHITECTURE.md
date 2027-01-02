@@ -123,7 +123,8 @@ some are possible only after the release. `core/ManualTests` holds the rules wit
 refusals and the sentences. The session stores the checks in the save of the round and the record is made from it at `resolve`, or later if
 the server died between. `show_manual_tests` writes a round, `manual_test_result` only reads, `record_manual_skip` keeps the address of the
 issue comment that the agent wrote, and `close_manual_tests` gives the work up, which never counts as passed. A round before the release stands on the commit of the last tests
-round. One after it names the release, and never holds anything back. That nothing is merged while a check is due is a word to the agent: coai
+round. One after it names the release, and never holds anything back; a check there that the person gives back ends as `handed_back`, because no
+tests round can take it out of the list any more. A published round that cannot be read stops every answer about its record: without it an older pass would be the last word. That nothing is merged while a check is due is a word to the agent: coai
 has no hook in git or GitHub.
 The window reads and answers a round through the `coai-mcp` of its side (`--manual-tests-json`, `--manual-tests-answer`, `--manual-tests-image`), on the roads of
 the gate files. The page is the extension's own (`manualPage.ts`, `manualPageScript.ts`): the server sends texts and no HTML, and every text is escaped. The

@@ -24,7 +24,7 @@ internal static class ManualTestTools
 
                 Before the release: leave `release` out. The checkout must stand on the branch, at the reviewed commit, with no uncommitted changes.
                 After it: `release` is a JSON object {"target", "version", "commit"?, "note"?}. That is how you say that the version is out; `build` then says where the person has it.
-                A round that waits is replaced only with `replaceReason`. A version that could not be run is asked once more with `again`.
+                A round that waits is replaced only with `replaceReason`. A version that could not be run, or whose round ended with open tests, is asked once more with `again`.
                 No merge and no release while a check before the release is due. Answers {fileId, record, round, when, state}; then call manual_test_result.
                 """, readOnly: false));
 
@@ -33,7 +33,8 @@ internal static class ManualTestTools
                 await (await host.CurrentAsync()).ManualTestResultAsync(Place(repoPath, branch, record), maxSeconds ?? 50),
             Options("manual_test_result", "What the person answered to the manual tests", """
                 A pure read: waits up to `maxSeconds` (0-50, default 50) for an open round and answers where the checks stand, apart for before the release (`waiting`, `passed`, `failed`,
-                `skips_to_record`, `not_needed`, `not_shown`, `branch_moved`) and after it (`waiting_for_release`, `waiting`, `passed`, `failed`, `skips_to_record`, `not_needed`), every check
+                `skips_to_record`, `not_needed`, `not_shown`, `branch_moved`) and after it (`waiting_for_release`, `waiting`, `passed`, `failed`, `skips_to_record`, `handed_back`: you
+                check it yourself, `not_needed`), every check
                 with its answer, the person's words and the paths of the screenshots, and `pendingSkips`. `instruction` says what to do next.
                 """, readOnly: true));
 

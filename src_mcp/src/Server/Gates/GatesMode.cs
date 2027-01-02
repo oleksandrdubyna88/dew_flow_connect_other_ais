@@ -65,6 +65,9 @@ internal static class GatesMode
     /// <summary>The data folder is not known or not there, the page could not be read, or the pictures of a note could not be written.</summary>
     public const int NotRead = 74;
 
+    /// <summary>There is no such file, or no such picture.</summary>
+    public const int NoFile = 66;
+
     /// <summary>Stale: not the current file, or already chosen.</summary>
     public const int Stale = 75;
 
@@ -173,7 +176,7 @@ internal static class GatesMode
 
         var manual = ManualTests.ManualFiles.All(settings.DataDir);
         var rounds = ManualTests.ManualRows.Of(settings.DataDir, manual);
-        var features = ManualTests.ManualRows.Features(manual) is { Count: > 0 } some ? some : null;
+        var features = ManualTests.ManualRows.Features(manual, history ? FinishedInHistory : 0) is { Count: > 0 } some ? some : null;
         open.AddRange(rounds.Where(row => row.State == ManualTests.ManualRows.Waiting));
         var sent = rounds.Where(row => row.State != ManualTests.ManualRows.Waiting).OrderByDescending(row => row.Created).ToList();
         if (history)
@@ -361,7 +364,7 @@ internal static class GatesMode
             ChoiceOutcome.Recorded => Done,
             ChoiceOutcome.BadRequest => BadRequest,
             ChoiceOutcome.NotKept => NotRead,
-            ChoiceOutcome.NoFile => ManualTests.ManualTestsMode.NoFile,
+            ChoiceOutcome.NoFile => NoFile,
             _ => Stale,
         };
     }

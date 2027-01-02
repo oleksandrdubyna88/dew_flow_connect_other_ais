@@ -84,15 +84,28 @@ internal static class ManualRoundRules
 
         return failed.Count > 0
             ? $"{Named(failed)} failed on the commit that would be shown again. Fix it, then review_code (again: true), resolve, review_tests, resolve, and show the next round."
-            : OnlyTheBuild(last, show);
+            : WrongAgain(history, show) is { Length: > 0 } again ? again : OnlyTheBuild(last, show);
     }
 
+    private static string WrongAgain(ManualHistory history, ManualShow show)
+    {
+        var due = history.Due(PersonCheck.Before);
+        var passed = show.Ask.Tests!.FirstOrDefault(one => due.All(check => check.Id != one.Id));
+
+        return passed is null ? string.Empty : $"\"{passed.Id}\" passed on this very commit, and nothing was changed since: leave it out.";
+    }
+
+    /// <summary>What is said about the work stays as it was, the issue among it: the reason of a skip is written there.</summary>
     private static string OnlyTheBuild(ManualRound last, ManualShow show)
     {
         var couldNotRun = last.Result!.Answers.Any(answer => answer.Answer == ManualAnswers.CannotRun);
-        var same = last.File.Title == show.Ask.Title!.Trim() && last.File.Problem == show.Ask.Problem!.Trim();
+        var (file, ask) = (last.File, show.Ask);
+        var same = (file.Title, file.Problem, file.Issue, file.NoIssue)
+            == (ask.Title!.Trim(), ask.Problem!.Trim(), ManualAsk.Trimmed(ask.Issue), ManualAsk.Trimmed(ask.NoIssue));
 
-        return couldNotRun && !same ? "the person could not run the build of this same commit: only `build` may differ in the next round, and `title` or `problem` does." : string.Empty;
+        return couldNotRun && !same
+            ? "the person could not run the build of this same commit: only `build` may differ in the next round, and `title`, `problem` or the issue does."
+            : string.Empty;
     }
 
     private static string WrongRelease(ManualHistory history, ManualShow show, ManualRelease release)
@@ -103,9 +116,10 @@ internal static class ManualRoundRules
             return string.Empty;
         }
 
-        return last.Result!.Answers.All(answer => answer.Answer != ManualAnswers.CannotRun)
+        // One that could not be run, or that went back to the agent, ended the round with nothing wrong in the release: its open tests may still be asked.
+        return last.Result!.Answers.All(answer => answer.Answer is not (ManualAnswers.CannotRun or ManualAnswers.Automate))
             ? $"{release.Target} {release.Version} was already tested. The next round needs the next release."
-            : show.Again.Length == 0 ? $"{release.Target} {release.Version} was already asked and could not be run: say in `again` what is different now." : string.Empty;
+            : show.Again.Length == 0 ? $"{release.Target} {release.Version} was already asked and not tested to the end: say in `again` what is different now." : string.Empty;
     }
 
     private static string Named(IReadOnlyList<PersonCheck> checks) => string.Join(", ", checks.Select(check => $"\"{check.Id}\""));

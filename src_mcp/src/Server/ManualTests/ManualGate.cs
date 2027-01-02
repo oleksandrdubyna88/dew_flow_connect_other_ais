@@ -23,14 +23,20 @@ internal sealed partial class ManualGate(
     public ManualRecords Records => _records;
 
     /// <summary>The record a call means, or the sentence that says why there is none.</summary>
-    public (ManualHistory? History, string Refusal) Find(ManualPlace place)
+    /// <param name="make">Whether the record of a settled tests round is made when a server died before it did; not by a call that only reads.</param>
+    public (ManualHistory? History, string Refusal) Find(ManualPlace place, bool make = true)
     {
+        if (place.Record.Length + place.Branch.Length == 0)
+        {
+            return (null, "say which manual tests you mean: `branch`, or `record` with the id that status gives");
+        }
+
         if (place.Record.Length > 0)
         {
             return ManualFiles.Read(dataDir, place.Record) is { } named ? (named, string.Empty) : (null, $"there are no manual tests '{place.Record}' in this data folder");
         }
 
-        if (store.Load(place.RepoPath, place.Branch) is { } session && _records.OfSession(session) is { } own)
+        if (store.Load(place.RepoPath, place.Branch) is { } session && (make ? _records.OfSession(session) : _records.Current(session.State.SessionId)) is { } own)
         {
             return (own, string.Empty);
         }
@@ -86,7 +92,7 @@ internal sealed partial class ManualGate(
             return await WrongCheckoutAsync(repoPath, record, ct);
         }
 
-        return show.Release.Commit is { Length: > 0 } commit && (await GitAsync(repoPath, ["rev-parse", "--verify", "-q", "--end-of-options", $"{commit}^{{commit}}"], ct)).Length == 0
+        return show.Release.Commit is { Length: > 0 } commit && (await GitAsync(repoPath, ["rev-parse", "--verify", "-q", "--end-of-options", $"{commit}^{{commit}}"], ct)) is null
             ? $"this repository has no commit '{commit}': leave release.commit out, or fetch it first."
             : string.Empty;
     }
@@ -95,7 +101,7 @@ internal sealed partial class ManualGate(
     private async Task<string> WrongCheckoutAsync(string repoPath, ManualRecord record, CancellationToken ct)
     {
         var branch = await GitAsync(repoPath, ["symbolic-ref", "--short", "-q", "HEAD"], ct);
-        if (branch != record.Branch)
+        if (branch is null || branch != record.Branch)
         {
             return $"'{repoPath}' stands on '{branch}', and these tests are of '{record.Branch}': give the checkout of that branch.";
         }
@@ -103,28 +109,32 @@ internal sealed partial class ManualGate(
         var head = await GitAsync(repoPath, ["rev-parse", "HEAD"], ct);
         if (head != record.Commit)
         {
-            return $"the branch is at {Short(head)}, and the last resolved tests round read {Short(record.Commit)}. What was not reviewed is not shown to the person: call review_code "
+            return $"the branch is at {Short(head ?? "an unknown commit")}, and the last resolved tests round read {Short(record.Commit)}. What was not reviewed is not shown to the person: call review_code "
                 + "(again: true), resolve, review_tests, resolve, and then show the tests.";
         }
 
-        return (await GitAsync(repoPath, ["status", "--porcelain", "--untracked-files=no"], ct)).Length > 0
-            ? "this checkout has uncommitted changes in tracked files, so the build would not be the commit that was reviewed: commit them and have them reviewed, or take them away."
-            : string.Empty;
+        return await GitAsync(repoPath, ["status", "--porcelain", "--untracked-files=no"], ct) switch
+        {
+            null => $"git could not say whether '{repoPath}' has uncommitted changes; try again",
+            "" => string.Empty,
+            _ => "this checkout has uncommitted changes in tracked files, so the build would not be the commit that was reviewed: commit them and have them reviewed, or take them away.",
+        };
     }
 
     private static string Short(string sha) => sha.Length > 9 ? sha[..9] : sha;
 
-    private async Task<string> GitAsync(string repoPath, IReadOnlyList<string> args, CancellationToken ct)
+    /// <summary>What git said, or null when it did not end well: that is never the same as an empty answer.</summary>
+    private async Task<string?> GitAsync(string repoPath, IReadOnlyList<string> args, CancellationToken ct)
     {
         var said = await launcher.RunAsync(new ProcessRequest("git", args, repoPath) { Timeout = Git }, ct);
 
-        return said is { ExitCode: 0, TimedOut: false } ? said.StdOut.Trim() : string.Empty;
+        return said is { ExitCode: 0, TimedOut: false } ? said.StdOut.Trim() : null;
     }
 
     private (ShowManualTestsAnswer? Answer, string Refusal) Shown(ManualHistory history, ManualShow show, GateAsker asker)
     {
         var waiting = history.WaitingRound(show.Kind);
-        if (waiting is not null && Same(history, waiting, show))
+        if (waiting is not null && IsAgain(history, waiting, show))
         {
             return (AnswerOf(waiting.Meta), string.Empty); // the answer got lost: the same round again
         }
@@ -143,10 +153,15 @@ internal sealed partial class ManualGate(
         return (AnswerOf(Written(history, show, asker, waiting)), string.Empty);
     }
 
-    /// <summary>Whether the waiting round is the one that is sent: its tests are the record's own, so only one of this very list can be built again.</summary>
-    private static bool Same(ManualHistory history, ManualRound waiting, ManualShow show) =>
-        show.Release is { } release && release.Same(waiting.File.Release)
-        || ManualFiles.TextOf(ManualPageText.Build(history, show, waiting.Meta.Round)) == ManualFiles.TextOf(waiting.File);
+    /// <summary>Whether this is the call that made the waiting round, sent once more. With a reason to replace, only the very text that was shown for that reason is.</summary>
+    private static bool IsAgain(ManualHistory history, ManualRound waiting, ManualShow show) => show.ReplaceReason.Length == 0
+        ? IsOfRelease(waiting, show) || SameText(history, waiting, show)
+        : waiting.Meta.ReplaceReason == show.ReplaceReason && SameText(history, waiting, show);
+
+    private static bool IsOfRelease(ManualRound waiting, ManualShow show) => show.Release is { } release && release.Same(waiting.File.Release);
+
+    private static bool SameText(ManualHistory history, ManualRound waiting, ManualShow show) =>
+        ManualFiles.TextOf(ManualPageText.Build(history, show, waiting.Meta.Round)) == ManualFiles.TextOf(waiting.File);
 
     private ManualMeta Written(ManualHistory history, ManualShow show, GateAsker asker, ManualRound? waiting)
     {
@@ -156,11 +171,6 @@ internal sealed partial class ManualGate(
         var meta = new ManualMeta(
             file.FileId, history.Record.Id, number, show.Kind, GateFiles.Sha256(text), clock.GetUtcNow().UtcDateTime, waiting?.Meta.FileId,
             waiting is null ? null : show.ReplaceReason, ManualAsk.Trimmed(show.Again), asker.Terminal, asker.Caller);
-        if (show.Kind == PersonCheck.After && !history.Record.Sealed)
-        {
-            ManualFiles.Write(dataDir, history.Record with { Sealed = true });
-        }
-
         ManualFiles.WriteRound(dataDir, meta, text);
         notice(ManualNotices.Waiting(file, history.Record, clock.GetUtcNow()));
 

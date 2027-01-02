@@ -9,9 +9,13 @@ internal static class ManualSentences
     /// <summary>Everything passed, and then the branch moved: what passed is not what would be released.</summary>
     public const string Moved = "branch_moved";
 
+    /// <summary>What open and status say when the folder cannot be read: silence would look like nothing to wait for.</summary>
+    public static ManualStatus Unread(string why) =>
+        new(string.Empty, "unreadable", 0, "unreadable", 0, $"{why}. It is not known whether a check for the person is due: no merge and no release until this can be read.");
+
     public static string Next(ManualHistory history, (string Before, string After) states) =>
         history.Record.Closed is { } closed ? $"Closed by the agent, not tested: {closed}"
-        : string.Join(' ', new[] { Before(history, states.Before), After(history, states.After), Skips(history) }.Where(text => text.Length > 0));
+        : string.Join(' ', new[] { Before(history, states.Before), After(history, states.After), HandedBack(history), Skips(history) }.Where(text => text.Length > 0));
 
     private static string Before(ManualHistory history, string state) => state switch
     {
@@ -31,10 +35,20 @@ internal static class ManualSentences
         ManualStates.WaitingForRelease => $"{Count(history, PersonCheck.After)} after the release, which holds nothing back: once the version is out, call show_manual_tests with "
             + $"record \"{history.Record.Id}\" and release {{target, version}}.",
         ManualStates.Waiting => "The person has the tests after the release in the coai sidebar; nothing waits for them.",
-        ManualStates.Failed => "A test after the release did not pass. The release stays as it is: fix it as new work on a new branch, and call show_manual_tests with "
-            + $"record \"{history.Record.Id}\", the next release and `changed`.",
+        ManualStates.Failed => NotPassed(history),
         _ => string.Empty,
     };
+
+    /// <summary>A release that failed needs the next one; a release that could not be run needs only better words.</summary>
+    private static string NotPassed(ManualHistory history) => history.Due(PersonCheck.After).Any(check => history.AnswerTo(check) == ManualAnswers.Failed)
+        ? "A test after the release did not pass. The release stays as it is: fix it as new work on a new branch, and call show_manual_tests with "
+            + $"record \"{history.Record.Id}\", the next release and `changed`."
+        : "The person could not run the release: read the words, say in `build` and in the file how it does start, and call show_manual_tests with "
+            + $"record \"{history.Record.Id}\", the same release and `again`, the reason. No new release is needed for that.";
+
+    private static string HandedBack(ManualHistory history) => history.HandedBack is { Count: > 0 } yours
+        ? $"The person says that you can check this yourself: {string.Join(", ", yours.Select(check => $"\"{check.Title}\""))}. Do it on the released version and tell them what you found."
+        : string.Empty;
 
     private static string Skips(ManualHistory history)
     {

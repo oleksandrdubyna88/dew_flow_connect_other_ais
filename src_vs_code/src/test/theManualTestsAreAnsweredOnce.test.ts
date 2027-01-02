@@ -68,12 +68,14 @@ test('what is answered stays when the panel is closed, goes once and whole, and 
   await world.answers('passed');
   assert.equal(world.one('#send').disabled, true, 'one test is open');
   await world.to(2);
-  await world.answers('skipped', 'no time');
+  await world.answers('skipped');
   await world.paste({ size: 9, data: PNG });
   const field = world.step.querySelectorAll('.picture textarea')[0]!;
   field.value = 'here';
   world.doc.dispatch('input', field);
-  await world.settled();
+  await world.sends();
+  assert.equal(world.one('#said').textContent, 'This answer needs words.', 'the reason goes into the issue, and no picture does');
+  await world.answers('skipped', 'no time');
   world.close();
 
   const again = new ManualWorld(kept, server.run);
