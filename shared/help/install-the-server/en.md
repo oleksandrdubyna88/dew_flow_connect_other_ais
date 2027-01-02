@@ -21,11 +21,11 @@ The first time, coai asks where to keep its data. The default folder is a good a
 
 **Register.** coai registers `coai-mcp` by itself in the AI clients that it finds on this machine. It does this once in each VS Code window, when you first open the coai sidebar or run a coai command, and again after an install or an update.
 
-- Claude Code: the entry `coai` in `~/.claude.json`, for all your projects. Claude Code also gets the coai band and the hook for its questions.
+- Claude Code: the entry `coai` in `~/.claude.json`, for all your projects. coai also adds a hook, so that other models may answer a question of Claude Code before it reaches you. On Linux, WSL and macOS it adds the coai band, a small status view inside Claude Code.
 - Codex: the entry `coai` in `~/.codex/config.toml`.
 - Antigravity and other clients are not written. Register those by hand.
 
-Other entries in these files stay as they are. A copy of each file is made before the first change.
+Other entries in these files stay as they are. A copy of each file is made before every change.
 
 **Restart the AI client.** It reads its list of servers only when it starts.
 
@@ -33,33 +33,35 @@ Other entries in these files stay as they are. A copy of each file is made befor
 
 ## usage
 
-**Setup › MCP server** says which version is installed and which one is published. If they differ, there is a button **Update coai-mcp**. coai looks for a new version at most every half hour; **Check again** looks now. When the extension starts and a newer version is published, a notice offers **Install it**.
+**Setup › MCP server** says which version is installed and which one is published. If a newer one is published, there is a button **Update coai-mcp**. coai looks for a new version at most every half hour; **Check again** looks now. The first time you use coai in a window, a notice also offers **Install it** if there is a newer version.
 
 ![server] A newer version is published: the button updates it.
 
-The table **MCP clients** on the same page shows where `coai` is registered. It looks at Claude Code for this machine, Claude Code for this project, and VS Code for this project. Codex is registered too, but it is not in the table.
+The table **MCP clients** on the same page shows where `coai` is registered. It looks at Claude Code for this machine, Claude Code for this project, and VS Code for this project. Claude Code can keep an entry for one project in two places: in `.mcp.json` of the project, and under `projects` in `~/.claude.json`. Codex is registered too, but it is not in the table.
 
-![clients] The table of the clients. A project entry wins over the entry for the machine.
+![clients] The table of the clients. The first row warns about an entry for one project inside `~/.claude.json`.
 
 After an update, restart the AI client. Until then it runs the old version.
 
-**In a terminal.** The program can show and undo the registration itself. Start it by its full path, which stands in the config block.
+**In a terminal.** The program can show and undo the registration itself. In these commands, write the full path of the program instead of `coai-mcp`. You find the path in the config block, after `command`. Use a normal terminal, not one inside Claude Code.
 
 - `coai-mcp --setup-clients --dry-run` shows what would change and changes nothing.
-- `coai-mcp --setup-clients --remove` takes the entries of coai out. The extension puts them back the next time it starts. To be rid of them, uninstall the extension first.
-- `coai-mcp --setup-clients --restore latest` puts back what stood there before the last change.
+- `coai-mcp --setup-clients --remove` takes the entries of coai out. The extension puts them back the next time you use coai in a new window. To be rid of them, uninstall the extension first.
+- `coai-mcp --setup-clients --restore latest` brings the entries back as they were before the last change. An entry that was changed since then is left alone.
 
 Windows and WSL are two sides of one PC. Each side has its own `coai-mcp`: install it in a window of each side that you use.
 
 ## whatCanGoWrong
 
-**The assistant does not list the coai tools.** Restart it. If that does not help, look at the table **MCP clients**. An entry of the project that names an old path wins over the good one: correct or delete it.
+**The assistant does not list the coai tools.** Restart it. If that does not help, look at the table **MCP clients**. An entry for one project wins over the entry for the machine. If it names an old path, correct or delete it, in `.mcp.json` or under `projects` in `~/.claude.json`.
 
-**A notice says that coai-mcp could not set up an AI client.** It names the client and the reason. Cure the reason, then reload the window: coai tries again at every start.
+**A notice says that coai-mcp could not set up an AI client.** It names the client and the reason. Correct that, then reload the window and open the coai sidebar: coai tries again.
 
 **The update says that the file is in use.** A running AI client holds `coai-mcp` open on Windows. Quit the client, then press the button again.
 
-**The page says that the published version could not be read.** GitHub did not answer. The installed version goes on working. Press **Check again** later.
+**An install ends, but no config block was copied.** The data folder could not be saved. Run **ConnectOtherAIs: Change where your data lives** and choose a folder, then copy the block.
+
+**The page says that the published version could not be read.** GitHub did not answer. An installed version goes on working. Without an installed one, the install button comes only after GitHub answers. Press **Check again** later.
 
 **The page says that coai-mcp could not report its reviewers.** Then no card on **Models** can say whether its model would run. An update usually cures it.
 

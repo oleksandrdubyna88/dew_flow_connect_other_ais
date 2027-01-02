@@ -1,41 +1,64 @@
-# Roles of your own: reviewing something that is not code
+<!-- words: role, own role, prompt, question, custom, cv, requirements, document, stage, edit roles, tests, gate, restore, rewrite, reviewer question -->
+# Review roles: your own questions, and your own words in ours
 
 ## whatItIs
 
-A review role is a reviewer with one question. This product ships five — plan critique, conventions, architecture, security and reliability, performance and UX-DX — and **the roles you add are your own**, with names in your own language and the questions you want asked.
+A review role is one question that a reviewer gets, for example "Is this change safe?". coai brings eleven roles. You can rewrite their questions, switch them off, and add roles of your own.
 
-The gate does not change around them. The same rounds, the same threshold, the same findings with the same categories, the same verdict. What changes is what a reviewer is asked, and that is the prompt you write.
+The roles stand in **Reviews › Roles & prompts**. **Edit roles…** in **Reviews › Stages** opens the same place, and so does the command **ConnectOtherAIs: Edit review roles**.
+
+![role] A role that a person added, with its own question.
 
 ## why
 
-The five that ship are the five a programmer wants. Somebody checking requirements against a specification, reading a set of candidate CVs, or going over a product description before it is published wants a different question — and nobody can think of every one of them in advance, which is why it is a list you edit rather than a list we ship.
+The roles that coai brings ask what programmers usually want to know. You may need something else: check a text against a list of requirements, compare applications for a job, read a product description before it is published. Then you write the question yourself.
+
+Rounds, limits and verdicts work the same for your roles. Only the question is different.
 
 ## setup
 
-The roles are edited in **Reviews › Roles & prompts**; **Edit roles…**, under the stages in **Reviews › Stages**, jumps there. Press **Add a role**, under the code stage, give it a name, and write its general prompt — the question it asks when nobody has chosen otherwise. Add more prompts for narrower questions; a role asks its general prompt, and the other prompts are texts you can read and rewrite.
+**Add a role:**
 
-The five shipped roles are in the same place. You can rewrite the text of any of their prompts and add prompts of your own to them; you cannot rename them, move them to the other stage, or delete what they ship with, because their names key settings you already have, sessions that are open, and every round already recorded — and the review server reads none of those from your configuration, so a place that let you change them would be showing you something no round would ever do.
+- Press **Add a role** under **Code stage**. The new role is switched off.
+- Write its **Name**.
+- Choose its **Stage**.
+- Leave **A programming task** ticked if the role reads code. Untick it if the role reads documents.
+- Write the question into the large box of its first prompt. If there is no box, press **Add a prompt**.
+- Tick **Active**.
 
-**An id is generated for you** and shown under the name. It is what the setting, the session file and the database call your role, so it never changes afterwards — rename the role as often as you like.
+**Each stage has its roles:**
 
-**At most five roles are active per stage.** A sixth cannot be ticked; switch one off first. A role you add arrives switched off — it has no question yet — and switching it on is refused while five are already active, so what Roles & prompts shows is what will run. A role that is switched off stays in Roles & prompts with everything you wrote in it.
+- **Plan stage**: Plan review.
+- **Code stage**: Conventions, Architecture, Security & reliability, Performance & UX-DX.
+- **Document stage**: The document, Summary. Your roles for documents stand here: choose the stage **Code review** and untick **A programming task**.
+- **Feature stage**: The feature. It reads a large change as a whole, at the end.
+- **Tests stage**: The tests. It reads the tests of a change, after the code stage.
+- **Architecture gate** and **Design gate**: they read the variants that your AI drew, before you choose one.
+
+At most five roles may be active in one stage.
 
 ## usage
 
-Everything in Roles & prompts saves itself a moment after you stop typing. The prompt TEXT is written to a file beside your other coai data, which is where the server has always read prompt overrides from — so a prompt you rewrite survives an update, and deleting the file restores what this product ships.
+Everything is saved while you type. There is no button to save, and your next round already uses it.
 
-**A role for something that is not a programming task** is run by `review_document`, the document gate, when its stage is *Code review*: it reads a DOCUMENT instead of a diff, and Roles & prompts files it under **Document stage**. On the plan or the feature stage such a role is kept and takes part in no round — there is no plan gate for work that is not programming, and a feature review reads code. Roles & prompts says so on the role.
+**Rewrite a question of ours.** Open the role and type into the empty box of a prompt. Your text replaces ours. **Restore** brings ours back. The name, the stage and the kind of these roles cannot be changed.
 
-**Roles & prompts, control by control.** Four headed groups — **Plan stage**, **Code stage**, **Document stage** and **Feature stage** — one per kind of round, and each role sits in the one its stage and its kind put it in. A role opens into its **Name**, a **Stage** picker (Plan review, Code review or Feature review), **A programming task** and **Active**. *Active* is the role's ONE switch: unticked, it takes part in no round, and its box in **Reviews › Stages** says where the switch is. Under them every prompt is a row of three: what the picker shows, the picker's tooltip, and the text. On a shipped prompt the first two are fixed and **Restore** takes your text away again; on a prompt of your own all three are yours and **Remove** takes it off. **Add a prompt** adds one to that role, and **Remove this role** — offered only on a role of your own — takes the role away.
+**More prompts for one role.** **Add a prompt** adds another question with its own name and tooltip. A role always asks its first prompt. The others are only kept there.
 
-**Removing a role asks first**, and takes the prompts you wrote in it away with the role — the row can be typed again, the paragraphs under it cannot.
+**Switch a role off** with **Active**. Its texts stay.
 
-**A deletion the server has not been told about yet is listed at the top of Roles & prompts**, with the reason, and its prompts are kept until the server has it. **Reload Window** is offered when the reason is that this window's settings mirror stood down — a newer build owns the settings file, and reloading is how this window becomes that build. **Finish the deletion anyway** deletes the prompts now, and says what that costs before you press it: the server may go on running the role without its text until its settings catch up, and rounds against it will complain each time.
+**Remove a role of yours** with **Remove this role**. coai asks first, because the prompts are deleted with it. Findings of old rounds stay.
 
 ## whatCanGoWrong
 
-**A `coai-mcp` older than 0.19.0 never reads your roles.** It is the release that learned to: below it, the roles are in the panel and in no round — nothing fails and nothing says so, which is why Roles & prompts shows a warning naming the version you have. Update the server in **Setup › MCP server**.
+**A role cannot be switched on.** Either five are already active in its stage, or its first prompt is empty. The page says which.
 
-**A Team server runs the roles its operator configured.** It ships with the same five and its operator can add more — `Coai:ExtraRoles` on the server, or `Coai:AllowAnyRole` to accept any VALID role id, whoever named it. The panel asks each configured server which roles it runs and says so beside the role, BEFORE a round rather than in its result: *work runs Architecture, Conventions — not Requirements we wrote*. A server too old to be asked, or one that could not be reached, still runs the five that ship — and the sentence tells you which of those two happened, because one is fixed by upgrading a server and the other by looking at a network.
+**A role cannot be switched off.** It is the only active one in its stage. A stage without roles would have no reviewer.
 
-**Two sides, two sets of roles.** With *This side* on, your roles belong to the side you are on, like your rounds and thresholds. The prompt files do not: a question you wrote is one question, wherever you ask it.
+**A role is active and never runs.** A role that is not a programming task runs only in documents. In the plan stage and the feature stage it takes part in no round, and the page says so on the role.
+
+**A Team server does not run your role.** Its operator must allow it. **Reviews › Stages** shows beside the role which servers leave it out.
+
+**A line at the top says that your `coai-mcp` does not read roles.** It is too old. Update it in **Setup › MCP server**.
+
+**A removed role stays in a list at the top.** The server does not know yet that it is gone. Press **Reload Window** if the button is there. **Finish the deletion anyway** deletes its prompts at once; the server may then run the role without its text for a while, and complain about it.

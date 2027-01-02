@@ -6,7 +6,7 @@ export async function pictures(kit) {
     settings: { ...DEFAULTS, conventionsSource: kit.data.CONVENTIONS },
     server: { kind: 'known', version: '3.6.0', remembered: false, updateOffered: false },
     latestServerVersion: '3.6.0',
-    snippetStatus: { kind: 'older', behind: ['AGENTS.md'], current: SNIPPET_VERSION, notes: { updatable: ['AGENTS.md'], sourceChanged: [], claudeNeedsImport: true } },
+    snippetStatus: { kind: 'older', behind: ['AGENTS.md'], current: SNIPPET_VERSION, notes: { updatable: ['AGENTS.md'], sourceChanged: [], claudeNeedsImport: false } },
   };
   const lines = renderSnippet(kit.data.CONVENTIONS).trimEnd().split('\n').slice(0, 15);
   const rows = ['# demo-shop', '', ...lines, '…'].map((line, i) => `<div><i>${i + 1}</i><span class="${line.startsWith('#') ? 'h' : line.startsWith('<!--') ? 'c' : ''}">${kit.escaped(line) || ' '}</span></div>`).join('');

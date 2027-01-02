@@ -3,5 +3,16 @@
   "place": 20,
   "oldIds": [],
   "covers": {},
-  "pictures": {}
+  "pictures": {
+    "card": {
+      "width": 772,
+      "height": 751,
+      "page": "92247fab83bf9e01"
+    },
+    "away": {
+      "width": 740,
+      "height": 168,
+      "page": "9111ee272204d2b8"
+    }
+  }
 }

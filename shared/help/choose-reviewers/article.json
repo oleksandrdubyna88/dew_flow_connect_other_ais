@@ -1,7 +1,31 @@
 {
   "group": "reviewers",
   "place": 10,
-  "oldIds": [],
-  "covers": {},
-  "pictures": {}
+  "oldIds": [
+    "models-move-into-the-catalog"
+  ],
+  "covers": {
+    "place:models": "**Models**, the first tab of Settings",
+    "command:coai.restoreCatalogBackup": "ConnectOtherAIs: Restore settings from before the catalog",
+    "setting:coai.vendors": "lists every model that coai may use",
+    "setting:coai.kimiAllowNetworkSignIn": "**Allow a Kimi sign-in on network storage**",
+    "setting:coai.vibeHomesDirectory": "**Vibe and Kimi homes folder**"
+  },
+  "pictures": {
+    "card": {
+      "width": 772,
+      "height": 769,
+      "page": "48ce29b69743b213"
+    },
+    "filters": {
+      "width": 972,
+      "height": 155,
+      "page": "ea9036f9722824db"
+    },
+    "refused": {
+      "width": 740,
+      "height": 113,
+      "page": "d5bf10cbee80cb85"
+    }
+  }
 }
