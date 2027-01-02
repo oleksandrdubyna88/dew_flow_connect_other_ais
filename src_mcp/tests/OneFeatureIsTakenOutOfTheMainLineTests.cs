@@ -162,6 +162,7 @@ public sealed class OneFeatureIsTakenOutOfTheMainLineTests : IAsyncLifetime
         var merge = await Head();
 
         (await RefusalAsync(side)).Should().Contain("is not a commit of the main line");
+        (await RefusalAsync(string.Empty)).Should().Contain("give its full id", "a beginning that several commits share is no reason to merge anything");
         (await RefusalAsync(b, b)).Should().Contain("name the same commit");
         (await RefusalAsync($"{b}..{a}")).Should().Contain("holds no commit");
         (await RefusalAsync($"{a}..{a}")).Should().Contain("holds no commit");
