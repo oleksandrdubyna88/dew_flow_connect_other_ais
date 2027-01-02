@@ -1,33 +1,66 @@
-# The gate: rounds, the threshold, and what happens when they run out
+<!-- words: verdict, round, threshold, rounds, findings, proceed, revise, good enough, not reviewed, plan review, code review, reject -->
+# The gate: rounds, verdicts and thresholds
 
 ## whatItIs
 
-Three settings that decide when a review is over. **Rounds**, in each role's box, is how many attempts that ROLE gets. **Passes at or under**, beside it, is how many of that role's gating findings are acceptable. **When the rounds run out**, in **Reviews › The gate**, is what happens if it never gets there.
+The gate is the point where other companies' models check the work of your AI. It looks at the plan before the work starts, and at the code before you get it.
+
+One check is a round. In a round every chosen reviewer reads the same material at the same time. Each one answers with a list of findings. Then your AI answers every finding: it accepts it, or rejects it with a reason.
+
+Each round ends with a verdict:
+
+- `proceed`: few enough important findings are left. The stage is passed.
+- `revise`: too many important findings are left. Your AI fixes the accepted ones and runs the round again.
+- `good_enough`: the rounds are used up and findings are still left. The work goes on, and your AI should say what it did not take.
+- `not_reviewed`: no reviewer answered. The work goes on, but it was not checked. This is never a pass.
+
+The gate never waits for you. The verdict stands in the log, and your AI is told to name it in its summary.
 
 ## why
 
-Without a limit a review loop never ends: there is always one more finding. The threshold says what "good enough" is, in a number, before the argument starts.
+Your AI is a weak judge of its own plan. A model of another company makes other mistakes, so it sees other problems.
+
+A review could go on for ever, because there is always one more finding. So you set two numbers before it starts: how many rounds a role gets, and how many findings are still acceptable.
 
 ## setup
 
-Each ROLE has its own rounds and its own threshold, set in that role’s box in **Reviews › Stages** — architecture may be worth two passes with different lenses while performance is worth one, and a shared budget forces the cheapest role to pay for the most expensive. Each code role also has **one switch**, its **Active** tick in **Reviews › Roles & prompts**: unticked, that role takes no part in the round — no reviewer is launched for it, nothing it would have found is counted, and it lends the stage neither its rounds nor its threshold, and its box in Stages says where its switch is. Its numbers and prompt picks are kept and come back unchanged when you tick it again. The last one cannot be switched off, because a round with no reviewer in it never resolves. The defaults are one round for every role — two for the feature review, whose second round runs only after a reviewer failure, a blocking finding or your asking for it — a threshold of six for the plan and five for every code, document and feature role, and *Auto*. Only **blocking** and **major** findings count towards the threshold — minor and nit never gate.
+The gate works without any setting once one model is ticked for reviews. To change the numbers, open **Settings**, then **Reviews**, then **Stages**. Each stage has a box for each of its roles. A role is one question to the reviewers, such as Architecture or Security & reliability.
 
-A finding raised by two vendors counts ONCE. A finding you rejected with a reason is discounted unless a reviewer raises it again with something new.
+![stages] The code stage on the Stages tab. Each role has its own two numbers
+
+- **Rounds**: how many rounds this role gets, from 1 to 6. It is 1 for every role and 2 for the feature review.
+- **Passes at or under**: how many important findings of this role may be left. It is 6 for the plan and 5 for every other role. With 0 the role passes only when nothing important is left.
+- **What a reviewer gets**: **Fast — diffs only** sends the change, the plan and the rules of the project. **Full — with the code** also gives a reviewer that runs as a command line tool a read-only copy of the committed files.
+
+To switch a role off, open **Reviews**, then **Roles & prompts**, and remove its **Active** tick. A role that is off is not asked and does not count. Its numbers are kept. The last active role of a stage cannot be switched off, because the stage would have no reviewer.
+
+On the tab **The gate** there is a list named **When the rounds run out**. It has no effect today. The server does not read it. Whatever you pick there, the gate behaves as this article says.
+
+![when-rounds-run-out] The tab The gate. The first list has no effect, the second field is where the shared rules of your team come from
 
 ## usage
 
-*Auto* (the default) is the choice that never holds the work up: the gate raises no new hold and never waits for you, and it never writes a card for you to answer. A round in which nobody answered proceeds as `not_reviewed` — never a pass, and the AI is told to say in its summary that the stage was NOT reviewed and why — and rounds spent with findings still open proceed as good enough. A feature review is the exception: with its default two rounds, an unanswered FIRST round is retried, and only an unanswered round at its cap proceeds as `not_reviewed`. Each is logged, noted on the round and shown in the rounds log. A hold this version raised while *Ask a human* was in force stays yours to answer. A hold an older build raised that nobody has answered is released — when the gate next loads that session (a review, `resolve`, `status` or a question), not at the moment you change the setting, and a release that fails is tried again by the next call; a hold whose notice you already answered, for example with *discuss*, stays held and yours to answer. Your AI may still ask you a question its consultants could not settle, or when no consultant can be had; and a question it declares a production risk, with a reason, reaches you at once in the Planning or Released phase, where no consultant is asked first. Those are the only roads to you under Auto, and the AI chooses to ask them. *Ask a human* is the way to keep a person in the loop: the gate stops and puts the decision in front of you. *Continue, and say so* proceeds and says out loud that findings remain — it touches none of them, which is how a gate becomes decoration. *Good enough — take what’s true and move on* is the one between: the AI reads the open findings, applies the ones that are true and useful, rejects the rest with reasons, and proceeds. *Climb the ladder* escalates — more reviewer effort, then a stronger reviewer model, then a stronger arbiter — and gives the stage a fresh set of rounds each time.
+You do not press anything. Your AI calls the gate itself when your instructions tell it to. The order is always the same:
+
+- It writes a plan and calls `review_plan`. The plan must say what the work is for. A title alone is refused.
+- It answers each finding with `resolve`. A rejection without a reason is refused.
+- If the plan changes what people see, or how the parts of the product fit together, the variants come next. See the article on design and architecture gates.
+- It does the work, commits it and calls `review_code`. Only committed changes are read. The call is refused while the plan stage is open.
+- It answers the findings again. With `revise` it fixes the code, commits and calls `review_code` once more.
+
+How the findings are counted:
+
+- Only findings marked blocking or major count. Minor ones and nits never stop a stage.
+- The same problem named by two reviewers counts once.
+- A finding counts for the role that raised it. A stage passes when every role is at or under its own number.
+- A finding that was rejected with a reason is not counted again, unless a reviewer brings a new argument.
+
+You can read each round, its findings and the answers in **Show review rounds**.
 
 ## whatCanGoWrong
 
-For a role with a threshold of zero, even one **blocking** or **major** finding exceeds it (minor and nit never count); a stage passes when every role is at or under its own threshold.
-
-Rounds are per ROLE: every role gets its own full count, and a finding is counted against the threshold of the role that raised it, so a noisy role cannot spend another role's tolerance. A stage passes when every role is at or under its own number.
-
-**A value in a workspace wins over your own choice.** A `coai.onExhausted` in a workspace’s `.vscode/settings.json` (or in the `.code-workspace` file of a multi-root workspace) wins over the choice you made in your user settings — unless this side has its own value, which wins over both. The extension never changes a workspace’s value, and **Reviews › The gate** names it whenever it is the value in force, Auto included.
-
-**A coai-mcp older than 0.66.0 does not know Auto.** The panel then sends *Good enough*, which still asks a person when nobody answered, and **Reviews › The gate** says the server “predates Auto”.
-
-**A `COAI_ON_EXHAUSTED` in your MCP client’s `env` block wins over the panel.** The server’s startup notes name it when it is not `auto`.
-
-A value chosen before this version is reset to Auto once, with a notification; choose again afterwards and it is kept, outside rare cases the extension’s module docs name — on this machine, and on the other machines Settings Sync carries your settings to. Where another value stays in force, the notification names it and where it is set. The setting `coai.onExhaustedResetToAuto` records that the reset ran: the extension writes it, not you.
+- **`review_code` is refused.** The plan stage is not finished. Your AI has to answer the findings of the plan round first.
+- **The verdict is `not_reviewed`.** No model answered. Look at the round in the log: it names each reviewer and why it failed. A common reason is a sign-in that ran out. Repair it and ask your AI to run the review again.
+- **Every round ends with `good_enough`.** The findings do not get fewer. Give the role one more round, or a higher number in **Passes at or under**. Also ask your AI to reject wrong findings in the first round. If it accepts everything, the text changes each time and new findings appear.
+- **Code that came after the last round was not read.** Your AI can call `review_code` again with `again: true` after the stage is finished.
+- **The Conventions role did not run.** It is skipped in a repository that has no written rules.

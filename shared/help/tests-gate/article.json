@@ -1,0 +1,23 @@
+{
+  "group": "gates",
+  "place": 30,
+  "oldIds": [],
+  "covers": {
+    "place:reviews/stages": "then **Stages**, and find **Tests stage**",
+    "setting:coai.rounds": "**Rounds**: how many rounds the gate has",
+    "setting:coai.thresholds": "**Passes at or under**",
+    "tool:review_tests": "the server tool `review_tests`"
+  },
+  "pictures": {
+    "stage": {
+      "width": 772,
+      "height": 199,
+      "page": "445302abfefeaac1"
+    },
+    "round": {
+      "width": 748,
+      "height": 245,
+      "page": "af525d9a63d3c0b0"
+    }
+  }
+}
