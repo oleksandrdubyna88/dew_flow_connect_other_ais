@@ -52,7 +52,7 @@ internal static class BackupMode
             return BadArgument;
         }
 
-        var effective = parsed.Value.Env(env);
+        var effective = BackupSettings.Layered(parsed.Value.Env(env));
         var read = BackupSettings.Read(effective);
         if (read is BackupSettingsRead.Refused { Refusal: var refusal })
         {

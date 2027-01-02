@@ -1,4 +1,4 @@
-import { ConfigReader, overlaidReader, seedOverlay, SettingsOverlay } from './settingsShape';
+import { ALWAYS_PER_SIDE, ConfigReader, overlaidReader, seedOverlay, SettingsOverlay } from './settingsShape';
 import { overlayKey, Side } from './coaiInstall';
 
 /**
@@ -36,11 +36,17 @@ export async function writeOverlay(
   section: string,
   value: unknown,
 ): Promise<void> {
-  await store.update(overlayKey(side), { ...readOverlay(store, side), [section]: value });
+  await writeOverlayValues(store, side, { [section]: value });
+}
+
+/** Writes several settings into this side's overlay at once: all of them are kept, or none is. */
+export async function writeOverlayValues(store: KeyValueStore, side: Side, values: SettingsOverlay): Promise<void> {
+  await store.update(overlayKey(side), { ...readOverlay(store, side), ...values });
 }
 
 /**
- * How ANY caller reads a `coai.*` setting: this side's own value first, the shared one otherwise.
+ * How ANY caller reads a `coai.*` setting: this side's own value first, the shared one otherwise. With the switch off only the keys that are always
+ * per side have a value of their own.
  *
  * <p>This decision is not new — the panel has computed it correctly since the switch shipped, and its
  * own doc already said why there must be only one of it: <i>"a read that goes around it is a setting
@@ -69,7 +75,17 @@ export function sideConfigReader(
   store: KeyValueStore,
   side: Side,
 ): ConfigReader {
-  return perSide ? overlaidReader(shared, readOverlay(store, side)) : shared;
+  const overlay = readOverlay(store, side);
+
+  return overlaidReader(shared, perSide ? overlay : alwaysOwn(overlay));
+}
+
+/**
+ * What a side keeps for itself with the switch off too: `saveSetting` writes {@link ALWAYS_PER_SIDE} here whatever the switch says, so a reader that
+ * skipped the overlay lost the folder of the backup the moment it was chosen.
+ */
+function alwaysOwn(overlay: SettingsOverlay): SettingsOverlay {
+  return Object.fromEntries(Object.entries(overlay).filter(([key]) => ALWAYS_PER_SIDE.includes(key)));
 }
 
 /**
@@ -78,6 +94,8 @@ export function sideConfigReader(
  * <p>Seeded rather than left empty, so enabling changes nothing until something is edited. An empty
  * overlay that falls through to the shared values looks identical — until the first shared edit on
  * another side silently changes this one, which is the surprise the whole feature exists to remove.</p>
+ *
+ * <p>What is always per side stands in the overlay with the switch off too, so it does not count as one, and it is kept.</p>
  *
  * <p>Idempotent: a side that already has an overlay keeps it. Turning the switch off and on again
  * must not discard what this side had configured.</p>
@@ -88,11 +106,11 @@ export async function seedIfEmpty(
   shared: ConfigReader,
 ): Promise<SettingsOverlay> {
   const existing = readOverlay(store, side);
-  if (Object.keys(existing).length > 0) {
+  if (Object.keys(existing).some((key) => !ALWAYS_PER_SIDE.includes(key))) {
     return existing;
   }
 
-  const seeded = seedOverlay(shared);
+  const seeded = { ...seedOverlay(shared), ...existing };
   await store.update(overlayKey(side), seeded);
 
   return seeded;
