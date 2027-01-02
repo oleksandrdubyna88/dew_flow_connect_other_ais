@@ -170,16 +170,25 @@ fails for a new one. The ones that remain, each with its reason:
 
 ## Changing a Team server from outside its machine
 
-A Team server (`src_server`) is changed over HTTP in one way: an admin replaces the list of models that one vendor offers
-(`PUT /api/vendors/{id}/models`).
+A Team server (`src_server`) is changed over HTTP in two ways: an admin replaces the list of models that one vendor offers
+(`PUT /api/vendors/{id}/models`), and an admin asks for a newer vendor CLI or for the one before it (`POST /api/clis/{runtime}/update`, `/back`).
 
 - **Off unless the host says so** (`Coai:RemoteManagement`), and then for everyone in `Coai:Admins`. One class decides it, `RemoteManagement`,
   and the catalog tells a page the same answer.
 - **What a stolen admin session could do with it:** point reviews at another model of the same vendor, which costs money or quality, or leave
-  one bad model in the list. It cannot name a program, a path, an account or a new vendor.
+  one bad model in the list; and have the vendor's newest CLI installed, or the one before it. It cannot name a program, a version, an
+  address, a path, an account or a new vendor.
 - **A model name ends on a command line**, as the value after `--model`. It is passed as one argument, never through a shell, and a name may not
   begin with a dash or hold a space or a control character. A model of another vendor's family is refused (the vendor-routing rule).
-- **Every change is logged** with the person, the list before and the list after.
+- **Every change is logged** with the person, and with what was there before and after.
+- **The server cannot write a program it runs.** The CLIs belong to another system user, `coai-updater`, and a fixed script of `root` is run as
+  that user by systemd. The server can only put a request into a folder: an id, one of five words and one of three CLIs; everything else is
+  thrown away unread. No root is involved after the set-up. A review that got out of its CLI's confinement could still ask for an update or
+  for the version before, as an admin could; it cannot choose what is installed.
+- **An installer does not see the accounts.** The updater's unit has no access to the data folder, the server's settings or any home folder.
+  The installers of `claude` and `codex` come over HTTPS from the vendor and their content is not checked against anything; `agy` is
+  checked against the SHA-512 of its vendor's manifest. That is the same trust as installing them by hand.
+- **Sign-in files are never copied.** The trial review of a new version uses one account like any review does.
 
 ## The extension's outward ssh calls
 

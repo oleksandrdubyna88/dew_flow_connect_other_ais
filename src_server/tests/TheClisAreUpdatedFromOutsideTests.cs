@@ -1,0 +1,180 @@
+using System.Net;
+using System.Net.Http.Json;
+using CoaiServer;
+using FluentAssertions;
+using Xunit;
+
+namespace CoaiServer.Tests;
+
+/// <summary>An admin updates a CLI of a Team server from the settings page (issue #1292). The updater's real script runs in every one of these.</summary>
+[Collection(ServerCollection.Name)]
+public sealed class TheClisAreUpdatedFromOutsideTests : IDisposable
+{
+    private const string Mia = "mia@example.com";
+
+    private readonly CliUpdaterHost _host;
+
+    public TheClisAreUpdatedFromOutsideTests()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the updater is a systemd unit of a Linux host");
+        _host = new CliUpdaterHost();
+    }
+
+    public void Dispose() => _host?.Dispose();
+
+    /// <summary>A server with 1.0.0 in use, on a machine whose updater works.</summary>
+    private async Task<CliUpdates> WithOneInstalled()
+    {
+        _host.SystemdStarts();
+        var server = _host.Server();
+        await Change(server, "1.0.0");
+
+        return server;
+    }
+
+    private async Task<CliOperationDto> Change(CliUpdates server, string version, string review = CliUpdaterHost.Answers, string kind = CliUpdates.Update)
+    {
+        _host.Publish(version, review);
+        server.Start("claude", kind, Mia).Should().BeOfType<CliStart.Begun>();
+        await server.Running.WaitAsync(TimeSpan.FromSeconds(60));
+
+        return server.Operation!;
+    }
+
+    private string InUse => _host.Mailbox().VersionInUse(CliUpdaterHost.Cli);
+
+    [Fact]
+    public async Task AnUpdateIsTriedBesideTheOldVersion_ThenUsed_AndTheOldOneIsOnePressAway()
+    {
+        var server = await WithOneInstalled();
+        var duringTheTrial = Path.Combine(_host.Data, "seen");
+
+        var done = await Change(server, "1.1.0", $"readlink '{_host.Clis}/bin/claude' > '{duringTheTrial}'; {CliUpdaterHost.Answers}");
+
+        done.Step.Should().Be("done", done.Reason);
+        (done.From, done.To, InUse).Should().Be(("1.0.0", "1.1.0", "1.1.0"));
+        File.ReadAllText(duringTheTrial).Should().NotContain(done.Id, "everybody else's reviews still ran the old version while the new one was tried");
+        server.Previous()["claude"].Should().Be("1.0.0");
+
+        (await Change(server, "1.1.0", kind: CliUpdates.Back)).Step.Should().Be("done");
+        InUse.Should().Be("1.0.0");
+        server.Previous()["claude"].Should().Be("1.1.0", "a second press returns to the newer one");
+
+        await Change(server, "1.2.0");
+        _host.Releases().Should().HaveCount(2, "what is neither in use nor one press away only fills the disk");
+    }
+
+    [Fact]
+    public async Task AVersionWhoseTrialFailsNeverComesIntoUse_AndTheAccountsFilesAreNotPutBack()
+    {
+        var server = await WithOneInstalled();
+        var signIn = Path.Combine(_host.Account, ".claude", ".credentials.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(signIn)!);
+        File.WriteAllText(signIn, "before");
+
+        var failed = await Change(server, "1.1.0", """echo rotated > "$CLAUDE_CONFIG_DIR/.credentials.json"; echo "no option --json" >&2; exit 3""");
+
+        failed.Step.Should().Be("failed");
+        failed.Reason.Should().Contain("no option --json");
+        InUse.Should().Be("1.0.0");
+        _host.Releases().Should().ContainSingle();
+        File.ReadAllText(signIn).Trim().Should().Be("rotated", "the older copy of a rotated token is dead, and putting it back would break a working account");
+    }
+
+    [Fact]
+    public async Task WithoutAReadyAccountNothingIsTriedAndNothingIsSwitched()
+    {
+        var server = await WithOneInstalled();
+        new SlotRegistry(_host.Data, new JsonFileStore()).MarkNeedsSignIn(new SlotRegistry(_host.Data, new JsonFileStore()).Read("claude", "a"), "signed out");
+
+        (await Change(server, "1.1.0")).Step.Should().Be("failed");
+
+        InUse.Should().Be("1.0.0");
+    }
+
+    [Fact]
+    public async Task ARequestThatNobodyTookIsWithdrawn_SoItCannotSwitchLaterAndDoesNotBlockTheNext()
+    {
+        var server = _host.Server(pickUp: TimeSpan.FromMilliseconds(200));
+
+        var first = await Change(server, "1.0.0");
+
+        first.Reason.Should().Contain("does not answer");
+        _host.SystemdStarts();
+        await Task.Delay(300);
+        InUse.Should().BeEmpty();
+        _host.Releases().Should().BeEmpty();
+        (await Change(_host.Server(), "1.0.0")).Step.Should().Be("done");
+    }
+
+    [Fact]
+    public void ASecondRequestMeetsTheOneThatRuns()
+    {
+        var server = _host.Server();
+        var first = (CliStart.Begun)server.Start("claude", CliUpdates.Update, Mia);
+
+        server.Start("codex", CliUpdates.Update, "leo@example.com").Should().BeOfType<CliStart.Busy>()
+            .Which.Running.Id.Should().Be(first.Operation.Id);
+    }
+
+    [Theory]
+    [InlineData(false, "failed", "1.0.0")]
+    [InlineData(true, "done", "1.1.0")]
+    public async Task AfterARestartAnOpenUpdateEndsAsWhatReallyHappened(bool switched, string step, string inUse)
+    {
+        await WithOneInstalled();
+        _host.Publish("1.1.0");
+        var open = new CliOperationDto(new string('b', 32), "claude", CliUpdates.Update, Mia, DateTimeOffset.UtcNow, "switching", "1.0.0", "1.1.0");
+        new JsonFileStore().Write(Path.Combine(_host.Data, "cli-operation.json"), open, ServerJsonContext.Default.CliOperationDto);
+        foreach (var action in switched ? (string[])["prepare", "switch"] : ["prepare"])
+        {
+            (await _host.Mailbox().AskAsync(open.Id, action, CliUpdaterHost.Cli, TimeSpan.FromSeconds(20), null, default)).Done.Should().BeTrue();
+        }
+
+        var restarted = _host.Server();
+        await restarted.Running.WaitAsync(TimeSpan.FromSeconds(60));
+
+        (restarted.Operation!.Step, InUse).Should().Be((step, inUse));
+        (await Change(restarted, "1.2.0")).Step.Should().Be("done", "a restart must not leave something behind that forbids every later update");
+    }
+
+    [Fact]
+    public async Task WhoUpdatedWhatIsForAdminsOnly()
+    {
+        new JsonFileStore().Write(
+            Path.Combine(_host.Data, "cli-operation.json"),
+            new CliOperationDto("a", "claude", CliUpdates.Update, Mia, DateTimeOffset.UtcNow, "done", EndedUtc: DateTimeOffset.UtcNow),
+            ServerJsonContext.Default.CliOperationDto);
+        using var server = new TeamServer(new Dictionary<string, string?>
+        {
+            ["Coai__DataDir"] = _host.Data,
+            ["Coai__RemoteManagement"] = "true",
+            ["Coai__Clis__Folder"] = _host.Clis,
+            ["Coai__Clis__Requests"] = _host.Requests,
+            ["PATH"] = _host.SearchPath,
+        });
+
+        var admin = await server.ClientFor($"boss@{TeamServer.Domain}").GetFromJsonAsync<CatalogDto>("/api/catalog");
+        var dev = server.ClientFor($"dev@{TeamServer.Domain}");
+
+        (admin!.Manage!.Clis, admin.Manage.Operation!.By).Should().Be((true, Mia));
+        (await dev.GetStringAsync("/api/catalog")).Should().NotContain(Mia);
+        (await dev.PostAsync("/api/clis/claude/update", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Theory]
+    [InlineData("prepare claude")]
+    [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa prepare ../../etc")]
+    [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa prepare claude; touch pwned")]
+    [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa install_by_hand claude")]
+    public void AFileThatIsNotOneOfTheFixedRequestsDoesNothing(string line)
+    {
+        _host.Publish("1.0.0");
+        File.WriteAllText(Path.Combine(_host.Requests, "new", "x"), line + "\n");
+
+        _host.Updater("serve");
+
+        _host.Releases().Should().BeEmpty();
+        Directory.EnumerateFileSystemEntries(Path.Combine(_host.Requests, "new")).Should().BeEmpty("a file that stays would start the unit again and again");
+    }
+}

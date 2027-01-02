@@ -102,7 +102,7 @@ public static class VendorDiagnosis
         // there, the binary runs, the account simply has no session in THIS home directory — which
         // is the normal state of a second machine, a container, or a WSL distro beside a signed-in
         // Windows install.
-        ("Missing bearer or basic authentication",
+        (NoCredentialsMarker,
             "the CLI is installed but not signed in on this machine — run its login once " +
             "(`codex login`, `claude`, `gemini`) in the same user account the server runs as.",
             DiagnosisKind.Refused),
@@ -166,6 +166,15 @@ public static class VendorDiagnosis
             "update the CLI, then run it once by hand.",
             DiagnosisKind.UnknownOption),
     ];
+
+    private const string NoCredentialsMarker = "Missing bearer or basic authentication";
+
+    /// <summary>
+    /// Whether a CLI said that it sent NO credentials at all: its sign-in is gone or it cannot read it. Narrower than
+    /// <see cref="DiagnosisKind.Refused"/> on purpose, which also holds refusals that a new sign-in does not cure: whoever asks this
+    /// takes the account out of use until a person signs in again.
+    /// </summary>
+    public static bool SaysNotSignedIn(string text) => text.Contains(NoCredentialsMarker, StringComparison.OrdinalIgnoreCase);
 
     private const string AgyUnknownModelMarker = "is not recognized as a known model or custom model in settings";
 

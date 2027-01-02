@@ -121,7 +121,35 @@ public sealed record CatalogDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ManageDto? Manage = null);
 
 /// <summary>What a caller may change on this server, and why not, for an admin who could do something about it.</summary>
-public sealed record ManageDto(bool Models, string ModelsNote);
+/// <param name="Previous">The version that going back leads to, by runtime. Without an entry there is none.</param>
+/// <param name="Operation">The CLI change that runs, or the last one. For admins only: it names a person.</param>
+public sealed record ManageDto(
+    bool Models,
+    string ModelsNote,
+    bool Clis,
+    string ClisNote,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? Previous = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CliOperationDto? Operation = null);
+
+/// <summary>One change of a CLI's version, from the request to its end. Kept on disk in this shape too.</summary>
+/// <param name="Kind"><c>update</c> or <c>back</c>.</param>
+/// <param name="Step"><c>waiting</c>, <c>downloading</c>, <c>checking</c>, <c>trying</c> (one review), <c>switching</c>, then <c>done</c> or <c>failed</c>.</param>
+/// <param name="Reason">Why it failed, as a sentence. The version that was in use still is.</param>
+public sealed record CliOperationDto(
+    string Id,
+    string Runtime,
+    string Kind,
+    string By,
+    DateTimeOffset StartedUtc,
+    string Step,
+    string From = "",
+    string To = "",
+    string Reason = "",
+    DateTimeOffset? EndedUtc = null);
+
+/// <summary>A CLI change that was not begun. <paramref name="Running"/> is the one in its way, if that is the reason.</summary>
+public sealed record CliConflictDto(
+    string Error, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CliOperationDto? Running = null);
 
 /// <summary>The models one vendor shall offer, in order: the first is the default.</summary>
 /// <param name="Revision">The <see cref="CatalogDto.ModelsRevision"/> the person was looking at. Another one by now refuses the save.</param>
@@ -387,6 +415,8 @@ public sealed record SlotStateDto(
 [JsonSerializable(typeof(CatalogVendorDto))]
 [JsonSerializable(typeof(CatalogDto))]
 [JsonSerializable(typeof(ManageDto))]
+[JsonSerializable(typeof(CliOperationDto))]
+[JsonSerializable(typeof(CliConflictDto))]
 [JsonSerializable(typeof(ModelListRequestDto))]
 [JsonSerializable(typeof(ModelListDto))]
 [JsonSerializable(typeof(ModelListConflictDto))]

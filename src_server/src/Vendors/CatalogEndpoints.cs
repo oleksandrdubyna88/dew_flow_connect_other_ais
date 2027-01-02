@@ -170,6 +170,9 @@ public sealed class VendorHealthCache(IProcessLauncher launcher, TimeSpan? ttl =
         }
     }
 
+    /// <summary>The CLI was changed: whoever asks next hears the new version, not the one of the last minute.</summary>
+    public void Forget(string runtime) => _seen.TryRemove(runtime, out _);
+
     /// <summary>
     /// The first line of what <paramref name="runtime"/>'s CLI last said of its own version, however long ago — or empty
     /// when nobody has asked yet, or it did not answer. NEVER a probe: this is what a job's ledger line names,

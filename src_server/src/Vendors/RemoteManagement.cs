@@ -6,7 +6,7 @@ namespace CoaiServer;
 /// set), so that an update of the server never gives anybody a new right. And the caller is one of <c>Coai:Admins</c>: the owner's decision of
 /// 2027-01-02, with no second list.</para>
 /// </remarks>
-public sealed class RemoteManagement(bool switchedOn, VendorCatalogHost catalog)
+public sealed class RemoteManagement(bool switchedOn, VendorCatalogHost catalog, CliUpdates clis)
 {
     private const string Off = "This server is changed only on its own machine. An operator can allow it with Coai:RemoteManagement=true.";
 
@@ -21,9 +21,14 @@ public sealed class RemoteManagement(bool switchedOn, VendorCatalogHost catalog)
     /// <summary>The same answer for the catalog, so that a page draws no button that would be refused. The reason is for admins only.</summary>
     public ManageDto For(Caller caller)
     {
-        var note = !MayManage(caller) ? string.Empty : switchedOn ? catalog.Unwritable : Off;
+        if (!MayManage(caller))
+        {
+            return new ManageDto(false, string.Empty, false, string.Empty);
+        }
 
-        return new ManageDto(MayManage(caller) && note.Length == 0, note);
+        var (models, programs) = switchedOn ? (catalog.Unwritable, clis.NotSetUp) : (Off, Off);
+
+        return new ManageDto(models.Length == 0, models, programs.Length == 0, programs, clis.Previous(), clis.Operation);
     }
 }
 

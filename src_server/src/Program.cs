@@ -323,7 +323,18 @@ app.MapGet("/api/client-config", () => Results.Json(
 // handler. A route that is not registered with it cannot ask who is calling — see CallerFilter.
 var gate = new CallerFilter(allowedDomains, allowAnyDomain, admins);
 app.MapSessionEndpoints(sessions, gate);
-var management = new RemoteManagement(config.GetValue("Coai:RemoteManagement", false), catalog);
+var clis = new CliUpdates(
+    new CliMailbox(config["Coai:Clis:Folder"] ?? string.Empty, config["Coai:Clis:Requests"] ?? string.Empty),
+    new CliTrial(catalog, slotRegistry, new ProcessLauncher(), new UsageLedger(dataDir)),
+    new CliUpdatesHost(dataDir, files, app.Lifetime.ApplicationStopping)
+    {
+        ReviewsRunSinceBefore = moment => jobs.All().Any(j => j.Status == JobStatus.Running && j.StartedUtc < moment),
+        Forget = vendorHealth.Forget,
+        Log = message => log.LogInformation("{Message}", message),
+        Report = (message, error) => log.LogWarning(error, "{Message}", message),
+    });
+var management = new RemoteManagement(config.GetValue("Coai:RemoteManagement", false), catalog, clis);
+app.MapCliEndpoints(clis, management, gate);
 app.MapCatalogEndpoints(catalog, slotRegistry, vendorHealth, gate, acceptedRoles, management);
 app.MapModelListEndpoints(catalog, management, gate, message => log.LogInformation("{Message}", message));
 app.MapUsageEndpoints(new UsageReader(dataDir), gate);

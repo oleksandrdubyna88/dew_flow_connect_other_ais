@@ -364,6 +364,72 @@ leave it open in an editor while others use the page.
 The file must be replaceable, not only writable: a container that mounts `vendors.json` alone, instead of its folder, cannot do it, and
 the page then says so.
 
+### Updating the CLIs from the page
+
+With this set up, an admin can update `claude`, `codex` and `agy` from the settings page, and go back to the version before. Without it
+the page shows the versions and nothing else. It needs `Coai__RemoteManagement=true` from the section above.
+
+An update is installed beside the version in use, asked for its version, and tried with **one real review** on a ready account (it costs a
+little quota and is in `usage.jsonl` as `canary`). Only then it comes into use, for the reviews that start after that moment. Running
+reviews keep their version and the server is not restarted. When anything fails, the old version stays. Nobody signs in again for an
+update, unless the vendor ended the sign-in or the new version rewrote an account's sign-in file in a form the old one cannot read; that
+account then shows "needs sign-in".
+
+**The CLIs belong to a user of their own, `coai-updater`.** The server (`coai`) can only ask, with a small file, for one of five fixed
+things; it cannot write a program. So a review that breaks out of its CLI cannot change the programs of the next review. And an
+installer, which is a program from the internet, does not see the accounts.
+
+| | owner | |
+|---|---|---|
+| `/opt/coai/cli-updater` | `root` | the script, the two installers it runs, nothing else |
+| `/opt/coai/clis` | `coai-updater` | `bin/<cli>` (what runs), `previous/<cli>`, `releases/`, `status/` |
+| `/opt/coai/cli-requests` | `root` | `new/` is watched, `mine/` is the server's, `taken/` is the updater's |
+
+Once, as root, at a quiet time, because the last step restarts the server:
+
+```bash
+useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin coai-updater
+install -d -o root -g root -m 755 /opt/coai/cli-updater /opt/coai/cli-requests
+install -d -o coai-updater -g coai-updater -m 755 /opt/coai/clis /opt/coai/clis/{bin,previous,releases,status}
+install -d -o coai         -g coai-updater -m 2770 /opt/coai/cli-requests/new
+install -d -o coai         -g coai         -m 700  /opt/coai/cli-requests/mine
+install -d -o coai-updater -g coai-updater -m 700  /opt/coai/cli-requests/taken
+cd /opt/coai/src
+install -o root -g root -m 755 deploy/cli-updater/coai-cli-updater.sh src_server/install-cli.sh src_server/install-agy.sh /opt/coai/cli-updater/
+install -o root -g root -m 644 deploy/cli-updater/coai-cli-updater.{path,service} /etc/systemd/system/
+
+# the first version of each CLI, and a look at it
+for cli in claude codex agy; do
+    systemd-run --pipe --wait --uid=coai-updater --gid=coai-updater -p PrivateTmp=yes -p ProtectHome=yes \
+        /opt/coai/cli-updater/coai-cli-updater.sh --install $cli && /opt/coai/clis/bin/$cli --version
+done
+```
+
+Then the server is told where they are. The new folder comes **first** on the PATH; keep whatever your unit has after it. The old CLIs stay
+where they are, for the way back:
+
+```ini
+# /etc/systemd/system/coai-server.service.d/30-clis.conf
+[Service]
+Environment=PATH=/opt/coai/clis/bin:/root/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=Coai__Clis__Folder=/opt/coai/clis
+Environment=Coai__Clis__Requests=/opt/coai/cli-requests
+```
+
+```bash
+systemctl daemon-reload && systemctl enable --now coai-cli-updater.path && systemctl restart coai-server
+journalctl -u coai-cli-updater        # what an installer said; the page shows only a short reason
+```
+
+- **Sign in with the same programs:** put `/opt/coai/clis/bin` first on the PATH of the shell in which you run `coai-server login`.
+- **Back to the CLIs as they were:** delete `30-clis.conf`, `systemctl daemon-reload`, restart. Nothing else has changed.
+- **"The updater on the server does not answer"** on the page: `systemctl status coai-cli-updater.path`. systemd stops a path unit that
+  was started too often in a row; `systemctl reset-failed` and `systemctl restart coai-cli-updater.path` start it again.
+- **A new release of this repository does not replace the script.** When `deploy/cli-updater` or an installer changed, run the two
+  `install` lines again.
+- **Disk:** two versions of all three CLIs take about 2.5 GB. With less than 2 GB free an update is refused.
+- **A container cannot do this:** its CLIs belong to the image. Publish a new image instead.
+
 ## One-time: the Entra app registration
 
 An administrator, once, in portal.azure.com:

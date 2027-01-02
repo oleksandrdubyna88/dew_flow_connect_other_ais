@@ -58,6 +58,20 @@ public sealed class AStatedResetParksTheSlotTests : IDisposable
         agy.Launches.Should().Be(1, "a second job must not ask an exhausted account again");
     }
 
+    [Fact]
+    public async Task AnAccountWhoseCliFindsNoSignIn_IsNotChosenAgainUntilAPersonSignsIn()
+    {
+        var cli = new Refusing("unexpected status 401 Unauthorized: Missing bearer or basic authentication in header");
+        var (jobs, runner) = Build(cli);
+        jobs.Submit(Job());
+
+        await runner.PumpAsync("antigravity", CancellationToken.None);
+
+        new SlotRegistry(_dir, new JsonFileStore()).Read("antigravity", "a").NeedsSignIn.Should().BeTrue();
+        jobs.Submit(Job());
+        (await runner.PumpAsync("antigravity", CancellationToken.None)).Should().BeFalse("it would fail every review the same way");
+    }
+
     private (JobStore Jobs, JobRunner Runner) Build(IProcessLauncher agy)
     {
         var jobs = new JobStore();

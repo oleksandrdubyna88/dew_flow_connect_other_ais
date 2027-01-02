@@ -12,7 +12,8 @@ Authorization: Bearer {{adminToken}}
   test('the catalog names the lists it shows, the platform, and that this admin may change them', () => {
     assert.match(response.parsedBody.modelsRevision, /^[0-9A-F]{64}$/);
     assert.match(response.parsedBody.platform, /^(linux|osx|win)-/);
-    assert.deepStrictEqual(response.parsedBody.manage, { models: true, modelsNote: '' });
+    assert.strictEqual(response.parsedBody.manage.models, true);
+    assert.strictEqual(response.parsedBody.manage.modelsNote, '');
   });
   exports.seenRevision = response.parsedBody.modelsRevision;
 }}
