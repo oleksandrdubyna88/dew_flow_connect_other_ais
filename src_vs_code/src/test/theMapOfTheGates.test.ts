@@ -175,6 +175,8 @@ test('the card names who is asked with THESE settings: a switched-off row, a ser
   assert.deepEqual(who('DesignGate'), ['Codex one', 'Claude two']);
   assert.equal(world.text('#stop-DesignGate .sign'), 'models');
   assert.equal(world.text('#stop-ArchitectureGate .sign'), 'you');
+  assert.deepEqual([world.text('#stop-ManualTests .sign'), world.text('#card-ManualTests .sign'), ...who('ManualTests')], ['you', 'you'], 'the person is asked, and no model');
+  assert.doesNotMatch(world.text('#card-ManualTests'), /Nobody is switched on/);
   assert.match(world.text('#card-cons'), /switched off in the settings/);
 
   await world.change({ vendors: ROWS.map((row) => ({ ...row, code: false })), roleEnabled: { PlanCritic: false, Tests: false, TestsCritic: false } });

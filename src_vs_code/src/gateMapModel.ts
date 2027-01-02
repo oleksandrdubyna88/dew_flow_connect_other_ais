@@ -70,6 +70,7 @@ export function factsOf(stop: Stop, { settings, vendors }: MapSettings): StopFac
   switch (stop.key) {
     case 'cons': return consultFacts(settings, vendors);
     case 'consask': return questionFacts(settings, vendors);
+    case 'ManualTests': return ONLY_THE_PERSON;
     default: return stageFacts(stop, settings, vendors.filter((row) => row.enabled && SWITCH[stop.row](row)));
   }
 }
@@ -122,6 +123,9 @@ const SHIPPED: Partial<Record<StopKey, { readonly most: number; readonly open: n
 const numberOf = (of: Readonly<Record<string, number>>, role: string, unsaid: number): number => of[role] ?? unsaid;
 
 const nobody = { roles: [], leftOut: [] } as const;
+
+/** No model is asked, and no setting lets one: what an agent can check itself never comes here. */
+const ONLY_THE_PERSON: StopFacts = { ...nobody, asked: [], off: false, picker: 'person' };
 
 /** A consultant names its row by id; a person knows the row by its name. The resolved settings name the key of the row instead, which two rows can share. */
 const nameOf = (id: string, vendors: readonly Vendor[]): string => {
