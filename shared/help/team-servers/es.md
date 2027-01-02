@@ -1,5 +1,5 @@
-<!-- en: c400f3bdec16 -->
-<!-- words: team server, servidor de equipo, empresa, suscripción, compartido, iniciar sesión, cerrar sesión, cuenta, microsoft, operador, administrador, cuentas libres, límite alcanzado, precio del plan, remoto -->
+<!-- en: 231156fd7a56 -->
+<!-- words: team server, servidor de equipo, empresa, suscripción, compartido, iniciar sesión, cerrar sesión, cuenta, microsoft, operador, administrador, cuentas libres, límite alcanzado, precio del plan, remoto, versión de la cli, actualizar la cli, versión nueva, volver a la versión anterior, modelos ofrecidos, modelo predeterminado, cli version, update cli, offered models -->
 # Team servers: revisores con la suscripción de la empresa
 
 ## whatItIs
@@ -33,7 +33,17 @@ Cada servidor muestra su cuenta, el estado del servidor y cuántas cuentas de ca
 
 **Sign out** (cerrar sesión) termina su sesión y borra de este equipo el inicio de sesión. **Remove** (quitar) hace lo mismo y olvida el servidor. Si algunos de sus modelos funcionan en él, coai pregunta si debe quitarlos también.
 
-**Si usted es administrador del servidor**, una línea dice qué versión está publicada y si la suya es más antigua. Un Team server se actualiza en su propia máquina, no desde aquí. **Show review rounds** (mostrar las rondas de revisión) tiene entonces también la pestaña **Team server**, con el uso de cada persona.
+**Si usted es administrador del servidor**, una línea dice qué versión está publicada y si la suya es más antigua. El Team server en sí se actualiza en su propia máquina, no desde aquí. **Show review rounds** (mostrar las rondas de revisión) tiene entonces también la pestaña **Team server**, con el uso de cada persona.
+
+**Las CLI del servidor.** La tarjeta muestra la versión de cada CLI que funciona en el servidor. Una flecha amarilla indica una versión más nueva que el proveedor ya ha publicado.
+
+Un administrador las ve en una tabla, con el botón **Update** (actualizar). El servidor instala la versión nueva junto a la anterior y la prueba con una revisión real, que gasta un poco de la suscripción. Mientras tanto, las demás revisiones siguen con la versión anterior. Si algo falla, se queda la anterior. **Go back to** (volver a) recupera la versión previa. Puede cerrar la página: la actualización continúa, y verá sus pasos cuando vuelva.
+
+![clis] Se está actualizando codex. Las revisiones siguen con la versión anterior.
+
+**Los modelos que ofrece el servidor.** Un administrador puede pulsar una línea debajo de **Models that this server offers** (modelos que ofrece este servidor), por ejemplo **codex (GPT): 2 offered**. Marque los modelos que puede usar el equipo. Si falta un nombre, escríbalo y pulse **Add** (añadir). El modelo señalado como **default** (predeterminado) es el que recibe quien añade este servidor a sus modelos, y también el que prueba una CLI nueva. Nada cambia hasta que pulse **Save the codex list** (guardar la lista de codex). Desde entonces, la lista nueva vale para todos los que usan el servidor.
+
+![models] La lista de codex, con un nombre añadido y todavía sin guardar.
 
 **Precios de las suscripciones.** Después de iniciar sesión, puede escribir aquí cuánto cuesta al mes una suscripción del servidor, en dólares estadounidenses. Pulse **Save price** (guardar el precio). `0` lo quita. El precio solo se usa en la pestaña **Team server**, para mostrar qué parte de la suscripción consume una ronda. Solo aparece allí si coai puede contar a todos los que usan esa cuenta. Nunca se suma a otros costes.
 
@@ -46,6 +56,12 @@ Cada servidor muestra su cuenta, el estado del servidor y cuántas cuentas de ca
 **La línea dice que ha iniciado sesión en otro lado de este equipo.** Por ejemplo, inició sesión desde Windows y ahora usa VS Code en WSL. Pulse **Sign in** también en esta ventana.
 
 **La página dice que el servidor usa una versión anterior de la API.** Las revisiones se siguen enviando, pero las respuestas pueden leerse mal. El servidor debe actualizarlo la persona que lo lleva.
+
+**No hay botón Update, o no se pueden marcar los modelos.** La tarjeta dice por qué. Quizá usted no es administrador del servidor, o el servidor es demasiado antiguo. O quien lleva el servidor no ha permitido cambios desde aquí: están desactivados hasta que en su máquina se ponga `Coai__RemoteManagement=true`. El archivo `deploy/README.md` de coai lo describe, junto con lo que necesitan las actualizaciones. Hasta entonces, un administrador puede copiar el comando y ejecutarlo en el servidor.
+
+**La tarjeta dice «Not updated» (no actualizado).** Al lado está el motivo, y la versión anterior sigue en uso. Pulse **Try again** (intentarlo de nuevo), o envíe el motivo a la persona que lleva el servidor.
+
+**La tarjeta dice que la lista cambió después de que usted la abriera.** Mientras tanto la guardó otra persona. La tarjeta indica qué se añadió y qué desapareció, y conserva sus marcas. Revíselas una vez más y guarde.
 
 **Un modelo de un servidor que ya quitó sigue en Models.** Usted eligió **Remove the server only** (quitar solo el servidor). Ese modelo ya solo puede fallar: quite su tarjeta, o añada el servidor de nuevo.
 
