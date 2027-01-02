@@ -4,7 +4,7 @@
 
 ## whatItIs
 
-VS Code zeigt eine Meldung ein paar Sekunden lang, dann ist sie weg. Die Seite Notifications (Meldungen) hebt die Meldungen von ConnectOtherAIs auf: was geschehen ist, wann und was man dagegen tun kann.
+VS Code zeigt eine Meldung ein paar Sekunden lang, dann ist sie weg. Die Seite Notifications (Meldungen) bewahrt die Meldungen von ConnectOtherAIs auf: was geschehen ist, wann und was man dagegen tun kann.
 
 Auch die Meldungen des Servers stehen dort, sogar solche, die nie auf dem Bildschirm erschienen sind.
 

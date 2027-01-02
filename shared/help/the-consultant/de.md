@@ -58,4 +58,4 @@ Jede Beratung ist eine Zeile in **Show review rounds** (Prüfrunden anzeigen), i
 - **Dieselbe Frage wird abgelehnt.** Ihre KI muss zuerst etwas ausprobieren und ein neues Ergebnis berichten.
 - **Eine Beratung ist als unterbrochen gekennzeichnet.** Das Modell wurde beendet, bevor es geantwortet hat. Ihre KI kann dieselbe Frage noch einmal stellen.
 - **Bei einem Modell eines Team-Servers lässt sich das Häkchen nicht setzen.** Cons benutzt nie einen Team-Server.
-- **Die andere Firma sieht Ihren Code.** Das Modell liest Ihr Projekt, auch nicht committete Änderungen, und sein Programm hebt das Gespräch auf. Schalten Sie cons für Arbeit aus, die auf Ihrem PC bleiben muss, oder wählen Sie nur ein lokales Modell.
+- **Die andere Firma sieht Ihren Code.** Das Modell liest Ihr Projekt, auch nicht committete Änderungen, und sein Programm speichert das Gespräch. Schalten Sie cons für Arbeit aus, die auf Ihrem PC bleiben muss, oder wählen Sie nur ein lokales Modell.

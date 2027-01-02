@@ -22,7 +22,7 @@ Beim ersten Mal stellt coai eine Frage: Darf es diese Hosts über ssh lesen, mit
 
 Eine gespeicherte Sitzung auf einem Server zählt nur, wenn ihr Name in creds genau dem Namen eines `Host` in Ihrer ssh-Konfiguration entspricht. Ein Name mit `*` oder `?` zählt nicht.
 
-Gelesen werden die Version, das Konto, das Abo und der Verbrauch jedes Programms. Dafür startet coai auf dem Host kurz `claude`, `codex` und `agy`. Jedes davon fragt seinen eigenen Anbieter mit seiner eigenen Anmeldung. coai selbst nimmt oder zeigt Ihre Schlüssel und Token nicht.
+Gelesen werden die Version, das Konto, das Abo und der Verbrauch jedes Programms. Dafür startet coai auf dem Host kurz `claude`, `codex` und `agy`. Jedes davon fragt seinen eigenen Anbieter mit seiner eigenen Anmeldung. coai selbst liest Ihre Schlüssel und Token nicht aus und zeigt sie auch nicht an.
 
 ## usage
 

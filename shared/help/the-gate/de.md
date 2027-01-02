@@ -10,7 +10,7 @@ Eine solche Prüfung ist eine Runde. In einer Runde lesen alle gewählten Prüfe
 
 Jede Runde endet mit einem Urteil:
 
-- `proceed` (weiter): Es sind nur noch so wenige wichtige Befunde übrig, dass es reicht. Die Stufe ist bestanden.
+- `proceed` (weiter): Es sind nur noch wenige wichtige Befunde übrig, nicht mehr als erlaubt. Die Stufe ist bestanden.
 - `revise` (überarbeiten): Es sind zu viele wichtige Befunde übrig. Ihre KI behebt die angenommenen und startet die Runde noch einmal.
 - `good_enough` (gut genug): Die Runden sind aufgebraucht, und es sind noch Befunde übrig. Die Arbeit geht weiter. Ihre KI nutzt die Befunde, die stimmen, lehnt die anderen ab und soll Ihnen sagen, welche und warum.
 - `not_reviewed` (nicht geprüft): Kein Prüfer hat geantwortet. Die Arbeit geht weiter, aber sie wurde nicht geprüft. Das gilt nie als bestanden.

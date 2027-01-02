@@ -4,7 +4,7 @@
 
 ## whatItIs
 
-coai hebt jeden Chat mit einer anderen KI auf. Mit denselben Tasten kommen Sie von einem Claude-Tab, einer Datei oder einem Terminal zum dazugehörigen Chat und wieder zurück.
+coai bewahrt jeden Chat mit einer anderen KI auf. Mit denselben Tasten kommen Sie von einem Claude-Tab, einer Datei oder einem Terminal zum dazugehörigen Chat und wieder zurück.
 
 ![there-and-back] Zeichnung: `Ctrl+Alt+G` führt von einem Claude-Code-Tab zu seinem Chat und zurück.
 
@@ -31,7 +31,7 @@ Ein Chat, der aus einem Terminal auf einem Server stammt, braucht vielleicht ein
 - In jedem anderen Tab, zum Beispiel Settings, öffnet sich die ganze Liste.
 - Kommen mehrere Chats in Frage, zeigt die Liste nur diese, und Sie wählen.
 
-**Zurück.** Drücken Sie im Chat dieselbe Taste, oder nehmen Sie mit der rechten Maustaste **CoAI: back to where this chat came from** (zurück zur Herkunft des Chats). Der Claude-Code-Tab, die Datei oder das Terminal kommt nach vorn. Haben Sie den Claude-Code-Tab oder die Datei geschlossen, öffnet sich beides wieder.
+**Zurück.** Drücken Sie im Chat dieselbe Taste, oder nehmen Sie mit der rechten Maustaste **CoAI: back to where this chat came from** (zurück zur Herkunft des Chats). Der Claude-Code-Tab, die Datei oder das Terminal kommt nach vorn. Einen Claude-Code-Tab oder eine Datei, die Sie geschlossen haben, öffnet coai wieder.
 
 **Die Liste.** Drücken Sie `Ctrl+Shift+Alt+G` (`Cmd+Shift+Alt+G` auf dem Mac), oder führen Sie **CoAI: switch conversations…** (Gespräch wechseln) aus.
 

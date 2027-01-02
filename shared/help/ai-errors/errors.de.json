@@ -124,7 +124,7 @@
       "means": "Der Dienst dieses Modells hat abgelehnt, weil in kurzer Zeit zu viele Fragen kamen. Die Meldung sagt, wie oft coai es versucht hat.",
       "check": "Rufen Sie `status` auf, und sehen Sie nach, welche Prüfer geantwortet haben.",
       "do": "Die Runde zählt ohne diesen Prüfer. Arbeiten Sie mit den Befunden, die gekommen sind, und sagen Sie, wer nicht geantwortet hat.",
-      "askPersonWhen": "Dasselbe Modell wird in jeder Runde gebremst: Die Person kann senken, wie viele gleichzeitig laufen."
+      "askPersonWhen": "Dasselbe Modell wird in jeder Runde gebremst: Die Person kann einstellen, dass weniger gleichzeitig laufen."
     },
     "consultant-quota-spent": {
       "means": "Das Modell, das Rat gibt, hat sein Kontingent in diesem Zeitfenster aufgebraucht.",

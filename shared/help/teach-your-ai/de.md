@@ -28,7 +28,7 @@ Eine KI, die die Werkzeuge hat, benutzt sie nicht immer. Das Snippet ist die Anw
 - Claude Code liest `CLAUDE.md`. Schreiben Sie die Zeile `@AGENTS.md` in diese Datei. Codex liest `AGENTS.md` von selbst. Bei einem anderen Werkzeug nehmen Sie die Datei, die es liest, zum Beispiel `GEMINI.md`.
 - Committen Sie beide Dateien.
 
-**Gemeinsame Konventionen.** Das sind Regeln für alle Ihre Projekte, die in einem git-Repository liegen. Wo, steht in **Conventions git URL** (git-URL der Konventionen) unter **Settings › Reviews › The gate**. Möglich sind eine git-URL, der volle Pfad eines lokalen Ordners oder `off` (aus). Der Standard ist ein öffentliches Repository. Ein eigenes Repository braucht einen Branch `main` mit den Regeln in `.md`-Dateien.
+**Gemeinsame Konventionen.** Das sind Regeln für alle Ihre Projekte, die in einem git-Repository liegen. Wo es liegt, steht in **Conventions git URL** (git-URL der Konventionen) unter **Settings › Reviews › The gate**. Möglich sind eine git-URL, der volle Pfad eines lokalen Ordners oder `off` (aus). Der Standard ist ein öffentliches Repository. Ein eigenes Repository braucht einen Branch `main` mit den Regeln in `.md`-Dateien.
 
 Das Snippet nennt diese URL. Die Standard-URL kommt ohne Rückfrage hinein. Bei einer anderen URL fragt coai vorher, denn alle, die Ihr Repository lesen, werden sie sehen. Ein lokaler Ordner, `off` oder eine URL mit einem Benutzernamen oder Passwort darin wird nie in das Snippet geschrieben.
 
@@ -36,7 +36,7 @@ Das Snippet nennt diese URL. Die Standard-URL kommt ohne Rückfrage hinein. Bei 
 
 Geben Sie Ihrer KI eine Aufgabe wie gewohnt. Sie öffnet eine Sitzung, schickt ihren Plan, beantwortet die Befunde, schreibt den Code und schickt auch den. Verfolgen können Sie das mit **Show review rounds** (Prüfrunden anzeigen), dem Knopf `☰` oben in der coai-Seitenleiste.
 
-coai hält eine eigene Kopie der Konventionen in seinem Datenordner. Nach einer neuen Fassung sieht es beim Start des Servers und vor einer Runde, wenn das letzte Nachsehen eine Stunde her ist. Die KI findet die Kopie mit dem Werkzeug `conventions`, das auch ohne Netz funktioniert. Die Prüfer bekommen dieselben Regeln.
+coai hält eine eigene Kopie der Konventionen in seinem Datenordner. Ob es eine neue Fassung gibt, sieht es beim Start des Servers nach, und vor einer Runde, wenn das letzte Mal eine Stunde her ist. Die KI findet die Kopie mit dem Werkzeug `conventions`, das auch ohne Netz funktioniert. Die Prüfer bekommen dieselben Regeln.
 
 **Das Snippet aktuell halten.** Der Text in Ihrem Repository ändert sich nicht von selbst. Öffnen Sie das Repository in VS Code, und sehen Sie unter **Setup › MCP server** nach. Die Seite sieht sich die üblichen Anweisungsdateien im ersten Ordner Ihres Arbeitsbereichs an und nennt jede, deren Snippet alt ist. Sie sagt auch, wenn in `CLAUDE.md` die Zeile `@AGENTS.md` fehlt.
 

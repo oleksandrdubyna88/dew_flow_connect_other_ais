@@ -4,7 +4,7 @@
 
 ## whatItIs
 
-Bugz macht aus Ihren Prüfungen eine Sammlung echter Fehler. Es nimmt die wichtigen Befunde aus Code-Prüfungen, die Ihre KI angenommen hat. Sie müssen die Zuverlässigkeit, die Geschwindigkeit oder die Sicherheit betreffen. Zu jedem sucht es den Code vor und nach der Reparatur und hebt beides als Paar auf.
+Bugz macht aus Ihren Prüfungen eine Sammlung echter Fehler. Es nimmt die wichtigen Befunde aus Code-Prüfungen, die Ihre KI angenommen hat. Sie müssen die Zuverlässigkeit, die Geschwindigkeit oder die Sicherheit betreffen. Zu jedem sucht es den Code vor und nach der Reparatur und speichert beides als Paar.
 
 Sie entscheiden, welche Paare gut sind. Erst dann können Sie sie an einen Server schicken, der sie für Ihr Team sammelt.
 
