@@ -154,7 +154,7 @@ function clientRow(client: ClientRegistration): string {
 /** The clients table: read from each client's own file, never written here — `coai-mcp --setup-clients` is what registers. */
 export function mcpClientsHtml(clients: readonly ClientRegistration[]): string {
   return clients.length === 0 ? '' : `<h3>MCP clients</h3>
-<p class="hint">Read from each client's own config file. coai registers itself in Claude Code and Codex; another client gets the block of <b>Copy the MCP config block</b> by hand.</p>
+<p class="hint">Read from each client's own config file. Once in each VS Code window coai registers itself in Claude Code and Codex: after installing one of them, reload the window. Another client gets the block of <b>Copy the MCP config block</b> by hand.</p>
 <table class="map"><thead><tr><th scope="col">Client</th><th scope="col">File</th><th scope="col">coai</th></tr></thead>
 <tbody>${clients.map(clientRow).join('')}</tbody></table>`;
 }
