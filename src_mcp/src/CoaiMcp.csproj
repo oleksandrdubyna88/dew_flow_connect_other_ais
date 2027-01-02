@@ -77,7 +77,7 @@
     <!-- The facet of each prompt and each command text (epoch 4 E4 s2): what the two page readers (prompts and commands, one-shot modes) group their rows by. A shared file, inside the binary like the seeds above. -->
     <EmbeddedResource Include="..\..\shared\prompt-facets.json" LogicalName="CoaiMcp.prompt-facets.json" />
     <!-- The help of the extension (issue #1275), for the tool `help`: every article in English and what goes wrong. -->
-    <EmbeddedResource Include="..\..\shared\help\**\en.md;..\..\shared\help\**\article.json;..\..\shared\help\ai-errors\errors.json" LogicalName="CoaiMcp.help/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\shared\help\**\en.md;..\..\shared\help\**\article.json;..\..\shared\help\**\errors.json" LogicalName="CoaiMcp.help/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>
