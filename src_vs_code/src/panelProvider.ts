@@ -245,6 +245,9 @@ import { usableDirs, watchedDirs, type WatchedDir } from './escalationDirs';
 import { consultationsHtml } from './roundsLog';
 import { CLOSE_CHOICES, refusalIn, SERVER_TOO_OLD } from './consultations';
 import { closeTarget } from './consultKind';
+import { consultStatsHtml } from './consultStatsHtml';
+import { ConsultTab } from './consultTab';
+import { isOwnToken } from './roundStores';
 import { CALLER_KINDS, ConsultSettings, ResolvedConsultant } from './consultSettings';
 import {
   executableFor,
@@ -937,8 +940,14 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * the page build the table itself with no rates at all, and the column went on showing the dash
    * the change exists to remove while every unit test passed. (issue #309.)</p>
    */
-  async consultationsTab(log: DbLog): Promise<string> {
+  async consultationsTab(log: DbLog, token: string): Promise<string> {
     const vendors = this.vendorsHere();
+    const counted = await this.consults.shown(log, token, this.spotsPeriod());
+    if (counted !== undefined) {
+      const rates = await this.modelPrices(vendors, this.consults.drawnCalls().flatMap((call) => call.consultants.map((one) => one.model)));
+
+      return consultStatsHtml(counted, { vendors, listed: (model) => rates[model] });
+    }
     // Each consultation is priced at the model that answered it (`priceOfLine`), so those models are looked up too.
     const prices = await this.modelPrices(vendors, log.consultations.map((one) => one.model));
 
@@ -1189,6 +1198,9 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     since: () => sinceOf(this.spotsPeriod(), new Date()),
   }, () => { this.storesChanged(); });
   onRoundStoresChanged: () => void = () => undefined;
+
+  /** The Consultations tab of the Review rounds page: its period and what was pressed on it (issue #1266). The window's own database is read as ever, another one along its road. */
+  readonly consults = new ConsultTab((token, since, words) => (isOwnToken(token) ? this.roundsLog_.consultations(since, words) : this.roundStores.consultations(token, since, words)));
 
   private storesChanged(): void {
     this.onRoundStoresChanged();
@@ -3911,7 +3923,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
 
     // Looked up FIRST: the pick names the consultation's kind, and a consultation gone from the log is
     // said before anybody chooses an outcome for it.
-    const target = closeTarget((await this.roundsLog()).consultations, id);
+    const target = closeTarget([...(await this.roundsLog()).consultations, ...this.consults.drawnCalls().map((call) => ({ ...call, id: call.consultationId }))], id);
     if (target.kind === 'gone') {
       await notify({
         as: 'warning',

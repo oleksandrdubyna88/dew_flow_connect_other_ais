@@ -446,7 +446,7 @@
   },
   "src/consultSettings.ts": {
     "complexity": {
-      "count": 4
+      "count": 3
     }
   },
   "src/consultantWrite.ts": {

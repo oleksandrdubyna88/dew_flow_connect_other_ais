@@ -6,6 +6,7 @@
  * Both leave the page showing its session-file information without database findings.
  */
 
+import { type ConsultStats, consultStatsOf } from './consultStats';
 import { type DbQuestion, questionsOf } from './qconsultLog';
 
 /** One finding, as the log page shows it. */
@@ -161,6 +162,8 @@ export interface DbLog {
   readonly consultations: readonly DbConsultation[];
   /** The questions put to the question consultant (S4) — `questionConsults`; absent from an older server, read as none. */
   readonly questions?: readonly DbQuestion[];
+  /** The consultations of the period as the server counted them (issue #1266); absent from a server that does not count. */
+  readonly consultStats?: ConsultStats | undefined;
   readonly blindSpots: readonly BlindSpot[];
   readonly defended: readonly DbFinding[];
   readonly totals: DbTotals;
@@ -212,6 +215,7 @@ export function parseLog(text: string, paged = false): DbLog {
       rounds: (raw.rounds ?? []).map(round),
       consultations: (raw.consultations ?? []).filter((one) => typeof one?.id === 'string').map(consultation),
       questions: questionsOf((raw as { questionConsults?: unknown }).questionConsults),
+      consultStats: consultStatsOf((raw as { consultStats?: unknown }).consultStats),
       blindSpots: (raw.blindSpots ?? []).filter((s) => typeof s?.name === 'string'),
       defended: (raw.defended ?? []).map(finding),
       totals: totalsOf(raw.totals),

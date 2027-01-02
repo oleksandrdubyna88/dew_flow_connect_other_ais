@@ -62,7 +62,7 @@ export interface Page {
  * which shape it came from, so the page offers paging only where paging exists.</p>
  */
 export async function readLog(
-  executable: string, page: Page = {}, run: Run = serverRun(executable), since = '',
+  executable: string, page: Page = {}, run: Run = serverRun(executable), since = '', words: readonly string[] = [],
 ): Promise<DbLog> {
   if (executable.length === 0) {
     return EMPTY_LOG;
@@ -74,7 +74,7 @@ export async function readLog(
   // to page is far too old to split by period. An older server that pages ignores the flag (measured on
   // 0.36.0: exit 0, the all-time answer), and its missing echo is what says so — see `spotsSince`.
   const period = since.length > 0 ? ['--since', since] : [];
-  const paged = await run(['--log', '--paged', ...limit, ...before, ...period], CAP_MS);
+  const paged = await run(['--log', '--paged', ...limit, ...before, ...period, ...words], CAP_MS);
   if (paged.code === 0) {
     return parseLog(paged.output, true);
   }

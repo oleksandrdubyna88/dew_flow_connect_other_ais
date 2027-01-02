@@ -26,6 +26,10 @@ export const HELP = {
     + 'side\'s, so every window reads the same value, and Export settings never carries it.',
   consultEnabled:
     'Lets an AI working with this gate ask ANOTHER vendor’s model for a second opinion — a consultant that reads this checkout read-only, with the uncommitted change, and answers advice the AI must verify, when the AI itself is not getting out. Off: the AI is told no consultant can be had.',
+  consMandatory:
+    'An AI has to ask the consultants before it writes a plan, after the plan is written, and before it shows you an architecture, design or manual test page. The plan round and the page wait for that one call, and for nothing more: when nobody answers, the log says who did not and why, and the work goes on. Off: cons is asked only when the AI wants it.',
+  consHelloMinutes:
+    'How often coai asks each consultant for one word, to know before a real call whether it can answer: five minutes unless you change it, 0 for never. Only while agents work with coai. An AI that calls cons is told at once when a consultant is out of quota or signed out, and does not wait for it.',
   consultCaller:
     'Which vendor answers when THIS kind of AI consults, and on which model — one model, or up to three that answer one call at the same time, each in its own fence: the call waits for the slowest and counts once against Calls per session. A different vendor from the caller is the point: a model cannot see its own blind spot. Empty model is the vendor’s own default. A model is a card on Models, ticked consultant: its model, effort and prompt are edited there, and the same card may review as well.',
   consultTurns:
