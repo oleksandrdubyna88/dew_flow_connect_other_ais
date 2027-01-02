@@ -66,7 +66,8 @@ public sealed class CliUpdates
         }
     }
 
-    public static bool Knows(string runtime) => Clis.ContainsKey(runtime);
+    /// <summary>This server's own word for a CLI that a caller named, or nothing: what came in an address goes no further than this.</summary>
+    public static string? Named(string asked) => Clis.Keys.FirstOrDefault(runtime => runtime == asked);
 
     /// <summary>The version that going back leads to, by runtime. A runtime without one is not in it.</summary>
     public IReadOnlyDictionary<string, string> Previous() =>

@@ -15,9 +15,9 @@ public static class CliEndpoints
 
     /// <summary>The caller names a CLI and nothing else: no version, no address and no command can be sent here.</summary>
     private static IResult Answer(CliUpdates clis, string runtime, string kind, Caller caller) =>
-        !CliUpdates.Knows(runtime)
+        CliUpdates.Named(runtime) is not { } cli
             ? Refusal.Json("this server runs claude, codex and antigravity, and no other CLI", StatusCodes.Status404NotFound)
-            : clis.Start(runtime, kind, caller.Email) switch
+            : clis.Start(cli, kind, caller.Email) switch
             {
                 CliStart.Begun begun => Results.Json(begun.Operation, ServerJsonContext.Default.CliOperationDto, statusCode: StatusCodes.Status202Accepted),
                 CliStart.Busy busy => Conflict("another CLI change runs on this server; one at a time", busy.Running),
