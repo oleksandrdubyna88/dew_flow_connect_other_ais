@@ -1,4 +1,4 @@
-<!-- en: 63e290a3f21f -->
+<!-- en: 2b04ac7ba853 -->
 <!-- words: variantes, maqueta, mockup, dibujo, captura de pantalla, cambio de interfaz, cambio de arquitectura, neither, ninguna, volver a dibujar, elegir, diagrama, archivo de la puerta, gate, nota, puerta, puertas, puerta de diseño, puerta de arquitectura, control, control de diseño, control de arquitectura -->
 # Controles de diseño y de arquitectura
 
@@ -39,7 +39,7 @@ Su IA dibuja las variantes, y los modelos marcados para **reviews plans** revisa
 
 **Para elegir una variante:**
 
-- Pulse **Open** (abrir). El dibujo se abre en una página de VS Code.
+- Pulse **Open** (abrir). El dibujo se abre en una página de VS Code. Después de actualizar coai-mcp, un archivo que aún le espera se abre con el aspecto nuevo. Sus dibujos y textos no cambian.
 - Mire las variantes con las pestañas **1**, **2** y, si hay una tercera, **3**. **Today** (hoy) muestra cómo es ahora, salvo que se trate de algo nuevo. **Compare** (comparar) muestra dos, una al lado de la otra, y **All** (todas) las muestra todas.
 - Pulse el botón de la variante que quiera, en la fila de arriba. No hay nada elegido hasta que lo pulse.
 - Pulse **Send** (enviar). Su IA sigue con esa variante.

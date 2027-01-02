@@ -327,12 +327,4 @@ public sealed partial class PanelService
         && ConsultDuties.NotHeard(session.State, session.Duties, ConsultSteps.BeforePlan, ConsultSteps.AfterPlan) is { Length: > 0 } said
             ? "; " + said
             : string.Empty;
-
-    /// <summary>The page's lines about its review, with the consultants nobody heard.</summary>
-    private IReadOnlyList<string> ReviewLines(PersistedSession session, GateKind gate)
-    {
-        var lines = ReviewLines(session, _settings.GateLanguage);
-
-        return _settings.OwesConsultations && ConsultDuties.NotHeard(session.State, session.Duties, ConsultSteps.OfGate(gate)) is { Length: > 0 } said ? [.. lines, said] : lines;
-    }
 }

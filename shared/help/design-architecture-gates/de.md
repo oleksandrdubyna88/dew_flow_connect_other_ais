@@ -1,4 +1,4 @@
-<!-- en: 63e290a3f21f -->
+<!-- en: 2b04ac7ba853 -->
 <!-- words: Varianten, Entwurf, Mockup, Zeichnung, Screenshot, Änderung der Oberfläche, Änderung der Architektur, keine davon, neu zeichnen, auswählen, Diagramm, Gate-Datei, Notiz, design gate, architecture gate, neither -->
 # Design-Gate und Architektur-Gate
 
@@ -39,7 +39,7 @@ Ihre KI zeichnet die Varianten, und die Modelle mit dem Häkchen **reviews plans
 
 **So wählen Sie eine Variante:**
 
-- Klicken Sie auf **Open** (öffnen). Die Zeichnung öffnet sich in einer Seite von VS Code.
+- Klicken Sie auf **Open** (öffnen). Die Zeichnung öffnet sich in einer Seite von VS Code. Nach einem Update von coai-mcp öffnet sich eine Datei, die noch auf Sie wartet, im neuen Aussehen. Ihre Zeichnungen und Texte bleiben gleich.
 - Sehen Sie sich die Varianten an, mit den Tabs **1**, **2** und, falls es eine dritte gibt, **3**. **Today** (heute) zeigt den jetzigen Stand, außer bei etwas ganz Neuem. **Compare** (vergleichen) stellt zwei nebeneinander, **All** (alle) zeigt jede.
 - Klicken Sie oben in der Reihe auf den Knopf der Variante, die Sie möchten. Vor diesem Klick ist nichts gewählt.
 - Klicken Sie auf **Send** (senden). Ihre KI macht mit dieser Variante weiter.

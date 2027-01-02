@@ -291,6 +291,9 @@ internal static class Program
         /// <summary>The stored page of a gate file, for a window on another side (issue #1217). See <see cref="Server.Gates.GatesMode.Page"/>.</summary>
         GatePage,
 
+        /// <summary>The page of a waiting gate file, drawn by this version (issue #1305). See <see cref="Server.Gates.GatesMode.Draw"/>.</summary>
+        GateDraw,
+
         /// <summary>A round of manual tests for its page (issue #1264). See <see cref="Server.ManualTests.ManualTestsMode.Json"/>.</summary>
         ManualTestsJson,
 
@@ -533,6 +536,7 @@ internal static class Program
                 "--gate-choose" => Startup.GateChoose,
                 "--gate-choose-images" => Startup.GateChooseImages,
                 "--gate-page" => Startup.GatePage,
+                "--gate-draw" => Startup.GateDraw,
                 "--manual-tests-json" => Startup.ManualTestsJson,
                 "--manual-tests-answer" => Startup.ManualTestsAnswer,
                 "--manual-tests-image" => Startup.ManualTestsImage,
@@ -576,10 +580,12 @@ internal static class Program
             return Server.Gates.GatesMode.NotRead;
         }
 
-        if (startup == Startup.GatePage)
+        if (startup is Startup.GatePage or Startup.GateDraw)
         {
             using var page = Console.OpenStandardOutput();
-            return Server.Gates.GatesMode.Page(rest, Environment.GetEnvironmentVariable, page, Note);
+            return startup == Startup.GateDraw
+                ? Server.Gates.GatesMode.Draw(rest, Environment.GetEnvironmentVariable, page, Note)
+                : Server.Gates.GatesMode.Page(rest, Environment.GetEnvironmentVariable, page, Note);
         }
 
         var notices = MigrationNotices(Environment.GetEnvironmentVariable, NoticeWriter.Shared, Serilog.Core.Logger.None, RunIds.New());
@@ -832,6 +838,7 @@ internal static class Program
             case Startup.GateChoose:
             case Startup.GateChooseImages:
             case Startup.GatePage:
+            case Startup.GateDraw:
             case Startup.ManualTestsJson:
             case Startup.ManualTestsAnswer:
             case Startup.ManualTestsImage:
@@ -3005,7 +3012,8 @@ internal static class Program
         (only denied-by-cli is observed confinement), or the classified failure. Exits 0 for every
         outcome (already-checking included), 65 without a known --caller, 74 when the data directory or
         the check's lock cannot be opened.
-        `--gates-json [--history]` prints the design and architecture gate files (--history: up to 200 decided ones); `--gate-page --file <id> --sha256 <hex>` prints the page of one;
+        `--gates-json [--history]` prints the design and architecture gate files (--history: up to 200 decided ones); `--gate-page --file <id> --sha256 <hex>` prints the stored page of one;
+        `--gate-draw --file <id> --sha256 <hex>` prints {"html","pageScriptHash","frameScriptHash"}: a file that waits for a choice as this version draws it, any other one as stored;
         `--gate-choose --file <id> --sha256 <hex> --choice <v1|v2|v3|neither> [--note-file <path>]` records a person's choice
         (`--note-file -` reads the note from stdin); `--gate-choose-images` with `--in -` in place of the note file records it with screenshots, from stdin as
         {"note":"...","images":[{"n":1,"type":"image/png","base64":"...","text":"..."}]} (up to 5, 5 MB each, 12 MB together). `--claude-folder` after any of them reads the data folder that Claude Code's `coai` entry

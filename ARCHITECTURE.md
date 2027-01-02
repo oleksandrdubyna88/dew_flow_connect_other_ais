@@ -60,8 +60,13 @@ links and the files that configure an AI CLI, and the worktree goes before the f
 the commit and says to read only what a statement of the variants needs. When the copy cannot be made the round runs
 without it, and the prompt and the `reviewers` line say so.
 The gate files live in the data folder of the side that made them, and the `coai-mcp` of that side lists them and records
-the choice (`--gates-json`, `--gate-choose`, `--gate-choose-images`). The extension reads the page of its own side from the disk. A Windows window
-also asks, over `wsl.exe`, the `coai-mcp` of every running WSL distro (issue #1217): the list, the page (`--gate-page`) and
+the choice (`--gates-json`, `--gate-choose`, `--gate-choose-images`). The page of a file that waits is drawn when the person opens it,
+by the installed `coai-mcp` of that side (`--gate-draw`, issue #1305): `gate.html` comes from the process of the session that showed the file, and that process lives on
+after an update. The mode builds the page from the stored `variants.final.json` and gives it with the hashes of its two scripts, which the extension puts in the CSP of the panel. It
+writes nothing, because the folder belongs to the process that waits. It gives the stored page with the stored hashes when the file is decided, when the content does not match `finalSha256`,
+when the session stands at another step, or when anything fails (`GateDrawing`). When the server of the own side does not answer in 3 seconds, the extension reads `gate.html` itself. After a broken
+answer of another side it asks for the stored page with `--gate-page`, but not through CredsForDevs, where each call may ask the person. A Windows window
+also asks, over `wsl.exe`, the `coai-mcp` of every running WSL distro (issue #1217): the list, the page (`--gate-draw`, or `--gate-page` for the stored one) and
 the choice, each with `--claude-folder`, which takes the data folder from Claude Code's `coai` entry there. How a side is reached is its road (`gateRoadWsl.ts`); the rest
 (`gateSides.ts`) is the same for every road. The servers with a CredsForDevs terminal open in the window are a second road
 (`gateRoadServers.ts`, issue #1218) with one rule more: only the person's press of ⟳ lists their files, one server after
@@ -78,7 +83,7 @@ How a gate page looks is the person's (issue #1263): `coai.gateTexts` (hidden, n
 settings of the window, and the server never gets them. The panel tells the page what is kept when it opens. The gear menu of the page
 is the one thing a panel takes from its frame: one known question with one known word (`gateView.ts`), from the window of coai's own page;
 the agent's drawings are frames inside that page, so nothing they send passes. One answer saves one setting, and then every open page is told
-what is kept. A page is built once, so a file from an older server keeps its look.
+what is kept. A page that is open, and the page of a decided file, keep their look after an update.
 The database of that side holds a copy for analysis (issue #1228): `gate_files` has a row per shown file with the decision, who
 made it, when and the note, `gate_variants` what was offered. `GateProjection` writes it after `show_variants`, after a
 choice and after the models' pick, always from the files; a write that fails costs nothing, because the agent waits for

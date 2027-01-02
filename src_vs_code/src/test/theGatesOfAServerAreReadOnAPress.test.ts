@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import type { CredsOutcome } from '../credsMcpWire';
 import { type OpenTerminal, serversRoad } from '../gateRoadServers';
+import { storedPage } from '../gatePageShown';
 import { GateSides, type OtherRow } from '../gateSides';
 import { gateLogHtml } from '../gateLog';
 import { type GateSideName, allRows, gatesBody } from '../gatesList';
@@ -95,7 +96,7 @@ test('a server is asked only on a press, over plain ssh where exactly one Host l
   assert.match(gatesBody(own, 'design', sides.state()), />rose garden · garden · feat\/plants<\/b>/);
   const [row] = allRows(own, sides.state()) as OtherRow[];
   assert.equal(row!.side.textOnly, undefined, 'plain ssh carries the pictures of a note');
-  assert.deepEqual(await sides.page(row!), { html: PAGE });
+  assert.deepEqual(await sides.page(row!), storedPage(row!, PAGE));
   terminals.pop();
   assert.deepEqual(await sides.choose(row!, 'v1', NOTE, []), { type: 'result', done: true, sentence: 'Recorded.', recorded: true });
   await sides.again(row!);
@@ -172,7 +173,7 @@ test('a server that the SSH configuration does not name for certain goes through
   const [row] = allRows(own, sides.state()) as OtherRow[];
   assert.deepEqual(row!.side.server, { names: ['not opened to agents', 'tulips', 'farm / tulips'], place: 'root@10.0.0.3:22', entry: 't' }, 'each name that a terminal of it may have, and its entry');
   assert.equal(row!.side.textOnly, true, 'the panel takes no picture for it');
-  assert.deepEqual(await sides.page(row!), { html: PAGE });
+  assert.deepEqual(await sides.page(row!), storedPage(row!, PAGE));
   const long = await sides.choose(row!, 'neither', 'x'.repeat(8000), []);
   assert.equal(long.done, false);
   assert.match(long.sentence, /shorten it by \d+ characters/);

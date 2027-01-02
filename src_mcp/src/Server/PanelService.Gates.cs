@@ -178,13 +178,9 @@ public sealed partial class PanelService
                     }
 
                     var picker = _settings.PickerOf(gate);
-                    var page = GatePage.Build(file, new GatePageInfo(
-                        Path.GetFileName(repoPath.TrimEnd('/', '\\')), branch,
-                        session.State.Declarations?.ReasonFor(gate) ?? string.Empty,
-                        ReviewLines(session, gate))
-                    { Language = _settings.GateLanguage }, GateKit.Embedded);
-                    GateFiles.WriteText(folder, "variants.final.json", json);
-                    GateFiles.WriteText(folder, "gate.html", page.Html);
+                    var page = GatePage.Build(file, GateDrawing.InfoOf(session, gate, _settings.GateLanguage, _settings.OwesConsultations), GateKit.Embedded);
+                    GateFiles.WriteText(folder, GateFiles.Final, json);
+                    GateFiles.WriteText(folder, GateFiles.Page, page.Html);
                     meta = asker.Of(stored) with
                     {
                         Title = file.Title,
@@ -432,7 +428,7 @@ public sealed partial class PanelService
     }
 
     private ShownFile Shown(GateMeta meta, string folder, IReadOnlyList<string> warnings) =>
-        new(Json(new ShowVariantsAnswer(meta.FileId, meta.FinalSha256, Path.Combine(folder, "gate.html"), meta.Picker, meta.State,
+        new(Json(new ShowVariantsAnswer(meta.FileId, meta.FinalSha256, Path.Combine(folder, GateFiles.Page), meta.Picker, meta.State,
             meta.State switch
             {
                 GateStates.Chosen => "A variant was chosen. Call variant_choice to read it.",
@@ -488,12 +484,6 @@ public sealed partial class PanelService
 
     private static IReadOnlyList<GateCard> CardsOf(GateVariantsFile file) =>
         [.. file.Variants.Select(v => new GateCard(v.Id, v.Name, v.Summary, v.Good, v.Bad, v.Effort, v.Risk))];
-
-    /// <summary>The review result as the page's notes show it: the last round of this gate.</summary>
-    private static IReadOnlyList<string> ReviewLines(PersistedSession session, string language) =>
-        session.Rounds.Count == 0
-            ? []
-            : [GateLabels.In(language).Reviewed(session.Rounds[^1].Verdict, session.Rounds[^1].GatingCount), session.Rounds[^1].Reviewers];
 
     /// <summary>What the drawing agent is told about the language, after a space; nothing for English.</summary>
     private string LanguageNote() => GateLanguages.ForTheAgent(_settings.GateLanguage) is { Length: > 0 } note ? " " + note : string.Empty;

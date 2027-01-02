@@ -50,6 +50,9 @@ public sealed record GateChoiceRecord(
     int FileNumber, string FinalSha256, string Choice, string ChoiceText, string Note, string By, IReadOnlyList<string> Reasons, DateTime Time,
     IReadOnlyList<GateStoredImage>? Images = null);
 
+/// <summary>A gate file that was shown to somebody: where it is, and what its <c>meta.json</c> says.</summary>
+public sealed record ShownGateFile(string Folder, GateKind Gate, GateMeta Meta);
+
 /// <summary>The states of a gate file.</summary>
 public static class GateStates
 {
@@ -79,6 +82,15 @@ public static class GateStates
 /// </summary>
 public static partial class GateFiles
 {
+    /// <summary>The page as the server that showed the file built it.</summary>
+    public const string Page = "gate.html";
+
+    /// <summary>The content that was shown: its SHA-256 is the <c>FinalSha256</c> of the meta.</summary>
+    public const string Final = "variants.final.json";
+
+    /// <summary>The decision.</summary>
+    private const string Choice = "choice.json";
+
     /// <summary>The words the file id and the folder use for a gate.</summary>
     public static string Word(GateKind gate) => GateSentences.Word(gate);
 
@@ -111,6 +123,17 @@ public static partial class GateFiles
     public static string? FolderOf(string dataDir, string fileId) =>
         Parse(fileId) is var (sessionId, gate, fileNumber) ? FolderOf(dataDir, sessionId, gate, fileNumber) : null;
 
+    /// <summary>The file an id names, when it was shown; null for any other.</summary>
+    public static ShownGateFile? Shown(string dataDir, string fileId) =>
+        Parse(fileId) is var (sessionId, gate, fileNumber)
+        && FolderOf(dataDir, sessionId, gate, fileNumber) is var folder
+        && ReadMeta(folder) is { FinalSha256.Length: > 0 } meta
+            ? new ShownGateFile(folder, gate, meta)
+            : null;
+
+    /// <summary>Whether a choice was recorded in a folder, also one that cannot be read.</summary>
+    public static bool HasChoice(string folder) => File.Exists(Path.Combine(folder, Choice));
+
     /// <summary>The SHA-256 of a text as lower hex.</summary>
     public static string Sha256(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
@@ -134,7 +157,7 @@ public static partial class GateFiles
 
     /// <summary>The choice of a folder, or null.</summary>
     public static GateChoiceRecord? ReadChoice(string folder) =>
-        Read(Path.Combine(folder, "choice.json"), ServerJsonContext.Default.GateChoiceRecord);
+        Read(Path.Combine(folder, Choice), ServerJsonContext.Default.GateChoiceRecord);
 
     /// <summary>
     /// Writes <c>choice.json</c> only when none exists: the record goes to a scratch file and is moved without replacing, so a
@@ -143,7 +166,7 @@ public static partial class GateFiles
     public static bool TryWriteChoice(string folder, GateChoiceRecord choice)
     {
         Directory.CreateDirectory(folder);
-        var target = Path.Combine(folder, "choice.json");
+        var target = Path.Combine(folder, Choice);
         var scratch = Path.Combine(folder, $"choice.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp");
         File.WriteAllText(scratch, JsonSerializer.Serialize(choice, ServerJsonContext.Default.GateChoiceRecord));
         try

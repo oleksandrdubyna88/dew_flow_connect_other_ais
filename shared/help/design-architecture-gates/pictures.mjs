@@ -8,11 +8,12 @@ const WORDS = 'Write the day here: “Delivery on Friday”.';
 
 export async function pictures(kit) {
   const { gatePanelHtml } = kit.from('gatePanelPage.js');
+  const { storedPage } = kit.from('gatePageShown.js');
   const { DEFAULTS } = kit.from('settingsShape.js');
   const row = gateRow(kit);
   const file = `${row.fileId} ${row.sha256}`;
   const page = ({ first = 'v1', of = row, state, then = '', texts = 'hidden', pictures = 0 }) =>
-    kit.page(plain(gatePanelHtml({ nonce: 'render', row: of, gateHtml: gatePage(first), language: 'en', session: 'shop-cart', view: { texts, screens: 'list' }, pictures })), { state: state ?? undefined, then });
+    kit.page(plain(gatePanelHtml({ nonce: 'render', row: of, page: storedPage(of, gatePage(first)), language: 'en', session: 'shop-cart', view: { texts, screens: 'list' }, pictures })), { state: state ?? undefined, then });
   const pasted = `window.dispatchEvent(new MessageEvent('message', { data: { type: 'pictures', images: [{ n: 1, src: ${JSON.stringify(SHOT)} }] } }));`;
   const note = (text, words) => ({ file, picked: 'v1', note: text, pictures: words === undefined ? [] : [{ n: 1, text: words }] });
   const size = { width: 1000, height: 560 };
