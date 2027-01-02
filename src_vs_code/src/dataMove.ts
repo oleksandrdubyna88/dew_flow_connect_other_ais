@@ -1,7 +1,7 @@
-import { lstat, readlink, realpath, stat } from 'node:fs/promises';
-import { dirname, join, parse, resolve, sep } from 'node:path';
+import { lstat, readdir, readlink, realpath, stat } from 'node:fs/promises';
+import { dirname, isAbsolute, join, parse, resolve, sep } from 'node:path';
 import { asText } from './asText';
-import { HISTORY_THAT_CLASHES } from './dataDir';
+import { DATABASE_FILE, HISTORY_THAT_CLASHES } from './dataDir';
 
 /**
  * Whether a data directory may be moved, and whether the move that happened worked.
@@ -436,25 +436,42 @@ async function usedOnDisk(old: string, used: readonly FolderInUse[]): Promise<Fo
 }
 
 /** Where the folder really is, and where every link stands that leads there. `realpath` comes first: it refuses a circle of links. */
-const wayOnDisk = async (folder: string): Promise<readonly string[]> => [await realpath(folder), ...await linksTo(resolve(folder), [])];
+const wayOnDisk = async (folder: string): Promise<readonly string[]> => [await realpath(folder), ...await linksFrom('', stepsOf(resolve(folder)))];
 
-const linksTo = (path: string, rest: readonly string[]): Promise<readonly string[]> => {
+/** The parts of a path as it is written, the root first when it has one. A `..` stays: after a link it leads out of the folder that the link points to. */
+const stepsOf = (path: string): readonly string[] => {
   const { root } = parse(path);
 
-  return linksFrom(root, [...path.slice(root.length).split(sep).filter((part) => part.length > 0), ...rest]);
+  return [root, ...path.slice(root.length).split(sep === '/' ? '/' : /[\\/]/u)].filter((part) => part !== '' && part !== '.');
 };
 
 async function linksFrom(at: string, [part, ...rest]: readonly string[]): Promise<readonly string[]> {
   if (part === undefined) {
     return [];
   }
+  if (part === '..') {
+    return linksFrom(dirname(at), rest); // `at` holds no link: each was replaced by where it points.
+  }
   const here = join(at, part);
   if (!(await lstat(here)).isSymbolicLink()) {
     return linksFrom(here, rest);
   }
-  const above = await realpath(at);
+  const [above, target] = [await realpath(at), await readlink(here)];
 
-  return [join(above, part), ...await linksTo(resolve(above, await readlink(here)), rest)];
+  return [join(above, part), ...await linksFrom(startOf(target, above), [...stepsOf(target), ...rest])];
+}
+
+const startOf = (target: string, above: string): string => (isAbsolute(target) ? '' : above);
+
+/** Why the old folder must stay because another side keeps its data in a folder of it, or empty: the move takes the data of one side only. */
+export async function otherSideRefusal(old: string): Promise<string> {
+  const names = await readdir(old);
+  const held = await Promise.all(names.map((name) => stat(join(old, name, DATABASE_FILE)).then(() => true, () => false)));
+  const sides = names.filter((_, at) => held[at] === true);
+
+  return sides.length === 0
+    ? ''
+    : `${old} is not deleted: it also holds the data of another side (${sides.join(', ')}), which was not copied. Move that data from its own side first, or delete only the other files yourself.`;
 }
 
 /** Whether nothing stands at the path while the folder above it can be read. A drive that cannot be reached, and a link whose target is away, are no such answer. */

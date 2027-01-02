@@ -50,9 +50,12 @@ test('a folder in use is not deleted, however the way to it goes, and a folder t
   link(at('old'), at('alias'));
   link(at('old', 'current'), at('chain')); // Ends in `live`, and stands outside: only the link in the middle is in the old folder.
   link(at('circle'), at('circle'));
+  ['elsewhere/child', 'elsewhere/live', 'old/live'].forEach((one) => { mkdirSync(at(one)); });
+  link(at('elsewhere', 'child'), at('old', 'link'));
+  if (!windows) { symlinkSync('old/link/../live', at('entry')); } // Ends in `elsewhere/live`, by way of a link in the old folder.
   const why = (folder: string): Promise<string> => useRefusal(at('old'), [{ folder, cure: 'The cure.' }]);
 
-  for (const used of [at('old'), at('old', 'part'), at('elsewhere', 'into'), at('alias', 'current'), at('chain'), ...(windows ? [at('OLD', 'Part')] : [])]) {
+  for (const used of [at('old'), at('old', 'part'), at('elsewhere', 'into'), at('alias', 'current'), at('chain'), at(...(windows ? ['OLD', 'Part'] : ['entry']))]) {
     assert.match(await why(used), /is still in use\. The cure\./u, used);
   }
   assert.equal(await why(at('old2')), '', 'a longer name is another folder');
@@ -81,6 +84,7 @@ interface World {
   /** What happens while the question is open. */
   whileAsked: () => Promise<void>;
   whileDeleted: () => Promise<void>;
+  whileCounted: () => Promise<void>;
   /** Whether the person says yes. */
   agrees: boolean;
   /** What the old folder holds, and how often it was counted. */
@@ -124,13 +128,19 @@ async function inWorld(body: (world: World) => Promise<void>): Promise<void> {
     const [old, now] = [join(dir, 'old'), join(dir, 'now')];
     [old, now].forEach((folder) => { mkdirSync(folder); });
     await probe.saveDataFolder(context as never, now, '');
-    const count = async (folder: string): Promise<StorageFingerprint> => { world.counted.push(folder); return world.holds; };
+    const count = async (folder: string): Promise<StorageFingerprint> => {
+      world.counted.push(folder);
+      await world.whileCounted();
+
+      return world.holds;
+    };
     const world: World = {
       probe, context: context as never, store: context.globalState, old, now, asked: 0, said: [],
       record: () => readMove(context.globalState, probe.overlaySide(context as never)),
       choosesInAnotherWindow: () => context.globalState.update(probe.overlayKey(probe.thisSide((context as unknown as { globalStorageUri: never }).globalStorageUri)), { dataDirectory: old, dataSide: '' }),
       whileAsked: async () => undefined,
       whileDeleted: async () => undefined,
+      whileCounted: async () => undefined,
       agrees: true, holds: HELD, counted: [],
       press: (startedWith = now) => probe.deleteTheOldDataFolder(context as never, count, startedWith),
       moveTo: (folder) => {
@@ -204,6 +214,12 @@ test('what another window did while the question was open keeps the folder', asy
   });
   await inWorld(async (world) => {
     const newer = moved(world.now, join(world.now, '..', 'third'));
+    world.whileCounted = () => world.probe.saveDataFolder(world.context, world.old + '-other', '').then(() => undefined);
+    mkdirSync(world.old + '-other');
+    await world.press(world.old + '-other');
+    assert.deepEqual([world.asked, existsSync(world.old)], [1, true], 'a folder was chosen while the disk was read');
+
+    world.whileCounted = async () => undefined;
     world.whileDeleted = () => Promise.resolve(writeMove(world.store, world.probe.overlaySide(world.context), newer));
     await world.press();
     assert.deepEqual([existsSync(world.old), world.record()], [false, newer], 'a move that ends during the delete keeps its own record');
@@ -221,6 +237,12 @@ test('without a move of this side, or before the window was reloaded, nobody is 
   await inWorld(async (world) => {
     await world.press(world.old);
     assert.deepEqual([world.asked, existsSync(world.old)], [0, true], 'the window still reads the old folder');
+
+    mkdirSync(join(world.old, 'wsl'));
+    writeFileSync(join(world.old, 'wsl', 'coai.db'), '');
+    await world.press();
+    assert.deepEqual([world.asked, existsSync(world.old)], [0, true], 'another side keeps its data in it');
+    rmSync(join(world.old, 'wsl'), { recursive: true });
 
     const { held: _held, ...uncounted } = moved(world.old, world.now);
     await writeMove(world.store, world.probe.overlaySide(world.context), uncounted);

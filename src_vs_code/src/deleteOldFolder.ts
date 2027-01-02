@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { asText } from './asText';
 import { coaiDataDir } from './dataDir';
-import { deleteRefusalForBackup, deleteRefusalForRealPaths, type FolderInUse, isGone, isInside, mayDeleteTheOldCopy, type MoveRecord, sourceChangedSince, type StorageFingerprint, useRefusal } from './dataMove';
+import { deleteRefusalForBackup, deleteRefusalForRealPaths, type FolderInUse, isGone, isInside, mayDeleteTheOldCopy, type MoveRecord, otherSideRefusal, sourceChangedSince, type StorageFingerprint, useRefusal } from './dataMove';
 import { isStill, readMove, writeMove } from './moveRecord';
 import { notify, notifyAndAsk } from './notify';
 import { backupFolderThisSide, overlaySide, storedDataDir } from './sideConfig';
@@ -79,15 +79,29 @@ const refusalBefore = async (context: vscode.ExtensionContext, record: MoveRecor
 const NOT_COUNTED: StorageFingerprint = { rounds: 0, sessions: 0, usageLines: 0, read: true };
 
 /**
- * After the question, which may have been open for hours: the counts of the old folder, because a server that this extension can neither stop nor see may have written to it since the copy; then its use and the backup again; the record last.
+ * After the question, which may have been open for hours: the counts of the old folder, because a server that this extension can neither stop nor see may have written to it since the copy; then its use and the backup again; the record and the choices last, with nothing to wait for after them.
  */
 async function refusalAfter(context: vscode.ExtensionContext, record: MoveRecord, countAt: CountAt, startedWith: string): Promise<Refusal | undefined> {
+  const chosen = choicesOf(context);
+
   return refusalOf('delete-refused-the-old-folder-changed', sourceChangedSince(record, await countAt(record.from)))
     ?? await folderRefusal(context, record.from, startedWith)
-    ?? refusalOf('delete-refused-the-move-changed', isStill(context.globalState, overlaySide(context), record)
-      ? ''
-      : `${record.from} is not deleted: another window changed this side's data folder while the question was open. Look at Setup again.`);
+    ?? changedRefusal(context, record, chosen);
 }
+
+const changedRefusal = (context: vscode.ExtensionContext, record: MoveRecord, chosen: string): Refusal | undefined =>
+  (isStill(context.globalState, overlaySide(context), record) && choicesOf(context) === chosen
+    ? undefined
+    : refusalOf('delete-refused-the-move-changed', `${record.from} is not deleted: this side's data or backup folder was changed meanwhile. Look at Setup again.`));
+
+/** The folders chosen for this side, to see whether one was changed while the disk was read; a network drive can take long. */
+const choicesOf = (context: vscode.ExtensionContext): string => {
+  try {
+    return JSON.stringify([coaiDataDir(), storedDataDir(context), backupFolderThisSide(context)]);
+  } catch {
+    return ''; // The name of this side cannot be used, and `usedRefusal` says so.
+  }
+};
 
 async function folderRefusal(context: vscode.ExtensionContext, old: string, startedWith: string): Promise<Refusal | undefined> {
   const backupFolder = backupFolderThisSide(context);
@@ -98,9 +112,9 @@ async function folderRefusal(context: vscode.ExtensionContext, old: string, star
 
 const usedRefusal = async (context: vscode.ExtensionContext, old: string, startedWith: string): Promise<string> => {
   try {
-    return await useRefusal(old, foldersInUse(context, startedWith));
+    return await useRefusal(old, foldersInUse(context, startedWith)) || await otherSideRefusal(old);
   } catch (error) {
-    return `${old} is not deleted: it cannot be told which data folder coai uses (${asText(error)}).`;
+    return `${old} is not deleted: it cannot be told whether coai still uses it (${asText(error)}).`;
   }
 };
 
