@@ -11,7 +11,7 @@ export async function pictures(kit) {
   const settings = { ...DEFAULTS, conventionsSource: kit.data.CONVENTIONS, backupDirectory: folder };
   const MB = 1024 * 1024;
   const good = { startedUtc: '2027-01-13T05:02:10Z', endedUtc: '2027-01-13T05:02:48Z', files: 1284, bytes: 412 * MB, copiedFiles: 37, copiedBytes: 9.4 * MB };
-  const base = { schedule: 'daily', problem: '', folder, home: `${folder}/coai-backups`, hasSeries: true, due: false, dueReason: '', lastSuccess: good, lastAttempt: undefined, run: 'none', running: undefined };
+  const base = { schedule: 'daily', problem: '', folder, home: `${folder}/coai-backups/default`, hasSeries: true, due: false, dueReason: '', lastSuccess: good, lastAttempt: undefined, run: 'none', running: undefined };
   const shown = (status) => kit.settings('setup/mcp', { settings, backup: { probe: { kind: 'status', status }, features: [DATA_BACKUP_FEATURE], scheduleSetting: 'daily', folderSetting: folder, action: undefined } }, { then: CUT });
   const failed = { ...base, lastAttempt: { result: 'failed', reason: 'folder-missing', sentence: `The backup folder ${folder} was not found.`, startedUtc: '2027-01-14T05:01:00Z', endedUtc: '2027-01-14T05:01:02Z', failuresInARow: 1 } };
 

@@ -11,7 +11,7 @@ const inScript = (value) => JSON.stringify(value).replaceAll('<', '\\u003c');
 const ROWS = [
   ['plan-critique', 'gates', 'PlanCritique: Universal'],
   ['security-reliability', 'gates', 'SecurityReliability: Universal'],
-  ['tests-review', 'tests', 'TestsReview: Universal'],
+  ['architecture', 'gates', 'Architecture: Universal'],
   ['document-review', 'documents', 'DocumentReview: Universal'],
   ['conventions', 'gates', 'Conventions: Conventions'],
 ];
@@ -39,6 +39,6 @@ export async function pictures(kit) {
     [...root.querySelectorAll('tr[data-kit-row]')].find((one) => one.textContent.includes('SecurityReliability')).click();`;
 
   return {
-    page: { html: kit.settings('promptsCommands', { settings: { ...DEFAULTS, conventionsSource: kit.data.CONVENTIONS } }, { then }), width: 900, height: 664 },
+    page: { html: kit.settings('promptsCommands', { settings: { ...DEFAULTS, conventionsSource: kit.data.CONVENTIONS } }, { then }), width: 900, height: 800 },
   };
 }
