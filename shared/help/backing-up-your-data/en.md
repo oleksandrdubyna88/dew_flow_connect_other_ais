@@ -14,7 +14,7 @@ Your review rounds, chats and prompt texts are in one folder on one disk. A copy
 ## setup
 
 - Open the Settings page at **Setup**, then **MCP server**, and go to **Backup**.
-- Choose a **Schedule**: off, daily, or every 12 hours. Daily is set at first, and means once a day, from 5 a.m. of your local time.
+- Choose a **Schedule**: **Off**, **Daily** or **Every 12 hours**. **Daily** is set at first, and means once a day, from 5 a.m. of your local time.
 - Press **Choose…** and take a folder on another drive. coai makes the folder `coai-backups` inside it and starts the first backup.
 - Wait for the line **Last backup** with the word complete.
 

@@ -33,7 +33,7 @@ Los ajustes que no aparecen en el archivo quedan como están. Si el archivo trae
 
 **Esto no se exporta nunca:**
 
-- la clave de acceso de CredsForDevs, y todo lo que no es un ajuste, como los inicios de sesión
+- la clave de acceso a CredsForDevs, y todo lo que no es un ajuste, como los inicios de sesión
 - las rutas de este PC: la carpeta de datos, la de las copias de seguridad, las carpetas vigiladas, las carpetas que puede leer consask, las carpetas propias de Vibe y Kimi, y la ruta de cada programa
 - lo que solo vale para este PC, como la frecuencia de las copias de seguridad
 - los ajustes de un lado, si cada lado tiene los suyos. Solo se exportan los valores compartidos, y una importación no cambia los valores de un lado.

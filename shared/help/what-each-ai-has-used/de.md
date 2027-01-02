@@ -42,7 +42,7 @@ Mit einem Abo bezahlen Sie diese Beträge nicht. Die Beträge zeigen, was diesel
 
 Über den Karten steht der Block **Rounds** (Runden). Er zeigt für jeden Anbieter und darunter für jedes Modell, an wie vielen Runden es in den letzten **5 h**, **24 h** und **7 d** (5 Stunden, 24 Stunden, 7 Tage) teilgenommen hat. Token, Geld und die Kosten einer Runde gelten für die letzten 7 Tage. Die Knöpfe für den Zeitraum ändern diesen Block nicht.
 
-![rounds] Der Block Rounds mit den Modellen unter ihrem Anbieter. Schieben Sie ihn nach rechts, um die Token und das Geld zu sehen
+![rounds] Der Block Rounds mit den Modellen unter ihrem Anbieter. Scrollen Sie darin nach rechts, um die Token und das Geld zu sehen
 
 Um eine Karte aus der Übersicht zu nehmen, klicken Sie auf ihr ✕. Die Aufzeichnungen bleiben auf dem Datenträger. Die Karte kommt zurück, wenn derselbe Anbieter wieder läuft. Der Block **Rounds** ändert sich dadurch nicht.
 

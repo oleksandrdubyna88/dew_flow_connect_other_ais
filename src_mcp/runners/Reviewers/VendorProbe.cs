@@ -160,7 +160,9 @@ public static class VendorProbe
     /// </remarks>
     private static VendorHealth LocalHealth(VendorIdentity vendor, bool enabled, string model)
     {
-        var endpoint = vendor.BaseUrl.Length > 0 ? vendor.BaseUrl : LocalRuntime.DefaultEndpoint;
+        var endpoint = vendor.BaseUrl.Length > 0
+            ? vendor.BaseUrl
+            : $"{LocalRuntime.DefaultEndpoint}, or {LocalEngineAddress.VllmEndpoint} when only that one runs";
 
         return model.Length == 0
             ? new VendorHealth(enabled, true, "", "unavailable",

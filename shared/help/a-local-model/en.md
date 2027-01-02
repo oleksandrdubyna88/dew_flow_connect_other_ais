@@ -21,7 +21,7 @@ It can review plans, code, documents and features, answer `cons`, answer those `
 - Choose the model on the card. The list is what your engine reports.
 - Tick under **Use for** what the model does.
 
-The card looks for Ollama on port 11434 and for vLLM on port 8000 of this machine. Reviews without an address always go to port 11434. So for vLLM, or for an engine on another port, open **Connection** on the card and type the address, for example `http://127.0.0.1:8000/v1`.
+The card looks for Ollama on port 11434 and for vLLM on port 8000 of this machine. A review without an address goes to port 11434. If nothing runs there, it goes to port 8000, but only when the engine there lists the model of the card. If both engines run, or for an engine on another port, open **Connection** on the card and type the address, for example `http://127.0.0.1:8000/v1`.
 
 Press **✓ Check** to ask the model one real question.
 

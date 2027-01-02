@@ -76,6 +76,37 @@ public sealed class AWorkRunTests
     }
 
     [Fact]
+    public async Task ARunClearsTheOldGreenRecordsOfItsOwnRepository_AndNoOthers_BeforeItsBaseCheck()
+    {
+        await using var rig = await WorkRunRig.CreateAsync(WorkRunPlan.OneEpic(("s1-a", "[]", false, 3)), withBaseCheck: true);
+        rig.Integration.Checker.ForcedState = CandidateChecksResult.Red;
+        var old = RecordOf(rig, IntegratorRig.RepositoryId, 'a', days: 31);
+        var young = RecordOf(rig, IntegratorRig.RepositoryId, 'b', days: 29);
+        var another = RecordOf(rig, "fedcba9876543210", 'a', days: 31);
+
+        var atTheCheck = Array.Empty<string>();
+        rig.Integration.Checker.OnRun = _ =>
+        {
+            atTheCheck = [.. new[] { old, young, another }.Where(File.Exists)];
+
+            return Task.CompletedTask;
+        };
+
+        (await rig.RunAsync(TestContext.Current.CancellationToken)).Should().BeOfType<RoleWorkOutcome.Failed>().Which.Stop.Should().Be("base-red");
+
+        atTheCheck.Should().Equal([young, another], "the record older than 30 days is gone when the base check starts, and the old one of another repository stays");
+    }
+
+    private static string RecordOf(WorkRunRig rig, string repository, char letter, int days)
+    {
+        var inputs = new CoaiMcp.Core.Toolchain.CheckIdInputs(new string(letter, 40), new string('c', 40), new string('d', 64), CoaiMcp.Core.Toolchain.CheckId.FormatVersion);
+        var path = rig.Integration.Trees.Record(repository, inputs, new string('e', 40), GreenTrees.SourceBase).Should().BeOfType<GreenWrite.Written>().Subject.Path;
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddDays(-days));
+
+        return path;
+    }
+
+    [Fact]
     public async Task D2_AJobThatEndedGreenWithAnExcusedTest_WritesNoRecord_SoTheLaneChecksTheCandidate()
     {
         var plan = WorkRunPlan.OneEpic(("s1-a", "[]", false, 3));

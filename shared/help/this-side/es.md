@@ -16,7 +16,7 @@ VS Code da un mismo archivo de ajustes a todas las ventanas de su PC. Es cómodo
 
 Abra la página Settings en **Setup** y después **This side** (este lado).
 
-**Separate settings for each side** (ajustes separados para cada lado) está desactivado al principio: todos los lados comparten los mismos ajustes. Actívelo, y desde entonces cada lado conserva sus propios valores: modelos, roles, puertas, límites, claves, consultores, Bugz y copia de seguridad. Cada lado empieza con los valores que tiene ahora, así que nada cambia hasta que usted edite algo. Si lo desactiva y lo vuelve a activar, cada lado encuentra de nuevo sus propios valores.
+**Separate settings for each side** (ajustes separados para cada lado) está desactivado al principio: todos los lados comparten los mismos ajustes. Actívelo y, a partir de ese momento, cada lado conserva sus propios valores: modelos, roles, controles, límites, claves, consultores, Bugz y copia de seguridad. Cada lado empieza con los valores que tiene ahora, así que nada cambia hasta que usted edite algo. Si lo desactiva y lo vuelve a activar, cada lado encuentra de nuevo sus propios valores.
 
 El tamaño y el tono del texto, el idioma de la ayuda, las frases y los prompts de chat siguen siendo compartidos.
 
@@ -38,7 +38,7 @@ Los ajustes correspondientes son `coai.perSideSettings` y `coai.pathFieldsPerSid
 
 **Tres valores van siempre por separado**, diga lo que diga el interruptor: la carpeta de datos, el nombre del lado dentro de ella y la carpeta de las copias de seguridad.
 
-**Ver los números del otro lado.** `coai.alsoWatchDataDirectories` es una lista de carpetas de datos que pertenecen a otros lados o instalaciones. Esta ventana solo las lee. El estado de sus consultores y el número de sus rondas aparecen entonces junto a los de usted. Escriba la lista en los ajustes de VS Code, con cada carpeta tal como la ve este lado. Un ejemplo para una ventana de Windows: `\\wsl.localhost\Debian\home\alex\.local\share\coai-mcp`. La página **Setup**, **MCP server** muestra la lista.
+**Ver los números del otro lado.** `coai.alsoWatchDataDirectories` es una lista de carpetas de datos que pertenecen a otros lados o instalaciones. Esta ventana solo las lee. El estado de los consultores y el número de rondas de esos lados aparecen entonces junto a los de este. Escriba la lista en los ajustes de VS Code, con cada carpeta tal como la ve este lado. Un ejemplo para una ventana de Windows: `\\wsl.localhost\Debian\home\alex\.local\share\coai-mcp`. La página **Setup**, **MCP server** muestra la lista.
 
 ## whatCanGoWrong
 
@@ -46,6 +46,6 @@ Los ajustes correspondientes son `coai.perSideSettings` y `coai.pathFieldsPerSid
 
 **No aparece el campo del otro lado.** Mire **Path fields per side**: puede estar en **Always one**. O ese lado no se ha visto en los últimos 90 días. O está activado **Separate settings for each side**; entonces abra una ventana en ese lado y ponga la ruta allí.
 
-**El otro lado ejecuta un programa antiguo después de guardar usted una ruta.** La extensión se instala por separado en cada lado, y una más antigua solo conoce una ruta. Actualice la extensión en los dos lados. Si la antigua eliminó una ruta que usted había guardado, la tarjeta del modelo ofrece **Restore** (restaurar).
+**El otro lado ejecuta un programa antiguo después de que usted guarde una ruta.** La extensión se instala por separado en cada lado, y una versión más antigua solo conoce una ruta. Actualice la extensión en los dos lados. Si la versión antigua eliminó una ruta que usted había guardado, la tarjeta del modelo ofrece **Restore** (restaurar).
 
 **Una carpeta vigilada está en rojo.** No se encontró. Conecte la unidad o inicie la distribución de WSL. Si no, quite la carpeta de la lista.

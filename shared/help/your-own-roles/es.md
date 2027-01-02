@@ -1,6 +1,6 @@
 <!-- en: 5a76db82e518 -->
 <!-- words: rol, rol propio, prompt, pregunta, personalizado, currículum, requisitos, documento, etapa, editar roles, edit roles, pruebas, puerta, control, restaurar, reescribir, pregunta para un revisor -->
-# Roles de revisión: sus propias preguntas, y sus propias palabras en las nuestras
+# Roles de revisión: cree sus propias preguntas y reformule las nuestras
 
 ## whatItIs
 
@@ -34,7 +34,7 @@ Las rondas, los límites y los veredictos funcionan igual con sus roles. Solo ca
 - **Document stage** (etapa de documentos): The document, Summary. Aquí van sus roles para documentos: elija la etapa **Code review** y desmarque **A programming task**. El rol pasa entonces a esta etapa.
 - **Feature stage** (etapa de la funcionalidad): The feature. Lee un cambio grande en su conjunto, al final.
 - **Tests stage** (etapa de las pruebas): The tests. Lee las pruebas de un cambio, después de la etapa del código.
-- **Architecture gate** (puerta de arquitectura) y **Design gate** (puerta de diseño): leen las variantes que dibujó su IA, antes de que usted elija una.
+- **Architecture gate** (control de arquitectura) y **Design gate** (control de diseño): leen las variantes que dibujó su IA, antes de que usted elija una.
 
 En cada una de estas etapas puede haber cinco roles activos como máximo. En **Reviews › Stages** están el número de rondas y el límite de hallazgos de cada rol.
 
@@ -44,7 +44,7 @@ Todo se guarda mientras escribe. No hay botón para guardar, y su próxima ronda
 
 **Reescribir una pregunta nuestra.** Abra el rol y escriba en el cuadro vacío de un prompt. Su texto sustituye al nuestro. **Restore** (restaurar) recupera el nuestro. En estos roles no puede cambiar **Name**, **Stage** ni **A programming task**.
 
-**Más prompts para un rol.** **Add a prompt** añade otra pregunta con un nombre y una nota. Un rol usa siempre su primer prompt. Los demás solo se guardan. **Remove** (quitar), junto a un prompt, lo borra enseguida, sin preguntar.
+**Más prompts para un rol.** **Add a prompt** añade otra pregunta con un nombre y una nota. Un rol usa siempre su primer prompt. Los demás solo se guardan. **Remove** (quitar), junto a un prompt, lo borra enseguida, sin pedir confirmación.
 
 **Desactivar un rol** con **Active**. Sus textos se conservan.
 
@@ -52,7 +52,7 @@ Todo se guarda mientras escribe. No hay botón para guardar, y su próxima ronda
 
 ## whatCanGoWrong
 
-**No se puede activar un rol.** O ya hay cinco activos en su etapa, o su primer prompt está vacío. coai dice cuál es el caso.
+**No se puede activar un rol.** O ya hay cinco activos en su etapa, o su primer prompt está vacío. coai indica el motivo.
 
 **No se puede desactivar, mover ni quitar un rol.** Es el único activo de su etapa. Una etapa sin roles no tendría ningún revisor. Active primero otro.
 
@@ -62,4 +62,4 @@ Todo se guarda mientras escribe. No hay botón para guardar, y su próxima ronda
 
 **Una línea en la parte superior dice que su `coai-mcp` no lee los roles.** Es demasiado antiguo. Actualícelo en **Setup › MCP server**.
 
-**Un rol que ya quitó sigue en una lista de la parte superior.** Su `coai-mcp` todavía no sabe que ya no existe. Pulse **Reload Window** (recargar la ventana) si aparece el botón. **Finish the deletion anyway** (terminar de borrarlo de todos modos) borra sus prompts enseguida; `coai-mcp` puede usar entonces el rol sin su texto durante un tiempo, y avisar de ello.
+**Un rol que ya quitó sigue en una lista de la parte superior.** Su `coai-mcp` todavía no sabe que ya no existe. Pulse **Reload Window** (recargar la ventana) si aparece el botón. **Finish the deletion anyway** (terminar de borrarlo de todos modos) borra sus prompts enseguida; `coai-mcp` puede usar entonces el rol sin su texto durante un tiempo, y quejarse de ello.

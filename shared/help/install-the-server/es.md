@@ -54,7 +54,7 @@ Windows y WSL son dos lados de un mismo PC. Cada lado tiene su propio `coai-mcp`
 
 ## whatCanGoWrong
 
-**El asistente no muestra las herramientas de coai.** Reinícielo. Si eso no ayuda, mire la tabla **MCP clients**. Una entrada para un proyecto tiene prioridad sobre la entrada para el equipo. Si contiene una ruta antigua, corríjala o bórrela, en `.mcp.json` o en `projects`, dentro de `~/.claude.json`.
+**El asistente no muestra las herramientas de coai.** Reinícielo. Si eso no lo soluciona, mire la tabla **MCP clients**. Una entrada para un proyecto tiene prioridad sobre la entrada para el equipo. Si contiene una ruta antigua, corríjala o bórrela, en `.mcp.json` o en `projects`, dentro de `~/.claude.json`.
 
 **Un aviso dice que coai-mcp no pudo configurar un cliente de IA.** Indica el cliente y el motivo. Corríjalo, recargue la ventana y abra la barra lateral de coai: coai lo intenta de nuevo.
 

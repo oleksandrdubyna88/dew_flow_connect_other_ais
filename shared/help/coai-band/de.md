@@ -24,7 +24,7 @@ Nichts, wenn der coai-Server installiert ist. Die Erweiterung richtet die Leiste
 
 Die Leiste ist ein Mod, eine kleine Ergänzung für Claude Code. Sie funktioniert unter Linux und in WSL. Direkt unter Windows wird sie nicht installiert.
 
-Die Textbausteine sind die aus dem Abschnitt **Phrases** der coai-Seitenleiste. Klicken Sie dort auf **Edit phrases…** (Textbausteine bearbeiten), um sie zu ändern. Textbausteine, die nur in den Einstellungen eines einzelnen Projekts stehen, werden nicht gezeigt. Die Leiste zeigt bis zu 30 davon; einer mit mehr als 2000 Zeichen wird ausgelassen.
+Die Textbausteine kommen aus dem Abschnitt **Phrases** der coai-Seitenleiste. Klicken Sie dort auf **Edit phrases…** (Textbausteine bearbeiten), um sie zu ändern. Textbausteine, die nur in den Einstellungen eines einzelnen Projekts stehen, werden nicht gezeigt. Die Leiste zeigt bis zu 30 Textbausteine; einen mit mehr als 2000 Zeichen lässt sie aus.
 
 Ohne die Erweiterung macht der Befehl `coai-mcp --setup-clients` dasselbe. `coai-mcp` ist der coai-Server. Er ist nicht im `PATH` Ihres Terminals: Schreiben Sie seinen vollen Pfad. Der steht in den Einstellungen Ihrer KI beim Eintrag `coai` hinter `command`.
 
@@ -49,6 +49,6 @@ Wenn die Leiste nichts von coai lesen kann, zeigt sie eine Zeile mit dem Grund u
 - **„setsid is missing“** (setsid fehlt): Installieren Sie das Paket `util-linux`.
 - **„coai-mcp took longer than 3 s“** (coai-mcp brauchte länger als 3 Sekunden): Der Computer ist beschäftigt. Die Leiste versucht es von selbst noch einmal.
 
-**Es ist gar keine Leiste da.** Vielleicht gibt es nichts zu zeigen. Fügen Sie einen Textbaustein hinzu, dann erscheint sie. Prüfen Sie auch, dass `COAI_BAND` nicht `0` ist und dass die Sitzung nach dem Einrichten begonnen hat.
+**Es ist gar keine Leiste da.** Vielleicht gibt es nichts zu zeigen. Fügen Sie einen Textbaustein hinzu, dann erscheint sie. Steht `COAI_BAND` auf `0`, nehmen Sie diese Einstellung heraus. Hat die Sitzung schon vor dem Einrichten begonnen, starten Sie eine neue.
 
 **Ein Fehler bleibt stehen, obwohl Sie ihn behoben haben.** Er verschwindet 24 Stunden, nachdem er passiert ist. Die Leiste hat keinen Knopf, um ihn zu schließen.

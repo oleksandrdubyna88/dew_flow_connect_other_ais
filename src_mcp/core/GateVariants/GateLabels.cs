@@ -44,14 +44,14 @@ public sealed class GateLabels
     public string Wide => Say("Wide", "Широкие", "Широкі", "Breit", "Anchos");
     public string Hidden => Say("Hidden", "Скрыты", "Сховані", "Ausgeblendet", "Ocultos");
     public string PageSettings => Say("Settings of the gate page", "Настройки страницы гейта", "Налаштування сторінки гейта", "Einstellungen der Gate-Seite", "Ajustes de la página");
-    public string TextsAtOpening => Say("Texts when a gate opens", "Тексты при открытии гейта", "Тексти під час відкриття гейта", "Texte beim Öffnen eines Gates", "Textos al abrir una puerta");
+    public string TextsAtOpening => Say("Texts when a gate opens", "Тексты при открытии гейта", "Тексти під час відкриття гейта", "Texte beim Öffnen eines Gates", "Textos al abrir un control");
     public string ScreensAs => Say("Screens of a drawing", "Экраны рисунка", "Екрани малюнка", "Bildschirme einer Zeichnung", "Pantallas de un dibujo");
     public string AsList => Say("A list", "Список", "Список", "Eine Liste", "Una lista");
     public string AsButtons => Say("Buttons in a row of their own", "Кнопки в отдельной строке", "Кнопки в окремому рядку", "Knöpfe in einer eigenen Zeile", "Botones en una fila propia");
     public string KeptNote => Say("Kept for every gate you open later.", "Запомнится для всех гейтов, которые вы откроете позже.", "Запам'ятається для всіх гейтів, які ви відкриєте пізніше.", "Gilt für jedes Gate, das Sie später öffnen.", "Se guarda para cada puerta que abra después.");
     public string FullScreen => Say("Full screen", "Во весь экран", "На весь екран", "Vollbild", "Pantalla completa");
-    public string DesignGate => Say("Design gate", "Гейт дизайна", "Гейт дизайну", "Design-Gate", "Puerta de diseño");
-    public string ArchitectureGate => Say("Architecture gate", "Гейт архитектуры", "Гейт архітектури", "Architektur-Gate", "Puerta de arquitectura");
+    public string DesignGate => Say("Design gate", "Гейт дизайна", "Гейт дизайну", "Design-Gate", "Control de diseño");
+    public string ArchitectureGate => Say("Architecture gate", "Гейт архитектуры", "Гейт архітектури", "Architektur-Gate", "Control de arquitectura");
     public string Problem => Say("The problem", "Проблема", "Проблема", "Das Problem", "El problema");
     public string WhatChanges => Say("What changes", "Что меняется", "Що змінюється", "Was sich ändert", "Qué cambia");
     public string How => Say("How", "Как", "Як", "Wie", "Cómo");
