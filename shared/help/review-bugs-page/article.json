@@ -3,5 +3,16 @@
   "place": 20,
   "oldIds": [],
   "covers": {},
-  "pictures": {}
+  "pictures": {
+    "list": {
+      "width": 900,
+      "height": 420,
+      "page": "b0cb33f40d8505cf"
+    },
+    "pair": {
+      "width": 1000,
+      "height": 574,
+      "page": "a1c0711a95d7c446"
+    }
+  }
 }
