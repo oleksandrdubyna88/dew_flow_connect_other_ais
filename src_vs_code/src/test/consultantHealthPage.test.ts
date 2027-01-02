@@ -89,6 +89,21 @@ function run(on: ConsultantPage, over: Partial<ThisSideHealth> = {}, otherSides:
   return runPanel(state, { html: on.draw(state) });
 }
 
+onBothPages('each consultant says whether it answers now, and a server that does not ask says nothing', (on) => {
+  const hello = (over: Record<string, string>): string => {
+    const page = run(on, { probe: answered(ALL.map((kind) => row(kind, kind === 'claude' ? { hello: { reason: '', sinceUtc: '', checkedUtc: '2026-10-03T09:40:00Z', resetUtc: '', ...over } } : {}))) });
+
+    return [...page.html.matchAll(/<dt>Answers now<\/dt><dd>(.*?)<\/dd>/gu)].map((one) => one[1]!.replace(/<[^>]*>/gu, '')).join('|');
+  };
+
+  assert.equal(hello({ state: 'answers' }), '● answers · checked at 2026-10-03 09:40 UTC');
+  assert.equal(hello({ state: 'refuses', reason: 'sign-in', sinceUtc: '2026-10-03T09:30:00Z' }), '● does not answer: sign-in, since 2026-10-03 09:30 UTC · last checked at 2026-10-03 09:40 UTC');
+  assert.match(hello({ state: 'resting' }), /^● not checked now/u);
+  assert.match(hello({ state: 'off', checkedUtc: '' }), /switched off$/u);
+  assert.match(hello({ state: '<b>later</b>', checkedUtc: '' }), /&lt;b&gt;later/u);
+  assert.equal(hello({ state: '' }), '');
+});
+
 onBothPages('every value reaches the page escaped — a vendor\'s sentence cannot open a tag', (on) => {
   const page = run(on, { probe: answered(ALL.map((kind) => row(kind, kind === 'claude' ? { available: false, reason: '<img src=x onerror=alert(1)>' } : {}))) });
 

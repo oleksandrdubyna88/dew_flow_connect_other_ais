@@ -41,7 +41,7 @@ cd src_vs_code && npm ci && npm test
   by `args[0]` before any transport is opened, that answers and exits and never speaks JSON-RPC at
   all. Those are `--help`, `--version`, `--log`, `--round-counts`, `--round-counts-merged`, `--gate-counts`, `--round-authors`, `--backfill-authors`, `--backup`, `--backup-status`, `--backup-restore`, `--findings`, `--findings-many`, `--ask-local`,
   `--ask-remote`, `--ask-api`, `--probe-api`, `--providers`, `--bugs-json`, `--normalize`, `--outline`, `--collect-bugs`, `--pairs-json`,
-  `--pairs-keep`, `--pairs-decide`, `--real-method`, `--file-at`, `--tree-at`, `--trees`, `--tree-remove`, `--upload-pairs`, `--requeue-refused`, `--close-consult`, `--consultants`, `--check-consultant`, `--features`, `--check-model`, `--ask-acp`, `--kimi-clear-marker`, `--host-facts`, `--band-json`, `--prompts-json`, `--commands-json`, `--plan-report`, `--plan-tree`, `--roles`, `--conventions-path`, `--validate-work`, `--role-run`, `--role-delta`, `--keys`, `--validate-toolchain`, `--setup-clients`, `--install`, `--agy-hook`, `--ask-hook`, `--migrate-v2`, `--gates-json`, `--gate-choose`, `--gate-choose-images` and `--gate-page`,
+  `--pairs-keep`, `--pairs-decide`, `--real-method`, `--file-at`, `--tree-at`, `--trees`, `--tree-remove`, `--upload-pairs`, `--requeue-refused`, `--close-consult`, `--consultants`, `--check-consultant`, `--features`, `--check-model`, `--ask-acp`, `--kimi-clear-marker`, `--host-facts`, `--band-json`, `--prompts-json`, `--commands-json`, `--plan-report`, `--plan-tree`, `--roles`, `--conventions-path`, `--validate-work`, `--role-run`, `--role-delta`, `--keys`, `--validate-toolchain`, `--setup-clients`, `--install`, `--agy-hook`, `--ask-hook`, `--migrate-v2`, `--gates-json`, `--gate-choose`, `--gate-choose-images`, `--gate-page`, `--manual-tests-json`, `--manual-tests-answer` and `--manual-tests-image`,
   and their stdout is their entire interface — `--log` has been read from stdout by
   the panel since the rounds-log page shipped (`roundsDbRead.ts`), `--findings` since the log
   stopped carrying every round's findings in that list (2026-09-09), and `--findings-many` since a
@@ -60,6 +60,8 @@ cd src_vs_code && npm ci && npm test
   folder that is another one by then is **75** before anything is read. 74 is a folder that cannot be known or is not there.
   For the three round modes `--given-folder` in place of it gives the same answer for the folder of the caller's own environment; the gate
   modes do not know it.
+  `--log --paged` also takes `--calls-work <key>` and `--calls-step <step>` (issue #1266): they choose the calls its `consultStats` lists, never the counts;
+  a flag without its value is **65**, a key the period does not have is an empty list.
   **Adding a one-shot mode means adding it here — in THIS file.** Inside `ServeAsync`
   the rule is unchanged and absolute.
 

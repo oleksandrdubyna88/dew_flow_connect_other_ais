@@ -49,7 +49,7 @@ const CHANGED: { readonly [K in keyof CoaiSettings]: CoaiSettings[K] } = {
   roles: [{ id: 'Requirements', name: 'Requirements we wrote', stage: 'result',
             prompts: [{ id: 'requirements-general', label: 'General' }] }],
   // Every part of it changed at once, because this walk changes ONE top-level setting at a time and
-  // `consult` is one setting holding five things — a caller map that differs, and four numbers.
+  // `consult` is one setting holding seven things — a caller map that differs, and six plain values.
   // The same map on both sides, as a value written as definitions and read back would carry it.
   consult: {
     // As the reader would hand them back: a definition resolves to itself, against any rows or none.
@@ -60,6 +60,8 @@ const CHANGED: { readonly [K in keyof CoaiSettings]: CoaiSettings[K] } = {
     callsPerSession: 4,
     idleMinutes: 30,
     enabled: false,
+    mandatory: false,
+    helloMinutes: 0,
   },
   // The question consultant (S4): six settings in one, every one changed;
   // `qconsultSettings.test.ts` changes each alone and checks its key.
@@ -99,17 +101,19 @@ test('every setting, changed on its own, reaches the server file', () => {
   }
 });
 
-// The walk above changes `consult` as one object, so dropping any ONE of its three caps from the env block
-// would stay green there. Each cap is changed alone here and must arrive as its own key with its own value.
-for (const [cap, key, value] of [
+// The walk above changes `consult` as one object, so dropping any ONE of its plain values from the env block
+// would stay green there. Each is changed alone here and must arrive as its own key with its own value.
+for (const [cap, key, value, sent = String(value)] of [
   ['turns', 'COAI_CONS_TURNS', 3],
   ['callsPerSession', 'COAI_CONS_CALLS_PER_SESSION', 4],
   ['idleMinutes', 'COAI_CONS_IDLE_MINUTES', 30],
+  ['helloMinutes', 'COAI_CONS_HELLO_MINUTES', 0],
+  ['mandatory', 'COAI_CONS_MANDATORY', false, '0'],
 ] as const) {
   test(`the consultant's ${cap}, changed alone, reaches the server as ${key}`, () => {
     const settings = { ...DEFAULTS, consult: { ...DEFAULTS.consult, [cap]: value } } as CoaiSettings;
 
-    assert.deepEqual(envBlock(settings, DEFAULT_VENDORS), { [key]: String(value) });
+    assert.deepEqual(envBlock(settings, DEFAULT_VENDORS), { [key]: sent });
   });
 }
 

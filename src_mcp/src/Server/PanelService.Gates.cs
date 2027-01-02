@@ -172,11 +172,16 @@ public sealed partial class PanelService
                 }
                 else
                 {
+                    if (ShowRefusal(session) is { Length: > 0 } notConsulted)
+                    {
+                        return new(Error(notConsulted));
+                    }
+
                     var picker = _settings.PickerOf(gate);
                     var page = GatePage.Build(file, new GatePageInfo(
                         Path.GetFileName(repoPath.TrimEnd('/', '\\')), branch,
                         session.State.Declarations?.ReasonFor(gate) ?? string.Empty,
-                        ReviewLines(session, _settings.GateLanguage))
+                        ReviewLines(session, gate))
                     { Language = _settings.GateLanguage }, GateKit.Embedded);
                     GateFiles.WriteText(folder, "variants.final.json", json);
                     GateFiles.WriteText(folder, "gate.html", page.Html);
@@ -479,7 +484,7 @@ public sealed partial class PanelService
         GateFiles.FileIdOf(session.State.SessionId, gate, fileNumber), session.State.SessionId, session.State.RepoPath, session.State.Branch,
         GateFiles.Word(gate), fileNumber, file.Title, GateFiles.Sha256(session.PlanText), GateFiles.Sha256(json), string.Empty,
         string.Empty, string.Empty, _gateClock.GetUtcNow().UtcDateTime, _settings.PickerOf(gate), GateStates.Reviewed, null,
-        CardsOf(file), file.Recommended);
+        CardsOf(file), file.Recommended, RepoName: RepositoryName.Of(session.State.RepoPath));
 
     private static IReadOnlyList<GateCard> CardsOf(GateVariantsFile file) =>
         [.. file.Variants.Select(v => new GateCard(v.Id, v.Name, v.Summary, v.Good, v.Bad, v.Effort, v.Risk))];

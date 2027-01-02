@@ -35,7 +35,14 @@ public sealed record ConsultantPromptInput(
     bool PreviousAnswerLost = false,
     string Toolbox = "",
     string RowInstruction = "",
-    string Checkout = "");
+    string Checkout = "")
+{
+    /// <summary>The heading of <see cref="Material"/>.</summary>
+    public string MaterialName { get; init; } = string.Empty;
+
+    /// <summary>What coai hands over itself at a step of the work (issue #1266); empty when somebody is stuck.</summary>
+    public string Material { get; init; } = string.Empty;
+}
 
 /// <summary>
 /// Composes the prompt a consultant reads, in an order that is a rule rather than a habit.
@@ -71,6 +78,9 @@ public static class ConsultantPrompt
     /// stops meaning anything past a couple of dozen. (codex, code round.)
     /// </remarks>
     public const int ProblemBudget = 16 * 1024;
+
+    /// <summary>The most of a plan or of a variants file that is carried: the 256 KB a committed plan may have.</summary>
+    public const int MaterialBudget = 256 * 1024;
 
     public const int SuspectedFileCap = 25;
 
@@ -223,9 +233,29 @@ public static class ConsultantPrompt
         text.AppendLine();
         AppendTree(text, input);
         AppendMemory(text, input);
+        AppendMaterial(text, input);
         AppendQuestion(text, input);
 
         return text.ToString();
+    }
+
+    /// <summary>What coai itself hands over at a step of the work: the plan, or the file with the variants.</summary>
+    private static void AppendMaterial(StringBuilder text, ConsultantPromptInput input)
+    {
+        if (input.Material.Length == 0)
+        {
+            return;
+        }
+
+        var whole = input.Material.Length <= MaterialBudget;
+        text.AppendLine($"## {input.MaterialName}");
+        text.AppendLine(ConsultationFence.Material(input.MaterialName, input.Nonce, whole ? input.Material : input.Material[..MaterialBudget]));
+        if (!whole)
+        {
+            text.AppendLine($"(cut here at {MaterialBudget} of {input.Material.Length} characters: say so if your advice depends on the rest)");
+        }
+
+        text.AppendLine();
     }
 
     private static void AppendTree(StringBuilder text, ConsultantPromptInput input)

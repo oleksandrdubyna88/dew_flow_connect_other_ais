@@ -292,11 +292,33 @@ public sealed class QuestionFanOut(
             ChangesSoFar = t => ChangesAsync(watched, t),
             PromptNaming = launch.NamingCopies,
         };
-        var settled = await _launch.RunAsync(input, start, ct);
+        var settled = await SilentAsync(launch.Row, ct) is { } silent
+            ? start with
+            {
+                Status = RowOutcomes.Refused,
+                Reason = HelloDesk.Sentence(silent),
+                Silent = silent.Reason,
+                SilentSinceUtc = silent.SinceUtc,
+                SilentUntilUtc = silent.ResetUtc,
+                EndedUtc = QuestionConsultStore.Stamp(DateTime.UtcNow),
+            }
+            : await _launch.RunAsync(input, start, ct);
         // Persisted as it settles, so the sidebar sees per-model progress (S2 acceptance 2).
         await current.UpdateAsync(record => record.WithRow(settled) with { UpdatedUtc = QuestionConsultStore.Stamp(DateTime.UtcNow) });
         log.Information("question {Id}: row {Row} ({Vendor}, {Prompt}) ended {Status} in {Seconds}s", current.Record.Id, settled.RowId, settled.Vendor, settled.PromptId, settled.Status, settled.Seconds);
     }
+
+    /// <summary>Who answers now (issue #1266); nothing where nobody asked for it, and every row is then called.</summary>
+    internal HelloDesk? Hello { get; init; }
+
+    /// <summary>Whether a row nothing is known about gets a hello before its question; without it the row is simply called.</summary>
+    internal bool HelloFirst { get; init; } = true;
+
+    /// <summary>The consultants the background hellos cover: what one says of an account holds for a row on the same account.</summary>
+    internal IReadOnlyList<HelloSeat> Kin { get; init; } = [];
+
+    private async Task<HelloState?> SilentAsync(RowAdmission.Admitted row, CancellationToken ct) =>
+        Hello is not null && HelloDesk.SeatOf(row.Provider.Provider, row.Provider) is { } seat ? await Hello.RefusedAsync(seat, ct, Kin, HelloFirst) : null;
 
     /// <summary>D14 (d): the heartbeat the sweep reads, rewritten every thirty seconds while anything runs.</summary>
     private async Task HeartbeatAsync(Current current, TimeSpan every, CancellationToken stop)

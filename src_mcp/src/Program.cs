@@ -291,6 +291,15 @@ internal static class Program
         /// <summary>The stored page of a gate file, for a window on another side (issue #1217). See <see cref="Server.Gates.GatesMode.Page"/>.</summary>
         GatePage,
 
+        /// <summary>A round of manual tests for its page (issue #1264). See <see cref="Server.ManualTests.ManualTestsMode.Json"/>.</summary>
+        ManualTestsJson,
+
+        /// <summary>What the person answered to a round of manual tests. See <see cref="Server.ManualTests.ManualTestsMode.Answer"/>.</summary>
+        ManualTestsAnswer,
+
+        /// <summary>One picture of a sent round of manual tests. See <see cref="Server.ManualTests.ManualTestsMode.Image"/>.</summary>
+        ManualTestsImage,
+
         /// <summary>
         /// ONE paid check of a catalog row read on stdin — the consultant's check, of any row. See
         /// <see cref="Server.ConsultantCheckMode.AnswerModelAsync"/>.
@@ -524,6 +533,9 @@ internal static class Program
                 "--gate-choose" => Startup.GateChoose,
                 "--gate-choose-images" => Startup.GateChooseImages,
                 "--gate-page" => Startup.GatePage,
+                "--manual-tests-json" => Startup.ManualTestsJson,
+                "--manual-tests-answer" => Startup.ManualTestsAnswer,
+                "--manual-tests-image" => Startup.ManualTestsImage,
                 "--check-model" => Startup.CheckModel,
                 "--migrate-v2" => Startup.MigrateV2,
                 "--role-run" => Startup.RoleRun,
@@ -577,6 +589,10 @@ internal static class Program
         {
             Startup.GatesJson => Server.Gates.GatesMode.List(
                 ofClaude, rest.Contains(Server.Gates.GatesMode.HistoryFlag), Environment.GetEnvironmentVariable, Console.Out, TimeProvider.System, notices),
+            Startup.ManualTestsJson => Server.ManualTests.ManualTestsMode.Json(rest, Environment.GetEnvironmentVariable, Console.Out, Note),
+            Startup.ManualTestsImage => Server.ManualTests.ManualTestsMode.Image(rest, Environment.GetEnvironmentVariable, Console.Out, Note),
+            Startup.ManualTestsAnswer => Server.ManualTests.ManualTestsMode.Answer(
+                rest, Environment.GetEnvironmentVariable, Console.OpenStandardInput, Console.Out, Note, TimeProvider.System),
             Startup.GateChooseImages => Server.Gates.GatesMode.ChooseWithImages(
                 rest, Environment.GetEnvironmentVariable, Console.OpenStandardInput, Console.Out, Note, TimeProvider.System, notices),
             _ => Server.Gates.GatesMode.Choose(rest, Environment.GetEnvironmentVariable, Console.OpenStandardInput, Console.Out, Note, TimeProvider.System, notices),
@@ -816,6 +832,9 @@ internal static class Program
             case Startup.GateChoose:
             case Startup.GateChooseImages:
             case Startup.GatePage:
+            case Startup.ManualTestsJson:
+            case Startup.ManualTestsAnswer:
+            case Startup.ManualTestsImage:
                 return Gates(startup, args);
 
             case Startup.CheckModel:
@@ -1067,22 +1086,24 @@ internal static class Program
             return $"--log names its folder only with --paged: {Install.DataFolder.ClaudeFlag} and {Server.Rounds.ClaudeStore.GivenFlag} need it.";
         }
 
-        return SinceOf(args) is null ? "--since needs an instant, such as 2026-09-25T00:00:00Z." : null;
+        return SinceOf(args) is null ? "--since needs an instant, such as 2026-09-25T00:00:00Z." : Server.ConsultStatsRead.WhyNot(args);
     }
 
-    private static Store.LoggedLog LogRead(string[] args, string dataDir, Store.LoggedStore? store)
+    private static Store.LoggedLog LogRead(string[] args, Server.PanelSettings settings, Store.LoggedStore? store)
     {
         // A caller that cannot page also cannot ask for a second page, so its default stays
         // the three hundred it has always been. (CodeRabbit, on the pull request.)
         var paged = Paged(args);
 
         return Store.RoundsQuery.Read(
-            dataDir,
+            settings.DataDir,
             Limit(args, paged ? Store.RoundsQuery.DefaultLimit : Store.RoundsQuery.LegacyLimit),
             Before(args),
             withFindings: !paged,
             since: SinceOf(args)!,
-            store: store);
+            store: store,
+            // A caller that cannot page is older than these counts, and its answer stays the one it knows.
+            consult: paged ? Server.ConsultStatsRead.Asked(args, settings.DataDir, Environment.GetEnvironmentVariable, Note) : null);
     }
 
     private static int LogOf(string[] args, Store.LoggedStore? store)
@@ -1097,7 +1118,7 @@ internal static class Program
         var settings = Server.PanelSettings.FromEnvironment(Environment.GetEnvironmentVariable);
         try
         {
-            Console.Out.WriteLine(System.Text.Json.JsonSerializer.Serialize(LogRead(args, settings.DataDir, store), Server.ServerJsonContext.Default.LoggedLog));
+            Console.Out.WriteLine(System.Text.Json.JsonSerializer.Serialize(LogRead(args, settings, store), Server.ServerJsonContext.Default.LoggedLog));
         }
         catch (Exception e) when (Unreadable(e))
         {
@@ -2533,7 +2554,7 @@ internal static class Program
                     ServerInstructions = Instructions,
                 };
                 options.ToolCollection ??= [];
-                foreach (var tool in Tools.All(starting))
+                foreach (var tool in Tools.All(new Server.WorkedWith(starting)))
                 {
                     options.ToolCollection.Add(tool);
                 }
@@ -2587,6 +2608,8 @@ internal static class Program
                 // Nothing here runs before the transport, and it opens no backup folder.
                 var scheduling = Server.BackupScheduler.RunInBackground(
                     starting.Ready, new Server.BackupSchedulerOptions(Environment.GetEnvironmentVariable, TimeProvider.System, Server.BackupPace.Of(Environment.GetEnvironmentVariable), log), serving.Token);
+                // Whether each consultant of this server's kind of caller answers now (issue #1266): one serving coai-mcp per side asks, and only while coai is being worked with.
+                var greeting = Server.HelloLoop.RunInBackground(starting, log, serving.Token);
                 try
                 {
                     await server.RunAsync(stopping.Token);
@@ -2598,7 +2621,7 @@ internal static class Program
                     // ONE bounded wait, well inside the signal's grace so the notices still drain: the stop cuts a survey's
                     // probes, the vault read and the sweeper's wait short, and an ending process does not wait on a start
                     // still sweeping or a beat still running (the code round, codex and gemini, 2026-10-07).
-                    await StartingHost.Ended(Task.WhenAll(sweeping, surveying, sweepingRoles, conventionsRefresh, takingOver, scheduling, starting.Started), StartingHost.EndBudget);
+                    await StartingHost.Ended(Task.WhenAll(sweeping, surveying, sweepingRoles, conventionsRefresh, takingOver, scheduling, greeting, starting.Started), StartingHost.EndBudget);
                 }
             }
             catch (Exception) when (starting.Failed)
@@ -2807,7 +2830,8 @@ internal static class Program
            and the count never falls.
         2. Nothing holds the gate: `not_reviewed` and `good_enough` advance on `resolve` like `proceed`.
            Say in your summary what was not reviewed, or which findings you declined, and why.
-        `cons` is for when YOU are stuck: an independent model reads this checkout read-only with its
+        `cons` is OWED before the plan, over the plan and before `show_variants` (`nextStep` names the `step` due);
+        also for when YOU are stuck: an independent model reads this checkout read-only with its
         uncommitted diff and answers advice, not orders — verify it, then report back on the same
         consultationId, and record how it ended with `cons_close`. Several models may answer at once, each in its own fence. The person can ask for one themselves with the `cons` PROMPT.
         """;
@@ -2937,6 +2961,8 @@ internal static class Program
         `--findings --session <id> --stage <stage> --number <n>` prints one round's findings; it
         exits 69 when the database has never heard of that round, which is not the same as finding
         nothing.
+        `--log --paged` also carries `consultStats`: at which step of the work other models were asked (cons and consask), who answered and who did not, for the period of `--since`.
+        `--calls-work <key>` (a work's own `key`) and `--calls-step <step>` choose which calls it lists; the counts stay those of the whole period. 65 when either has no value.
         `--claude-folder` after `--log --paged`, `--findings` or `--findings-many` reads the data folder that Claude Code's
         server uses on this machine: the one its `coai` entry names, then COAI_DATA_DIR, then the default one. The log then
         says it as `store` (id, dataDir, client claude or none, newestRound) and gives each round its whole `row`.
@@ -2964,7 +2990,7 @@ internal static class Program
         on the document, exit 0; a bad `--id` is 65.
         `--consultants` prints, per caller kind (claude, codex, gemini, other), the consultant it resolves
         to: its CLI (found, version, auth source — never a sign-in check), what it can be kept from reading
-        on this platform, the last answer and failure, and the last check; the same answer is written to
+        on this platform, the last answer and failure, the last check, and `hello`: whether it answers now, as the last background hello found it; the same answer is written to
         consultations/health/consultants.json. No model is called. 74 when the data directory cannot be read.
         `--check-consultant --caller <kind>` runs ONE real, paid turn of that consultant in a scratch git
         repository — a marker inside it, a canary outside it — and prints one JSON document at the end:
@@ -2978,6 +3004,9 @@ internal static class Program
         {"note":"...","images":[{"n":1,"type":"image/png","base64":"...","text":"..."}]} (up to 5, 5 MB each, 12 MB together). `--claude-folder` after any of them reads the data folder that Claude Code's `coai` entry
         names on this machine, and the list then says it as `dataDir`. Exits 0 done, 65 a bad argument, 74 the folder or the page
         cannot be read or the pictures cannot be written, 75 the file is no longer current — never 64.
+        `--manual-tests-json --file <id>` prints one round of manual tests; `--manual-tests-answer --file <id> --sha256 <hex> --in -` records the person's answers from stdin as
+        {"answers":[{"id":"...","answer":"passed|failed|skipped|cannot_run|automate","words":"...","images":[...]}]}; `--manual-tests-image --file <id> --image <n>` prints one picture of a
+        sent round as {"type":"...","base64":"..."}. They take `--claude-folder` and exit like the gate modes, and 66 when there is no such round or picture.
         `--features` prints the capabilities this build has as {"features":[...]} — what the extension asks
         before it sends a catalog field. A build too old for it exits 64.
         `--band-json` prints ONE JSON object {"phrases":[],"consultations":[],"failures":[]} for the Claude mod's band, read

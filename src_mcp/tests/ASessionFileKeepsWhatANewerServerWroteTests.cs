@@ -183,7 +183,7 @@ public sealed class ASessionFileKeepsWhatANewerServerWroteTests : IDisposable
     private static readonly (JsonTypeInfo Info, string[] Members)[] Committed =
     [
         (ServerJsonContext.Default.PersistedSession,
-            ["state", "rounds", "openedUtc", "pending", "planText", "featureBase", "carried", "caller", "usedPrompts"]),
+            ["state", "rounds", "openedUtc", "pending", "planText", "featureBase", "carried", "caller", "usedPrompts", "duties", "manual"]),
         (ServerJsonContext.Default.SessionState,
             ["sessionId", "repoPath", "branch", "config", "stage", "roundsRunThisStage", "awaitingResolve", "planProceeded", "advanceOnResolve", "rejections", "secondRound", "document", "isDocumentSession", "feature", "isFeatureSession", "inherited", "declarations", "architectureTrack", "designTrack"]),
         (ServerJsonContext.Default.PanelConfig,

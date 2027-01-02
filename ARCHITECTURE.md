@@ -126,6 +126,24 @@ their absolute paths to the listing and to `variant_choice`, and takes no name t
 database and the reviewers get the note and the words under the pictures as one text; only the agent gets the files. The listing says
 `noteImages`, and the panel takes a picture only for a side that says it. A server behind `creds_exec` takes none (`textOnly`): that way has no stdin.
 
+**Manual tests** (issue #1264). Checks that only a person can do come from the `acceptance` of `review_tests` (`by: "person"`, with the whole
+test that the person will read) and are kept in a record of their own, `manual-tests/<record>/` in the data folder, because they outlive the branch:
+some are possible only after the release. `core/ManualTests` holds the rules with no file access, `src/Server/ManualTests` the files, the
+refusals and the sentences. The session stores the checks in the save of the round and the record is made from it at `resolve`, or later if
+the server died between. `show_manual_tests` writes a round, `manual_test_result` only reads, `record_manual_skip` keeps the address of the
+issue comment that the agent wrote, and `close_manual_tests` gives the work up, which never counts as passed. A round before the release stands on the commit of the last tests
+round. One after it names the release, and never holds anything back; a check there that the person gives back ends as `handed_back`, because no
+tests round can take it out of the list any more. A published round that cannot be read stops every answer about its record: without it an older pass would be the last word. That nothing is merged while a check is due is a word to the agent: coai
+has no hook in git or GitHub.
+The window reads and answers a round through the `coai-mcp` of its side (`--manual-tests-json`, `--manual-tests-answer`, `--manual-tests-image`), on the roads of
+the gate files. The page is the extension's own (`manualPage.ts`, `manualPageScript.ts`): the server sends texts and no HTML, and every text is escaped. The
+answers that are not sent lie in the extension's storage, by file and hash (`manualDraft.ts`), and go when the server has recorded them, when the
+person clears them, or after 30 days. An answer is published once, by a file that takes its name last; the same answer again is the same success.
+`--gates-json` lists the rounds as gate `manual`, and the work that waits for a release as `manualFeatures`.
+
+**The name of the repository** in the lists, the pages and the log is decided by the server when a file is written (`RepositoryName`): the last part of
+`origin`, else the folder of the main checkout, else the folder. The owner and the address are never shown, and the folder of the checkout is the tooltip.
+
 `--gates-json` lists every open file and the newest 20 finished ones per gate; with `--history` up to 200 finished ones, for the
 Logs page.
 
@@ -429,6 +447,39 @@ flowchart LR
 ```
 
 The page lists the plans of the open workspace as a tree with a status, a progress and a report per item. The status is **computed when the tree is read, from the task file, the coder jobs and the gate rounds; coai writes no file** (the table is in [shared/work-method.md](shared/work-method.md)). The extension never parses YAML: `--plan-tree` is the only reader. The design record is `v2/architecture/server.md` section 28.
+
+## The consultations the work owes (issue #1266)
+
+`cons` is asked at fixed points of the work, not only when the agent is stuck: before the plan, over the written plan, and about the
+drawing of an architecture or a design gate before the person sees it. `COAI_CONS_MANDATORY=0` switches the duty off; the calls are counted all the same.
+
+```mermaid
+flowchart TD
+    O[open: nextStep names before_plan] --> B["cons step before_plan"]
+    B --> W[write the plan] --> A["cons step after_plan, with the plan"]
+    A --> P[review_plan, first round]
+    P --> G{a gate is declared?}
+    G -->|no| C[code]
+    G -->|yes| V[review_variants, resolve] --> D["cons step gate_architecture or gate_design,<br/>coai sends the variants file itself"]
+    D --> S[show_variants] --> C
+    B & A & D --> E{the call ended}
+    E -->|somebody or nobody answered| K[the duty is settled, a line in the log]
+    E -->|withdrawn, or the answer was withheld| N[still owed, a line in the log]
+```
+
+- **The duty** is a list in the session (`PersistedSession.Duties`, rules in `ConsultDuties`), written under the session's claim. It belongs to one
+  session id, and for a gate to one file number: a consultation of an earlier session on the branch, or of the drawing before "Neither", does not count.
+  It only goes up (not answered, partly, answered). A session an older version opened has no list and owes nothing.
+- **Who refuses.** `review_plan` for the first plan round only, and `show_variants` for a new page only. Not touched: later plan rounds, code and tests
+  rounds, documents, features, and a coder job that inherits a plan. `gate_manual` is a word of the log until the manual-test gate exists; its one place is
+  `ConsultDuties.AskableNow` with `ConsultSteps.GateOf`.
+- **The hello** (`Server/Consultation/Hello`). One serving coai-mcp for each side, machine and kind of caller holds a lock and asks each consultant for one word every
+  `COAI_CONS_HELLO_MINUTES` (5; 0 is off) while coai is worked with; after 30 quiet minutes it rests. A hello that has no answer after 60 seconds says "no answer".
+  A quota with a named end and a missing sign-in are asked about every 30 minutes. The results are small files under `consultations/health/hello/`.
+- **The call reads it.** `cons` and `consask` do not launch a consultant whose refusal is fresh (two intervals, or until its quota's named end); they launch one
+  that answered; one that is unknown gets a hello first. Everyone who is launched is waited for, up to the limit the person set.
+- **The log** (`consult_calls`, `consult_call_models`, `consult_hellos`, step 29 of the schema) has one line for every call that got past its own input, and the
+  page's counts come from it: `--log --paged` carries `consultStats`. Conversations an older version wrote have no line and are read as the step `before_version`.
 
 ## The workspace that comes back when VS Code starts (v2)
 

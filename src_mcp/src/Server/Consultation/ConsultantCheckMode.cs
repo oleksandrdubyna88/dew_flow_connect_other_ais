@@ -267,6 +267,25 @@ internal static class ConsultantCheckMode
         public CheckDeadlines Deadlines { get; } = ConsultantCheck.Deadlines(StartedUtc, Budget);
     }
 
+    /// <summary>What a check found is a hello that said more than one (issue #1266): the next caller reads it. A check that never launched says nothing about the vendor.</summary>
+    private static void RememberedAsAHello(ConsultantParts parts, Begun begun, ConsultCheckRecord ended)
+    {
+        var desk = parts.Consultations.Hello;
+        var seat = HelloDesk.SeatOf(begun.Row.Provider, begun.Row);
+        if (!desk.On || seat is null || ended.State is not (ConsultCheckStates.Answered or ConsultCheckStates.Failed))
+        {
+            return;
+        }
+
+        var named = CallerIdentity.Kinds.SelectMany(kind => HelloDesk.Seats(parts.Settings, kind)).FirstOrDefault(one => one.Key == seat.Key) ?? seat;
+        var answers = ended.State == ConsultCheckStates.Answered;
+        desk.Keep(named, desk.State(named, begun.StartedUtc, answers) with
+        {
+            Reason = answers ? string.Empty : Runners.Consultation.ConsultReasons.Of(ended.FailureKind, ended.FailureWhat),
+            Said = answers ? string.Empty : ended.FailureWhat,
+        });
+    }
+
     private static async Task<(int Code, string Out, string Err)> UnderTheLockAsync(
         ConsultantParts parts, ConsultCheckStore store, Begun begun, string tempRoot, CancellationToken ct)
     {
@@ -283,6 +302,8 @@ internal static class ConsultantCheckMode
             stop => ConsultCheckHeartbeat.RunAsync(store, checking, HeartbeatEvery, parts.Warn, stop),
             () => ScratchAndTurnAsync(parts, checking, begun,
                 () => ConsultationFailing.KilledAs(ct.IsCancellationRequested, whole.IsCancellationRequested, deadline), tempRoot, ct, whole.Token));
+
+        RememberedAsAHello(parts, begun, ended);
 
         return Finished(store, ended with { FinishedUtc = ConsultationStore.Stamp(DateTime.UtcNow) }, parts.Warn);
     }

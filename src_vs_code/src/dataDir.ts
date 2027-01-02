@@ -520,6 +520,8 @@ export const DATA_TO_MOVE: readonly string[] = [
   'chat-conversations/', 'chat-usage.jsonl', 'chat-doors.jsonl', 'pictures/',
   // The design and architecture gate files (issue #1174): `choice.json` is the authority a session load replays, so they travel with `sessions/`.
   'gates/',
+  // The manual tests (issue #1264): the checks for a person outlive the branch they are of.
+  'manual-tests/',
   // What the extension's Claude model probe spent — its own
   // ledger, beside `usage.jsonl`, because the chat ledger's readers would read a probe as a conversation.
   'probe-usage.jsonl',

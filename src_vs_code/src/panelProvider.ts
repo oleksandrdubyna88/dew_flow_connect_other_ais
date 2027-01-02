@@ -129,6 +129,8 @@ import { GateSides, isOther } from './gateSides';
 import { type OpenTerminal, serversRoad, terminalPlace } from './gateRoadServers';
 import { wslRoad } from './gateRoadWsl';
 import { type GatePanelHost, gatePanelsOpen, openGatePanel, refreshGatePanels } from './gatePanel';
+import { ManualDrafts } from './manualDraft';
+import { manualPanelsOpen, type ManualRun, openManualPanel, refreshManualPanels } from './manualPanel';
 import { textCopier } from './copyText';
 import { type SavedRecord, SavedRecords } from './sessionRecords';
 import type { LocalHere } from './sessionsLocal';
@@ -245,6 +247,9 @@ import { usableDirs, watchedDirs, type WatchedDir } from './escalationDirs';
 import { consultationsHtml } from './roundsLog';
 import { CLOSE_CHOICES, refusalIn, SERVER_TOO_OLD } from './consultations';
 import { closeTarget } from './consultKind';
+import { consultStatsHtml } from './consultStatsHtml';
+import { ConsultTab } from './consultTab';
+import { isOwnToken } from './roundStores';
 import { CALLER_KINDS, ConsultSettings, ResolvedConsultant } from './consultSettings';
 import {
   executableFor,
@@ -332,6 +337,16 @@ interface PanelMessage {
 
 /** This side, as every table names it. */
 const HERE = thisSideLabel(vscode.env.remoteName, process.env['WSL_DISTRO_NAME'] ?? '', hostPlatform());
+
+/** Whether the answers to manual tests stand beside them, as the person left it. */
+const MANUAL_WIDE = 'coai.manualTestsWide';
+
+const anyGatePanel = (): boolean => gatePanelsOpen() || manualPanelsOpen();
+
+/** One call of the manual tests to this window's own `coai-mcp`. */
+const manualHere = (executable: string, args: readonly string[], ms: number, input?: string): Promise<ManualRun> => (executable.length === 0
+  ? Promise.resolve({ code: -1, output: '', why: 'No coai-mcp is installed on this side.' })
+  : serverRun(executable, undefined, input)([...args], ms).catch(() => ({ code: -1, output: '' })));
 
 const openTerminals = (): readonly OpenTerminal[] => vscode.window.terminals.map((one) => ({ name: one.name, ended: one.exitStatus !== undefined, creationOptions: one.creationOptions }));
 
@@ -937,8 +952,14 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * the page build the table itself with no rates at all, and the column went on showing the dash
    * the change exists to remove while every unit test passed. (issue #309.)</p>
    */
-  async consultationsTab(log: DbLog): Promise<string> {
+  async consultationsTab(log: DbLog, token: string): Promise<string> {
     const vendors = this.vendorsHere();
+    const counted = await this.consults.shown(log, token, this.spotsPeriod());
+    if (counted !== undefined) {
+      const rates = await this.modelPrices(vendors, this.consults.drawnCalls().flatMap((call) => call.consultants.map((one) => one.model)));
+
+      return consultStatsHtml(counted, { vendors, listed: (model) => rates[model] });
+    }
     // Each consultation is priced at the model that answered it (`priceOfLine`), so those models are looked up too.
     const prices = await this.modelPrices(vendors, log.consultations.map((one) => one.model));
 
@@ -1116,7 +1137,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     }
   }
 
-  private readonly gatesWatched = (): boolean => this.gatesView?.visible === true || this.gatesPageShown || gatePanelsOpen();
+  private readonly gatesWatched = (): boolean => this.gatesView?.visible === true || this.gatesPageShown || anyGatePanel();
 
   /** One read of the gate files, unless one is running or the server is too old. */
   private readGates(): void {
@@ -1161,6 +1182,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     this.gates = read;
     if (read.kind === 'rows') {
       refreshGatePanels(read.rows);
+      refreshManualPanels(read.rows);
     }
     this.gatesLanded();
   }
@@ -1189,6 +1211,9 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     since: () => sinceOf(this.spotsPeriod(), new Date()),
   }, () => { this.storesChanged(); });
   onRoundStoresChanged: () => void = () => undefined;
+
+  /** The Consultations tab of the Review rounds page: its period and what was pressed on it (issue #1266). The window's own database is read as ever, another one along its road. */
+  readonly consults = new ConsultTab((token, since, words) => (isOwnToken(token) ? this.roundsLog_.consultations(since, words) : this.roundStores.consultations(token, since, words)));
 
   private storesChanged(): void {
     this.onRoundStoresChanged();
@@ -1257,6 +1282,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   private readonly otherGates = new GateSides([...(hostPlatform() === 'win32' ? [wslRoad()] : []), this.serversRoad], (one) => {
     if (one !== undefined && one.unread === undefined) {
       refreshGatePanels(one.rows, one.side.key);
+      refreshManualPanels(one.rows, one.side.key);
     }
     this.gatesLanded();
   }, () => this.gatesPageOpen);
@@ -1276,10 +1302,32 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     if (row === undefined) {
       return;
     }
+    if (row.gate === 'manual') {
+      await this.openManualTests(row);
+      return;
+    }
     await openGatePanel(row, { executable: () => this.serverExecutable(), onChoice: (chosen) => { this.readGatesOf(chosen); }, latest: (one) => this.gateRow(one),
       language: () => this.settings().gateLanguage, others: this.otherGates, ...this.gateWays,
       view: gateViewKept,
       keepView: (change) => this.save(vscode.workspace.getConfiguration('coai'), change.setting, change.value) });
+  }
+
+  /** The answers to manual tests that were not sent yet, on this PC's disk. */
+  private manualDrafts: ManualDrafts | undefined;
+
+  /** Opens the manual tests of a piece of work at one of its rounds (issue #1264). */
+  private openManualTests(row: GateRow): Promise<void> {
+    this.manualDrafts ??= new ManualDrafts(join(this.context.globalStorageUri.fsPath, 'manual-drafts'));
+
+    return openManualPanel(row, {
+      run: (of, args, ms, input) => (isOther(of) ? this.otherGates.manual(of, args, ms, input) : manualHere(this.serverExecutable(), args, ms, input)),
+      drafts: this.manualDrafts,
+      latest: (of) => this.gateRow(gateKey(of)),
+      ...this.gateWays,
+      onSent: (sent) => { this.readGatesOf(sent); },
+      wide: () => this.context.globalState.get(MANUAL_WIDE, true),
+      keepWide: (wide) => { void this.context.globalState.update(MANUAL_WIDE, wide); },
+    });
   }
 
   /** What this window is for the sessions: asked once, it does not change. */
@@ -3911,7 +3959,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
 
     // Looked up FIRST: the pick names the consultation's kind, and a consultation gone from the log is
     // said before anybody chooses an outcome for it.
-    const target = closeTarget((await this.roundsLog()).consultations, id);
+    const target = closeTarget([...(await this.roundsLog()).consultations, ...this.consults.drawnCalls().map((call) => ({ ...call, id: call.consultationId }))], id);
     if (target.kind === 'gone') {
       await notify({
         as: 'warning',

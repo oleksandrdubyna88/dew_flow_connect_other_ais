@@ -251,6 +251,9 @@ export class DomElement {
     if (this.tag === 'option') {
       return this.optionValue();
     }
+    if (this.tag === 'textarea') {
+      return this.typed ?? this.textContent;
+    }
 
     return this.typed ?? this.getAttribute('value') ?? '';
   }

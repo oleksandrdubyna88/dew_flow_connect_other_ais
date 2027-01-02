@@ -11,6 +11,7 @@ type Row = readonly [string, string, string, string, string];
 const ROWS = {
   design: ['Design gate', 'Гейт дизайна', 'Гейт дизайну', 'Design-Gate', 'Puerta de diseño'],
   architecture: ['Architecture gate', 'Гейт архитектуры', 'Гейт архітектури', 'Architektur-Gate', 'Puerta de arquitectura'],
+  manual: ['Manual tests', 'Ручные проверки', 'Ручні перевірки', 'Manuelle Tests', 'Pruebas manuales'],
   variant: ['Variant', 'Вариант', 'Варіант', 'Variante', 'Variante'],
   yourChoice: ['Your choice', 'Ваш выбор', 'Ваш вибір', 'Ihre Wahl', 'Su elección'],
   modelsChoice: ['The models’ choice', 'Выбор моделей', 'Вибір моделей', 'Wahl der Modelle', 'Elección de los modelos'],

@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using CoaiMcp.Core.ManualTests;
 using CoaiMcp.Core.Rounds;
 
 namespace CoaiMcp.Core.TestsGate;
@@ -17,8 +18,8 @@ public enum TestSuite
 /// <summary>One test of the change's inventory, as the caller claims it.</summary>
 public sealed record TestEntry(string Name, TestSuite Suite, string File);
 
-/// <summary>One acceptance check: what is checked, and whether Claude or a person does it (and, for a person, why an AI cannot).</summary>
-public sealed record AcceptanceCheck(string Check, bool ByPerson, string Why);
+/// <summary>One acceptance check: what Claude checks (and why, when it says so), or a whole test for a person (issue #1264).</summary>
+public sealed record AcceptanceCheck(string Check, string Why, PersonCheck? Person = null);
 
 /// <summary>
 /// The owner's count rule for the tests gate (issue #1136), computed by code and never by a model: Additional tests never
@@ -61,6 +62,9 @@ public sealed record TestsInputs(IReadOnlyList<TestEntry> Tests, string Definiti
     public const int MaxCheckChars = 1000;
     public const int MaxDoneBytes = 16 * 1024;
 
+    /// <summary>The checks for a person, with what was dropped of them.</summary>
+    public PersonChecks Person { get; init; } = PersonChecks.None;
+
     public int Critical => Tests.Count(t => t.Suite == TestSuite.Critical);
 
     public int Additional => Tests.Count(t => t.Suite == TestSuite.Additional);
@@ -82,13 +86,13 @@ public sealed record TestsInputs(IReadOnlyList<TestEntry> Tests, string Definiti
             return (null, testsRefusal);
         }
 
-        var (checks, checksRefusal) = ParseChecks(acceptance);
+        var (checks, person, checksRefusal) = ParseChecks(acceptance);
         if (checksRefusal.Length > 0)
         {
             return (null, checksRefusal);
         }
 
-        var inputs = new TestsInputs(entries, definitionOfDone.Trim(), checks);
+        var inputs = new TestsInputs(entries, definitionOfDone.Trim(), checks) { Person = person };
         var breach = TestCountRule.Breach(inputs.Critical, inputs.Additional);
 
         return breach.Length > 0 ? (null, breach) : (inputs, string.Empty);
@@ -134,13 +138,13 @@ public sealed record TestsInputs(IReadOnlyList<TestEntry> Tests, string Definiti
         }
     }
 
-    private static (IReadOnlyList<AcceptanceCheck> Checks, string Refusal) ParseChecks(string json)
+    private static (IReadOnlyList<AcceptanceCheck> Checks, PersonChecks Person, string Refusal) ParseChecks(string json)
     {
-        const string Shape = "`acceptance` is a JSON array (it may be []) of {\"check\": \"...\", \"by\": \"claude\" | \"person\", \"why\": \"...\"} — "
-            + "Claude does every check it can; a person check says in `why` what an AI cannot do here";
+        const string Shape = "`acceptance` is a JSON array (it may be []) of {\"check\": \"...\", \"by\": \"claude\", \"why\"?: \"...\"} and of checks for a person — "
+            + "Claude does every check it can";
         if (!TryArray(json, out var array))
         {
-            return ([], $"{Shape}; what was sent is not a JSON array.");
+            return ([], PersonChecks.None, $"{Shape}; what was sent is not a JSON array.");
         }
 
         using (array)
@@ -148,30 +152,55 @@ public sealed record TestsInputs(IReadOnlyList<TestEntry> Tests, string Definiti
             var items = array!.RootElement.EnumerateArray().ToList();
             if (items.Count > MaxChecks)
             {
-                return ([], $"{Shape}; at most {MaxChecks} entries, and {items.Count} were sent.");
+                return ([], PersonChecks.None, $"{Shape}; at most {MaxChecks} entries, and {items.Count} were sent.");
             }
 
             var checks = new List<AcceptanceCheck>();
+            var person = new List<PersonCheckReader.Entry>();
             for (var i = 0; i < items.Count; i++)
             {
-                var check = Text(items[i], "check").Trim();
-                var by = Text(items[i], "by");
-                var why = Text(items[i], "why").Trim();
-                var wrong = check.Length == 0 || check.Length > MaxCheckChars ? $"its check is blank or over {MaxCheckChars} characters"
-                    : by is not ("claude" or "person") ? "its `by` is not \"claude\" or \"person\""
-                    : by == "person" && why.Length == 0 ? "it is a person's check with no `why`"
-                    : why.Length > MaxCheckChars ? $"its why is over {MaxCheckChars} characters"
-                    : string.Empty;
+                var wrong = Take(items[i], checks, person);
                 if (wrong.Length > 0)
                 {
-                    return ([], $"{Shape}; entry {i} is refused: {wrong}.");
+                    return ([], PersonChecks.None, $"{Shape}; entry {i} is refused: {wrong}.");
                 }
-
-                checks.Add(new AcceptanceCheck(check, by == "person", why));
             }
 
-            return (checks, string.Empty);
+            var all = new PersonChecks(
+                [.. person.Select(one => one.Check).OfType<PersonCheck>()], [.. person.Select(one => one.Dropped).OfType<DroppedCheck>()],
+                person.Select(one => one.OverLimit).FirstOrDefault(reason => reason.Length > 0) ?? string.Empty);
+
+            return (checks, all, PersonCheckReader.WrongTogether(all));
         }
+    }
+
+    /// <summary>Puts one entry where it belongs, or answers what is wrong with it.</summary>
+    private static string Take(JsonElement item, List<AcceptanceCheck> checks, List<PersonCheckReader.Entry> person)
+    {
+        var by = Text(item, "by");
+        if (by == "person")
+        {
+            var (entry, problem) = PersonCheckReader.Read(item);
+            if (entry is not null)
+            {
+                person.Add(entry);
+                checks.AddRange(entry.Check is { } asked ? [new AcceptanceCheck(asked.Title, asked.WhyHuman.Text, asked)] : []);
+            }
+
+            return problem;
+        }
+
+        var (check, why) = (Text(item, "check").Trim(), Text(item, "why").Trim());
+        var wrong = check.Length == 0 || check.Length > MaxCheckChars ? $"its check is blank or over {MaxCheckChars} characters"
+            : by != "claude" ? "its `by` is not \"claude\" or \"person\""
+            : why.Length > MaxCheckChars ? $"its why is over {MaxCheckChars} characters"
+            : string.Empty;
+        if (wrong.Length == 0)
+        {
+            checks.Add(new AcceptanceCheck(check, why));
+        }
+
+        return wrong;
     }
 
     private static bool TryArray(string json, out JsonDocument? array)
@@ -231,12 +260,20 @@ public sealed record TestsInputs(IReadOnlyList<TestEntry> Tests, string Definiti
         text.Append("\n## The acceptance checks (the caller's claim)\n\n");
         foreach (var check in Acceptance)
         {
-            text.Append(check.ByPerson ? "- [person] " : "- [claude] ").Append(check.Check)
-                .Append(check.Why.Length > 0 ? $" — why: {check.Why}" : string.Empty).Append('\n');
+            text.Append(check.Person is { } person ? ForAPerson(person) : $"- [claude] {check.Check}{(check.Why.Length > 0 ? $" — why: {check.Why}" : string.Empty)}\n");
         }
 
         text.Append(Acceptance.Count == 0 ? "(no acceptance checks listed)\n" : string.Empty);
 
         return text.Append('\n').ToString();
+    }
+
+    /// <summary>A person's check whole: its id, so that a finding can name it, and everything the person would be told.</summary>
+    private static string ForAPerson(PersonCheck check)
+    {
+        var steps = string.Concat(check.Steps.Select((step, i) => FormattableString.Invariant($"  {i + 1}. {step}\n")));
+
+        return $"- [person, {check.When} the release] `{check.Id}` {check.Title}\n  affects: {check.Affects}\n  where: {check.Where}\n{steps}  must be seen: {check.Expect}\n  a failure looks like: {check.Failure}\n"
+            + $"  why a human ({check.WhyHuman.Kind}): {check.WhyHuman.Text}\n" + (check.WhyNotBefore is { } not ? $"  why not before the release: {not}\n" : string.Empty);
     }
 }

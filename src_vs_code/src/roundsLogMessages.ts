@@ -1,3 +1,4 @@
+import { type ConsultChoice, choiceOf } from './consultTab';
 import { LogPeriod, periodOf } from './logPeriod';
 import { OWN } from './roundStores';
 
@@ -55,6 +56,10 @@ export type LogCommand =
   | { readonly kind: 'usageWindow'; readonly window: string }
   /** The period *What it keeps missing* is counted over — the server counts it, so the host is asked. */
   | { readonly kind: 'spotsPeriod'; readonly period: LogPeriod }
+  /** The period of the Consultations tab, which a server that counts them counts over too (issue #1266). */
+  | { readonly kind: 'consultPeriod'; readonly period: LogPeriod }
+  /** A work or a step on that tab, or every one again. */
+  | { readonly kind: 'consultChoice'; readonly choice: ConsultChoice; readonly store: string }
   | { readonly kind: 'forget'; readonly provider: string; readonly store: string }
   /** Record how a consultation ended. The id is the consultation, not a round. */
   | { readonly kind: 'closeConsultation'; readonly id: string; readonly store: string }
@@ -105,10 +110,16 @@ export interface ExportedRow {
 const IGNORE: LogCommand = { kind: 'ignore' };
 
 /** A period the page named, or nothing — a word the switch never offers is not a period. */
-function spotsPeriodOf(id: string): LogCommand {
+function periodPressOf(kind: 'spotsPeriod' | 'consultPeriod', id: string): LogCommand {
   const period = periodOf(id);
 
-  return period === undefined ? IGNORE : { kind: 'spotsPeriod', period };
+  return period === undefined ? IGNORE : { kind, period };
+}
+
+function consultChoiceOf(message: LogPageMessage, id: string): LogCommand {
+  const choice = choiceOf(id);
+
+  return choice === undefined ? IGNORE : { kind: 'consultChoice', choice, store: storeOf(message) };
 }
 
 /** The tab's two states, named; any other word is not one of them. */
@@ -198,7 +209,10 @@ export function logCommandOf(message: LogPageMessage | undefined | null): LogCom
     case 'usageWindow':
       return { kind: 'usageWindow', window: id };
     case 'spotsPeriod':
-      return spotsPeriodOf(id);
+    case 'consultPeriod':
+      return periodPressOf(message.command, id);
+    case 'consultChoice':
+      return consultChoiceOf(message, id);
     case 'closeConsultation':
       return { kind: 'closeConsultation', id, store: storeOf(message) };
     case 'forgetUsage':
@@ -231,6 +245,10 @@ export interface RoundsLogHooks {
   readonly onUsageWindow: (window: string) => Promise<void>;
   /** Today … All on *What it keeps missing*, which the server counts, so the host is asked. */
   readonly onSpotsPeriod: (period: LogPeriod) => Promise<void>;
+  /** Today … All on the Consultations tab. */
+  readonly onConsultPeriod: (period: LogPeriod) => Promise<void>;
+  /** A work or a step on the Consultations tab, in the rows of the database `store`. */
+  readonly onConsultChoice: (choice: ConsultChoice, store: string) => Promise<void>;
   /** ✕ beside a vendor on the spending tab. */
   readonly onForget: (provider: string, store: string) => Promise<void>;
   /** Record how a consultation ended — the log is where every one of them is, lapsed included. */
@@ -290,6 +308,8 @@ type CommandOf<K extends LogCommand['kind']> = Extract<LogCommand, { readonly ki
 const WORK: { readonly [K in Exclude<LogCommand['kind'], 'ready' | 'ignore'>]: (command: CommandOf<K>, hooks: RoundsLogHooks) => Promise<void> } = {
   usageWindow: (command, hooks) => hooks.onUsageWindow(command.window),
   spotsPeriod: (command, hooks) => hooks.onSpotsPeriod(command.period),
+  consultPeriod: (command, hooks) => hooks.onConsultPeriod(command.period),
+  consultChoice: (command, hooks) => hooks.onConsultChoice(command.choice, command.store),
   forget: (command, hooks) => hooks.onForget(command.provider, command.store),
   closeConsultation: (command, hooks) => hooks.onCloseConsultation(command.id, command.store),
   forgetChat: (command, hooks) => hooks.onForgetChat(command.provider, command.model, command.store),

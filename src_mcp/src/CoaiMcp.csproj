@@ -50,6 +50,8 @@
          extension's generate-help-prompts.mjs walks that folder and refuses any file the role seed
          does not name, and a consultation has no role. -->
     <EmbeddedResource Include="consultant\consult.md" LogicalName="CoaiMcp.prompts.consult.md" />
+    <!-- What a consultant is told when the work's own process asks it (issue #1266) and nobody is stuck. Not in the prompts family: it is not a person's to override. -->
+    <EmbeddedResource Include="consultant\consult-step.md" LogicalName="CoaiMcp.consult-step.md" />
     <!-- The prompt of the AskUserQuestion hook (epoch 4 E1): id "ask-hook" in RolePrompts, so a person may override it like every prompt. -->
     <EmbeddedResource Include="Hooks\ask-hook.md" LogicalName="CoaiMcp.prompts.ask-hook.md" />
     <!-- The gates' drawing prompt for the main AI (issue #1174): an MCP prompt, OUTSIDE prompts\ for the reason the consultant's is (no role seed names it). -->

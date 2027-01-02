@@ -6,6 +6,7 @@ import {
   type ConsultantsReport,
   type HealthFailure,
   type HealthFile,
+  type ConsultantHello,
   type JudgedCheck,
   LIVENESS_UNKNOWN,
   canaryWording,
@@ -120,6 +121,12 @@ export interface SnippetBlock {
   readonly settingsPath: string;
 }
 
+/** Whether the consultant answers now, as coai itself asked it last. */
+export interface HelloLine {
+  readonly state: string;
+  readonly text: string;
+}
+
 /** One side's block under one caller's row. */
 export interface SideBlock {
   readonly kind: string;
@@ -133,6 +140,8 @@ export interface SideBlock {
   readonly cli: string;
   readonly limitation: LimitationLine | undefined;
   readonly failure: FailureLine | undefined;
+  /** This side only: another side's file is as old as the start of its server, and says nothing of now. */
+  readonly hello: HelloLine | undefined;
   readonly check: CheckLine;
   /** This side only, and only where a check can be had. */
   readonly checkButton: CheckButton | undefined;
@@ -232,6 +241,7 @@ function thisSideBlock(subject: Subject, identity: RowIdentity, side: ThisSideHe
   return {
     ...facts(subject, side.label, report, row, identity),
     readOnly: false,
+    hello: helloLine(row?.hello),
     notices: [...probeNotices(side.probe), ...(older ? [OLDER_BINARY] : rowNotices(report, row, identity, subject.position > 0))],
     check,
     checkButton: older ? { id: subject.key, disabled: true, label: 'Check', reason: OLDER_BINARY } : availableButton(subject.key, row, check.busy),
@@ -266,6 +276,7 @@ function otherSideBlock(subject: Subject, side: OtherSideHealth, nowMs: number):
     readOnly: true,
     notices: otherNotices(side, row),
     failure: relabelled(base.failure, side.label),
+    hello: undefined,
     check: otherSideCheck(side, subject.key, row, nowMs),
     checkButton: undefined,
     snippet: undefined,
@@ -297,6 +308,26 @@ function identityOf(row: ConsultantRow | undefined): RowIdentity {
 
 function relabelled(failure: FailureLine | undefined, label: string): FailureLine | undefined {
   return failure === undefined ? undefined : { ...failure, evidence: onThatSide(failure.evidence, label) };
+}
+
+const HELLOS: Readonly<Record<string, (hello: ConsultantHello) => string>> = {
+  answers: () => 'answers',
+  refuses: ({ reason, sinceUtc, resetUtc }) => `does not answer: ${[orElse(reason, 'no reason given'), said('since', sinceUtc), said('back at', resetUtc)].filter((one) => one.length > 0).join(', ')}`,
+  unknown: () => 'not known yet',
+  resting: () => 'not checked now: no agent has worked with coai for 30 minutes',
+  off: () => 'not checked: the checks are switched off',
+};
+
+const said = (word: string, utc: string): string => (utc.length > 0 ? `${word} ${utcShort(utc)}` : '');
+
+/** When it is asked next is not said: agents may stop before that. A state that this build does not know is shown as it is. */
+function helloLine(hello: ConsultantHello | undefined): HelloLine | undefined {
+  if (hello === undefined) {
+    return undefined;
+  }
+  const words = Object.hasOwn(HELLOS, hello.state) ? HELLOS[hello.state]!(hello) : hello.state;
+
+  return { state: hello.state, text: [words, said(hello.state === 'answers' ? 'checked at' : 'last checked at', hello.checkedUtc)].filter((one) => one.length > 0).join(' · ') };
 }
 
 /** What both sides show the same way: the CLI, the limitation, the current failure, the time, the agy fact. */

@@ -18,6 +18,9 @@ public enum ChoiceOutcome
 
     /// <summary>The pictures of the note could not be written, so nothing was recorded (exit 74).</summary>
     NotKept,
+
+    /// <summary>There is no such file (exit 66). Only the manual tests say it.</summary>
+    NoFile,
 }
 
 /// <summary>A choice's outcome and the sentence that says it.</summary>

@@ -169,6 +169,7 @@ public sealed class TheWorkSchedulerEpicAcceptanceTests
             var settings = new List<(string, string)>
             {
                 ("COAI_ROLE_LAUNCHER", "setsid"),
+                ("COAI_CONS_MANDATORY", "0"), // the consultations of a plan have tests of their own
                 ("COAI_ROLE_CLAUDE_PERSON_SIGN_IN", "1"),
                 ("COAI_ROLES_MODELS", new JsonObject
                 {

@@ -34,7 +34,7 @@ internal static class Schema
         TheRunsThemselves, ThePairsThemselves, WhatWasSent, HowItEnded, WhoSaidSo,
         TheSendsThemselves, WhatAPersonSaid, WhatItWasTold, WhatTheCadenceCounts,
         WhyARoundDidNotRun, TheQuestionsAsked, SecurityEvidence, WhyAConsultationFailed,
-        TheReviewersModel, TheRoundsKey, TheRoundsSize, ThePlanSource, TheRoundsAuthors, TheWorkItem, TheRoleJobs, TheKeyOfAnAttempt, TheGateFiles,
+        TheReviewersModel, TheRoundsKey, TheRoundsSize, ThePlanSource, TheRoundsAuthors, TheWorkItem, TheRoleJobs, TheKeyOfAnAttempt, TheGateFiles, TheManualTests, TheConsultCalls,
     ];
 
     internal const string SecurityEvidence = """
@@ -855,5 +855,98 @@ internal static class Schema
             PRIMARY KEY (file_id, variant_id)
         );
         CREATE INDEX IF NOT EXISTS gate_files_by_session ON gate_files (session_id, stage, file_number);
+        """;
+
+    /// <summary>
+    /// Step 29: the rounds of manual tests and what the person answered (issue #1264) — a PROJECTION of <c>manual-tests/&lt;record&gt;/round-&lt;n&gt;/</c>, which stays the authority. A
+    /// round has a row when it was shown; <c>manual_answers</c> gets its rows when it was sent. No path of a picture is kept, only how many there were.
+    /// </summary>
+    internal const string TheManualTests = """
+        CREATE TABLE IF NOT EXISTS manual_rounds (
+            file_id    TEXT PRIMARY KEY,
+            record     TEXT NOT NULL,
+            session_id TEXT NOT NULL,
+            repo_path  TEXT NOT NULL DEFAULT '',
+            branch     TEXT NOT NULL DEFAULT '',
+            round      INTEGER NOT NULL,
+            kind       TEXT NOT NULL,
+            title      TEXT NOT NULL DEFAULT '',
+            sha        TEXT NOT NULL DEFAULT '',
+            target     TEXT NOT NULL DEFAULT '',
+            version    TEXT NOT NULL DEFAULT '',
+            shown_utc  TEXT NOT NULL,
+            state      TEXT NOT NULL,
+            sent_utc   TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS manual_answers (
+            file_id  TEXT NOT NULL REFERENCES manual_rounds(file_id),
+            test     TEXT NOT NULL,
+            ordinal  INTEGER NOT NULL,
+            title    TEXT NOT NULL DEFAULT '',
+            answer   TEXT NOT NULL,
+            words    TEXT NOT NULL DEFAULT '',
+            pictures INTEGER NOT NULL DEFAULT 0,
+            comment  TEXT NOT NULL DEFAULT '',
+            PRIMARY KEY (file_id, test)
+        );
+        CREATE INDEX IF NOT EXISTS manual_rounds_by_record ON manual_rounds (record, round);
+        """;
+
+    /// <summary>
+    /// Step 30: every call of <c>cons</c> and <c>consask</c> with the step of the work it was made at, what each consultant came to in it, and the background hellos counted by day (issue #1266).
+    /// </summary>
+    /// <remarks>
+    /// <para>A consultation is a CONVERSATION and its row in <c>consultations</c> is completed by every turn; a CALL is one question. <c>consult_calls</c> holds the calls, so a second question on the same conversation is a second row,
+    /// and a call nobody was launched for is here although no conversation exists for it. A call refused for its own input is not written: nobody was asked.</para>
+    /// <para><c>consult_call_models</c> holds one row per consultant of a call. <c>outcome</c> is <c>answered</c>, <c>refused</c>, <c>failed</c>, <c>timed_out</c>, <c>cancelled</c>, <c>withheld</c> or <c>not_called</c>; <c>reason</c> is a word of
+    /// <c>ConsultReasons</c>. <c>record_id</c> names the row of <c>consultations</c> the consultant's turn belongs to: a conversation named by no call was written by an older version, and is read as <c>before_version</c>.</para>
+    /// <para>Rows are added, never changed. Appended, never inserted, for the reason step 20 records.</para>
+    /// </remarks>
+    internal const string TheConsultCalls = """
+        CREATE TABLE IF NOT EXISTS consult_calls (
+            id              TEXT PRIMARY KEY,
+            tool            TEXT NOT NULL,
+            step            TEXT NOT NULL,
+            mandatory       INTEGER NOT NULL DEFAULT 0,
+            session_id      TEXT NOT NULL DEFAULT '',
+            repo_path       TEXT NOT NULL DEFAULT '',
+            branch          TEXT NOT NULL DEFAULT '',
+            caller_kind     TEXT NOT NULL DEFAULT '',
+            caller_model    TEXT NOT NULL DEFAULT '',
+            started_utc     TEXT NOT NULL,
+            ended_utc       TEXT NOT NULL DEFAULT '',
+            problem         TEXT NOT NULL DEFAULT '',
+            consultation_id TEXT NOT NULL DEFAULT '',
+            turn            INTEGER NOT NULL DEFAULT 0,
+            kind            TEXT NOT NULL DEFAULT '',
+            plan            TEXT NOT NULL DEFAULT '',
+            epics           TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS consult_calls_by_time ON consult_calls (started_utc DESC);
+        CREATE TABLE IF NOT EXISTS consult_call_models (
+            call_id    TEXT NOT NULL REFERENCES consult_calls(id),
+            ordinal    INTEGER NOT NULL,
+            consultant TEXT NOT NULL,
+            model      TEXT NOT NULL DEFAULT '',
+            outcome    TEXT NOT NULL,
+            reason     TEXT NOT NULL DEFAULT '',
+            since_utc  TEXT NOT NULL DEFAULT '',
+            reset_utc  TEXT NOT NULL DEFAULT '',
+            tokens_in  INTEGER NOT NULL DEFAULT 0,
+            tokens_out INTEGER NOT NULL DEFAULT 0,
+            cost_usd   REAL,
+            advice     TEXT NOT NULL DEFAULT '',
+            record_id  TEXT NOT NULL DEFAULT '',
+            PRIMARY KEY (call_id, ordinal)
+        );
+        CREATE INDEX IF NOT EXISTS consult_call_models_by_record ON consult_call_models (record_id);
+        CREATE TABLE IF NOT EXISTS consult_hellos (
+            day        TEXT NOT NULL,
+            consultant TEXT NOT NULL,
+            model      TEXT NOT NULL DEFAULT '',
+            checks     INTEGER NOT NULL DEFAULT 0,
+            failed     INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (day, consultant, model)
+        );
         """;
 }

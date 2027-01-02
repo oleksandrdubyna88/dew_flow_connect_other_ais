@@ -85,7 +85,7 @@ const en: MapWords = {
       rule: 'A way of its own: no plan and no code here.',
     },
     cons: {
-      name: 'cons', when: 'When the agent is stuck or in doubt.', sees: 'The question of the agent, and the code of the branch, to read only.', steps: ['the agent asks', 'the models answer', 'the agent checks the advice'],
+      name: 'cons', when: 'Before a plan is written, after it is written, and before drawings are shown to you. Also when the agent is stuck or in doubt.', sees: 'The question of the agent, and the code of the branch, to read only.', steps: ['the agent asks', 'the models answer', 'the agent checks the advice'],
       next: { answered: 'An answer came: the agent checks it and decides.', silent: 'No answer: the reason is in the log and work goes on.' },
       rule: 'It is advice, not an order.',
     },
@@ -172,7 +172,7 @@ const ru: MapWords = {
       rule: 'Своя дорога: плана и кода здесь нет.',
     },
     cons: {
-      name: 'cons', when: 'Когда агент застрял или сомневается.', sees: 'Вопрос агента и код ветки, только для чтения.', steps: ['агент спрашивает', 'модели отвечают', 'агент проверяет совет'],
+      name: 'cons', when: 'До составления плана, после него и перед тем, как показать вам чертежи. А ещё когда агент застрял или сомневается.', sees: 'Вопрос агента и код ветки, только для чтения.', steps: ['агент спрашивает', 'модели отвечают', 'агент проверяет совет'],
       next: { answered: 'Ответ есть: агент проверяет его и решает сам.', silent: 'Ответа нет: причина в журнале, работа идёт дальше.' },
       rule: 'Это совет, а не приказ.',
     },

@@ -39,9 +39,9 @@ const text = (value: unknown): string => (typeof value === 'string' ? value : ''
 const fields = (value: unknown): Readonly<Record<string, unknown>> => (typeof value === 'object' && value !== null ? value as Record<string, unknown> : {});
 const list = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
 
-/** The log of a folder. `since` is the period of *What it keeps missing*; `limit` 1 asks only how new it is. */
-export async function readStore(run: StoreRun, flag: FolderFlag, limit: number, since = ''): Promise<StoreRead> {
-  const args = ['--log', '--paged', '--limit', String(limit), ...(since === '' ? [] : ['--since', since]), flag];
+/** The log of a folder. `since` is the period that the server counts over; `limit` 1 asks only how new it is, or only for the consultations that `words` choose. */
+export async function readStore(run: StoreRun, flag: FolderFlag, limit: number, since = '', ...words: readonly string[]): Promise<StoreRead> {
+  const args = ['--log', '--paged', '--limit', String(limit), ...(since === '' ? [] : ['--since', since]), ...words, flag];
   const answer = await run(args, LOG).catch((error: unknown): SideRun => ({ code: -1, output: '', why: String(error) }));
 
   return WITHOUT[answer.code] ?? read(answer);

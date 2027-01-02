@@ -82,7 +82,7 @@ public sealed class ConsultationService(
     /// the same turn run for each, in its own unit so this file does not grow. Its refusals go through <see cref="Error"/>, the one boundary.
     /// </summary>
     private ConsultationFanOut FanOut => field ??= new(
-        settings, Turns, Failed, _store, _counter, context, _invariant, VendorRefusal, ShapedTreeAsync, Error, log, clock ?? TimeProvider.System);
+        settings, Turns, Failed, _store, _counter, context, _invariant, VendorRefusal, ShapedTreeAsync, Error, log, clock ?? TimeProvider.System, Hello);
 
     /// <summary>
     /// The answer schema, on disk once — the first time a consultation needs it — rather than on every launch.
@@ -125,6 +125,20 @@ public sealed class ConsultationService(
     }
 
     public ConsultationStore Store => _store;
+
+    /// <summary>Who answers now: the remembered hellos of these consultants, and the asking of a new one (issue #1266).</summary>
+    internal HelloDesk Hello => field ??= new(settings, launcher, executor, ledger, keys, log, clock);
+
+    /// <summary>Whether this installation asks its consultants in the background whether they answer.</summary>
+    internal bool SaysHello => settings.ConsultEnabled && !settings.ConsultantsUnreadable && Hello.On;
+
+    internal string CallerKind => CallerIdentity.KindFrom(env);
+
+    internal IReadOnlyList<HelloSeat> HelloSeats() => HelloDesk.Seats(settings, CallerKind);
+
+    /// <summary>Whether a consultation is using this vendor's sign-in now: two launches of one sign-in can refuse each other, and the real one goes first.</summary>
+    internal bool IsAsking(string vendor) =>
+        _store.All().Any(record => record.Status == ConsultationStatuses.Asking && record.Vendor == vendor && ProcessLiveness.IsAlive(record.RunnerPid));
 
     /// <summary>
     /// This caller's consultations still open in a checkout, newest first — what `status` reports.
@@ -319,7 +333,7 @@ public sealed class ConsultationService(
         return runtime.NeedsAnswerSchema && !AnswerSchema.Ready ? AnswerSchema.Problem : string.Empty;
     }
 
-    public async Task<string> AskAsync(string repoPath, string problem, string suspectedFilesJson, string consultationId, CancellationToken ct = default, string workItem = "")
+    internal async Task<string> AskAsync(string repoPath, string problem, string suspectedFilesJson, string consultationId, CancellationToken ct = default, string workItem = "", CallTrace? trace = null)
     {
         // FIRST, before the shape of the call is examined at all: somebody who switched the feature
         // off is owed the sentence saying so, not a complaint about an empty argument. And it is a
@@ -358,7 +372,7 @@ public sealed class ConsultationService(
 
         try
         {
-            return await WithConsultantAsync(repo, ConsultantPrompt.BoundedProblem(problem), ConsultantPrompt.BoundedFiles(files), consultationId.Trim(), workItem, ct);
+            return await WithConsultantAsync(repo, ConsultantPrompt.BoundedProblem(problem), ConsultantPrompt.BoundedFiles(files), consultationId.Trim(), workItem, trace ?? new CallTrace(), ct);
         }
         catch (ContextException e)
         {
@@ -374,7 +388,7 @@ public sealed class ConsultationService(
 
     // ---------- choosing the consultant ----------
 
-    private async Task<string> WithConsultantAsync(string repo, string problem, IReadOnlyList<string> files, string consultationId, string workItem, CancellationToken ct)
+    private async Task<string> WithConsultantAsync(string repo, string problem, IReadOnlyList<string> files, string consultationId, string workItem, CallTrace trace, CancellationToken ct)
     {
         var kind = CallerIdentity.KindFrom(env);
         var caller = CallerOf(repo);
@@ -389,7 +403,7 @@ public sealed class ConsultationService(
             return Error($"another consultation is running in {repo} right now (waited {RepositoryLock.DefaultWait.TotalSeconds:0} s) — try again in a moment");
         }
 
-        return await UnderTheLockAsync(new TurnCaller(kind, caller, string.Empty), repo, problem, files, consultationId, workItem, ct);
+        return await UnderTheLockAsync(new TurnCaller(kind, caller, string.Empty) { Trace = trace }, repo, problem, files, consultationId, workItem, ct);
     }
 
     private async Task<string> UnderTheLockAsync(TurnCaller caller, string repo, string problem, IReadOnlyList<string> files, string consultationId, string workItem, CancellationToken ct)
@@ -430,7 +444,7 @@ public sealed class ConsultationService(
 
         return resolved switch
         {
-            ResolvedConsultant.Unavailable no => Error(no.Why),
+            ResolvedConsultant.Unavailable no => NobodyAsked(caller, NameOf(record, configured[0]), no.Why),
             ResolvedConsultant.Definition definition => await OnTheVendorAsync(definition.Vendor, caller, record, repo, problem, files, workItem, ct),
             _ => throw new InvalidOperationException("the union is closed"),
         };
@@ -448,7 +462,12 @@ public sealed class ConsultationService(
         // The same two refusals the preflight gives, from the same method.
         if (VendorRefusal(row) is { Length: > 0 } refused)
         {
-            return Error(refused);
+            return NobodyAsked(caller, row.Provider, refused);
+        }
+
+        if (HelloDesk.SeatOf(row.Provider, row) is { } seat && await Hello.RefusedAsync(seat, ct) is { } silent)
+        {
+            return NobodyAsked(caller, row.Provider, HelloDesk.Sentence(silent), silent);
         }
         var runtime = ConsultantResolution.For(row.Identity())!;
 
@@ -462,6 +481,8 @@ public sealed class ConsultationService(
         var counted = _counter.TryTake(caller.Id, settings.ConsultCallsPerSession, DateTime.UtcNow);
         if (!counted.Allowed)
         {
+            caller.Trace.Ended(string.Empty, []);
+
             return Error(counted.CapSentence(settings.ConsultCallsPerSession, settings.SettingsSource.Sentence()));
         }
 
@@ -473,8 +494,32 @@ public sealed class ConsultationService(
 
         var open = record ?? await NewRecordAsync(consultant, repo, DateTime.UtcNow, workItem, ct);
 
-        return Reply(await Turns.RunAsync(consultant, open, repo, problem, files, await StartedAsync(open, repo, ct), ct), consultant.Caller);
+        caller.Trace.Asking(open.Id, [CallTrace.Begun(row.Provider, row.Model, open)]);
+        var outcome = await Turns.RunAsync(consultant, open, repo, problem, files, await StartedAsync(open, repo, ct), ct);
+        caller.Trace.Ended(open.Id, [ConsultationGroup.MemberOf(row.Provider, row.Provider, outcome)]);
+
+        return Reply(outcome, consultant.Caller);
     }
+
+    /// <summary>The one consultant of this call was not asked: said to the caller and told to the log.</summary>
+    private string NobodyAsked(TurnCaller caller, string consultant, string why, HelloState? hello = null)
+    {
+        caller.Trace.Ended(string.Empty,
+        [
+            new GroupMember(consultant, string.Empty, consultant, hello?.Model ?? string.Empty, ConsultantStatuses.Refused)
+            {
+                Reason = why,
+                Launched = false,
+                Why = hello?.Reason ?? string.Empty,
+                SinceUtc = hello?.SinceUtc ?? string.Empty,
+                ResetUtc = hello?.ResetUtc ?? string.Empty,
+            },
+        ]);
+
+        return Error(why);
+    }
+
+    private static string NameOf(ConsultationRecord? record, ConsultantChoice configured) => record?.Vendor ?? ConsultantRouting.NameOf(configured);
 
     /// <summary>
     /// What a turn is handed before it starts (<see cref="TurnStart"/>): the checkout's first snapshot, then the shaped working tree when
