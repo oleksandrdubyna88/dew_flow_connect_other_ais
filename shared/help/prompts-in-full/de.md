@@ -16,7 +16,7 @@ Eine Antwort ist so gut wie ihre Frage. Wenn Sie die Frage lesen können, könne
 
 ## setup
 
-Nichts. Öffnen Sie auf der Settings-Seite **Prompts & Commands** (Prompts und Befehle), oder führen Sie in der Befehlspalette **ConnectOtherAIs: CoAI: Prompts and Commands** aus. Die Liste kommt vom installierten MCP-Server.
+Nichts. Öffnen Sie auf der Settings-Seite (Einstellungen) **Prompts & Commands** (Prompts und Befehle), oder führen Sie in der Befehlspalette **ConnectOtherAIs: CoAI: Prompts and Commands** aus. Die Liste kommt vom installierten MCP-Server.
 
 ## usage
 
@@ -36,9 +36,9 @@ Es gibt zwei Listen:
 
 Solange Ihr eigener Text gilt, steht das Original darunter unter **Shipped text** (mitgelieferter Text). Wörter in doppelten geschweiften Klammern, zum Beispiel `{{task}}`, füllt coai aus. Lassen Sie sie, wie sie sind.
 
-Ihr Text ist eine Datei im Ordner `prompts` des Datenordners. Er zieht mit dem Datenordner um, und **Export config** nimmt ihn mit.
+Ihr Text ist eine Datei im Ordner `prompts` des Datenordners. Er zieht mit dem Datenordner um, und **Export config** (Einstellungen exportieren) nimmt ihn mit.
 
-**Manche Prompts kann man nur lesen.** Die Seite sagt, warum. Die meisten davon sind enge Spezialfragen, die zurzeit keine Prüfung benutzt. Um einen Chat-Prompt zu bearbeiten, klicken Sie auf **Open the setting** (Einstellung öffnen).
+**Manche Prompts kann man nur lesen.** Die Seite sagt, warum. Die meisten davon sind sehr spezielle Fragen, die zurzeit keine Prüfung benutzt. Um einen Chat-Prompt zu bearbeiten, klicken Sie auf **Open the setting** (Einstellung öffnen).
 
 **Zwei Arten stehen nicht in dieser Liste:** Die Prompts von Rollen, die Sie selbst angelegt haben, stehen unter **Reviews** (Prüfungen), **Roles & prompts** (Rollen und Prompts), und die consask-Prompts, die Sie selbst angelegt haben, unter **Cons & consask**, **Consask**.
 

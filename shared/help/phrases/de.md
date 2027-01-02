@@ -29,11 +29,11 @@ Alles wird beim Tippen gespeichert. Nach der Installation sind sieben Beispiele 
 
 Klicken Sie auf einen Textbaustein, dann in das Feld, in dem Sie schreiben, und fügen Sie ihn mit `Ctrl+V` (Strg+V) ein. Der Text kommt genau so an, wie Sie ihn geschrieben haben, mit seinen Leerzeichen und Zeilen.
 
-Die Liste ist eine Ihrer VS-Code-Einstellungen, `coai.phrases`. coai hält eine Kopie in seinem Datenordner, darum stehen dieselben Textbausteine auch in der coai-Leiste über dem Eingabefeld von Claude Code. An einen Prüfer oder einen Team-Server werden sie nicht geschickt.
+Die Liste ist eine Ihrer VS-Code-Einstellungen, `coai.phrases`. coai legt eine Kopie in seinem Datenordner ab, darum stehen dieselben Textbausteine auch in der coai-Leiste über dem Eingabefeld von Claude Code. An einen Prüfer oder einen Team-Server werden sie nicht geschickt.
 
 ## whatCanGoWrong
 
-**Ein Textbaustein fehlt.** Eine Zeile ohne Text in **What it copies** wird nicht aufgehoben, auch wenn sie einen Namen hat.
+**Ein Textbaustein fehlt.** Steht in **What it copies** kein Text, wird die Zeile nicht gespeichert, auch wenn sie einen Namen hat.
 
 **Die Seite meldet, dass der Textbaustein nicht gespeichert werden konnte.** Sie zeigt den Grund und behält, was Sie getippt haben. Meistens ist das Fenster älter als die Erweiterung: Laden Sie das Fenster neu, und versuchen Sie es noch einmal.
 

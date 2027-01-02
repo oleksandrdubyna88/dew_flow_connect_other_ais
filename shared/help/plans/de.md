@@ -4,7 +4,7 @@
 
 ## whatItIs
 
-Ein Arbeitsplan ist ein Ordner in Ihrem Projekt, der Stück für Stück sagt, was gebaut werden soll. Der Tab **Plans** (Pläne) in den Settings zeigt ihn als Baum, mit dem Stand jedes Stücks und dem, was es gebraucht hat.
+Ein Arbeitsplan ist ein Ordner in Ihrem Projekt, der Stück für Stück sagt, was gebaut werden soll. Der Tab **Plans** (Pläne) in den Settings (Einstellungen) zeigt ihn als Baum, mit dem Stand und dem Verbrauch jedes Stücks.
 
 ![tree] Der Tab Plans. Ein Feature hat Epochen, eine Epoche hat Epics, und ein Epic hat Storys.
 
@@ -36,14 +36,14 @@ Klicken Sie auf den Namen eines Stücks, um unter der Tabelle seinen Bericht zu 
 
 ![report] Der Bericht einer Story.
 
-- **Gates run** (gelaufene Gates) und **Rounds** (Runden): wie oft andere Modelle sie geprüft haben.
+- **Gates run** (durchlaufene Gates) und **Rounds** (Runden): wie oft andere Modelle sie geprüft haben.
 - **Consultations (cons)** (Beratungen), **Questions (consask)** (Fragen) und **Role jobs** (Aufträge): wie oft andere Modelle geholfen haben.
 - **Execution time** (Laufzeit), **Tokens in** und **Tokens out** (gelesene und geschriebene Token): was sie gebraucht hat. Das sind Zeit und Token, kein Geld.
 - **Definition of done** (wann es fertig ist): was am Ende erfüllt sein muss.
 
 Ein Strich bedeutet, dass niemand die Zahl aufgezeichnet hat. Das Wort **partial** (teilweise) bedeutet, dass ein Teil davon fehlt.
 
-**Wann ist eine Story fertig?** Wenn zwei Dinge stimmen. Erstens war der Coder-Auftrag der Story erfolgreich, oder, wenn es keinen gab, steht in der Datei der Story `done`. Zweitens wurde danach eine Code-Prüfung mit einem Ergebnis abgeschlossen, mit dem die Arbeit weitergehen darf. Die Worte **not gated** (Gate fehlt noch) bedeuten, dass diese Prüfung noch fehlt. **not reviewed** (nicht geprüft) bedeutet, dass kein Modell auf die Prüfung geantwortet hat: Die Story gilt trotzdem als fertig. Ein Epic oder eine Epoche ist fertig, wenn alle ihre Storys es sind.
+**Wann ist eine Story fertig?** Wenn zwei Bedingungen erfüllt sind. Erstens war der Coder-Auftrag der Story erfolgreich, oder, wenn es keinen gab, steht in der Datei der Story `done`. Zweitens wurde danach eine Code-Prüfung mit einem Ergebnis abgeschlossen, mit dem die Arbeit weitergehen darf. Die Worte **not gated** (Gate fehlt noch) bedeuten, dass diese Prüfung noch fehlt. **not reviewed** (nicht geprüft) bedeutet, dass kein Modell auf die Prüfung geantwortet hat: Die Story gilt trotzdem als fertig. Ein Epic oder eine Epoche ist fertig, wenn alle Storys darin fertig sind.
 
 Solange Sie den Tab ansehen, liest er den Plan alle 30 Sekunden neu. Ihre Dateien ändert er nie.
 

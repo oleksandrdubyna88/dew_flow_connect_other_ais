@@ -10,7 +10,7 @@ Ein Knopf, der einen Screenshot aus der Zwischenablage von Windows an Claude Cod
 
 ## why
 
-Claude Code auf einem Server sieht die Zwischenablage Ihres Computers nicht, darum findet seine eigene Taste zum Einfügen dort kein Bild. Ohne den Knopf müssten Sie die Datei von Hand auf diesen Rechner kopieren und ihren Pfad eintippen.
+Claude Code auf einem Server sieht die Zwischenablage Ihres Computers nicht, darum findet seine eigene Tastenkombination zum Einfügen dort kein Bild. Ohne den Knopf müssten Sie die Datei von Hand auf den Server kopieren und dort ihren Pfad eintippen.
 
 ## setup
 
@@ -28,7 +28,7 @@ Der Knopf funktioniert in einem VS-Code-Fenster unter Windows und in einem WSL-F
 - Klicken Sie in der Titelleiste des Terminal-Panels auf **Paste image into Claude session** (Bild einfügen), oder drücken Sie `Ctrl+Shift+Alt+V` (Strg+Umschalt+Alt+V). Auch in der Befehlspalette gibt es den Befehl.
 - Schreiben Sie Ihren Text dazu, und drücken Sie selbst Enter. coai schickt die Nachricht nicht ab.
 
-Bei einem Server bittet creds (die Erweiterung CredsForDevs, die Ihre Server verwahrt) Sie vielleicht um Erlaubnis.
+Bei einem Server bittet creds (die Erweiterung CredsForDevs, die Ihre Server verwaltet) Sie vielleicht um Erlaubnis.
 
 **Wie groß es sein darf.** Ein Bild über 3 MB wird als JPEG geschickt. Es wird abgelehnt, wenn auch das JPEG über 3 MB groß ist oder die kopierte Datei über 32 MB. Ein WebP-Bild über 3 MB wird abgelehnt, weil Windows es nicht umwandeln kann.
 
@@ -36,7 +36,7 @@ Bei einem Server bittet creds (die Erweiterung CredsForDevs, die Ihre Server ver
 
 ## whatCanGoWrong
 
-**„This terminal is not a saved session of coai“ (keine gespeicherte Sitzung von coai).** Öffnen Sie die Sitzung aus der Ansicht **Saved sessions**, und klicken Sie dort auf den Knopf. Läuft Claude Code direkt auf Ihrem eigenen Computer, nehmen Sie seine eigene Taste zum Einfügen.
+**„This terminal is not a saved session of coai“ (keine gespeicherte Sitzung von coai).** Öffnen Sie die Sitzung aus der Ansicht **Saved sessions**, und klicken Sie dort auf den Knopf. Läuft Claude Code direkt auf Ihrem eigenen Computer, nehmen Sie seine eigene Tastenkombination zum Einfügen.
 
 **„coai cannot say for certain which saved session this terminal shows“ (coai weiß nicht sicher, welche Sitzung das ist).** Der Tab wurde umbenannt, der Host wurde in creds geändert, oder das Fenster wurde neu geladen. Schließen Sie das Terminal, und verbinden Sie sich wieder mit der Sitzung. Ihre Sitzung läuft dabei weiter. Ein Server hinter einem Jump-Host (`-J`) wird immer abgelehnt.
 
