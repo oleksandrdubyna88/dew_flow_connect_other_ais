@@ -67,12 +67,13 @@ internal sealed partial class ManualGate
         _records.OfSession(session) is { Record.Closed: null } own ? ManualSentences.Next(own, (own.StateOf(PersonCheck.Before), own.StateOf(PersonCheck.After))) : string.Empty;
 
     /// <summary>The session with the round that would be shown next, for the consultation that comes before it (issue #1266). A pure read.</summary>
-    public Core.Consultation.ConsultPlace PlaceOf(PersistedSession session) => PlaceOf(session.State, _records.Present(session));
+    public Core.Consultation.ConsultPlace PlaceOf(PersistedSession session) => PlaceOf(dataDir, session);
 
-    internal static Core.Consultation.ConsultPlace PlaceOf(Core.Rounds.SessionState state, ManualHistory? own) =>
-        own is { Record.Closed: null } && Kinds.Any(kind => own.Due(kind).Count > 0)
-            ? new Core.Consultation.ConsultPlace(state, own.NextRound, Kinds.Any(kind => own.WaitingRound(kind) is not null))
-            : new Core.Consultation.ConsultPlace(state);
+    /// <remarks>The rounds are counted over every record of the session: a later record begins at 1 again, and must not inherit the consultation of an earlier one.</remarks>
+    internal static Core.Consultation.ConsultPlace PlaceOf(string dataDir, PersistedSession session) =>
+        ManualRecords.Present(dataDir, session) is { Record.Closed: null } own && Kinds.Any(kind => own.Due(kind).Count > 0)
+            ? new Core.Consultation.ConsultPlace(session.State, ManualRecords.RoundsBefore(dataDir, own) + own.NextRound, Kinds.Any(kind => own.WaitingRound(kind) is not null))
+            : new Core.Consultation.ConsultPlace(session.State);
 
     private static readonly IReadOnlyList<string> Kinds = [PersonCheck.Before, PersonCheck.After];
 

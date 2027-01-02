@@ -362,27 +362,26 @@ public sealed class QuestionConsultService(
     /// <param name="helloFirst">False for the hook: Claude waits for it with a short limit of its own, so it skips whoever is known to be silent and says no hello.</param>
     private async Task<Consulted> InTheRepositoryAsync(QuestionConsultRecord record, CancellationToken ct, bool helloFirst = true)
     {
+        // Taken before anybody is asked: the work may be a step further when the answers come.
+        var at = PlaceOf(record);
         try
         {
             var consulted = await AskedAsync(record, helloFirst, ct);
-            Log(consulted.Record, cancelled: false);
+            Log(consulted.Record, at, cancelled: false);
 
             return consulted;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            Log(_store.Read(record.Id) ?? record, cancelled: true);
+            Log(_store.Read(record.Id) ?? record, at, cancelled: true);
 
             throw;
         }
     }
 
-    private void Log(QuestionConsultRecord record, bool cancelled)
-    {
-        var (step, callerModel) = PlaceOf(record);
+    private void Log(QuestionConsultRecord record, (string Step, string CallerModel) at, bool cancelled) =>
         new CoaiMcp.Store.Projection(settings.DataDir, log).Write(
-            db => CoaiMcp.Store.ConsultCallsTable.Record(db, QuestionConsultRows.Call(record, step, callerModel, cancelled)), "the question's call");
-    }
+            db => CoaiMcp.Store.ConsultCallsTable.Record(db, QuestionConsultRows.Call(record, at.Step, at.CallerModel, cancelled)), "the question's call");
 
     private async Task<Consulted> AskedAsync(QuestionConsultRecord record, bool helloFirst, CancellationToken ct)
     {

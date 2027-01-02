@@ -135,7 +135,7 @@ public sealed class AConsultantThatIsSilentIsNotWaitedForTests : MandatoryConsSc
 
         (await one.LookAsync(ct)).Should().Be(0, "nobody has worked with coai yet");
         service.ConsultationsService.Hello.Store.Touch();
-        using (HeldFile.TryHold(service.ConsultationsService.Hello.Store.LockFor(service.ConsultationsService.HelloSeats().Single())))
+        using (((Hold.Taken)service.ConsultationsService.Hello.Store.Alone(service.ConsultationsService.HelloSeats().Single())).Stream)
         {
             (await one.LookAsync(ct)).Should().Be(0, "the server of another kind of caller is asking the same program, account and model");
         }

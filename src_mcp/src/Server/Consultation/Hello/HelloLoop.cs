@@ -80,7 +80,7 @@ internal sealed class HelloLoop(Func<CancellationToken, ValueTask<PanelService>>
     /// </summary>
     private static async Task<bool> AskedAloneAsync(HelloDesk desk, HelloSeat seat, CancellationToken ct)
     {
-        using var held = HeldFile.TryHold(desk.Store.LockFor(seat));
+        using var held = (desk.Store.Alone(seat) as Hold.Taken)?.Stream;
         if (held is null || !desk.Due(seat))
         {
             return false;

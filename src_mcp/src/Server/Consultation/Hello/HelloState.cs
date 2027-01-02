@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using CoaiMcp.Core.Rounds;
 using CoaiMcp.Runners.Consultation;
+using CoaiMcp.Runners.Files;
 using CoaiMcp.Runners.Reviewers;
 
 namespace CoaiMcp.Server;
@@ -66,7 +67,7 @@ internal static class HelloPace
     /// <summary>Without work in coai for this long the hellos rest: nobody would read them, and each one is paid.</summary>
     public static readonly TimeSpan QuietAfter = TimeSpan.FromMinutes(30);
 
-    /// <summary>How often to ask where only a person or a date can change the answer: a missing sign-in, a quota with a named end.</summary>
+    /// <summary>How often to ask where only a person or a date can change the answer: a missing sign-in, a spent quota. One with a named end is asked at that end.</summary>
     public static readonly TimeSpan Slow = TimeSpan.FromMinutes(30);
 
     public static HelloWorth Worth(HelloState? state, TimeSpan every, DateTime nowUtc)
@@ -91,7 +92,7 @@ internal static class HelloPace
     public static bool Resting(HelloState state, TimeSpan every, DateTime nowUtc) => Age(state, nowUtc) > PaceOf(state, every, nowUtc) * 2;
 
     private static TimeSpan PaceOf(HelloState state, TimeSpan every, DateTime nowUtc) =>
-        !state.Answers && (state.Reason == ConsultReasons.SignIn || ResetAhead(state, nowUtc)) && Slow > every ? Slow : every;
+        !state.Answers && (state.Reason is ConsultReasons.SignIn or ConsultReasons.Quota) && Slow > every ? Slow : every;
 
     private static bool ResetPassed(HelloState state, DateTime nowUtc) => At(state.ResetUtc) is { } reset && reset <= nowUtc && At(state.StartedUtc) is { } asked && asked < reset;
 
@@ -120,8 +121,13 @@ internal sealed class HelloStore(string dataDir, Action<string> warn)
 
     public string LockFor(string callerKind) => Path.Combine(Folder, $"{Here}.{FileName.Safe(callerKind)}.lock");
 
-    /// <summary>Held while one server says hello to this consultant.</summary>
-    public string LockFor(HelloSeat seat) => Path.Combine(Folder, $"{Here}.{seat.Key}.lock");
+    /// <summary>Held while one server says hello to this consultant: whoever finds it busy waits for that result and pays for none of its own.</summary>
+    public Hold Alone(HelloSeat seat)
+    {
+        Quietly(() => { });
+
+        return HeldFile.Take(Path.Combine(Folder, $"{Here}.{seat.Key}.lock"));
+    }
 
     private string ActivePath => Path.Combine(Folder, $"{Here}.active");
 

@@ -51,7 +51,7 @@ internal static class ConsultStatsRead
                 return new Dictionary<string, string>();
             }
 
-            var place = ManualTests.ManualGate.PlaceOf(session.State, ManualTests.ManualRecords.Present(dataDir, session));
+            var place = ManualTests.ManualGate.PlaceOf(dataDir, session);
 
             return ConsultSteps.Owable.ToDictionary(step => step, step => ConsultDuties.Standing(place, session.Duties, step));
         }

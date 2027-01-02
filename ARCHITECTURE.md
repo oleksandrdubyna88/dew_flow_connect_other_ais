@@ -475,8 +475,8 @@ flowchart TD
   the round is in the record of the tests (`ConsultPlace`), so every round owes one, and the waiting round sent once more owes none.
 - **The hello** (`Server/Consultation/Hello`). One serving coai-mcp for each side, machine and kind of caller holds a lock and asks each consultant for one word every
   `COAI_CONS_HELLO_MINUTES` (5; 0 is off) while coai is worked with; after 30 quiet minutes it rests. A hello that has no answer after 60 seconds says "no answer".
-  In the background a quota with a named end and a missing sign-in are asked about every 30 minutes; a call that finds such a result older than two intervals asks
-  again at once, so a person who has just signed in does not wait. Two servers never say one hello twice: each consultant has a lock. The results are small files under `consultations/health/hello/`.
+  In the background a spent quota and a missing sign-in are asked about every 30 minutes, a quota also when its named end has come; a call that finds such a result older than two intervals asks
+  again at once, so a person who has just signed in does not wait. Nobody says one hello twice: each consultant has a lock, and a call that finds it taken waits for that result. The results are small files under `consultations/health/hello/`.
 - **The call reads it.** `cons` and `consask` do not launch a consultant whose refusal is fresh (two intervals, or until its quota's named end); they launch one
   that answered; one that is unknown gets a hello first. Everyone who is launched is waited for, up to the limit the person set.
 - **The log** (`consult_calls`, `consult_call_models`, `consult_hellos`, step 30 of the schema) has one line for every call that got past its own input, and the
