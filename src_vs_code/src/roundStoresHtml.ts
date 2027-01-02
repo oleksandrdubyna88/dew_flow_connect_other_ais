@@ -172,7 +172,7 @@ export const STORES_SCRIPT = `
   function cardsPushed(message) {
     if (isOfThis(message)) { document.getElementById('stores').innerHTML = message.stores; }
   }
-  /** The filters offer what the rows have. A value that the rows of ANOTHER database do not have is no filter there; of this one, a chosen value stays. A box in use is left alone until the focus leaves it. */
+  /** The filters offer what the rows have. A value that the rows of ANOTHER database do not have is no filter there; of this one, a chosen value stays. A box in use is left alone until the focus leaves it, except when the database is another one: what it offers is gone. */
   var facetHtml = {};
   document.addEventListener('focusout', function (event) {
     if (event.target && event.target.getAttribute('data-filter')) { setTimeout(function () { facetsFit(true); }, 0); }
@@ -180,7 +180,7 @@ export const STORES_SCRIPT = `
   function facetsFit(stays) {
     var boxes = document.querySelectorAll('[data-filter]');
     for (var i = 0; i < boxes.length; i++) {
-      if (boxes[i] !== document.activeElement) { facetFits(boxes[i], boxes[i].getAttribute('data-filter'), stays); }
+      if (!stays || boxes[i] !== document.activeElement) { facetFits(boxes[i], boxes[i].getAttribute('data-filter'), stays); }
     }
   }
   function facetFits(box, key, stays) {

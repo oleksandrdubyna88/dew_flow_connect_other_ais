@@ -38,7 +38,7 @@ test('CRITICAL: rows that come in parts fill the filters and take nothing from a
   assert.deepEqual(offers(page, 'branch'), ['', 'beds', 'pond']);
 
   page.document.querySelectorAll('[data-pick]')[0]!.click();
-  page.element('search').value = 'the round';
+  page.element('search').value = 'of pond';
   page.document.dispatch('input', page.element('search'));
   choose(page, 'branch', 'pond');
   const inUse = box(page, 'repoPath');
@@ -50,13 +50,28 @@ test('CRITICAL: rows that come in parts fill the filters and take nothing from a
   assert.match(page.element('exportpicked').textContent, /Export 1 selected/);
   assert.equal(box(page, 'branch').value, 'pond');
   assert.match(page.element('count').textContent, /^1 of 3 rounds match$/);
-  assert.equal(page.element('search').value, 'the round');
+  choose(page, 'branch', '');
+  assert.match(page.element('count').textContent, /^1 of 3 rounds match$/, 'the word still filters, and is not only left in its box');
+  assert.equal(page.element('search').value, 'of pond');
 
   assert.deepEqual(offers(page, 'repoPath'), ['', '/work/beds', '/work/pond'], 'an open list does not change under the pointer');
   page.document.activeElement = null;
   page.document.dispatch('focusout', inUse);
   page.runTimers();
   assert.deepEqual(offers(page, 'repoPath'), ['', '/work/beds', '/work/pond', '/work/roof']);
+});
+
+test('CRITICAL: a chosen value that the rows of another database do not have filters nothing there, also while its box is in use', () => {
+  const page = opened();
+  push(page, '', ...rounds(named('beds'), named('pond')));
+  choose(page, 'branch', 'pond');
+  box(page, 'branch').focus();
+  page.message({ type: 'rows', rows: rounds(named('roof')), filling: '', store: 'wsl:Garden#b2', stores: '' });
+  page.document.dispatch('focusout', box(page, 'branch'));
+  page.runTimers();
+  assert.equal(box(page, 'branch').value, '');
+  assert.deepEqual(offers(page, 'branch'), ['', 'roof']);
+  assert.match(page.element('rows').innerHTML, /the round of roof/);
 });
 
 test('CRITICAL: the stage that the map of the gates leads to is called missing only when everything was read', () => {
