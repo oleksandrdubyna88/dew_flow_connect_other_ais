@@ -2,6 +2,16 @@
   "group": "reviewers",
   "place": 60,
   "oldIds": [],
-  "covers": {},
-  "pictures": {}
+  "covers": {
+    "place:setup/team": "**Setup › Team servers**",
+    "setting:coai.teamServers": "lists the servers that you use",
+    "setting:coai.planPrices": "**Subscription prices.**"
+  },
+  "pictures": {
+    "servers": {
+      "width": 792,
+      "height": 484,
+      "page": "872f9a85a2d82438"
+    }
+  }
 }

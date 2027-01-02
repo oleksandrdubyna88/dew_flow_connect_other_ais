@@ -2,7 +2,7 @@
 export async function pictures(kit) {
   const { DEFAULTS } = kit.from('settingsShape.js');
   const row = (id, runtime, more = {}) => ({ id, runtime, model: '', enabled: true, plan: true, code: true, baseUrl: '', executablePath: '', pricePerMillionIn: 0, pricePerMillionOut: 0, ...more });
-  const vendors = [row('codex', 'codex'), row('claude', 'claude', { model: 'opus' }), row('claude-2', 'claude', { model: 'sonnet' }), row('antigravity', 'antigravity', { enabled: false }), row('deepseek', 'api', { model: 'deepseek-chat', baseUrl: 'https://api.example.com/v1' })];
+  const vendors = [row('codex', 'codex'), row('claude', 'claude', { model: 'opus' }), row('claude-2', 'claude', { model: 'sonnet' }), row('antigravity', 'antigravity', { enabled: false }), row('grok', 'api', { model: 'grok-4.7', baseUrl: 'https://api.example.com/v1' })];
 
   return {
     keys: {

@@ -17,7 +17,7 @@ export async function pictures(kit) {
     vendors: rows, catalogRows: rows,
     server: { kind: 'known', version: '3.6.0', remembered: false, updateOffered: false }, latestServerVersion: '3.6.0',
     serverFeatures: ['systemPrompt', 'timeoutMinutes', 'maxPromptKib', 'cliEffort', 'apiStream', 'consultantRow', 'fastMode'],
-    cliStatus: { claude: { installed: '2.1.335', latest: '2.1.335' }, codex: { installed: '0.171.0', latest: '0.172.0' } },
+    cliStatus: { claude: { installed: '2.1.335', latest: '2.1.335' }, codex: { installed: '', latest: '0.172.0' } },
     providers: { asked: true, answered: true, notes: { unrecognised: [], vaultNote: '', vaultKeys: [], vault: 'read', settingProblems: [] },
       reported: { claude: fine('claude'), antigravity: fine('antigravity'), codex: { provider: 'codex', auth: 'unavailable', note: 'codex was not found on the PATH' } } },
   });

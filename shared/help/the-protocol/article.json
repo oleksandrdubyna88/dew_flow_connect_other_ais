@@ -2,6 +2,20 @@
   "group": "hood",
   "place": 10,
   "oldIds": [],
-  "covers": {},
-  "pictures": {}
+  "covers": {
+    "tool:open": "`open`",
+    "tool:resolve": "`resolve`",
+    "tool:status": "`status`",
+    "tool:providers": "`providers`",
+    "tool:roles": "`roles`",
+    "tool:help": "`help`",
+    "tool:ask_human": "`ask_human`"
+  },
+  "pictures": {
+    "talk": {
+      "width": 760,
+      "height": 387,
+      "page": "dc6d41dba74e615b"
+    }
+  }
 }
