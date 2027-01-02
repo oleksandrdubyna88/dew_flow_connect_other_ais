@@ -59,10 +59,13 @@ export interface HelpCatalog {
   readonly articles: readonly HelpArticle[];
 }
 
-/** The build checks every article; here it is only told from a file that is something else. */
+const isList = (value: unknown): boolean => Array.isArray(value) && value.length > 0;
+const isWhole = (article: Partial<HelpArticle> | null): boolean => ['title', ...HELP_SECTIONS].every((part) => typeof Object(article?.body)[part] === 'string');
+
+/** The build checks every article; here a damaged file is told from a whole one, before the page is drawn from it. */
 function catalogOf(read: unknown): HelpCatalog {
   const { groups, errors, articles } = Object(read) as Partial<HelpCatalog>;
-  if (![groups, errors, articles].every((list) => Array.isArray(list) && list.length > 0)) { throw new Error('it holds no articles'); }
+  if (![groups, errors, articles].every(isList) || !articles?.every(isWhole)) { throw new Error('it holds no whole articles'); }
 
   return read as HelpCatalog;
 }

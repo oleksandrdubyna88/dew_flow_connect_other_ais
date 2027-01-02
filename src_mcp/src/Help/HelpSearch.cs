@@ -47,13 +47,13 @@ internal static class HelpSearch
 
     private static bool IsNumber(string word) => word.All(char.IsAsciiDigit);
 
-    /// <summary>The articles that hold at least half of the question's words: one familiar word, such as "change", does not make an answer.</summary>
+    /// <summary>The articles that hold at least half of the question's words, and never only one of several: one familiar word, such as "change", does not make an answer.</summary>
     internal static IEnumerable<HelpArticle> Articles(HelpBook book, string query)
     {
         List<string> words = [.. WordsOf(query).Take(MostWords)];
 
         return book.Articles.Select(article => (Article: article, Scores: words.Select(word => Score(article, word)).Where(score => score > 0).ToList()))
-            .Where(one => one.Scores.Count > 0 && one.Scores.Count * 2 >= words.Count)
+            .Where(one => one.Scores.Count >= Math.Max(words.Count == 1 ? 1 : 2, (words.Count + 1) / 2))
             .OrderByDescending(one => one.Scores.Sum()).ThenBy(one => one.Article.Id, StringComparer.Ordinal).Select(one => one.Article);
     }
 

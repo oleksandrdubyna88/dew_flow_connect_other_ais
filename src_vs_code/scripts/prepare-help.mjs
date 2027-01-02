@@ -30,6 +30,7 @@ export function notesOf(text) {
   const notes = {};
   let rest = text;
   for (let found = NOTE.exec(rest); found !== null; found = NOTE.exec(rest)) {
+    if (found[1] in notes) { throw new Error(`a second note "${found[1]}" before the title: ${found[0].slice(0, 60)}`); }
     notes[found[1]] = found[2];
     rest = rest.slice(found[0].length);
   }

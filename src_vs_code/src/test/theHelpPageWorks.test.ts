@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 
 import { type HelpPageOptions, renderHelpHtml } from '../helpPage';
-import type { HelpArticle, HelpCatalog } from '../helpSource';
+import { type HelpArticle, type HelpCatalog, readHelp } from '../helpSource';
 import { pageScript } from './pageScriptHarness';
 import { type PageNode, pageTree } from './pageTree';
 
@@ -112,6 +115,13 @@ test('a link to an old id opens the article that took its place, and the errors 
 });
 
 test('a text that cannot be read is said on the page with its cure', () => {
-  const html = renderHelpHtml({ language: 'en', catalog: { problem: 'Install the extension again.' } });
-  assert.match(html, /role="alert">Install the extension again\.</);
+  const folder = mkdtempSync(join(tmpdir(), 'coai-help-'));
+  mkdirSync(join(folder, 'dist/help'), { recursive: true });
+  for (const damaged of ['', '{}', 'null', JSON.stringify({ ...CATALOG, articles: [{ id: 'phrases' }] })]) {
+    writeFileSync(join(folder, 'dist/help/en.json'), damaged);
+    assert.match(renderHelpHtml({ language: 'en', catalog: readHelp(folder, 'en') }), /role="alert">[^<]*Install the extension again/, damaged);
+  }
+  writeFileSync(join(folder, 'dist/help/en.json'), JSON.stringify(CATALOG));
+  assert.match(renderHelpHtml({ language: 'en', catalog: readHelp(folder, 'en') }), /data-open="phrases"/);
+  rmSync(folder, { recursive: true });
 });

@@ -62,7 +62,7 @@ public sealed class TheHelpAnswersAnAiTests
     [Fact]
     public void WhatTheHelpDoesNotHave_IsAnsweredWithTheList_NeverWithAGuess()
     {
-        foreach (var answer in new[] { Ask(), Ask(id: "no-such-article"), Ask(query: "zzqx vvkp"), Ask(query: "How do I change the orbit of a satellite?") })
+        foreach (var answer in new[] { Ask(), Ask(id: "no-such-article"), Ask(query: "zzqx vvkp"), Ask(query: "How do I change the orbit of a satellite?"), Ask(query: "How do I change the orbit?"), Ask(query: "How do I do this?") })
         {
             answer.GetProperty("articles").EnumerateObject().Select(one => one.Name).Should().BeEquivalentTo(Book.Articles.Select(article => article.Id));
             answer.GetProperty("errors").GetArrayLength().Should().Be(Book.Errors.Length);
