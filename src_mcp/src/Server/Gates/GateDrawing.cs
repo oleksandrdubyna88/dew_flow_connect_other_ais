@@ -26,21 +26,21 @@ internal static partial class GateDrawing
 
     /// <summary>The page to show now, with the hashes of its own two scripts.</summary>
     /// <exception cref="IOException">Not even the stored page can be read; so is <see cref="UnauthorizedAccessException"/>.</exception>
-    public static GatePageResult Of(string dataDir, ShownGateFile file)
+    public static GatePageResult Of(PanelSettings settings, ShownGateFile file)
     {
         var stored = new GatePageResult(SharedRead.Text(Path.Combine(file.Folder, GateFiles.Page)), file.Meta.PageScriptHash, file.Meta.FrameScriptHash);
 
-        return Waits(file) ? Drawn(dataDir, file, stored.Html) ?? stored : stored;
+        return Waits(file) ? Drawn(settings, file, stored.Html) ?? stored : stored;
     }
 
     private static bool Waits(ShownGateFile file) =>
         file.Meta.State is GateStates.Waiting or GateStates.Picking && !GateFiles.HasChoice(file.Folder);
 
-    private static GatePageResult? Drawn(string dataDir, ShownGateFile file, string stored)
+    private static GatePageResult? Drawn(PanelSettings settings, ShownGateFile file, string stored)
     {
         try
         {
-            return ContentOf(file) is { } content && WordsAround(dataDir, file, stored) is { } info ? GatePage.Build(content, info, GateKit.Embedded) : null;
+            return ContentOf(file) is { } content && WordsAround(settings, file, stored) is { } info ? GatePage.Build(content, info, GateKit.Embedded) : null;
         }
         catch (Exception)
         {
@@ -57,9 +57,9 @@ internal static partial class GateDrawing
     }
 
     /// <summary>The words around the variants, in the language of the stored page: the texts of the file are in it, and the setting may be another one since.</summary>
-    private static GatePageInfo? WordsAround(string dataDir, ShownGateFile file, string stored) =>
-        LanguageOf().Match(stored).Groups["language"].Value is var language && GateLanguages.Known(language) && SessionAt(dataDir, file) is { } session
-            ? InfoOf(session, file.Gate, GateLanguages.Of(language), sayNotHeard: true)
+    private static GatePageInfo? WordsAround(PanelSettings settings, ShownGateFile file, string stored) =>
+        LanguageOf().Match(stored).Groups["language"].Value is var language && GateLanguages.Known(language) && SessionAt(settings.DataDir, file) is { } session
+            ? InfoOf(session, file.Gate, GateLanguages.Of(language), settings.OwesConsultations)
             : null;
 
     /// <summary>The session while it stands at this very file: later its last round is about something else. Read without the turn and without a conversion, which write.</summary>

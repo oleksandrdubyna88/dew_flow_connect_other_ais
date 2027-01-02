@@ -64,7 +64,8 @@ the choice (`--gates-json`, `--gate-choose`, `--gate-choose-images`). The page o
 by the installed `coai-mcp` of that side (`--gate-draw`, issue #1305): `gate.html` comes from the process of the session that showed the file, and that process lives on
 after an update. The mode builds the page from the stored `variants.final.json` and gives it with the hashes of its two scripts, which the extension puts in the CSP of the panel. It
 writes nothing, because the folder belongs to the process that waits. It gives the stored page with the stored hashes when the file is decided, when the content does not match `finalSha256`,
-when the session stands at another step, or when anything fails (`GateDrawing`). When the server does not answer, the extension takes `gate.html` itself. A Windows window
+when the session stands at another step, or when anything fails (`GateDrawing`). When the server of the own side does not answer in 3 seconds, the extension reads `gate.html` itself. After a broken
+answer of another side it asks for the stored page with `--gate-page`, but not through CredsForDevs, where each call may ask the person. A Windows window
 also asks, over `wsl.exe`, the `coai-mcp` of every running WSL distro (issue #1217): the list, the page (`--gate-draw`, or `--gate-page` for the stored one) and
 the choice, each with `--claude-folder`, which takes the data folder from Claude Code's `coai` entry there. How a side is reached is its road (`gateRoadWsl.ts`); the rest
 (`gateSides.ts`) is the same for every road. The servers with a CredsForDevs terminal open in the window are a second road

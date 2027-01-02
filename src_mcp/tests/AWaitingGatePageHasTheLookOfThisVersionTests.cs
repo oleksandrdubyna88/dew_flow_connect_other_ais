@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using CoaiMcp.Core.Consultation;
 using CoaiMcp.Core.GateVariants;
 using CoaiMcp.Core.Rounds;
 using CoaiMcp.Server;
@@ -59,7 +60,7 @@ public sealed class AWaitingGatePageHasTheLookOfThisVersionTests : FakeCliRoundT
         return (data, GateFiles.FolderOf(data, file.FileId)!);
     }
 
-    private AskHookOutcome Draw(string data, string fileId, string sha)
+    private AskHookOutcome Draw(string data, string fileId, string sha, bool consultations = true)
     {
         var start = AskHookProcess.StartInfo(data, _root.At("home"), _root.Path);
         start.ArgumentList.Clear();
@@ -68,9 +69,12 @@ public sealed class AWaitingGatePageHasTheLookOfThisVersionTests : FakeCliRoundT
             start.ArgumentList.Add(arg);
         }
 
+        start.Environment["COAI_CONS_MANDATORY"] = consultations ? "1" : "0";
         start.StandardOutputEncoding = Encoding.UTF8;
         return AskHookProcess.Run(start, []);
     }
+
+    private static string SessionIn(string data) => Directory.EnumerateFiles(Path.Combine(data, "sessions"), "session-*.json").Single();
 
     private static Dictionary<string, string> Everything(string data) =>
         Directory.EnumerateFiles(data, "*", SearchOption.AllDirectories).ToDictionary(one => one, one => Convert.ToHexString(File.ReadAllBytes(one)));
@@ -101,6 +105,20 @@ public sealed class AWaitingGatePageHasTheLookOfThisVersionTests : FakeCliRoundT
     }
 
     [Fact]
+    public async Task It_names_the_consultants_nobody_heard_only_where_consultations_are_asked_for()
+    {
+        var file = await ShownByAnOlderVersionAsync();
+        var (data, _) = Copy("nobody heard", file);
+        var path = SessionIn(data);
+        var session = JsonNode.Parse(await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken))!.AsObject();
+        session["duties"] = JsonNode.Parse("[{\"step\":\"" + ConsultSteps.GateDesign + "\",\"file\":1,\"state\":\"not_answered\",\"callId\":\"c\",\"utc\":\"2027-01-01T10:00:00Z\",\"problemHash\":\"h\",\"said\":\"no seat left\"}]");
+        await File.WriteAllTextAsync(path, session.ToJsonString(), TestContext.Current.CancellationToken);
+
+        Said(Draw(data, file.FileId, file.Sha)).Html.Should().Contain("nobody answered (no seat left)");
+        Said(Draw(data, file.FileId, file.Sha, consultations: false)).Html.Should().Be(file.Page, "show_variants does not say it there either");
+    }
+
+    [Fact]
     public async Task A_file_from_before_the_page_named_the_problem_is_drawn_without_that_part()
     {
         var file = await ShownByAnOlderVersionAsync();
@@ -124,7 +142,6 @@ public sealed class AWaitingGatePageHasTheLookOfThisVersionTests : FakeCliRoundT
     public async Task Any_other_file_is_given_as_it_is_stored_and_never_an_empty_page()
     {
         var file = await ShownByAnOlderVersionAsync();
-        static string Session(string data) => Directory.EnumerateFiles(Path.Combine(data, "sessions"), "session-*.json").Single();
         static void Edit(string path, Func<string, string> change) => File.WriteAllText(path, change(File.ReadAllText(path)));
         static void Meta(string folder, Func<GateMeta, GateMeta> change) => GateFiles.WriteMeta(folder, change(GateFiles.ReadMeta(folder)!));
         var cases = new (string Name, Action<string, string> Change)[]
@@ -138,11 +155,11 @@ public sealed class AWaitingGatePageHasTheLookOfThisVersionTests : FakeCliRoundT
                 GateFiles.WriteText(folder, GateFiles.Final, "{}");
                 Meta(folder, meta => meta with { FinalSha256 = GateFiles.Sha256("{}") });
             }),
-            ("the session is gone", (data, _) => File.Delete(Session(data))),
-            ("the session cannot be read", (data, _) => File.WriteAllText(Session(data), "{\"state\":")),
-            ("the session is another one", (data, _) => Edit(Session(data), text => text.Replace($"\"{file.Meta.SessionId}\"", "\"ffffffff\"", StringComparison.Ordinal))),
-            ("the session draws the next file", (data, _) => Edit(Session(data), text => text.Replace("\"fileNumber\": 1", "\"fileNumber\": 2", StringComparison.Ordinal))),
-            ("the session is at the code", (data, _) => Edit(Session(data), text => text.Replace("\"stage\": \"DesignGate\",", "\"stage\": \"CodeReview\",", StringComparison.Ordinal))),
+            ("the session is gone", (data, _) => File.Delete(SessionIn(data))),
+            ("the session cannot be read", (data, _) => File.WriteAllText(SessionIn(data), "{\"state\":")),
+            ("the session is another one", (data, _) => Edit(SessionIn(data), text => text.Replace($"\"{file.Meta.SessionId}\"", "\"ffffffff\"", StringComparison.Ordinal))),
+            ("the session draws the next file", (data, _) => Edit(SessionIn(data), text => text.Replace("\"fileNumber\": 1", "\"fileNumber\": 2", StringComparison.Ordinal))),
+            ("the session is at the code", (data, _) => Edit(SessionIn(data), text => text.Replace("\"stage\": \"DesignGate\",", "\"stage\": \"CodeReview\",", StringComparison.Ordinal))),
         };
         foreach (var (name, change) in cases)
         {

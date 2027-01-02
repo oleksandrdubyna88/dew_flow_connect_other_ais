@@ -9,7 +9,7 @@
  */
 import { chooseArgs, chooseResult, type GateChooseResult } from './gateChoose';
 import { choosePicturesArgs, choosePicturesInput, choosePicturesResult, type GateSentPicture, PICTURES_MS } from './gatePictures';
-import { CHANGED, drawnPage, EX_STALE, type GatePageRead, isDrawn, pageArgs, storedPage } from './gatePageShown';
+import { CHANGED, drawnPage, EX_STALE, type GatePageRead, isDrawn, pageArgs, readStored } from './gatePageShown';
 import { decidedRow, type GateRow, gatesArgs, type GateSideName, type OtherGates, readGates, sideDataDir, type SideGates } from './gatesList';
 
 /** Asks a mode of `coai-mcp` to read the data folder that Claude Code uses on ITS side. */
@@ -262,7 +262,7 @@ export class GateSides {
   private async stored(row: OtherRow): Promise<GatePageRead> {
     const run = await this.askedFor('--gate-page', row);
 
-    return run.code === 0 ? storedPage(row, run.output) : { why: notShown(run) };
+    return run.code === 0 ? readStored(row, run.output) : { why: notShown(run) };
   }
 
   private askedFor(mode: '--gate-draw' | '--gate-page', row: OtherRow): Promise<SideRun> {

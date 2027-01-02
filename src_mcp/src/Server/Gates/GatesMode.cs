@@ -124,9 +124,9 @@ internal static class GatesMode
     /// A mode of its own, and the listing says <c>drawsPages</c>: an extension before it takes the hashes from the listing, and a drawn page in <c>--gate-page</c> would be dead in its panel.
     /// </remarks>
     public static int Draw(IReadOnlyList<string> args, Func<string, string?> env, Stream output, Action<string> note) =>
-        Printed("--gate-draw", args, env, note, (dataDir, file) =>
+        Printed("--gate-draw", args, env, note, (settings, file) =>
         {
-            var page = GateDrawing.Of(dataDir, file);
+            var page = GateDrawing.Of(settings, file);
             using var json = new Utf8JsonWriter(output, PageJson);
             json.WriteStartObject();
             json.WriteString("html", page.Html);
@@ -139,7 +139,7 @@ internal static class GatesMode
     private static readonly JsonWriterOptions PageJson = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>Finds the shown file that <paramref name="args"/> name, of the very content they name, and lets <paramref name="print"/> write its page.</summary>
-    private static int Printed(string mode, IReadOnlyList<string> args, Func<string, string?> env, Action<string> note, Action<string, ShownGateFile> print)
+    private static int Printed(string mode, IReadOnlyList<string> args, Func<string, string?> env, Action<string> note, Action<PanelSettings, ShownGateFile> print)
     {
         if (args is not ["--file", var id, "--sha256", var sha])
         {
@@ -147,8 +147,8 @@ internal static class GatesMode
             return BadRequest;
         }
 
-        var dataDir = PanelSettings.FromEnvironment(Roles.RolesMode.Layered(env)).DataDir;
-        if (GateFiles.Shown(dataDir, id) is not { } file)
+        var settings = PanelSettings.FromEnvironment(Roles.RolesMode.Layered(env));
+        if (GateFiles.Shown(settings.DataDir, id) is not { } file)
         {
             note($"there is no shown gate file '{id}' in this data folder");
             return BadRequest;
@@ -162,7 +162,7 @@ internal static class GatesMode
 
         try
         {
-            print(dataDir, file);
+            print(settings, file);
             return Done;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

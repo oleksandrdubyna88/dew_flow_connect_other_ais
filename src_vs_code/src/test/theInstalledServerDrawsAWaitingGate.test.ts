@@ -92,13 +92,19 @@ test('the stored page is shown under its own hashes when the server gives none, 
   assert.ok(waits > 0 && waits <= 3000, 'a server that hangs does not hold the page for long');
 });
 
-test('a file that changed since it was listed opens nothing, here or on another side', POSIX, async () => {
+test('a file that changed since it was listed opens nothing, and neither does one whose stored page is empty', POSIX, async () => {
   const world = await opened(installed('exit 75'));
   assert.equal(world.written, 0, 'the page on the disk is of other content than the row');
   assert.match(world.errors.join(), /it changed since the list was read; look for gate files again/);
+
+  const server = installed('exit 1');
+  writeFileSync(server.row.path, '\n');
+  const empty = await opened(server);
+  assert.equal(empty.written, 0);
+  assert.match(empty.errors.join(), /the stored page is empty/);
 });
 
-test('another side draws its own page; the stored one is asked for after a broken answer, but not where each call asks the person', async () => {
+test('another side draws its own page, or says that the file changed; the stored one is asked for after a broken answer, but not where each call asks the person', async () => {
   const fine: SideRun = { code: 0, output: JSON.stringify(DRAWN) };
   const cut: SideRun = { code: 0, output: fine.output.slice(0, 50) };
   const page = async (answer: SideRun, { state = 'waiting', draws = true, textOnly = false } = {}): Promise<{ said: unknown; asked: string[] }> => {
