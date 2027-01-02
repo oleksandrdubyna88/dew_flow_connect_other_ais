@@ -1,0 +1,39 @@
+{
+  "group": "gates",
+  "place": 35,
+  "oldIds": [],
+  "covers": {
+    "section:manualTests": "The list stands in the section **Manual tests** of the coai sidebar",
+    "tool:show_manual_tests": "`show_manual_tests` shows a round",
+    "tool:manual_test_result": "`manual_test_result` reads your answers",
+    "tool:record_manual_skip": "`record_manual_skip` notes that a reason",
+    "tool:close_manual_tests": "`close_manual_tests` ends the tests"
+  },
+  "pictures": {
+    "section": {
+      "width": 350,
+      "height": 352,
+      "page": "17b444656466f087"
+    },
+    "build": {
+      "width": 1080,
+      "height": 406,
+      "page": "a703eebb078e9000"
+    },
+    "answer": {
+      "width": 1080,
+      "height": 816,
+      "page": "ccfae725e54764e9"
+    },
+    "again": {
+      "width": 1080,
+      "height": 846,
+      "page": "e2ca88479fd07948"
+    },
+    "log": {
+      "width": 1000,
+      "height": 278,
+      "page": "07ac489992b5f360"
+    }
+  }
+}
