@@ -86,6 +86,7 @@ public sealed class HowOftenEachGateRanTests : IDisposable
 
     [Theory]
     [InlineData(65, "--now", "yesterday")]
+    [InlineData(65, "--now", "0001-01-01T00:00:00Z")]
     [InlineData(65, "--now")]
     [InlineData(65, "--what")]
     [InlineData(65, "--claude-folder", "--given-folder")]

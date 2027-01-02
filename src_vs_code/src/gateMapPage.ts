@@ -299,6 +299,8 @@ const SCRIPT = `
   const vscode = acquireVsCodeApi();
   const kept = vscode.getState();
   let open = kept && typeof kept.open === 'string' ? kept.open : 'PlanReview';
+  const drawn = {};
+  let waiting = '';
   const byId = (id) => document.getElementById(id);
   const all = (selector) => Array.prototype.slice.call(document.querySelectorAll(selector));
   function show(key) {
@@ -331,7 +333,7 @@ const SCRIPT = `
     const stop = event.target.closest('[data-stop]');
     if (stop) {
       show(stop.getAttribute('data-stop'));
-      if (document.body.classList.contains('below')) { byId('card-' + open).scrollIntoView({ block: 'nearest' }); }
+      if (document.body.classList.contains('below')) { byId('card-' + open).scrollIntoView({ block: 'start' }); }
       return;
     }
     const button = event.target.closest('button[data-act]');
@@ -345,12 +347,17 @@ const SCRIPT = `
     const message = event.data;
     if (message && message.type === 'uiScale') { fit(); }
     if (!message || message.type !== 'draw') { return; }
-    const focus = focusOf(document.activeElement);
-    ['top', 'strip', 'road', 'cards'].forEach((part) => { byId(part).innerHTML = message.parts[part]; });
+    // A part that says the same stays: an open list of languages or a selected text in it is not lost to a count that lands.
+    const focus = focusOf(document.activeElement) || waiting;
+    ['top', 'strip', 'road', 'cards'].filter((part) => drawn[part] !== message.parts[part]).forEach((part) => {
+      byId(part).innerHTML = drawn[part] = message.parts[part];
+    });
     document.documentElement.setAttribute('lang', message.language);
     show(open);
     const again = focus ? document.querySelector(focus) : null;
-    if (again) { again.focus({ preventScroll: true }); }
+    // Count again is away while it counts, and has the focus again when it is back.
+    waiting = again ? '' : focus;
+    if (again && again !== document.activeElement) { again.focus({ preventScroll: true }); }
   });
   if (typeof ResizeObserver === 'function') { new ResizeObserver(fit).observe(document.body); }
   show(open);

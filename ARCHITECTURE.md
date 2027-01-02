@@ -102,7 +102,7 @@ written by hand: `TheMapOfTheGatesIsTheMachineTests` runs `RoundMachine` through
 else, and a stage without a stop fails too. The extension gets the file through `generate-gate-map.mjs` (`gateMap.generated.ts`).
 `gateMapPage.ts` draws it as HTML parts on the host and `gateMapPanel.ts` sends them anew when a setting, the language or a count changes; the page
 only swaps them, so the open card, the focus and the scroll stay. Who is asked comes from the settings (`gateMapModel.ts`, the same rules as
-`ProviderSettings.Reviews`). How often each check ran comes from `coai-mcp --gate-counts`, asked of the database that Review rounds shows or would
+`ProviderSettings.Serves`). How often each check ran comes from `coai-mcp --gate-counts`, asked of the database that Review rounds shows or would
 open with, never of a server; an answer that did not come is a sentence of its own and never a zero. **Show in the log** calls `coai.showRounds`
 with a place (`logPlace.ts`): the tab, the stage and the counted database.
 

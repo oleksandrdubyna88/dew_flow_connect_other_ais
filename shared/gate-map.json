@@ -30,8 +30,7 @@
       "settings": "reviews/gate",
       "log": {
         "tab": "gates"
-      },
-      "picker": "coai.architectureGatePicker"
+      }
     },
     {
       "key": "DesignGate",
@@ -47,8 +46,7 @@
       "settings": "reviews/gate",
       "log": {
         "tab": "gates"
-      },
-      "picker": "coai.designGatePicker"
+      }
     },
     {
       "key": "CodeReview",
@@ -95,8 +93,7 @@
       "log": {
         "tab": "rounds",
         "stage": "FeatureReview"
-      },
-      "skips": true
+      }
     },
     {
       "key": "DocumentReview",

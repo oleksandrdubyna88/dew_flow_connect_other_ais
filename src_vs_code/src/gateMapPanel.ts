@@ -24,7 +24,7 @@ export interface GateMapHost {
   readonly openLog: (place: LogPlace) => void;
   /** Installs the newest coai-mcp; resolves when that ended. */
   readonly install: () => Promise<void>;
-  readonly now?: () => number;
+  readonly now: () => number;
 }
 
 /** A good count is not asked for again within this time when the page is only shown again. */
@@ -52,6 +52,7 @@ class GateMap {
   /** The newest count that was asked for: an older answer that lands late is not drawn. */
   private turn = 0;
   private closed = false;
+  private installing = false;
   /** The database that the open log showed when it last said so. */
   private inTheLog = '';
 
@@ -102,13 +103,9 @@ class GateMap {
   /** Shown again: the settings are drawn as they are now, and an old or a failed count is asked for again. */
   private seen(): void {
     this.draw();
-    if (this.counts.state !== 'counting' && (this.counts.state !== 'counted' || this.now() - this.countedAt >= FRESH_MS)) {
+    if (this.counts.state !== 'counting' && (this.counts.state !== 'counted' || this.host.now() - this.countedAt >= FRESH_MS)) {
       void this.count();
     }
-  }
-
-  private now(): number {
-    return (this.host.now ?? Date.now)();
   }
 
   private async count(): Promise<void> {
@@ -119,14 +116,19 @@ class GateMap {
       .then(gateCountsFrom, (error: unknown): GateCounts => ({ state: 'unread', why: String(error) }));
     if (turn === this.turn) {
       this.counts = counts;
-      this.countedAt = this.now();
+      this.countedAt = this.host.now();
       this.draw();
     }
   }
 
   /** A failed install has said so itself. */
   private async install(): Promise<void> {
+    if (this.installing) {
+      return;
+    }
+    this.installing = true;
     await this.host.install().catch(() => undefined);
+    this.installing = false;
     if (!this.closed) {
       await this.count();
     }

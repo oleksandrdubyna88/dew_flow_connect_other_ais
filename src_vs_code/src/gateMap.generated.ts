@@ -34,8 +34,7 @@ export const GATE_MAP = {
       "settings": "reviews/gate",
       "log": {
         "tab": "gates"
-      },
-      "picker": "coai.architectureGatePicker"
+      }
     },
     {
       "key": "DesignGate",
@@ -51,8 +50,7 @@ export const GATE_MAP = {
       "settings": "reviews/gate",
       "log": {
         "tab": "gates"
-      },
-      "picker": "coai.designGatePicker"
+      }
     },
     {
       "key": "CodeReview",
@@ -99,8 +97,7 @@ export const GATE_MAP = {
       "log": {
         "tab": "rounds",
         "stage": "FeatureReview"
-      },
-      "skips": true
+      }
     },
     {
       "key": "DocumentReview",

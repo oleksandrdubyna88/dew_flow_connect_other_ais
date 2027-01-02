@@ -215,6 +215,12 @@ test('a count that was not made is never a nought, and each reason has its own s
     await world.shownAgain();
     assert.match(world.text('#strip'), sentence);
     assert.deepEqual(world.all('#strip [data-act]').map((one) => one.getAttribute('data-act')), [button]);
+    if (button === 'install') {
+      const before = world.installs;
+      world.document.dispatch('click', world.document.querySelector('#strip [data-act="install"]')!);
+      await world.press('#strip [data-act="install"]');
+      assert.equal(world.installs, before + 1, 'two presses are one install');
+    }
     assert.deepEqual([...new Set(world.all('[data-stop] small').map((one) => one.textContent))], ['no numbers']);
     assert.equal((await world.stop('CodeReview')).getAttribute('data-card'), 'CodeReview', 'the map itself works');
   }
@@ -266,7 +272,13 @@ test('a changed setting or language is drawn at once with the same card open and
   assert.notEqual(world.document.activeElement, before);
   assert.equal(world.document.activeElement, world.document.querySelector('#card-TestsReview [data-act="log"]'));
 
+  // A count that lands changes its own parts only, and gives the focus back to its button.
   const select = world.document.getElementById('language')!;
+  world.document.querySelector('#strip [data-act="recount"]')!.focus();
+  await world.press('#strip [data-act="recount"]');
+  assert.equal(world.document.activeElement, world.document.querySelector('#strip [data-act="recount"]'));
+  assert.equal(world.document.getElementById('language'), select, 'an open list of languages stays open');
+
   select.value = 'de';
   world.document.dispatch('change', select);
   await world.settled();
