@@ -28,7 +28,7 @@ Ask your AI, in your own words.
 ![talk] Drawing: starting a run in Claude Code and asking about it.
 
 - **Start**: “Build epoch 1 of this plan with coai `start_work`.” It can also be one epic or one story. The answer holds the ID of the run. Your AI needs it to ask about the run later, so keep it.
-- **How many at once**: say “at most two at the same time”. You can say one, two or three. If you say nothing, coai decides by the size of the computer. Two stories run together only when the plan marks both as parallel, neither needs the other, they change different files, and the computer has room.
+- **How many at once**: say “at most two at the same time”. You can say one, two or three; in WSL never more than two run. If you say nothing, coai decides by the size of the computer. Two stories run together only when the plan marks both as parallel, neither needs the other, they change different files, and the computer has room.
 - **How long**: a run may take 8 hours unless you say another time, up to 24 hours.
 - **Ask**: “How far is the run?” The AI calls `work_status`. It tells the state of each story, and why one did not work.
 - **Stop**: “Stop the run.” The AI calls `work_cancel`. What was merged stays.
