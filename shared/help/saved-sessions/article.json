@@ -1,0 +1,33 @@
+{
+  "group": "sessions",
+  "place": 10,
+  "oldIds": [
+    "workspace-at-the-start"
+  ],
+  "covers": {
+    "command:coai.createSession": "New saved session...",
+    "command:coai.attachSession": "Attach to the saved session",
+    "command:coai.resumeSession": "Resume the Claude session",
+    "command:coai.resumeAllSessions": "Resume the sessions under this row",
+    "command:coai.excludeSession": "Exclude from resume all",
+    "command:coai.includeSession": "Include in resume all",
+    "command:coai.endSession": "End the tmux session",
+    "command:coai.removeSession": "Remove the session",
+    "command:coai.refreshSessions": "Refresh the saved sessions",
+    "command:coai.cancelSessionsWait": "Cancel the wait for creds",
+    "command:coai.chooseStartWorkspace": "Choose the workspace that comes back when VS Code starts"
+  },
+  "pictures": {
+    "tree": {
+      "width": 576,
+      "height": 290,
+      "page": "7d704e310a44b95c"
+    },
+    "resume": {
+      "width": 884,
+      "height": 290,
+      "moving": true,
+      "page": "889952472156aaed"
+    }
+  }
+}
