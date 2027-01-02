@@ -56,6 +56,9 @@ public sealed class TheManualTestModesTests : IDisposable
 
         answered.Code.Should().Be(0, answered.Err);
         answered.Err.Should().NotContain("not in the database");
+        Run(sent, "--manual-tests-answer", "--file", shown.FileId, "--sha256", sha, "--in", "-").Code.Should().Be(0, "the reply got lost, and the same answer is sent again");
+        Run(sent.Replace("пусто", "полно"), "--manual-tests-answer", "--file", shown.FileId, "--sha256", sha, "--in", "-").Code.Should().Be(75);
+        Run(sent, "--manual-tests-answer", "--file", "../elsewhere", "--sha256", sha, "--in", "-").Code.Should().Be(65, "64 would say that this program is too old");
         var picture = (await _work.Result()).Tests.Single(one => one.Check.Id == "total").Images.Should().ContainSingle().Subject;
         File.ReadAllBytes(picture.Path!).Should().Equal(Convert.FromBase64String(Png));
         picture.Text.Should().Be("тут");
