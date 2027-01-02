@@ -1,0 +1,23 @@
+{
+  "group": "settings",
+  "place": 15,
+  "oldIds": [],
+  "covers": {
+    "place:setup/side": "**This side**",
+    "setting:coai.perSideSettings": "`coai.perSideSettings`",
+    "setting:coai.pathFieldsPerSide": "`coai.pathFieldsPerSide`",
+    "setting:coai.alsoWatchDataDirectories": "`coai.alsoWatchDataDirectories`"
+  },
+  "pictures": {
+    "this-side": {
+      "width": 736,
+      "height": 470,
+      "page": "08c88a4e3f120e93"
+    },
+    "two-fields": {
+      "width": 700,
+      "height": 214,
+      "page": "c26c12b2a7ddfe63"
+    }
+  }
+}
