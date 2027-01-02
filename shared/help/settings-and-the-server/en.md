@@ -13,26 +13,30 @@ You change a number in Settings, and the next round uses it. You need not copy a
 
 ## setup
 
-Nothing to set up. **Setup › MCP server** shows which data folder is used.
+Nothing to set up. **Setup › MCP server** shows the data folder of this VS Code window.
 
 ## usage
 
-**When a change counts.** `coai-mcp` looks at the file each time your AI calls a tool. If the file is new, it reads it before it answers. A round that already runs keeps its old settings.
+**When a change counts.** `coai-mcp` looks at the file each time your AI calls a tool. If the file has changed since the last look, it reads the new settings before it answers. A round that already runs keeps its old settings.
 
-**What needs a restart of your AI client:** a new `coai-mcp` after an update, and a changed key in CredsForDevs. Both are read only at the start.
+**What needs a restart of your AI client:** a new `coai-mcp` after an update, a changed key in CredsForDevs or a changed **CredsForDevs config key**, and another data folder. These are read only at the start.
 
-**What the file holds.** Only what differs from the defaults. If you set a number back to its default, its line disappears. Keys of vendors are never in it. Do not edit the file by hand: the extension writes it again.
+**What the file holds.** Only what differs from the defaults, and the version of the extension that wrote it. If you set a number back to its default, its line disappears. The API keys of vendors are never in it, only the CredsForDevs config key. Do not edit the file by hand: the extension writes it again.
 
-**Variables of the AI client win.** In the config file of your AI client, the entry `coai` may have variables whose names begin with `COAI_`. Such a variable is stronger than the file. This is good for a machine without VS Code.
+**Variables of the AI client win.** In the config file of your AI client, the entry `coai` may have variables whose names begin with `COAI_`. Such a variable is used instead of the same setting in the file. This is good for a machine without VS Code.
 
-**Windows and WSL.** They can share one set of settings or have one for each side. The article about this side explains it.
+**Windows and WSL.** They can share one set of settings or have one for each side. You choose that in **Setup › This side**.
 
 ## whatCanGoWrong
 
 **You change a setting, and nothing happens.** Look at the entry `coai` in the config file of your AI client. If it has a variable for this setting, remove it and restart the client. An old config block may still have some.
 
-**A notice says that the settings file could not be read, and every setting is at its default.** The file is broken, or the program may not open it. Change any setting: the extension then writes the file again. `coai-mcp` reads it at the next call.
+If there is none, the program may read another folder. Ask your AI to call the tool `providers`: its answer names the settings file. Compare it with the data folder in **Setup › MCP server**. If they differ, copy the config block again, paste it, and restart the client.
 
-**A notice says that the server could not understand some settings.** It runs without them. Most often `coai-mcp` is older than the extension. Update it in **Setup › MCP server**.
+A third reason is an old window. If a notice offers **Reload Window**, press it.
 
-**Another window is busy writing the file.** `coai-mcp` keeps the last good settings and tries again at the next call.
+**A notice says that the settings file could not be read, and every setting is at its default.** If the file is damaged, change any setting: the extension then writes it again. If a program has no right to open it, correct the rights of the file first. `coai-mcp` looks again at the next call.
+
+**A notice says that the server could not understand some settings.** It runs without them. Most often `coai-mcp` is older than the extension. Update it in **Setup › MCP server** and restart the AI client. If it is new, the notice names the value to correct.
+
+**The extension says that it could not write the settings.** Another window may hold the file, or you may not write in the folder. Close the other window or correct the rights, then press **Try again**.
