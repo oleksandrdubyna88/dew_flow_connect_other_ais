@@ -9,7 +9,7 @@ import { copyFinishedJobs, ROLE_JOBS, type JobFiles, type JobReader } from './ro
 import { chosenRoot, coaiDataDir, DATABASE_FILE, DATA_TO_MOVE, dataSideName, defaultDataDir, directoryFor, serverEnv } from './dataDir';
 import { backupOfferAfterMove, deleteRefusalForBackup, deleteRefusalForRealPaths, destinationPlaceRefusal, destinationRefusal, logsStrandedInTheRoot, mayDeleteTheOldCopy, MoveRecord, sourceChangedSince, sourceRefusal, sourceWarning, StorageFingerprint, verificationFailure } from './dataMove';
 import { notify, notifyAndAsk, notifyThen } from './notify';
-import { backupFolderThisSide, dataFolderChosen, reportRefusal, saveSetting } from './sideConfig';
+import { backupFolderThisSide, dataFolderChosen, reportRefusal, saveSetting, storageReadsThisSide } from './sideConfig';
 import { mcpServerBlock } from './mcpBlock';
 import { serverPath } from './installer';
 import { asText } from './asText';
@@ -195,7 +195,7 @@ export async function saveChoice(
   } catch (error) {
     reportRefusal(context, 'dataDirectory', error);
     // Whatever landed is now in effect, and the panel must show THAT rather than what was asked for.
-    dataFolderChosen(context);
+    storageReadsThisSide(context);
 
     return 'refused';
   }

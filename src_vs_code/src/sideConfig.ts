@@ -53,17 +53,17 @@ export function userLayer(config: vscode.WorkspaceConfiguration): ConfigReader {
 const MOVES_THE_DATA: readonly string[] = ['dataDirectory', 'dataSide'];
 
 type OverlayWrite = 'setting' | 'data-folder';
-const NOBODY = (_what: OverlayWrite): void => undefined;
-let overlayWritten = NOBODY;
+const listeners = new Set<(what: OverlayWrite) => void>();
+const overlayWritten = (what: OverlayWrite): void => { listeners.forEach((run) => { run(what); }); };
 
 /** What runs after something was saved into this side's own settings; the activation writes the server's settings file again. */
 export function onOverlayWritten(run: (what: OverlayWrite) => void): vscode.Disposable {
-  overlayWritten = run;
+  listeners.add(run);
 
-  return { dispose: () => { overlayWritten = overlayWritten === run ? NOBODY : overlayWritten; } };
+  return { dispose: () => { listeners.delete(run); } };
 }
 
-/** The data folder a person chose is in effect for this window, and the server's settings file goes into it. */
+/** Both halves of the data folder are saved: this window reads it from now on, and the server's settings file goes into it. */
 export function dataFolderChosen(context: vscode.ExtensionContext): void {
   storageReadsThisSide(context);
   overlayWritten('data-folder');

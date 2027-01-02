@@ -53,9 +53,10 @@ test('the backup folder a person chooses is in the file the server reads, with t
   const entry = createRequire(__filename)(join(dir, 'extension.js')) as { activate: (context: unknown) => unknown; deactivate: () => Thenable<void> | undefined };
   try {
     entry.activate(extensionContext(dir, 3));
-    const pressed = editor.commands.get('coai.changeBackupDirectory')?.();
+    const choose = editor.commands.get('coai.changeBackupDirectory');
+    assert.ok(choose !== undefined);
+    await choose();
     await until(() => said().includes(JSON.stringify(chosen)), 'the chosen folder in the settings file');
-    await pressed;
   } finally {
     await entry.deactivate();
     restore();

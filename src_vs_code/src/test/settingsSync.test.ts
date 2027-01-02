@@ -144,3 +144,28 @@ test('the read, the comparison and the write happen inside the section, not arou
   assert.equal(await it.sync(), 'written');
   assert.deepEqual(order, ['lock', 'read', 'write', 'unlock']);
 });
+
+test('after the data folder changed, the same settings are written again, also when a write into the old folder was still running', async () => {
+  let written = 0;
+  let finish = (): void => undefined;
+  const it = new ServerSettingsSync(
+    () => configuration(),
+    () => {
+      written += 1;
+
+      return new Promise((resolve) => { finish = resolve; });
+    },
+  );
+
+  const old = it.sync();
+  while (written === 0) { await Promise.resolve(); }
+  it.forget();
+  finish();
+  await old;
+  const now = it.sync();
+  for (let turn = 0; turn < 50 && written < 2; turn += 1) { await Promise.resolve(); }
+  finish();
+
+  assert.deepEqual([await now, written], ['written', 2]);
+  assert.equal(await it.sync(), 'unchanged');
+});
