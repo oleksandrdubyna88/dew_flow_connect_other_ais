@@ -44,7 +44,11 @@ export interface QconsultViewState {
   /** The installed server's version — the banner, when it is known to be too old. */
   readonly serverVersion: string;
   /** Each SHIPPED prompt's override file as it is on disk; absent or empty = the shipped words. */
-  readonly promptOverrides?: Readonly<Record<string, string>> | undefined;
+  readonly promptOverrides?: Readonly<Record<string, string | undefined>> | undefined;
+  /** The line that stands in the place of a shipped prompt's box whose file is not read: `all` while none is, `one` for a file that could not be (its override is `undefined`). */
+  readonly promptsNotKnown?: { readonly all: string; readonly one: string } | undefined;
+  /** The disk has not said yet which folders spelled for the other system are folders here: until then they are called neither side's. */
+  readonly placesReading?: boolean | undefined;
   /** Where a disk root may not be on this machine; absent draws no refusal beside a root. */
   readonly places?: RootPlaces | undefined;
   /** The paths of this side the watch found missing or unanswerable (E5.4); absent draws no mark beside a root. */
@@ -244,8 +248,26 @@ function rowHints(view: QuestionRowView): string {
 
 function promptsBlock(settings: QconsultSettings, state: QconsultViewState): string {
   return `<h3>${help('qconsultPrompts')}Base prompts</h3>
-${questionPrompts(settings.prompts).map((p) => promptHtml(p, state.promptOverrides?.[p.id] ?? '')).join('\n')}
+${questionPrompts(settings.prompts).map((p) => promptOrWhy(p, state)).join('\n')}
 <button type="button" class="link" data-command="qconsultAddPrompt" data-id="">Add a prompt…</button>`;
+}
+
+const couldNotBeRead = (id: string, overrides: Readonly<Record<string, string | undefined>> = {}): boolean => id in overrides && overrides[id] === undefined;
+
+/** Why a shipped prompt's box cannot be drawn: its file is being read, or could not be. A prompt of the person's own is a setting and always known. */
+function promptNotKnown(prompt: QuestionPromptView, state: QconsultViewState): string {
+  if (!prompt.shipped || state.promptsNotKnown === undefined) {
+    return '';
+  }
+
+  return state.promptsNotKnown[couldNotBeRead(prompt.id, state.promptOverrides) ? 'one' : 'all'];
+}
+
+function promptOrWhy(prompt: QuestionPromptView, state: QconsultViewState): string {
+  const notKnown = promptNotKnown(prompt, state);
+
+  return notKnown.length === 0 ? promptHtml(prompt, state.promptOverrides?.[prompt.id] ?? '')
+    : `<div class="field"><b>${escapeHtml(prompt.title)}</b> <span class="badge">${escapeHtml(prompt.capability)}</span>${notKnown}</div>`;
 }
 
 /** One prompt: its title and capability, and the words it is asked with — a shipped one's override, or its own. */
@@ -305,7 +327,7 @@ function rootLine(root: string, state: QconsultViewState): string {
  * box); Remove works in every group. Grouped by THIS window's verdict, the disk asked only at this machine's own spelling.
  */
 function rootGroups(settings: QconsultSettings, state: QconsultViewState, sides: PathSides): string {
-  const grouped = groupedPaths(settings.roots, sides.here === 'windows', existenceOf(state.places));
+  const grouped = groupedPaths(settings.roots, sides.here === 'windows', state.placesReading === true ? { existing: [], unknown: settings.roots } : existenceOf(state.places));
 
   return pathGroupsHtml(QCONSULT_ROOTS_LIST, grouped, sides, (root) => rootLine(root, state), {
     thisSide: `${noneOnThisSide(settings.roots, state.places)}\n${ADD_A_FOLDER}`,

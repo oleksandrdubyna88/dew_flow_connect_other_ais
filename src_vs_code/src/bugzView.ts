@@ -182,7 +182,7 @@ function strandedLine(stranded: StrandedPick, pickable: boolean): string {
       + ' never ranks with a model you did not choose.</div>';
 }
 
-/** What the card says while the corpus is being read: the first paint of the sidebar does not wait for it (`firstPaint.ts`). */
+/** What the card says while the corpus is being read: no paint waits for it (`panelReads.ts`). */
 const LOADING_LINE = 'Loading the corpus…';
 
 /** The section's body. */

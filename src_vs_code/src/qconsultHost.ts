@@ -84,9 +84,9 @@ export class QconsultHost {
     ]));
   }
 
-  /** Each shipped prompt's override as it is on disk — read at paint, like the consultant's own prompt. */
-  async overrides(): Promise<Record<string, string>> {
-    const read = await Promise.all([...this.prompts].map(async ([id, file]) => [id, await file.readConsultPrompt()] as const));
+  /** Each shipped prompt's override as it is on disk. `undefined` is a file that is there and cannot be read: its box is not drawn empty. */
+  async overrides(): Promise<Record<string, string | undefined>> {
+    const read = await Promise.all([...this.prompts].map(async ([id, file]) => [id, await file.readConsultPrompt().catch(() => undefined)] as const));
 
     return Object.fromEntries(read);
   }

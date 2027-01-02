@@ -7,7 +7,8 @@ import {
   type CheckFacts, checkButton, cliBadge, contractNote, healthBadge, kimiMarkerNote, kimiNetworkSignInField, offMachineNote, verdictBadge, versionWarningNote, worldButtons,
 } from './modelCardWorld';
 import type { TeamServerState } from './teamServerView';
-import { modelsFor, modelsProvenance } from './models';
+import { asksAnEndpoint, type RowEndpoint } from './endpointModels';
+import { type ModelChoice, modelsFor, modelsProvenance } from './models';
 import {
   type CardContext, cannotRun, dialectField, endpointField, featureBox, modelOptions, modelWords, priceFields, runtimeFields, stageBox,
 } from './panelView';
@@ -217,15 +218,28 @@ function useFor(vendor: Vendor, id: string, facts: ModelCardFacts): string {
     + `<div class="field">${usesBoxes(vendor, id)}</div></div>`;
 }
 
+/** The row's own model and nothing else, while the list it comes from is being read: a list not read yet cannot say what is offered or gone. */
+const onlyItsOwn = (model: string): ModelChoice[] => (model.length === 0 ? [] : [{ id: model, label: model }]);
+
+/** A row on somebody else's endpoint asks that endpoint (≡), never its CLI's list, so it does not wait for one. */
+const listIsRead = (vendor: Vendor, context: CardContext): boolean => context.modelsReading !== true || asksAnEndpoint(vendor.runtime, vendor.baseUrl);
+
+function modelsOffered(vendor: Vendor, context: CardContext, endpoint: RowEndpoint): { readonly models: readonly ModelChoice[]; readonly whence: string } {
+  return {
+    models: modelsFor(vendor.runtime, context.codexModels, vendor.model, context.localEngine, context.agyModels,
+      context.allowedRemote.models, context.claudeProbe, executableFor(vendor), endpoint),
+    whence: modelsProvenance(vendor.runtime, context.codexModels, {
+      localEngine: context.localEngine, discoveredAgy: context.agyModels, remote: context.allowedRemote,
+      claudeProbe: context.claudeProbe, askingClaude: context.askingClaude, endpoint,
+    }),
+  };
+}
+
 function modelField(vendor: Vendor, id: string, context: CardContext): string {
   const endpoint = { baseUrl: vendor.baseUrl, keyName: vaultKeyOf(vendor), listed: context.endpointListing, asking: context.askingEndpoint ?? false };
-  const models = modelsFor(vendor.runtime, context.codexModels, vendor.model, context.localEngine, context.agyModels,
-    context.allowedRemote.models, context.claudeProbe, executableFor(vendor), endpoint);
   const words = modelWords(vendor.runtime, vendor.baseUrl);
-  const whence = modelsProvenance(vendor.runtime, context.codexModels, {
-    localEngine: context.localEngine, discoveredAgy: context.agyModels, remote: context.allowedRemote,
-    claudeProbe: context.claudeProbe, askingClaude: context.askingClaude, endpoint,
-  });
+  const { models, whence } = listIsRead(vendor, context) ? modelsOffered(vendor, context, endpoint)
+    : { models: onlyItsOwn(vendor.model), whence: 'Reading the list of models…' };
 
   return `<div class="field"><label for="model-${id}">Model</label>`
     + `<select id="model-${id}" data-setting="model" data-vendor="${id}" title="${escapeHtml(words.title)}">${modelOptions(models, vendor.model, words.empty)}</select>`
