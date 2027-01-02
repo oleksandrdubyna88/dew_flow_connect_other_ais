@@ -15,5 +15,5 @@ export async function pictures(kit) {
   const page = kit.settings('setup/roles', { settings: madeUp(kit), roleModels: readRoleModels(0, JSON.stringify(answer)) });
 
   // A little room above the table, so that the line over it is not in the picture.
-  return { table: { html: page.replace('</head>', '<style nonce="render">table[data-role-models] { margin-top: 20px; }</style></head>'), width: 820, height: 900, cut: 'table[data-role-models]' } };
+  return { table: { html: page.replace('</head>', '<style nonce="render">table[data-role-models] { margin-top: 24px !important; }</style></head>'), width: 820, height: 900, cut: 'table[data-role-models]' } };
 }
