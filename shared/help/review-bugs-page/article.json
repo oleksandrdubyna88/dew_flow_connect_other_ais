@@ -2,6 +2,19 @@
   "group": "bugs",
   "place": 20,
   "oldIds": [],
-  "covers": {},
-  "pictures": {}
+  "covers": {
+    "command:coai.reviewTrees": "**ConnectOtherAIs: Review checkouts on this machine**"
+  },
+  "pictures": {
+    "list": {
+      "width": 900,
+      "height": 420,
+      "page": "f72c48c6f3eb2ac0"
+    },
+    "pair": {
+      "width": 1000,
+      "height": 574,
+      "page": "dbe9386ebba25601"
+    }
+  }
 }

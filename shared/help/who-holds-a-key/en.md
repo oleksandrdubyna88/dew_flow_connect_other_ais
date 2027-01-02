@@ -1,25 +1,49 @@
-# Who holds a key: the contributor keys your ingest server issued
+<!-- words: bugs admin key, contributor key, revoke, issue, administrator, old keys, settle, ingest server -->
+# Who holds a key for the Bugz server
 
 ## whatItIs
 
-**Who holds a key**, in the Bugz section of the sidebar, opens a page listing the contributor keys your ingest server has issued: each key's note, its id, when it was last used, how many pairs it has sent and how many are waiting, and **Revoke** on every key still alive. Above the list: **Issue a key**, **Refresh**, and **Back** and **Next** to page through them.
+This page is for the administrator of a Bugz server. It lists the keys that people use to send bugs to it. You can make a new key here and end an old one.
 
 ## why
 
-A contributor key lets somebody send pairs to your corpus. A key nobody can account for is a door nobody is watching, so the page answers who holds one, what each has sent, and ends one in a press.
+With a key somebody can add pairs to your collection. You should know which keys exist and what each one is for, and stop a key that is not needed any more.
 
 ## setup
 
-Run **Set the bugs admin key** first. It is kept in the editor's secret storage on this machine, never in settings, because settings sync and an admin credential that follows you to another machine is one nobody can account for. Without it the page says so and offers the same button.
+You need the address of the server and the admin key:
+
+- Open the section **Bugz** in the sidebar and press **Set the ingest server…**.
+- Run **ConnectOtherAIs: Set the bugs admin key** from the command palette and enter the key. Whoever runs the server sets its admin keys there and can give you one.
+
+The admin key stays in the secret storage of VS Code on this PC.
 
 ## usage
 
-**Issue a key** asks what the key is for — your record of why it exists, *the tuesday workshop*, never the holder's name or address — and then shows the key ONCE. **Copy the key** puts it on your clipboard. **Discard and revoke it** is for a key you will not hand out after all: it revokes it on the server, so no key is left alive that nobody holds.
+Press **Who holds a key** in the section **Bugz**.
 
-**Revoke** asks first and names the key's note and the month it was last used, because the ids are hex and look alike.
+![keys] Three keys: two in force and one revoked
+
+Each row shows what the key is for, if it is in force or revoked, the month of its last use, how many pairs it sent, and how many of them nobody has checked on the server yet (**Waiting**). Admin keys are not in the list.
+
+- **To make a key,** press **Issue a key** and write what it is for, for example “workshop on Tuesday”. The note is stored on the server, so do not write a name or an address of a person. Press **Copy the key** and give it to the person in a safe way.
+- **To end a key,** press **Revoke** in its row. You are asked once more. It works at once and cannot be undone. The pairs that the key sent stay.
+- **Refresh** reads the list again and goes to the newest keys. **Next** and **Back** turn the page.
+
+A new key stays on the page until you copy it, also when you close VS Code. You cannot make another key before that. After you copied it, nobody can see it again. If you do not need it after all, press **Discard and revoke it**.
+
+![new-key] A new key that was not copied yet
+
+**Keys from an older version.** Each key belongs to one server. Older versions kept keys without the address of their server, the admin key and the contributor key. Such keys are not used and not sent. A message tells you about them. Run **ConnectOtherAIs: Settle old Bugz keys** and choose:
+
+- **Adopt them for** your server, if this server issued them and you never used another one.
+- **Discard them**, if you are not sure. This deletes them only on this PC. On the server they stay valid until they are ended there. Ask whoever runs the server for a new admin key.
 
 ## whatCanGoWrong
 
-**A key issued and never copied stays on this page**, above the list, until you copy it or discard it — the server will not show it a second time. If a window closed between the server creating a key and this machine hearing it, the page says a key *may* have been issued: it cannot show it, it would be the newest row, and revoking that row is how you make sure nobody holds a key you do not. **I have checked the list** dismisses that notice.
-
-A key that is not accepted is not diagnosed: the server answers a wrong key, a revoked key and a server with no administrators the same way, on purpose, so the page cannot tell you which — check the key held here, and the server's startup log. A server that could not be reached, and one that is limiting you, each say so and offer **Try again**; nothing is retried by itself. A request the server refused offers **Back to the newest**, which is where to start again if you were paging. An ingest server this page will not send an admin key to is refused before anything is sent, and the page says the key went nowhere — change the ingest server in the Bugz section and open the page again.
+- **The server did not accept this key.** The key is wrong, it was revoked, or no admin key is set on the server. The server does not say which. Check the key, and then look into the log of the server.
+- **The server could not be reached.** Check the address and your network, and press **Try again**.
+- **The key was not sent anywhere.** The address is missing, or it is not safe. It must begin with `https://`, so that nobody can read the key on the way. Set the right address in the section **Bugz** and open the page again.
+- **A key may have been issued and never reached this machine.** The connection broke while the key was made. Look at the newest row. If it has your note and nobody holds this key, revoke it. Press **I have checked the list** and make a new key.
+- **Too many requests.** The server limits how often you can ask. Wait as long as the page says and press **Try again**.
+- **The old keys cannot be adopted.** No server is set in this window. Set it first, and run the command again.

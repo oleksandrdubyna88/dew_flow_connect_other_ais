@@ -2,6 +2,25 @@
   "group": "log",
   "place": 40,
   "oldIds": [],
-  "covers": {},
-  "pictures": {}
+  "covers": {
+    "section:notifications": "The section **Notifications** in the sidebar",
+    "command:coai.showNotifications": "**ConnectOtherAIs: Show notifications**"
+  },
+  "pictures": {
+    "section": {
+      "width": 350,
+      "height": 131,
+      "page": "f5d301435e3cbbc8"
+    },
+    "page": {
+      "width": 1068,
+      "height": 371,
+      "page": "a1ae85ba2fc9d27c"
+    },
+    "secrets": {
+      "width": 1068,
+      "height": 348,
+      "page": "30a49326f504e517"
+    }
+  }
 }
