@@ -182,7 +182,7 @@ test('the card names who is asked with THESE settings: a switched-off row, a ser
   await world.change({ vendors: ROWS.map((row) => ({ ...row, code: false })), roleEnabled: { PlanCritic: false, Tests: false, TestsCritic: false } });
   assert.match(world.text('#card-CodeReview'), /Nobody is switched on/);
   await world.change({ rounds: { Architecture: 9, FeatureReview: 9 }, thresholds: { Architecture: 0 } });
-  assert.match(world.text('#card-CodeReview'), /Architecture: In the settings now: up to 9 rounds, and each role passes with up to 0 open/, 'a stricter role is not hidden behind a wider one');
+  assert.match(world.text('#card-CodeReview'), /Architecture: In the settings now: rounds – 9 at most; open findings with which a role still passes – 0 at most/, 'a stricter role is not hidden behind a wider one');
   assert.match(world.text('#card-FeatureReview'), /up to 2 rounds/, 'never more than two, whatever the setting says');
   await world.change({ vendors: [{ ...ROWS[2], code: false }] });
   assert.deepEqual([...who('CodeReview', 'pill out'), ...who('TestsReview', 'pill out')], [], 'a server that is not set for code is not called left out');
@@ -196,7 +196,7 @@ test('the card names who is asked with THESE settings: a switched-off row, a ser
   });
   assert.ok(who('cons').includes('High effort'), who('cons').join());
   assert.deepEqual(who('consask'), ['High effort']);
-  assert.match(world.text('#card-CodeReview'), /Limits *In the settings now: up to 1 rounds, and each role passes with up to 5 open/, 'one sentence: no role has other limits');
+  assert.match(world.text('#card-CodeReview'), /Limits *In the settings now: rounds – 1 at most; open findings with which a role still passes – 5 at most/, 'one sentence: no role has other limits');
 });
 
 test('a count that was not made is never a nought, and each reason has its own sentence and its own button', async () => {
