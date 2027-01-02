@@ -145,17 +145,20 @@ test('CRITICAL: a list that somebody else changed is not overwritten: the save i
 
 test('CRITICAL: what one list learns from a refusal does not let another list be saved over a change that nobody has seen', async () => {
   const { browser, server, shows, rest } = await open();
-  for (const [fold, list, model] of [['▸ claude: 2 offered', 'claude', 'sonnet'], ['▸ codex (GPT): 2 offered', 'codex', 'gpt-6.3-mini']] as const) {
+  for (const [fold, list] of [['▸ claude: 2 offered', 'claude'], ['▸ codex (GPT): 2 offered', 'codex']] as const) {
     browser.press(fold);
     await shows(`Save the ${list} list`);
-    browser.box(model).click();
-    await rest();
   }
+  browser.box('sonnet').click();
+  await rest();
   server.catalog = byAnother;
+  const { looks } = server;
   let answerCatalog = (): void => undefined;
   server.silence = new Promise((done) => { answerCatalog = done; });
   server.answer = () => ({ status: 409, body: { error: 'the model lists changed', reason: 'stale_revision', models: ['opus', 'sonnet'], modelsRevision: 'R2' } });
   browser.press('Save the claude list');
+  await world!.until('the refusal', () => server.looks > looks);
+  browser.box('gpt-6.3-mini').click();
   await rest();
   browser.press('Save the codex list');
   await world!.until('the second save', () => server.asked.length === 2);
