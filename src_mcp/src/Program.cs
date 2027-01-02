@@ -470,80 +470,82 @@ internal static class Program
             ? missing + Server.PanelSettings.WriterCure
             : string.Empty;
 
-    /// <summary>Which of the three this invocation is. Pure, so it is a unit test.</summary>
+    /// <summary>Every first argument this binary knows, and the mode it starts: one table for <see cref="Classify"/>, not a switch of 68 arms. <c>--help</c> names each one (<c>TheHelpNamesEveryModeTests</c>).</summary>
+    internal static readonly IReadOnlyDictionary<string, Startup> Modes = new Dictionary<string, Startup>(StringComparer.Ordinal)
+    {
+        { "--help", Startup.Help },
+        { "-h", Startup.Help },
+        { "help", Startup.Help },
+        { "--version", Startup.Version },
+        { "-v", Startup.Version },
+        { "version", Startup.Version },
+        { "--ask-local", Startup.AskLocal },
+        { "--ask-remote", Startup.AskRemote },
+        { Runners.Reviewers.AntigravityReadOnly.HookArgument, Startup.AgyHook },
+        { Hooks.AskHookMode.Argument, Startup.AskHook },
+        { "--ask-api", Startup.AskApi },
+        { "--ask-acp", Startup.AskAcp },
+        { "--kimi-clear-marker", Startup.KimiClearMarker },
+        { "--host-facts", Startup.HostFacts },
+        { "--band-json", Startup.BandJson },
+        { "--prompts-json", Startup.PromptsJson },
+        { "--commands-json", Startup.CommandsJson },
+        { "--plan-report", Startup.PlanReport },
+        { "--plan-tree", Startup.PlanTree },
+        { "--validate-work", Startup.ValidateWork },
+        { "--roles", Startup.Roles },
+        { "--conventions-path", Startup.ConventionsPath },
+        { "--setup-clients", Startup.SetupClients },
+        { "--install", Startup.Install },
+        { "--probe-api", Startup.ProbeApi },
+        { "--log", Startup.Log },
+        { "--round-counts", Startup.RoundCounts },
+        { "--round-counts-merged", Startup.RoundCountsMerged },
+        { Server.GateCountsMode.Mode, Startup.GateCounts },
+        { "--round-authors", Startup.RoundAuthors },
+        { "--backfill-authors", Startup.BackfillAuthors },
+        { "--backup", Startup.Backup },
+        { "--backup-status", Startup.BackupStatus },
+        { "--backup-restore", Startup.BackupRestore },
+        { "--findings", Startup.Findings },
+        { "--findings-many", Startup.FindingsMany },
+        { "--bugs-json", Startup.Bugs },
+        { "--normalize", Startup.Normalize },
+        { "--outline", Startup.Outline },
+        { "--collect-bugs", Startup.Collect },
+        { "--pairs-json", Startup.Pairs },
+        { "--pairs-keep", Startup.PairsKeep },
+        { "--pairs-decide", Startup.PairsDecide },
+        { "--real-method", Startup.RealMethod },
+        { "--file-at", Startup.FileAt },
+        { "--tree-at", Startup.TreeAt },
+        { "--trees", Startup.Trees },
+        { "--tree-remove", Startup.TreeRemove },
+        { "--upload-pairs", Startup.UploadPairs },
+        { "--requeue-refused", Startup.RequeueRefused },
+        { "--providers", Startup.Providers },
+        { "--close-consult", Startup.CloseConsult },
+        { "--consultants", Startup.Consultants },
+        { "--check-consultant", Startup.CheckConsultant },
+        { "--features", Startup.Features },
+        { "--gates-json", Startup.GatesJson },
+        { "--gate-choose", Startup.GateChoose },
+        { "--gate-choose-images", Startup.GateChooseImages },
+        { "--gate-page", Startup.GatePage },
+        { "--manual-tests-json", Startup.ManualTestsJson },
+        { "--manual-tests-answer", Startup.ManualTestsAnswer },
+        { "--manual-tests-image", Startup.ManualTestsImage },
+        { "--check-model", Startup.CheckModel },
+        { "--migrate-v2", Startup.MigrateV2 },
+        { "--role-run", Startup.RoleRun },
+        { "--role-delta", Startup.RoleDelta },
+        { "--keys", Startup.Keys },
+        { "--validate-toolchain", Startup.ValidateToolchain },
+    };
+
+    /// <summary>Which mode this invocation is. Pure, so it is a unit test.</summary>
     internal static Startup Classify(string[] args) =>
-        args.Length == 0
-            ? Startup.Serve
-            // A switch rather than a ternary chain: the chain was six deep and every new one-shot
-            // mode made it deeper, which an analyser reads as one expression doing seven jobs.
-            : args[0] switch
-            {
-                "--help" or "-h" or "help" => Startup.Help,
-                "--version" or "-v" or "version" => Startup.Version,
-                "--ask-local" => Startup.AskLocal,
-                "--ask-remote" => Startup.AskRemote,
-                Runners.Reviewers.AntigravityReadOnly.HookArgument => Startup.AgyHook,
-                Hooks.AskHookMode.Argument => Startup.AskHook,
-                "--ask-api" => Startup.AskApi,
-                "--ask-acp" => Startup.AskAcp,
-                "--kimi-clear-marker" => Startup.KimiClearMarker,
-                "--host-facts" => Startup.HostFacts,
-                "--band-json" => Startup.BandJson,
-                "--prompts-json" => Startup.PromptsJson,
-                "--commands-json" => Startup.CommandsJson,
-                "--plan-report" => Startup.PlanReport,
-                "--plan-tree" => Startup.PlanTree,
-                "--validate-work" => Startup.ValidateWork,
-                "--roles" => Startup.Roles,
-                "--conventions-path" => Startup.ConventionsPath,
-                "--setup-clients" => Startup.SetupClients,
-                "--install" => Startup.Install,
-                "--probe-api" => Startup.ProbeApi,
-                "--log" => Startup.Log,
-                "--round-counts" => Startup.RoundCounts,
-                "--round-counts-merged" => Startup.RoundCountsMerged,
-                Server.GateCountsMode.Mode => Startup.GateCounts,
-                "--round-authors" => Startup.RoundAuthors,
-                "--backfill-authors" => Startup.BackfillAuthors,
-                "--backup" => Startup.Backup,
-                "--backup-status" => Startup.BackupStatus,
-                "--backup-restore" => Startup.BackupRestore,
-                "--findings" => Startup.Findings,
-                "--findings-many" => Startup.FindingsMany,
-                "--bugs-json" => Startup.Bugs,
-                "--normalize" => Startup.Normalize,
-                "--outline" => Startup.Outline,
-                "--collect-bugs" => Startup.Collect,
-                "--pairs-json" => Startup.Pairs,
-                "--pairs-keep" => Startup.PairsKeep,
-                "--pairs-decide" => Startup.PairsDecide,
-                "--real-method" => Startup.RealMethod,
-                "--file-at" => Startup.FileAt,
-                "--tree-at" => Startup.TreeAt,
-                "--trees" => Startup.Trees,
-                "--tree-remove" => Startup.TreeRemove,
-                "--upload-pairs" => Startup.UploadPairs,
-                "--requeue-refused" => Startup.RequeueRefused,
-                "--providers" => Startup.Providers,
-                "--close-consult" => Startup.CloseConsult,
-                "--consultants" => Startup.Consultants,
-                "--check-consultant" => Startup.CheckConsultant,
-                "--features" => Startup.Features,
-                "--gates-json" => Startup.GatesJson,
-                "--gate-choose" => Startup.GateChoose,
-                "--gate-choose-images" => Startup.GateChooseImages,
-                "--gate-page" => Startup.GatePage,
-                "--manual-tests-json" => Startup.ManualTestsJson,
-                "--manual-tests-answer" => Startup.ManualTestsAnswer,
-                "--manual-tests-image" => Startup.ManualTestsImage,
-                "--check-model" => Startup.CheckModel,
-                "--migrate-v2" => Startup.MigrateV2,
-                "--role-run" => Startup.RoleRun,
-                "--role-delta" => Startup.RoleDelta,
-                "--keys" => Startup.Keys,
-                "--validate-toolchain" => Startup.ValidateToolchain,
-                _ => Startup.Usage,
-            };
+        args.Length == 0 ? Startup.Serve : Modes.GetValueOrDefault(args[0], Startup.Usage);
 
     /// <summary>
     /// Every mode, under the one catch that stops an exception leaving this process through the runtime.
@@ -2877,8 +2879,15 @@ internal static class Program
     internal const string HelpText = """
         coai-mcp — the ConnectOtherAIs review-gate MCP server.
 
-        Takes no arguments; an MCP client starts it and speaks JSON-RPC over stdio.
-        `--version` prints the version this binary was stamped with, and nothing else.
+        Without arguments it is the MCP server: an MCP client starts it and speaks JSON-RPC over stdio. Each argument below is a mode that
+        does one thing and ends.
+        `--help` (also `-h`, `help`) prints this text. `--version` (also `-v`, `version`) prints the version this binary was stamped with, and nothing else.
+        `--providers` prints which models are configured and which of them can run, as JSON — what the `providers` tool answers.
+        `--host-facts` prints what this machine is (kind of host, kernel, which CLIs may run here) as one line of JSON. It reads no data folder.
+        `--ask-local --model <id> --prompt-file <p> --schema-file <s> --out <answer> [--endpoint <base>] [--timeout-seconds n] [--max-tokens n]
+        [--reasoning-effort e]` sends one review to a model server on this machine; without `--endpoint` it looks for one. A review round starts it.
+        `--ask-remote --server <address> --vendor <id> --prompt-file <p> --out <answer> [--model <id>] [--role <id>] [--token-file <p>] [--job-file <p>]
+        [--effort e] [--system-prompt-file <p>] [--timeout-seconds n] [--vendor-timeout-seconds n]` sends one review to a Team server. A review round starts it.
         `--ask-api --vendor <id> --endpoint <base> --model <id> --dialect <name> --prompt-file <p>
         --schema-file <s> --out <answer> [--timeout-seconds n] [--max-tokens n] [--reasoning-effort e]
         [--conversation <key>] [--thinking off]` sends one review to a hosted OpenAI-compatible API
@@ -2986,7 +2995,7 @@ internal static class Program
         does not outline (language, over 1 MB, parse failure) is a reason on stdout, exit 0; no file is 65.
         `--collect-bugs [--limit 200] [--all] [--model <row>/<name> [--runtime <runtime>]]` decides what became of
         every unprocessed candidate — the fix commit, or the reason there is none — and writes it to the findings rows.
-        The ranking model must be on a local runtime: `--runtime` says which the row runs on, and without it the row id
+        No ranking is done yet: the name of the model is only noted with the run. It must be on a local runtime: `--runtime` says which the row runs on, and without it the row id
         stands in (`local/<name>`). Prints the funnel on
         stdout and its progress on stderr. `--all` revisits candidates an earlier run handled.
         `--bugs-json [--limit 200] [--all]` prints the accepted findings as corpus material, with the
@@ -2995,6 +3004,14 @@ internal static class Program
         its commits; `--file-at --id <findingId>` prints the pair's whole file as it was at the commit
         the reviewers read. Both answer every way the repository can have changed since as a reason
         on the document, exit 0; a bad `--id` is 65.
+        `--pairs-json [--limit 200]` prints the collected pairs with what a person decided, as JSON. 74 when the database cannot be read.
+        `--pairs-keep --in <file>` writes whether pairs are kept or dropped; `--pairs-decide --in <file>` writes those decisions with their comments.
+        Both answer 65 for a file that is not such a request and 74 when the database cannot be written.
+        `--upload-pairs --server <https://host> [--key-file <path>] [--limit 200]` sends the kept pairs to an ingest server. The key comes from COAI_BUGS_KEY or
+        that file; the key itself is never an argument. `--requeue-refused` lets pairs that the normaliser refused be offered again.
+        `--tree-at --id <findingId>` makes a checkout of a pair's commit for a person to look at; `--trees` lists these checkouts;
+        `--tree-remove --tree <name> [--with-ignored]` removes one by its name. Each prints JSON; 65 without a good `--id` or `--tree`.
+        `--close-consult --repo <path> --id <consultation> --outcome <solved|not_solved|abandoned> [--note <text>]` records how a consultation ended. 65 when it is refused.
         `--consultants` prints, per caller kind (claude, codex, gemini, other), the consultant it resolves
         to: its CLI (found, version, auth source — never a sign-in check), what it can be kept from reading
         on this platform, the last answer and failure, the last check, and `hello`: whether it answers now, as the last background hello found it; the same answer is written to
@@ -3050,8 +3067,9 @@ internal static class Program
         is already right — and prints ONE JSON object: per CLI found, absent, changed, unchanged, refused, failed or unmeasured (agy), per target the action and the
         entry before and after (environment NAMES only). The SessionStart hook an older coai put in Claude's settings.json (`--roles --format claude-hook`) and the block it put
         between `<!-- coai:roles:start -->` and `<!-- coai:roles:end -->` in Codex's AGENTS.md are retired: a run takes them away and never writes them; inside a Claude Code session the claude MCP target is refused (the vendor refuses a registration there), the others done. `--install` is the same engine (`--shared` is epoch 2: refused, 65). `--dry-run` plans only and answers the code the
-        real run would. Exits 0 every found CLI in the wanted state, 65 bad arguments or an unknown backup id, 69 no CLI found, 73 the backup could not be written,
+        real run would. After `--remove` the VS Code extension writes the entries again in its next window: uninstall it first to be rid of them. Exits 0 every found CLI in the wanted state, 65 bad arguments or an unknown backup id, 69 no CLI found, 73 the backup could not be written,
         74 a write failed after the backup, 75 another run holds the lock, 78 a CLI refused (the others done) — never 64.
+        `--agy-hook` and `--ask-hook` are started by Antigravity and by Claude Code as their hooks, with the event on stdin. A person never needs them.
         `--check-model` reads {"row": {…}} on stdin and runs ONE paid check of that catalog row — the consultant's
         check (a scratch repository, a marker, a canary), its record kept as model-<id>. A request without a row exits 65.
         `--migrate-v2 [--apply]` migrates THIS side's data folder to v2: a session a v1 build held leaves its hold

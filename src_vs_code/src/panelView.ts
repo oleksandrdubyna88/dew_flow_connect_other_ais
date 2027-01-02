@@ -1823,7 +1823,7 @@ export function serverBody(state: PanelState): string {
   // for one thing describes that thing.
   return `${installed}${stale}${probe}
 ${published}
-<div class="hint">Changes here are saved for the server straight away; it reads them when your MCP client next starts it. The config block in the ⋯ menu of the ConnectOtherAIs sidebar is pasted once, when you first set it up.</div>
+<div class="hint">Changes here are saved for the server straight away and count from its next call. coai registers itself in Claude Code and Codex; for another client, paste the config block from the ⋯ menu of the ConnectOtherAIs sidebar once.</div>
 <button class="link" data-command="checkForUpdate">Check again</button>
 ${storageNotKnown(state)}${storageBlock(state.storage, storagePathsOf(state), placesOf(state))}
 ${state.backup === undefined ? '' : backupBlockHtml(backupModel(state.backup), HELP.backup)}`;
@@ -2051,7 +2051,7 @@ export
  * derivation is the same arithmetic the server does, in the numbers currently configured, so the
  * person changing either one can see the consequence rather than read about it.</p>
  *
- * <p>It cannot be exact for a repository with no written rules, where the server drops the
+ * <p>It cannot be exact for a repository with no written rules and no shared conventions, where the server drops the
  * Conventions reviewers and the round is one wave narrower — the same "up to" the fan-out sentence
  * carries, and for the same reason.</p>
  */
@@ -2073,8 +2073,8 @@ function derivedLimitNote(s: CoaiSettings, enabledVendors: number, longest: numb
   const shown = Math.max(longest, Math.min(whole, DERIVED_ROUND_CEILING));
 
   // "AT MOST", because the server derives from the reviewers a round ACTUALLY schedules, and it
-  // schedules fewer than this in two cases the panel cannot see from here: a repository that wrote
-  // no rules down loses its Conventions reviewers, and a plan round runs one role rather than four.
+  // schedules fewer than this in two cases the panel cannot see from here: a repository without
+  // rules, its own or shared, loses its Conventions reviewers, and a plan round runs one role rather than four.
   // The fan-out sentence above carries the same hedge for the same reason.
   return `worked out: at most ${waves} wave${waves === 1 ? '' : 's'} × ${longest} min = ${whole} min${shown < whole ? `, cut to ${shown} min` : ''}`;
 }
@@ -2102,8 +2102,8 @@ function fanOut(state: PanelState): string {
   // were a hardcoded `3` and a hardcoded array until Conventions became a role, and the sentence
   // then said "3 roles" while four boxes sat under it.
   //
-  // "UP TO", because the server drops the Conventions reviewers in a repository that wrote no
-  // rules down, and the panel cannot know that: whether rules exist is decided at round time by
+  // "UP TO", because the server drops the Conventions reviewers in a repository without rules,
+  // its own or shared, and the panel cannot know that: whether rules exist is decided at round time by
   // looking in the worktree. Announcing four where three run is the mismatch a reviewer caught.
   // Only the roles that are switched ON: this sentence is a promise about the round that is about
   // to run, and one that counts a role the operator unticked is describing a different round.
@@ -2380,7 +2380,7 @@ ${roleSwitchSkew(state.server, s)}
     ${segmentedRadio('codeWorkspace', s.codeWorkspace, 'What a reviewer gets', [['none', 'Fast — diffs only'], ['worktree', 'Full — with the code']])}
     <div class="hint">Fast sends the diff, the plan and this project’s rules — and nothing to explore. Measured on one commit: every hosted model found MORE that way, at a half to a third of the tokens. Full also gives a CLI reviewer a read-only copy of the committed files, for a review that needs the surrounding code.</div>
   </div>
-  <div class="hint"><b>Conventions</b> is a code role of its own, with one prompt: it judges the diff against the rules this project has written down \u2014 <code>CLAUDE.md</code>, <code>AGENTS.md</code>, <code>GEMINI.md</code>, <code>.claude/rules</code> \u2014 and nothing else, and it is skipped in a repository that wrote none. The other code roles spend every round on their own subject; a round you have not picked asks that role\u2019s universal question.</div>
+  <div class="hint"><b>Conventions</b> is a code role of its own, with one prompt: it judges the diff against the rules this project has written down \u2014 <code>CLAUDE.md</code>, <code>AGENTS.md</code>, <code>GEMINI.md</code>, <code>.claude/rules</code> \u2014 and the shared conventions, and nothing else. It is skipped only when there are neither. Each role asks its first prompt in every round; other prompts of a role are stored and not asked.</div>
 ${conventionsSkew(state.server)}
 ${customRolesSkew(state.server, s)}
 ${code}
@@ -2392,7 +2392,7 @@ ${documents}
 </div>
 <div class="role-group">
   <div class="group-head">Feature stage</div>
-  <div class="hint">What <code>review_feature</code> runs: a reviewer that reads a whole plan’s worth of code, OUTLINED, once every epic has landed — plan-to-code gaps across epics, the seams between them, the members that changed. Its tick is the feature gate’s switch: unticked, the gate records that it did not run and does not block. Which models review a feature is each Models card’s <b>reviews features</b> tick.</div>
+  <div class="hint">What <code>review_feature</code> runs: a reviewer that reads a whole plan’s worth of code, OUTLINED, once every epic has landed — plan-to-code gaps across epics, the seams between them, the members that changed. Which models review a feature is each Models card’s <b>reviews features</b> tick. That tick is also the switch: with no model ticked, the gate records that it did not run and does not block.</div>
 ${features}
 </div>
 <div class="role-group">

@@ -1156,8 +1156,8 @@ export function consultationsHtml(
   listed: PriceLookup,
 ): string {
   if (log.consultations.length === 0) {
-    return '<div class="empty">No consultations yet. One happens when an AI calls <code>consult</code> — stuck, or because the cadence asked for one —'
-      + ' the <b>Consultant</b> tab of ConnectOtherAIs Settings says who it asks.</div>';
+    return '<div class="empty">No consultations yet. One happens when an AI calls <code>cons</code>, at a fixed step of a work or because it is stuck.'
+      + ' <b>Cons &amp; consask</b> in ConnectOtherAIs Settings says who it asks.</div>';
   }
 
   const rows = log.consultations.map((one) => `<tr data-started="${startedMsOf(one.startedUtc)}">

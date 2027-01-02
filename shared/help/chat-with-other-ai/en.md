@@ -15,7 +15,7 @@ A long answer is not always a clear one. The model that wrote it would explain i
 
 ## setup
 
-On **Models** in Settings, tick **chat** on at least one model. A chat can run on Claude, Codex, Antigravity, or a model of a Team server.
+On **Models** in Settings, tick **chat** on at least one model. A chat can run on Claude, Codex or Antigravity. You cannot tick it on a model of a Team server. Such a model answers only if it was your chat model before Settings had the tab **Models**.
 
 The rest is in Settings, tab **Chat**. Everything there is saved as you type.
 

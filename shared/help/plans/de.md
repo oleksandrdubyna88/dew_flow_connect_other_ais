@@ -1,4 +1,4 @@
-<!-- en: 6a780669f5a9 -->
+<!-- en: 5d7dc3c786b3 -->
 <!-- words: Arbeitsplan, Plan, feature.yaml, Epoche, Epic, Story, Baum, Fortschritt, Stand, Status, fertig, Token, Kosten, Zeit, Bericht, Prüfung des Plans, definition of done, plans, work plan -->
 # Arbeitspläne: sehen, wie weit die Arbeit ist
 
@@ -25,7 +25,7 @@ Der Tab braucht den coai-Server (`coai-mcp`) auf diesem Computer.
 
 ## usage
 
-Öffnen Sie die Settings und wählen Sie den Tab **Plans**, oder führen Sie in der Befehlspalette **CoAI: show the plans** (Pläne anzeigen) aus.
+Öffnen Sie die Settings und wählen Sie den Tab **Plans**, oder führen Sie in der Befehlspalette **ConnectOtherAIs: Show the plans** (Pläne anzeigen) aus.
 
 - coai sucht Pläne in den Ordnern, die in VS Code offen sind. **Open a plan by path** (Plan über den Pfad öffnen) öffnet jeden anderen. Gibt es mehrere Pläne, hat jeder oben einen Knopf.
 - Der kleine Pfeil neben einem Namen klappt auf und zu, was darunter liegt.

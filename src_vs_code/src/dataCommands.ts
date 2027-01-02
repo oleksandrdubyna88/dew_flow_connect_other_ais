@@ -473,8 +473,8 @@ export async function moveDataDirectory(
   // it did — and since the sidecars are copied WITH it, the rounds in them travel too. Refusing on
   // one made this feature unreachable for every installation that had ever been killed. (codex.)
   const sidecars = sourceWarning(activity);
-  // The logs of a PARTITIONED installation are in the ROOT, not in the folder being copied, so this
-  // move cannot take them — and it must not let that be discovered afterwards. All three reviewers
+  // A server before coai-mcp 0.30.0 wrote the logs of a PARTITIONED installation to the ROOT, not to the folder being
+  // copied, so this move cannot take those — and it must not let that be discovered afterwards. All three reviewers
   // of the plan round found it, one rating it Blocking: the logs would stay on the machine somebody
   // is about to reformat, which is the exact thing they moved their data to avoid.
   //

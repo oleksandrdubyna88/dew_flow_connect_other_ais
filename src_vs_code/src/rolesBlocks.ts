@@ -146,12 +146,12 @@ ${promptHead(prompt, shipped)}
   </div>`;
 }
 
-/** A prompt's label and purpose — readonly on a shipped one, whose picker entry is the product's. */
+/** A prompt's label and purpose — readonly on a shipped one, whose words are the product's. */
 function promptHead(prompt: PromptShown, shipped: boolean): string {
   const readonly = shipped ? ' readonly' : '';
 
-  return `      <input type="text" data-field="label" value="${escapeHtml(prompt.label ?? prompt.id)}" placeholder="What the picker shows"${readonly}>
-      <input type="text" class="purpose" data-field="purpose" value="${escapeHtml(prompt.purpose ?? '')}" placeholder="The picker's tooltip"${readonly}>`;
+  return `      <input type="text" data-field="label" value="${escapeHtml(prompt.label ?? prompt.id)}" placeholder="A name for this prompt"${readonly}>
+      <input type="text" class="purpose" data-field="purpose" value="${escapeHtml(prompt.purpose ?? '')}" placeholder="What it is for, in your words"${readonly}>`;
 }
 
 /** Restore for a shipped prompt — nothing to restore while its text is the shipped one — and Remove for one of yours. */
@@ -172,10 +172,8 @@ function unaskableHint(role: RoleRow, texts: Readonly<Record<string, string>>): 
 
   return why.length === 0
     ? ''
-    // "A round that asks its first prompt", not "never": a per-round choice of a later prompt WITH text
-    // is still asked. (CodeRabbit, PR #495.)
-    : `<p class="hint warn">It is switched on, but a round that asks its first prompt will skip it — `
-      + `every round, unless another prompt is chosen for it. ${escapeHtml(why)}</p>`;
+    // A role asks its first prompt and no other: the choice of a prompt per round left with v2.
+    : `<p class="hint warn">It is switched on, but every round skips it. ${escapeHtml(why)}</p>`;
 }
 
 /**

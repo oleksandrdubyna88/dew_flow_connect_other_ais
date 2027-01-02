@@ -24,7 +24,7 @@ The tab needs the coai server (`coai-mcp`) on this computer.
 
 ## usage
 
-Open Settings and choose the tab **Plans**, or run **CoAI: show the plans** from the command palette.
+Open Settings and choose the tab **Plans**, or run **ConnectOtherAIs: Show the plans** from the command palette.
 
 - coai looks for plans in the folders that are open in VS Code. **Open a plan by path** opens any other. With more than one plan, each has a button at the top.
 - The small arrow beside a name folds and unfolds what is under it.

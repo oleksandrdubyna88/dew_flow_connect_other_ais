@@ -133,7 +133,7 @@ function onSwitch(vendor: Vendor, id: string, locked: string): string {
 }
 
 function nameBlock(vendor: Vendor, id: string): string {
-  return `<div><input class="name-edit" data-setting="name" data-vendor="${id}" value="${escapeHtml(vendor.name ?? '')}" placeholder="${id}" aria-label="Display name">`
+  return `<div><input type="text" class="name-edit" data-setting="name" data-vendor="${id}" value="${escapeHtml(vendor.name ?? '')}" placeholder="${id}" aria-label="Display name">`
     + `<div class="sub">${escapeHtml(accessOf(vendor.runtime).label)} · ${escapeHtml(vendor.runtime)} · id <code>${id}</code></div></div>`;
 }
 

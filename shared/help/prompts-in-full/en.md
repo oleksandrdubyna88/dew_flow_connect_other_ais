@@ -15,7 +15,7 @@ An answer is as good as its question. When you can read the question, you can ju
 
 ## setup
 
-Nothing. Open the Settings page at **Prompts & Commands**, or run **ConnectOtherAIs: CoAI: Prompts and Commands** from the command palette. The list comes from the installed MCP server.
+Nothing. Open the Settings page at **Prompts & Commands**, or run **ConnectOtherAIs: Prompts and Commands** from the command palette. The list comes from the installed MCP server.
 
 ## usage
 

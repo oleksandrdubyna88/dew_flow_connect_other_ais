@@ -416,7 +416,7 @@ export function bucketAt(row: RoleRow, stage: string): RoleBucket {
 /**
  * Why this role cannot be asked anything, or empty when it can — issue #338.
  *
- * <p>A round asks a role its FIRST prompt unless a per-round choice says otherwise, and the server
+ * <p>A round asks a role its FIRST prompt, and the server
  * skips a role whose prompt has no text (`RolePrompts.Has`, blank counting as none). A role this
  * product ships always has text: its prompts are in the binary. A role of one's own has text only when
  * somebody wrote it — and every new role starts without. The sentence names the role by the NAME a
@@ -450,7 +450,7 @@ function orElse(text: string | undefined, fallback: string): string {
   return trimmed.length > 0 ? trimmed : fallback;
 }
 
-/** The prompt a round asks when nobody chose another for it — the first, by position. */
+/** The prompt a round asks — the first, by position. */
 function firstPrompt(row: RoleRow): PromptRow | undefined {
   return (row.prompts ?? [])[0];
 }
