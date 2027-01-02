@@ -2,6 +2,16 @@
   "group": "settings",
   "place": 20,
   "oldIds": [],
-  "covers": {},
-  "pictures": {}
+  "covers": {
+    "command:coai.openPromptsPage": "CoAI: Prompts and Commands",
+    "place:promptsCommands": "**Prompts & Commands**",
+    "setting:coai.conventionsSource": "`coai.conventionsSource`"
+  },
+  "pictures": {
+    "page": {
+      "width": 900,
+      "height": 664,
+      "page": "7a653aa412ecadb8"
+    }
+  }
 }
