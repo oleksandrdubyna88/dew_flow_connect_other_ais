@@ -33,10 +33,17 @@ public sealed class TheBackupReadsTheSettingsFileTests : IDisposable
         _home.Dispose();
     }
 
-    private JsonElement Run(params string[] args)
+    private JsonElement Run(params string[] args) => RunWith([], args);
+
+    private JsonElement RunWith(Dictionary<string, string> environment, params string[] args)
     {
         var info = OneShotProcess.StartInfo(_data, args);
         WithoutBackupKeys(info);
+        foreach (var (name, value) in environment)
+        {
+            info.Environment[name] = value;
+        }
+
         var (code, stdout, stderr) = OneShotProcess.Run(info, Deadline);
         code.Should().Be(0, stdout + stderr);
 
@@ -64,6 +71,8 @@ public sealed class TheBackupReadsTheSettingsFileTests : IDisposable
 
         Directory.EnumerateFiles(_share, "*", SearchOption.AllDirectories).Should().Contain(file => new FileInfo(file).Length > 0);
         Run("--backup-status").GetProperty("lastSuccess").ValueKind.Should().Be(JsonValueKind.Object);
+
+        RunWith(new() { [BackupKeys.Directory] = _home.Path }, "--backup-status").GetProperty("folder").GetString().Should().Be(_home.Path, "what a client's own entry says still wins");
     }
 
     [Fact]

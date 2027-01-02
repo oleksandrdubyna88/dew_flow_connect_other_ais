@@ -79,9 +79,12 @@ test('the backup folder a person chooses is in the file the server reads, with t
     await press('coai.changeDataDirectory');
     await until(() => backsUpInto(join(moved, 'settings.json')) === chosen, 'the same settings in the new data folder');
 
-    state.update = async () => { throw new Error('refused'); };
+    const askedToKeep: string[] = [];
+    state.update = async (key) => { askedToKeep.push(key); throw new Error('refused'); };
     (editor.vscode['window'] as Record<string, unknown>)['showOpenDialog'] = async () => [{ fsPath: refused }];
     await press('coai.changeDataDirectory');
+    assert.ok(askedToKeep.length > 0, 'the choice came as far as the refusal');
+    await entry.deactivate();
     await new Promise((resolve) => { setTimeout(resolve, 300); });
     assert.deepEqual(readdirSync(refused), [], 'nothing is written into a folder that was refused');
   } finally {
