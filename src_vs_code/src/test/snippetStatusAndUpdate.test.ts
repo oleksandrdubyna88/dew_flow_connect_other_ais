@@ -28,7 +28,7 @@ const TEMPLATE = readFileSync(join(process.cwd(), '..', 'shared', 'gate-rules', 
 const FRESH = TEMPLATE.slice(TEMPLATE.indexOf('<!-- coai-snippet v')).split('{{source}}').join(DEFAULT_CONVENTIONS_SOURCE).trimEnd();
 
 /** A two-marker block one version behind, with words that differ from the fresh ones. */
-const STALE_BLOCK = FRESH.replace('<!-- coai-snippet v23 -->', '<!-- coai-snippet v21 -->').replace('then tests, ', 'then the old words, ');
+const STALE_BLOCK = FRESH.replace('<!-- coai-snippet v24 -->', '<!-- coai-snippet v23 -->').replace('then tests, ', 'then the old words, ');
 
 const BEFORE = '# Project instructions\n\nRead RULES.md first.\r\n\n';
 const AFTER = '\n\n## Our own section\n\nKeep this exactly — trailing spaces too.  \n';

@@ -89,7 +89,7 @@ public sealed partial class PanelService
 
         return new Standing(
             root, branch, session?.State.RepoPath ?? root, session, step.Length > 0 ? step : ConsultSteps.Of(session?.State),
-            session is null ? 0 : ConsultDuties.FileOf(session.State, step), Named: step.Length > 0);
+            session is null ? 0 : ConsultDuties.FileOf(PlaceOf(session), step), Named: step.Length > 0);
     }
 
     private async Task<string> BranchOfAsync(string repo, CancellationToken ct)
@@ -112,7 +112,7 @@ public sealed partial class PanelService
             return (null, $"no session for this repo+branch ('{at.Branch}') — call open first; a step belongs to a session. Without a step, cons needs none");
         }
 
-        if (ConsultDuties.AskRefusal(session.State, session.Duties, at.Step, input.Problem) is { Length: > 0 } refusal)
+        if (ConsultDuties.AskRefusal(PlaceOf(session), session.Duties, at.Step, input.Problem) is { Length: > 0 } refusal)
         {
             return (null, refusal);
         }
@@ -131,6 +131,11 @@ public sealed partial class PanelService
             var file = Path.Combine(GateFiles.FolderOf(_settings.DataDir, session.State.SessionId, gate, at.File), "variants.reviewed.json");
 
             return (File.Exists(file) ? SharedRead.Text(file) : string.Empty, string.Empty);
+        }
+
+        if (at.Step == ConsultSteps.GateManual)
+        {
+            return (_manual.ChecksOf(session), string.Empty);
         }
 
         return at.Step == ConsultSteps.AfterPlan ? await PlanOfAsync(at, input, ct) : (string.Empty, string.Empty);
@@ -210,6 +215,7 @@ public sealed partial class PanelService
         {
             ConsultSteps.BeforePlan => "Now write the plan. " + ConsultDuties.Instruction(ConsultSteps.AfterPlan),
             ConsultSteps.AfterPlan => "Now correct the plan where the answers convince you, then call review_plan.",
+            ConsultSteps.GateManual => "Now correct the tests where the answers convince you, then call show_manual_tests.",
             _ => "Now correct the file where the answers convince you, then call show_variants.",
         });
     }
@@ -240,7 +246,7 @@ public sealed partial class PanelService
     private async Task<bool> SettleAsync(Standing at, ConsultDuty had)
     {
         using var claim = await ClaimAsync(at);
-        if (claim is null || _store.Load(at.SessionPath, at.Branch) is not { Duties: { } duties } now || !StillThere(now.State, at))
+        if (claim is null || _store.Load(at.SessionPath, at.Branch) is not { Duties: { } duties } now || !StillThere(now, at))
         {
             return false;
         }
@@ -250,8 +256,11 @@ public sealed partial class PanelService
         return true;
     }
 
-    private static bool StillThere(SessionState now, Standing at) =>
-        now.SessionId == at.SessionId && ConsultDuties.AskableNow(now).Contains(at.Step) && ConsultDuties.FileOf(now, at.Step) == at.File;
+    private bool StillThere(PersistedSession now, Standing at) =>
+        now.State.SessionId == at.SessionId && PlaceOf(now) is var place && ConsultDuties.AskableNow(place).Contains(at.Step) && ConsultDuties.FileOf(place, at.Step) == at.File;
+
+    /// <summary>The session with the round of manual tests that would be shown next: that number is in the record of the tests, not in the session.</summary>
+    private ConsultPlace PlaceOf(PersistedSession session) => _manual.PlaceOf(session);
 
     private async Task<SessionClaim?> ClaimAsync(Standing at)
     {
@@ -285,8 +294,17 @@ public sealed partial class PanelService
         _settings.OwesConsultations ? ConsultDuties.Refusal(session.State, session.Duties) : string.Empty;
 
     /// <summary>The consultation owed now, as an instruction; empty when none is.</summary>
-    private string OwedStep(SessionState state, IReadOnlyList<ConsultDuty>? duties) =>
-        _settings.OwesConsultations ? ConsultDuties.Instruction(ConsultDuties.Owed(state, duties)) : string.Empty;
+    private string OwedStep(PersistedSession session) =>
+        _settings.OwesConsultations ? ConsultDuties.Instruction(ConsultDuties.Owed(PlaceOf(session), session.Duties)) : string.Empty;
+
+    /// <summary>
+    /// Why a new round of manual tests may not be shown yet, or nothing. Work that this checkout has no session for owes nothing: a step belongs to a session, and the tests of another
+    /// agent's work must not be stuck.
+    /// </summary>
+    private string ManualRefusal(ManualTests.ManualPlace at, Core.ManualTests.ManualHistory history) =>
+        _settings.OwesConsultations && _store.Load(at.RepoPath, history.Record.Branch) is { } session && session.State.SessionId == history.Record.SessionId
+            ? ConsultDuties.Refusal(PlaceOf(session) with { ManualWaits = false }, session.Duties)
+            : string.Empty;
 
     /// <summary>Whom nobody heard before this plan, for the plan round's own line about what was not reviewed.</summary>
     private string NotHeardBeforeThePlan(PersistedSession session) =>

@@ -122,7 +122,7 @@ const ask = (side: GateSide, args: readonly string[], call: SideCall): Promise<S
 
 const noRows = (run: SideRun): string => (run.code === 0 ? 'its answer could not be read' : whyNot(run, LIST));
 
-const moreIn = (read: { readonly more?: true }): { readonly more?: true } => (read.more === undefined ? {} : { more: read.more });
+const moreIn = ({ more, features }: Pick<SideGates, 'more' | 'features'>): Pick<SideGates, 'more' | 'features'> => ({ ...(more === undefined ? {} : { more }), ...(features === undefined ? {} : { features }) });
 
 /** A listing of another side. Without its `dataDir` the server passed the flag over, so the list may be of another folder: that server needs the update. */
 function listed(side: GateSideName, run: SideRun): SideGates {
@@ -158,6 +158,13 @@ function unanswered(side: GateSideName, run: SideRun): GateChooseResult | undefi
   }
 
   return { type: 'result', done: false, sentence: `${leadOf(side, run)}: ${whyNot(run, CHOICE).replace(/\.$/, '')}.` };
+}
+
+/** A call of the manual tests, with the words for a side that did not answer itself. */
+function ranManual(row: OtherRow, run: SideRun): { readonly code: number; readonly output: string; readonly why?: string } {
+  const said = unanswered(row.side, run);
+
+  return { code: run.code, output: run.output, ...(said === undefined ? {} : { why: said.sentence }) };
 }
 
 function leadOf(side: GateSideName, run: SideRun): string {
@@ -252,6 +259,24 @@ export class GateSides {
     }
 
     return unanswered(row.side, run) ?? way.result(run.code, run.output);
+  }
+
+  /**
+   * One call of the manual tests (issue #1264) on the side that owns the round. `why` is there when that side gave no answer of its own.
+   *
+   * @param input what goes to its stdin: the person's answers, and only they. A recorded answer is shown at once, like a choice
+   */
+  async manual(row: OtherRow, args: readonly string[], ms: number, input?: string): Promise<{ readonly code: number; readonly output: string; readonly why?: string }> {
+    const [mode, ...rest] = args;
+    if (input === undefined) {
+      return ranManual(row, await this.onSideOf(row, [mode!, CLAUDE_FOLDER, ...rest], { ms, maxBytes: PAGE.maxBytes }));
+    }
+    const run = await this.onSideOf(row, [mode!, CLAUDE_FOLDER, ...rest], { ms, maxBytes: PAGE.maxBytes, input });
+    if (run.code === 0) {
+      this.decide({ ...row, state: 'answered', decided: new Date(this.now()).toISOString() });
+    }
+
+    return ranManual(row, run);
   }
 
   /** A side that is read only on a press shows the recorded choice at once; any other side is read again ({@link again}). */

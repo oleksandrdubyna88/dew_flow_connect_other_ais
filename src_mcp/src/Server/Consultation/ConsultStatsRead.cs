@@ -34,19 +34,22 @@ internal static class ConsultStatsRead
 
         var sessions = new SessionStore(dataDir);
 
-        return (repoPath, branch) => Standing(sessions, repoPath, branch);
+        return (repoPath, branch) => Standing(sessions, dataDir, repoPath, branch);
     }
 
     /// <remarks>The file as it lies, and not <c>Load</c>: that one may convert an old session on disk, and this is a read — of another program's folder, with <c>--claude-folder</c>.</remarks>
-    private static IReadOnlyDictionary<string, string> Standing(SessionStore sessions, string repoPath, string branch)
+    private static IReadOnlyDictionary<string, string> Standing(SessionStore sessions, string dataDir, string repoPath, string branch)
     {
         try
         {
-            return sessions.LoadFile(sessions.FileFor(repoPath, branch)) is { Duties: not null } session
-                ? ConsultSteps.Owable
-                    .Select(step => (Step: step, Word: ConsultDuties.Standing(session.State, session.Duties, step)))
-                    .ToDictionary(one => one.Step, one => one.Word)
-                : new Dictionary<string, string>();
+            if (sessions.LoadFile(sessions.FileFor(repoPath, branch)) is not { Duties: not null } session)
+            {
+                return new Dictionary<string, string>();
+            }
+
+            var place = ManualTests.ManualGate.PlaceOf(session.State, ManualTests.ManualFiles.OfSession(dataDir, session.State.SessionId).LastOrDefault());
+
+            return ConsultSteps.Owable.ToDictionary(step => step, step => ConsultDuties.Standing(place, session.Duties, step));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or SessionStoreException)
         {

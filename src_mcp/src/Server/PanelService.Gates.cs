@@ -484,7 +484,7 @@ public sealed partial class PanelService
         GateFiles.FileIdOf(session.State.SessionId, gate, fileNumber), session.State.SessionId, session.State.RepoPath, session.State.Branch,
         GateFiles.Word(gate), fileNumber, file.Title, GateFiles.Sha256(session.PlanText), GateFiles.Sha256(json), string.Empty,
         string.Empty, string.Empty, _gateClock.GetUtcNow().UtcDateTime, _settings.PickerOf(gate), GateStates.Reviewed, null,
-        CardsOf(file), file.Recommended);
+        CardsOf(file), file.Recommended, RepoName: RepositoryName.Of(session.State.RepoPath));
 
     private static IReadOnlyList<GateCard> CardsOf(GateVariantsFile file) =>
         [.. file.Variants.Select(v => new GateCard(v.Id, v.Name, v.Summary, v.Good, v.Bad, v.Effort, v.Risk))];

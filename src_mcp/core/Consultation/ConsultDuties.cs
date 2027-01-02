@@ -39,9 +39,19 @@ public sealed record ConsultDuty(string Step, int File, string State, string Cal
     public string Said { get => field ?? string.Empty; init; } = string.Empty;
 }
 
+/// <summary>Where a work stands for its consultations: the session, and the round of manual tests that would be shown next.</summary>
+/// <param name="ManualRound">The number the next round gets; 0 when nothing waits for a person. The session does not know it: the record of the manual tests does (issue #1264).</param>
+/// <param name="ManualWaits">A round is before the person already, so none is owed; one that replaces it is a new one.</param>
+public readonly record struct ConsultPlace(SessionState State, int ManualRound = 0, bool ManualWaits = false)
+{
+    public static implicit operator ConsultPlace(SessionState state) => new(state);
+
+    internal bool TakesManualTests => ManualRound > 0 && State is { Stage: Stage.Done, AwaitingResolve: false };
+}
+
 /// <summary>
 /// Which consultation a session owes now (issue #1266): one before the plan is written, one over the written plan, and one over each
-/// drawing of a gate after its review round.
+/// drawing of a gate after its review round, and one before each round of manual tests.
 /// </summary>
 /// <remarks>
 /// <para>Pure, over the session's state and the duties it keeps. A session without the list was opened by an older version and owes
@@ -56,32 +66,34 @@ public static class ConsultDuties
     public static bool NoPlanRoundYet(SessionState state) => state is { RoundsRunThisStage: 0, PlanProceeded: false, AwaitingResolve: false };
 
     /// <summary>The step owed now, or nothing.</summary>
-    public static string Owed(SessionState state, IReadOnlyList<ConsultDuty>? duties) =>
-        duties is null ? string.Empty : AskableNow(state).FirstOrDefault(step => !Settled(state, duties, step)) ?? string.Empty;
+    public static string Owed(ConsultPlace state, IReadOnlyList<ConsultDuty>? duties) =>
+        duties is null || (state.TakesManualTests && state.ManualWaits) ? string.Empty : AskableNow(state).FirstOrDefault(step => !Settled(state, duties, step)) ?? string.Empty;
 
-    public static ConsultDuty? Find(SessionState state, IReadOnlyList<ConsultDuty>? duties, string step)
+    public static ConsultDuty? Find(ConsultPlace state, IReadOnlyList<ConsultDuty>? duties, string step)
     {
         var file = FileOf(state, step);
 
         return duties?.FirstOrDefault(duty => duty.Step == step && duty.File == file);
     }
 
-    public static bool Settled(SessionState state, IReadOnlyList<ConsultDuty>? duties, string step) => Find(state, duties, step) is not null;
+    public static bool Settled(ConsultPlace state, IReadOnlyList<ConsultDuty>? duties, string step) => Find(state, duties, step) is not null;
 
     /// <summary>The gate's file the step is about: its number now, so a new drawing begins with nothing settled.</summary>
-    public static int FileOf(SessionState state, string step) => ConsultSteps.GateOf(step) is { } gate ? state.TrackOf(gate).FileNumber : 0;
+    public static int FileOf(ConsultPlace state, string step) =>
+        step == ConsultSteps.GateManual ? state.ManualRound : ConsultSteps.GateOf(step) is { } gate ? state.State.TrackOf(gate).FileNumber : 0;
 
     /// <summary>The steps a call may name at this moment, in the order they are owed.</summary>
-    public static IReadOnlyList<string> AskableNow(SessionState state) => state switch
+    public static IReadOnlyList<string> AskableNow(ConsultPlace place) => place.TakesManualTests ? [ConsultSteps.GateManual] : AskableIn(place.State);
+
+    private static IReadOnlyList<string> AskableIn(SessionState state) => state switch
     {
         { IsDocumentSession: true } or { IsFeatureSession: true } => [],
         { Stage: Stage.PlanReview } => NoPlanRoundYet(state) ? [ConsultSteps.BeforePlan, ConsultSteps.AfterPlan] : [],
-        // The manual tests gate (issue #1264) adds its stage here and its word to ConsultSteps.Owable.
         _ => RoundMachine.OpenGate(state) is { } gate && state.TrackOf(gate).ReviewResolved && !state.AwaitingResolve ? [ConsultSteps.OfGate(gate)] : [],
     };
 
     /// <summary>Why this call may not carry the step it names, or nothing. Asked before anything is sent, so a refusal costs no call.</summary>
-    public static string AskRefusal(SessionState state, IReadOnlyList<ConsultDuty>? duties, string step, string problem)
+    public static string AskRefusal(ConsultPlace state, IReadOnlyList<ConsultDuty>? duties, string step, string problem)
     {
         if (!ConsultSteps.Owable.Contains(step))
         {
@@ -94,11 +106,11 @@ public static class ConsultDuties
             : WrongProblem(state, duties, step, problem);
     }
 
-    private static string WrongMoment(SessionState state, IReadOnlyList<ConsultDuty> duties, string step)
+    private static string WrongMoment(ConsultPlace state, IReadOnlyList<ConsultDuty> duties, string step)
     {
         if (!AskableNow(state).Contains(step))
         {
-            return NotNow(state, step);
+            return NotNow(state.State, step);
         }
 
         return step == ConsultSteps.AfterPlan && !Settled(state, duties, ConsultSteps.BeforePlan)
@@ -106,11 +118,13 @@ public static class ConsultDuties
             : string.Empty;
     }
 
-    private static string NotNow(SessionState state, string step) => ConsultSteps.GateOf(step) is { } gate
+    private static string NotNow(SessionState state, string step) => step == ConsultSteps.GateManual
+        ? $"{step} is asked when the last tests round is resolved and a check for the person is open, before show_manual_tests — this work is not there (stage: {state.Stage})"
+        : ConsultSteps.GateOf(step) is { } gate
         ? $"{step} is asked after the review round of the {GateSentences.Word(gate)} gate's file was resolved and before show_variants — this session is not there (stage: {state.Stage})"
         : $"{step} is asked before the first plan round, and this session is past it (stage: {state.Stage}) — call cons without a step";
 
-    private static string WrongProblem(SessionState state, IReadOnlyList<ConsultDuty> duties, string step, string problem)
+    private static string WrongProblem(ConsultPlace state, IReadOnlyList<ConsultDuty> duties, string step, string problem)
     {
         if (problem.Trim().Length < MinProblem)
         {
@@ -143,17 +157,19 @@ public static class ConsultDuties
             $"Call cons with step: \"{ConsultSteps.AfterPlan}\" and the written plan (planText, committedPlan or featureFolder, as for review_plan): in problem say what changed since {ConsultSteps.BeforePlan} and where the plan is weakest. Correct the plan, then call review_plan.",
         ConsultSteps.GateArchitecture or ConsultSteps.GateDesign =>
             $"Call cons with step: \"{step}\" before show_variants: coai sends the variants file itself; in problem say what the variants differ in and what you are unsure of. Correct the file, then call show_variants.",
+        ConsultSteps.GateManual =>
+            $"Call cons with step: \"{ConsultSteps.GateManual}\" before show_manual_tests: coai sends the checks it knows; in problem put the steps as the person will read them and say which one you doubt. Ask whether each really needs a person. Correct the text, then call show_manual_tests.",
         _ => string.Empty,
     };
 
     /// <summary>The refusal of the call that came without the consultation, or nothing.</summary>
-    public static string Refusal(SessionState state, IReadOnlyList<ConsultDuty>? duties) =>
+    public static string Refusal(ConsultPlace state, IReadOnlyList<ConsultDuty>? duties) =>
         Owed(state, duties) is { Length: > 0 } step
             ? $"the consultation {step} was not had yet. {Instruction(step)} A consultant that does not answer does not stop you: the call only has to end."
             : string.Empty;
 
     /// <summary>Whom nobody heard at the steps a round or a page rests on, for its own line; empty when all of them answered.</summary>
-    public static string NotHeard(SessionState state, IReadOnlyList<ConsultDuty>? duties, params IReadOnlyList<string> steps)
+    public static string NotHeard(ConsultPlace state, IReadOnlyList<ConsultDuty>? duties, params IReadOnlyList<string> steps)
     {
         var said = steps.Select(step => Find(state, duties, step)).OfType<ConsultDuty>()
             .Where(duty => duty.State != ConsultDutyStates.Answered)
@@ -165,7 +181,7 @@ public static class ConsultDuties
     /// <summary>
     /// How a step of this work stands, for the statistics page. Empty when coai does not know: an older session, or the demand switched off.
     /// </summary>
-    public static string Standing(SessionState state, IReadOnlyList<ConsultDuty>? duties, string step)
+    public static string Standing(ConsultPlace state, IReadOnlyList<ConsultDuty>? duties, string step)
     {
         if (duties is null)
         {
@@ -173,10 +189,16 @@ public static class ConsultDuties
         }
 
         return !ConsultSteps.Owable.Contains(step) ? ConsultDutyStates.NotNeeded
+            : step == ConsultSteps.GateManual ? OfTheManualTests(state, duties)
             : Find(state, duties, step) is { } had ? had.State
-            : StillComing(state, step) ? ConsultDutyStates.NotYet
+            : StillComing(state.State, step) ? ConsultDutyStates.NotYet
             : ConsultDutyStates.NotNeeded;
     }
+
+    /// <summary>The newest round that was asked about, unless one that nobody was asked about is owed now.</summary>
+    private static string OfTheManualTests(ConsultPlace place, IReadOnlyList<ConsultDuty> duties) =>
+        Owed(place, duties) == ConsultSteps.GateManual ? ConsultDutyStates.NotYet
+        : duties.Where(duty => duty.Step == ConsultSteps.GateManual).MaxBy(duty => duty.File)?.State ?? ConsultDutyStates.NotNeeded;
 
     private static bool StillComing(SessionState state, string step) => ConsultSteps.GateOf(step) is { } gate
         ? state.Declarations is { } declared && declared.Declares(gate) && !state.TrackOf(gate).Chosen

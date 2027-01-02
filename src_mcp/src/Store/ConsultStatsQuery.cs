@@ -9,7 +9,7 @@ namespace CoaiMcp.Store;
 /// <remarks>
 /// <para>Counted in the database and not over a page of rows: the counts are of the whole period whatever <c>--limit</c> is.</para>
 /// <para>The period's calls are first put into two TEMPORARY tables of this connection — the file is opened read-only and stays so — from the
-/// tables of step 29 and, for what an older version wrote, from <c>consultations</c> and <c>question_consults</c>: those read as the step
+/// tables of step 30 and, for what an older version wrote, from <c>consultations</c> and <c>question_consults</c>: those read as the step
 /// <c>before_version</c>, a whole conversation as one call, because that is all they kept.</para>
 /// </remarks>
 internal static class ConsultStatsQuery
@@ -17,7 +17,7 @@ internal static class ConsultStatsQuery
     public const int MostWorks = 50;
     public const int MostCalls = 200;
 
-    /// <summary>Nothing at all for a database from before step 29: absent is "this file cannot say", which is not a zero.</summary>
+    /// <summary>Nothing at all for a database from before step 30: absent is "this file cannot say", which is not a zero.</summary>
     public static ConsultStats? Read(SqliteConnection db, string since, ConsultCallsAsked asked, ConsultDutiesOf? duties)
     {
         if (!RoundsQuery.HasColumn(db, "consult_calls", "id"))

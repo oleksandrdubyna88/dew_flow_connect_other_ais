@@ -14,7 +14,7 @@ public static class ConsultSteps
     public const string GateArchitecture = "gate_architecture";
     public const string GateDesign = "gate_design";
 
-    /// <summary>The manual tests gate (issue #1264). The word is reserved here; the gate itself ships separately, and it is wired in <see cref="ConsultDuties"/>.</summary>
+    /// <summary>A round of manual tests (issue #1264): no stage of the session, so its number comes with <see cref="ConsultPlace"/>.</summary>
     public const string GateManual = "gate_manual";
     public const string Code = "code";
     public const string Tests = "tests";
@@ -30,7 +30,7 @@ public static class ConsultSteps
         [BeforePlan, AfterPlan, GateArchitecture, GateDesign, GateManual, Code, Tests, Other, BeforeVersion];
 
     /// <summary>The steps a caller may name in <c>cons</c>: the ones a session can owe.</summary>
-    public static IReadOnlyList<string> Owable { get; } = [BeforePlan, AfterPlan, GateArchitecture, GateDesign];
+    public static IReadOnlyList<string> Owable { get; } = [BeforePlan, AfterPlan, GateArchitecture, GateDesign, GateManual];
 
     public static string OfGate(GateKind gate) => gate == GateKind.Design ? GateDesign : GateArchitecture;
 

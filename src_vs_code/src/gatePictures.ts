@@ -43,31 +43,37 @@ const startsAs = (type: string, base64: string): boolean => STARTS[type]?.test(B
 /** The type of a file's bytes, for a picture that is read back. */
 export const typeOf = (bytes: Buffer): string | undefined => Object.keys(STARTS).find((type) => STARTS[type]!.test(bytes.subarray(0, 16).toString('hex')));
 
+const NUMBERS: readonly number[] = Array.from({ length: 99 }, (_one, at) => at + 1);
+
 /** The next number: a picture keeps its own when another one goes, because the note may name it. */
 function nextNumber(pictures: readonly GatePicture[]): number {
   const next = Math.max(0, ...pictures.map((one) => one.n)) + 1;
 
-  return next <= 99 ? next : [1, 2, 3, 4, 5].find((n) => pictures.every((one) => one.n !== n))!;
+  return next <= 99 ? next : NUMBERS.find((n) => pictures.every((one) => one.n !== n))!;
 }
 
-function problemOf(pictures: readonly GatePicture[], base64: string): PictureProblem | undefined {
-  const together = pictures.reduce((sum, one) => sum + bytesIn(one.base64), bytesIn(base64));
+function problemOf(pictures: readonly GatePicture[], others: readonly GatePicture[], { type, base64 }: Pick<GatePicture, 'type' | 'base64'>): PictureProblem | undefined {
+  const together = [...pictures, ...others].reduce((sum, one) => sum + bytesIn(one.base64), bytesIn(base64));
   const rules: readonly (readonly [boolean, PictureProblem])[] = [
-    [bytesIn(base64) > MOST_PICTURE_BYTES, 'tooLarge'], [pictures.length >= MOST_PICTURES, 'tooMany'], [together > MOST_BYTES_TOGETHER, 'tooLargeTogether'],
+    [!startsAs(type, base64), 'notPicture'], [bytesIn(base64) > MOST_PICTURE_BYTES, 'tooLarge'], [pictures.length >= MOST_PICTURES, 'tooMany'], [together > MOST_BYTES_TOGETHER, 'tooLargeTogether'],
   ];
 
   return rules.find(([broken]) => broken)?.[1];
 }
 
-/** The pictures of a note with one more, or why it cannot be added. */
-export function withPicture(pictures: readonly GatePicture[], dataUrl: unknown): { readonly added: GatePicture } | { readonly problem: PictureProblem } {
+/**
+ * The pictures of a note with one more, or why it cannot be added.
+ *
+ * @param others the pictures that are sent together with these (the other answers of a round of manual tests): they share the numbers and the size, not the count
+ */
+export function withPicture(pictures: readonly GatePicture[], dataUrl: unknown, others: readonly GatePicture[] = []): { readonly added: GatePicture } | { readonly problem: PictureProblem } {
   const pasted = pastedImage(String(dataUrl));
   if (pasted === undefined) {
     return { problem: 'notPicture' };
   }
-  const problem = startsAs(pasted.type, pasted.base64) ? problemOf(pictures, pasted.base64) : 'notPicture';
+  const problem = problemOf(pictures, others, pasted);
 
-  return problem === undefined ? { added: { n: nextNumber(pictures), ...pasted } } : { problem };
+  return problem === undefined ? { added: { n: nextNumber([...pictures, ...others]), ...pasted } } : { problem };
 }
 
 /** What the page says it sends: the numbers and the words. Nothing when it names a picture that is not here, or says it otherwise. */

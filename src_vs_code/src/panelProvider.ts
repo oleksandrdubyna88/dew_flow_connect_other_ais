@@ -129,6 +129,8 @@ import { GateSides, isOther } from './gateSides';
 import { type OpenTerminal, serversRoad, terminalPlace } from './gateRoadServers';
 import { wslRoad } from './gateRoadWsl';
 import { type GatePanelHost, gatePanelsOpen, openGatePanel, refreshGatePanels } from './gatePanel';
+import { ManualDrafts } from './manualDraft';
+import { manualPanelsOpen, type ManualRun, openManualPanel, refreshManualPanels } from './manualPanel';
 import { textCopier } from './copyText';
 import { type SavedRecord, SavedRecords } from './sessionRecords';
 import type { LocalHere } from './sessionsLocal';
@@ -335,6 +337,16 @@ interface PanelMessage {
 
 /** This side, as every table names it. */
 const HERE = thisSideLabel(vscode.env.remoteName, process.env['WSL_DISTRO_NAME'] ?? '', hostPlatform());
+
+/** Whether the answers to manual tests stand beside them, as the person left it. */
+const MANUAL_WIDE = 'coai.manualTestsWide';
+
+const anyGatePanel = (): boolean => gatePanelsOpen() || manualPanelsOpen();
+
+/** One call of the manual tests to this window's own `coai-mcp`. */
+const manualHere = (executable: string, args: readonly string[], ms: number, input?: string): Promise<ManualRun> => (executable.length === 0
+  ? Promise.resolve({ code: -1, output: '', why: 'No coai-mcp is installed on this side.' })
+  : serverRun(executable, undefined, input)([...args], ms).catch(() => ({ code: -1, output: '' })));
 
 const openTerminals = (): readonly OpenTerminal[] => vscode.window.terminals.map((one) => ({ name: one.name, ended: one.exitStatus !== undefined, creationOptions: one.creationOptions }));
 
@@ -1125,7 +1137,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     }
   }
 
-  private readonly gatesWatched = (): boolean => this.gatesView?.visible === true || this.gatesPageShown || gatePanelsOpen();
+  private readonly gatesWatched = (): boolean => this.gatesView?.visible === true || this.gatesPageShown || anyGatePanel();
 
   /** One read of the gate files, unless one is running or the server is too old. */
   private readGates(): void {
@@ -1170,6 +1182,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     this.gates = read;
     if (read.kind === 'rows') {
       refreshGatePanels(read.rows);
+      refreshManualPanels(read.rows);
     }
     this.gatesLanded();
   }
@@ -1269,6 +1282,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   private readonly otherGates = new GateSides([...(hostPlatform() === 'win32' ? [wslRoad()] : []), this.serversRoad], (one) => {
     if (one !== undefined && one.unread === undefined) {
       refreshGatePanels(one.rows, one.side.key);
+      refreshManualPanels(one.rows, one.side.key);
     }
     this.gatesLanded();
   }, () => this.gatesPageOpen);
@@ -1288,10 +1302,32 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     if (row === undefined) {
       return;
     }
+    if (row.gate === 'manual') {
+      await this.openManualTests(row);
+      return;
+    }
     await openGatePanel(row, { executable: () => this.serverExecutable(), onChoice: (chosen) => { this.readGatesOf(chosen); }, latest: (one) => this.gateRow(one),
       language: () => this.settings().gateLanguage, others: this.otherGates, ...this.gateWays,
       view: gateViewKept,
       keepView: (change) => this.save(vscode.workspace.getConfiguration('coai'), change.setting, change.value) });
+  }
+
+  /** The answers to manual tests that were not sent yet, on this PC's disk. */
+  private manualDrafts: ManualDrafts | undefined;
+
+  /** Opens the manual tests of a piece of work at one of its rounds (issue #1264). */
+  private openManualTests(row: GateRow): Promise<void> {
+    this.manualDrafts ??= new ManualDrafts(join(this.context.globalStorageUri.fsPath, 'manual-drafts'));
+
+    return openManualPanel(row, {
+      run: (of, args, ms, input) => (isOther(of) ? this.otherGates.manual(of, args, ms, input) : manualHere(this.serverExecutable(), args, ms, input)),
+      drafts: this.manualDrafts,
+      latest: (of) => this.gateRow(gateKey(of)),
+      ...this.gateWays,
+      onSent: (sent) => { this.readGatesOf(sent); },
+      wide: () => this.context.globalState.get(MANUAL_WIDE, true),
+      keepWide: (wide) => { void this.context.globalState.update(MANUAL_WIDE, wide); },
+    });
   }
 
   /** What this window is for the sessions: asked once, it does not change. */

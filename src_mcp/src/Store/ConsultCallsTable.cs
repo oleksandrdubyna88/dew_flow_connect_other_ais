@@ -65,7 +65,7 @@ public static class CallOutcomes
     public const string NotCalled = "not_called";
 }
 
-/// <summary>The writes of schema step 29.</summary>
+/// <summary>The writes of schema step 30.</summary>
 public static class ConsultCallsTable
 {
     /// <summary>A call and its consultants, in one transaction: a call without them would read as one nobody was asked in.</summary>

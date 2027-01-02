@@ -3,7 +3,7 @@ id: "common.coai-review-gate"
 load: "conditional"
 tasks: ["plan","implement","pr"]
 ---
-<!-- coai-snippet v23 -->
+<!-- coai-snippet v24 -->
 ## Multi-model review gate (ConnectOtherAIs)
 
 Work in this repository passes the gates of the `coai` MCP server; its instructions and tool
@@ -23,7 +23,11 @@ descriptions say how.
   `review_variants`, `resolve`, `show_variants`, then wait with `variant_choice`; the code round follows the choice.
 - **Consultations the work owes.** Call `cons` with `step: "before_plan"` before you write a plan, with `step: "after_plan"` over
   the written plan before the first `review_plan`, and with `step: "gate_architecture"` or `step: "gate_design"` after the gate's
-  review round and before `show_variants`. Those calls refuse without it. One that nobody answers counts as made: go on.
+  review round and before `show_variants`, and with `step: "gate_manual"` before each `show_manual_tests`. Those calls refuse without it. One that nobody answers counts as made: go on.
+- **Manual tests.** What only a person can check goes into `acceptance` of `review_tests` as a whole test with `by: "person"`: critical
+  ones only, as few as possible, and only after the release what is impossible before. Show them with `show_manual_tests`, wait with
+  `manual_test_result`, never ask for them in the terminal. No merge and no release while a "before" check is due. Write a skip into
+  the issue, then `record_manual_skip`.
 - **Commands.** When a round's reply carries `commands`, they outrank your own defaults: follow them
   and say which ones you applied.
 - **Questions.** Before you ask the person anything, ask `cons` or `consask`, whichever fits the

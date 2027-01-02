@@ -400,6 +400,9 @@ public sealed record PersistedSession(SessionState State, List<RoundRecord> Roun
         init => field = value ?? [];
     }
 
+    /// <summary>The checks for a person of the last tests round (issue #1264). Null before the first one, and in a session of a server before them.</summary>
+    public Core.ManualTests.TestsRoundChecks? Manual { get; init; }
+
     /// <summary>
     /// Members of this session file in the file that THIS build does not know, kept so that a save by an older build does not
     /// strip what a newer build wrote. Null when the file had none.

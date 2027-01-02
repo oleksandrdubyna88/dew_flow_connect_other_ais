@@ -25,11 +25,19 @@ internal static class ConsultStepPrompt
         ConsultSteps.GateDesign =>
             "THIS STEP: a person will choose between the designs in the file below. Say whether each really solves the stated problem, what is hard "
             + "to understand or to reach with the keyboard, which state is not drawn (empty, long, failed), and which one you would choose and why.",
+        ConsultSteps.GateManual =>
+            "THIS STEP: a person will be asked to try the checks below by hand. Say which of them a program or the AI could do itself, which step a "
+            + "person who did not write the code would not understand or could not do, what they cannot tell apart from a failure, and which critical check is missing.",
         _ => string.Empty,
     };
 
     /// <summary>The heading over what coai hands over itself.</summary>
-    public static string MaterialName(string step) => step == ConsultSteps.AfterPlan ? "The written plan" : "The file with the variants";
+    public static string MaterialName(string step) => step switch
+    {
+        ConsultSteps.AfterPlan => "The written plan",
+        ConsultSteps.GateManual => "The checks for the person",
+        _ => "The file with the variants",
+    };
 
     private static string Read()
     {

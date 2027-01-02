@@ -1,5 +1,6 @@
 import { escapeHtml } from './escapeHtml';
-import { chosenName, type GateCard, gateKey, gatePlace, type GateRow, type GatesRead, gateStateText, isDecided, LOOK_BUTTON, notRead, type OtherGates, ownNotRead, rowsOf, sidesOf, unreadLine, variantName, wordsOf, whenText, whereRead } from './gatesList';
+import { type LogEntry, manualEntries } from './gateLogManual';
+import { allFeatures, allRows, chosenName, type GateCard, gateKey, type GateRow, type GatesRead, gateStateText, isDecided, LOOK_BUTTON, notRead, type OtherGates, ownNotRead, placeHtml, sidesOf, unreadLine, variantName, wordsOf, whenText, whereRead } from './gatesList';
 
 /**
  * The *Gates* tab of the Review rounds page (issue #1228): every gate file that does not wait for the person, on this side and the others. The files that wait are in the sidebar.
@@ -8,11 +9,11 @@ import { chosenName, type GateCard, gateKey, gatePlace, type GateRow, type Gates
  * The rows are HTML from the host, so the page's own script only folds them ({@link GATE_TAB_SCRIPT}). No import of `vscode`.</p>
  */
 export function gateLogHtml(read: GatesRead | undefined, others: OtherGates): string {
-  const rows = [...rowsOf(read), ...sidesOf(others).flatMap((one) => one.rows)]
-    .filter((row) => row.state !== 'waiting')
-    .sort((a, b) => timeOf(b).localeCompare(timeOf(a)));
+  const rows = allRows(read, others);
+  const drawn: readonly LogEntry[] = rows.filter((row) => row.gate !== 'manual' && row.state !== 'waiting').map((row) => ({ time: timeOf(row), html: fileRows(row) }));
+  const entries = [...drawn, ...manualEntries(rows, allFeatures(read, others))].sort((a, b) => b.time.localeCompare(a.time));
 
-  return [tools(read, others), ...ownNotRead(read), ...(rows.length === 0 ? empty(read, others) : [table(rows)]), ...sidesOf(others).filter(notRead).map(unreadLine)].join('\n');
+  return [tools(read, others), ...ownNotRead(read), ...(entries.length === 0 ? empty(read, others) : [table(entries)]), ...sidesOf(others).filter(notRead).map(unreadLine)].join('\n');
 }
 
 /** The time a row is sorted by: of the decision, or of the drawing when nobody decided or an older server does not say when. */
@@ -36,9 +37,9 @@ function empty(read: GatesRead | undefined, others: OtherGates): readonly string
     : `<div class="empty">No decided gate files${escapeHtml(whereRead(others))}. A file comes here once you or the models chose at it; one that waits for you is in the sidebar.</div>`];
 }
 
-const table = (rows: readonly GateRow[]): string => `<table class="gates"><thead><tr>
+const table = (entries: readonly LogEntry[]): string => `<table class="gates"><thead><tr>
   <th>When</th><th>Title</th><th>Chosen</th><th>By</th><th></th>
-</tr></thead><tbody>${rows.map(fileRows).join('')}</tbody></table>`;
+</tr></thead><tbody>${entries.map((one) => one.html).join('')}</tbody></table>`;
 
 /** One file: its row, and under it what the title unfolds. */
 function fileRows(row: GateRow): string {
@@ -46,7 +47,7 @@ function fileRows(row: GateRow): string {
 
   return `<tr>
   <td>${escapeHtml(whenText(timeOf(row)))}${row.decided === undefined ? ' <span class="dim">(drawn)</span>' : ''}</td>
-  <td class="what"><button type="button" class="unfold" data-unfold="${key}" aria-expanded="false">${escapeHtml(row.title)}</button><div class="dim">${row.gate === 'design' ? 'Design' : 'Architecture'} · ${escapeHtml(gatePlace(row))}</div></td>
+  <td class="what"><button type="button" class="unfold" data-unfold="${key}" aria-expanded="false">${escapeHtml(row.title)}</button><div class="dim">${row.gate === 'design' ? 'Design' : 'Architecture'} · ${placeHtml(row)}</div></td>
   <td class="what">${escapeHtml(row.state === 'chosen' ? chosenName(row) : gateStateText(row))}</td>
   <td>${by(row)}</td>
   <td class="actions"><button type="button" data-command="openGate" data-id="${key}">Open</button></td>
@@ -75,6 +76,7 @@ export const GATE_TAB_CSS = `  .gate-tools { display: flex; align-items: center;
   table.gates .unfold::before { content: '▸ '; }
   table.gates .unfold[aria-expanded="true"]::before { content: '▾ '; }
   table.gates .offer { margin: 2px 0; }
+  table.gates .passed { color: color-mix(in srgb, var(--vscode-charts-green) 75%, var(--vscode-foreground)); }
   table.gates .took { font-weight: 600; color: color-mix(in srgb, var(--vscode-charts-green) 75%, var(--vscode-foreground)); }
   table.gates .note { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }`;
 
