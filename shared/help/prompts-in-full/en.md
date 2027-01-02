@@ -35,7 +35,7 @@ There are two lists:
 
 While your own text is in use, the original stands below it under **Shipped text**. Words in double braces, such as `{{task}}`, are filled in by coai. Leave them as they are.
 
-Your text is a file in the folder `prompts` of the data folder. It moves with the data folder, and **Export config** takes it along. Only the text for the Codex coder is not exported.
+Your text is a file in the folder `prompts` of the data folder. It moves with the data folder, and **Export config** takes it along.
 
 **Some prompts are only for reading.** The page says why. Most of them are narrow questions that no review uses at the moment. To edit a chat prompt, press **Open the setting**.
 

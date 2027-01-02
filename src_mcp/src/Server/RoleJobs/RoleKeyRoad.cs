@@ -176,7 +176,7 @@ internal sealed class RoleKeyRoad(KeyPool pool, KeyStoreAccess access, Func<stri
 
                 access.Notify(KeyNotices.Empty(access.NowUtc, switchIsSet: false));
 
-                return "the claude key pool of this device is empty and role jobs do not use the person's own sign-in: add a key (coai-mcp --keys add --label <name>, the token on stdin, or the Keys page); a device with no key yet can set COAI_ROLE_CLAUDE_PERSON_SIGN_IN=1";
+                return "the claude key pool of this device is empty and role jobs do not use the person's own sign-in: add a key (coai-mcp --keys add --label <name>, the token on stdin); a device with no key yet can set COAI_ROLE_CLAUDE_PERSON_SIGN_IN=1";
             case KeyAvailability.Unusable unusable:
                 return Unusable(unusable.EarliestFreeUtc, unusable.Counts) + ", and this role's route has no other vendor: nothing was started";
             default:

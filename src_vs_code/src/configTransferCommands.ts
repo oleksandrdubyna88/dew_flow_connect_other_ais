@@ -12,7 +12,7 @@ import { vendorsFrom } from './vendors';
 import { coaiDataDir } from './dataDir';
 import { notify, notifyAndAsk } from './notify';
 import { oneAtATime } from './oneAtATime';
-import { promptFile, promptsDir } from './rolesPrompts';
+import { overridePath, promptsDir } from './rolesPrompts';
 import { askPerson } from './personWait';
 import { makeDataDirectory } from './dataDirMaker';
 import { refuseUnderMissingRootOnceSettled } from './findingsBoard';
@@ -208,7 +208,7 @@ function hostIo(): ApplyIo {
 }
 
 function pathOf(id: string): string {
-  const file = promptFile(coaiDataDir(), id);
+  const file = overridePath(coaiDataDir(), id);
   if (file === undefined) {
     // `importedConfig` already refused it; reaching here is a caller that skipped that, and must not
     // turn into a path.

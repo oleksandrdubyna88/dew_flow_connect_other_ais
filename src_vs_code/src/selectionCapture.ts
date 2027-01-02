@@ -146,7 +146,7 @@ export interface RunOutcome {
 }
 
 /** The one instruction every refusal ends with, written once so the four cannot drift apart. */
-const THE_WAY_THROUGH = ' — copy it yourself, then use “Chat with other AI” from the right-click menu';
+const THE_WAY_THROUGH = ' — copy it yourself, then use “CoAI: default” or “CoAI: choose” from the right-click menu';
 
 /**
  * The sentence for a capture that landed nothing, chosen by WHERE it stopped and by what could have
@@ -304,7 +304,7 @@ export async function captureSelection(
     // feature and one that works differently here. The menu path needs no synthetic keystroke.
     return {
       text: '',
-      failure: 'copying the selection needs Windows — copy it yourself, then use “Chat with other AI” from the right-click menu',
+      failure: 'copying the selection needs Windows — copy it yourself, then use “CoAI: default” or “CoAI: choose” from the right-click menu',
     };
   }
 

@@ -1,4 +1,4 @@
-import { promptFile, promptsDir } from './rolesPrompts';
+import { overridePath } from './rolesPrompts';
 import { EX_UNKNOWN_MODE } from './setupClients';
 
 /**
@@ -77,14 +77,6 @@ interface Mode {
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const stringOf = (value: unknown): string => (typeof value === 'string' ? value : '');
-
-/**
- * Where the override of a prompt id lives — or nothing, for an id that may not become a path. The id passes the EXISTING guard (`promptFile`: a slug, no reserved device name) part by part,
- * because the server has ids with a dot (`coder.codex`, the file `coder.codex.md`) that the guard alone would refuse; an empty part (`..`, a leading or a trailing dot) fails it.
- */
-export function overridePath(dataDir: string, id: string): string | undefined {
-  return id.split('.').every((part) => promptFile('.', part) !== undefined) ? `${promptsDir(dataDir)}/${id}.md` : undefined;
-}
 
 function problemOf(code: number, what: string): string {
   if (code === EX_UNKNOWN_MODE) {

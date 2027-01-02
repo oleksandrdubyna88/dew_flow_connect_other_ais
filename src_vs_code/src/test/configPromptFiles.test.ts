@@ -4,6 +4,7 @@ import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { promptTexts, readPromptOrAbsent } from '../configPromptFiles';
+import { configFile, importedConfig } from '../configTransfer';
 import { ownedTemp } from './ownedTemp';
 
 /**
@@ -29,6 +30,22 @@ test('a symbolic link in the prompts folder is not read into an export', async (
     }
 
     assert.deepEqual(await promptTexts(dir), {});
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the prompt of the server with a dot in its id is exported and imported back, and a name that could leave the folder is not', async () => {
+  const dir = folder();
+  try {
+    writeFileSync(join(dir, 'coder.codex.md'), 'mine');
+    writeFileSync(join(dir, '..md'), 'no id');
+    const texts = await promptTexts(dir);
+    assert.deepEqual(texts, { 'coder.codex': 'mine' });
+
+    const back = importedConfig(JSON.stringify(configFile({}, { ...texts, '..': 'x', 'a..b': 'x', 'a.': 'x', '../a.b': 'x', 'a.con': 'x', 'con.a': 'x' }, 'x')), {});
+    assert.ok(back.ok);
+    assert.deepEqual(back.prompts, { 'coder.codex': 'mine' });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

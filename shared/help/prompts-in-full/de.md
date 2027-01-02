@@ -1,4 +1,4 @@
-<!-- en: 2b6b6eef5e15 -->
+<!-- en: 83e3b0a57d62 -->
 <!-- words: Prompt, Prompts, Befehle, Text, Anweisungen, System-Prompt, überschreiben, eigener Text, wiederherstellen, Token, Größe, was wird gesendet, Frage an ein Modell, Prompts & Commands -->
 # Prompts & Commands: jeder Text, den coai schickt
 
@@ -36,7 +36,7 @@ Es gibt zwei Listen:
 
 Solange Ihr eigener Text gilt, steht das Original darunter unter **Shipped text** (mitgelieferter Text). Wörter in doppelten geschweiften Klammern, zum Beispiel `{{task}}`, füllt coai aus. Lassen Sie sie, wie sie sind.
 
-Ihr Text ist eine Datei im Ordner `prompts` des Datenordners. Er zieht mit dem Datenordner um, und **Export config** nimmt ihn mit. Nur der Text für den Codex-Coder wird nicht exportiert.
+Ihr Text ist eine Datei im Ordner `prompts` des Datenordners. Er zieht mit dem Datenordner um, und **Export config** nimmt ihn mit.
 
 **Manche Prompts kann man nur lesen.** Die Seite sagt, warum. Die meisten davon sind enge Spezialfragen, die zurzeit keine Prüfung benutzt. Um einen Chat-Prompt zu bearbeiten, klicken Sie auf **Open the setting** (Einstellung öffnen).
 

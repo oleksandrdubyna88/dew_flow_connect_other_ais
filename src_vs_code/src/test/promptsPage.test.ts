@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Plugin } from 'esbuild';
 
-import { chatRow, overridePath, PromptsHost, SAVED_TEXT, type Message, type PromptsPorts, type RunResult } from '../promptsPageHost';
+import { overridePath } from '../rolesPrompts';
+import { chatRow, PromptsHost, SAVED_TEXT, type Message, type PromptsPorts, type RunResult } from '../promptsPageHost';
 import type { DomElement } from './pageDom';
 import { runPage, type PageRun } from './runPage';
 

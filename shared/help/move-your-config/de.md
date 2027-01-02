@@ -1,4 +1,4 @@
-<!-- en: a1f57159e68d -->
+<!-- en: e0e3bdc53a3d -->
 <!-- words: exportieren, importieren, Einstellungsdatei, neuer PC, neuer Computer, Umzug, Kollege, Kollegin, Einstellungen teilen, Einstellungen kopieren, JSON, übertragen, Einstellungen wiederherstellen, Import rückgängig, export config, import config -->
 # Export config und Import config: Ihre Einrichtung mitnehmen
 
@@ -18,7 +18,7 @@ Nichts. Die Datei ist einfaches JSON. Lesen Sie sie, bevor Sie sie verschicken: 
 
 ## usage
 
-**Exportieren:** Klicken Sie in der Titelleiste der coai-Seitenleiste auf **⋯** und dann auf **Export config**. Oder führen Sie in der Befehlspalette **ConnectOtherAIs: Export config** aus. Wählen Sie, wohin die Datei soll. Sie enthält die Einstellungen, die vom Standard abweichen, und die Prompt-Texte, die Sie geschrieben haben, außer dem für den Codex-Coder.
+**Exportieren:** Klicken Sie in der Titelleiste der coai-Seitenleiste auf **⋯** und dann auf **Export config**. Oder führen Sie in der Befehlspalette **ConnectOtherAIs: Export config** aus. Wählen Sie, wohin die Datei soll. Sie enthält die Einstellungen, die vom Standard abweichen, und die Prompt-Texte, die Sie geschrieben haben.
 
 **Importieren:** Wählen Sie im selben Menü **Import config**, oder führen Sie **ConnectOtherAIs: Import config** aus, und wählen Sie die Datei. Bevor sich etwas ändert, fragt coai Sie. Dabei steht:
 

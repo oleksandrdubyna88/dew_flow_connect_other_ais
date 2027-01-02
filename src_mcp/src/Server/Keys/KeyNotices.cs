@@ -67,7 +67,7 @@ internal static class KeyNotices
         Detail = switchIsSet
             ? "The pool holds no key. The switch COAI_ROLE_CLAUDE_PERSON_SIGN_IN is set, so a claude role job uses the person's own sign-in until a key is added."
             : "The pool holds no key, and role jobs do not use the person's own sign-in. A route with only claude models is refused; a route with another vendor runs on that vendor.",
-        Cure = "Add a key: coai-mcp --keys add --label <name> (the token on stdin), or the Keys page. A device with no key yet can set COAI_ROLE_CLAUDE_PERSON_SIGN_IN=1 to run on the person's own sign-in until the first key is added.",
+        Cure = "Add a key: coai-mcp --keys add --label <name> (the token on stdin). A device with no key yet can set COAI_ROLE_CLAUDE_PERSON_SIGN_IN=1 to run on the person's own sign-in until the first key is added.",
         Provider = "claude",
     };
 

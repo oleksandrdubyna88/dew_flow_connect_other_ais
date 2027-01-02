@@ -60,6 +60,14 @@ export function promptFile(dataDir: string, promptId: string): string | undefine
   return promptFileIn(promptsDir(dataDir), promptId);
 }
 
+/**
+ * The file of a prompt the server ships or a person wrote: an id of {@link promptFile}, or several joined by dots, as the server's own `coder.codex`.
+ * Every part passes the same guard, so an empty one (`..`, a dot at either end) is refused like any other bad id.
+ */
+export function overridePath(dataDir: string, id: string): string | undefined {
+  return id.split('.').every((part) => promptFile('.', part) !== undefined) ? `${promptsDir(dataDir)}/${id}.md` : undefined;
+}
+
 /** {@link promptFile} for a caller that already holds the prompts folder — the same rule, never a second copy of it. */
 export function promptFileIn(folder: string, promptId: string): string | undefined {
   if (!PROMPT_ID.test(promptId) || RESERVED_FILE_NAMES.has(promptId)) {

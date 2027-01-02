@@ -11,7 +11,9 @@ import type { AccountsCommand } from './remoteAccountsMessages';
  * `withdraw`, act at once. `copy-install` hands the copier the decision the message check made and nothing else.</p>
  */
 export interface RunSeams {
-  readonly refresh: () => Promise<unknown>;
+  readonly refresh: () => Promise<'start' | 'busy' | 'floor'>;
+  /** *Refresh now* in the first minute after a read: nothing is read, and the person is told so. */
+  readonly tooSoon: () => unknown;
   readonly stop: () => Promise<unknown>;
   readonly start: () => Promise<unknown>;
   /** The ONE question; it writes a grant only when the person chooses *Allow reading*. */
@@ -30,7 +32,7 @@ type Run<K extends AccountsCommand['kind']> = (command: Extract<AccountsCommand,
 /** What each command does, by its kind: one seam each, and `ready` none. */
 const RUN: { readonly [K in AccountsCommand['kind']]: Run<K> } = {
   ready: async () => undefined,
-  refresh: (_command, seams) => seams.refresh(),
+  refresh: async (_command, seams) => (await seams.refresh() === 'floor' ? seams.tooSoon() : undefined),
   stop: (_command, seams) => seams.stop(),
   start: (_command, seams) => seams.start(),
   allow: (_command, seams) => seams.askPermission(),

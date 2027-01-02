@@ -1,4 +1,4 @@
-<!-- en: a1f57159e68d -->
+<!-- en: e0e3bdc53a3d -->
 <!-- words: exportar, importar, export config, import config, archivo de ajustes, configuración, PC nuevo, ordenador nuevo, computadora nueva, compañero, compartir ajustes, copiar ajustes, JSON, trasladar, restaurar ajustes, deshacer la importación -->
 # Export config e Import config: llévese su configuración
 
@@ -18,7 +18,7 @@ Nada. El archivo es JSON normal. Léalo antes de enviarlo: contiene sus prompts 
 
 ## usage
 
-**Para exportar:** pulse **⋯** en la barra de título de la barra lateral de coai y después **Export config**. O ejecute **ConnectOtherAIs: Export config** desde la paleta de comandos. Elija dónde guardar el archivo. Contiene los ajustes que difieren del valor predeterminado y los prompts que usted escribió, excepto el del coder (el que escribe código) de Codex.
+**Para exportar:** pulse **⋯** en la barra de título de la barra lateral de coai y después **Export config**. O ejecute **ConnectOtherAIs: Export config** desde la paleta de comandos. Elija dónde guardar el archivo. Contiene los ajustes que difieren del valor predeterminado y los prompts que usted escribió.
 
 **Para importar:** elija **Import config** en el mismo menú, o ejecute **ConnectOtherAIs: Import config**, y elija el archivo. Antes de cambiar nada, coai le pregunta. Le dice:
 

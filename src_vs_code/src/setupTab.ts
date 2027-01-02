@@ -151,10 +151,10 @@ function clientRow(client: ClientRegistration): string {
   return `<tr><td>${escapeHtml(client.label)}</td><td><code>${escapeHtml(client.path)}</code></td><td><span${tone}>${client.state}</span>${note}</td></tr>`;
 }
 
-/** The clients table: read from each client's own file, never written — the block to paste is the Install button's. */
+/** The clients table: read from each client's own file, never written here — `coai-mcp --setup-clients` is what registers. */
 export function mcpClientsHtml(clients: readonly ClientRegistration[]): string {
   return clients.length === 0 ? '' : `<h3>MCP clients</h3>
-<p class="hint">Read from each client's own config file and never written there. To register coai, use Install the MCP server and paste its block.</p>
+<p class="hint">Read from each client's own config file. coai registers itself in Claude Code and Codex; another client gets the block of <b>Copy the MCP config block</b> by hand.</p>
 <table class="map"><thead><tr><th scope="col">Client</th><th scope="col">File</th><th scope="col">coai</th></tr></thead>
 <tbody>${clients.map(clientRow).join('')}</tbody></table>`;
 }

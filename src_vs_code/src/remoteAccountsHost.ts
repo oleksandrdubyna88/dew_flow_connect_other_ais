@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { byCodeUnit } from './codeUnitOrder';
 import { textCopier } from './copyText';
-import { notifyThen } from './notify';
+import { notify, notifyThen } from './notify';
 import { AccountsDriver, CAN_BE_SHOWN, DriverWorld, RoundSummary, answerCanBeShown } from './remoteAccountsDriver';
 import { AccountsPanel } from './remoteAccountsPanel';
 import { readAccounts } from './remoteAccountsReply';
@@ -108,6 +108,7 @@ class AccountsWindow implements TerminalAccounts {
   private seams(): Parameters<typeof runAccountsCommand>[1] {
     return {
       refresh: () => { this.agyBlocks.clearTransient(); return this.driver.refresh(); },
+      tooSoon: () => notify({ as: 'information', class: 'refusal', source: 'accounts', code: 'accounts-read-a-moment-ago', title: 'The accounts were read less than a minute ago. Press Refresh now again in a minute.' }),
       stop: () => this.driver.stop(),
       start: () => this.driver.start(),
       askPermission: () => this.sessions.askPermission(),

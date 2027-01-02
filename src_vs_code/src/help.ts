@@ -35,7 +35,7 @@ export const HELP = {
   consultTurns:
     'How many question-and-answer turns one consultation may have — five unless you change it. The last turn closes it; a follow-up after that is refused and a fresh problem statement opens a new one. It bounds a conversation that circles.',
   consultCallsPerSession:
-    'How many calls an assistant session may make to the consultant in 24 hours — its first question and every follow-up alike — ten unless you change it. It exists because the failure it prevents is an AI calling the consultant forty times.',
+    'How many calls an assistant session may make to the consultant in 24 hours — its first question and every follow-up alike — a hundred unless you change it. It exists because the failure it prevents is an AI calling the consultant forty times.',
   consultIdleMinutes:
     'A consultation nobody has come back to for this long is closed and its vendor conversation dropped — checked every minute while the server runs. A later question is a new consultation with the whole budget.',
   backup:
@@ -127,7 +127,7 @@ export const HELP = {
     'An engine is answering on the Windows side of this machine and this WSL distro cannot reach it — a distro\'s own 127.0.0.1 is not the Windows host\'s. This writes networkingMode=mirrored into the Windows .wslconfig, after showing you exactly what it will write; then WSL shares the host\'s interfaces and 127.0.0.1 is the right address with nothing else configured. It cannot restart WSL for you — that is `wsl --shutdown` from Windows, and it would terminate the distro this extension is running in. Press it again afterwards to put the setting back: it is global to every distro, docker-desktop included, and some VPN clients dislike it.',
 
   localEndpoint:
-    'The OpenAI-compatible base of a local engine, ending in /v1. Leave it empty to use whatever the probe found on this machine — Ollama on 11434, a vLLM on 8000. Fill it in for anything else: a vLLM on another port, a model server on the network, or an engine the probe cannot see. The probe URL and this base are NOT the same address: Ollama serves its own API at the root and its OpenAI-compatible surface under /v1, and a base without it fails at the first review with a 404 that reads like a model problem.',
+    'The OpenAI-compatible base of a local engine, ending in /v1. Leave it empty to use whatever the probe found on this machine — Ollama on 11434, a vLLM on 8000. Fill it in for anything else: a vLLM on another port, a model server on the network, or an engine the probe cannot see. The probe URL and this base are NOT the same address: Ollama serves its own API at the root and its OpenAI-compatible surface under /v1. coai adds /v1 when you leave it out.',
 
   vendorPrice:
     'What this vendor bills per million tokens, in and out. From YOU, never from a table this product ships: a shipped price list is wrong for anyone on a flat subscription, wrong the first time a vendor changes a price, and wrong silently in both cases. Only Claude reports its own cost; codex and antigravity report tokens and nothing else, so their money read as a dash until you fill these in. What is computed from your rate is marked with a tilde — ~$0.42 is what the tokens work out to, $0.42 is what a vendor actually charged, and the totals keep the two apart.',

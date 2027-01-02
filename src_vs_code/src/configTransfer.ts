@@ -2,7 +2,7 @@ import { byCodeUnit } from './codeUnitOrder';
 import { asksAnEndpoint } from './endpointModels';
 import { vaultKeyOf } from './vaultKey';
 import { Vendor, vendorsFrom } from './vendors';
-import { promptFile } from './rolesPrompts';
+import { overridePath } from './rolesPrompts';
 import { sectionsOf } from './settingRefused';
 
 /**
@@ -159,9 +159,9 @@ export function configFile(
   return { format: CONFIG_FORMAT, version: CONFIG_VERSION, exportedAt, note: TRANSFER_NOTE, settings, prompts };
 }
 
-/** Whether a name is one a prompt file may carry — the SAME guard the roles page writes through. */
+/** Whether a name is one a prompt file may carry — the SAME guard the Prompts page writes through. */
 export function isPromptName(id: string): boolean {
-  return promptFile('.', id) !== undefined;
+  return overridePath('.', id) !== undefined;
 }
 
 export interface Refused {
