@@ -20,7 +20,7 @@ Haben Sie einen Datenordner gewählt, enthält der Block auch `COAI_DATA_DIR`, u
 
 ## usage
 
-**Diese Argumente können Sie jederzeit benutzen.** Sie rufen kein Modell auf und ändern weder Ihre Einstellungen noch Ihren Verlauf:
+**Diese Argumente können Sie jederzeit benutzen.** Dabei wird kein Modell aufgerufen, und weder Ihre Einstellungen noch Ihr Verlauf ändern sich:
 
 - `--version` gibt die Version aus.
 - `--help` gibt die eingebaute Hilfe mit den Argumenten aus.
@@ -30,7 +30,7 @@ Haben Sie einen Datenordner gewählt, enthält der Block auch `COAI_DATA_DIR`, u
 - `--log --paged` gibt die neuesten Prüfrunden aus.
 - `--findings --session <id> --stage <stage> --number <n>` gibt die Befunde einer Runde aus.
 - `--round-counts` gibt aus, wie viele Runden in den letzten 5 Stunden, 24 Stunden und 7 Tagen liefen.
-- `--gates-json` gibt die Design- und Architektur-Gates aus: die, die auf eine Auswahl warten, und die zuletzt beendeten.
+- `--gates-json` gibt die Design- und Architektur-Gates aus: alle, die auf eine Auswahl warten, und die zuletzt beendeten.
 - `--roles` gibt die Modelle für jede Rolle aus.
 - `--prompts-json` gibt alle Prompts aus.
 - `--backup-status` gibt den Zustand der Sicherung aus.

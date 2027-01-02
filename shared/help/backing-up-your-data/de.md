@@ -51,4 +51,4 @@ Solange Sie keinen Ordner gewählt haben, wird nichts gesichert. Ihre Auswahl st
 
 **Der MCP-Server kennt die Sicherung nicht.** Er ist zu alt. Aktualisieren Sie ihn auf derselben Seite.
 
-**Keine Erweiterung lässt sich mehr starten.** Im Repository von coai gibt es die Skripte `scripts/backup/restore-by-hand.sh` und `scripts/backup/restore-by-hand.ps1`. Sie stellen die Daten ohne coai wieder her.
+**Keine Erweiterung lässt sich mehr starten.** Im Repository von coai gibt es die Skripte `scripts/backup/restore-by-hand.sh` und `scripts/backup/restore-by-hand.ps1`. Damit lassen sich die Daten ohne coai wiederherstellen.

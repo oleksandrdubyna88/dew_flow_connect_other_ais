@@ -4,7 +4,7 @@
 
 ## whatItIs
 
-Bugz macht aus Ihren Prüfungen eine Sammlung echter Fehler. Es nimmt die wichtigen Befunde aus Code-Prüfungen, die Ihre KI angenommen hat. Sie müssen die Zuverlässigkeit, die Geschwindigkeit oder die Sicherheit betreffen. Zu jedem sucht es den Code vor und nach der Reparatur und speichert beides als Paar.
+Bugz macht aus Ihren Prüfungen eine Sammlung echter Fehler. Es nimmt die wichtigen Befunde, die Ihre KI bei Code-Prüfungen angenommen hat, aber nur, wenn es darin um Zuverlässigkeit, Geschwindigkeit oder Sicherheit geht. Zu jedem sucht es den Code vor und nach der Reparatur und speichert beides als Paar.
 
 Sie entscheiden, welche Paare gut sind. Erst dann können Sie sie an einen Server schicken, der sie für Ihr Team sammelt.
 
@@ -14,23 +14,23 @@ Ein Fehler mit seiner Reparatur ist ein gutes Beispiel. Man kann daraus lernen, 
 
 ## setup
 
-Ohne ein Modell, das auf diesem PC läuft, beginnt das Sammeln nicht. Heute wird nur sein Name zu dem Durchgang notiert. Das Modell liest noch nichts.
+Ohne ein Modell, das auf diesem PC läuft, beginnt das Sammeln nicht. Derzeit wird nur sein Name beim Durchgang vermerkt. Das Modell liest noch nichts.
 
 - Öffnen Sie **Settings** (die Einstellungen), dann **Models** (Modelle), und setzen Sie auf der Karte eines lokalen Modells das Häkchen bei **Bugz ranking** (Befunde ordnen).
-- Öffnen Sie in der Seitenleiste den Abschnitt **Bugz**. Das Modell steht unter **Ranking model**. Hat Ihr lokales Programm mehrere Modelle, können Sie ein anderes wählen.
+- Öffnen Sie in der Seitenleiste den Abschnitt **Bugz**. Das Modell steht unter **Ranking model** (Modell zum Ordnen). Hat Ihr lokales Programm mehrere Modelle, können Sie ein anderes wählen.
 
 Das Senden ist ein zweiter Schritt, den Sie weglassen können. Dafür brauchen Sie die Adresse eines Servers und einen Schlüssel:
 
-- Klicken Sie auf **Set the ingest server…** (Sammelserver festlegen), und geben Sie die Adresse ein. Tun Sie das vor dem Schlüssel. Die Adresse muss mit `https://` beginnen. Danach steht sie auf dem Knopf.
-- Klicken Sie auf **Set the contributor key…** (Schlüssel zum Senden eingeben), und geben Sie den Schlüssel ein, den Sie von der Verwaltung des Servers bekommen haben. In der Befehlspalette heißt das **ConnectOtherAIs: Set the bugs contributor key**.
+- Klicken Sie auf **Set the ingest server…** (Sammelserver festlegen), und geben Sie die Adresse ein, und zwar vor dem Schlüssel. Die Adresse muss mit `https://` beginnen. Danach steht sie auf dem Knopf.
+- Klicken Sie auf **Set the contributor key…** (Schlüssel zum Senden eingeben), und geben Sie den Schlüssel ein, den Sie von der Person bekommen haben, die den Server verwaltet. In der Befehlspalette heißt das **ConnectOtherAIs: Set the bugs contributor key**.
 
-Der Schlüssel liegt im geheimen Speicher von VS Code auf diesem PC, nicht in den Einstellungen.
+Der Schlüssel liegt im geschützten Speicher von VS Code auf diesem PC, nicht in den Einstellungen.
 
 ![section] Der Abschnitt Bugz nach einem Durchgang. Sechs Paare sind behalten und warten auf das Senden
 
 ## usage
 
-- Klicken Sie auf **Collect** (sammeln). Der Knopf zeigt, wie weit es ist. Ein Durchgang nimmt bis zu 200 Befunde. Jedes Paar wird gespeichert, sobald es fertig ist.
+- Klicken Sie auf **Collect** (sammeln). Der Knopf zeigt, wie weit das Sammeln ist. Ein Durchgang nimmt bis zu 200 Befunde. Jedes Paar wird gespeichert, sobald es fertig ist.
 - Klicken Sie auf **Review bugs** (Fehler durchsehen). Lesen Sie die Paare, und behalten oder verwerfen Sie jedes. Zu dieser Seite gibt es einen eigenen Artikel.
 - Klicken Sie auf **Send** (senden). Der Knopf sagt, wie viele Paare warten. Gesendet werden nur die Paare, die Sie behalten haben, bis zu 200 auf einmal.
 
@@ -47,5 +47,5 @@ Nach neuen Prüfungen klicken Sie auf **Collect again** (noch einmal sammeln). D
 - **Der letzte Durchgang wurde unterbrochen.** Das Fenster wurde geschlossen, oder der PC ging in den Ruhezustand. Klicken Sie auf **Collect again**.
 - **Send ist grau.** Es gibt kein behaltenes Paar, das noch nicht gesendet wurde. Klicken Sie auf **Review bugs**, und behalten Sie einige.
 - **Das Senden hörte auf, bevor es fertig war.** Klicken Sie noch einmal auf **Send**. Paare, die schon angekommen sind, werden nicht doppelt gespeichert.
-- **Beim Senden heißt es, der Server habe mit 401 geantwortet.** Der Server nimmt Ihren Schlüssel nicht an. Jeder Server hat eigene Schlüssel. Bitten Sie die Verwaltung des Servers um einen, und geben Sie ihn neu ein.
+- **Beim Senden heißt es, der Server habe mit 401 geantwortet.** Der Server nimmt Ihren Schlüssel nicht an. Jeder Server hat eigene Schlüssel. Bitten Sie die Person, die den Server verwaltet, um einen, und geben Sie ihn neu ein.
 - **Nach einem Update ist Ihr Schlüssel weg.** Ältere Versionen haben den Schlüssel ohne seinen Server gespeichert. Führen Sie **ConnectOtherAIs: Settle old Bugz keys** (alte Bugz-Schlüssel klären) aus.

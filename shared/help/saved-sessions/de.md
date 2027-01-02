@@ -12,7 +12,7 @@ Die Liste ist die Ansicht **Saved sessions** (gespeicherte Sitzungen) in der Con
 
 Zwei Begriffe auf dieser Seite:
 
-- Eine **tmux-Sitzung** ist ein Terminal, das auf dem Rechner selbst lebt. Es läuft weiter, auch wenn Sie VS Code schließen oder die Verbindung verlieren.
+- Eine **tmux-Sitzung** ist ein Terminal, das auf dem Rechner selbst läuft. Es bleibt bestehen, auch wenn Sie VS Code schließen oder die Verbindung verlieren.
 - **CredsForDevs** ist eine eigene VS-Code-Erweiterung, die Ihre Server und deren Passwörter verwaltet. coai bittet sie, die Verbindung zu öffnen, und sieht das Passwort nie.
 
 ## why
@@ -33,7 +33,7 @@ Sie arbeiten mit mehreren Claude-Sitzungen, einige davon auf Servern. Nach einem
 
 creds bittet Sie vielleicht, die Verbindung zu erlauben. Eine neue Sitzung bekommt ihre Zeile, wenn ihr Terminal 15 Sekunden lang offen geblieben ist.
 
-**Der Arbeitsbereich, der wiederkommt.** Die Terminals lokaler Sitzungen gehören zu einem VS-Code-Arbeitsbereich. War der PC aus, startet VS Code manchmal mit einem leeren Fenster ohne sie. Klicken Sie auf die erste Zeile, **When VS Code starts** (wenn VS Code startet), oder führen Sie **Choose the workspace that comes back when VS Code starts** aus. Wählen Sie einen Arbeitsbereich aus der Liste oder **Browse for a folder…** (Ordner suchen), **Browse for a workspace file…** (Arbeitsbereichsdatei suchen) oder **Nothing** (nichts). coai öffnet ihn einmal beim Start von VS Code, wenn das erste Fenster leer ist. Ist in diesem Fenster schon eine Datei oder ein Terminal von Ihnen offen, öffnet sich der Arbeitsbereich in einem neuen Fenster.
+**Der Arbeitsbereich, der wiederkommt.** Die Terminals lokaler Sitzungen gehören zu einem VS-Code-Arbeitsbereich. War der PC aus, startet VS Code manchmal mit einem leeren Fenster ohne sie. Klicken Sie auf die erste Zeile, **When VS Code starts** (wenn VS Code startet), oder führen Sie **Choose the workspace that comes back when VS Code starts** (Arbeitsbereich wählen, der wiederkommt) aus. Wählen Sie einen Arbeitsbereich aus der Liste oder **Browse for a folder…** (Ordner suchen), **Browse for a workspace file…** (Arbeitsbereichsdatei suchen) oder **Nothing** (nichts). coai öffnet ihn einmal beim Start von VS Code, wenn das erste Fenster leer ist. Ist in diesem Fenster schon eine Datei oder ein Terminal von Ihnen offen, öffnet sich der Arbeitsbereich in einem neuen Fenster.
 
 ## usage
 

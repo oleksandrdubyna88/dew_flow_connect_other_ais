@@ -12,7 +12,7 @@ Jede Prüfung kostet etwas. Hier sehen Sie, welches Modell teuer ist, welches of
 
 ## setup
 
-Sie müssen nichts einstellen. Die Token zählt coai automatisch. Für das Geld benutzt coai die öffentliche Preisliste jedes Modells.
+Sie müssen nichts einstellen. Die Token zählt coai automatisch. Für die Kosten benutzt coai die öffentliche Preisliste jedes Modells.
 
 Sie können eigene Zahlen eingeben:
 
@@ -30,7 +30,7 @@ Sie können eigene Zahlen eingeben:
 - **Chat** hat eine Karte für jedes Modell, mit dem Sie gesprochen haben. Sie zeigt keine Zeit, und für sie gilt immer der öffentliche Preis.
 - Die letzte Zeile zählt beides zusammen.
 
-So lesen Sie das Geld:
+So lesen Sie die Beträge:
 
 - `$2.79` sind Kosten, die das Programm des Modells gemeldet hat.
 - `~$7.14` ist eine Schätzung nach einer Preisliste.
@@ -38,7 +38,7 @@ So lesen Sie das Geld:
 - `≥` bedeutet: mindestens so viel. Bei einem Teil der Läufe ist der Preis oder die Zahl der Token nicht bekannt.
 - Ein Strich bedeutet, dass sich keine Kosten ausrechnen ließen.
 
-Mit einem Abo bezahlen Sie diese Beträge nicht. Sie zeigen, was dieselbe Arbeit nach Preisliste kostet.
+Mit einem Abo bezahlen Sie diese Beträge nicht. Die Beträge zeigen, was dieselbe Arbeit nach Preisliste kostet.
 
 Über den Karten steht der Block **Rounds** (Runden). Er zeigt für jeden Anbieter und darunter für jedes Modell, an wie vielen Runden es in den letzten **5 h**, **24 h** und **7 d** (5 Stunden, 24 Stunden, 7 Tage) teilgenommen hat. Token, Geld und die Kosten einer Runde gelten für die letzten 7 Tage. Die Knöpfe für den Zeitraum ändern diesen Block nicht.
 
@@ -48,8 +48,8 @@ Um eine Karte aus der Übersicht zu nehmen, klicken Sie auf ihr ✕. Die Aufzeic
 
 ## whatCanGoWrong
 
-- **Eine Karte zeigt einen Strich statt Geld.** Keine öffentliche Liste kennt den Preis, oder die Läufe endeten, ohne dass die Token gezählt wurden. Im ersten Fall tragen Sie den Preis unter **Models** auf der Karte des Modells ein.
-- **Claude zeigt eine Summe ohne `~`, Codex nicht.** Claude meldet, was ein Lauf gekostet hat. Codex meldet nur Token, darum ist sein Geld eine Schätzung.
+- **Eine Karte zeigt einen Strich statt eines Betrags.** Keine öffentliche Liste kennt den Preis, oder die Läufe endeten, ohne dass die Token gezählt wurden. Im ersten Fall tragen Sie den Preis unter **Models** auf der Karte des Modells ein.
+- **Claude zeigt eine Summe ohne `~`, Codex nicht.** Claude meldet, was ein Lauf gekostet hat. Codex meldet nur Token, darum ist der Betrag dort eine Schätzung.
 - **Die Schätzung ist höher als Ihre Rechnung.** Sie haben ein Abo oder einen günstigeren Vertrag. Bezahlen Sie nach Token, tragen Sie Ihren eigenen Preis ein.
 - **„count unavailable“ (Zahl nicht verfügbar) im Block Rounds.** Der installierte Server ist zu alt, oder die Datenbank hat nicht geantwortet. Aktualisieren Sie coai-mcp unter **Settings**, **Setup**, **MCP server**.
 - **Die Zahlen des Teams fehlen.** In diesem Tab geht es um Sie. Was das ganze Team verbraucht hat, steht im Tab **Team server** des Protokolls, und den sieht nur, wer den Server verwaltet.

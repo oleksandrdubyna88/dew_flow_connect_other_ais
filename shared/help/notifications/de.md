@@ -22,7 +22,7 @@ Der Abschnitt **Notifications** in der Seitenleiste sagt, wie viele Meldungen ne
 
 ![section] Drei neue Meldungen in der Seitenleiste
 
-Die Seite hat einen Tab für jede Art von Meldung, zum Beispiel Fehler, Ablehnung, Bestätigung oder Ergebnis. Eine Zeile ist ein Problem. Ist es oft aufgetreten, sagt die Spalte **Repeats** (Wiederholungen), wie oft. **Where** (wo) nennt das Modell oder die Sache, um die es geht.
+Die Seite hat einen Tab für jede Art von Meldung, zum Beispiel failure (Fehler), refusal (Ablehnung), confirmation (Bestätigung) oder outcome (Ergebnis). Eine Zeile ist ein Problem. Ist es oft aufgetreten, sagt die Spalte **Repeats** (Wiederholungen), wie oft. **Where** (wo) nennt das Modell oder die Sache, um die es geht.
 
 ![page] Die Seite Notifications mit dem geöffneten Tab der Fehler
 

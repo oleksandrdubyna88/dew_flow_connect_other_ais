@@ -17,7 +17,7 @@ Sie brauchen die Adresse des Servers und den Admin-Schlüssel:
 - Öffnen Sie in der Seitenleiste den Abschnitt **Bugz**, und klicken Sie auf **Set the ingest server…** (Sammelserver festlegen).
 - Führen Sie in der Befehlspalette **ConnectOtherAIs: Set the bugs admin key** (Admin-Schlüssel eingeben) aus, und geben Sie den Schlüssel ein. Wer den Server betreibt, legt dort seine Admin-Schlüssel fest und kann Ihnen einen geben.
 
-Der Admin-Schlüssel bleibt im geheimen Speicher von VS Code auf diesem PC.
+Der Admin-Schlüssel bleibt im geschützten Speicher von VS Code auf diesem PC.
 
 ## usage
 

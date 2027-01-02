@@ -4,13 +4,13 @@
 
 ## whatItIs
 
-An diesen beiden Gates (Kontrollpunkten) zeichnet Ihre KI zwei oder drei Varianten einer Änderung, bevor sie den Code schreibt, und Sie wählen eine aus. Das Design-Gate zeigt Bildschirme. Das Architektur-Gate zeigt Diagramme der Teile und wie sie verbunden sind.
+An diesen beiden Gates (Kontrollpunkten) zeichnet Ihre KI zwei oder drei Varianten einer Änderung, bevor sie den Code schreibt, und Sie wählen eine aus. Das Design-Gate zeigt Ansichten der Oberfläche. Das Architektur-Gate zeigt Diagramme der Teile und wie sie verbunden sind.
 
 Beide Gates liegen zwischen dem Plan und dem Code. Braucht eine Änderung beide, kommt die Architektur zuerst. Solange keine Variante gewählt ist, wird kein Code geprüft.
 
 ## why
 
-Ein Plan in Worten zeigt nicht, wie ein Bildschirm aussehen wird. Sehen Sie die Zeichnungen nebeneinander, können Sie in einer Minute wählen. Fertigen Code zu ändern dauert viel länger.
+Ein Plan in Worten zeigt nicht, wie die Oberfläche aussehen wird. Sehen Sie die Zeichnungen nebeneinander, können Sie in einer Minute wählen. Fertigen Code zu ändern dauert viel länger.
 
 ## setup
 
@@ -19,16 +19,16 @@ Die Gates öffnen sich von selbst. Jeder Plan muss in zwei Zeilen sagen, ob er e
 - `UI change: yes` oder `no` und eine kurze Begründung
 - `Architecture change: yes` oder `no` und eine kurze Begründung
 
-Ein Plan ohne diese Zeilen wird abgelehnt. In den Anweisungen, die coai Ihrer KI gibt, steht, dass sie sie schreiben soll.
+Ein Plan ohne diese Zeilen wird abgelehnt. Die Anweisungen, die coai Ihrer KI gibt, verlangen diese Zeilen.
 
 Um zu ändern, wie die Gates arbeiten, öffnen Sie **Settings** (die Einstellungen), dann **Reviews** (Prüfungen), dann **Stages** (Stufen), und suchen Sie dort **Design and architecture gates**.
 
 ![settings] Die Einstellungen beider Gates
 
-- **Design gate** und **Architecture gate**: Mit **Wait for me** (auf mich warten) wählen Sie. Mit **Let the models pick** (die Modelle wählen lassen) wählen die Modelle, die das Häkchen **reviews plans** haben. Dafür braucht es mindestens zwei Modelle, und alle müssen dieselbe Variante nehmen. In jedem anderen Fall wählen Sie.
+- **Design gate** und **Architecture gate**: Mit **Wait for me** (auf mich warten) wählen Sie. Mit **Let the models pick** (die Modelle wählen lassen) wählen die Modelle, die das Häkchen **reviews plans** (prüft Pläne) haben. Dafür braucht es mindestens zwei Modelle, und alle müssen dieselbe Variante nehmen. In jedem anderen Fall wählen Sie.
 - **Language of the gate texts** (Sprache der Gate-Texte): die Sprache der Knöpfe und der Erklärungen. Wörter in einer Zeichnung bleiben so, wie sie in Ihrem Produkt sind. Die Erklärungen einer Datei, die schon gezeichnet ist, behalten ihre Sprache.
 - **Texts when a gate opens** (Texte beim Öffnen): **Hidden** (verborgen) zeigt nur die Zeichnung. **Narrow** (schmal) und **Wide** (breit) zeigen die Erklärungen daneben.
-- **Screens of a drawing** (Bildschirme einer Zeichnung): **A list** (eine Liste) oder **Buttons** (Knöpfe), für eine Zeichnung mit mehreren Bildschirmen. Das Zahnrad auf der Seite eines Gates ändert diese Einstellung und die davor.
+- **Screens of a drawing** (Ansichten einer Zeichnung): **A list** (eine Liste) oder **Buttons** (Knöpfe), für eine Zeichnung mit mehreren Ansichten. Das Zahnrad auf der Seite eines Gates ändert diese Einstellung und die davor.
 - **Rounds** (Runden) und **Passes at or under** (bestanden bis zu dieser Zahl) sind die beiden Zahlen für die Prüfung der Zeichnungen.
 
 ## usage
@@ -48,7 +48,7 @@ Ihre KI zeichnet die Varianten, und die Modelle mit dem Häkchen **reviews plans
 
 Gefällt Ihnen keine, klicken Sie auf **Neither** (keine davon) und schreiben in die Notiz, was anders sein muss. Ihre KI zeichnet dann eine neue Datei.
 
-**Was die Seite zeigt.** **Marks** (Markierungen) färbt ein, was neu, geändert und entfernt ist. **Narrow** und **Wide** öffnen die Texte: das Problem, jede Variante mit ihren guten und schlechten Seiten, den Aufwand und das Risiko. Eine Variante ist dort als **Recommended** (empfohlen) gekennzeichnet. Mit **Interact** können Sie die Knöpfe in einer Zeichnung anklicken. Mit **Move** verschieben Sie die Zeichnung. Der Zoom ändert alle Zeichnungen zusammen. Die beiden kleinen Knöpfe ganz rechts speichern eine Kopie der Seite und zeigen sie auf dem ganzen Bildschirm.
+**Was die Seite zeigt.** **Marks** (Markierungen) färbt ein, was neu, geändert und entfernt ist. **Narrow** und **Wide** öffnen die Texte: das Problem, jede Variante mit ihren guten und schlechten Seiten, den Aufwand und das Risiko. Eine Variante ist dort als **Recommended** (empfohlen) gekennzeichnet. Mit **Interact** (bedienen) können Sie die Knöpfe in einer Zeichnung anklicken. Mit **Move** (verschieben) bewegen Sie die Zeichnung. Der Zoom ändert alle Zeichnungen zusammen. Die beiden kleinen Knöpfe ganz rechts speichern eine Kopie der Seite und zeigen sie auf dem ganzen Bildschirm.
 
 ![texts] Die Zeichnung mit ihren Erklärungen rechts
 

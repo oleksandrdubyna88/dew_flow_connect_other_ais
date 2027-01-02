@@ -28,8 +28,8 @@ Nichts zu tun. Das coai-Snippet in Ihrem Repository sagt der KI die Reihenfolge.
 
 **Die Urteile:**
 
-- `proceed` (weiter): Es sind wenige Befunde, oder sie sind leicht genug. Es geht weiter.
-- `revise` (überarbeiten): Die Arbeit verbessern und noch einmal fragen.
+- `proceed` (weiter): Es sind wenige Befunde, oder sie wiegen nicht schwer. Es geht weiter.
+- `revise` (überarbeiten): Die KI muss die Arbeit verbessern und noch einmal fragen.
 - `good_enough` (gut genug): Die Stufe hat keine Runden mehr, und einige Befunde sind offen. Die Arbeit geht weiter, und die KI muss Ihnen davon berichten.
 - `not_reviewed` (nicht geprüft): Die normalen Prüfer haben nicht geantwortet. Die Arbeit geht weiter, aber sie wurde nicht geprüft. Das heißt nicht, dass sie bestanden hat.
 - `skipped` (übersprungen): Diese Prüfung lief nicht, und coai nennt den Grund.
@@ -50,9 +50,9 @@ Kein Urteil wartet auf einen Menschen. Nur das Design-Gate und das Architektur-G
 
 **Rat:** `cons` fragt ein anderes Modell, wenn die KI nicht weiterkommt, und `cons_close` hält fest, wie das ausging. `consask` fragt mehrere Modelle, bevor die KI Sie fragt.
 
-**Arbeit, die coai selbst startet:** `validate_work`, `start_work`, `work_status` und `work_cancel` prüfen und führen einen ganzen Arbeitsplan aus. `start_role`, `role_status` und `role_cancel` sind für einen einzelnen Helfer, zum Beispiel einen Coder.
+**Arbeit, die coai selbst startet:** `validate_work`, `start_work`, `work_status` und `work_cancel` prüfen einen ganzen Arbeitsplan und führen ihn aus. `start_role`, `role_status` und `role_cancel` sind für einen einzelnen Helfer, zum Beispiel einen Coder.
 
-`ask_human` tut nichts mehr. Es sagt der KI nur, dass sie Sie in Ihrem eigenen Gespräch fragen soll.
+`ask_human` tut nichts mehr. Es sagt der KI nur, dass sie Sie direkt in Ihrem Gespräch fragen soll.
 
 **Prompts.** `cons` ist auch ein Befehl, den Sie selbst eingeben können. In Claude Code tippen Sie `/mcp__coai__cons` und dahinter, wenn Sie möchten, Ihr Problem. `gate-draw` sagt der KI, wie sie die Varianten für ein Gate zeichnen soll.
 

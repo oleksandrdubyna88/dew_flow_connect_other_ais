@@ -15,7 +15,7 @@ Ein Arbeitsplan ist ein Ordner in Ihrem Projekt, der Stück für Stück sagt, wa
 
 ## why
 
-Wenn KIs stundenlang arbeiten, möchten Sie wissen, was fertig ist, was nicht und was es gebraucht hat. coai liest das aus der Arbeit selbst, darum muss niemand von Hand eine Liste führen.
+Wenn KIs stundenlang arbeiten, möchten Sie wissen, was fertig ist, was noch fehlt und was die Arbeit gebraucht hat. coai liest das aus der Arbeit selbst, darum muss niemand von Hand eine Liste führen.
 
 ## setup
 
@@ -25,11 +25,11 @@ Der Tab braucht den coai-Server (`coai-mcp`) auf diesem Computer.
 
 ## usage
 
-Öffnen Sie die Settings und wählen Sie den Tab **Plans**, oder führen Sie in der Befehlspalette **CoAI: show the plans** aus.
+Öffnen Sie die Settings und wählen Sie den Tab **Plans**, oder führen Sie in der Befehlspalette **CoAI: show the plans** (Pläne anzeigen) aus.
 
 - coai sucht Pläne in den Ordnern, die in VS Code offen sind. **Open a plan by path** (Plan über den Pfad öffnen) öffnet jeden anderen. Gibt es mehrere Pläne, hat jeder oben einen Knopf.
 - Der kleine Pfeil neben einem Namen klappt auf und zu, was darunter liegt.
-- Die Knöpfe über der Tabelle filtern sie, zum Beispiel **open** und **story** für die offenen Storys. Die Zeilen stehen dann ohne den Baum da, bis Sie die Filter ausschalten.
+- Die Knöpfe über der Tabelle filtern sie, zum Beispiel **open** (offen) und **story** für die offenen Storys. Die Zeilen stehen dann ohne den Baum da, bis Sie die Filter ausschalten.
 - **Progress** (Fortschritt) zählt die fertigen Storys. **Complexity** (Schwierigkeit) ist die Zahl im Plan, die sagt, wie schwer eine Story ist, von 0 bis 10. **security** (Sicherheit) kennzeichnet eine Story, die mehr Sorgfalt braucht.
 
 Klicken Sie auf den Namen eines Stücks, um unter der Tabelle seinen Bericht zu sehen. Der Bericht eines Epics oder einer Epoche zählt alles darunter zusammen.
@@ -43,7 +43,7 @@ Klicken Sie auf den Namen eines Stücks, um unter der Tabelle seinen Bericht zu 
 
 Ein Strich bedeutet, dass niemand die Zahl aufgezeichnet hat. Das Wort **partial** (teilweise) bedeutet, dass ein Teil davon fehlt.
 
-**Wann ist eine Story fertig?** Wenn zwei Dinge stimmen. Ihr Coder-Auftrag war erfolgreich, oder, wenn es keinen gab, in ihrer Datei steht `done`. Und danach wurde eine Code-Prüfung mit einem Ergebnis abgeschlossen, das die Arbeit weitergehen lässt. Die Worte **not gated** (Gate fehlt noch) bedeuten, dass diese Prüfung noch fehlt. **not reviewed** (nicht geprüft) bedeutet, dass kein Modell auf die Prüfung geantwortet hat: Die Story gilt trotzdem als fertig. Ein Epic oder eine Epoche ist fertig, wenn alle ihre Storys es sind.
+**Wann ist eine Story fertig?** Wenn zwei Dinge stimmen. Erstens war der Coder-Auftrag der Story erfolgreich, oder, wenn es keinen gab, steht in der Datei der Story `done`. Zweitens wurde danach eine Code-Prüfung mit einem Ergebnis abgeschlossen, mit dem die Arbeit weitergehen darf. Die Worte **not gated** (Gate fehlt noch) bedeuten, dass diese Prüfung noch fehlt. **not reviewed** (nicht geprüft) bedeutet, dass kein Modell auf die Prüfung geantwortet hat: Die Story gilt trotzdem als fertig. Ein Epic oder eine Epoche ist fertig, wenn alle ihre Storys es sind.
 
 Solange Sie den Tab ansehen, liest er den Plan alle 30 Sekunden neu. Ihre Dateien ändert er nie.
 
@@ -51,7 +51,7 @@ Solange Sie den Tab ansehen, liest er den Plan alle 30 Sekunden neu. Ihre Dateie
 
 **„No plan was found in the open folders.“ (kein Plan in den offenen Ordnern)** coai sucht drei Ordner tief nach `feature.yaml` und zeigt höchstens 20 Pläne. Ordner, die git ignoriert, überspringt es. Liegt ein Plan woanders, klicken Sie auf **Open a plan by path**.
 
-**„The server is too old for the Plans page“ (der Server ist zu alt für diese Seite).** Wählen Sie im Menü **…** der coai-Seitenleiste **Install the MCP server…**, und öffnen Sie dann den Tab noch einmal.
+**„The server is too old for the Plans page“ (der Server ist zu alt für diese Seite).** Wählen Sie im Menü **…** der coai-Seitenleiste **Install the MCP server…** (MCP-Server installieren), und öffnen Sie dann den Tab noch einmal.
 
 **Eine Story ist in ihrer Datei fertig, hier aber nicht.** Der Bericht zeigt beides, mit dem Wort **declared** (laut Datei). coai richtet sich nach der Arbeit und den Prüfungen, die es aufgezeichnet hat, und der Bericht sagt, warum.
 

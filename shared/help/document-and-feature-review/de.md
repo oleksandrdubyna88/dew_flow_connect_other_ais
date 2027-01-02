@@ -8,9 +8,9 @@ Das sind zwei Prüfungen außerhalb der normalen Stufen für Plan und Code. Die 
 
 ## why
 
-Ein Dokument hat keinen Code, den man prüfen könnte. Trotzdem kann ein Schritt fehlen, es kann sich widersprechen oder die falsche Frage beantworten. Andere Modelle lesen es so, wie es später gelesen wird.
+Ein Dokument hat keinen Code, den man prüfen könnte. Trotzdem kann ein Schritt fehlen, es kann sich widersprechen oder die falsche Frage beantworten. Andere Modelle lesen es so, wie seine Leser es lesen werden.
 
-Eine Arbeit aus mehreren Teilen wird Teil für Teil geprüft. Jeder Teil kann richtig sein, und trotzdem passen die Teile nicht zusammen. Die Feature-Prüfung sucht nach dem, was dazwischen durchfällt, und nach dem, was der Plan versprochen hat und niemand gebaut hat.
+Eine Arbeit aus mehreren Teilen wird Teil für Teil geprüft. Jeder Teil kann richtig sein, und trotzdem passen die Teile nicht zusammen. Die Feature-Prüfung sucht nach dem, was zwischen den Teilen verloren geht, und nach dem, was der Plan versprochen, aber niemand gebaut hat.
 
 ## setup
 

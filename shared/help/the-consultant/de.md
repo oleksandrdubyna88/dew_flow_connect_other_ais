@@ -16,7 +16,7 @@ Ein Modell, das einen Fehler gemacht hat, sieht ihn oft nicht und wiederholt die
 
 ## setup
 
-Cons funktioniert von Anfang an, wenn neben dem Terminalprogramm, mit dem Sie arbeiten, noch ein weiteres angemeldet ist. Das Projekt muss ein Git-Repository sein. Ohne Ihre Änderung fragen Claude Code, Gemini und andere Clients `codex`, und Codex fragt `claude`.
+Cons funktioniert von Anfang an, wenn neben dem Terminalprogramm, mit dem Sie arbeiten, noch ein weiteres angemeldet ist. Das Projekt muss ein Git-Repository sein. Wenn Sie nichts ändern, fragen Claude Code, Gemini und andere Clients `codex`, und Codex fragt `claude`.
 
 Um selbst zu wählen:
 

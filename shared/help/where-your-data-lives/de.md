@@ -18,7 +18,7 @@ Der Standardordner liegt auf dem Systemlaufwerk. Wenn Sie das System neu install
 
 Wenn Sie den MCP-Server zum ersten Mal installieren, fragt coai, wo es die Daten ablegen soll. Ändern können Sie das später. Öffnen Sie auf der Settings-Seite **Setup**, dann **MCP server**. Dieselben Aktionen gibt es in der Befehlspalette.
 
-- **Change where your data lives…** (anderen Datenordner wählen) lässt dieses Fenster einen anderen Ordner benutzen. Kopiert wird dabei nichts. Nehmen Sie das, wenn in jenem Ordner schon Ihr Verlauf liegt oder wenn Sie zum Standardordner zurück möchten.
+- **Change where your data lives…** (anderen Datenordner wählen) lässt dieses Fenster einen anderen Ordner benutzen. Kopiert wird dabei nichts. Nehmen Sie das, wenn in dem anderen Ordner schon Ihr Verlauf liegt oder wenn Sie zum Standardordner zurück möchten.
 - **Move what is here to another folder…** (alles in einen anderen Ordner umziehen) kopiert Ihren Verlauf in einen leeren Ordner, prüft die Kopie und benutzt dann den neuen Ordner. In der Palette heißt es **Move your data to another folder**.
 - **Use one folder…** (einen gemeinsamen Ordner benutzen) ist für den Fall im Bild: Dieses Fenster und Claude Code benutzen zwei Ordner. In der Palette heißt es **Use one data folder with Claude Code**.
 
@@ -36,7 +36,7 @@ Der Ordner wird für jede Umgebung Ihres PCs (Windows, WSL) einzeln in `coai.dat
 - Es vergleicht den neuen Ordner mit dem alten. Erst wenn beide gleich sind, wechselt das Fenster zum neuen.
 - Fügen Sie den neuen Eintrag in Ihren KI-Client ein, starten Sie ihn neu, und laden Sie Ihre VS-Code-Fenster neu.
 
-Beim Umzug wird nichts gelöscht. Die Anmeldungen bei Team-Servern und die Claude-Schlüssel für Aufträge bleiben zurück: Sie gehören zu dem PC, auf dem sie entstanden sind. Auch Aufträge, die nicht fertig sind, bleiben zurück.
+Beim Umzug wird nichts gelöscht. Die Anmeldungen bei Team-Servern und die Claude-Schlüssel für Aufträge bleiben zurück: Beides gehört zu dem PC, auf dem es entstanden ist. Auch Aufträge, die nicht fertig sind, bleiben zurück.
 
 **Den alten Ordner löschen.** Starten Sie zuerst jeden KI-Client neu, damit niemand mehr hineinschreibt. Sehen Sie nach, ob Ihr Verlauf im neuen Ordner ist. Klicken Sie dann auf derselben Seite auf **Delete the old folder…** (alten Ordner löschen), oder führen Sie **ConnectOtherAIs: Delete the old data folder** aus. coai fragt noch einmal. Es weigert sich, wenn die Kopie nicht geprüft wurde, wenn nach dem Kopieren etwas in den alten Ordner geschrieben wurde oder wenn Ihre Sicherung darin liegt.
 

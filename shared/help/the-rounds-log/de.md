@@ -47,7 +47,7 @@ Einzurichten ist nichts. Um das Protokoll zu öffnen, klicken Sie oben in der Co
 
 ![missing] What it keeps missing, gezählt über einen Monat
 
-**Conversations**, **Consultations**, **What each AI has used** und **What it keeps missing** haben Knöpfe für den Zeitraum, von **Today** (heute) bis **Year** (Jahr). Sie öffnen sich mit dem heutigen Tag.
+**Conversations**, **Consultations**, **What each AI has used** und **What it keeps missing** haben Knöpfe für den Zeitraum, von **Today** (heute) bis **Year** (Jahr). Alle vier öffnen sich mit dem heutigen Tag.
 
 **Um Runden zu exportieren,** klicken Sie am Ende einer Zeile auf **Export**. Für mehrere Zeilen setzen Sie dort Häkchen und klicken auf **Export selected…** (ausgewählte exportieren). Das Kästchen im Kopf der Tabelle setzt das Häkchen bei jeder Zeile, die zu den Filtern passt. Häkchen bleiben, wenn Sie einen Filter ändern. **Clear selection** (Auswahl aufheben) entfernt sie. Sie bekommen eine CSV-Datei mit einer Zeile für jeden Befund, für ein Programm wie Excel.
 
@@ -57,7 +57,7 @@ Einzurichten ist nichts. Um das Protokoll zu öffnen, klicken Sie oben in der Co
 
 **Team server** ist für alle, die einen Team-Server verwalten. Der Tab zeigt, wer im Team wie viel verbraucht hat: eine Karte für jede Person, eine Karte für jeden Anbieter, die Prüfungen, wie viel von einem Abo aufgebraucht ist, und die Läufe der letzten 30 Tage. Wählen Sie **Today**, **Week** (Woche), **Month** (Monat) oder **Year**, suchen Sie nach einer Person, und klicken Sie auf **Refresh** (aktualisieren), um neu zu fragen. Andere sehen diesen Tab nicht.
 
-![team] Der obere Teil des Tabs Team server, wie ihn die Verwaltung des Servers sieht
+![team] Der obere Teil des Tabs Team server, wie man ihn sieht, wenn man den Server verwaltet
 
 ## whatCanGoWrong
 
