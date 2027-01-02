@@ -4,7 +4,7 @@
 
 ## whatItIs
 
-Wenn coai selbst Code schreibt, braucht es drei Dinge: wie Ihr Projekt gebaut und getestet wird, einen Plan ohne Fehler und einen Claude-Schlüssel, wenn ein Auftrag mit Claude läuft.
+Damit coai selbst Code schreiben kann, braucht es drei Dinge: die Befehle zum Bauen und Testen Ihres Projekts, einen Plan ohne Fehler und einen Claude-Schlüssel, wenn ein Auftrag mit Claude läuft.
 
 - Eine **Toolchain** ist die Liste der Befehle, die Ihr Projekt bauen und testen.
 - `validate_work` ist ein Werkzeug, das einen Arbeitsplan auf Fehler prüft.
@@ -38,7 +38,7 @@ Ihre KI kann die Datei für Sie schreiben. Ist die Datei committet, zeigt dieser
 - Führen Sie `coai-mcp --keys add --label work` aus, fügen Sie den Schlüssel ein, und drücken Sie Enter. Beim Einfügen sehen Sie ihn nicht. `work` ist ein Name, den Sie selbst wählen.
 - Haben Sie ein weiteres Konto, machen Sie damit dasselbe. Die Aufträge benutzen die Schlüssel abwechselnd.
 
-Ganz ohne Schlüssel können Sie die Aufträge Ihre eigene Anmeldung benutzen lassen: Setzen Sie die Umgebungsvariable `COAI_ROLE_CLAUDE_PERSON_SIGN_IN` auf `1`. Das wirkt nur, solange es überhaupt keinen Schlüssel gibt, auch keinen abgeschalteten.
+Wenn Sie gar keinen Schlüssel haben, können Sie den Aufträgen Ihre eigene Anmeldung erlauben: Setzen Sie die Umgebungsvariable `COAI_ROLE_CLAUDE_PERSON_SIGN_IN` auf `1`. Das wirkt nur, solange es überhaupt keinen Schlüssel gibt, auch keinen abgeschalteten.
 
 ## usage
 

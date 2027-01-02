@@ -18,18 +18,18 @@ Nichts. Die Dateien liegen im Ordner `logs` des Datenordners, mit einem eigenen 
 
 - `logs/2027-01-14/coai-mcp-09-42-07-4127.log`
 
-Im Namen stehen die Uhrzeit des Starts und die Nummer des Prozesses. Die Zeiten im Namen und in der Datei sind in UTC. Haben Sie keinen Datenordner gewählt, ist es unter Windows `%LOCALAPPDATA%\coai-mcp` und sonst `~/.local/share/coai-mcp`. Hat diese Umgebung (Windows oder WSL) im Datenordner einen Namen, liegt `logs` im Ordner dieser Umgebung.
+Im Namen stehen die Uhrzeit des Starts und die Nummer des Prozesses. Die Zeiten im Namen und in der Datei sind in UTC. Haben Sie keinen Datenordner gewählt, ist er unter Windows `%LOCALAPPDATA%\coai-mcp` und sonst `~/.local/share/coai-mcp`. Hat diese Umgebung (Windows oder WSL) im Datenordner einen Namen, liegt `logs` im Ordner dieser Umgebung.
 
-Damit mehr oder weniger aufgeschrieben wird, tragen Sie `COAI_LOG_LEVEL` in den Eintrag `coai` Ihres KI-Clients ein und starten den Client neu. Möglich sind die Wörter `verbose`, `debug`, `information`, `warning` und `error`. Wenn Sie nichts wählen, gilt `information`. Mit `error` sehen Sie nicht, warum ein Prüfer ausgefallen ist: Diese Zeile ist eine Warnung.
+Damit mehr oder weniger aufgeschrieben wird, tragen Sie `COAI_LOG_LEVEL` in den Eintrag `coai` Ihres KI-Clients ein und starten den Client neu. Möglich sind die Wörter `verbose`, `debug`, `information`, `warning` und `error`. Wenn Sie nichts wählen, gilt `information`. Mit `error` sehen Sie nicht, warum ein Prüfer ausgefallen ist: Diese Zeile ist eine Warnung (`warning`).
 
 ## usage
 
 Öffnen Sie die neueste Datei in einem beliebigen Editor, und suchen Sie nach `FAILED`. Diese Zeilen gibt es:
 
 - **opening**: welche Prüfer gestartet wurden, in welchem Ordner und wie lange sie brauchen dürfen.
-- **left out**: ein Prüfer, der eingeschaltet ist, aber nicht gefragt werden konnte, und warum.
-- **started** und **answered**: für jeden Prüfer, mit der Zeit, der Zahl der Befunde, den Token und den Kosten.
-- **FAILED**: mit dem ganzen Grund.
+- **left out** (ausgelassen): ein Prüfer, der eingeschaltet ist, aber nicht gefragt werden konnte, und warum.
+- **started** (gestartet) und **answered** (geantwortet): für jeden Prüfer, mit der Zeit, der Zahl der Befunde, den Token und den Kosten.
+- **FAILED** (fehlgeschlagen): mit dem vollständigen Grund.
 - Das Urteil der Runde mit ihren Summen und danach eine Zeile für jeden Befund.
 
 Mit `debug` zeigt die Datei auch, welches Programm coai für jeden Prüfer gestartet hat und mit welchen Argumenten. Aufträge und Sicherungen schreiben eigene Dateien in dieselben Ordner.
@@ -38,7 +38,7 @@ Sie müssen ein Protokoll nicht allein lesen: Geben Sie Ihrer KI den Pfad der Da
 
 ## whatCanGoWrong
 
-**Der Ordner wird immer größer.** coai entfernt alte Protokolldateien nie. Die Ordner alter Tage dürfen Sie selbst löschen.
+**Der Ordner wird immer größer.** coai entfernt alte Protokolldateien nie. Die Ordner früherer Tage dürfen Sie selbst löschen.
 
 **Für heute gibt es keine Datei.** Ihr KI-Client hat den Server heute nicht gestartet, oder er schreibt in einen anderen Datenordner. Sehen Sie unter **Setup**, **MCP server** nach.
 

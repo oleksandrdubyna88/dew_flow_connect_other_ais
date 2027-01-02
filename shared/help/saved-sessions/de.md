@@ -8,7 +8,7 @@ Eine Liste Ihrer Claude-Code-Sitzungen, die in `tmux` laufen, auf diesem PC, in 
 
 Die Liste ist die Ansicht **Saved sessions** (gespeicherte Sitzungen) in der ConnectOtherAIs-Seitenleiste. Am Anfang ist die Ansicht zugeklappt: Klicken Sie auf ihren Titel, um sie zu öffnen. Die Sitzungen sind nach Rechner geordnet und dann nach dem Benutzer auf diesem Rechner.
 
-![tree] Zeichnung: die Ansicht Saved sessions. Die erste Zeile ist der Arbeitsbereich, der sich von selbst öffnet. Eine ausgenommene Sitzung hat ein graues Symbol.
+![tree] Zeichnung: die Ansicht Saved sessions. Die erste Zeile ist der Arbeitsbereich, der sich von selbst öffnet. Eine ausgeschlossene Sitzung hat ein graues Symbol.
 
 Zwei Begriffe auf dieser Seite:
 
@@ -43,10 +43,10 @@ Gehen Sie mit der Maus über eine Zeile, um ihre Knöpfe zu sehen.
 
 - **Attach to the saved session** (mit der Sitzung verbinden) öffnet ihr Terminal. Läuft die `tmux`-Sitzung nicht mehr, wird eine neue mit demselben Namen angelegt.
 - **Resume the Claude session** (Claude-Sitzung fortsetzen) öffnet ebenfalls das Terminal. Läuft die `tmux`-Sitzung noch, werden Sie nur mit ihr verbunden. Wenn nicht, macht eine neue mit Ihrem früheren Claude-Gespräch weiter. Weiß coai nicht, welches Gespräch das war, sagt es das.
-- **Resume the sessions under this row** (alle Sitzungen unter dieser Zeile fortsetzen) steht in der Zeile jedes Rechners und jedes Benutzers. Damit werden sie nacheinander fortgesetzt, und Sie können das abbrechen. Sitzungen, die hier offen oder ausgenommen sind, werden übersprungen.
-- **Exclude from resume all** (davon ausnehmen) sorgt dafür, dass dieser Knopf die Sitzung überspringt. **Include in resume all** nimmt sie wieder dazu. Resume in ihrer eigenen Zeile funktioniert immer.
+- **Resume the sessions under this row** (alle Sitzungen unter dieser Zeile fortsetzen) steht in der Zeile jedes Rechners und jedes Benutzers. Damit werden sie nacheinander fortgesetzt, und Sie können das abbrechen. Sitzungen, die hier offen oder ausgeschlossen sind, werden übersprungen.
+- **Exclude from resume all** (vom gemeinsamen Fortsetzen ausschließen) sorgt dafür, dass dieser Knopf die Sitzung überspringt. **Include in resume all** nimmt sie wieder mit auf. Resume in ihrer eigenen Zeile funktioniert immer.
 
-Klicken Sie mit der rechten Maustaste auf eine Sitzung, dann gibt es zwei weitere:
+Klicken Sie mit der rechten Maustaste auf eine Sitzung, dann gibt es zwei weitere Befehle:
 
 - **End the tmux session** (tmux-Sitzung beenden) beendet jedes Programm darin, auch Claude Code. Nicht gespeicherte Arbeit geht verloren. Die Zeile bleibt.
 - **Remove the session** (Sitzung entfernen) beendet die `tmux`-Sitzung und entfernt die Zeile.
@@ -65,7 +65,7 @@ Beide fragen Sie vorher. coai löscht nie einen Eintrag in creds: Eine Sitzung, 
 
 **„The creds MCP was not found“ (das MCP-Programm von creds fehlt).** Installieren Sie die Erweiterung CredsForDevs, führen Sie dort **Install the MCP Server…** aus, und aktualisieren Sie dann die Ansicht. Lokale Sitzungen funktionieren auch ohne.
 
-**„host not found on this machine“ (Host auf diesem Rechner nicht gefunden).** Die Liste wandert mit der Einstellungssynchronisierung von VS Code mit. Darum kann sie einen Host zeigen, den dieser PC nicht hat. Öffnen Sie diesen Host in creds, oder entfernen Sie die Zeile. Bei einer WSL-Sitzung erscheint das im Fenster einer anderen Distribution: Öffnen Sie sie aus einem Fenster unter Windows.
+**„host not found on this machine“ (Host auf diesem Rechner nicht gefunden).** VS Code überträgt die Liste zusammen mit Ihren Einstellungen auf Ihre anderen PCs. Darum kann sie einen Host zeigen, den dieser PC nicht hat. Öffnen Sie diesen Host in creds, oder entfernen Sie die Zeile. Bei einer WSL-Sitzung erscheint das im Fenster einer anderen Distribution: Öffnen Sie sie aus einem Fenster unter Windows.
 
 **Resume meldet, dass keine ID einer Claude-Sitzung gefunden wurde.** coai weiß nicht, welches Gespräch dort lief, darum hat es die Sitzung ohne Gespräch geöffnet. Schließen Sie Claude, falls es dort läuft, führen Sie im Terminal `claude --resume` aus, und wählen Sie das Gespräch.
 

@@ -16,7 +16,7 @@ Das kleine **?** neben einer Einstellung enthält nur ein paar Zeilen. Hier ist 
 
 Nichts. Klicken Sie auf das gelbe **?** in der Titelleiste der coai-Seitenleiste, oder führen Sie in der Befehlspalette **ConnectOtherAIs: Help** aus.
 
-**Sprache.** Die Liste ganz oben bietet fünf Sprachen an: Englisch, Russisch, Ukrainisch, Deutsch und Spanisch. Sie ändert nur diese Seiten, und Ihre Wahl wird in `coai.helpLanguage` gespeichert. In welcher Sprache ein Modell Ihnen im Chat antwortet, stellen Sie an anderer Stelle ein: mit **Answer in** (Sprache der Antwort) im Tab **Chat** der Settings-Seite. Den alten Übersetzer von coai gibt es nicht mehr: Ihre KI spricht mit anderen Modellen Englisch und erklärt Ihnen deren Antworten in Ihrer Sprache.
+**Sprache.** Die Liste ganz oben bietet fünf Sprachen an: Englisch, Russisch, Ukrainisch, Deutsch und Spanisch. Sie ändert nur diese Seiten, und Ihre Wahl wird in `coai.helpLanguage` gespeichert. In welcher Sprache ein Modell Ihnen im Chat antwortet, stellen Sie an anderer Stelle ein: mit **Answer in** (Sprache der Antwort) im Tab **Chat** der Settings-Seite (Einstellungen). Den alten Übersetzer von coai gibt es nicht mehr: Ihre KI spricht mit anderen Modellen Englisch und erklärt Ihnen deren Antworten in Ihrer Sprache.
 
 **Text.** **−** und **+** neben der Lupe ändern die Größe der Schrift. Das Paar neben der Sonne macht sie blasser oder kräftiger. Beides wirkt auf alle Seiten von coai.
 
