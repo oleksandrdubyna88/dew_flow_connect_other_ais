@@ -304,7 +304,7 @@ export async function captureSelection(
     // feature and one that works differently here. The menu path needs no synthetic keystroke.
     return {
       text: '',
-      failure: 'copying the selection needs Windows — copy it yourself, then use “CoAI: default” or “CoAI: choose” from the right-click menu',
+      failure: `copying the selection needs Windows${THE_WAY_THROUGH}`,
     };
   }
 

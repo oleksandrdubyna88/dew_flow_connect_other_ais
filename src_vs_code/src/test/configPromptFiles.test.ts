@@ -46,6 +46,7 @@ test('the prompt of the server with a dot in its id is exported and imported bac
     const back = importedConfig(JSON.stringify(configFile({}, { ...texts, '..': 'x', 'a..b': 'x', 'a.': 'x', '../a.b': 'x', 'a.con': 'x', 'con.a': 'x' }, 'x')), {});
     assert.ok(back.ok);
     assert.deepEqual(back.prompts, { 'coder.codex': 'mine' });
+    assert.equal(back.refused.length, 6);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

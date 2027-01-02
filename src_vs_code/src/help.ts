@@ -35,7 +35,7 @@ export const HELP = {
   consultTurns:
     'How many question-and-answer turns one consultation may have — five unless you change it. The last turn closes it; a follow-up after that is refused and a fresh problem statement opens a new one. It bounds a conversation that circles.',
   consultCallsPerSession:
-    'How many calls an assistant session may make to the consultant in 24 hours — its first question and every follow-up alike — a hundred unless you change it. It exists because the failure it prevents is an AI calling the consultant forty times.',
+    'How many calls an assistant session may make to the consultant in 24 hours — its first question and every follow-up alike — a hundred unless you change it. It stops an AI that asks again and again without getting further.',
   consultIdleMinutes:
     'A consultation nobody has come back to for this long is closed and its vendor conversation dropped — checked every minute while the server runs. A later question is a new consultation with the whole budget.',
   backup:
