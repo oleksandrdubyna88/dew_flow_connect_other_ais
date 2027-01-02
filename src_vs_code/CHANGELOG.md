@@ -1,5 +1,55 @@
 # Changelog
 
+## Extension 3.7.0 — 2027-01-02
+
+Install it together with Server 3.7.0. Each half works with an older other one, but the numbers on the map, the manual tests, the
+statistics of the consultations and a working backup need both.
+
+**The help describes every feature, with pictures (#1275).** 48 articles in English, Russian, Ukrainian, German and Spanish. The old
+texts were checked against the product and written again in short sentences.
+
+- Every article has a picture, and a few have a moving one. A press shows a picture large. The data in them is made up.
+- The article **When something goes wrong: for your AI** lists the messages of coai: what each means, what to look at, what to do.
+
+**Manual tests: what only you can check (#1264).** When a change needs the eyes of a person, your AI brings a short list instead of a
+question in the terminal. It stands in the new section **Manual tests** of the sidebar.
+
+- Each test says what it affects, where to look, the steps, what you must see and what a failure looks like. Answer it, write a note,
+  paste screenshots with Ctrl+V. You can also skip a test.
+- A failed test comes back in the next round, after the fix. The gate lists and the log name the repository too.
+
+**The map of the gates (#1274).** The icon **Map of the gates** in the title of the sidebar opens one page with all checks: when each
+runs, which of your models it asks, what follows its answer, and how often it ran in 30 days.
+
+**Who was asked, and who answered (#1266).** The **Consultations** tab of the log counts `cons` and `consask` for each piece of work and
+for each model: asked, answered, failed with the reason, not called. A press on a number shows those calls.
+
+**The backup goes to the folder you chose (#1280).** **Choose…** in the **Backup** block kept the folder, and no backup was ever made.
+The folder and the schedule now reach the server. If you chose a folder before, look at the block once: it says when the last backup ran.
+
+**Corrected (#1281).** **Export config** takes along the prompt of the Codex coder, which it left out without a word. **Refresh now** on
+AI accounts and usage says so when it comes too soon after a read. Several texts said something that was no longer true.
+
+## Server 3.7.0 — 2027-01-02
+
+Install it together with Extension 3.7.0. Copy the snippet for your repositories again: version 24 tells your AI about the new steps.
+
+**A consultation is asked at fixed steps (#1266).** `cons` is owed before a plan, over the written plan, before a new architecture or
+design drawing, and before each round of manual tests. The tools of those steps say which call is missing.
+
+- When nobody can answer, the log says who and why, and the work goes on. Your time limit stays as it is.
+- While there is work, coai asks each consultant every 5 minutes whether it answers. Whoever did not is not called, so nobody waits for
+  a spent quota or a missing sign-in. This costs a very short question each time; **coai.consHelloMinutes** changes it, 0 switches it off.
+- **coai.consMandatory** switches the fixed steps off.
+
+**An AI can ask the help (#1275).** The new tool `help` answers a question about coai, or one of its messages, from the same articles.
+What the help does not have it says, with the list of what there is.
+
+**Manual tests in rounds (#1264).** Checks for a person come only from `acceptance` of `review_tests`: at most 5 before a release and 2
+after it, unless one says why more are needed. A skipped test is noted in the issue.
+
+**The backup reads the settings file (#1280).** A folder or a schedule chosen in the extension works without a restart.
+
 ## Extension 3.6.0 — 2027-01-02
 
 Install it together with Server 3.6.0. Each half works with an older other one, but pictures in a note and the list of databases need both.
