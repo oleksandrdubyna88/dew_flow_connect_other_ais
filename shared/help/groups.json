@@ -15,10 +15,10 @@
   },
   "gates": {
     "en": "Gates",
-    "ru": "Проверки",
-    "uk": "Перевірки",
-    "de": "Prüfungen",
-    "es": "Controles"
+    "ru": "Гейты",
+    "uk": "Гейти",
+    "de": "Gates",
+    "es": "Puertas"
   },
   "advice": {
     "en": "Advice from other models",
