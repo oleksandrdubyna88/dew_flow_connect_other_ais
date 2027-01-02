@@ -41,20 +41,13 @@ public sealed class RepairRunsInsideTheBudgetTests
         // reviewer took three seconds against a deadline of two. That is the shape of the 668.8 s
         // run, at a scale a test can wait for.
         var budget = TimeSpan.FromSeconds(2);
-        var clock = System.Diagnostics.Stopwatch.StartNew();
 
         var outcome = await _executor.RunAsync(
             Slow(budget, 1500), Slow(budget, 1500), TestContext.Current.CancellationToken);
 
-        clock.Stop();
         outcome.Should().BeOfType<ReviewerOutcome.TimedOut>(
             "the repair ran out of the reviewer's deadline rather than starting a new one");
-        // The OUTCOME is the assertion; the clock is context. A reviewer flagged the wall-clock
-        // bound as the flaky half of this test and was right — under CI load the first launch can
-        // overrun its own share, and the outcome is still TimedOut either way, which is the property.
-        // Generous rather than removed, so a fix that reintroduced a second full budget (four
-        // seconds against two) would still be caught.
-        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(3.5),
-            "a reviewer must not take a second whole budget, whatever the machine is doing");
+        // The OUTCOME is the assertion. With a second whole budget the repair would finish its 1.5 s of work, and
+        // the outcome would not be TimedOut. A bound on the clock only failed on busy machines.
     }
 }

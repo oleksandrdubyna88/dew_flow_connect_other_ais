@@ -36,14 +36,14 @@ public sealed class ProcessLauncherTests
     /// How long the test is willing to wait for a launch that is supposed to give up in 300 ms.
     /// </summary>
     /// <remarks>
-    /// Generous, because this runs on CI machines that are sometimes very slow, and still an order
-    /// of magnitude under the ten seconds the child would otherwise live for — the assertion is
+    /// Generous, because this runs on CI machines that are sometimes very slow, and still half
+    /// of the minute the child would otherwise live for — the assertion is
     /// "the deadline decided", not "the deadline decided within a millisecond".
     /// </remarks>
-    private static readonly TimeSpan Promptly = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan Promptly = TimeSpan.FromSeconds(30);
 
     /// <summary>Long enough that a child living it out is unmistakably the wrong answer.</summary>
-    private const string LivesTenSeconds = "10000";
+    private const string LivesAMinute = "60000";
 
     /// <summary>The budget under test. Two orders of magnitude under the child's own lifetime.</summary>
     private static readonly TimeSpan ShortBudget = TimeSpan.FromMilliseconds(300);
@@ -143,7 +143,7 @@ public sealed class ProcessLauncherTests
         // `sleep` does not touch stdin, so the megabyte below fills the pipe and stays there. The
         // deadline has to be able to end a launch that is stuck in the WRITE, which is the half of
         // the operation the timeout used to start after.
-        var request = Request("sleep", LivesTenSeconds) with
+        var request = Request("sleep", LivesAMinute) with
         {
             StdIn = new string('p', PastAnyPipeBuffer),
             Timeout = ShortBudget,
@@ -153,7 +153,7 @@ public sealed class ProcessLauncherTests
         var result = await new ProcessLauncher().RunAsync(request, TestContext.Current.CancellationToken);
 
         clock.Elapsed.Should().BeLessThan(Promptly,
-            "the launch was given 300 ms and the child ten seconds — whichever of the two runs out "
+            "the launch was given 300 ms and the child a minute — whichever of the two runs out "
             + "first is the one that must decide");
         result.TimedOut.Should().BeTrue("the tree was killed, and the caller has to be able to tell");
         result.Cancelled.Should().BeFalse("nobody withdrew this one; its own budget ran out");

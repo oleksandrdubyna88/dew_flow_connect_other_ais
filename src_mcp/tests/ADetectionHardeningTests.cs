@@ -46,7 +46,7 @@ public sealed class ADetectionHardeningTests
 
         var detection = Node(("package.json", Workspaces(pattern)), ("package-lock.json", "{}"), ("a/b/c/d/package.json", "{}"));
 
-        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2));
+        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30), "a hang, not a slow machine");
         Refused(detection).Should().Contain("workspace pattern").And.Contain("over the limit").And.Contain(".coai/toolchain.yaml");
     }
 

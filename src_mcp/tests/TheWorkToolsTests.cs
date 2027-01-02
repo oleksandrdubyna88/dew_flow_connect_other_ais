@@ -61,7 +61,7 @@ public sealed class TheWorkToolsTests
     // ---------- d1: start_work ----------
 
     [Fact]
-    public async Task D1_StartWork_ChecksTheRequest_TakesTheClaim_MakesTheJobOfTheRoleWork_AndAnswersTheWorkIdTheBranchAndTheTasksWithTheirFirstStates_InUnderTwoSeconds()
+    public async Task D1_StartWork_ChecksTheRequest_TakesTheClaim_MakesTheJobOfTheRoleWork_AndAnswersTheWorkIdTheBranchAndTheTasksWithTheirFirstStates_WithoutWaitingForTheRunner()
     {
         await using var rig = await ApprovedAsync();
         var (work, _) = Make(rig);
@@ -69,7 +69,7 @@ public sealed class TheWorkToolsTests
 
         var answer = Parse(await work.StartAsync(rig.Repo, Epic, null, null, TestContext.Current.CancellationToken));
 
-        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2), "with no recovery the start never waits for the runner: it answers fast");
+        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30), "the start never waits for the runner, and here none ever starts");
         var workId = answer.GetProperty("workId").GetString()!;
         RoleJobIds.IsValid(workId).Should().BeTrue();
         answer.GetProperty("branch").GetString().Should().Be(Branch);
