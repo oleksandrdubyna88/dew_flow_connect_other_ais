@@ -341,35 +341,75 @@ public sealed class AFeatureIsReviewedEndToEndTests : IAsyncLifetime
             "the file is NAMED, with the shape that withheld it (the fake CLI decodes stdin in the console code page, so the assertion stays ASCII)");
     }
 
-    // ---------- D23: a partly failed round retries only the reviewers that failed ----------
+    // ---------- issue #1295: a feature named by its issue, and silence that holds nothing ----------
+
+    private const string Issue = "#1275";
+
+    private Task<string> ByIssueAsync(PanelService service, IReadOnlyList<(string Pr, string Commit, string Stories)> pulls, bool again = false) =>
+        service.ReviewFeatureAsync(
+            _repo, string.Empty, string.Empty,
+            $"[{string.Join(',', pulls.Select(p => $$"""{"pr":{{p.Pr}},"commit":"{{p.Commit}}","title":"Part {{p.Pr}}","summary":"What part {{p.Pr}} does.","stories":[{{p.Stories}}]}"""))}]",
+            Lessons, again, "claude-opus-5", string.Empty, string.Empty, string.Empty, string.Empty, TestContext.Current.CancellationToken, Issue, PlanText);
+
+    private static string? Text(JsonElement answer, string name) => answer.TryGetProperty(name, out var value) ? value.GetString() : null;
 
     [Fact]
-    public async Task APartlyFailedRound_RetriesOnlyTheReviewersThatFailed_AndCarriesTheAnsweredOnesFindingsAsResolved()
+    public async Task AFeatureNamedByItsIssue_IsReviewedWithoutAPlanFile_ThroughItsFixAndItsClose()
     {
-        Script(OneFinding);
-        var first = Parse(await ReviewAsync(Service(secondVendor: true, launcher: SecondVendorFalls())));
+        var one = await Rev("HEAD");
+        Write("src/Foreign.cs", "public sealed class Foreign\n{\n    public int Value() => 1;\n}\n");
+        await Commit("somebody else's work");
+        var service = Service();
+        Script(BlockingFinding);
 
-        first.GetProperty("verdict").GetString().Should().Be("revise", $"a reviewer failed in round 1, so a retry runs (D23): {first}");
-        first.GetProperty("reviewers").GetString().Should().Contain("1 of 2 reviewers answered").And.Contain("grok/FeatureReview");
-        first.GetProperty("findings").GetArrayLength().Should().Be(1, "the answered reviewer's finding is decided now");
-        first.GetProperty("instruction").GetString().Should().Contain("only the reviewers that failed");
-        Launches().Should().ContainSingle("the failed launch never reached the fake CLI");
+        var first = Parse(await ByIssueAsync(service, [("10", one, "\"a\",\"b\",\"c\"")]));
 
-        var service = Service(secondVendor: true);
-        await service.ResolveAsync(_repo, "any-branch", RejectTheFinding, feature: PlanPath);
+        Text(first, "error").Should().BeNull($"one pull request with three stories is enough: {first}");
+        Text(first, "verdict").Should().Be("revise");
+        Text(first, "issueComment").Should().BeNull("the review has not ended");
+        Prompts()[0].Should().Contain("issue #1275").And.Contain("the cart holds what a customer picked").And.Contain("src/Cart.cs").And.NotContain("Foreign.cs");
+        await service.ResolveAsync(_repo, "any-branch", RejectTheFinding, feature: "1275");
+
+        await CommitMore(2);
+        var two = await Rev("HEAD");
         Script(Clean);
-        var second = Parse(await ReviewAsync(service));
+        var second = Parse(await ByIssueAsync(service, [("10", one, "\"a\",\"b\",\"c\""), ("11", two, "")]));
 
-        second.GetProperty("verdict").GetString().Should().Be("proceed", $"the retried reviewer answered clean: {second}");
-        Launches().Should().HaveCount(2).And.Subject.Last().Should().Contain(FailingModel, "round 2 asked ONLY the reviewer that failed");
-        second.GetProperty("reviewers").GetString().Should().Contain("codex/FeatureReview was not asked").And.Contain("round 1");
-        var carried = second.GetProperty("carried");
-        carried.GetArrayLength().Should().Be(1, "the answered reviewer's finding is carried as it was resolved, not re-bought");
-        carried[0].GetProperty("action").GetString().Should().Be("reject");
-        carried[0].GetProperty("reason").GetString().Should().Contain("Money.Round");
-        carried[0].GetProperty("finding").GetProperty("title").GetString().Should().Contain("round the total differently");
-        FeatureRounds()[1].AdmittedBy.Should().Be(nameof(SecondRoundGround.ReviewerFailure));
-        FeatureRounds()[1].ReviewerStates.Should().ContainSingle().Which.Provider.Should().Be("grok");
+        Text(second, "verdict").Should().Be("proceed", $"the fix is a new pull request, and round 2 reads it: {second}");
+        second.GetProperty("carried").GetArrayLength().Should().Be(1, "what was decided in round 1 is kept");
+        Text(second, "issueComment").Should().Be($"coai feature review · #1275 · proceed · PRs #10 #11 · head {two[..12]}");
+        await service.ResolveAsync(_repo, "any-branch", "[]", feature: Issue);
+        Text(Parse(await service.StatusAsync(_repo, "any-branch", string.Empty, feature: "issue:#1275")), "stage").Should().Be("Done");
+
+        await CommitMore(3);
+        IReadOnlyList<(string, string, string)> more = [("10", one, "\"a\",\"b\",\"c\""), ("11", two, ""), ("12", await Rev("HEAD"), "")];
+        Text(Parse(await ByIssueAsync(service, more)), "error").Should().Contain("names 1 that the review did not have").And.Contain("again: true");
+        Text(Parse(await ByIssueAsync(service, more, again: true)), "verdict").Should().Be("proceed");
+    }
+
+    [Fact]
+    public async Task ASmallFeature_IsRecordedAsSkipped_WithBothNumbers()
+    {
+        var answer = Parse(await ByIssueAsync(Service(), [("10", await Rev("HEAD"), "\"a\"")]));
+
+        Text(answer, "verdict").Should().Be("skipped");
+        Text(answer, "reviewers").Should().Contain("1 pull request(s) and 1 story(ies)").And.Contain("3 pull requests (COAI_FEATURE_MIN_PRS) or 3 stories (COAI_FEATURE_MIN_STORIES)");
+        Text(answer, "issueComment").Should().Contain("skipped");
+        Prompts().Should().BeEmpty("nobody was asked");
+    }
+
+    [Fact]
+    public async Task ARoundNobodyAnswered_HoldsNothing_AndMayBeAskedAgainOverTheSameWork()
+    {
+        var service = Service();
+        Script(Clean, exit: 1, stderr: "429 Too Many Requests");
+        var silent = Parse(await ReviewAsync(service));
+        Text(silent, "verdict").Should().Be("not_reviewed", $"{silent}");
+        Text(Parse(await service.ResolveAsync(_repo, "any-branch", "[]", feature: PlanPath)), "stage").Should().Be("Done", "the release goes on");
+
+        Script(Clean);
+        Text(Parse(await ReviewAsync(service)), "verdict").Should().Be("proceed", "nothing was reviewed, so this is a first review, without again");
+        Session().State.RoundsRunThisStage.Should().Be(1);
     }
 
     // ---------- §4.3: a different base is a different review, and the base is saved only with a round that RUNS ----------
@@ -438,9 +478,10 @@ public sealed class AFeatureIsReviewedEndToEndTests : IAsyncLifetime
     public async Task AnAdmittedSecondRound_WithNobodyLeftToReview_IsNotSkipped_ItBlocks()
     {
         var service = Service();
-        Script(Clean, exit: 1, stderr: "429 Too Many Requests");
-        Parse(await ReviewAsync(service)).GetProperty("verdict").GetString().Should().Be("revise", "a reviewer failure admits a retry (D23)");
-        await service.ResolveAsync(_repo, "any-branch", "[]", feature: PlanPath);
+        Script(BlockingFinding);
+        Parse(await ReviewAsync(service)).GetProperty("verdict").GetString().Should().Be("revise", "a blocking finding admits the second round (D23)");
+        await service.ResolveAsync(_repo, "any-branch", AcceptTheFinding, feature: PlanPath);
+        await CommitMore(5);
 
         var unticked = Parse(await ReviewAsync(Service(ticked: false)));
 
@@ -450,11 +491,11 @@ public sealed class AFeatureIsReviewedEndToEndTests : IAsyncLifetime
         fewerEpics.TryGetProperty("verdict", out verdict).Should().BeFalse($"the D17 door is the same door: {verdict}");
         fewerEpics.GetProperty("error").GetString().Should().Contain("second round").And.Contain("epic");
         FeatureRounds().Should().ContainSingle("no skipped row was written for the round that is owed");
-        Session().State.SecondRound.Should().Be(SecondRoundGround.ReviewerFailure, "the ground still stands");
-        Session().State.RoundsRunThisStage.Should().Be(1);
+        Session().State.SecondRound.Should().Be(SecondRoundGround.BlockingFinding, "the ground still stands");
 
-        Script(Clean);
-        Parse(await ReviewAsync(service)).GetProperty("verdict").GetString().Should().Be("proceed", "re-ticked, the retry runs");
-        FeatureRounds()[1].AdmittedBy.Should().Be(nameof(SecondRoundGround.ReviewerFailure));
+        // A session of an earlier version may still owe a retry for a reviewer that was silent, and silence holds no release (issue #1295).
+        var store = new SessionStore(_data);
+        store.Save(Session() with { State = Session().State with { SecondRound = SecondRoundGround.ReviewerFailure } });
+        Parse(await ReviewAsync(Service(ticked: false))).GetProperty("verdict").GetString().Should().Be("skipped");
     }
 }

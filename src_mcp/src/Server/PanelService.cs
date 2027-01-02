@@ -601,7 +601,7 @@ public sealed partial class PanelService
     private static string NoSession(string document, string feature = "") =>
         feature.Trim().Length > 0
             ? $"no feature review of '{feature}' in this repository — call review_feature for it first, "
-              + "and pass the same planPath here as feature"
+              + "and pass the same issue, or the same planPath, here as feature"
             : document.Trim().Length == 0
             ? "no session for this repo+branch — call open first"
             : $"no review of '{document}' on this branch — call review_document for it first. If you "
@@ -615,7 +615,8 @@ public sealed partial class PanelService
     /// </summary>
     private SessionAddress AddressOf(string repoPath, string branch, string document, string feature) =>
         feature.Trim().Length > 0
-            ? new SessionAddress(SessionKey.FeatureBranch, string.Empty, DocumentReader.IdentityOf(repoPath, feature))
+            ? new SessionAddress(SessionKey.FeatureBranch, string.Empty,
+                Core.Feature.FeatureIssue.IdentityOf(feature) is { Length: > 0 } issue ? issue : DocumentReader.IdentityOf(repoPath, feature))
             : new SessionAddress(branch, DocumentKeyFor(repoPath, branch, document), string.Empty);
 
     /// <summary>A document review and a feature review are two different sessions — naming both is naming neither.</summary>
@@ -1724,7 +1725,9 @@ public sealed partial class PanelService
         string clientVersion,
         string head,
         string workItem,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string issue = "",
+        string planText = "")
     {
         var (item, itemRefusal) = WorkItems.Check(workItem);
         if (itemRefusal.Length > 0)
@@ -1738,6 +1741,8 @@ public sealed partial class PanelService
             {
                 Head = head,
                 WorkItem = item,
+                Issue = issue,
+                PlanText = planText,
             },
             ct);
     }
@@ -1750,7 +1755,7 @@ public sealed partial class PanelService
     /// resolves the BRANCH's session, which is what plan and code rounds have always meant.
     /// </param>
     /// <param name="feature">
-    /// Which plan's feature review is being resolved: the same <c>planPath</c> passed to
+    /// Which feature review is being resolved: the same <c>issue</c> or <c>planPath</c> passed to
     /// <c>review_feature</c>. The branch is then not read.
     /// </param>
     public Task<string> ResolveAsync(

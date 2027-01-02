@@ -44,7 +44,10 @@ public static class GateHistoryQuery
     internal static async Task<GateHistory> ReadAsync(
         GateHistoryAsk ask, IProcessLauncher launcher, int maxCommits, CancellationToken ct)
     {
-        var range = await new WorkRangeReader(launcher).ReadAsync(ask.RepoPath, ask.BaseSha, ask.HeadSha, maxCommits, ct);
+        // For a feature named by its commits only the base's TIME is asked of git: an empty range, and the commits are the ones named.
+        var range = ask.Commits.Count > 0
+            ? await new WorkRangeReader(launcher).ReadAsync(ask.RepoPath, ask.BaseSha, ask.BaseSha, maxCommits, ct) with { Commits = ask.Commits.ToHashSet(StringComparer.Ordinal) }
+            : await new WorkRangeReader(launcher).ReadAsync(ask.RepoPath, ask.BaseSha, ask.HeadSha, maxCommits, ct);
 
         return Query(ask, range);
     }

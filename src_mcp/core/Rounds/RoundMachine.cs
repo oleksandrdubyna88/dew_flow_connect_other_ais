@@ -108,8 +108,8 @@ public static partial class RoundMachine
     /// does not have.
     /// </remarks>
     internal const string FeatureDone =
-        "this plan's feature review is complete. A second round runs only for a reviewer failure or a blocking " +
-        "finding — never a third (D23). Against a NEW base, call review_feature with again: true, which starts " +
+        "this feature review is complete. A second round runs only for a blocking finding — never a third (D23). " +
+        "Against a NEW base, or over other pull requests, call review_feature with again: true, which starts " +
         "a fresh review. The finished rounds stay on the record";
 
     /// <summary>D23's cap: a feature review has two rounds at most, whatever the stage's budget says above it.</summary>
@@ -120,18 +120,18 @@ public static partial class RoundMachine
     /// </summary>
     /// <remarks>
     /// The refusal a caller meets after a non-blocking round closed the review and it asked <c>again</c>
-    /// over the same base. It names both grounds, because the caller is missing every one of them.
+    /// over the same base or commits. It names the one ground there is.
     /// </remarks>
     internal static string NoGroundForASecondRound(SessionState s) =>
-        "this plan's feature review is one round unless a second is needed (D23), and round 1 gave no ground " +
-        "for one: no reviewer failure and no blocking finding. A second round runs only on one of those two. " +
-        "Against a NEW base, again: true starts a fresh review of \"" + s.Feature + "\"";
+        "this feature review is one round unless a second is needed (D23), and round 1 gave no ground " +
+        "for one: no blocking finding. A reviewer that did not answer is recorded and not waited for. " +
+        "Against a NEW base, or over other pull requests, again: true starts a fresh review of \"" + s.Feature + "\"";
 
     /// <summary>Both rounds have run — at most two, ever (D23).</summary>
     internal static string TwoFeatureRoundsRun(SessionState s) =>
-        "this plan's feature review has run its two rounds — at most two, ever (D23) — so no further round runs " +
-        "against this base, whoever asks. A fresh review of \"" + s.Feature + "\" starts only against a NEW base: " +
-        "call review_feature with again: true and the new baseRef; the finished rounds stay on the record";
+        "this feature review has run its two rounds — at most two, ever (D23) — so no further round runs " +
+        "over the same work, whoever asks. A fresh review of \"" + s.Feature + "\" starts only against a NEW base or over other pull requests: " +
+        "call review_feature with again: true and the new baseRef or pull requests; the finished rounds stay on the record";
 
     /// <summary>
     /// A document's review is finished — and the way to start another is NAMED.
@@ -397,17 +397,13 @@ public static partial class RoundMachine
     /// <remarks>
     /// <para><b>Round 1.</b> No ground → the review closes on <c>resolve</c>: <c>proceed</c> at or under
     /// the threshold, <c>good_enough</c> over it — the findings are decided, the accepted fixes land as
-    /// pull requests, and no second review reads them. A ground → <c>revise</c>, with the ground written
+    /// pull requests, and no second review reads them. A blocking finding → <c>revise</c>, with the ground written
     /// on the state for the begin to read; the operator's own budget still caps this (a budget of one runs
     /// no second round, and D23 caps a bigger one at two).</para>
-    /// <para><b>Round 2.</b> No ground → closes on resolve as round 1 would. A ground — a blocking finding
-    /// still standing, a failure again — → <c>good_enough</c> (<c>not_reviewed</c> when nobody answered): two rounds
-    /// is the cap, and nobody is waited for.</para>
-    /// <para><b>The gate must not fail open here either.</b> Nobody answering is a reviewer failure
-    /// whatever the failure list says — a round of stood-down reviewers reviewed nothing — so it buys a
-    /// retry in round 1 and <c>not_reviewed</c> in round 2, never a <c>proceed</c> over an empty result.</para>
-    /// <para>A blocking finding outranks a failure as the ground: a fix wants every reviewer's eyes, while a
-    /// retry asks only the ones that failed.</para>
+    /// <para><b>Round 2.</b> No ground → closes on resolve as round 1 would. A blocking finding still standing →
+    /// <c>good_enough</c>: two rounds is the cap, and nobody is waited for.</para>
+    /// <para><b>The gate must not fail open here either.</b> A round nobody answered is <c>not_reviewed</c>, in
+    /// either round, never a <c>proceed</c> over an empty result.</para>
     /// </remarks>
     private static Transition CompleteFeatureRound(SessionState s, GateResult gate, ReviewerSummary reviewers, int awaiting)
     {
@@ -422,22 +418,26 @@ public static partial class RoundMachine
                 gate.Passed ? new RoundVerdict.Proceed(gate, reviewers) : new RoundVerdict.GoodEnough(gate, reviewers));
         }
 
-        if (roundsRun < Math.Min(FeatureRoundCap, FeatureBudgetFor(s)))
+        if (ground == SecondRoundGround.BlockingFinding && roundsRun < Math.Min(FeatureRoundCap, FeatureBudgetFor(s)))
         {
             return new Transition.Ok(next with { SecondRound = ground }, new RoundVerdict.Revise(gate, reviewers, 1));
         }
 
-        // At its cap with a ground: nobody is waited for — the round ends as not_reviewed or good_enough, saying why.
+        // At its cap with a blocking finding, or nobody answered: nobody is waited for — the round ends as good_enough or not_reviewed, saying why.
         return AutoVerdicts.FeatureAtItsCap(next, gate, reviewers, ground, roundsRun, awaiting);
     }
 
     /// <summary>The feature budget a second round is measured against: the stage's own — the roles' widest.</summary>
     private static int FeatureBudgetFor(SessionState s) => s.Config.For(s.Stage).MaxRounds;
 
-    /// <summary>Why a feature round needs another — or <see cref="SecondRoundGround.None"/>.</summary>
+    /// <summary>What keeps a feature round from being judged on its answers — or <see cref="SecondRoundGround.None"/>.</summary>
+    /// <remarks>
+    /// Only a blocking finding buys a second round. One silent reviewer beside others that answered is on the record and nothing more, and a round that
+    /// nobody answered ends as <c>not_reviewed</c>: the person's decision of 2027-01-02 is that silence holds no release (issue #1295).
+    /// </remarks>
     private static SecondRoundGround GroundFor(GateResult gate, ReviewerSummary reviewers) =>
         gate.Gating.Any(f => f.Severity == Severity.Blocking) ? SecondRoundGround.BlockingFinding
-        : reviewers.Answered == 0 || reviewers.Failures.Length > 0 ? SecondRoundGround.ReviewerFailure
+        : reviewers.Answered == 0 ? SecondRoundGround.ReviewerFailure
         : SecondRoundGround.None;
 
     internal static string FeatureCallHumanReason(SecondRoundGround ground, GateResult gate, ReviewerSummary reviewers, int roundsRun)
@@ -449,9 +449,7 @@ public static partial class RoundMachine
         {
             SecondRoundGround.BlockingFinding =>
                 $"a blocking finding still stands after {which} — {gate.GatingCount} finding(s) gate, and a feature review has two rounds at most (D23)",
-            _ when reviewers.Answered == 0 =>
-                $"no reviewer answered in {which} — nothing was reviewed, and a feature review has two rounds at most (D23). {reviewers.Sentence}",
-            _ => $"{which} had a reviewer failure, and a feature review has two rounds at most (D23): {reviewers.Sentence}",
+            _ => $"no reviewer answered in {(roundsRun == 1 ? "round 1" : which)} — nothing was reviewed in it. {reviewers.Sentence}",
         };
     }
 

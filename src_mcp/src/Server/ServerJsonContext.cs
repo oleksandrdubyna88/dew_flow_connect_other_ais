@@ -269,7 +269,12 @@ public sealed record ReviewAnswer(
     /// (D23): decided already, carried as they were resolved, not to be decided again. Null on every other
     /// round, for the reason <see cref="Notes"/> gives.
     /// </summary>
-    IReadOnlyList<CarriedDecision>? Carried = null);
+    IReadOnlyList<CarriedDecision>? Carried = null,
+    /// <summary>
+    /// One line for the feature's issue: which pull requests a feature review read and how it ended (issue #1295). Null on every other round, and on
+    /// one that has not ended the review.
+    /// </summary>
+    string? IssueComment = null);
 
 /// <summary>One reviewer's prose, with its name on it.</summary>
 public sealed record ReviewerNote(string Provider, string Role, string Notes);

@@ -23,6 +23,15 @@ internal sealed record FeatureRequest(
     /// </summary>
     public string Head { get; init; } = string.Empty;
 
+    /// <summary>The issue of the feature (issue #1295), or empty for a call that names a plan file.</summary>
+    public string Issue { get; init; } = string.Empty;
+
+    /// <summary>The plan as it stands in that issue.</summary>
+    public string PlanText { get; init; } = string.Empty;
+
+    /// <summary>Whether the call names its feature by an issue. Either of the two arguments says so; the other is then asked for.</summary>
+    public bool ByIssue => Issue.Trim().Length > 0 || PlanText.Trim().Length > 0;
+
     /// <summary>The plan item the call named in <c>workItem</c> — already checked and tidied by <see cref="WorkItems"/> — or empty when it named none.</summary>
     public string WorkItem { get; init; } = string.Empty;
 }
@@ -89,6 +98,11 @@ internal sealed class FeatureStage(
     /// repository's top level (every path is read from it), then the plan (a file inside it).
     /// </summary>
     private async Task<FeatureInput<FeatureCall>> ReadAsync(FeatureRequest request, CancellationToken ct) =>
+        request.ByIssue && (request.PlanPath.Trim().Length > 0 || request.BaseRef.Trim().Length > 0)
+            ? new FeatureInput<FeatureCall>.Refused("pass `issue` with `planText`, OR `planPath` with `baseRef`, not both — a feature named by its issue is known by its pull requests and needs no base")
+            : await AcceptedAsync(request, ct);
+
+    private async Task<FeatureInput<FeatureCall>> AcceptedAsync(FeatureRequest request, CancellationToken ct) =>
         Written(request) switch
         {
             FeatureInput<FeatureWritten>.Accepted written =>
@@ -99,14 +113,12 @@ internal sealed class FeatureStage(
             _ => throw new InvalidOperationException("the union is closed"),
         };
 
-    /// <summary>The D17 threshold, the refs, then the engine — the inputs already accepted.</summary>
+    /// <summary>The threshold, the refs, then the engine — the inputs already accepted.</summary>
     private async Task<string> RunAsync(FeatureRequest request, FeatureCall call, CancellationToken ct)
     {
-        var skip = call.Epics.Count < settings.FeatureMinEpics
-            ? SkipReasons.TooFewEpics(call.Epics.Count, settings.FeatureMinEpics)
-            : string.Empty;
+        var skip = request.ByIssue ? WhySmallFeature(call.Epics) : WhySmallPlan(call.Epics);
 
-        return await new FeatureRefs(launcher).ResolveAsync(request.RepoPath, request.BaseRef, request.Head, skip.Length > 0, ct) switch
+        return await RangeAsync(request, call.Epics, skip.Length > 0, ct) switch
         {
             FeatureInput<FeatureRange>.Accepted { Value: var range } =>
                 await engine.RunStageAsync(request.RepoPath, SessionKey.FeatureBranch, call.Plan.Text, Run(request, call, range, skip), ct),
@@ -115,9 +127,30 @@ internal sealed class FeatureStage(
         };
     }
 
+    private string WhySmallPlan(FeatureEpics epics) =>
+        epics.Count < settings.FeatureMinEpics ? SkipReasons.TooFewEpics(epics.Count, settings.FeatureMinEpics) : string.Empty;
+
+    private string WhySmallFeature(FeatureEpics pulls) =>
+        settings.FeatureMinSize.IsReached(pulls.Count, pulls.Stories) ? string.Empty : SkipReasons.SmallFeature(pulls, settings.FeatureMinSize);
+
+    /// <summary>What is compared: the base and HEAD, or HEAD and the feature's own commits. A skip needs the head only.</summary>
+    private async Task<FeatureInput<FeatureRange>> RangeAsync(FeatureRequest request, FeatureEpics epics, bool skipping, CancellationToken ct)
+    {
+        var range = await new FeatureRefs(launcher).ResolveAsync(request.RepoPath, request.BaseRef, request.Head, skipping || request.ByIssue, ct);
+
+        return range is FeatureInput<FeatureRange>.Accepted { Value: var found } && request.ByIssue && !skipping
+            ? await FeatureMainLine.FindAsync(launcher, request.RepoPath, found.Head, epics.Items, ct) switch
+            {
+                FeatureInput<FeatureCommits>.Accepted { Value: var commits } => new FeatureInput<FeatureRange>.Accepted(new FeatureRange(commits.Before, found.Head) { Commits = commits }),
+                FeatureInput<FeatureCommits>.Refused no => new FeatureInput<FeatureRange>.Refused(no.Sentence),
+                _ => throw new InvalidOperationException("the union is closed"),
+            }
+            : range;
+    }
+
     /// <summary>The caller's two JSON inputs, in the plan's order — pure; the first refusal is the answer.</summary>
     internal static FeatureInput<FeatureWritten> Written(FeatureRequest request) =>
-        (FeatureInputs.ParseLessons(request.Lessons), FeatureInputs.ParseEpics(request.Epics)) switch
+        (FeatureInputs.ParseLessons(request.Lessons), request.ByIssue ? FeatureInputs.ParsePulls(request.Epics) : FeatureInputs.ParseEpics(request.Epics)) switch
         {
             (FeatureInput<FeatureLessons>.Refused no, _) => new FeatureInput<FeatureWritten>.Refused(no.Sentence),
             (_, FeatureInput<FeatureEpics>.Refused no) => new FeatureInput<FeatureWritten>.Refused(no.Sentence),
@@ -127,7 +160,7 @@ internal sealed class FeatureStage(
         };
 
     private static FeatureInput<FeatureCall> WithPlan(FeatureRequest request, FeatureWritten written) =>
-        FeaturePlan.Read(request.RepoPath, request.PlanPath) switch
+        (request.ByIssue ? FeaturePlan.OfIssue(request.Issue, request.PlanText) : FeaturePlan.Read(request.RepoPath, request.PlanPath)) switch
         {
             FeatureInput<FeaturePlanText>.Accepted plan =>
                 new FeatureInput<FeatureCall>.Accepted(new FeatureCall(plan.Value, written.Epics, written.Lessons)),
@@ -139,7 +172,7 @@ internal sealed class FeatureStage(
     private StageRun Run(FeatureRequest request, FeatureCall call, FeatureRange range, string skip) =>
         new(request.Again ? RoundMachine.BeginFeatureRoundAgain : RoundMachine.BeginFeatureRound,
             NeedsWorktree: false, Stage: Stage.FeatureReview, ReadsCheckout: false,
-            (session, workingDir, sha, roundToken) => WorkAsync(request.RepoPath, call, range.Base, session, workingDir, sha, roundToken))
+            (session, workingDir, sha, roundToken) => WorkAsync(request.RepoPath, call, range, session, workingDir, sha, roundToken))
         {
             Feature = call.Plan.Identity,
             WorkItem = request.WorkItem,
@@ -149,13 +182,22 @@ internal sealed class FeatureStage(
             Session = new SessionRule.CreateIfAbsent(() => NewSession(request, call)),
             RolesPerVendor = Math.Max(1, settings.Rounds.EnabledRolesOf(Stage.FeatureReview).Count),
             SkipBecause = skip,
-            FeatureBase = range.Base,
+            FeatureBase = range.Hold,
+            IssueComment = verdict => Comment(call, range.Head, verdict),
             // The source turns (S3.2): what the round's deadline is scaled by, and what `WorkAsync` gives
             // each reviewer's conversation.
             FollowUps = settings.FeatureSourceFollowUps,
             RefuseBeforeBuilding = (loaded, sha) => Task.FromResult(
-                skip.Length > 0 ? string.Empty : WhyNotThisRound(loaded, sha, range.Base, request.Again)),
+                skip.Length > 0 ? string.Empty : WhyNotThisRound(loaded, sha, range.Hold, request.Again)),
         };
+
+    /// <summary>
+    /// The line for the feature's issue: what was read and how it ended, and nothing of the plan, because an issue may be public. The release road of a
+    /// repository looks for it there (<c>.github/scripts/feature-reviews.mjs</c> is this product's own).
+    /// </summary>
+    private static string Comment(FeatureCall call, string head, string verdict) =>
+        call.Plan.Issue.Length == 0 ? string.Empty
+        : $"coai feature review · {call.Plan.Issue} · {verdict} · PRs {string.Join(' ', call.Epics.Items.Select(pull => pull.Pr))} · head {head[..12]}";
 
     /// <summary>
     /// Why this call may not run a round against the session as read under the claim — a different base
@@ -175,10 +217,12 @@ internal sealed class FeatureStage(
     /// epic 3's code round).</para>
     /// </remarks>
     internal static string WhyNotThisRound(PersistedSession loaded, string head, string baseSha, bool again) =>
-        FeatureBases.WhyNot(loaded.FeatureBase, baseSha, again) is { Length: > 0 } otherBase ? otherBase
-        : FeatureBases.IsAnother(loaded.FeatureBase, baseSha) ? string.Empty
-        : MustReadANewHead(loaded.State, again) ? Unmoved(LastReviewed(loaded), head)
-        : string.Empty;
+        FeatureSecondRound.Means(loaded, baseSha) switch
+        {
+            FeatureMeaning.Another => FeatureBases.WhyNot(loaded.FeatureBase, baseSha, again),
+            FeatureMeaning.TheSame when MustReadANewHead(loaded.State, again) => Unmoved(FeatureSecondRound.LastReviewed(loaded), head),
+            _ => string.Empty,
+        };
 
     /// <summary>A blocking finding's round 2 reads a fix, and <c>again</c> reopens nothing but a retry or the person's second look.</summary>
     private static bool MustReadANewHead(SessionState state, bool again) =>
@@ -186,10 +230,6 @@ internal sealed class FeatureStage(
 
     private static bool ReadsTheSameHeadByDesign(SessionState state) =>
         state.SecondRound is SecondRoundGround.ReviewerFailure or SecondRoundGround.PersonAsked;
-
-    /// <summary>The last feature round that actually ran — a skip read no head worth comparing with.</summary>
-    private static RoundRecord? LastReviewed(PersistedSession session) =>
-        session.Rounds.LastOrDefault(r => r.Stage == nameof(Stage.FeatureReview) && r.Verdict != RoundRecord.Skipped);
 
     private static string Unmoved(RoundRecord? last, string head) =>
         last is { Sha.Length: > 0 } reviewed && string.Equals(reviewed.Sha, head, StringComparison.OrdinalIgnoreCase)
@@ -218,18 +258,18 @@ internal sealed class FeatureStage(
 
     /// <summary>The round's work: the pack as context, the feature roles, no checkout.</summary>
     private async Task<RoundWork> WorkAsync(
-        string repoPath, FeatureCall call, string baseSha, PersistedSession session, string workingDir, string sha, CancellationToken ct)
+        string repoPath, FeatureCall call, FeatureRange range, PersistedSession session, string workingDir, string sha, CancellationToken ct)
     {
-        var outline = await new FeatureOutlineBuilder(launcher, outliner).BuildAsync(repoPath, baseSha, sha, ct: ct);
+        var outline = await OutlineAsync(repoPath, call, range, sha, ct);
         var history = await GateHistoryQuery.RenderAsync(
-            new GateHistoryAsk(settings.DataDir, repoPath, baseSha, sha, [.. call.Epics.Items.Select(e => e.Branch).Where(b => b.Length > 0)],
-                call.Plan.Text, session.State.SessionId),
+            new GateHistoryAsk(settings.DataDir, repoPath, range.Base, sha, [.. call.Epics.Items.Select(e => e.Branch).Where(b => b.Length > 0)],
+                call.Plan.Text, session.State.SessionId) { Commits = range.Commits.All },
             launcher, ct);
         var rules = RuleFiles.Collect(repoPath, RuleOrder.ForBranch(session.State.Branch));
         var shared = await RoundConventions.ReadAsync(settings.DataDir, Environment.GetEnvironmentVariable, launcher, log, ct);
         var context = FeatureContext.Render(new FeatureContextInput(
-            call.Plan.Identity, call.Plan.Text, call.Epics, call.Lessons, history,
-            RulesText.Section(rules, shared.Usable), outline, Guid.NewGuid().ToString("N")[..8]));
+            call.Plan.Issue.Length > 0 ? $"issue {call.Plan.Issue}" : call.Plan.Identity, call.Plan.Text, call.Epics, call.Lessons, history,
+            RulesText.Section(rules, shared.Usable), outline, Guid.NewGuid().ToString("N")[..8]) { PlanIsAFile = call.Plan.Issue.Length == 0 });
         LogPack(outline, rules, context);
 
         var round = session.State.RoundsRunThisStage + 1;
@@ -255,6 +295,22 @@ internal sealed class FeatureStage(
         // A retry asks ONLY the reviewers that failed in round 1 (D23); every other round is the work as built.
         // The RESOLVED base, as the code stage records it: what the outline was actually compared against.
         return FeatureSecondRound.OnlyTheFailed(work, session) with { BaseRef = outline.BaseSha };
+    }
+
+    /// <summary>The code the reviewers see: one range for a plan file, this feature's own changes for an issue.</summary>
+    private async Task<FeatureOutline> OutlineAsync(string repoPath, FeatureCall call, FeatureRange range, string sha, CancellationToken ct)
+    {
+        var builder = new FeatureOutlineBuilder(launcher, outliner);
+        if (!range.Commits.Any)
+        {
+            return await builder.BuildAsync(repoPath, range.Base, sha, ct: ct);
+        }
+
+        var outline = await builder.BuildForFeatureAsync(repoPath, range.Commits, ct: ct);
+
+        return outline.Files.Count > 0
+            ? outline
+            : throw new ContextException("diff", $"nothing of feature {call.Plan.Issue} is left at HEAD to review — every file its pull requests changed was reverted, replaced or removed since, or is one a reviewer is never shown");
     }
 
     /// <summary>What the reviewers were sent, in the same sentence shape the other stages log.</summary>

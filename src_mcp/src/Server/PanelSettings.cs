@@ -434,6 +434,12 @@ public sealed record PanelSettings
     /// </summary>
     public int FeatureMinEpics { get; init; } = Core.Feature.FeatureGate.DefaultMinEpics;
 
+    /// <summary>
+    /// From what size a feature named by its issue is reviewed as a whole — <c>COAI_FEATURE_MIN_PRS</c> and <c>COAI_FEATURE_MIN_STORIES</c>, either one
+    /// enough (issue #1295).
+    /// </summary>
+    public Core.Feature.FeatureSize FeatureMinSize { get; init; } = Core.Feature.FeatureSize.Default;
+
     /// <summary>Who chooses at the design gate (issue #1174): <c>person</c> (the default) or <c>models</c> — <c>COAI_DESIGN_GATE_PICKER</c>.</summary>
     public string DesignGatePicker { get; init; } = GatePickers.Person;
 
@@ -989,6 +995,10 @@ public sealed record PanelSettings
             LocalMaxTokens = IntVar(env, "COAI_LOCAL_MAX_TOKENS", 8192),
             // `IntVar`: a plan of zero epics is not a plan, so zero falls back rather than meaning "always".
             FeatureMinEpics = IntVar(env, "COAI_FEATURE_MIN_EPICS", Core.Feature.FeatureGate.DefaultMinEpics),
+            // `CountVar`: zero takes that number out of the question, and that is a choice a person makes.
+            FeatureMinSize = new(
+                CountVar(env, "COAI_FEATURE_MIN_PRS", Core.Feature.FeatureSize.Default.Prs),
+                CountVar(env, "COAI_FEATURE_MIN_STORIES", Core.Feature.FeatureSize.Default.Stories)),
             // Zero is the meaningful value here — single-turn — and the ceiling is a decision, so neither
             // IntVar nor CountVar reads it; `WhyFollowUps` names a value outside 0..3.
             FeatureSourceFollowUps = FollowUpsOf(env(Key.FollowUps)),

@@ -51,6 +51,12 @@ internal static class SkipReasons
         $"a plan of {epics} epic(s) is covered by review_code; the feature gate runs for {minimum} or more "
         + "(COAI_FEATURE_MIN_EPICS)";
 
+    /// <summary>A feature that reached neither of the person's two numbers (issue #1295): both counts and both limits, so the reader can check them.</summary>
+    internal static string SmallFeature(Core.Feature.FeatureEpics pulls, Core.Feature.FeatureSize least) =>
+        $"a feature of {pulls.Count} pull request(s) and {pulls.Stories} story(ies) is covered by review_code; the feature gate runs from "
+        + string.Join(" or ", new[] { (least.Prs, "pull requests (COAI_FEATURE_MIN_PRS)"), (least.Stories, "stories (COAI_FEATURE_MIN_STORIES)") }
+            .Where(limit => limit.Item1 > 0).Select(limit => $"{limit.Item1} {limit.Item2}"));
+
     /// <summary>A roster that came back empty for a reason the three rows do not name — said whole.</summary>
     private static string Otherwise(string phrase, IReadOnlyList<string> cannotRun, RoundWork work) =>
         $"nothing could review the {phrase}"

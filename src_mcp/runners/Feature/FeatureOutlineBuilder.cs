@@ -122,6 +122,25 @@ public sealed class FeatureOutlineBuilder(IProcessLauncher launcher, ISourceOutl
             limits, exclusions, withHunks: false, ct);
     }
 
+    /// <summary>
+    /// The outline of ONE feature at HEAD (issue #1295): HEAD against the tree that <see cref="FeatureChangeSet"/> made by taking the feature back out,
+    /// so what was merged between its pull requests is not in it.
+    /// </summary>
+    /// <returns>
+    /// The outline, its base named as the commit before the first pull request — the tree is gone after the round. No changed file at all when nothing
+    /// of the feature is left at HEAD.
+    /// </returns>
+    public async Task<FeatureOutline> BuildForFeatureAsync(
+        string repoPath, FeatureCommits commits, FeatureOutlineLimits? limits = null, IReadOnlyList<string>? exclusions = null, CancellationToken ct = default)
+    {
+        using var git = await FeatureGit.OpenAsync(launcher, repoPath, ct);
+        var without = await FeatureChangeSet.BuildAsync(git, commits, ct);
+        var outline = await BuildAgainstAsync(
+            repoPath, without.Tree, CommitOrThrow(commits.Head), string.Empty, limits, exclusions, withHunks: true, ct, git.Environment);
+
+        return outline with { BaseSha = commits.Before, BaseNote = FeatureNotes.Of(commits, without, outline.Files) };
+    }
+
     private static string CommitOrThrow(string headSha) => IsCommit(headSha)
         ? headSha
         : throw new ArgumentException($"'{headSha}' is not a commit id — resolve head before building its outline", nameof(headSha));
@@ -145,10 +164,11 @@ public sealed class FeatureOutlineBuilder(IProcessLauncher launcher, ISourceOutl
         FeatureOutlineLimits? limits,
         IReadOnlyList<string>? exclusions,
         bool withHunks,
-        CancellationToken ct)
+        CancellationToken ct,
+        IReadOnlyDictionary<string, string?>? environment = null)
     {
         var bounds = limits ?? FeatureOutlineLimits.Shipped;
-        var range = new Range(repoPath, against, head, [.. (exclusions ?? DiffExclusions.Default).Select(e => $":(exclude,glob){e}")]);
+        var range = new Range(repoPath, against, head, [.. (exclusions ?? DiffExclusions.Default).Select(e => $":(exclude,glob){e}")]) { Environment = environment ?? Inherited };
 
         var numstat = await Git(range, ["diff", "--numstat", "-z", "-M", range.Span, "--", ".", .. range.Excludes], ct);
         var counted = NumstatReader.ReadCounted(numstat.StdOut).ToList();
@@ -369,7 +389,7 @@ public sealed class FeatureOutlineBuilder(IProcessLauncher launcher, ISourceOutl
     private async Task<ProcessResult> Git(Range range, IReadOnlyList<string> args, CancellationToken ct, string stdin = "", int maxChars = AnswerCeilingChars)
     {
         var result = await launcher.RunAsync(
-            new ProcessRequest("git", args, range.Repo) { StdIn = stdin, Timeout = GitDeadline, MaxOutputChars = maxChars }, ct);
+            new ProcessRequest("git", args, range.Repo) { Environment = range.Environment, StdIn = stdin, Timeout = GitDeadline, MaxOutputChars = maxChars }, ct);
         ct.ThrowIfCancellationRequested();
 
         return result.TimedOut ? throw new ContextException(string.Join(' ', args.Take(2)), $"did not finish within {GitDeadline.TotalSeconds:0} s; its process tree was killed")
@@ -384,12 +404,17 @@ public sealed class FeatureOutlineBuilder(IProcessLauncher launcher, ISourceOutl
         _ => "no common ancestor with head; compared tip to tip, and the base's own commits may read as deletions",
     };
 
+    private static readonly IReadOnlyDictionary<string, string?> Inherited = new Dictionary<string, string?>();
+
     /// <summary>A hex object id — the only kind of value that reaches a range or a <c>rev:path</c> name here.</summary>
     private static bool IsCommit(string value) => value is { Length: >= 7 and <= 64 } && value.All(Uri.IsHexDigit);
 
     /// <summary>The range every call reads: the repository, the two commits, the exclusion pathspecs.</summary>
     private sealed record Range(string Repo, string Against, string Head, IReadOnlyList<string> Excludes)
     {
+        /// <summary>What git is told besides: where the objects of a made-up base are, when there is one.</summary>
+        public IReadOnlyDictionary<string, string?> Environment { get; init; } = Inherited;
+
         public string Span => $"{Against}..{Head}";
     }
 

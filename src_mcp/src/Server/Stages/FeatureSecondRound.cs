@@ -30,6 +30,44 @@ internal static class FeatureSecondRound
     public static bool IsSecondRound(SessionState before) =>
         before.RoundsRunThisStage == 1 && before.SecondRound != SecondRoundGround.None;
 
+    /// <summary>
+    /// Whether a skip may not stand in for the round that is owed: a blocking finding waits to be looked at again.
+    /// </summary>
+    /// <remarks>A session of an earlier version can still owe a retry for a reviewer that was silent. Silence holds no release (issue #1295).</remarks>
+    public static bool BlocksASkip(SessionState before) =>
+        IsSecondRound(before) && before.SecondRound != SecondRoundGround.ReviewerFailure;
+
+    /// <summary>What a call over this base, or these commits, means for the session as it was read.</summary>
+    public static FeatureMeaning Means(PersistedSession session, string asked) =>
+        FeatureBases.Means(session.FeatureBase, asked, session.State.SecondRound, NothingWasReviewed(session));
+
+    /// <summary>Whether the last round on record closed with nobody having answered, and with no finding of the security lane either.</summary>
+    /// <remarks>Also after a second round: its fix was never looked at, and a fresh review reads all of it.</remarks>
+    private static bool NothingWasReviewed(PersistedSession session) =>
+        session.State is { Stage: Stage.Done, AwaitingResolve: false }
+        && LastReviewed(session) is { Verdict: RoundRecord.NotReviewed, GatingCount: 0 };
+
+    /// <summary>The last feature round that actually ran — a skip read no head worth comparing with.</summary>
+    public static RoundRecord? LastReviewed(PersistedSession session) =>
+        session.Rounds.LastOrDefault(r => r.Stage == nameof(Stage.FeatureReview) && r.Verdict != RoundRecord.Skipped);
+
+    /// <summary>
+    /// The round's answer with the line for the issue, when the round ended the review: not on a <c>revise</c>, and not when a second round was owed for a
+    /// blocking finding and nobody answered it — that finding was never looked at again, and no line may read as if it had been.
+    /// </summary>
+    public static ReviewAnswer WithComment(ReviewAnswer answer, SessionState before, Func<string, string> comment) =>
+        answer.Verdict == "revise" || (answer.Verdict == RoundRecord.NotReviewed && IsSecondRound(before)) ? answer : Commented(answer, comment(answer.Verdict));
+
+    /// <summary>The answer with the line and the request to write it down, or as it was when there is none.</summary>
+    public static ReviewAnswer Commented(ReviewAnswer answer, string comment) =>
+        comment.Length == 0 ? answer
+        : answer with
+        {
+            IssueComment = comment,
+            Instruction = answer.Instruction + " Write the line of `issueComment` as a comment on the feature's issue"
+                + (answer.Findings.Count > 0 ? ", once resolve has the decisions" : string.Empty) + ": the release looks for it there.",
+        };
+
     /// <summary>The ground written on a second round's record — empty for any other round.</summary>
     public static string AdmittedBy(SessionState before) =>
         IsSecondRound(before) ? before.SecondRound.ToString() : string.Empty;
@@ -113,14 +151,9 @@ internal static class FeatureSecondRound
             + "reject the rest with reasons via resolve, and say in your summary what you took and what you declined; the "
             + "review closes on resolve. " + OneRoundUnless(),
         RoundVerdict.Revise when after.SecondRound == SecondRoundGround.BlockingFinding =>
-            "A blocking finding came back, so a second round runs (D23) — the last: a blocking finding or a reviewer "
-            + $"failure in it {WhatEndsIt()}. Resolve every finding with accept/reject + reason, fix the accepted ones as new "
+            "A blocking finding came back, so a second round runs (D23) — the last: a blocking finding in it, "
+            + $"or nobody answering, {WhatEndsIt()}. Resolve every finding with accept/reject + reason, fix the accepted ones as new "
             + "pull requests, then call review_feature again with again: true over the new head.",
-        RoundVerdict.Revise when after.SecondRound == SecondRoundGround.ReviewerFailure =>
-            $"{reviewers.Asked - reviewers.Answered} of {reviewers.Asked} reviewer(s) failed, so a retry runs (D23) — the second "
-            + $"and last round: it asks only the reviewers that failed, needs no new head, and a retry that fails again {WhatEndsIt()}. "
-            + "Resolve the findings of the reviewers that answered first (their decisions are carried into the retry's "
-            + "verdict, not re-bought), then call review_feature again.",
         _ => string.Empty,
     };
 
@@ -128,7 +161,7 @@ internal static class FeatureSecondRound
     private static string WhatEndsIt() => "closes the review as good_enough, or not_reviewed when nobody answered, with no person asked";
 
     private static string OneRoundUnless() =>
-        "A second round runs only for a reviewer failure or a blocking finding — at most two rounds, ever (D23); no person is asked for one.";
+        "A second round runs only for a blocking finding — at most two rounds, ever (D23); a reviewer that did not answer is recorded and not waited for, and no person is asked for one.";
 
     /// <summary>
     /// Why an ADMITTED second round with nobody left to review it is refused rather than skipped: the

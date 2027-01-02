@@ -383,15 +383,17 @@ internal static class Tools
             // `resolve` lesson: without one the SDK publishes an argument as REQUIRED. `head` is DECLARED so
             // it can be refused: undeclared, the SDK dropped it without an error, and a caller naming another
             // commit got a clean review of whatever this checkout held (§9.30 of the feature-review plan).
-            async (McpServer server, string repoPath, string planPath, string baseRef, string epics, string lessons,
+            // `planPath` and `baseRef` carry defaults for the same reason: a review by `issue` has neither (issue #1295).
+            async (McpServer server, string repoPath, string epics, string lessons, string? issue = null, string? planText = null,
+                   string? planPath = null, string? baseRef = null,
                    bool again = false, string? callerModel = null, string? head = null, string? workItem = null) =>
                 await (await host.CurrentAsync()).ReviewFeatureAsync(
-                    repoPath, planPath, baseRef, epics, lessons, again,
+                    repoPath, planPath ?? string.Empty, baseRef ?? string.Empty, epics, lessons, again,
                     callerModel ?? string.Empty,
                     server.ClientInfo?.Name ?? string.Empty,
                     server.ClientInfo?.Version ?? string.Empty,
                     head ?? string.Empty,
-                    workItem ?? string.Empty),
+                    workItem ?? string.Empty, default, issue ?? string.Empty, planText ?? string.Empty),
             new McpServerToolCreateOptions
             {
                 Name = "review_feature",

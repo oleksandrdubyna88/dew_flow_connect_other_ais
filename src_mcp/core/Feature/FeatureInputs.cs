@@ -25,7 +25,14 @@ public sealed record FeatureLessons(
     IReadOnlyList<string> Findings);
 
 /// <summary>One epic as the implementer describes it. <see cref="Branch"/> and <see cref="Pr"/> are empty when not given.</summary>
-public sealed record FeatureEpic(string Title, string Summary, string Branch, string Pr);
+public sealed record FeatureEpic(string Title, string Summary, string Branch, string Pr)
+{
+    /// <summary>A pull request's commit on the main line, or <c>a..b</c> for one merged by rebase — empty for an epic of a plan file (issue #1295).</summary>
+    public string Commit { get; init; } = string.Empty;
+
+    /// <summary>The stories a pull request finished, as the caller names them; empty for an epic of a plan file.</summary>
+    public IReadOnlyList<string> Stories { get; init; } = [];
+}
 
 /// <summary>The epics of the plan, in the caller's order.</summary>
 /// <remarks>
@@ -36,6 +43,9 @@ public sealed record FeatureEpic(string Title, string Summary, string Branch, st
 public sealed record FeatureEpics(IReadOnlyList<FeatureEpic> Items)
 {
     public int Count => Items.Count;
+
+    /// <summary>How many stories the entries name together: one that two pull requests worked on is one story.</summary>
+    public int Stories => Items.SelectMany(item => item.Stories).Distinct(StringComparer.OrdinalIgnoreCase).Count();
 }
 
 /// <summary>
@@ -53,7 +63,7 @@ public sealed record FeatureEpics(IReadOnlyList<FeatureEpic> Items)
 /// <para>Parsed through <see cref="JsonDocument"/>, not a serializer: the core is AOT with reflection
 /// off, and an unknown key has to be SEEN to be refused — a serializer would drop it silently.</para>
 /// </remarks>
-public static class FeatureInputs
+public static partial class FeatureInputs
 {
     /// <summary>The most <c>lessons</c> may weigh, in UTF-8 bytes: 32 KB (plan §4.5).</summary>
     public const int LessonsMaxBytes = 32 * 1024;
@@ -239,7 +249,7 @@ public static class FeatureInputs
         var epics = new List<FeatureEpic>();
         foreach (var element in root.EnumerateArray())
         {
-            var problem = EpicProblem(element, epics.Count + 1);
+            var problem = EpicProblem(element, epics.Count + 1, EpicKeys);
             if (problem.Length > 0)
             {
                 return EpicsRefusal(problem);
@@ -251,10 +261,10 @@ public static class FeatureInputs
         return new FeatureInput<FeatureEpics>.Accepted(new FeatureEpics(epics));
     }
 
-    private static string EpicProblem(JsonElement element, int number) =>
+    private static string EpicProblem(JsonElement element, int number, IReadOnlyList<string> keys) =>
         element.ValueKind != JsonValueKind.Object ? $"entry {number} is a JSON {Kind(element)}, not an object"
-        : UnknownKey(element, EpicKeys) is { Length: > 0 } unknown
-            ? $"entry {number} has '{unknown}', which is not a key of an epic — the keys are {string.Join(", ", EpicKeys)}"
+        : UnknownKey(element, keys) is { Length: > 0 } unknown
+            ? $"entry {number} has '{unknown}', which is not a key of an entry — the keys are {string.Join(", ", keys)}"
         : Text(element, "title").Length == 0 ? $"entry {number} has no title"
         : Text(element, "summary").Length == 0 ? $"entry {number} has no summary"
         : string.Empty;

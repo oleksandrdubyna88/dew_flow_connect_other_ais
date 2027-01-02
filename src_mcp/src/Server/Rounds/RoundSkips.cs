@@ -67,7 +67,7 @@ internal sealed class RoundSkips(
     /// that row's count and completion time instead of appending, which is what keeps a caller retrying
     /// with nobody ticked from growing the trail without an owner (§4.12).
     /// </remarks>
-    internal string Record(Stage stage, PersistedSession loaded, int number, string sha, string planText, string reason, string workItem = "")
+    internal string Record(Stage stage, PersistedSession loaded, int number, string sha, string planText, string reason, string workItem = "", string issueComment = "")
     {
         var phrase = Stages.Of(stage).Phrase;
         log.Warning("the {Stage} was skipped: {Reason}", phrase, reason);
@@ -83,6 +83,7 @@ internal sealed class RoundSkips(
             RoundRecord.Skipped, 0, settings.Rounds.For(loaded.State.Stage).Threshold, reason, [], [], [],
             $"The {phrase} did not run: {reason}. This does NOT block the release — tell the person the {phrase} "
             + "did not run, and why. Nothing about this session changed; call it again once the reason is gone.");
+        answer = FeatureSecondRound.Commented(answer, issueComment);
 
         return JsonSerializer.Serialize(answer, ServerJsonContext.Default.ReviewAnswer);
     }
