@@ -48,11 +48,11 @@ internal static partial class GateImages
         };
 
     /// <summary>The pictures of a note, each one checked; or the sentence that says what is wrong with them.</summary>
-    public static (IReadOnlyList<CheckedImage> Images, string Problem) Check(IReadOnlyList<GateNoteImage> sent)
+    public static (IReadOnlyList<CheckedImage> Images, string Problem) Check(IReadOnlyList<GateNoteImage> sent, int most = MostImages)
     {
-        if (sent.Count > MostImages)
+        if (sent.Count > most)
         {
-            return ([], $"a note takes at most {MostImages} pictures");
+            return ([], $"a note takes at most {most} pictures");
         }
 
         var images = new List<CheckedImage>();
@@ -111,6 +111,12 @@ internal static partial class GateImages
         return Convert.TryFromBase64String(text, bytes, out var written) && written is > 0 and <= MostBytes ? bytes[..written] : null;
     }
 
+    /// <summary>The name of a picture's file in its folder.</summary>
+    public static string NameOf(CheckedImage image) => $"{Say(image.N)}.{image.Extension}";
+
+    /// <summary>The type of a stored picture, which its own name says.</summary>
+    public static string TypeOf(string path) => Types.First(type => path.EndsWith("." + type.Value.Extension, StringComparison.Ordinal)).Key;
+
     private static string Say(int number) => number.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>
@@ -146,7 +152,7 @@ internal static partial class GateImages
         }
 
         var scratch = Path.Combine(folder, $"{Folder}.{Guid.NewGuid():N}.tmp");
-        var stored = images.Select(i => (Image: i, Name: $"{Say(i.N)}.{i.Extension}")).ToList();
+        var stored = images.Select(i => (Image: i, Name: NameOf(i))).ToList();
         try
         {
             Directory.CreateDirectory(scratch);
@@ -185,7 +191,10 @@ internal static partial class GateImages
     /// The pictures of a recorded choice, in the order of the note; null when it has none. The one reader: a name that is not one this class writes names no
     /// file, so a changed <c>choice.json</c> leads to no other file of the machine.
     /// </summary>
-    public static IReadOnlyList<GateImagePath>? Of(string folder, GateChoiceRecord? choice) => choice?.Images is { Count: > 0 } images
+    public static IReadOnlyList<GateImagePath>? Of(string folder, GateChoiceRecord? choice) => Of(folder, choice?.Images);
+
+    /// <summary>The same for the pictures of one answer of a manual test.</summary>
+    public static IReadOnlyList<GateImagePath>? Of(string folder, IReadOnlyList<GateStoredImage>? stored) => stored is { Count: > 0 } images
         ? [.. images.Take(MostImages).Select(i => new GateImagePath(i.N, PathOf(folder, i.File ?? string.Empty), i.Text ?? string.Empty))]
         : null;
 

@@ -124,6 +124,25 @@ public sealed class TheRoundModesReadTheFolderOfClaudeTests : IDisposable
     }
 
     [Fact]
+    public void The_map_of_the_gates_counts_the_folder_that_it_names()
+    {
+        ClaudeNames(_named);
+        Round(_named, "of the entry", Newest);
+        Round(_around, "of the environment", Newest);
+        Round(_around, "of the environment too", Newest, number: 2);
+
+        foreach (var (flag, folder, rounds) in new[] { ("--claude-folder", _named, 1), ("--given-folder", _around, 2) })
+        {
+            string[] ask = ["--gate-counts", "--now", Newest.AddHours(1).ToString("O"), flag];
+            var counts = Parsed(Run("", _around, ask));
+
+            counts["store"]!["dataDir"]!.GetValue<string>().Should().Be(folder);
+            counts["stops"]!.AsArray().Single(stop => stop!["key"]!.GetValue<string>() == "CodeReview")!["count"]!.GetValue<int>().Should().Be(rounds, "the numbers are of the folder that the answer names");
+            Run("", _around, [.. ask, "--store", counts["store"]!["id"]!.GetValue<string>()]).Code.Should().Be(0);
+        }
+    }
+
+    [Fact]
     public void An_entry_without_a_folder_takes_the_environment_as_the_server_it_starts_does()
     {
         ClaudeNames(null);

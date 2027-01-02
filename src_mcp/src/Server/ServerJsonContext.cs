@@ -223,6 +223,14 @@ public sealed record SessionAnswer(
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GateStatus? Gates { get; init; }
+
+    /// <summary>The checks for a person of this work (issue #1264); absent when it needs none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ManualTests.ManualStatus? ManualTests { get; init; }
+
+    /// <summary>Manual tests of other work in this repository that wait for a release, a fix or a comment; absent when there are none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<ManualTests.ManualStatus>? ManualTestsElsewhere { get; init; }
 }
 
 /// <summary>The gate block of <c>status</c>.</summary>
@@ -371,6 +379,19 @@ public sealed record ConsultantRow(string Consultant, string? Id, string Vendor,
 [JsonSerializable(typeof(Gates.GatesListing))]
 [JsonSerializable(typeof(Gates.GateChooseAnswer))]
 [JsonSerializable(typeof(Gates.GateNoteWithImages))]
+// The manual tests (issue #1264): the same.
+[JsonSerializable(typeof(Core.ManualTests.ManualRecord))]
+[JsonSerializable(typeof(Core.ManualTests.ManualMeta))]
+[JsonSerializable(typeof(Core.ManualTests.ManualTestsFile))]
+[JsonSerializable(typeof(Core.ManualTests.ManualResult))]
+[JsonSerializable(typeof(Core.ManualTests.ManualRelease))]
+[JsonSerializable(typeof(ManualTests.ManualAsk))]
+[JsonSerializable(typeof(ManualTests.ShowManualTestsAnswer))]
+[JsonSerializable(typeof(ManualTests.ManualTestResultAnswer))]
+[JsonSerializable(typeof(ManualTests.ManualNoted))]
+[JsonSerializable(typeof(ManualTests.ManualPage))]
+[JsonSerializable(typeof(ManualTests.ManualSent))]
+[JsonSerializable(typeof(ManualTests.ManualPictureOut))]
 // What a plan round reviewed (E1.S6) — registered by name so the log's column (E2) writes it with the same context.
 [JsonSerializable(typeof(Core.Rounds.PlanSource))]
 
@@ -390,6 +411,7 @@ public sealed record ConsultantRow(string Consultant, string? Id, string Vendor,
 [JsonSerializable(typeof(Store.LoggedLog))]
 [JsonSerializable(typeof(Store.RoundCountsAnswer))]
 [JsonSerializable(typeof(Store.RoundCountsMergedAnswer))]
+[JsonSerializable(typeof(Store.GateCountsAnswer))]
 [JsonSerializable(typeof(BackfillSummary))]
 [JsonSerializable(typeof(BackupVerdict))]
 [JsonSerializable(typeof(Store.LoggedManyFindings))]

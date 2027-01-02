@@ -70,6 +70,7 @@ public static class BackupSet
         new("notifications-seen.jsonl", false, BackupFate.Copy, AppendOnly: true),
         new("pictures/", true, BackupFate.Copy),
         new("gates/", true, BackupFate.Copy),
+        new("manual-tests/", true, BackupFate.Copy, Leave: ["manual.lock"]),
         new("config-backups/", true, BackupFate.Copy),
         new("logs/", true, BackupFate.Copy, AppendOnly: true),
         new("rounds.md", false, BackupFate.Copy),

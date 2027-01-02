@@ -15,6 +15,7 @@ public sealed record GateCard(
 /// <summary>
 /// <c>meta.json</c> of one gate file (issue #1174, plan section 8). Written when the file is reviewed, completed when it is shown.
 /// <c>Shown</c> (UTC) is absent in a file that a server before issue #1228 showed.
+/// <c>RepoName</c> is the repository as a person knows it (<see cref="RepositoryName"/>); absent in an older file.
 /// <c>Terminal</c> and <c>Caller</c> say who asks (<see cref="GateAsker"/>); they are absent when that is not known, and in a file of a server before issue #1254.
 /// </summary>
 public sealed record GateMeta(
@@ -38,7 +39,8 @@ public sealed record GateMeta(
     string Recommended,
     DateTime? Shown = null,
     string? Terminal = null,
-    string? Caller = null);
+    string? Caller = null,
+    string? RepoName = null);
 
 /// <summary>
 /// <c>choice.json</c>: written once, create-new, so exactly one choice wins. It is the authority over the session. <c>Images</c> are the screenshots of the note

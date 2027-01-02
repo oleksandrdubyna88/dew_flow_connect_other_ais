@@ -1,0 +1,316 @@
+{
+  "about": "The map of the gates (issue #1274). Stops and their links are written by hand; a stage without a stop is a red test on the server. A stop of the kind \u0060person\u0060 asks the person and no model, so it has no row. \u0060row\u0060 is the switch of a Models row that lets it do this work, and \u0060onlyHere\u0060 says that a Team server never does; the same test compares both with ProviderSettings. \u0060transitions\u0060 is what the real RoundMachine does: TheMapOfTheGatesIsTheMachineTests compares it, and writes it only when COAI_WRITE_GATE_MAP=1 is set. After a change run \u0060node scripts/generate-gate-map.mjs\u0060 in src_vs_code.",
+  "stops": [
+    {
+      "key": "PlanReview",
+      "kind": "stage",
+      "row": "plan",
+      "when": "always",
+      "tools": [
+        "review_plan",
+        "resolve"
+      ],
+      "settings": "reviews/stages",
+      "log": {
+        "tab": "rounds",
+        "stage": "PlanReview"
+      }
+    },
+    {
+      "key": "ArchitectureGate",
+      "kind": "stage",
+      "row": "plan",
+      "onlyHere": true,
+      "when": "sometimes",
+      "tools": [
+        "review_variants",
+        "show_variants",
+        "variant_choice"
+      ],
+      "settings": "reviews/gate",
+      "log": {
+        "tab": "gates"
+      }
+    },
+    {
+      "key": "DesignGate",
+      "kind": "stage",
+      "row": "plan",
+      "onlyHere": true,
+      "when": "sometimes",
+      "tools": [
+        "review_variants",
+        "show_variants",
+        "variant_choice"
+      ],
+      "settings": "reviews/gate",
+      "log": {
+        "tab": "gates"
+      }
+    },
+    {
+      "key": "CodeReview",
+      "kind": "stage",
+      "row": "code",
+      "when": "always",
+      "tools": [
+        "review_code",
+        "resolve"
+      ],
+      "settings": "reviews/stages",
+      "log": {
+        "tab": "rounds",
+        "stage": "CodeReview"
+      }
+    },
+    {
+      "key": "TestsReview",
+      "kind": "stage",
+      "row": "code",
+      "onlyHere": true,
+      "when": "always",
+      "tools": [
+        "review_tests",
+        "resolve"
+      ],
+      "settings": "reviews/stages",
+      "log": {
+        "tab": "rounds",
+        "stage": "TestsReview"
+      }
+    },
+    {
+      "key": "ManualTests",
+      "kind": "person",
+      "when": "sometimes",
+      "tools": [
+        "show_manual_tests",
+        "manual_test_result",
+        "record_manual_skip",
+        "close_manual_tests"
+      ],
+      "settings": "reviews/gate",
+      "log": {
+        "tab": "gates"
+      }
+    },
+    {
+      "key": "FeatureReview",
+      "kind": "stage",
+      "row": "feature",
+      "onlyHere": true,
+      "when": "sometimes",
+      "tools": [
+        "review_feature",
+        "resolve"
+      ],
+      "settings": "reviews/stages",
+      "log": {
+        "tab": "rounds",
+        "stage": "FeatureReview"
+      }
+    },
+    {
+      "key": "DocumentReview",
+      "kind": "stage",
+      "row": "document",
+      "when": "aside",
+      "tools": [
+        "review_document",
+        "resolve"
+      ],
+      "settings": "reviews/stages",
+      "log": {
+        "tab": "rounds",
+        "stage": "DocumentReview"
+      }
+    },
+    {
+      "key": "cons",
+      "kind": "tool",
+      "when": "aside",
+      "tools": [
+        "cons",
+        "cons_close"
+      ],
+      "settings": "consultants/consultant",
+      "log": {
+        "tab": "consultations"
+      }
+    },
+    {
+      "key": "consask",
+      "kind": "tool",
+      "when": "aside",
+      "tools": [
+        "consask"
+      ],
+      "settings": "consultants/qconsult",
+      "log": {
+        "tab": "questions"
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "ArchitectureGate",
+      "to": "ArchitectureGate",
+      "on": [
+        "good_enough",
+        "neither",
+        "not_reviewed",
+        "proceed"
+      ]
+    },
+    {
+      "from": "ArchitectureGate",
+      "to": "CodeReview",
+      "on": [
+        "chosen"
+      ]
+    },
+    {
+      "from": "ArchitectureGate",
+      "to": "DesignGate",
+      "on": [
+        "chosen"
+      ]
+    },
+    {
+      "from": "CodeReview",
+      "to": "CodeReview",
+      "on": [
+        "revise"
+      ]
+    },
+    {
+      "from": "CodeReview",
+      "to": "Done",
+      "on": [
+        "good_enough",
+        "not_reviewed",
+        "proceed"
+      ]
+    },
+    {
+      "from": "DesignGate",
+      "to": "CodeReview",
+      "on": [
+        "chosen"
+      ]
+    },
+    {
+      "from": "DesignGate",
+      "to": "DesignGate",
+      "on": [
+        "good_enough",
+        "neither",
+        "not_reviewed",
+        "proceed"
+      ]
+    },
+    {
+      "from": "DocumentReview",
+      "to": "DocumentReview",
+      "on": [
+        "revise"
+      ]
+    },
+    {
+      "from": "DocumentReview",
+      "to": "Done",
+      "on": [
+        "good_enough",
+        "not_reviewed",
+        "proceed"
+      ]
+    },
+    {
+      "from": "Done",
+      "to": "CodeReview",
+      "on": [
+        "again"
+      ]
+    },
+    {
+      "from": "Done",
+      "to": "TestsReview",
+      "on": [
+        "tests"
+      ]
+    },
+    {
+      "from": "FeatureReview",
+      "to": "Done",
+      "on": [
+        "good_enough",
+        "not_reviewed",
+        "proceed"
+      ]
+    },
+    {
+      "from": "FeatureReview",
+      "to": "FeatureReview",
+      "on": [
+        "revise"
+      ]
+    },
+    {
+      "from": "PlanReview",
+      "to": "ArchitectureGate",
+      "on": [
+        "good_enough",
+        "not_reviewed",
+        "proceed"
+      ]
+    },
+    {
+      "from": "PlanReview",
+      "to": "CodeReview",
+      "on": [
+        "good_enough",
+        "not_reviewed",
+        "proceed"
+      ]
+    },
+    {
+      "from": "PlanReview",
+      "to": "DesignGate",
+      "on": [
+        "good_enough",
+        "not_reviewed",
+        "proceed"
+      ]
+    },
+    {
+      "from": "PlanReview",
+      "to": "PlanReview",
+      "on": [
+        "revise"
+      ]
+    },
+    {
+      "from": "TestsReview",
+      "to": "CodeReview",
+      "on": [
+        "again"
+      ]
+    },
+    {
+      "from": "TestsReview",
+      "to": "Done",
+      "on": [
+        "good_enough",
+        "not_reviewed",
+        "proceed"
+      ]
+    },
+    {
+      "from": "TestsReview",
+      "to": "TestsReview",
+      "on": [
+        "revise"
+      ]
+    }
+  ]
+}
