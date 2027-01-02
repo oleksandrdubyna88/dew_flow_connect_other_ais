@@ -505,7 +505,7 @@
   },
   "src/extension.ts": {
     "complexity": {
-      "count": 6
+      "count": 5
     },
     "max-lines-per-function": {
       "count": 2
@@ -805,11 +805,6 @@
     }
   },
   "src/roundsLogMessages.ts": {
-    "complexity": {
-      "count": 2
-    }
-  },
-  "src/roundsLogPanel.ts": {
     "complexity": {
       "count": 2
     }

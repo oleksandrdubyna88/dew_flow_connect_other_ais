@@ -1,8 +1,10 @@
 import fsp from 'node:fs/promises';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { mock } from 'node:test';
 import type { PanelProvider } from '../panelProvider';
+import type { RoundsLogPanel } from '../roundsLogPanel';
+import type { RoundsPage } from '../roundsPage';
 import type { ProcessHandle } from '../processLauncher';
 import { ownedTemp } from './ownedTemp';
 import { extensionContext, installEditor, recordingEditor } from './shellHarness';
@@ -28,7 +30,7 @@ export interface World {
 }
 
 const HOME = ownedTemp('panel-home');
-const DATA = join(HOME, 'data');
+export const DATA = join(HOME, 'data');
 mkdirSync(DATA);
 Object.assign(process.env, { HOME, USERPROFILE: HOME, CODEX_HOME: join(HOME, 'codex'), COAI_DATA_DIR: DATA });
 
@@ -62,7 +64,7 @@ const gone = (): never => { throw new FileSystemError('FileNotFound'); };
 const editorDisk = {
   readFile: ({ fsPath }: { fsPath: string }) => ask(`file:${nameOf(fsPath)}`, () => (existsSync(fsPath) ? new Uint8Array(readFileSync(fsPath)) : gone()), (text) => new TextEncoder().encode(text)),
   stat: ({ fsPath }: { fsPath: string }) => ask(`file:${nameOf(fsPath)}`, () => (existsSync(fsPath) ? { type: 1, mtime: 1, size: 1 } : gone()), () => ({ type: 1, mtime: 1, size: 1 })),
-  readDirectory: ({ fsPath }: { fsPath: string }) => ask<[string, number][]>(`file:${nameOf(fsPath)}`, () => [], () => []),
+  readDirectory: ({ fsPath }: { fsPath: string }) => ask<[string, number][]>(`file:${nameOf(fsPath)}`, () => (existsSync(fsPath) ? readdirSync(fsPath).map((name) => [name, 1]) : []), () => []),
   writeFile: async ({ fsPath }: { fsPath: string }, bytes: Uint8Array) => { writeFileSync(fsPath, bytes); },
   createDirectory: async ({ fsPath }: { fsPath: string }) => { mkdirSync(fsPath, { recursive: true }); },
   rename: async (from: { fsPath: string }, to: { fsPath: string }) => { await fsp.rename(from.fsPath, to.fsPath); },
@@ -108,6 +110,7 @@ const configuration = {
 const editor = recordingEditor();
 Object.assign(editor.vscode, { FileSystemError, FileType: { Unknown: 0, File: 1, Directory: 2 } });
 Object.assign(editor.vscode['workspace'] as object, { fs: editorDisk, getConfiguration: () => configuration });
+Object.assign(editor.vscode['Disposable'] as object, { from: () => ({ dispose: () => undefined }) });
 installEditor(editor);
 holdNodesDisk();
 global.fetch = (async (url: unknown) => ask(`net:${String(url)}`, () => { throw new Error('no network in a test'); }, (text) => new Response(text))) as typeof fetch;
@@ -115,6 +118,8 @@ global.fetch = (async (url: unknown) => ask(`net:${String(url)}`, () => { throw 
 /* eslint-disable @typescript-eslint/no-require-imports -- these load only after the editor stands in the place of `vscode` */
 (require('../processLauncher') as { launch: unknown }).launch = program;
 const { PanelProvider: Provider } = require('../panelProvider') as { PanelProvider: typeof PanelProvider };
+const { RoundsPage: Rounds } = require('../roundsPage') as { RoundsPage: typeof RoundsPage };
+const { RoundsLogPanel: LogPanel } = require('../roundsLogPanel') as { RoundsLogPanel: typeof RoundsLogPanel };
 const { bindRoles } = require('../rolesHost') as { bindRoles: (context: unknown) => void };
 const { bindChatPresets } = require('../chatPresetsHost') as { bindChatPresets: (context: unknown) => void };
 const { FeaturesCache } = require('../binaryFeatures') as typeof import('../binaryFeatures');
@@ -148,6 +153,8 @@ export interface Rig {
   readonly memory: { get(key: string): unknown; update(key: string, value: unknown): Promise<void> };
   openSettings(): Page;
   openSidebar(): Page;
+  /** The Review rounds page, as the command opens it. */
+  openRounds(): { readonly page: Page; readonly rounds: RoundsPage };
 }
 
 /** A provider of its own on a fresh editor's settings. `installed` is whether a coai-mcp file stands in this side's storage. */
@@ -166,6 +173,15 @@ export function panel(says: World['says'], own: Record<string, unknown> = {}): R
   return {
     provider, settings, memory: context['globalState'] as Rig['memory'],
     openSettings: () => { const one = page(); provider.attachSettings(one.view); return one.page; },
+    openRounds: () => {
+      const one = page();
+      Object.assign(editor.vscode['window'] as object, { createWebviewPanel: () => one.view });
+      const rounds = new Rounds(new LogPanel({ onVisible: () => undefined } as never), provider, () => DATA);
+      rounds.show();
+      one.page.say({ type: 'ready' });
+
+      return { page: one.page, rounds };
+    },
     openSidebar: () => { const one = page(); provider.resolveWebviewView(one.view); return one.page; },
   };
 }

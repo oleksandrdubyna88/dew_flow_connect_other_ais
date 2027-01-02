@@ -97,6 +97,11 @@ name above the table, the rows and the road of the next reads change together, a
 exit 75 when it changed). Another store than the window's own is read only. Setup names the same places, and "Use one folder" (`oneFolder.ts`) copies
 what the window wrote (`window: true` in `shared/data-inventory.json`) into the folder of Claude Code, checks it, and changes the setting last.
 
+**The page waits for nothing** (issue #1291). `roundsPage.ts` draws it from what is known and each read lands in its own tab. The window's own
+rounds come from the session files (`sessionFiles.ts`: three calls side by side, and only a file with another size or time is read again), because
+the database has finished rounds only. Until every file is read, the rounds of the database stand in for those that are missing
+(`--log --paged --given-folder`, `standIns` in `roundStoreRead.ts`), so the newest ones do not wait for a slow disk.
+
 **The map of the gates** (issue #1274). `shared/gate-map.json` says which checks there are and which way each answer leads. The ways are not
 written by hand: `TheMapOfTheGatesIsTheMachineTests` runs `RoundMachine` through every stage and verdict and fails when the file says anything
 else, and a stage without a stop fails too. The manual tests are a stop of the kind `person`: no stage and no model, so their way is drawn by hand. The extension gets the file through `generate-gate-map.mjs` (`gateMap.generated.ts`).

@@ -34,6 +34,20 @@ export async function regionOr(
   }
 }
 
+/** {@link regionOr} for a tab that is built at once from what is known already. */
+export function regionNow(name: string, build: () => string): string {
+  try {
+    return build();
+  } catch (reason: unknown) {
+    console.error(`ConnectOtherAIs: the rounds log could not build its ${name} tab`, reason);
+
+    return brokenRegion(name, reason);
+  }
+}
+
+/** What a tab says when its read failed or took too long. An answer that still comes takes its place. */
+export const notReadRegion = (name: string): string => `<div class="empty">What the ${escapeHtml(name)} tab shows could not be read in time. It is shown here as soon as the answer comes.</div>`;
+
 function brokenRegion(name: string, reason: unknown): string {
   const said = reason instanceof Error ? reason.message : String(reason);
 

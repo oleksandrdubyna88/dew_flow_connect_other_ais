@@ -9,7 +9,9 @@
  */
 export const PLACE_SCRIPT = `
   var going = null;
+  var placed = null;
   function goTo(place) {
+    placed = null;
     going = place.store && STORE !== place.store && STORE.indexOf(place.store + '#') !== 0 ? place : null;
     touched();
     showTab(place.tab);
@@ -32,10 +34,17 @@ export const PLACE_SCRIPT = `
     if (!offered) { box.innerHTML += '<option value="' + esc(stage) + '">' + esc(stage) + '</option>'; }
     box.value = stage;
     state.filters.stage = stage;
-    var none = !ROWS.some(function (r) { return r.stage === stage; });
+    placed = stage;
+    placeLine();
+  }
+  /** Said only when every file is read: until then the stage may still come. */
+  function placeLine() {
+    if (placed === null) { return; }
+    var rounds = ROWS.filter(function (r) { return inView(r, 'rounds'); });
+    var none = !FILLING && state.filters.stage === placed && !rounds.some(function (r) { return r.stage === placed; });
     var line = document.getElementById('place');
     line.hidden = !none;
-    line.textContent = none ? 'No ' + stage + ' among the ' + ROWS.length + ' newest rows that this page loaded. Older ones are in the database and are not shown here.' : '';
+    line.textContent = none ? 'No ' + placed + ' among the ' + rounds.length + ' newest rows that this page loaded. Older ones are in the database and are not shown here.' : '';
   }
   function arrived() {
     if (going) { goTo(Object.assign({}, going, { store: '' })); }

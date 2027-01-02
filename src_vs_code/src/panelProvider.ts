@@ -21,6 +21,7 @@ import { anyHeld, paintEach, SurfaceSlot } from './surfaceSlot';
 import { isKnown, sidebarFilled } from './stillReading';
 import { PanelReads } from './panelReads';
 import { otherDirectories, reachable } from './whereDataHost';
+import { finishedInTime } from './withinTheClock';
 import type { SettingsHost } from './settingsPanel';
 import { heldSettingsTab, moveSettingsTo } from './settingsPlace';
 import { moduleOfPlace } from './catalogPlaces';
@@ -668,8 +669,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * it ran, however the vendor is configured today. The same two public price lists the spending
    * section reads; nothing new is fetched.</p>
    */
-  async modelPrice(): Promise<PriceOfModel> {
-    await this.refreshPriceTables();
+  priceOfModel(): PriceOfModel {
     const [open, lite] = [PRICE_BOOK.openRouter, PRICE_BOOK.liteLlm];
     // What the OPERATOR typed, per vendor, wins over any list — through the same priceOf the
     // spending tab uses rather than a second copy of the rule. It is the only thing that can price
@@ -758,8 +758,8 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     });
   }
 
-  async roundsLog(): Promise<DbLog> {
-    return this.roundsLog_.roundsLog();
+  async roundsLog(withRows = false): Promise<DbLog> {
+    return this.roundsLog_.roundsLog(withRows);
   }
 
   /** The period *What it keeps missing* is counted over. */
@@ -2081,14 +2081,21 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * settings file an `api` row's price crosses in reads the same tables. A fetch that brought new tables
    * is passed on, so that file is rewritten with the prices it could not carry before.
    */
-  private async refreshPriceTables(): Promise<void> {
-    if (await PRICE_BOOK.refresh()) {
+  /** The public price lists, when they are due; true when one came. */
+  async freshPrices(): Promise<boolean> {
+    const came = await PRICE_BOOK.refresh();
+    if (came) {
       this.pricesRefreshed?.();
     }
+
+    return came;
   }
 
+  /** A tab waits this long for the lists at most: then it is priced from what is known, and built again when a list comes (`roundsPage.ts`). */
+  private static readonly PRICES_WAIT_MS = 3_000;
+
   private async modelPrices(vendors: readonly Vendor[], ledger: readonly string[] = []): Promise<Record<string, ModelPrice>> {
-    await this.refreshPriceTables();
+    await finishedInTime(this.freshPrices(), PanelProvider.PRICES_WAIT_MS);
 
     // THE MODELS OF BOTH HALVES OF THE PAGE. A reviewer row selects one; a chat is switched between
     // model PRESETS, which select their own - and this map used to hold only the first kind, so a
@@ -5015,19 +5022,43 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * nothing a person could notice while adding a second way for the chart to be wrong.</p>
    */
   /** Every spending line on this side: `coai-mcp`'s ledger, and the extension's probe ledger beside it (story 3.3). */
-  private async readUsage(): Promise<UsageEntry[]> {
-    return [...await this.readUsageFile('usage.jsonl'), ...await this.readUsageFile(PROBE_USAGE_FILE)];
+  /** Both files of the ledger as one list, which is the same list for as long as neither file changed. */
+  private usageAll: { readonly parts: readonly (readonly UsageEntry[])[]; readonly lines: readonly UsageEntry[] } = { parts: [], lines: [] };
+  private readonly usageFiles = new Map<string, { readonly stamp: string; readonly lines: readonly UsageEntry[] }>();
+
+  private async readUsage(): Promise<readonly UsageEntry[]> {
+    const parts = await Promise.all(['usage.jsonl', PROBE_USAGE_FILE].map((name) => this.readUsageFile(name)));
+    if (this.usageAll.parts.length === 0 || parts.some((part, at) => part !== this.usageAll.parts[at])) {
+      this.usageAll = { parts, lines: parts.flat() };
+    }
+
+    return this.usageAll.lines;
   }
 
-  private async readUsageFile(name: string): Promise<UsageEntry[]> {
+  /** On the same stamped cache as the chat ledger: a refresh of the log page parsed this file twice. */
+  private async readUsageFile(name: string): Promise<readonly UsageEntry[]> {
+    const file = vscode.Uri.joinPath(this.dataDir, name);
+    const stamp = await this.ledgerStamp(file.fsPath);
+    const held = this.usageFiles.get(name);
+    if (held !== undefined && held.stamp === stamp) {
+      return held.lines;
+    }
+    const lines = stamp === '' ? NO_LINES : await this.usageLinesOf(file);
+    this.usageFiles.set(name, { stamp, lines });
+
+    return lines;
+  }
+
+  private async usageLinesOf(file: vscode.Uri): Promise<readonly UsageEntry[]> {
     try {
-      const bytes = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(this.dataDir, name));
-      return parseUsage(new TextDecoder().decode(bytes));
+      return parseUsage(new TextDecoder().decode(await vscode.workspace.fs.readFile(file)));
     } catch {
-      return []; // nothing has run yet, which the chart says in words
+      return NO_LINES; // nothing has run yet, which the chart says in words
     }
   }
 }
+
+const NO_LINES: readonly UsageEntry[] = [];
 
 /**
  * Opens a file a LANGUAGE SERVER named, only if it is inside a folder this window has open.
