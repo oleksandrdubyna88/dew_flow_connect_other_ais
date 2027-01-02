@@ -2926,6 +2926,7 @@ ${MENU_SECTION_CSS}
   .feature-size { gap: 8px; margin-left: 12px; }
   .feature-size .check { min-width: 92px; }
   .feature-size input[type=number] { width: 72px; }
+  .feature-size input[type=number]:disabled { opacity: 0.5; }
   .examples { border-left: 3px solid var(--vscode-focusBorder); padding: 6px 12px; margin: 8px 0; line-height: 1.5; }
   .examples .good { color: var(--vscode-charts-green); }
   .inline > label { flex: 1 1 auto; min-width: 0; margin-bottom: 0; }

@@ -23,8 +23,8 @@ const merged = (number, body, more = {}) => ({
 });
 
 /** What GitHub knows in the ordinary case: #12 waits for the release, #10 and #11 of the same issue went out before. */
-function github({ timeline = [merged(10, 'Refs #7'), merged(11, 'Part of #7')], comments = [], pull = 'Refs #7', status = 200 } = {}) {
-  return { status, lists: { timeline, comments }, pulls: { 12: pull } };
+function github({ timeline = [merged(10, 'Refs #7'), merged(11, 'Part of #7')], comments = [], pull = 'Refs #7', status = 200, brokenAfter } = {}) {
+  return { status, brokenAfter, lists: { timeline, comments }, pulls: { 12: pull } };
 }
 
 let server;
@@ -41,7 +41,7 @@ before(async () => {
     if (items && page < items.length) {
       response.setHeader('link', `<http://${request.headers.host}${url.pathname}?page=${page + 1}>; rel="next"`);
     }
-    response.statusCode = world.status;
+    response.statusCode = part === 'timeline' && page > (world.brokenAfter ?? Infinity) ? 502 : world.status;
     response.end(JSON.stringify(items ? items.slice(page - 1, page) : route === 'pulls' ? { body: world.pulls[number] } : { number: Number(number) }));
   });
   await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
@@ -97,6 +97,9 @@ const CASES = [
     github({ timeline: [merged(10, 'See #7'), merged(11, 'Refs #7', { repository: { full_name: 'x/y' } }), merged(15, 'Refs #7', { pull_request: { merged_at: null } })] }),
     /^Feature #7 \(#12\): no review of the whole feature\. That is normal/],
   ['a pull request that belongs to no issue', github({ pull: 'Small repair, see #7.' }), /^$/],
+  ['the other words that make a pull request a part of it', github({ pull: 'Fixes #7', timeline: [merged(10, 'Closes #7'), merged(11, 'Resolves #7')] }), WARNS],
+  ['a second page of the timeline that cannot be read does not make the feature small',
+    github({ brokenAfter: 1 }), /^::warning title=Feature review::Issue #7 could not be read whole/],
   ['GitHub does not answer', github({ status: 502 }), /^::warning title=Feature review::Pull request #12 could not be read whole/],
 ];
 

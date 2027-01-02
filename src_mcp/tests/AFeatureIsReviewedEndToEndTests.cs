@@ -446,6 +446,28 @@ public sealed class AFeatureIsReviewedEndToEndTests : IAsyncLifetime
         Session().State.RoundsRunThisStage.Should().Be(1);
     }
 
+    /// <summary>The release takes a line with <c>not_reviewed</c> for an answer, so a defect that nobody looked at again must not get one.</summary>
+    [Fact]
+    public async Task ASilentRound_LeavesItsLine_ButNotWhenABlockingFindingWasWaitingForIt()
+    {
+        var one = await Rev("HEAD");
+        var service = Service();
+        IReadOnlyList<(string, string, string)> pulls = [("10", one, "\"a\",\"b\",\"c\"")];
+        Script(Clean, exit: 1, stderr: "429 Too Many Requests");
+        Text(Parse(await ByIssueAsync(service, pulls)), "issueComment").Should().Contain("· not_reviewed ·");
+        await service.ResolveAsync(_repo, "any-branch", "[]", feature: Issue);
+
+        Script(BlockingFinding);
+        Text(Parse(await ByIssueAsync(service, pulls)), "verdict").Should().Be("revise");
+        await service.ResolveAsync(_repo, "any-branch", RejectTheFinding, feature: Issue);
+        await CommitMore(2);
+        Script(Clean, exit: 1, stderr: "429 Too Many Requests");
+        var second = Parse(await ByIssueAsync(service, [.. pulls, ("11", await Rev("HEAD"), "")]));
+
+        Text(second, "verdict").Should().Be("not_reviewed", $"{second}");
+        Text(second, "issueComment").Should().BeNull("the release has to warn: nobody looked at the fix");
+    }
+
     // ---------- §4.3: a different base is a different review, and the base is saved only with a round that RUNS ----------
 
     [Fact]
