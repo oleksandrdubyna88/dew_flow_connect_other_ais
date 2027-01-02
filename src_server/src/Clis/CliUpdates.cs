@@ -184,14 +184,16 @@ public sealed class CliUpdates
     private async Task<string> CloseAsync(CliOperationDto operation, string cli)
     {
         // Whatever the set-up looks like now: what nobody took yet must not run later.
-        _mailbox.WithdrawAll();
+        var untaken = _mailbox.WithdrawAll();
         if (NotSetUp.Length > 0)
         {
             // The set-up was taken away meanwhile: there is nobody to ask, and no version from there is what runs here.
             return CliReasons.Sentence(CliReasons.Interrupted);
         }
 
-        await DiscardAsync(operation, cli, CliAnswer.Not(CliReasons.TookTooLong));
+        // What was still waiting was the operation's last request, unless it was a discard: that one follows a request which may be at work.
+        var nothingAtWork = untaken.Any(name => name.StartsWith(operation.Id, StringComparison.Ordinal) && !name.EndsWith(".discard", StringComparison.Ordinal));
+        await DiscardAsync(operation, cli, nothingAtWork ? null : CliAnswer.Not(CliReasons.TookTooLong));
 
         return Happened(operation, cli) ? string.Empty : CliReasons.Sentence(CliReasons.Interrupted);
     }

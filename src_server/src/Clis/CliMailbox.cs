@@ -82,14 +82,11 @@ public sealed partial class CliMailbox(string clis, string requests, TimeSpan? p
         return CliAnswer.Not(CliReasons.TookTooLong);
     }
 
-    /// <summary>Takes back everything the updater has not taken yet. For a server that starts and finds work of the one before it.</summary>
-    public void WithdrawAll()
-    {
-        foreach (var waiting in Directory.Exists(Watched) ? Directory.GetFiles(Watched) : [])
-        {
-            Withdrawn(Path.GetFileName(waiting));
-        }
-    }
+    /// <summary>Takes back everything the updater has not taken yet, and says what that was. For a server that finds work of the one before it.</summary>
+    public IReadOnlyList<string> WithdrawAll() =>
+        requests.Length > 0 && Directory.Exists(Watched)
+            ? [.. Directory.GetFiles(Watched).Select(f => Path.GetFileName(f)).Where(Withdrawn)]
+            : [];
 
     private void Put(string name, string line)
     {
@@ -128,6 +125,13 @@ public sealed partial class CliMailbox(string clis, string requests, TimeSpan? p
             File.Delete(Path.Combine(Mine, name));
 
             return true;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            // Our own folder is gone. The request must go all the same; only who was quicker is not known now.
+            File.Delete(Path.Combine(Watched, name));
+
+            return false;
         }
         catch (IOException)
         {

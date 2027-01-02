@@ -29,9 +29,10 @@ public sealed class CliTrial(VendorCatalogHost catalog, SlotRegistry slots, IPro
         var known = catalog.Current;
         var vendors = known.Vendors.Where(v => string.Equals(v.Runtime, runtime, StringComparison.OrdinalIgnoreCase)).ToList();
 
-        // No vendor uses this CLI: nothing to try, and nothing to break. With a broken file that is not known, so it is not assumed.
+        // No vendor uses this CLI: nothing to try, and nothing to break. With a broken or an empty file that is not known, so it is not assumed.
         return vendors.Count > 0 ? await ReviewAsync(vendors, entry, by, ct)
             : known.Error.Length > 0 ? $"No trial review was possible: {known.Error}"
+            : known.Vendors.Count == 0 ? "No trial review was possible: vendors.json names no vendor."
             : string.Empty;
     }
 

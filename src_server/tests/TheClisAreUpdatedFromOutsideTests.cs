@@ -92,6 +92,19 @@ public sealed class TheClisAreUpdatedFromOutsideTests : IDisposable
         InUse.Should().Be("1.0.0");
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("[{")]
+    public async Task WithAVendorFileThatSaysNothingNoVersionComesIntoUseUntried(string vendors)
+    {
+        _host.SystemdStarts();
+        File.WriteAllText(Path.Combine(_host.Data, "vendors.json"), vendors);
+
+        (await Change(_host.Server(), "1.0.0")).Step.Should().Be("failed");
+
+        InUse.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task ARequestThatNobodyTookIsWithdrawn_SoItCannotSwitchLaterAndDoesNotBlockTheNext()
     {
@@ -135,11 +148,15 @@ public sealed class TheClisAreUpdatedFromOutsideTests : IDisposable
         await restarted.Running.WaitAsync(TimeSpan.FromSeconds(60));
 
         (restarted.Operation!.Step, InUse).Should().Be((step, inUse));
+        _host.Releases().Should().HaveCount(switched ? 2 : 1);
         (await Change(restarted, "1.2.0")).Step.Should().Be("done", "a restart must not leave something behind that forbids every later update");
     }
 
-    [Fact]
-    public async Task ASwitchThatNobodyTookBeforeARestartNeverHappensAfterIt()
+    [Theory]
+    [InlineData("another PATH")]
+    [InlineData("no folder of its own")]
+    [InlineData("")]
+    public async Task ASwitchThatNobodyTookBeforeARestartNeverHappensAfterIt(string missing)
     {
         var id = new string('c', 32);
         _host.Install("1.0.0");
@@ -150,9 +167,14 @@ public sealed class TheClisAreUpdatedFromOutsideTests : IDisposable
         var left = Path.Combine(_host.Requests, "new", $"{id}.switch");
         File.WriteAllText(left, $"{id} switch claude\n");
 
-        // The worst case: nobody can be asked any more, because this start finds the set-up incomplete.
-        var restarted = _host.Server(searchPath: "/usr/bin:/bin");
-        await restarted.Running.WaitAsync(TimeSpan.FromSeconds(60));
+        if (missing == "no folder of its own")
+        {
+            Directory.Delete(Path.Combine(_host.Requests, "mine"));
+        }
+
+        // With a set-up that is incomplete now, nobody can be asked any more. And where it is whole, the updater is simply not running.
+        var restarted = _host.Server(pickUp: TimeSpan.FromMilliseconds(100), searchPath: missing == "another PATH" ? "/usr/bin:/bin" : null);
+        await restarted.Running.WaitAsync(TimeSpan.FromSeconds(10));
         _host.Updater("serve");
 
         (restarted.Operation!.Step, InUse).Should().Be(("failed", "1.0.0"));
@@ -198,7 +220,7 @@ public sealed class TheClisAreUpdatedFromOutsideTests : IDisposable
         var id = new string('d', 32);
         _host.Publish("1.0.0");
 
-        _host.Updater($"echo '{id} prepare claude' > \"$CLIS/running\"; OP={id} ACTION=prepare CLI=claude; {run}; OP=''; closed");
+        _host.Updater($"printf '{id} prepare claude' > \"$CLIS/running\"; OP={id} ACTION=prepare CLI=claude; {run}; OP=''; closed");
 
         _host.Releases().Should().HaveCount(releases);
         File.ReadAllText(Path.Combine(_host.Clis, "status", $"{id}.prepare")).Should().Contain(said);
