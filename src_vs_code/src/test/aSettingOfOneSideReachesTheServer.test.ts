@@ -1,6 +1,6 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -19,22 +19,29 @@ async function until(done: () => boolean, what: string): Promise<void> {
 
 /**
  * Issue #1280: the folder a person chose for the backup was kept for this side and read by nobody, so no backup was ever made. The whole
- * extension runs here against a fake editor, with the default settings, and the file the server reads is the proof.
+ * extension runs here against a fake editor, with the default settings, and the file the server reads is the proof, also after the data moved.
  */
-test('the backup folder a person chooses is in the file the server reads, with the default settings', async () => {
+test('the backup folder a person chooses is in the file the server reads, with the default settings, and goes along to another data folder', async () => {
   const dir = ownedTemp('backup-folder');
-  const data = join(dir, 'data');
+  const data = join(dir, 'coai-mcp');
   const chosen = join(dir, 'other-drive');
   mkdirSync(data, { recursive: true });
   mkdirSync(chosen);
   await writeShell(dir);
   writeFileSync(join(dir, 'modules', 'legacy.js'), await bundleText('legacy'));
-  const before = process.env['COAI_DATA_DIR'];
-  process.env['COAI_DATA_DIR'] = data;
+  const before = { COAI_DATA_DIR: process.env['COAI_DATA_DIR'], LOCALAPPDATA: process.env['LOCALAPPDATA'] };
+  // COAI_DATA_DIR would win over every choice of a person, so the default folder itself is moved into this test's own.
+  process.env['LOCALAPPDATA'] = dir;
+  delete process.env['COAI_DATA_DIR'];
   (globalThis as unknown as Record<symbol, unknown>)[Symbol.for('coai.shell')] = undefined;
   const file = join(data, 'settings.json');
-  const said = (): string => (existsSync(file) ? readFileSync(file, 'utf8') : '');
-  const backsUpInto = (): string | undefined => (said() === '' ? undefined : (JSON.parse(said()) as Record<string, string>)['COAI_BACKUP_DIR']);
+  const said = (at = file): string => (existsSync(at) ? readFileSync(at, 'utf8') : '');
+  const backsUpInto = (at = file): string | undefined => (said(at) === '' ? undefined : (JSON.parse(said(at)) as Record<string, string>)['COAI_BACKUP_DIR']);
+  const press = async (command: string): Promise<void> => {
+    const run = editor.commands.get(command);
+    assert.ok(run !== undefined, command);
+    await run();
+  };
   const editor = recordingEditor();
   (editor.vscode['window'] as Record<string, unknown>)['showOpenDialog'] = async () => {
     // The person chooses after the start has written the file, so only the choice itself can bring the folder into it.
@@ -45,23 +52,44 @@ test('the backup folder a person chooses is in the file the server reads, with t
   };
   const gone = class extends Error { readonly code = 'FileNotFound'; };
   editor.vscode['FileSystemError'] = gone;
-  (editor.vscode['workspace'] as { fs: Record<string, unknown> }).fs['readFile'] = async (at: { fsPath: string }) => {
+  const disk = (editor.vscode['workspace'] as { fs: Record<string, unknown> }).fs;
+  disk['readDirectory'] = async () => [];
+  disk['readFile'] = async (at: { fsPath: string }) => {
     if (!existsSync(at.fsPath)) { throw new gone(at.fsPath); }
 
     return new Uint8Array(readFileSync(at.fsPath));
   };
   const restore = installEditor(editor);
   const entry = createRequire(__filename)(join(dir, 'extension.js')) as { activate: (context: unknown) => unknown; deactivate: () => Thenable<void> | undefined };
+  const context = extensionContext(dir, 3);
+  const state = context['globalState'] as { update: (key: string, value: unknown) => Promise<void> };
   try {
-    entry.activate(extensionContext(dir, 3));
-    const choose = editor.commands.get('coai.changeBackupDirectory');
-    assert.ok(choose !== undefined);
-    await choose();
+    entry.activate(context);
+    await press('coai.changeBackupDirectory');
     await until(() => backsUpInto() === chosen, 'the chosen folder in the settings file');
+
+    const [moved, refused] = [join(dir, 'moved'), join(dir, 'refused')];
+    [moved, refused].forEach((folder) => { mkdirSync(folder); });
+    Object.assign(editor.vscode['window'] as Record<string, unknown>, {
+      showQuickPick: async () => 'Choose a folder…',
+      showOpenDialog: async () => [{ fsPath: moved }],
+      showInputBox: async () => '',
+      showInformationMessage: async (...said: unknown[]) => said.find((one) => one === 'Use this folder'),
+    });
+    await press('coai.changeDataDirectory');
+    await until(() => backsUpInto(join(moved, 'settings.json')) === chosen, 'the same settings in the new data folder');
+
+    state.update = async () => { throw new Error('refused'); };
+    (editor.vscode['window'] as Record<string, unknown>)['showOpenDialog'] = async () => [{ fsPath: refused }];
+    await press('coai.changeDataDirectory');
+    await new Promise((resolve) => { setTimeout(resolve, 300); });
+    assert.deepEqual(readdirSync(refused), [], 'nothing is written into a folder that was refused');
   } finally {
     await entry.deactivate();
     restore();
-    if (before === undefined) { delete process.env['COAI_DATA_DIR']; } else { process.env['COAI_DATA_DIR'] = before; }
+    for (const [name, value] of Object.entries(before)) {
+      if (value === undefined) { delete process.env[name]; } else { process.env[name] = value; }
+    }
   }
 });
 

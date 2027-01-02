@@ -20,13 +20,11 @@ public sealed class TheBackupReadsTheSettingsFileTests : IDisposable
 
     private readonly TempDir _home = TempDir.For("bk-file-home-");
 
-    public TheBackupReadsTheSettingsFileTests()
-    {
-        BackupKit.Seed(_data);
-        File.WriteAllText(
-            SettingsFile.PathFor(_data),
-            JsonSerializer.Serialize(new Dictionary<string, string> { [BackupKeys.Directory] = _share.Path, [BackupKeys.Schedule] = "daily" }));
-    }
+    public TheBackupReadsTheSettingsFileTests() => BackupKit.Seed(_data);
+
+    private void APersonChoosesTheFolder() => File.WriteAllText(
+        SettingsFile.PathFor(_data),
+        JsonSerializer.Serialize(new Dictionary<string, string> { [BackupKeys.Directory] = _share.Path, [BackupKeys.Schedule] = "daily" }));
 
     public void Dispose()
     {
@@ -58,6 +56,7 @@ public sealed class TheBackupReadsTheSettingsFileTests : IDisposable
     [Fact]
     public void A_folder_that_is_only_in_the_settings_file_gets_the_backup()
     {
+        APersonChoosesTheFolder();
         Run("--backup-status").GetProperty("folder").GetString().Should().Be(_share.Path);
 
         Run("--backup", "--start-new-series", "--allow-same-volume");
@@ -68,7 +67,7 @@ public sealed class TheBackupReadsTheSettingsFileTests : IDisposable
     }
 
     [Fact]
-    public async Task A_look_of_the_serving_process_finds_the_folder_in_the_file_and_hands_it_to_the_run()
+    public async Task A_serving_process_finds_a_folder_that_was_chosen_after_its_start_and_hands_it_to_the_run()
     {
         var launched = new List<Runners.Detach.DetachSpec>();
         var options = new BackupSchedulerOptions(
@@ -80,6 +79,8 @@ public sealed class TheBackupReadsTheSettingsFileTests : IDisposable
                 return Task.FromResult(new Runners.Detach.DetachResult(true, "test", string.Empty, string.Empty));
             });
 
+        (await BackupScheduler.CheckOnceAsync(options, TestContext.Current.CancellationToken)).Should().Be(BackupCheck.NothingToRun);
+        APersonChoosesTheFolder();
         (await BackupScheduler.CheckOnceAsync(options, TestContext.Current.CancellationToken)).Should().Be(BackupCheck.Launched);
 
         launched.Should().ContainSingle().Which.Environment.Should().Contain(BackupKeys.Directory, _share.Path);

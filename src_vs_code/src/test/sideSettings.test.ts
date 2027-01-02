@@ -49,19 +49,14 @@ test('what is saved into a side is what that side reads, whether its settings ar
   for (const perSide of [false, true]) {
     for (const key of [...ALWAYS_PER_SIDE, 'credsKey']) {
       const kept = store();
+      // What the side kept while its settings were separate must not come back once they are shared again.
+      await writeOverlay(kept, WSL_A, 'credsKey', 'company-a');
       const user: Record<string, unknown> = {};
       await (keptPerSide(perSide, key) ? writeOverlay(kept, WSL_A, key, '/mnt/backup') : Promise.resolve(void (user[key] = '/mnt/backup')));
 
       assert.equal(sideConfigReader((section) => user[section], perSide, kept, WSL_A)(key), '/mnt/backup', `${key}, separate settings: ${perSide}`);
     }
   }
-});
-
-test('with separate settings off, a side still reads the shared value of a key it once kept for itself', async () => {
-  const kept = store();
-  await writeOverlay(kept, WSL_A, 'credsKey', 'company-a');
-
-  assert.equal(sideConfigReader(() => 'shared', false, kept, WSL_A)('credsKey'), 'shared');
 });
 
 test('a side that only kept its backup folder is still given the rest when its settings become separate', async () => {
