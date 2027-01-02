@@ -40,7 +40,7 @@ Nothing is backed up until you choose a folder. The choices are the settings `co
 
 **The last attempt failed.** The red line gives the reason, and the line below it the cure. Most often the drive is not connected, or it is full. Repair it and press **Back up now**; by itself coai tries again after an hour. The restore points made before are still good.
 
-**"The folder … is saved, but the server has not read it yet."** If the page still says after a minute that no backup folder is chosen, turn on **Separate settings for each side** under **Setup**, **This side**, and choose the folder again. Or write the folder into `coai.backupDirectory` in the VS Code settings.
+**"The folder … is saved, but the server has not read it yet."** The server takes a new folder within seconds. Wait a moment and press **Start a new series here**. If the page still says that no backup folder is chosen, press **Choose…** again. Extensions up to 3.6.0 lost the folder here, so update the extension too.
 
 **The folder is on the same drive as the data.** coai warns you, because such a copy does not survive a broken disk. Choose another drive, or press **Use it anyway**.
 

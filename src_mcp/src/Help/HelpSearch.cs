@@ -11,7 +11,23 @@ internal static class HelpSearch
 
     internal static HelpError? BestError(HelpBook book, string query) =>
         book.Errors.Where(error => query.Contains(error.Seen, StringComparison.OrdinalIgnoreCase)).MaxBy(error => error.Seen.Length)
-        ?? book.Errors.Select(error => (Error: error, Score: Share(error.Seen + " " + error.Means, query))).Where(one => one.Score >= 0.6).OrderByDescending(one => one.Score).Select(one => one.Error).FirstOrDefault();
+        ?? book.Errors.Where(error => IsRetold(error, WordsOf(query))).MaxBy(error => Shared(WordsOf(error.Seen), WordsOf(query)));
+
+    /// <summary>
+    /// A message told in other words: half of its own words are in the question, most of the question is about it, and no number differs. Whole words
+    /// only: a wrong entry tells an AI to do the wrong thing, and no entry only makes it read an article.
+    /// </summary>
+    private static bool IsRetold(HelpError error, HashSet<string> asked)
+    {
+        var seen = WordsOf(error.Seen);
+        HashSet<string> all = [.. seen, .. WordsOf(error.Means)];
+
+        return Shared(seen, asked) >= 2 && Shared(seen, asked) * 2 >= seen.Count && Shared(all, asked) * 10 >= asked.Count * 6 && asked.Where(IsNumber).All(all.Contains);
+    }
+
+    private static int Shared(HashSet<string> one, HashSet<string> other) => one.Count(other.Contains);
+
+    private static bool IsNumber(string word) => word.All(char.IsAsciiDigit);
 
     internal static IEnumerable<HelpArticle> Articles(HelpBook book, string query) =>
         book.Articles.Select(article => (Article: article, Score: Score(article, WordsOf(query)))).Where(one => one.Score > 0).OrderByDescending(one => one.Score).ThenBy(one => one.Article.Id, StringComparer.Ordinal).Select(one => one.Article);
@@ -32,16 +48,8 @@ internal static class HelpSearch
         return times;
     }
 
-    /// <summary>The share of the query's words that stand in <paramref name="text"/>.</summary>
-    private static double Share(string text, string query)
-    {
-        var words = WordsOf(query);
-
-        return words.Count < 2 ? 0 : (double)words.Count(word => Has(text, word)) / words.Count;
-    }
-
     private static HashSet<string> WordsOf(string query) =>
-        [.. query.Split([' ', '\t', '\n', '\r', ',', '.', ':', ';', '?', '!', '"', '\'', '(', ')', '`', '*'], StringSplitOptions.RemoveEmptyEntries).Select(word => word.ToLowerInvariant()).Where(word => word.Length > 1 && !Empty.Contains(word))];
+        [.. query.Split([' ', '\t', '\n', '\r', ',', '.', ':', ';', '?', '!', '"', '\'', '(', ')', '`', '*'], StringSplitOptions.RemoveEmptyEntries).Select(word => word.ToLowerInvariant()).Where(word => (word.Length > 1 || IsNumber(word)) && !Empty.Contains(word))];
 
     /// <summary>The paragraph with the most of the query's words, cut to <paramref name="most"/> characters.</summary>
     internal static string Excerpt(HelpArticle article, string query, int most)

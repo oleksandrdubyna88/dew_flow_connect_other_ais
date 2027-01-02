@@ -35,7 +35,7 @@ The settings behind them are `coai.perSideSettings` and `coai.pathFieldsPerSide`
 
 ![two-fields] The part Connection of a model card with two path fields, seen from a WSL window.
 
-**Two values are always separate**, whatever the switch says: the data folder, and the name of the side in it.
+**Three values are always separate**, whatever the switch says: the data folder, the name of the side in it, and the backup folder.
 
 **See the other side's numbers.** `coai.alsoWatchDataDirectories` is a list of data folders that belong to other sides or installations. This window only reads them. The state of their consultants and the number of their rounds then stand beside yours. Write the list in the VS Code settings, each folder as this side sees it. An example for a Windows window: `\\wsl.localhost\Debian\home\alex\.local\share\coai-mcp`. The page **Setup**, **MCP server** shows the list.
 

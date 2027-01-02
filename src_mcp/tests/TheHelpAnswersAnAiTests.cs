@@ -49,6 +49,14 @@ public sealed class TheHelpAnswersAnAiTests
         }
     }
 
+    [Theory]
+    [InlineData("the database seems to be locked", "database-is-locked")]
+    [InlineData("How do I change the text size", "")]
+    [InlineData("exit code 1", "")]
+    [InlineData("how do I change the folder of the backup", "")]
+    public void AMessageInOtherWords_IsFound_AndAQuestionAboutSomethingElseGetsNoEntry(string query, string id) =>
+        (Ask(query: query).TryGetProperty("error", out var error) ? error.GetProperty("id").GetString() : string.Empty).Should().Be(id);
+
     [Fact]
     public void WhatTheHelpDoesNotHave_IsAnsweredWithTheList_NeverWithAGuess()
     {
