@@ -3,6 +3,14 @@
 > The next release of coai-mcp is 2.0.0, requested by hand with a `Release-As: 2.0.0` footer: the v1 data migration runs only from major version 2 (v2 epoch 1, E5).
 > What changes for a person is in `RELEASE_NOTES_2.0.md` at the repository root.
 
+## [3.7.1](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/mcp-v3.7.0...mcp-v3.7.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* a local model without an address reaches vLLM, and the round limit counts a model's own limit ([#1289](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1289)) ([1e59abf](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/1e59abfbd97453f53a89f104182f90b3d8000cea))
+* **mcp:** a work run clears the old green records of its repository ([#1290](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1290)) ([254d516](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/254d5162f7bc9df7600c5baa997782824953d858))
+
 ## [3.7.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/mcp-v3.6.0...mcp-v3.7.0) (2027-01-02)
 
 
