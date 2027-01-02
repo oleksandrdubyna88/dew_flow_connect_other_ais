@@ -1,22 +1,47 @@
-<!-- en: 449f774a3d5c -->
-# Bajo el capó: dónde se ejecuta realmente un revisor
+<!-- en: 7343a7bf6fd2 -->
+<!-- words: rápido, fast, completo, full, checkout, copia, carpeta, archivos, diff, cambios, espacio de trabajo, solo lectura, secretos, .env, temporal, qué ve un revisor, privacidad -->
+# Cómo funciona por dentro: qué puede ver un revisor
 
 ## whatItIs
 
-Por defecto, un revisor de plan o de código se ejecuta en un directorio vacío, tanto en la etapa de plan como en la de código. El interruptor de la etapa de código — lo que recibe un revisor — tiene dos posiciones: Fast le entrega el prompt compuesto y nada que explorar; Full da además a un revisor que lee archivos (una CLI) una copia de solo lectura de los archivos confirmados en la rama. La copia no lleva historial de git, ni archivos .env, ni los archivos que configuran una herramienta de IA (AGENTS.md, CLAUDE.md, .claude, .codex y similares), de modo que la rama revisada no puede configurar a su revisor; las reglas del proyecto van en el prompt. En la puerta de diseño y en la de arquitectura el interruptor no se aplica: ese revisor recibe la copia en las dos posiciones, para contrastar los dibujos con el producto. Si la copia no se puede crear, la ronda se ejecuta sin ella y dice por qué.
+Normalmente un revisor recibe un texto y nada más: el plan o los cambios, y las reglas de su proyecto. No ve su carpeta.
+
+Para el código puede darle más con **What a reviewer gets** (qué recibe un revisor), en **Reviews › Stages**.
+
+![choice] La elección para las revisiones de código.
 
 ## why
 
-Fast es el valor por defecto porque se midió, no porque se prefiriera. Sobre un commit, quitar la copia de trabajo hizo que cada modelo alojado encontrara MÁS defectos útiles — de cuatro a ocho, de seis a diez, de seis a siete — con entre la mitad y un tercio de los tokens de entrada, sin ningún hallazgo erróneo en ninguno de ellos, y salieron a la luz tres defectos reales a los que no había llegado ninguna ejecución CON copia de trabajo. Un revisor al que se le da un repositorio gasta su atención en decidir dónde mirar; un revisor al que se le da un diff lee el diff. En la etapa de plan el efecto fue aún más burdo: ocho minutos y todavía ejecutándose, para un documento de quince kilobytes.
+En nuestra prueba con un cambio, todos los modelos en la nube encontraron más cosas solo con el texto, y leyeron entre un tercio y la mitad de los tokens. Con el proyecto entero abierto, un modelo gasta su esfuerzo en mirar alrededor.
+
+A veces un cambio solo se puede juzgar junto con el código que lo rodea. Entonces los archivos ayudan.
 
 ## setup
 
-Nada que configurar. Los worktrees viven bajo el directorio de datos del servidor y se limpian al abrir una sesión, así que una ronda abortada no deja nada detrás. Full cuesta una copia de los archivos por ronda; Fast no cuesta ninguna.
+- **Fast — diffs only** (rápido, solo los cambios): el valor predeterminado. El revisor recibe los cambios, el plan y las reglas del proyecto.
+- **Full — with the code** (completo, con el código): un revisor que funciona a través de un CLI, como Claude Code o Codex, puede leer además una copia de los archivos de su rama que están en un commit. Un modelo con clave de API, un modelo local y un modelo de un Team server reciben siempre solo el texto.
+
+La elección se aplica desde la ronda siguiente.
 
 ## usage
 
-Lo que contiene el prompt no cambia entre los dos: el diff y las reglas escritas de este proyecto los reúne el servidor en ambos casos, así que la única diferencia es si hay un repositorio por el que perderse. Elija Full cuando el significado de un cambio dependa de llamadores que el diff no muestra — y sepa que, en el commit medido, encontró menos. La etapa de plan no tiene interruptor, y su coste dicho sin rodeos: un revisor de plan no puede comprobar que una referencia `file.cs:line` del plan sea real.
+**Qué hay en la copia.** Solo los archivos que están en un commit de la rama. Lo que no está en un commit no aparece. Se excluyen el historial de git, `.env` y `.env.local`, y los archivos que dan órdenes a una herramienta de IA, como `AGENTS.md`, `CLAUDE.md`, `.claude` y `.codex`. Así, una rama no puede dar órdenes a su propio revisor. También se excluyen los enlaces a otros archivos y los archivos grandes que Git LFS no ha descargado.
+
+La copia es para leer. coai la crea en la carpeta de archivos temporales de su sistema y la borra después de la ronda. Un revisor nunca cambia los archivos de usted.
+
+**Qué recibe cada etapa:**
+
+- Plan y documentos: solo el texto.
+- Código y pruebas: lo que usted eligió aquí.
+- Funcionalidad: un esquema del código con las partes cambiadas. Si están activadas las preguntas de seguimiento, el revisor puede pedir más partes del código que está en los commits.
+- Control de diseño y control de arquitectura: un revisor con CLI recibe siempre la copia, elija usted lo que elija, para que pueda comparar los dibujos con el producto.
+
+**Elija Full** cuando un cambio dependa de código que no se ve en él, por ejemplo de quién llama a una función.
 
 ## whatCanGoWrong
 
-El único reintento que tiene un revisor también se ejecuta en un directorio vacío, por la misma razón: una reparación pide la respuesta con el esquema, no más exploración. Volver a entregarle la copia de trabajo era lo que hacía que una de cada tres rondas de código perdiera un revisor.
+**Un revisor dice que no encuentra un archivo o que no puede comprobar una línea.** Con **Fast** no tiene archivos. Elija **Full** para una revisión así. En la etapa del plan no se puede elegir: un revisor de planes no puede comprobar si existe un archivo que menciona el plan.
+
+**La ronda dice que los revisores no recibieron la copia.** La ronda se hizo solo con el texto, y la respuesta da el motivo. Por ejemplo, un proyecto con más de 50 000 archivos o 512 MB no se copia. Además, el disco de los archivos temporales necesita 5 GB libres.
+
+**Hay un secreto en un commit, en otro archivo.** Entonces puede estar en los cambios o en la copia. coai no busca secretos en sus archivos. No haga commit de secretos.

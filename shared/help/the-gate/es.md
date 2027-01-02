@@ -1,34 +1,67 @@
-<!-- en: f684b3bece00 -->
-# La puerta: rondas, el umbral y qué pasa cuando se agotan
+<!-- en: 5f2569b90db8 -->
+<!-- words: control, puerta, gate, veredicto, ronda, rondas, umbral, límite de hallazgos, hallazgos, proceed, revise, good enough, not reviewed, revisión del plan, revisión del código, rechazar -->
+# El control: rondas, veredictos y umbrales
 
 ## whatItIs
 
-Tres ajustes que deciden cuándo termina una revisión. **Rounds**, en el recuadro de cada rol, es cuántos intentos tiene ese ROL. **Passes at or under**, a su lado, es cuántos hallazgos bloqueantes de ese rol son aceptables. **When the rounds run out**, en **Reviews › The gate**, es qué pasa si nunca llega ahí.
+El control («gate») es el punto donde modelos de otras empresas comprueban el trabajo de su IA. Mira el plan antes de que empiece el trabajo, y el código antes de que usted lo reciba.
+
+Cada comprobación es una ronda. En una ronda, todos los revisores elegidos leen el mismo material, varios al mismo tiempo. Cada uno responde con una lista de hallazgos. Después su IA responde a cada hallazgo: lo acepta, o lo rechaza con un motivo.
+
+Cada ronda termina con un veredicto:
+
+- `proceed`: quedan pocos hallazgos importantes. La etapa está superada.
+- `revise`: quedan demasiados hallazgos importantes. Su IA corrige los aceptados y repite la ronda.
+- `good_enough`: las rondas se agotaron y todavía quedan hallazgos. El trabajo sigue. Su IA aprovecha los hallazgos correctos, rechaza los demás y debería decirle cuáles y por qué.
+- `not_reviewed`: no respondió ningún revisor. El trabajo sigue, pero nadie lo comprobó. Esto nunca es un aprobado.
+
+Estas revisiones nunca le esperan a usted. El veredicto queda en el registro. Después de `good_enough` y de `not_reviewed`, su IA tiene la instrucción de decirlo en su resumen.
 
 ## why
 
-Sin límite, un bucle de revisión no termina nunca: siempre hay un hallazgo más. El umbral dice con un número qué es «suficiente» antes de que empiece la discusión.
+Su IA no juzga bien su propio plan. Un modelo de otra empresa comete otros errores, y por eso ve otros problemas.
+
+Una revisión podría no acabar nunca, porque siempre hay un hallazgo más. Por eso usted fija dos números antes de empezar: cuántas rondas tiene un rol y cuántos hallazgos son todavía aceptables.
 
 ## setup
 
-CADA rol tiene sus propias rondas y su propio umbral, que se ajustan en el recuadro de ese rol en **Reviews › Stages**: la arquitectura puede merecer dos pasadas con lentes distintas y el rendimiento una, y un presupuesto compartido hace que el rol más barato pague por el más caro. Cada rol de código tiene además **un solo interruptor**, su casilla **Active** en **Reviews › Roles & prompts**: sin marcar, el rol no participa en la ronda en absoluto — no se lanza ningún revisor para él, nada de lo que habría encontrado cuenta, y no le presta a la etapa ni sus rondas ni su umbral —, y su recuadro en Stages dice dónde está su interruptor. Sus números y sus prompts elegidos se conservan y vuelven sin cambios cuando lo marque de nuevo. El último no puede apagarse: una ronda sin ningún revisor nunca se resuelve. **Deal the lenses across vendors** también está en **Reviews › Stages**, en la etapa de plan: apagado, cada proveedor responde la misma pregunta y la coincidencia de dos proveedores en un hallazgo es un hecho que la puerta puede usar; encendido, cada lente se pregunta una vez, con la mitad de lanzamientos, y esa coincidencia desaparece. Su gemelo en la etapa de código es **Deal the roles across vendors**: encendido, cada rol de código se le pregunta a un proveedor en lugar de a todos, al mismo precio en coincidencia. Por omisión: una ronda para cada rol — dos para la revisión de la funcionalidad, cuya segunda ronda solo corre tras un fallo de revisor, un hallazgo bloqueante o que usted la pida —, un umbral de seis para el plan y de cinco para cada rol de código, de documento y de funcionalidad, reparto apagado y *Auto*. Al umbral solo cuentan los hallazgos **blocking** y **major**; minor y nit nunca bloquean.
+El control funciona sin ningún ajuste en cuanto hay un modelo marcado para revisiones. Para cambiar los números, abra **Settings**, después **Reviews** y después **Stages** (etapas). Cada etapa tiene un recuadro para cada uno de sus roles. Un rol es una pregunta a los revisores, como Architecture (arquitectura) o Security & reliability (seguridad y fiabilidad).
 
-Un hallazgo levantado por dos proveedores cuenta UNA vez. Un hallazgo que usted rechazó con motivo no vuelve a contar hasta que un revisor lo levante con un argumento realmente nuevo.
+![stages] La etapa del código en la pestaña Stages. Cada rol tiene sus dos números
+
+- **Rounds** (rondas): cuántas rondas tiene este rol, de 1 a 6. Si no cambia nada es 1, y 2 para la revisión de una funcionalidad.
+- **Passes at or under** (se supera con este número o menos): cuántos hallazgos importantes de este rol pueden quedar. Si no cambia nada es 6 para el plan y 5 para todos los demás roles. Con 0, el rol solo se supera cuando no queda nada importante.
+- **What a reviewer gets** (qué recibe un revisor) es para las rondas sobre código y pruebas: **Fast — diffs only** (rápido, solo los cambios) envía el cambio, el plan y las reglas del proyecto. **Full — with the code** (completo, con el código) da además, a un revisor que funciona como herramienta de línea de comandos, una copia de solo lectura de los archivos que están en un commit.
+
+Para desactivar un rol, abra **Reviews**, después **Roles & prompts**, y quite su marca **Active** (activo). A un rol desactivado no se le pregunta, y no cuenta. Sus números se conservan. El último rol activo de una etapa no se puede desactivar, porque la etapa no tendría ningún revisor.
+
+En la pestaña **The gate** hay una lista llamada **When the rounds run out** (cuando se agotan las rondas). Hoy no tiene ningún efecto. El coai-mcp actual no la lee. Elija lo que elija allí, el control se comporta como dice este artículo.
+
+![when-rounds-run-out] La pestaña The gate. La primera lista no tiene efecto; el segundo campo indica de dónde vienen las reglas compartidas de su equipo
 
 ## usage
 
-*Auto* (el valor por omisión) es la opción que nunca detiene el trabajo: la puerta no genera ninguna retención nueva, nunca le espera y no escribe ninguna tarjeta que usted deba responder. Una ronda en la que nadie respondió sigue como `not_reviewed` — nunca como aprobada, y a la IA se le dice que indique en su resumen que la etapa NO fue revisada y por qué —, y las rondas agotadas con hallazgos aún abiertos siguen como «suficientemente bueno». La excepción es la revisión de la funcionalidad: con sus dos rondas por omisión, una PRIMERA ronda sin respuesta se repite, y solo una ronda sin respuesta en su tope sigue como `not_reviewed`. Cada caso se registra, se anota en la ronda y se muestra en el registro de rondas. Una retención que esta versión impuso mientras regía *Ask a human* le toca a usted responderla. La impuesta por un build anterior que nadie ha respondido todavía se libera — cuando la puerta carga esa sesión la próxima vez (en una revisión, `resolve`, `status` o una pregunta), no en el momento en que usted cambia el ajuste; una liberación que falla la reintenta la llamada siguiente. Una retención cuyo aviso usted ya respondió, por ejemplo con *discuss*, sigue retenida y le toca a usted. Su IA aún puede hacerle una pregunta que sus consultores no pudieron resolver, o cuando no hay ningún consultor disponible; y una pregunta que declara riesgo de producción, con un motivo, le llega de inmediato en la fase de planificación o de publicación, sin consultar antes a ningún consultor. Esos son, bajo Auto, los únicos caminos hasta usted, y la IA decide hacer esas preguntas. *Ask a human* es la manera de mantener a una persona en el circuito: la puerta se detiene y pone la decisión delante de usted. *Continue, and say so* sigue y dice en voz alta que quedan hallazgos — y no toca ninguno, que es exactamente cómo una puerta se vuelve decoración. *Good enough — take what’s true and move on* es la intermedia: la IA lee los hallazgos abiertos, aplica los que son verdaderos y útiles, rechaza el resto con motivos y sigue. *Climb the ladder* escala — más esfuerzo del revisor, luego un modelo revisor más fuerte, luego un árbitro más fuerte — y da a la etapa un juego nuevo de rondas cada vez.
+Usted no pulsa nada. Su IA llama al control por sí misma cuando sus instrucciones se lo piden. El orden es siempre el mismo:
+
+- Escribe un plan y llama a `review_plan`. El plan debe decir, en dos líneas, si el trabajo cambia la pantalla y si cambia la estructura. Un plan sin estas líneas se rechaza.
+- Responde a cada hallazgo con `resolve`. Un rechazo sin motivo no se admite. Aunque no haya ningún hallazgo, la etapa solo termina con esta llamada.
+- Si el plan cambia lo que ven las personas, o cómo encajan entre sí las partes del producto, su IA dibuja dos o tres variantes y usted elige una. Vea el artículo sobre los controles de diseño y de arquitectura.
+- Hace el trabajo, hace commit y llama a `review_code`. Solo se leen los cambios que están en un commit. La llamada se rechaza mientras la etapa del plan siga abierta.
+- Responde de nuevo a los hallazgos. Con `revise`, corrige el código, hace commit y llama a `review_code` una vez más.
+
+Cómo se cuentan los hallazgos:
+
+- Solo cuentan los hallazgos marcados como blocking (bloqueante) o major (importante). Los menores y los detalles nunca detienen una etapa.
+- Un mismo problema señalado por dos revisores cuenta una vez.
+- Un hallazgo cuenta para el rol que lo encontró. Una etapa se supera cuando cada rol está en su propio número o por debajo.
+- Un hallazgo que se rechazó con un motivo no vuelve a contar, salvo que un revisor traiga un argumento nuevo.
+
+Puede leer cada ronda, sus hallazgos y las respuestas en **Show review rounds** (mostrar las rondas de revisión).
 
 ## whatCanGoWrong
 
-Para un rol con umbral de cero, incluso un solo hallazgo **blocking** o **major** lo supera (minor y nit nunca cuentan); una etapa pasa cuando cada rol está en su propio umbral o por debajo.
-
-Las rondas son por ROL: cada rol recibe su propia cuenta completa, y un hallazgo cuenta contra el umbral del rol que lo levantó, así que un rol ruidoso no puede gastarse la tolerancia de otro. Una etapa pasa cuando cada rol está en su propio número o por debajo.
-
-**Un valor del espacio de trabajo gana a su propia elección.** Un `coai.onExhausted` en el `.vscode/settings.json` de un espacio de trabajo (o en el archivo `.code-workspace` de un espacio de trabajo multirraíz) gana a la elección que hizo en sus ajustes de usuario — salvo que este lado tenga un valor propio, que gana a ambos. La extensión nunca cambia el valor de un espacio de trabajo, y **Reviews › The gate** lo nombra siempre que sea el valor vigente, también con Auto.
-
-**Un coai-mcp anterior a 0.66.0 no conoce Auto.** El panel envía entonces *Good enough*, que todavía pregunta a una persona cuando nadie respondió, y **Reviews › The gate** dice que el servidor «predates Auto» (es anterior a Auto).
-
-**Un `COAI_ON_EXHAUSTED` en el bloque `env` de su cliente MCP gana al panel.** Las notas de arranque del servidor lo nombran cuando no es `auto`.
-
-Un valor elegido antes de esta versión se restablece a Auto una sola vez, con una notificación; si elige de nuevo después, se conserva, salvo en casos raros que nombra la documentación del módulo de la extensión — en esta máquina y en las otras máquinas a las que Settings Sync lleva sus ajustes. Si otro valor sigue vigente, la notificación lo nombra y dice dónde está establecido. El ajuste `coai.onExhaustedResetToAuto` deja constancia de que el restablecimiento se ejecutó: lo escribe la extensión, no usted.
+- **Se rechaza `review_code`.** La respuesta dice por qué. Lo más habitual es que falte responder a los hallazgos de la última ronda, que todavía no se haya elegido una variante, que el cambio no esté en un commit o que el texto sobre el propósito sea demasiado corto.
+- **El veredicto es `not_reviewed`.** No respondió ningún modelo. Mire la ronda en el registro: muestra cada revisor y por qué falló. Una causa habitual es un inicio de sesión caducado. Corríjalo. La ronda siguiente vuelve a usar el modelo. Para que se compruebe otra vez el mismo trabajo, pídale a su IA que abra una sesión de revisión nueva.
+- **Todas las revisiones terminan con `good_enough`.** Con una sola ronda no hay segundo intento. Dele al rol una ronda más, o un número mayor en **Passes at or under**. Pídale también a su IA que rechace los hallazgos incorrectos en la primera ronda. Si lo acepta todo, el plan o el código cambia cada vez y aparecen hallazgos nuevos.
+- **No se leyó el código que llegó después de la última ronda.** Cuando la etapa está terminada, su IA puede hacer commit del código nuevo y llamar a `review_code` con `again: true`.
+- **No se ejecutó el rol Conventions (convenciones).** Se omite cuando el repositorio no tiene reglas escritas y tampoco se pueden leer las reglas compartidas de su equipo.

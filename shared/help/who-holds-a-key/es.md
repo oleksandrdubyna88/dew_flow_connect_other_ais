@@ -1,26 +1,50 @@
-<!-- en: 0d5f32435527 -->
-# Who holds a key: las claves de contribuidor que emitió su servidor de ingesta
+<!-- en: 7e5a4c06602c -->
+<!-- words: clave de administración, admin key, clave de contribuidor, contributor key, revocar, emitir, crear una clave, administrador, claves antiguas, settle, servidor de recogida, ingest server -->
+# Quién tiene una clave del servidor de Bugz
 
 ## whatItIs
 
-**Who holds a key**, en la sección Bugz de la barra lateral, abre una página que enumera las claves de contribuidor que ha emitido su servidor de ingesta: la nota de cada clave, su id, cuándo se usó por última vez, cuántos pares ha enviado y cuántos están esperando, y **Revoke** en cada clave todavía viva. Sobre la lista: **Issue a key**, **Refresh**, y **Back** y **Next** para recorrerlas por páginas.
+Esta página es para el administrador de un servidor de Bugz. Muestra las claves con las que las personas le envían fallos. Aquí puede crear una clave nueva y anular una antigua.
 
 ## why
 
-Una clave de contribuidor permite a alguien enviar pares a su corpus. Una clave de la que nadie sabe dar cuenta es una puerta que nadie vigila, así que la página responde quién tiene una, qué ha enviado cada una, y termina con una de una pulsación.
+Con una clave, alguien puede añadir pares a su colección. Conviene saber qué claves existen y para qué es cada una, y anular la que ya no haga falta.
 
 ## setup
 
-Ejecute primero **Set the bugs admin key**. Se guarda en el almacén de secretos del editor de esta máquina, nunca en los ajustes, porque los ajustes se sincronizan y una credencial de administración que le sigue a otra máquina es una de la que nadie puede dar cuenta. Sin ella, la página lo dice y ofrece el mismo botón.
+Necesita la dirección del servidor y la clave de administración:
+
+- Abra la sección **Bugz** de la barra lateral y pulse **Set the ingest server…** (definir el servidor de recogida).
+- Ejecute **ConnectOtherAIs: Set the bugs admin key** desde la paleta de comandos y escriba la clave. La persona que lleva el servidor define allí sus claves de administración y puede darle una.
+
+La clave de administración se queda en el almacén de secretos de VS Code en este PC.
 
 ## usage
 
-**Issue a key** pregunta para qué es la clave — su registro de por qué existe, *the tuesday workshop*, nunca el nombre ni la dirección de quien la tenga — y después muestra la clave UNA sola vez. **Copy the key** la pone en su portapapeles. **Discard and revoke it** es para una clave que al final no va a entregar: la revoca en el servidor, para que no quede viva ninguna clave que nadie tenga.
+Pulse **Who holds a key** (quién tiene una clave) en la sección **Bugz**.
 
-**Revoke** pregunta primero y nombra la nota de la clave y el mes en que se usó por última vez, porque los ids son hexadecimales y se parecen entre sí.
+![keys] Tres claves: dos en vigor y una revocada
+
+Cada fila muestra para qué es la clave, si está en vigor o revocada, el mes de su último uso, cuántos pares envió y cuántos de ellos no ha comprobado nadie todavía en el servidor (**Waiting**, en espera). Las claves de administración no están en la lista.
+
+- **Para crear una clave,** pulse **Issue a key** (emitir una clave) y escriba para qué es, por ejemplo «taller del martes». La nota se guarda en el servidor, así que no escriba el nombre ni la dirección de una persona. Pulse **Copy the key** (copiar la clave) y désela a la persona de una forma segura.
+- **Para anular una clave,** pulse **Revoke** (revocar) en su fila. Se le pregunta una vez más. Tiene efecto enseguida y no se puede deshacer. Los pares que se enviaron con la clave se conservan.
+- **Refresh** (actualizar) lee la lista de nuevo y va a las claves más nuevas. **Next** (siguiente) y **Back** (atrás) pasan de página.
+
+Una clave nueva se queda en la página hasta que la copie, incluso si cierra VS Code. Antes de eso no puede crear otra. Después de copiarla, nadie puede verla otra vez. Si al final no la necesita, pulse **Discard and revoke it** (descartarla y revocarla).
+
+![new-key] Una clave nueva que todavía no se ha copiado
+
+**Claves de una versión antigua.** Cada clave pertenece a un servidor. Las versiones antiguas guardaban las claves sin la dirección de su servidor, tanto la de administración como la de contribuidor. Esas claves no se usan ni se envían. Un mensaje le avisa de ellas. Ejecute **ConnectOtherAIs: Settle old Bugz keys** y elija:
+
+- **Adopt them for** (asignarlas a) su servidor, si las emitió ese servidor y usted nunca usó otro.
+- **Discard them** (descartarlas), si no está seguro. Esto solo las borra en este PC. En el servidor siguen siendo válidas hasta que se anulen allí. Pida una clave de administración nueva a quien lleve el servidor.
 
 ## whatCanGoWrong
 
-**Una clave emitida y nunca copiada se queda en esta página**, sobre la lista, hasta que la copie o la descarte: el servidor no la mostrará una segunda vez. Si una ventana se cerró entre que el servidor creó una clave y esta máquina se enteró, la página dice que *puede* haberse emitido una clave: no puede mostrarla, sería la fila más reciente, y revocar esa fila es cómo se asegura de que nadie tiene una clave que usted no tiene. **I have checked the list** descarta ese aviso.
-
-Una clave que no se acepta no se diagnostica: el servidor responde igual, a propósito, a una clave errónea, a una clave revocada y a un servidor sin administradores, así que la página no puede decirle cuál es — compruebe la clave que se guarda aquí y el log de arranque del servidor. Un servidor al que no se pudo llegar y uno que le está limitando lo dicen cada uno y ofrecen **Try again**; nada se reintenta solo. Una petición que el servidor rechazó ofrece **Back to the newest**, que es donde volver a empezar si estaba paginando. Un servidor de ingesta al que esta página no enviará una clave de administración se rechaza antes de enviar nada, y la página dice que la clave no fue a ninguna parte: cambie el servidor de ingesta en la sección Bugz y vuelva a abrir la página.
+- **El servidor no aceptó esta clave.** La clave es incorrecta, se revocó, o en el servidor no hay definida ninguna clave de administración. El servidor no dice cuál es el caso. Compruebe la clave y después mire el registro del servidor.
+- **No se pudo acceder al servidor.** Compruebe la dirección y su red, y pulse **Try again** (intentar de nuevo).
+- **La clave no se envió a ningún sitio.** Falta la dirección, o no es segura. Debe empezar por `https://`, para que nadie pueda leer la clave por el camino. Ponga la dirección correcta en la sección **Bugz** y abra la página de nuevo.
+- **Puede que se haya emitido una clave que nunca llegó a este equipo.** La conexión se cortó mientras se creaba la clave. Mire la fila más nueva. Si tiene su nota y nadie tiene esa clave, revóquela. Pulse **I have checked the list** (he comprobado la lista) y cree una clave nueva.
+- **Demasiadas peticiones.** El servidor limita cuántas veces puede preguntar. Espere el tiempo que dice la página y pulse **Try again**.
+- **No se pueden asignar las claves antiguas.** En esta ventana no hay ningún servidor definido. Defínalo primero y ejecute el comando otra vez.

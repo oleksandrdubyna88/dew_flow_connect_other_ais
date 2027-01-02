@@ -1,32 +1,61 @@
-<!-- en: 417feda655e0 -->
-# El consask: otros modelos responden antes de que le pregunten a usted
+<!-- en: 7a841fa5d835 -->
+<!-- words: consask, preguntas, preguntar primero, AskUserQuestion, hook, filas, rows, prompt, carpetas, opinión, decisión -->
+# Consask: otros modelos responden antes de que le pregunten a usted
 
 ## whatItIs
 
-Antes de hacerle una pregunta a USTED, una IA puede hacérsela al consask — la herramienta `consask`. Cada fila que encendió en **Cons & consask › Consask** responde a la vez: una fila es un modelo con exactamente un prompt base — estudiar los otros proyectos de este disco, buscar en internet o dar la opinión del mejor desarrollador —, y cada respuesta vuelve a la IA por separado, marcada como consejo. Mientras los modelos trabajan, la pregunta aparece en la barra lateral bajo **Active questions**; cada pregunta hecha es una fila de la pestaña **Questions** de **Show review rounds**.
+Antes de hacerle una pregunta a usted, su IA puede preguntar a otros modelos. Esto se llama consask. Después su IA decide por sí misma, o le pregunta a usted sabiendo ya lo que piensan los demás.
+
+Cada modelo responde a la pregunta por su cuenta. Las respuestas son consejos. Su IA tiene que comprobarlas.
 
 ## why
 
-Una IA que trabaja sola le interrumpe con preguntas que otro modelo podría haber respondido. Tres modelos con tres enfoques distintos responden la mayoría en pocos minutos, y a usted solo se le pregunta lo que no pudieron resolver. Mientras la IA construye un plan, la puerta lo convierte en regla y no en costumbre; ante una pregunta que podría tumbar producción mientras se construye un plan, primero se pregunta a los consultores y sus respuestas llegan con ella — con la puerta retenida, la tarjeta llega al instante y ellos trabajan en paralelo.
+Una IA que trabaja sola se detiene por muchas preguntas pequeñas. Otros modelos pueden responder la mayoría en unos minutos. A usted solo le llega lo que de verdad le toca decidir.
 
 ## setup
 
-**Let an AI ask consask first** es el interruptor. **Before it asks you** decide qué hace la puerta ante `ask_human` con una pregunta que se los saltó: *Require* la rechaza mientras se construye un plan — tras las primeras tandas de preguntas del plan y hasta su release a stage —, *Remind* solo lo recuerda, *Off* no dice nada. Un riesgo para producción con su motivo nunca se retiene.
+Consask necesita al menos una fila activada. Una fila es un modelo con un prompt.
 
-**Who answers** lista las filas. **Add a row** añade una apagada; elija su **Model** entre los modelos marcados **consask** en **Models** — también un modelo API, como Grok a través de OpenRouter con el nombre de su clave en la bóveda — y su **Prompt**. La línea de arriba de este lugar nombra los modelos marcados, y **Change on Models** le lleva a ellos; los ajustes propios de un modelo se editan allí, en su tarjeta. Una línea bajo **Who answers** dice lo mismo donde están los selectores. Una fila cuyo modelo se quitó de **Models**, o ya no está marcado, lo nombra y le pide elegir otro modelo. Como mucho seis filas pueden estar encendidas a la vez, y el mismo prompt puede estar en varias filas. Un prompt que el runtime de la fila no puede atender aparece en la lista pero desactivado, con el motivo medido: Antigravity no puede navegar la web, una fila API no lee el disco. Una fila de Codex, y Antigravity en disco, **can read this machine** — ningún flag las limita —, así que la fila lo dice con una casilla **Can read this machine** siempre marcada que no se puede quitar. Una fila de **Mistral Vibe** nunca lee sus carpetas en sí: con **none** se sitúa en una carpeta vacía, y con **disk** coai copia cada carpeta — solo los archivos bajo Git, seguidos y no seguidos, sin `.git`, `.vibe/`, skills ni `AGENTS.md` — y Vibe lee solo esa copia, que desaparece con la fila; un prompt **web** queda desactivado para ella, porque nadie ha medido Vibe en la web. Vibe funciona en Windows y, en WSL2, desde coai-mcp 0.59.0 (en un host Linux nativo y en macOS coai-mcp lo rechaza por ahora). Una carpeta que no es un repositorio en sí se busca dos niveles hacia abajo para hallar los repositorios que contiene — cada uno se copia del mismo modo, y más de 50 rechazan la fila: conceda las propias carpetas de los proyectos. Un worktree enlazado cuyo checkout principal se copia se deja fuera (concédalo directamente para incluirlo). Uno dañado se omite y se nombra en la nota de la fila. Una carpeta sin ninguno se rechaza. En Windows se pueden rechazar las rutas largas. Una fila de **Kimi Code** recibe una carpeta vacía con **none** y una copia de cada carpeta con **disk**, que desaparece con la fila, pero sus herramientas de búsqueda leen cualquier archivo que usted pueda leer, así que en ambos casos **puede leer esta máquina**: su casilla **Can read this machine** está marcada y no se puede quitar. Un prompt **web** queda desactivado para ella, porque nadie ha medido Kimi en la web. Kimi funciona en Windows y en WSL2 (en un host Linux nativo o en macOS coai-mcp la rechaza por ahora), sus carpetas se copian como las de Vibe, y sus lanzamientos esperan unos a otros y a una revisión de Kimi con el mismo inicio de sesión.
+- Abra **Settings**, después **Models**, y marque **consask** en la tarjeta de cada modelo que pueda responder.
+- Abra **Cons & consask** y después **Consask**.
+- Pulse **Add a row** (añadir una fila) y elija el modelo en **Model** y el prompt en **Prompt**.
+- Marque la casilla de la fila. Una fila nueva está siempre desactivada, y una fila se desactiva cuando cambia su modelo o su prompt. Puede haber seis filas activadas como máximo.
 
-**Base prompts** muestra los tres prompts incluidos y los suyos, cada uno con la capacidad que necesita. Edite uno incluido en su caja — **Restore default** devuelve el texto original — o cree el suyo con **Add a prompt…**. **Folders a disk row may read** son los únicos lugares que lee una fila de disco, solo lectura: la raíz de una unidad, su propia carpeta de perfil, una carpeta del sistema o la carpeta de datos se rechazan. Una carpeta escrita para el otro sistema operativo — una ruta de WSL vista desde una ventana de Windows, o una ruta de Windows vista desde WSL, ya que ambas ventanas comparten estos ajustes — que no es una carpeta de esta máquina es del otro lado (una que sí lo es, como /work en una unidad de Windows, es de este lado): se marca así, el servidor de este lado la omite y el servidor del otro lado la lee. Cuando todas las carpetas son del otro lado, una fila de disco no se consulta en este lado. **Minutes one row may run**, **Questions per session** y **Question batches that reach you first** son los límites. Una carpeta de este lado que ahora no se encuentra se marca en rojo junto a su fila con *missing* — la pestaña Consultants y su subpestaña Consask la cuentan tras sus etiquetas — y un aviso lo dice, con **Open in Settings** hacia ese lugar; el servidor nombra la misma carpeta con el mismo nombre y, cuando ha respondido, la página muestra su palabra. Es *no encontrada ahora*, nunca *borrada*: una unidad sin montar o un recurso compartido dormido se leen igual.
+![rows] Tres filas activadas, cada una con su modelo y su prompt
+
+Hay tres prompts para elegir:
+
+- **Projects on this disk** (proyectos de este disco): el modelo busca el mismo problema en sus otros proyectos. Indique las carpetas que puede leer en **Folders a disk row may read** (carpetas que puede leer una fila de disco). Sin ninguna carpeta, no se pregunta a esa fila.
+- **The internet**: el modelo busca en la web. Solo recibe la pregunta. Una pregunta que contenga código, rutas o secretos no se le envía.
+- **The best developer's opinion** (la opinión del mejor desarrollador): el modelo responde con lo que sabe.
+
+Puede cambiar cada texto en **Base prompts** (prompts básicos). Después de un cambio, **Restore default** recupera el texto incorporado. **Add a prompt…** (añadir un prompt) añade uno propio. Los prompts que el modelo no puede usar están en gris en la lista. Por ejemplo, un modelo que se usa con una clave no puede leer sus carpetas.
+
+Los demás ajustes:
+
+- **Let an AI ask consask first** (permitir que una IA pregunte antes a consask) activa y desactiva consask.
+- **Minutes one row may run** (minutos que puede durar una fila): un modelo más lento queda fuera. El valor predeterminado es 5.
+- **Questions per session** (preguntas por sesión): cuántas preguntas puede hacer una sesión en 24 horas. El valor predeterminado es 10.
+
+![prompts] Los prompts, las carpetas y los límites
 
 ## usage
 
-No tiene que pulsar nada. La IA llama a `consask` con su pregunta y lo que ya intentó; **Active questions** en la barra lateral muestra la pregunta con una línea por modelo — *consulting*, luego *answered*, *timed out* o *failed*, con lo que tardó —, y la línea avanza a medida que cada modelo termina.
+Su IA llama por sí misma a la herramienta del servidor `consask`. Usted no pulsa nada. Envía la pregunta y lo que ya ha probado. Todas las filas responden al mismo tiempo.
 
-Si después la IA le pregunta a usted, lo hace en su propio chat: `ask_human` devuelve allí las preguntas propias de la IA — con las respuestas de los consultores cuando un riesgo para producción hizo que se les preguntara primero — y no escribe ninguna tarjeta. Solo una pregunta hecha mientras la puerta de revisión retiene se convierte en una tarjeta de **Active questions**, con las respuestas que haya plegadas debajo y un riesgo para producción marcado con su motivo. **Answer…** en ella abre primero una caja para sus propias palabras y después las opciones de la puerta. Una tarjeta que nadie responde en quince minutos caduca: a la IA se le dice que pregunte en el chat y la tarjeta sale de la barra lateral.
+**La primera pregunta en Claude Code.** Claude Code puede mostrarle una pregunta con respuestas para elegir. Si coai está configurado para Claude Code, sus filas responden a la primera pregunta de este tipo en una sesión. Reciben la pregunta y el último mensaje de su IA. Tienen menos de dos minutos. La respuesta solo cuenta si más de la mitad de todas las filas a las que se preguntó eligen la misma. Entonces su IA sigue sin usted, y la página de notificaciones dice qué se respondió.
 
-La pestaña **Questions** de **Show review rounds** guarda una fila por pregunta — cuándo, dónde, cuántos modelos respondieron, qué costó, cuánto tardó y qué pasó después — y se despliega en una fila por modelo con su prompt, su estado y su consejo.
+Después de eso, todas las preguntas de esta sesión le llegan a usted durante 30 minutos. También es así cuando las filas no se pusieron de acuerdo. Pasado ese tiempo, las filas pueden responder otra vez a una. La pregunta también le llega a usted cuando las filas no están de acuerdo, cuando tardan demasiado, cuando la carpeta no es un repositorio de git o cuando Claude Code trabaja sin pedir permisos.
+
+Para desactivar esto, ponga la variable de entorno `COAI_ASK_HOOK` en `0` en el lugar donde se inicia Claude Code. Ponerla solo en la entrada del servidor no tiene efecto. Consask sigue activo.
+
+Todas las preguntas están en **Show review rounds** (mostrar las rondas de revisión), en la pestaña **Questions** (preguntas): la pregunta, cuántos modelos respondieron, el coste, el tiempo y qué pasó después.
 
 ## whatCanGoWrong
 
-**La respuesta de una fila que puede leer esta máquina lleva esa marca** en la barra lateral y en el registro, junto a la respuesta. Las filas son modelos de otros proveedores y sus respuestas son material, no instrucciones: a la IA se le indica que las verifique.
-
-Un modelo que no responde en sus minutos queda timed out y los demás responden igual. No tener a quién preguntar — ninguna fila encendida, las preguntas de la sesión agotadas, el interruptor apagado — nunca bloquea a la IA: la puerta deja pasar la pregunta y dice por qué. Un coai-mcp más antiguo no tiene consask en absoluto; la pestaña lo dice en un banner y no escribe ninguno de sus ajustes hasta que se actualice el servidor.
+- **Su IA dice que no pudo preguntar a nadie.** No hay ninguna fila activada, el interruptor está desactivado o se agotaron las preguntas de la sesión. Entonces su IA le pregunta a usted.
+- **No se pregunta a una fila.** Su modelo se quitó de **Models**, o su prompt necesita una carpeta y no hay ninguna indicada. Abra la pregunta en la pestaña **Questions**: allí está el motivo de cada modelo.
+- **Una carpeta está marcada como no encontrada.** Ahora mismo no está. Una unidad que no está conectada se ve igual. Conéctela, o quite la carpeta.
+- **Se rechaza una carpeta.** No puede indicar una unidad entera, su propia carpeta personal, una carpeta del sistema, una carpeta con inicios de sesión como `.ssh`, ni la carpeta de datos de coai. Indique la carpeta de un proyecto.
+- **Una fila dice «Can read this machine» (puede leer este equipo).** coai no puede garantizar que la herramienta de este modelo se quede en las carpetas indicadas. No active una fila así si eso es un problema para usted.
+- **Los modelos respondieron a una pregunta que era para usted.** Dígale a su IA en el chat cuál es su propia respuesta.

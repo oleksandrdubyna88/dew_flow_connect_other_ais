@@ -1,32 +1,46 @@
-<!-- en: e8d08185a59f -->
-# La página Review bugs: conservar, descartar y leer el código
+<!-- en: 591fec808891 -->
+<!-- words: fallos, errores, bugs, pares, conservar, keep, descartar, drop, antes, después, comentario, código real, checkout, quién lo llama -->
+# La página Review bugs
 
 ## whatItIs
 
-**Review bugs**, en la sección Bugz de la barra lateral, abre una página con cada par que ha hecho Collect: una fila por método, plegada, con su gravedad, su categoría, su título y su decisión hasta ahora — *undecided*, *kept* o *dropped*. La línea de arriba dice cuántos esperan todavía por usted. Abierta, una fila muestra dónde estaba el hallazgo y qué dijeron los revisores, el código Before y After, los botones que abren ese código y **Your comment on this pair**.
+En esta página lee los fallos que reunió Bugz, y decide cuáles conservar. Cada fila es un método con su código de antes y de después de la corrección.
 
 ## why
 
-Un par solo se envía si una persona lo conservó, y una persona solo puede conservar lo que ha leído. Doscientos pares mostrando cada uno dos esqueletos es una página que nadie recorre, así que lo primero que muestra la página es la LISTA, y el código cuando usted lo pide — y cada forma de llegar al archivo real dice de qué revisión se trata.
+Estos pares los encontró un programa, y algunos son incorrectos o no sirven. Solo se puede enviar lo que usted conserve.
 
 ## setup
 
-Nada que configurar. El botón está desactivado hasta que Collect haya hecho al menos un par. **Which project** y **Which language**, sobre la lista, la reducen a uno de cada.
+Pulse primero **Collect** (recopilar) en la sección **Bugz** de la barra lateral. Cuando haya al menos un par, pulse **Review bugs** (revisar los fallos).
 
 ## usage
 
-**Marque filas y decídalas juntas.** **Keep selected** y **Drop selected** deciden cada fila marcada, **Clear selection** las desmarca todas, y la casilla de la cabecera marca todas las filas. **Expand all** y **Collapse all** abren y pliegan todas las filas; un clic en la línea de una fila abre esa.
+![list] La lista de pares. Uno se conserva, otro se descarta y dos esperan una decisión
 
-**Real code** cambia el Before y el After de los esqueletos anonimizados a los métodos tal como son de verdad. Es solo una vista: lo que transmite un envío es el esqueleto, muestre esto lo que muestre.
+- Pulse una fila para abrirla. Ve dónde estaba el fallo, por qué lo es, qué corrección propusieron los revisores y el código.
+- Marque las filas que haya leído y pulse **Keep selected** (conservar las seleccionadas) o **Drop selected** (descartar las seleccionadas).
+- Si hay más de un proyecto o lenguaje, pulse una pestaña de la parte superior para ver solo uno.
+- **Expand all** (abrir todas) y **Collapse all** (cerrar todas) abren y cierran todas las filas.
 
-**Tres caminos al código, y cada uno dice qué código es.** **Open at <sha>** abre el archivo tal como era en el commit que leyeron los revisores, en solo lectura, directamente desde git — incluso cuando ninguna rama alcanza ya ese commit, que tras un squash-merge es lo habitual. **Open CURRENT (may differ)** abre el archivo tal como está ahora en su árbol de trabajo, que es donde se haría un arreglo y puede no ser ya el código que leyeron los revisores. **Check out <sha> in a new window** extrae el repositorio entero en ese commit a una carpeta propia; es más lento, porque es una extracción real y la primera además trae los submódulos. **Who calls this?** pregunta al soporte del lenguaje quién llama al método y a qué llama él — en la copia de trabajo ACTUAL, cosa que el botón dice antes de que lo pulse, porque la fila trata del commit que leyeron los revisores.
+![pair] Un par abierto con el código de antes y de después, y el campo para un comentario
 
-**Your comment on this pair** viaja con él: se envía con el par al servidor del corpus, en público y sin anonimizar, exactamente como lo escribió, hasta mil caracteres. Una vez que el servidor tiene el par, el cuadro pasa a solo lectura y dice cuándo se envió.
+**Real code** (código real) muestra el código con sus nombres reales. Si no lo activa, ve lo que se enviaría: el mismo código con los nombres, los textos y los números sustituidos. El botón solo cambia la vista, nunca lo que se envía.
+
+Para ver el código en su archivo:
+
+- El botón que empieza por **Open at** (abrir en) abre el archivo tal como lo vieron los revisores.
+- **Open CURRENT (may differ)** (abrir el actual, puede ser distinto) abre el archivo tal como está ahora. Su proyecto debe estar abierto en esta ventana.
+- El botón que empieza por **Check out** abre en una ventana nueva el proyecto entero de aquel momento. Tarda más y necesita espacio en el disco. Para quitar esas copias, ejecute **ConnectOtherAIs: Review checkouts on this machine**.
+- **Who calls this?** (¿quién llama a esto?) muestra los métodos que ahora usan este método, y los métodos que este usa.
+
+**CoAI: choose** (elegir) pone el par en un chat, siempre con los nombres sustituidos. Allí elige usted el modelo y la pregunta.
+
+**Your comment on this pair** (su comentario sobre este par) se guarda solo mientras escribe, y se envía junto con el par. Es público y no se anonimiza, así que no escriba nombres ni contraseñas. Puede tener hasta 1000 caracteres.
 
 ## whatCanGoWrong
 
-**Una página que no pudo leer los pares lo dice**, con el motivo del servidor, y *Nothing has been collected yet* significa otra cosa: pulse Collect. Las dos le mandan a sitios distintos, por eso nunca son la misma frase.
-
-**Un comentario es público.** Es lo único de esta página que se envía tal como lo escribió en lugar de anonimizado, y la línea bajo cada cuadro de comentario lo dice. Un comentario que el servidor no guardó después de enviarse el par se nombra en la fila, con el motivo.
-
-**Open at <sha>** no se ofrece cuando no se puede leer el commit o el archivo en él, y la fila dice por qué al lado, en lugar de ofrecer un botón que no abre nada.
+- **«Nothing has been collected yet.» (todavía no se ha recopilado nada).** Pulse **Collect** en la sección **Bugz**.
+- **No se pudieron leer los pares.** El motivo está al lado. Cierre la página y ábrala de nuevo. Si no ayuda, actualice coai-mcp en **Settings**, **Setup**, **MCP server**.
+- **Falta el botón Open at.** El commit, el archivo o el proyecto entero ya no está, o nunca se anotó. La fila dice por qué. Si aparece **Open CURRENT (may differ)**, pruébelo.
+- **No se puede cambiar el comentario.** El par ya se envió. La línea debajo del comentario dice cuándo, y si el comentario no se guardó en el servidor.

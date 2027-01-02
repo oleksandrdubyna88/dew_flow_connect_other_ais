@@ -1,26 +1,55 @@
-<!-- en: 1544e2b972ef -->
-# Los prompts, completos
+<!-- en: 2b6b6eef5e15 -->
+<!-- words: prompt, prompts, comandos, commands, texto, instrucciones, system prompt, sustituir, texto propio, restaurar, tokens, tamaño, qué se envía, pregunta a un modelo, lente -->
+# Prompts & Commands: todos los textos que envía coai
 
 ## whatItIs
 
-El texto completo de cada prompt que este producto envía a un revisor — los cuatro universales, las veinte lentes estrechas, la pasada de convenciones, los tres prompts de documento, el resumen de documento y la revisión de la funcionalidad. Aquí no hay nada parafraseado; esto es lo que lee el modelo.
+Los textos que coai envía a otros modelos y los que da a su propia IA, en dos listas. Puede leerlos todos y sustituir muchos de los prompts por sus propias palabras.
+
+![page] La pestaña Prompts & Commands de la página Settings. Debajo de la lista hay un prompt abierto, con un texto propio.
+
+Debajo de este artículo, la ayuda muestra completos los prompts de los revisores incorporados, tal como vienen con coai.
 
 ## why
 
-Una revisión que no se puede auditar es una revisión que hay que creer. Saber exactamente qué se preguntó es lo que permite juzgar si una respuesta fue justa — y si un hallazgo con el que no está de acuerdo vino de un modelo malo o de una pregunta mala.
+Una respuesta vale lo que vale su pregunta. Si puede leer la pregunta, puede juzgar la respuesta. Si los revisores pasan por alto una y otra vez lo que a usted le importa, cambie las palabras.
 
 ## setup
 
-Nada que configurar. Lo impreso abajo se compara con los propios archivos de prompts del servidor mediante un test, así que no puede desviarse de lo que realmente se ejecuta.
-
-El prompt **conventions** va en un grupo aparte porque es el único prompt de un rol de código propio, Conventions: no es una lente sobre la pregunta de otro rol, sino otra pregunta, que se hace en cada ronda que tenga ese rol. Las reglas llegan con él — los propios `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` y `.claude/rules` del proyecto, leídos del worktree del commit revisado y citados literalmente, hasta 40 KB, y lo que quede fuera se nombra en vez de descartarse en silencio. Las convenciones compartidas llegan también, etiquetadas aparte de las reglas propias del proyecto y aplicadas solo donde encajan: un revisor CLI que lee archivos recibe un puntero de una línea a una copia congelada, los demás el texto.
+Nada. Abra la página Settings en **Prompts & Commands**, o ejecute **ConnectOtherAIs: CoAI: Prompts and Commands** desde la paleta de comandos. La lista viene del servidor MCP instalado.
 
 ## usage
 
-Cada prompt termina con la misma disciplina: un hallazgo debe nombrar una situación concreta y el resultado equivocado que produce; cuatro clases de no-hallazgo están nombradas y prohibidas; y se dice expresamente que una lista de hallazgos vacía es una respuesta válida — a un revisor al que se le dice que siempre encuentre algo, siempre encontrará algo.
+Hay dos listas:
 
-Puede sobrescribir cualquiera: deje un archivo con el nombre del prompt en `prompts/` dentro del directorio de datos del servidor y gana mientras exista. Bórrelo y vuelve el texto de fábrica.
+- **Prompts**: lo que coai envía a otros modelos. Aquí están también sus prompts de chat.
+- **Commands** (comandos): lo que coai da a su propia IA, como la descripción de cada herramienta. Son solo de lectura.
+
+**Encontrar un texto.** Escriba en el campo de búsqueda, o pulse uno de los botones encima de la lista, por ejemplo **gates** (controles) o **documents** (documentos). **overridden** (sustituidos) muestra solo los prompts que usted cambió. El texto más largo va primero. **Tokens (estimate)** es un número aproximado: cuatro bytes cuentan como un token.
+
+**Cambiar un prompt.**
+
+- Pulse su fila. El texto se abre debajo de la lista.
+- Edítelo y pulse **Save** (guardar). El servidor lo usa desde la pregunta siguiente.
+- **Cancel** (cancelar) vuelve a poner el texto que el servidor usa ahora.
+- **Restore** (restaurar) quita su texto, y se vuelve a usar el que vino con coai. Guardar un texto vacío hace lo mismo.
+
+Mientras se usa su propio texto, el original aparece debajo, en **Shipped text** (texto original). Las palabras entre llaves dobles, como `{{task}}`, las rellena coai. Déjelas como están.
+
+Su texto es un archivo en la carpeta `prompts` de la carpeta de datos. Se traslada con la carpeta de datos, y **Export config** se lo lleva. Solo el texto del coder de Codex no se exporta.
+
+**Algunos prompts son solo de lectura.** La página dice por qué. La mayoría son preguntas muy concretas que ninguna revisión usa por ahora. Para editar un prompt de chat, pulse **Open the setting** (abrir el ajuste).
+
+**Dos tipos no están en esta lista:** los prompts de los roles que usted creó están en **Reviews**, **Roles & prompts**, y los prompts de consask que usted creó están en **Cons & consask**, **Consask**.
+
+**Las reglas de su proyecto** llegan a cada revisor junto con el prompt. Son los archivos de reglas del repositorio, como `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` y los archivos de `.claude/rules`. Las convenciones compartidas vienen del lugar indicado en `coai.conventionsSource`.
 
 ## whatCanGoWrong
 
-Una sobrescritura no se valida. Un prompt que no pide el esquema de hallazgos producirá respuestas que no se pueden parsear, y la ronda informará de ese revisor como no parseable — guardando su respuesta cruda en disco para que vea qué pidió.
+**Un revisor responde, pero coai no puede leer la respuesta.** Un revisor debe responder en un formato fijo. coai añade por sí mismo esa exigencia al final de su texto. Si su texto pide otro formato, como una carta o una tabla, la respuesta se pierde. Quite esa petición, o pulse **Restore**.
+
+**El texto no se guardó.** Puede tener 64 KiB como máximo. La página dice cuánto ocupa el suyo.
+
+**La página pide una actualización.** El servidor MCP instalado es demasiado antiguo para esta página. Actualícelo en **Setup**, **MCP server**.
+
+**Editó un prompt y abrió otra fila.** El texto que no se guardó se ha perdido. Guarde primero.
