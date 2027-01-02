@@ -41,7 +41,7 @@ Solange Sie keinen Ordner gewählt haben, wird nichts gesichert. Ihre Auswahl st
 
 **Der letzte Versuch ist fehlgeschlagen.** Die rote Zeile nennt den Grund und die Zeile darunter die Abhilfe. Meistens ist das Laufwerk nicht angeschlossen oder voll. Beheben Sie das, und klicken Sie auf **Back up now** (jetzt sichern); von selbst versucht coai es nach einer Stunde wieder. Die älteren Wiederherstellungspunkte sind weiterhin in Ordnung.
 
-**„The folder … is saved, but the server has not read it yet.“** Der Server übernimmt einen neuen Ordner innerhalb von Sekunden. Warten Sie einen Moment, und klicken Sie auf **Start a new series here** (hier eine neue Reihe beginnen). Sagt die Seite immer noch, dass kein Ordner gewählt ist, klicken Sie noch einmal auf **Choose…**. Die Erweiterung bis einschließlich Version 3.6.0 verlor den Ordner an dieser Stelle; aktualisieren Sie also auch die Erweiterung.
+**„The folder … is saved, but the server has not read it yet.“ (gespeichert, aber vom Server noch nicht gelesen)** Der Server übernimmt einen neuen Ordner innerhalb von Sekunden. Warten Sie einen Moment, und klicken Sie auf **Start a new series here** (hier eine neue Reihe beginnen). Sagt die Seite immer noch, dass kein Ordner gewählt ist, klicken Sie noch einmal auf **Choose…**. Die Erweiterung bis einschließlich Version 3.6.0 verlor den Ordner an dieser Stelle; aktualisieren Sie also auch die Erweiterung.
 
 **Der Ordner liegt auf demselben Laufwerk wie die Daten.** coai warnt Sie, denn eine solche Kopie übersteht keine kaputte Festplatte. Wählen Sie ein anderes Laufwerk, oder klicken Sie auf **Use it anyway** (trotzdem benutzen).
 

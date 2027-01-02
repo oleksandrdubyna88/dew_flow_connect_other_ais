@@ -32,7 +32,7 @@ Die Einstellungen dahinter heißen `coai.perSideSettings` und `coai.pathFieldsPe
 
 **Ihre Umgebungen sehen.** Jedes Fenster trägt seine Umgebung einmal am Tag in die Liste ein. Eine Umgebung, die 90 Tage lang nicht zu sehen war, verschwindet von selbst daraus. Klicken Sie auf **Forget** (vergessen), um eine andere Umgebung sofort herauszunehmen; ihre Einstellungen und ihre Daten bleiben.
 
-**Jeder Umgebung ihren eigenen Pfad geben.** Bei zwei Feldern zeigt die Karte eines Modells zuerst den Pfad für diese Umgebung und in einem Feld darunter den Pfad für die andere. Den anderen tippen Sie als Text ein: Auf jenes Laufwerk kann dieses Fenster nicht sehen. Lassen Sie ihn leer, dann sucht die andere Umgebung das Programm selbst. Auch für die Ordner, die consask lesen darf, gibt es dann zwei Felder.
+**Jeder Umgebung ihren eigenen Pfad geben.** Bei zwei Feldern zeigt die Karte eines Modells zuerst den Pfad für diese Umgebung und in einem Feld darunter den Pfad für die andere. Den anderen tippen Sie als Text ein: Dieses Fenster kann auf jenem Laufwerk nicht nachsehen. Lassen Sie ihn leer, dann sucht die andere Umgebung das Programm selbst. Auch für die Ordner, die consask lesen darf, gibt es dann zwei Felder.
 
 ![two-fields] Der Teil Connection der Karte eines Modells mit zwei Pfadfeldern, aus einem WSL-Fenster gesehen.
 

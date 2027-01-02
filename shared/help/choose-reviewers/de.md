@@ -55,7 +55,7 @@ Setzen Sie dann unter **Use for** (verwenden für) die Häkchen für das, was da
 
 **Price** (Preis) enthält Dollar pro Million Token. Leer heißt: Es gilt der veröffentlichte Listenpreis, wenn es einen gibt. coai braucht ihn nur, um Kosten auszurechnen, und kennzeichnet eine solche Summe mit `~`. Meldet der Anbieter die Kosten selbst, steht diese Zahl da. Bei einem Team-Server gibt es hier keinen Preis.
 
-**Ihre Einstellungen aus der Zeit vor dem Katalog.** Ältere Versionen hatten getrennte Listen für Prüfer, Berater und Chat-Modelle. coai hat sie von selbst nach **Models** übernommen. Um das rückgängig zu machen, führen Sie **ConnectOtherAIs: Restore settings from before the catalog** (Einstellungen von vor dem Katalog wiederherstellen) aus. Der Befehl nennt die Einstellungen, die er ändert, und fragt einmal nach.
+**Ihre Einstellungen aus der Zeit vor dem Katalog.** Ältere Versionen hatten getrennte Listen für Prüfer, Berater und Chat-Modelle. coai hat sie von selbst nach **Models** übernommen. Um das rückgängig zu machen, führen Sie **ConnectOtherAIs: Restore settings from before the catalog** (Einstellungen aus der Zeit vor dem Katalog wiederherstellen) aus. Der Befehl nennt die Einstellungen, die er ändert, und fragt einmal nach.
 
 ## whatCanGoWrong
 

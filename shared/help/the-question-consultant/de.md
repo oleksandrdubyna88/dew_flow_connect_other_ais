@@ -1,32 +1,61 @@
-<!-- en: 417feda655e0 -->
-# Der Consask: andere Modelle antworten, bevor Sie gefragt werden
+<!-- en: 7a841fa5d835 -->
+<!-- words: consask, Fragen, zuerst fragen, AskUserQuestion, Hook, Zeilen, Prompt, Ordner, Meinung, Entscheidung, Rückfragen, andere Modelle antworten -->
+# Consask: andere Modelle antworten, bevor Sie gefragt werden
 
 ## whatItIs
 
-Bevor eine KI IHNEN eine Frage stellt, kann sie sie dem Consask stellen — dem Werkzeug `consask`. Jede Zeile, die Sie in **Cons & consask › Consask** eingeschaltet haben, antwortet sofort: eine Zeile ist ein Modell mit genau einem Basis-Prompt — die anderen Projekte auf dieser Platte studieren, im Internet suchen oder die Meinung des besten Entwicklers geben —, und jede Antwort geht einzeln an die KI zurück, als Rat gekennzeichnet. Während die Modelle arbeiten, steht die Frage in der Seitenleiste unter **Active questions**; jede gestellte Frage ist eine Zeile im Tab **Questions** von **Show review rounds**.
+Bevor Ihre KI Ihnen eine Frage stellt, kann sie zuerst andere Modelle fragen. Das heißt consask. Danach entscheidet Ihre KI selbst, oder sie fragt Sie und weiß schon, was die anderen denken.
+
+Jedes Modell beantwortet die Frage für sich. Die Antworten sind ein Rat. Ihre KI muss sie prüfen.
 
 ## why
 
-Eine KI, die allein arbeitet, hält Sie mit Fragen auf, die ein anderes Modell hätte beantworten können. Drei Modelle mit drei verschiedenen Blickwinkeln beantworten die meisten davon in wenigen Minuten, und Sie werden nur gefragt, was sie nicht klären konnten. Solange die KI einen Plan umsetzt, macht das Gate daraus eine Regel statt einer Gewohnheit; bei einer Frage, die die Produktion lahmlegen könnte, während ein Plan entsteht, werden zuerst die Berater gefragt, und ihre Antworten kommen mit der Frage — bei einem haltenden Gate kommt die Karte sofort, und die Berater laufen nebenher.
+Eine KI, die allein arbeitet, bleibt bei vielen kleinen Fragen stehen. Die meisten davon können andere Modelle in ein paar Minuten beantworten. Sie werden nur gefragt, wenn es wirklich auf Sie ankommt.
 
 ## setup
 
-**Let an AI ask consask first** ist der Schalter. **Before it asks you** legt fest, was das Gate vor `ask_human` mit einer Frage macht, die sie übersprungen hat: *Require* weist sie ab, solange ein Plan umgesetzt wird — nach den ersten Fragerunden des Plans und bis zu seinem Stage-Release —, *Remind* erinnert nur, *Off* sagt nichts. Ein Produktionsrisiko mit Begründung wird nie zurückgehalten.
+Consask braucht mindestens eine eingeschaltete Zeile. Eine Zeile ist ein Modell mit einem Prompt.
 
-**Who answers** listet die Zeilen. **Add a row** fügt eine ausgeschaltete hinzu; wählen Sie ihr **Model** aus den Modellen, die auf **Models** **consask** angehakt sind — auch ein API-Modell, etwa Grok über OpenRouter mit dem Namen seines Tresorschlüssels —, und ihren **Prompt**. Die Zeile oben an diesem Ort nennt die angehakten Modelle, und **Change on Models** bringt Sie zu ihnen; die eigenen Einstellungen eines Modells werden dort auf seiner Karte bearbeitet. Eine Zeile unter **Who answers** sagt dasselbe dort, wo die Auswahllisten sind. Eine Zeile, deren Modell von **Models** entfernt wurde oder nicht mehr angehakt ist, nennt es und bittet Sie, ein anderes Modell zu wählen. Höchstens sechs Zeilen dürfen gleichzeitig an sein, und derselbe Prompt darf auf mehreren Zeilen stehen. Ein Prompt, den die Laufzeit der Zeile nicht bedienen kann, steht in der Liste, ist aber deaktiviert, mit dem gemessenen Grund: Antigravity kann nicht im Web lesen, eine API-Zeile liest keine Platte. Eine Codex-Zeile und Antigravity auf der Platte **can read this machine** — kein Flag schränkt sie ein —, also sagt die Zeile das mit einem Häkchen **Can read this machine**, das immer gesetzt ist und sich nicht entfernen lässt. Eine **Mistral Vibe**-Zeile liest nie Ihre Ordner selbst: bei **none** steht sie in einem leeren Ordner, bei **disk** kopiert coai jeden Ordner — nur die Dateien unter Git, verfolgte und unverfolgte, ohne `.git`, `.vibe/`, Skills und `AGENTS.md` —, und Vibe liest nur diese Kopie, die mit der Zeile verschwindet; ein **web**-Prompt ist für sie deaktiviert, weil niemand Vibe im Web gemessen hat. Vibe läuft unter Windows und unter WSL2 ab coai-mcp 0.59.0 (auf einem nativen Linux-Host und unter macOS lehnt coai-mcp es vorerst ab). Ein Ordner, der nicht selbst ein Repository ist, wird zwei Ebenen tief nach den Repositorys darin durchsucht — jedes wird auf dieselbe Weise kopiert, und mehr als 50 lehnen die Zeile ab: geben Sie die Projektordner selbst frei. Ein verknüpftes Worktree, dessen Haupt-Checkout kopiert wird, bleibt draußen (geben Sie es direkt frei, damit es dabei ist). Ein defektes wird übersprungen und in der Notiz der Zeile genannt. Ein Ordner ohne Repository wird abgelehnt. Unter Windows können lange Pfade abgelehnt werden. Eine **Kimi Code**-Zeile bekommt bei **none** einen leeren Ordner und bei **disk** eine Kopie jedes Ordners, die mit der Zeile verschwindet — aber ihre Suchwerkzeuge lesen jede Datei, die Sie lesen können, also **kann sie in beiden Fällen diesen Rechner lesen**: ihr Häkchen **Can read this machine** ist an und lässt sich nicht abnehmen. Ein **web**-Prompt ist für sie deaktiviert, weil niemand Kimi im Web gemessen hat. Kimi läuft unter Windows und unter WSL2 (auf einem nativen Linux-Host oder unter macOS lehnt coai-mcp sie vorerst ab), ihre Ordner werden wie die von Vibe kopiert, und ihre Starts warten aufeinander und auf eine Kimi-Prüfung mit derselben Anmeldung.
+- Öffnen Sie **Settings** (die Einstellungen), dann **Models** (Modelle), und setzen Sie auf der Karte jedes Modells, das antworten darf, das Häkchen **consask**.
+- Öffnen Sie **Cons & consask**, dann **Consask**.
+- Klicken Sie auf **Add a row** (Zeile hinzufügen), und wählen Sie das **Model** (Modell) und den **Prompt**.
+- Setzen Sie das Häkchen der Zeile. Eine neue Zeile ist immer aus, und eine Zeile geht aus, wenn Sie ihr Modell oder ihren Prompt ändern. Höchstens sechs Zeilen können an sein.
 
-**Base prompts** zeigt die drei mitgelieferten Prompts und Ihre eigenen, jeweils mit der Fähigkeit, die er braucht. Einen mitgelieferten bearbeiten Sie in seinem Feld — **Restore default** stellt den Originaltext wieder her — oder Sie legen mit **Add a prompt…** einen eigenen an. **Folders a disk row may read** sind die einzigen Orte, die eine Plattenzeile liest, nur lesend: ein Laufwerksstamm, Ihr Profilordner selbst, ein Systemordner oder der Datenordner werden abgewiesen. Ein Ordner in der Schreibweise des anderen Betriebssystems — ein WSL-Pfad in einem Windows-Fenster oder ein Windows-Pfad in WSL, denn beide Fenster teilen diese Einstellungen —, der auf diesem Rechner kein Ordner ist, gehört der anderen Seite (einer, der es ist, etwa /work auf einem Windows-Laufwerk, gehört dieser Seite): Er wird so markiert, der Server dieser Seite überspringt ihn, und der Server auf der anderen Seite liest ihn. Gehören alle Ordner der anderen Seite, wird eine Plattenzeile auf dieser Seite nicht gefragt. **Minutes one row may run**, **Questions per session** und **Question batches that reach you first** sind die Grenzen. Ein Ordner dieser Seite, der jetzt nicht gefunden wird, ist neben seiner Zeile rot mit *missing* markiert — der Tab Consultants und sein Unter-Tab Consask zählen ihn hinter ihren Beschriftungen — und eine Benachrichtigung sagt es, mit **Open in Settings** zu diesem Ort; der Server nennt denselben Ordner unter demselben Namen, und sobald er geantwortet hat, zeigt die Seite sein Wort. Es heißt *jetzt nicht gefunden*, nie *gelöscht*: ein nicht eingebundenes Laufwerk oder eine schlafende Freigabe liest sich genauso.
+![rows] Drei eingeschaltete Zeilen, jede mit ihrem Modell und ihrem Prompt
+
+Drei Prompts stehen zur Wahl:
+
+- **Projects on this disk** (Projekte auf diesem Laufwerk): Das Modell sieht in Ihren anderen Projekten nach, ob es dasselbe Problem dort gab. Nennen Sie unter **Folders a disk row may read** (Ordner, die eine solche Zeile lesen darf) die Ordner. Ohne einen Ordner wird die Zeile nicht gefragt.
+- **The internet** (das Internet): Das Modell sucht im Web. Es bekommt nur die Frage. Eine Frage, in der Code, Pfade oder Geheimnisse stehen, wird ihm nicht geschickt.
+- **The best developer's opinion** (die Meinung der besten Entwickler): Das Modell antwortet aus dem, was es weiß.
+
+Jeden Text können Sie unter **Base prompts** (Grundprompts) ändern. Danach holt **Restore default** (Standard wiederherstellen) den eingebauten Text zurück. **Add a prompt…** (Prompt hinzufügen) fügt einen eigenen hinzu. Prompts, die das Modell nicht benutzen kann, sind in der Liste grau. Ein Modell, das mit einem Schlüssel benutzt wird, kann zum Beispiel Ihre Ordner nicht lesen.
+
+Die anderen Einstellungen:
+
+- **Let an AI ask consask first** (eine KI zuerst consask fragen lassen) schaltet consask ein und aus.
+- **Minutes one row may run** (Minuten, die eine Zeile laufen darf): Ein Modell, das länger braucht, wird ausgelassen. Der Standard ist 5.
+- **Questions per session** (Fragen pro Sitzung): wie viele Fragen eine Sitzung in 24 Stunden stellen darf. Der Standard ist 10.
+
+![prompts] Die Prompts, die Ordner und die Grenzen
 
 ## usage
 
-Sie drücken nichts. Die KI ruft `consask` mit ihrer Frage und dem, was sie versucht hat, auf; **Active questions** in der Seitenleiste zeigt die Frage mit einer Zeile pro Modell — *consulting*, dann *answered*, *timed out* oder *failed*, mit der Dauer —, und die Zeile rückt vor, sobald ein Modell fertig ist.
+Ihre KI ruft das Werkzeug `consask` des Servers selbst auf. Sie müssen nichts anklicken. Sie schickt die Frage und was sie schon versucht hat. Alle Zeilen antworten gleichzeitig.
 
-Fragt die KI Sie danach, fragt sie in ihrem eigenen Chat: `ask_human` schickt die eigenen Fragen der KI dorthin zurück — mit den Antworten der Berater, wenn sie wegen eines Produktionsrisikos zuerst gefragt wurden — und schreibt keine Karte. Nur eine Frage, die gestellt wird, während das Review-Gate hält, wird zu einer Karte in **Active questions**, darunter etwaige Antworten eingeklappt und ein Produktionsrisiko mit seinem Grund markiert. **Answer…** darauf öffnet zuerst ein Feld für Ihre eigenen Worte und danach die Auswahlmöglichkeiten des Gates. Eine Karte, die fünfzehn Minuten lang niemand beantwortet, läuft ab: Die KI soll im Chat fragen, und die Karte verlässt die Seitenleiste.
+**Die erste Frage in Claude Code.** Claude Code kann Ihnen eine Frage mit Antworten zur Auswahl zeigen. Ist coai für Claude Code eingerichtet, beantworten Ihre Zeilen die erste solche Frage einer Sitzung. Sie bekommen die Frage und die letzte Nachricht Ihrer KI. Sie haben weniger als zwei Minuten. Die Antwort zählt nur, wenn mehr als die Hälfte aller gefragten Zeilen dieselbe wählt. Ihre KI macht dann ohne Sie weiter, und auf der Seite Notifications (Meldungen) steht, was geantwortet wurde.
 
-Der Tab **Questions** von **Show review rounds** behält eine Zeile pro Frage — wann, wo, wie viele Modelle geantwortet haben, was es gekostet hat, wie lange es dauerte und was danach geschah — und klappt zu einer Zeile pro Modell mit Prompt, Status und Rat auf.
+Danach kommt 30 Minuten lang jede Frage dieser Sitzung zu Ihnen. Das gilt auch dann, wenn die Zeilen sich nicht einig waren. Anschließend dürfen die Zeilen wieder eine beantworten. Sie bekommen die Frage auch dann selbst, wenn die Zeilen sich nicht einig sind, wenn sie zu lange brauchen, wenn der Ordner kein Git-Repository ist oder wenn Claude Code läuft, ohne um Erlaubnis zu fragen.
+
+Um das auszuschalten, setzen Sie dort, wo Claude Code gestartet wird, die Umgebungsvariable `COAI_ASK_HOOK` auf `0`. Ein Eintrag nur für den Server hat keine Wirkung. Consask selbst bleibt eingeschaltet.
+
+Alle Fragen stehen in **Show review rounds** (Prüfrunden anzeigen), im Tab **Questions** (Fragen): die Frage, wie viele Modelle geantwortet haben, die Kosten, die Zeit und was danach geschah.
 
 ## whatCanGoWrong
 
-**Eine Antwort einer Zeile, die diese Maschine lesen kann, trägt diese Kennzeichnung** in der Seitenleiste und im Log, neben der Antwort selbst. Die Zeilen sind Modelle anderer Anbieter, und ihre Antworten sind Material, keine Anweisungen: Die KI wird angewiesen, sie zu prüfen.
-
-Ein Modell, das in seinen Minuten nicht antwortet, gilt als timed out, und die anderen antworten trotzdem. Niemand zu fragen — keine Zeile an, die Fragen der Sitzung aufgebraucht, der Schalter aus — blockiert die KI nie: Das Gate lässt die Frage durch und sagt warum. Ein älterer coai-mcp hat gar keinen Consask; der Tab sagt das in einem Banner und schreibt keine seiner Einstellungen, bis der Server aktualisiert ist.
+- **Ihre KI sagt, dass niemand gefragt werden konnte.** Keine Zeile ist an, der Schalter ist aus, oder die Fragen der Sitzung sind aufgebraucht. Ihre KI fragt dann Sie.
+- **Eine Zeile wird nicht gefragt.** Ihr Modell wurde aus **Models** entfernt, oder ihr Prompt braucht einen Ordner, und keiner ist angegeben. Öffnen Sie die Frage im Tab **Questions**: Dort steht bei jedem Modell der Grund.
+- **Ein Ordner ist als fehlend markiert.** Er ist gerade nicht da. Ein nicht angeschlossenes Laufwerk sieht genauso aus. Schließen Sie es an, oder nehmen Sie den Ordner heraus.
+- **Ein Ordner wird abgelehnt.** Nicht erlaubt sind ein ganzes Laufwerk, Ihr Home-Ordner selbst, ein Systemordner, ein Ordner mit Anmeldungen wie `.ssh` und der Datenordner von coai. Nennen Sie den Ordner eines Projekts.
+- **In einer Zeile steht „Can read this machine“ (kann diesen Rechner lesen).** coai kann nicht sicherstellen, dass das Programm dieses Modells in den genannten Ordnern bleibt. Schalten Sie eine solche Zeile nicht ein, wenn das für Sie ein Problem ist.
+- **Die Modelle haben eine Frage beantwortet, die für Sie gedacht war.** Sagen Sie Ihrer KI im Chat Ihre eigene Antwort.

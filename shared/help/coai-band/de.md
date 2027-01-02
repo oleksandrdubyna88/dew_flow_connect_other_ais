@@ -32,7 +32,7 @@ Ohne die Erweiterung macht der Befehl `coai-mcp --setup-clients` dasselbe. `coai
 
 Es ist nichts zu tun. Die Leiste fragt coai alle 5 Sekunden und ändert sich von selbst. Bei vielen Zeilen zeigt sie die ersten und dann zum Beispiel `+3 more` (3 weitere).
 
-**Um sie für eine Sitzung auszuschalten**, starten Sie Claude Code mit `COAI_BAND=0` in seiner Umgebung:
+**Um sie für eine Sitzung auszuschalten**, starten Sie Claude Code mit der Umgebungsvariablen `COAI_BAND=0`:
 
 `COAI_BAND=0 claude`
 

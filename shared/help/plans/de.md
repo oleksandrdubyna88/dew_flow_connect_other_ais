@@ -36,7 +36,7 @@ Klicken Sie auf den Namen eines Stücks, um unter der Tabelle seinen Bericht zu 
 
 ![report] Der Bericht einer Story.
 
-- **Gates run** (Gates) und **Rounds** (Runden): wie oft andere Modelle sie geprüft haben.
+- **Gates run** (gelaufene Gates) und **Rounds** (Runden): wie oft andere Modelle sie geprüft haben.
 - **Consultations (cons)** (Beratungen), **Questions (consask)** (Fragen) und **Role jobs** (Aufträge): wie oft andere Modelle geholfen haben.
 - **Execution time** (Laufzeit), **Tokens in** und **Tokens out** (gelesene und geschriebene Token): was sie gebraucht hat. Das sind Zeit und Token, kein Geld.
 - **Definition of done** (wann es fertig ist): was am Ende erfüllt sein muss.

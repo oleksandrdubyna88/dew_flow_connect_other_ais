@@ -1,0 +1,364 @@
+{
+  "entries": {
+    "database-is-locked": {
+      "means": "Ein anderer Prozess von coai schreibt gerade in die Datenbank.",
+      "check": "Sehen Sie nach, ob coai in einem zweiten VS-Code-Fenster oder in einer zweiten KI-Sitzung läuft.",
+      "do": "Warten Sie eine Minute. Sehen Sie nach, ob der Schritt schon erledigt ist, zum Beispiel mit dem Werkzeug `status`. Wiederholen Sie ihn nur, wenn er es nicht ist.",
+      "askPersonWhen": "Die Meldung kommt nach zehn Minuten immer noch. Fragen Sie, welche VS-Code-Fenster und KI-Sitzungen offen sind. Beenden Sie nicht selbst einen Prozess."
+    },
+    "data-folder-missing": {
+      "means": "Der Datenordner, den die Person gewählt hat, ist nicht da, darum verweigert der Server seine Werkzeuge. Meistens ist ein Laufwerk nicht angeschlossen.",
+      "check": "Lassen Sie sich den Ordner anzeigen, den die Meldung nennt, und den Ordner darüber.",
+      "do": "Nichts, bis der Ordner wieder da ist. Legen Sie ihn nicht an: Ein leerer Ordner sähe aus wie ein verlorener Verlauf. Ist er wieder da, muss der MCP-Server neu gestartet werden.",
+      "askPersonWhen": "Immer. Bitten Sie die Person, das Laufwerk anzuschließen oder den Ordner neu zu wählen und dann den KI-Client neu zu starten."
+    },
+    "settings-not-written": {
+      "means": "Die Erweiterung konnte die Einstellungsdatei des Servers nicht schreiben. Eine Änderung auf der Settings-Seite kommt darum noch nicht beim Server an.",
+      "check": "Sehen Sie sich die Rechte und den freien Platz des Datenordners an, ohne etwas zu ändern.",
+      "do": "Bitten Sie die Person, in der Meldung auf **Try again** (noch einmal versuchen) zu klicken oder irgendeine Einstellung zu ändern. Spricht die Meldung von einem anderen Fenster, wird zuerst dieses Fenster geschlossen.",
+      "askPersonWhen": "In den Datenordner kann nicht geschrieben werden. Sagen Sie, welcher Ordner es ist; über seine Rechte entscheidet die Person."
+    },
+    "settings-owned-by-newer": {
+      "means": "In einem anderen Fenster läuft eine neuere Version der Erweiterung. Dieses ältere Fenster schreibt die Einstellungen nicht mehr.",
+      "check": "Vergleichen Sie die Version der Erweiterung in den offenen Fenstern.",
+      "do": "Bitten Sie die Person, dieses Fenster neu zu laden, damit es die neuere Version übernimmt.",
+      "askPersonWhen": "Zwei Umgebungen des PCs (Windows und WSL) haben verschiedene Versionen. Die Person muss die Erweiterung in beiden aktualisieren."
+    },
+    "setting-not-saved": {
+      "means": "VS Code hat eine Einstellung nicht gespeichert. Der Grund von VS Code steht am Ende der Meldung.",
+      "check": "Lesen Sie den Grund. Öffnen Sie die Einstellungsdatei von VS Code nur zum Lesen, und suchen Sie darin nach einem Fehler. Kommentare sind dort erlaubt.",
+      "do": "Hat die Datei ungespeicherte Änderungen oder einen Fehler, sagen Sie der Person, wo. Danach lässt sich dieselbe Änderung noch einmal machen.",
+      "askPersonWhen": "Die Einstellungsdatei muss bearbeitet werden, oder ihre Rechte müssen sich ändern."
+    },
+    "setting-unknown-to-window": {
+      "means": "Die Erweiterung wurde aktualisiert, während das Fenster offen war. Das Fenster kennt die neue Einstellung darum noch nicht.",
+      "check": "Zu prüfen ist nichts: Die Meldung nennt die Einstellung.",
+      "do": "Bitten Sie die Person, das Getippte zu kopieren, **Developer: Reload Window** (Fenster neu laden) auszuführen und die Änderung noch einmal zu machen.",
+      "askPersonWhen": "Immer: Das Neuladen des Fensters ist Sache der Person, denn es kann ihre Arbeit schließen."
+    },
+    "phrase-not-saved": {
+      "means": "Ein neuer Textbaustein konnte nicht in die Einstellungen von VS Code geschrieben werden. Der Grund steht vor diesem Satz.",
+      "check": "Lesen Sie den Grund. Öffnen Sie die Einstellungsdatei von VS Code nur zum Lesen, und suchen Sie darin nach einem Fehler. Kommentare sind dort erlaubt.",
+      "do": "Heben Sie den Text für die Person auf, und lassen Sie sie ihn noch einmal speichern, wenn der Grund behoben ist.",
+      "askPersonWhen": "Die Einstellungsdatei ist kaputt, oder es kann nicht in sie geschrieben werden."
+    },
+    "settings-not-in-force": {
+      "means": "Der Server hat keine Einstellungsdatei gefunden oder konnte sie nicht lesen, darum arbeitet er mit den Standardwerten. Oft benutzen das Fenster und der Server zwei verschiedene Datenordner.",
+      "check": "Rufen Sie das Werkzeug `providers` auf: Es nennt die Einstellungsdatei. Vergleichen Sie diesen Ordner mit dem unter Setup, MCP server.",
+      "do": "Nennen Sie der Person die beiden Ordner. Für Claude Code gibt es auf dieser Seite den Knopf **Use one folder…** (einen gemeinsamen Ordner benutzen). Für einen anderen Client liefert **Copy the MCP config block** (Konfigurationsblock kopieren) den richtigen Eintrag.",
+      "askPersonWhen": "Immer, wenn die Ordner verschieden sind: Die Person wählt, welcher bleibt."
+    },
+    "unknown-argument": {
+      "means": "Diese Version von coai-mcp kennt das Argument nicht. Fast immer ist es eine alte Version.",
+      "check": "Führen Sie `coai-mcp --version` und `coai-mcp --help` aus.",
+      "do": "Steht das Argument in der Hilfe einer neueren Version, muss der MCP-Server aktualisiert werden. Sonst korrigieren Sie die Schreibweise.",
+      "askPersonWhen": "Ein Update ist nötig: Die Person startet es unter Setup, MCP server."
+    },
+    "creds-not-installed": {
+      "means": "coai liest Schlüssel über CredsForDevs, und dessen Programm `creds` fehlt in dieser Umgebung des PCs (Windows oder WSL).",
+      "check": "Führen Sie `creds --help` aus. Sehen Sie nach, ob die Erweiterung CredsForDevs in dieser Umgebung installiert ist.",
+      "do": "Modelle, die keinen Schlüssel brauchen, funktionieren auch ohne. Benutzen Sie diese, und sagen Sie, welche ausgelassen wurden.",
+      "askPersonWhen": "Ein Modell mit Schlüssel wird gebraucht. Bitten Sie die Person, CredsForDevs zu installieren. Fragen Sie nie im Chat nach einem Schlüssel."
+    },
+    "creds-no-window": {
+      "means": "Kein Fenster von CredsForDevs hat geantwortet, darum hat coai keine Schlüssel. Der Tresor ist geschlossen, oder VS Code läuft in dieser Umgebung nicht.",
+      "check": "Rufen Sie das Werkzeug `providers` auf: Es sagt, welchen Modellen ein Schlüssel fehlt.",
+      "do": "Modelle, die keinen Schlüssel brauchen, funktionieren weiter. Die Schlüssel werden nur beim Start des MCP-Servers gelesen. Wenn der Tresor offen ist, muss der KI-Client also neu gestartet werden.",
+      "askPersonWhen": "Immer: Nur die Person kann den Tresor öffnen und den Client neu starten."
+    },
+    "creds-mcp-silent": {
+      "means": "Das Programm von CredsForDevs antwortet der Erweiterung nicht, darum lassen sich gespeicherte Sitzungen jetzt nicht öffnen.",
+      "check": "Von außen lässt sich nichts nachsehen: Der Tresor antwortet nur seinem eigenen Fenster.",
+      "do": "Warten Sie auf die Person, und wiederholen Sie dann den Schritt.",
+      "askPersonWhen": "Immer: Vielleicht ist der Tresor gesperrt, und nur die Person entsperrt ihn."
+    },
+    "no-key-for-vendor": {
+      "means": "Dieses Modell braucht einen Schlüssel, und in CredsForDevs gibt es unter seinem Namen keinen.",
+      "check": "Rufen Sie `providers` auf, und lesen Sie den Namen des Schlüssels, den das Modell verlangt.",
+      "do": "Machen Sie mit den anderen Modellen weiter, und sagen Sie, dass dieses ausgelassen wurde.",
+      "askPersonWhen": "Das Modell wird gebraucht. Die Person trägt den Schlüssel in CredsForDevs ein und startet den KI-Client neu. Nehmen Sie keinen Schlüssel im Chat an."
+    },
+    "cli-not-found": {
+      "means": "Das Programm dieses Modells ist in dieser Umgebung nicht installiert, oder coai findet es nicht. Oft endet die Meldung mit dem Befehl, der es installiert.",
+      "check": "Führen Sie das Programm mit `--version` in einem Terminal derselben Umgebung aus.",
+      "do": "Machen Sie mit den anderen Modellen weiter. Ist das Programm da, aber an einem ungewöhnlichen Ort, gehört sein Pfad in die Karte des Modells, unter Connection (Verbindung).",
+      "askPersonWhen": "Das Programm muss installiert werden."
+    },
+    "cli-not-on-path": {
+      "means": "Das Programm ist nicht im Suchpfad dieses Terminals oder des Servers. In WSL zählt ein Programm von Windows nicht.",
+      "check": "Führen Sie in derselben Umgebung `command -v <program>` aus.",
+      "do": "Benutzen Sie den vollen Pfad, oder sagen Sie der Person, dass sie ihn in die Karte des Modells eintragen soll.",
+      "askPersonWhen": "Das Programm ist gar nicht installiert."
+    },
+    "cli-broken-install": {
+      "means": "Das Programm ist ohne den Teil für dieses System installiert. Oft wurde es unter Windows installiert und wird in WSL gestartet, oder umgekehrt.",
+      "check": "Führen Sie das Programm in dieser Umgebung mit `--version` aus, und lesen Sie die ganze Meldung.",
+      "do": "Machen Sie mit den anderen Modellen weiter, und sagen Sie, was kaputt ist.",
+      "askPersonWhen": "Das Programm muss in dieser Umgebung neu installiert werden."
+    },
+    "cli-too-old": {
+      "means": "Das Programm dieses Modells ist älter, als coai erwartet, und kennt eine Option nicht.",
+      "check": "Führen Sie das Programm mit `--version` aus.",
+      "do": "Machen Sie mit den anderen Modellen weiter, und nennen Sie das Programm, das ein Update braucht.",
+      "askPersonWhen": "Die Person aktualisiert das Programm."
+    },
+    "sign-in-ended": {
+      "means": "Der Dienst hat die Anmeldung oder den Schlüssel nicht angenommen. Eine Anmeldung ist abgelaufen, oder ein Schlüssel ist falsch.",
+      "check": "Rufen Sie `providers` auf, und lesen Sie, wie sich dieses Modell anmeldet: mit seinem eigenen Programm oder mit einem Schlüssel.",
+      "do": "Machen Sie mit den anderen Modellen weiter, und sagen Sie, dass dieses nicht geprüft hat.",
+      "askPersonWhen": "Immer, wenn es um die Anmeldung selbst geht. Bitten Sie die Person, sich mit diesem Programm anzumelden oder den Schlüssel in CredsForDevs zu korrigieren und den KI-Client neu zu starten. Lesen Sie nie die Dateien einer Anmeldung."
+    },
+    "not-signed-in": {
+      "means": "Das Programm ist installiert, aber für diesen Benutzer hat sich niemand damit angemeldet.",
+      "check": "Rufen Sie `providers` auf, und sehen Sie sich die Zeile dieses Modells an.",
+      "do": "Machen Sie mit den anderen Modellen weiter.",
+      "askPersonWhen": "Die Person muss sich einmal in einem Terminal dieser Umgebung anmelden."
+    },
+    "usage-limit": {
+      "means": "Das Abo dieses Kontos ist für den Moment aufgebraucht. Am Ende des Zeitfensters geht es von selbst wieder.",
+      "check": "Lesen Sie die Zeit in der Meldung. Für Claude Code, Codex und Antigravity zeigt sie auch die Seite AI accounts and usage.",
+      "do": "Machen Sie mit anderen Modellen weiter, oder warten Sie bis zu der Zeit, die die Meldung nennt.",
+      "askPersonWhen": "Die Person möchte vielleicht ein anderes Konto oder ein anderes Modell benutzen."
+    },
+    "rate-limited": {
+      "means": "Der Dienst dieses Modells hat abgelehnt, weil in kurzer Zeit zu viele Fragen kamen. Die Meldung sagt, wie oft coai es versucht hat.",
+      "check": "Rufen Sie `status` auf, und sehen Sie nach, welche Prüfer geantwortet haben.",
+      "do": "Die Runde zählt ohne diesen Prüfer. Arbeiten Sie mit den Befunden, die gekommen sind, und sagen Sie, wer nicht geantwortet hat.",
+      "askPersonWhen": "Dasselbe Modell wird in jeder Runde gebremst: Die Person kann senken, wie viele gleichzeitig laufen."
+    },
+    "consultant-quota-spent": {
+      "means": "Das Modell, das Rat gibt, hat sein Kontingent in diesem Zeitfenster aufgebraucht.",
+      "check": "Lesen Sie die Zeit in der Meldung.",
+      "do": "Lösen Sie das Problem selbst, oder fragen Sie nach dieser Zeit noch einmal.",
+      "askPersonWhen": "Sie kommen nicht weiter. Die Person kann unter Cons & consask einen Berater eines anderen Anbieters wählen."
+    },
+    "server-not-restarted": {
+      "means": "Der KI-Client benutzt den MCP-Server noch so, wie er vor einem Update war, oder er hat ihn nie gestartet. Darum kennt er ein neues Werkzeug nicht.",
+      "check": "Sehen Sie sich die Liste der coai-Werkzeuge in Ihrer Sitzung an. Führen Sie `coai-mcp --version` aus: Das zeigt die installierte Version, nicht die laufende.",
+      "do": "Benutzen Sie die Werkzeuge, die da sind.",
+      "askPersonWhen": "Die Person muss den KI-Client neu starten, und das beendet diese Sitzung. Fragen Sie nach einem guten Zeitpunkt."
+    },
+    "team-server-sign-in": {
+      "means": "In dieser Umgebung ist niemand beim Team-Server angemeldet, oder der Server nimmt die Anmeldung nicht mehr an.",
+      "check": "Rufen Sie `providers` auf, und sehen Sie sich die Modelle dieses Servers an.",
+      "do": "Machen Sie mit den anderen Modellen weiter.",
+      "askPersonWhen": "Immer: Die Person meldet sich auf der Settings-Seite an, unter Setup, Team servers."
+    },
+    "team-server-not-reached": {
+      "means": "Der Team-Server hat nicht geantwortet: kein Netz, ein ausgeschaltetes VPN, oder der Server läuft nicht.",
+      "check": "Sehen Sie nach, ob andere Adressen im Netz antworten.",
+      "do": "Wiederholen Sie die Runde später, oder machen Sie mit den anderen Modellen weiter.",
+      "askPersonWhen": "Der Server ist länger nicht erreichbar, oder ein VPN wird gebraucht."
+    },
+    "no-session": {
+      "means": "Das Gate hat für dieses Repository und diesen Branch keine Sitzung. Meistens wurde der Branch gewechselt, oder der Pfad ist ein anderer.",
+      "check": "Vergleichen Sie den Pfad und den Branch, die Sie geschickt haben, mit `git branch --show-current` in diesem Ordner.",
+      "do": "Rufen Sie `open` mit dem obersten Ordner des Repositorys und dem jetzigen Branch auf, und wiederholen Sie dann den Schritt.",
+      "askPersonWhen": "Der Branch ist nicht der, den die Person erwartet."
+    },
+    "repo-path-wrong": {
+      "means": "Der Server sieht den Ordner in `repoPath` nicht. Vielleicht läuft der Server in der anderen Umgebung: Windows und WSL schreiben Pfade verschieden.",
+      "check": "Lassen Sie sich den Ordner in der Umgebung anzeigen, in der der Server läuft.",
+      "do": "Schicken Sie den Pfad so, wie jene Umgebung ihn schreibt, zum Beispiel in WSL `/mnt/c/work/shop` statt `C:\\work\\shop`.",
+      "askPersonWhen": "Das Repository liegt auf einem anderen Computer."
+    },
+    "not-resolved": {
+      "means": "Die letzte Runde hat Befunde ohne Entscheidung. Darauf wartet die nächste Runde.",
+      "check": "Rufen Sie `status` auf, und lesen Sie die offenen Befunde.",
+      "do": "Rufen Sie `resolve` mit einer Entscheidung für jeden Befund auf: Nehmen Sie ihn an, oder lehnen Sie ihn mit einem Grund ab.",
+      "askPersonWhen": "Sie können einen Befund nicht beurteilen, weil es davon abhängt, was die Person möchte."
+    },
+    "plan-gate-first": {
+      "means": "Der Code kann erst geprüft werden, wenn der Plan in dieser Sitzung das Gate bestanden hat.",
+      "check": "Rufen Sie `status` auf, und lesen Sie die Stufe.",
+      "do": "Rufen Sie `review_plan` mit dem Plan dieser Änderung auf, und beantworten Sie seine Befunde mit `resolve`. Lassen Sie dann den Code prüfen.",
+      "askPersonWhen": "Es gibt keinen Plan, und Sie wissen nicht, wofür die Änderung da ist."
+    },
+    "review-needs-scope": {
+      "means": "Die Prüfer müssen wissen, wofür die Änderung da ist. Diese Sitzung hat keinen Plantext, oder der Text, den Sie geschickt haben, ist zu kurz.",
+      "check": "Rufen Sie `status` auf: Es zeigt, ob in dieser Sitzung ein Plan geprüft wurde.",
+      "do": "Schicken Sie `planText`: das Ziel, was am Ende erfüllt sein muss, und die Grenzen. Mindestens 200 Zeichen.",
+      "askPersonWhen": "Sie kennen das Ziel der Änderung nicht."
+    },
+    "code-review-complete": {
+      "means": "Der Code dieses Branches hat das Gate schon bestanden. Neue Commits werden nicht von selbst geprüft.",
+      "check": "Rufen Sie `status` für die gelaufenen Runden auf und `git log` für neuere Commits.",
+      "do": "Gibt es neue Commits, rufen Sie `review_code` mit `again: true` auf. Die beendeten Runden bleiben.",
+      "askPersonWhen": "Nicht nötig."
+    },
+    "gate-call-running": {
+      "means": "Eine Runde dieses Branches läuft, oder ihre Befunde werden gerade beantwortet. Zwei Aufrufe können das nicht gleichzeitig tun.",
+      "check": "Rufen Sie `status` auf: Es liest nur und zeigt, was läuft.",
+      "do": "Warten Sie auf den anderen Aufruf, und wiederholen Sie dann Ihren. Gestartet wurde nichts.",
+      "askPersonWhen": "Es ist nach dem Zeitlimit einer Runde immer noch so. Fragen Sie, welche anderen Sitzungen an diesem Branch arbeiten."
+    },
+    "no-reviewer-possible": {
+      "means": "Für diese Runde bleibt kein Modell übrig. Die Modelle sind dafür ausgeschaltet, ihnen fehlt ein Schlüssel oder ein Programm, oder sie können diese Rollen nicht übernehmen.",
+      "check": "Lesen Sie zuerst die Gründe in der Meldung. Rufen Sie dann `providers` auf: Es zeigt das Programm und die Anmeldung jedes Modells.",
+      "do": "Sagen Sie, welcher Grund für welches Modell gilt. Am schnellsten zu reparieren ist ein Modell, dem nur ein Programm oder eine Anmeldung fehlt.",
+      "askPersonWhen": "Immer: Ein Modell einschalten, ein Schlüssel und eine Anmeldung sind Sache der Person."
+    },
+    "roles-switched-off": {
+      "means": "Alle Fragen dieser Art von Prüfung sind in den Einstellungen ausgeschaltet.",
+      "check": "Lesen Sie die Meldung: Sie nennt die Rollen, die eingeschaltet werden können.",
+      "do": "Umgehen Sie das Gate nicht. Erledigen Sie andere Arbeit, bis die Person entschieden hat.",
+      "askPersonWhen": "Immer. Die Person schaltet unter Reviews, Roles & prompts eine Rolle ein, oder sie sagt, dass Sie ohne diese Prüfung weitermachen."
+    },
+    "nobody-answered": {
+      "means": "Die Runde ist zu Ende, aber kein Modell hat eine Prüfung geliefert. Das Gate lässt Sie mit dem Wort `not_reviewed` weitermachen; das heißt nicht, dass die Stufe bestanden ist.",
+      "check": "Lesen Sie den Grund jedes Prüfers in der Antwort oder in der neuesten Protokolldatei des Servers.",
+      "do": "Rufen Sie `resolve` auf, machen Sie weiter, und sagen Sie in Ihrer Zusammenfassung klar, dass diese Stufe nicht geprüft wurde und warum.",
+      "askPersonWhen": "In jeder Runde fallen alle Modelle aus, oder die Änderung ist riskant und darf nicht ohne Prüfung durchgehen."
+    },
+    "round-bug": {
+      "means": "Ein Fehler in coai selbst hat die Runde beendet.",
+      "check": "Lesen Sie die neueste Datei im Ordner `logs` des Datenordners, in der Nähe des Wortes ERR.",
+      "do": "Versuchen Sie die Runde noch einmal.",
+      "askPersonWhen": "Es passiert zweimal. Geben Sie der Person die Zeilen aus dem Protokoll, damit sie den Fehler melden kann, und fragen Sie, ob es ohne diese Prüfung weitergehen soll."
+    },
+    "reviewer-not-started": {
+      "means": "Dieses Modell ist nicht gestartet. Sein Programm ließ sich nicht starten, oder die Runde war zu Ende, während es noch darauf wartete, an die Reihe zu kommen.",
+      "check": "Lesen Sie den Grund hinter diesen Wörtern. Geht es um das Programm, führen Sie es mit `--version` aus.",
+      "do": "Arbeiten Sie mit den Antworten der anderen, und nennen Sie das Modell, das fehlt.",
+      "askPersonWhen": "Das Programm muss installiert oder sein Pfad korrigiert werden."
+    },
+    "reviewer-unparseable": {
+      "means": "Das Modell hat geantwortet, aber nicht in der Form, die coai verlangt. Seine Befunde sind darum verloren.",
+      "check": "Lesen Sie den Grund hinter dem Wort. Die unbearbeitete Antwort liegt im Ordner `unparseable` des Datenordners.",
+      "do": "Arbeiten Sie mit den Befunden der anderen.",
+      "askPersonWhen": "Es passiert in jeder Runde mit demselben Modell. Die Person wählt ein anderes oder sieht unter Prompts & Commands nach, ob der Prompt geändert wurde."
+    },
+    "variant-not-chosen": {
+      "means": "Der Plan ändert das Aussehen oder den Aufbau, darum wählt die Person zuerst zwischen Zeichnungen. Diese Wahl ist noch nicht getroffen.",
+      "check": "Rufen Sie `status` auf: Es sagt, wie weit das Gate ist.",
+      "do": "Halten Sie die Reihenfolge ein: `review_variants`, `resolve`, `show_variants`, dann `variant_choice`.",
+      "askPersonWhen": "Die Zeichnungen werden gezeigt. Sagen Sie der Person, dass in der Seitenleiste eine Auswahl wartet. Wählen Sie nie für sie."
+    },
+    "gate-waits": {
+      "means": "Zeichnungen sind fertig, und die Person muss eine auswählen. Niemand sonst kann das tun.",
+      "check": "Rufen Sie `status` auf: Es sagt, ob das Gate noch wartet.",
+      "do": "Erledigen Sie andere Arbeit, die nicht von der Wahl abhängt. Rufen Sie später `variant_choice` auf, um die Wahl zu lesen.",
+      "askPersonWhen": "Immer: Bitten Sie die Person, das Gate in der coai-Seitenleiste zu öffnen und eine Variante zu wählen oder Neither (keine davon) mit einer Notiz."
+    },
+    "advice-withheld": {
+      "means": "Eine Datei des Repositorys hat sich geändert, während der Berater las. coai kann nicht feststellen, wer sie geändert hat, darum zeigt es den Rat nicht.",
+      "check": "Führen Sie `git --no-optional-locks status` aus, und sehen Sie sich die Dateien an, die die Meldung nennt.",
+      "do": "Haben Sie, ein Test oder ein Build sie geändert, warten Sie, bis das vorbei ist, und fragen Sie noch einmal. Ändern Sie keine Dateien, während ein Berater arbeitet.",
+      "askPersonWhen": "Niemand weiß, wer die Datei geändert hat. Machen Sie die Änderung nicht selbst rückgängig: Sie kann Arbeit der Person sein."
+    },
+    "consultant-busy": {
+      "means": "In einem Repository läuft immer nur eine Beratung auf einmal, und gerade läuft eine andere.",
+      "check": "Sehen Sie nach, ob ein Aufruf von `cons`, den Sie gestartet haben, noch nicht geantwortet hat. Die Beratung kann auch zu einer anderen Sitzung gehören.",
+      "do": "Warten Sie ein paar Minuten, und fragen Sie noch einmal. Ändern Sie inzwischen keine Dateien des Repositorys.",
+      "askPersonWhen": "Es ist nach einer halben Stunde immer noch so."
+    },
+    "consultation-unknown": {
+      "means": "Das Gespräch lässt sich nicht fortsetzen: Seine Nummer ist falsch, es stammt von einem anderen PC, oder es ist zu alt.",
+      "check": "Vergleichen Sie die Nummer mit der in der früheren Antwort.",
+      "do": "Beginnen Sie eine neue Beratung, und wiederholen Sie darin die wichtigen Tatsachen.",
+      "askPersonWhen": "Nicht nötig."
+    },
+    "cons-calls-used": {
+      "means": "Diese Sitzung hat so oft um Rat gefragt, wie es die Einstellungen erlauben.",
+      "check": "Die Meldung sagt, wie viele Aufrufe es waren und nach wie vielen Stunden wieder von null gezählt wird.",
+      "do": "Machen Sie ohne Rat weiter.",
+      "askPersonWhen": "Sie kommen nicht weiter. Die Person kann unter Cons & consask das Limit erhöhen."
+    },
+    "cons-switched-off": {
+      "means": "Die Person hat den Rat ausgeschaltet. An ein anderes Modell wurde nichts geschickt.",
+      "check": "Zu prüfen ist nichts.",
+      "do": "Lösen Sie das Problem selbst, oder fragen Sie die Person in Ihrem eigenen Gespräch.",
+      "askPersonWhen": "Sie kommen nicht weiter. Ändern Sie die Einstellung nicht selbst."
+    },
+    "jobs-at-cap": {
+      "means": "Es laufen so viele Aufträge, wie die Einstellungen erlauben.",
+      "check": "Lesen Sie in der Meldung die Nummern der laufenden Aufträge.",
+      "do": "Warten Sie, bis einer endet, und starten Sie Ihren noch einmal. Beenden Sie einen Auftrag nur dann mit `role_cancel`, wenn Sie ihn gestartet haben.",
+      "askPersonWhen": "Die laufenden Aufträge sind nicht Ihre, und Ihrer kann nicht warten."
+    },
+    "session-without-id": {
+      "means": "coai weiß nicht, welches Gespräch von Claude zu dieser Sitzung gehört. Darum kann es das Gespräch nach `/exit` oder einer verlorenen Verbindung nicht wieder öffnen.",
+      "check": "Lesen Sie den Rest der Meldung: Er sagt, ob `creds-mcp` zu alt ist und welche Version gebraucht wird.",
+      "do": "Sagen Sie der Person sofort, dass sie in Claude eine Nachricht eingeben soll, bevor sie es verlässt oder das Fenster neu lädt. Erst dann speichert Claude Code das Gespräch.",
+      "askPersonWhen": "Immer. Nennt die Meldung `creds-mcp`, aktualisiert die Person auch dieses Programm und lädt das Fenster neu."
+    },
+    "session-not-opened": {
+      "means": "Der Knopf, der von einem Chat zurück zu seinem Gespräch in Claude Code führt, hat nicht funktioniert. Der Grund steht am Ende.",
+      "check": "Lesen Sie den Grund am Ende der Meldung.",
+      "do": "Sagen Sie der Person, dass sie das Gespräch aus der Liste von Claude Code öffnen soll. Der Chat von coai ist nicht verloren.",
+      "askPersonWhen": "Das Gespräch steht auch in jener Liste nicht. Durchsuchen oder ändern Sie die Dateien von Claude nicht selbst."
+    },
+    "exit-64": {
+      "means": "`coai-mcp` endete mit 64: Diese Version kennt das Argument überhaupt nicht. Sie ist zu alt, oder das Argument ist falsch geschrieben.",
+      "check": "Führen Sie `coai-mcp --version` und `coai-mcp --help` aus.",
+      "do": "Korrigieren Sie die Schreibweise. Stimmt sie, kommen Sie ohne dieses Argument aus, bis das Programm aktualisiert ist.",
+      "askPersonWhen": "Die Person aktualisiert den MCP-Server unter Setup, MCP server."
+    },
+    "exit-65": {
+      "means": "`coai-mcp` endete mit 65: Das Argument ist bekannt, aber sein Wert ist falsch oder fehlt.",
+      "check": "Lesen Sie die Fehlerausgabe und die Zeile zu diesem Argument in `coai-mcp --help`.",
+      "do": "Korrigieren Sie den Wert, und führen Sie den Befehl noch einmal aus. Ein Update würde nicht helfen.",
+      "askPersonWhen": "Nicht nötig."
+    },
+    "exit-69": {
+      "means": "`coai-mcp` endete mit 69: Was Sie verlangt haben, ist nicht da oder nicht erreichbar. Es gibt keine solche Runde, kein Programm oder keine Verbindung.",
+      "check": "Lesen Sie die Fehlerausgabe: Sie nennt, was nicht gefunden wurde.",
+      "do": "Korrigieren Sie den Namen oder die Nummer. Geht es um eine Verbindung, versuchen Sie es später noch einmal.",
+      "askPersonWhen": "Ein Programm muss installiert oder ein Server gestartet werden."
+    },
+    "exit-70": {
+      "means": "`coai-mcp` endete mit 70: Darin ist ein Fehler aufgetreten, oder ein Modell hat eine Antwort gegeben, mit der es nichts anfangen kann.",
+      "check": "Lesen Sie die Fehlerausgabe und die neueste Datei im Ordner `logs` des Datenordners.",
+      "do": "Versuchen Sie es noch einmal. Endet es genauso, hören Sie auf.",
+      "askPersonWhen": "Es passiert zweimal. Geben Sie der Person die Zeilen aus dem Protokoll."
+    },
+    "exit-74": {
+      "means": "`coai-mcp` endete mit 74: Eine Datei, ein Ordner oder die Datenbank ließ sich nicht lesen oder schreiben. Oft ist der Datenordner nicht da.",
+      "check": "Lesen Sie die Fehlerausgabe: Sie nennt die Datei oder den Ordner. Lassen Sie sich diesen Ordner anzeigen.",
+      "do": "Ist ein Laufwerk wieder da, führen Sie denselben Befehl noch einmal aus.",
+      "askPersonWhen": "Der Ordner fehlt, oder an seinen Rechten oder seinem freien Platz muss sich etwas ändern."
+    },
+    "exit-75": {
+      "means": "`coai-mcp` endete mit 75: Jemand anderes arbeitet gerade an derselben Sache, inzwischen hat sich etwas geändert, oder ein Limit ist erreicht.",
+      "check": "Lesen Sie die Fehlerausgabe: Sie sagt, wer daran arbeitet oder wie lange das Limit gilt.",
+      "do": "Warten Sie eine Minute, lesen Sie den jetzigen Stand noch einmal, und wiederholen Sie den Befehl nur, wenn er dann noch passt.",
+      "askPersonWhen": "Es ist nach einer Stunde immer noch so, oder der Befehl war eine Wahl, die die Person getroffen hat."
+    },
+    "exit-78": {
+      "means": "`coai-mcp` endete mit 78: Etwas ist noch nicht eingerichtet, zum Beispiel ist kein Ordner für die Sicherungen gewählt, oder CredsForDevs ist nicht verbunden. Bei einem Team-Server bedeutet es, dass die Prüfung zu lange gedauert hat.",
+      "check": "Lesen Sie die Fehlerausgabe: Sie nennt, was fehlt.",
+      "do": "Nichts, was die Einstellungen der Person ändert.",
+      "askPersonWhen": "Immer: Über die Einstellung entscheidet die Person. Sagen Sie, welche fehlt."
+    },
+    "move-refused": {
+      "means": "Der Datenordner lässt sich nicht verschieben, solange ein Prüfer in ihn schreibt.",
+      "check": "Sehen Sie nach, ob in einer Ihrer Sitzungen eine Prüfung läuft. Sie kann auch in einem anderen Repository sein.",
+      "do": "Warten Sie, bis die Runde vorbei ist. Beenden Sie keinen Prozess.",
+      "askPersonWhen": "Der Umzug wird immer noch abgelehnt, obwohl keine Runde läuft. Dann startet die Person den KI-Client neu."
+    },
+    "nothing-to-review": {
+      "means": "`review_code` liest nur committete Änderungen, und dieser Branch hat gegenüber seiner Basis keine.",
+      "check": "Führen Sie `git --no-optional-locks status` und `git log --oneline -5` aus.",
+      "do": "Committen Sie die Änderung, wenn Sie hier committen dürfen, und rufen Sie `review_code` noch einmal auf. Sonst sehen Sie nach, ob der Branch oder `baseRef` der richtige ist.",
+      "askPersonWhen": "Sie dürfen in diesem Repository nicht committen."
+    },
+    "creds-refused": {
+      "means": "CredsForDevs hat coai keine Schlüssel gegeben. Der Tresor ist gesperrt, oder coai wurde der Zugriff entzogen.",
+      "check": "Rufen Sie das Werkzeug `providers` auf: Es sagt, welchen Modellen ein Schlüssel fehlt.",
+      "do": "Modelle, die keinen Schlüssel brauchen, funktionieren weiter. Benutzen Sie diese, und sagen Sie, welche ausgelassen wurden.",
+      "askPersonWhen": "Immer. Die Person öffnet den Tresor oder verbindet coai neu und startet dann den KI-Client neu. Fragen Sie nie im Chat nach einem Schlüssel."
+    },
+    "engine-not-listening": {
+      "means": "Das Programm, das das lokale Modell ausführt, antwortet unter dieser Adresse nicht. Es ist nicht gestartet, oder es läuft in der anderen Umgebung: WSL und Windows haben verschiedene lokale Adressen.",
+      "check": "Fragen Sie die Adresse aus der Meldung einmal mit `curl` ab, ohne Schlüssel.",
+      "do": "Machen Sie mit den anderen Modellen weiter, und sagen Sie, dass das lokale nicht geprüft hat.",
+      "askPersonWhen": "Immer: Die Person startet das Programm oder ändert seine Adresse. Auch Änderungen am Netzwerk von Windows oder WSL sind ihre Sache."
+    },
+    "no-round-to-resolve": {
+      "means": "`resolve` hat keine Runde mit offenen Befunden gefunden. Oft war es eine Runde zu einem Dokument oder einem Feature, und `resolve` wurde aufgerufen, ohne es zu nennen.",
+      "check": "Rufen Sie `status` auf, mit demselben `document` oder `feature`, wenn die Runde eines hatte.",
+      "do": "Rufen Sie `resolve` noch einmal mit diesem `document` oder `feature` auf. Sind die Befunde der Runde schon beantwortet, machen Sie weiter.",
+      "askPersonWhen": "Nicht nötig."
+    }
+  }
+}

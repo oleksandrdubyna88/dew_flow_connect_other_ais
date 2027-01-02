@@ -4,7 +4,7 @@
 
 ## whatItIs
 
-`coai-mcp` gibt Ihrer KI eine Reihe von Werkzeugen. Die KI ruft sie in einer festen Reihenfolge auf, und coai antwortet mit Befunden und Urteilen. Sie selbst rufen keines davon auf. Dieser Artikel hilft Ihnen zu verstehen, was Ihre KI gerade zu tun meldet.
+`coai-mcp` gibt Ihrer KI eine Reihe von Werkzeugen. Die KI ruft sie in einer festen Reihenfolge auf, und coai antwortet mit Befunden und Urteilen. Sie selbst rufen keines davon auf. Dieser Artikel hilft Ihnen zu verstehen, wovon Ihre KI spricht, wenn sie sagt, was sie gerade tut.
 
 ![talk] Zeichnung: Eine KI arbeitet sich durch das Plan-Gate.
 

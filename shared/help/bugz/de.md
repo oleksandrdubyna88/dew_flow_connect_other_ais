@@ -1,52 +1,51 @@
-<!-- en: 715f4eda2c84 -->
-# Bugz: die Fehler, die Ihr Gate bereits gefunden hat
+<!-- en: cae4b6381e60 -->
+<!-- words: Fehler, Bugs, Sammlung, sammeln, senden, schicken, Paare, vorher und nachher, Modell zum Ordnen, Sammelserver, Schlüssel, anonymisiert, bugz, ranking model, ingest server, contributor key -->
+# Bugz: die Fehler sammeln, die Prüfungen gefunden haben
 
 ## whatItIs
 
-Jeder ANGENOMMENE Befund ist ein Fehler, den ein Mensch bestätigt hat. **Bugz** liest sie als Material zurück, nicht als Protokoll: es findet die Methode, um die es ging, findet den Commit, der sie behoben hat, und behält das Paar. **Collect** sucht; **Review bugs** ist der Ort, an dem Sie entscheiden, was bleibt.
+Bugz macht aus Ihren Prüfungen eine Sammlung echter Fehler. Es nimmt die wichtigen Befunde aus Code-Prüfungen, die Ihre KI angenommen hat. Sie müssen die Zuverlässigkeit, die Geschwindigkeit oder die Sicherheit betreffen. Zu jedem sucht es den Code vor und nach der Reparatur und hebt beides als Paar auf.
+
+Sie entscheiden, welche Paare gut sind. Erst dann können Sie sie an einen Server schicken, der sie für Ihr Team sammelt.
 
 ## why
 
-Ein Review-Gate erzeugt etwas, das die meisten Werkzeuge wegwerfen: Paare von Code, der falsch war und dann richtig, jedes von einem Menschen bestätigt statt geraten. Gemessen an einer echten Datenbank am 15.09.2026 — 8 687 Befunde verengen sich auf 462 brauchbare über 115 Stories und 15 Repositories.
-
-**Gelesen wird nur, was ohnehin auf Ihrer Maschine liegt.** Die Befunde stammen aus Ihren eigenen Runden, der Code aus Ihrer eigenen git-Historie. Das Sammeln sendet nichts irgendwohin.
+Ein Fehler mit seiner Reparatur ist ein gutes Beispiel. Man kann daraus lernen, ein Modell damit testen oder eines damit trainieren. Ihre Prüfungen haben solche Fehler schon gefunden, darum muss niemand die Beispiele von Hand schreiben.
 
 ## setup
 
-Wählen Sie ein **Ranking-Modell** — angeboten werden nur Engines, die auf dieser Maschine laufen, und das ist eine Entscheidung, keine Vorsicht: Titel und Beschreibung eines Befundes sind die eigenen Worte der Reviewer über Ihren Code, und sie sind NICHT anonymisiert. Die Anonymisierung läuft später und nur über Quelltext. Dieser Schritt liest sie also hier — oder gar nicht.
+Ohne ein Modell, das auf diesem PC läuft, beginnt das Sammeln nicht. Heute wird nur sein Name zu dem Durchgang notiert. Das Modell liest noch nichts.
 
-Dann **Collect** drücken. Der Abschnitt zeigt den Lauf, während er läuft, und am Ende, was aus jedem Kandidaten wurde.
+- Öffnen Sie **Settings** (die Einstellungen), dann **Models** (Modelle), und setzen Sie auf der Karte eines lokalen Modells das Häkchen bei **Bugz ranking** (Befunde ordnen).
+- Öffnen Sie in der Seitenleiste den Abschnitt **Bugz**. Das Modell steht unter **Ranking model**. Hat Ihr lokales Programm mehrere Modelle, können Sie ein anderes wählen.
+
+Das Senden ist ein zweiter Schritt, den Sie weglassen können. Dafür brauchen Sie die Adresse eines Servers und einen Schlüssel:
+
+- Klicken Sie auf **Set the ingest server…** (Sammelserver festlegen), und geben Sie die Adresse ein. Tun Sie das vor dem Schlüssel. Die Adresse muss mit `https://` beginnen. Danach steht sie auf dem Knopf.
+- Klicken Sie auf **Set the contributor key…** (Schlüssel zum Senden eingeben), und geben Sie den Schlüssel ein, den Sie von der Verwaltung des Servers bekommen haben. In der Befehlspalette heißt das **ConnectOtherAIs: Set the bugs contributor key**.
+
+Der Schlüssel liegt im geheimen Speicher von VS Code auf diesem PC, nicht in den Einstellungen.
+
+![section] Der Abschnitt Bugz nach einem Durchgang. Sechs Paare sind behalten und warten auf das Senden
 
 ## usage
 
-Ein Lauf entscheidet jeden unbearbeiteten Befund und schreibt auf, was er entschieden hat: **collected** mit dem behebenden Commit, **skipped** mit einem Grund, oder **failed**. Skipped ist gewöhnlich — eine Sprache, die hier niemand parst; ein Commit, den kein Branch mehr erreicht; eine Behebung, die nicht in diesem Repository liegt — und der Grund bleibt erhalten, damit die Quote eine Messung ist und kein Achselzucken.
+- Klicken Sie auf **Collect** (sammeln). Der Knopf zeigt, wie weit es ist. Ein Durchgang nimmt bis zu 200 Befunde. Jedes Paar wird gespeichert, sobald es fertig ist.
+- Klicken Sie auf **Review bugs** (Fehler durchsehen). Lesen Sie die Paare, und behalten oder verwerfen Sie jedes. Zu dieser Seite gibt es einen eigenen Artikel.
+- Klicken Sie auf **Send** (senden). Der Knopf sagt, wie viele Paare warten. Gesendet werden nur die Paare, die Sie behalten haben, bis zu 200 auf einmal.
 
-Der Lauf wird erinnert; das Fenster zu schließen oder F5 zu drücken ändert, was Sie SEHEN, und nie, was geschehen ist. Drücken Sie später wieder Collect, und er nimmt die, die noch niemand angesehen hat.
+In einem gesendeten Paar ist der Code anonymisiert: Namen, Texte und Zahlen sind ersetzt. Auf der Seite **Review bugs** können Sie zu einem Paar einen Kommentar schreiben. Der Kommentar wird nicht anonymisiert. Er wird so gesendet, wie Sie ihn getippt haben, und andere können ihn lesen.
 
-**Who holds a key** ist die andere Hälfte: die Beitragenden-Schlüssel, die Ihr Ingest-Server ausgegeben hat, was jeder gesendet hat, und die Schaltfläche, die einen beendet. Führen Sie zuerst **Set the bugs admin key** aus — er liegt im Secret Storage des Editors auf diesem Rechner, nie in den Einstellungen: Einstellungen synchronisieren, und ein Administrationsschlüssel, der Ihnen auf einen anderen Rechner folgt, ist einer, für den niemand geradesteht.
+Nach neuen Prüfungen klicken Sie auf **Collect again** (noch einmal sammeln). Dann wird nur genommen, was noch nicht angesehen wurde.
 
-Ein Schlüssel wird EINMAL angezeigt, bei der Ausgabe. Schließen Sie das Fenster, bevor Sie ihn kopiert haben, bietet ihn der Tab beim nächsten Öffnen erneut an und kann ihn für Sie widerrufen — der Server zeigt ihn kein zweites Mal. Das Widerrufen fragt vorher und nennt die Notiz des Schlüssels und den Monat der letzten Nutzung, denn die Kennungen sind hexadezimal und sehen einander ähnlich.
-
-**Send** ist der letzte Schritt — und der, den dieser Abschnitt bisher gar nicht konnte: er lädt die von Ihnen behaltenen Paare hoch, über denselben Einmal-Modus, den jemand früher von Hand im Terminal aufrief. Führen Sie zuerst **Set the bugs contributor key** aus — ein anderer Schlüssel als der Administrationsschlüssel, am selben Ort und aus demselben Grund verwahrt.
-
-Jeder Schlüssel wird unter dem Ingest-Server abgelegt, zu dem er gehört; eine Seite, die einen anderen Server nennt, hat also keinen Schlüssel, bis Sie dort einen setzen. Schlüssel, die gespeichert wurden, bevor Schlüssel je Server abgelegt wurden, liegen beiseite und werden nirgendwohin gesendet: **Settle old Bugz keys** übernimmt sie für den Server dieser Seite — nur wenn dieser sie ausgestellt hat — oder verwirft sie.
-
-**Wohin die Paare gehen** ist die letzte Schaltfläche des Abschnitts. **Set the ingest server…** fragt nach der Adresse des Bug-Ingest-Servers; ist eine gesetzt, lautet die Schaltfläche **Ingest server: <address>**, sodass das Ziel bei jedem Druck auf Send auf dem Bildschirm steht, und ein Druck darauf ändert es. Eine leere Adresse sendet nirgendwohin.
-
-Ein Paar gilt erst dann als gesendet, wenn der Server sagt, dass er es hat; ein abgebrochener Sendelauf verliert daher nichts: drücken Sie erneut Send, und die bereits angekommenen werden erkannt statt ein zweites Mal gespeichert. Während eines Laufs sagt die Schaltfläche das — auch nach einem Neuladen, denn der Lauf steht dort geschrieben, wo beide Hälften ihn sehen.
-
-**Review checkouts on this machine** ist ein Befehl in der Palette und die andere Hälfte der Schaltfläche *Check out <sha> in a new window* in einer Zeile. Er listet jedes Checkout auf, das diese Schaltfläche hier angelegt hat — welches Repository, welcher Commit, wann, und ob es noch brauchbar ist —, öffnet jedes davon und gibt eines zurück.
-
-Eine Entfernung wird ABGELEHNT, mit Namen, wenn im Checkout etwas von Ihnen liegt: eine geänderte Datei, eine nie committete Datei, oder beides innerhalb eines Submoduls — was ein einfaches status zwar sieht, aber nie benennt. Ignorierte Dateien sind der Fall, mit dem niemand rechnet (`.env`, eine lokale Konfiguration): sie werden gezählt, einige gezeigt, und sie gehen nur mit, wenn Sie ein zweites Mal fragen.
-
-**CoAI: choose** in jeder Zeile legt dieses Paar in einen Chat — Where, Why, Fix, Complexity, Before, After und Ihren Kommentar, auch den noch nicht gespeicherten — und sendet nichts: Modell und Frage wählen Sie im Chat, wie nach *CoAI: choose* per Rechtsklick. Jeder Fehler bekommt eine eigene Unterhaltung mit dem Namen seiner Methode; ein zweiter Druck holt sie zurück, ohne anzutasten, was Sie dort schon zu schreiben begonnen haben.
-
-**Jede Zeile in Before und After ist nummeriert.** Ein Skelett zählt ab der ersten Zeile seiner Methode, weil nur die Methode aufbewahrt wurde; der echte Code zählt, wie seine Datei in diesem Commit. Die Nummer und das +, − oder ~ daneben werden gezeichnet, nicht in den Code geschrieben — eine Kopie des Codes enthält also nur den Code.
+**Who holds a key** (wer einen Schlüssel hat) ist für alle, die den Server verwalten. Auch dazu gibt es einen eigenen Artikel.
 
 ## whatCanGoWrong
 
-**Ein unterbrochener Lauf sagt das auch.** Schließen Sie das Fenster mittendrin, hört die Zeile auf zu melden, dass sie lebt; beim nächsten Nachfragen wird sie als unterbrochen markiert, statt weiter laufend auszusehen. Was bereits entschieden war, bleibt: jeder Kandidat wurde geschrieben, sobald er entschieden war.
-
-**Mehr als die Hälfte der Commits ist unerreichbar, und das ist normal.** Squash-Merge löscht den Branch, auf dem eine Runde lief — 55,7 % der gemessenen Kandidaten — aber die Objekte überleben, also lässt sich die Methode weiterhin lesen und die Suche weiterhin durch die nächste Runde derselben Sitzung begrenzen.
-
-**Ein nicht lokales Modell wird abgelehnt, woher es auch kommt.** Das Panel bietet keines an, und der Collector lehnt es ohnehin ab, bevor er einen einzigen Befund liest — eine Auswahlliste ist keine Garantie.
+- **Es lässt sich kein Modell wählen.** Bei keinem Modell ist das Häkchen **Bugz ranking** gesetzt. Setzen können Sie es nur bei einem Modell, das auf diesem PC läuft.
+- **Viele Befunde werden übersprungen.** Das ist normal. Gelesen werden nur C#, TypeScript und JavaScript. Oft lässt sich die Reparatur nicht finden, oder der Befund betrifft nicht eine einzelne Methode.
+- **Der letzte Durchgang wurde unterbrochen.** Das Fenster wurde geschlossen, oder der PC ging in den Ruhezustand. Klicken Sie auf **Collect again**.
+- **Send ist grau.** Es gibt kein behaltenes Paar, das noch nicht gesendet wurde. Klicken Sie auf **Review bugs**, und behalten Sie einige.
+- **Das Senden hörte auf, bevor es fertig war.** Klicken Sie noch einmal auf **Send**. Paare, die schon angekommen sind, werden nicht doppelt gespeichert.
+- **Beim Senden heißt es, der Server habe mit 401 geantwortet.** Der Server nimmt Ihren Schlüssel nicht an. Jeder Server hat eigene Schlüssel. Bitten Sie die Verwaltung des Servers um einen, und geben Sie ihn neu ein.
+- **Nach einem Update ist Ihr Schlüssel weg.** Ältere Versionen haben den Schlüssel ohne seinen Server gespeichert. Führen Sie **ConnectOtherAIs: Settle old Bugz keys** (alte Bugz-Schlüssel klären) aus.

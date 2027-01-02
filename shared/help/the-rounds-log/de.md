@@ -1,36 +1,70 @@
-<!-- en: f7022f650829 -->
+<!-- en: e97ec27ae231 -->
+<!-- words: Protokoll, Verlauf, Runden, Prüfrunden, Filter, Suche, Export, csv, Gespräche, Beratungen, Fragen, übersehen, blinde Flecken, Team-Server, Administrator, Datenbank, letzte Runden, show review rounds, log -->
 # Das Protokoll: Show review rounds
 
 ## whatItIs
 
-**Show review rounds** ist die Seite, die alles enthält, was bereits geschehen ist. Sie öffnet sich über das Listensymbol in der Titelleiste der ConnectOtherAIs-Seitenleiste und über die Befehlspalette. Sie hat sieben Tabs: **Rounds**, **Conversations**, **Consultations**, **Questions** — jede Frage an den Consask, mit ihren Modellen zum Aufklappen —, **Gates** — die Design- und Architekturdateien, die nicht auf Sie warten, mit der getroffenen Wahl —, **What each AI has used** und **What it keeps missing** — und für einen Administrator eines Team servers ein achter, **Team server**.
+Show review rounds (Prüfrunden anzeigen) ist die Seite mit allem, was andere Modelle für Sie getan haben: Prüfungen, Chats, Rat, Antworten und Kosten. Auch was gerade läuft, steht dort.
 
-**Team server** erscheint nur für einen Administrator eines Team servers, bei dem diese Seite angemeldet ist: die eigene Administratorenliste des Servers entscheidet und verweigert die Firmenansicht allen anderen. Der Tab zeigt, wer im Team wie viel auf diesem Server ausgegeben hat — die Starts, die Token und die Personen, eine Karte pro Person, die sich zu einer Tabelle nach Anbieter öffnet, und eine Karte pro Anbieter. Die Zeitraum-Chips wählen **Today**, **Week**, **Month** oder **Year** — die eigenen Zeiträume des Servers, gleitend und in UTC —, und **Refresh** fragt sofort neu; sonst fragt der Tab jede Minute, solange er offen ist. Suche und Sortierung bleiben, wie Sie sie verlassen haben, wenn sich die Zahlen bewegen. Gezählt werden Starts, keine Runden: eine Runde startet mehrere Reviewer. Ab Team server 0.11.0 zeigt jede Karte den Namen der Person und wann sie zuletzt gesehen wurde (**last seen**) — auf die Stunde genau, wie der Server es festhält —, und die Suche findet Namen ebenso wie E-Mails; eine eingeklappte Liste **Signed in, no recorded runs in this window** nennt, wer angemeldet ist und nichts ausgegeben hat. **~$** wird pro Modell zu seinem öffentlichen Listenpreis berechnet, die selbst gemeldeten Kosten eines Anbieters gehen vor; ein Modell ohne Listenpreis ist ein Strich und macht seine Summe zu einer Untergrenze, markiert mit **≥**, und weil der Server noch keine gecachten Token meldet, ist cache-lastige Eingabe überschätzt. Ein Diagramm zeigt **launches per day** für die letzten 30 UTC-Kalendertage — nicht das Month-Fenster — mit Legende und den Zahlen unter **The numbers**. Ein älterer Server zeigt nichts davon: in der Übersicht, bei den Anbietern, im Diagramm und in der Liste der Angemeldeten steht *needs Team server ≥ 0.11.0*, und eine Karte lässt **last seen** weg und zeigt ~$ als Strich, sofern der Anbieter keine eigenen Kosten gemeldet hat — nie eine Null. Unter den Anbietern stehen die **Rounds**, die der Server selbst zählt, je Anbieter, nach der Runden-ID, die jeder Client mitschickt: über die letzten **5 h**, **24 h** und **7 d**, welcher Zeitraum auch gewählt ist. Daneben, über 7 d: die **runs without a round** (Starts, deren Client keine Runden-ID schickte — ein coai-mcp älter als 0.49.0 oder ein anderer Aufrufer der API des Servers oder eine Zeile, die der Server schrieb, bevor er die Runden-ID las —, getrennt gezählt und nie in eine Runde hineingeraten), die Wiederholungen, Reparaturen und Folgeaufrufe, die der Client verlangt hat, die abgebrochenen Starts und die **budget refusals** (ein Review, das der Server beim Start beendet hat, weil der Aufrufer nicht mehr warten konnte). Ein Server, der älter ist als die Rundenzählung, zeigt dort *count unavailable* — nie 0.
-
-Unter den Runden **Vendor gauges**: für jeden Anbieter, dessen Konto der Server nach jedem Auftrag liest (heute codex), die eigenen Zahlen des Anbieters, eine Zeile pro gemeldetem Fenster — `codex (weekly): 37 % used · resets Thu 07:00 · seen 12 min ago`. Ein Fenster, das der Anbieter nicht meldet, wird nicht gezeichnet; *stale* heißt, ein späteres Lesen ist fehlgeschlagen und die Zahlen sind die zuletzt genannten; ist eine Rücksetzzeit ohne neueres Lesen vorbei, sagt die Zeile *reset time passed; availability unverified* — dass das Kontingent zurück ist, wird nie aus der Uhr oder dem Prozentwert geschlossen. Neben jedem Fenster **rounds per 1 %**: die Runden, die der Server gezählt hat, während der Prozentwert des Fensters stieg, geteilt durch den Anstieg (gezählt von einem Anstieg zum nächsten, sodass Lesungen mit unverändertem Prozentwert ihre Runden behalten), zusammengerechnet über die letzten zehn solchen Anstiege (alle ihre Runden geteilt durch ihren gesamten Anstieg) — oder *unavailable* mit dem Grund (das Fenster wurde zurückgesetzt, eine Lesung fehlt oder ist veraltet, es gibt weniger als zwei Lesungen, der Prozentwert ist noch nicht gestiegen, zwischen den Lesungen lief keine Runde, oder ein Start schickte keine Runden-ID), oder *hidden*: für codex ist die Zahl verborgen, solange das Konto auch direkt außerhalb von coai genutzt werden kann, was kein Protokoll zählt, und die Anzeige selbst bleibt sichtbar. Eine Modellkarte, deren Zeile auf einem Team server läuft, zeigt dieselbe Lesung und nennt den Server; eine lokale codex-Karte sagt, dass diese Maschine die Anzeige nicht liest.
+Sie hat sieben Tabs. Wer einen Team-Server verwaltet, sieht einen mehr.
 
 ## why
 
-Die Seitenleiste zeigt nur, was jetzt auf Sie wartet — die Gate-Dateien. „Was ist passiert“ ist eine andere Frage — ein Protokoll, das Filter, Sortierung, Suche und mehr als eine Seite braucht —, und es sind fünf Fragen statt einer: was das Gate entschieden hat, was die Chats gekostet haben, ob das Beraten geholfen hat, was alles zusammen gekostet hat, und was die KI immer wieder nicht von selbst sieht.
+Eine Prüfung dauert Minuten, und Ihre KI sagt Ihnen nur das Ergebnis. Im Protokoll sehen Sie, wer die Arbeit geprüft hat, was gefunden wurde, was Ihre KI angenommen hat und was es gekostet hat.
 
 ## setup
 
-Nichts einzurichten. Die Seite liest, was der Server aufgezeichnet hat, und schreitet während einer laufenden Runde von selbst voran, ohne Ihre Sortierung, Ihre Filter oder Ihre Suche zu verlieren.
+Einzurichten ist nichts. Um das Protokoll zu öffnen, klicken Sie oben in der ConnectOtherAIs-Seitenleiste auf den Knopf mit der Liste. Sie können auch in der Befehlspalette **ConnectOtherAIs: Show review rounds** ausführen.
 
 ## usage
 
-**Rounds** öffnet auf heute. Die Werkzeugleiste hat ein Suchfeld — Betreff, Branch, Repository, Reviewer, Modelle —, **From** und **To**, die neben dem Tag auch eine Uhrzeit annehmen, **Today**, **All dates**, um den Zeitraum wegzunehmen, je einen Filter für Repository, Branch, Stufe, Status, Urteil und Anbieter, und **Clear**, das Suche, Daten und jeden Filter zugleich wegnimmt. **Export selected…** und **Clear selection** sind für die Zeilen, die Sie anhaken. Zweihundert Zeilen werden auf einmal gezeigt, und **◀ Newer** und **Older ▶** blättern eine Seite weiter. Ein Klick auf eine Spalte sortiert, ein Klick auf eine Zeile zeigt ihre Reviewer.
+**Rounds** (Runden) zeigt für jede Prüfung eine Zeile. Der Tab öffnet sich mit den Prüfungen von heute.
 
-**Conversations** ist dieselbe Tabelle für Ihre Chats: ihre Spalte **Round** heißt **Turn** und ihre Spalte **Reviewers** heißt **Who answered**, und wofür ein Gespräch keine Antwort hat — Repository, Branch, Stufe, Urteil, Befunde, die Kästchen und der Export —, wird ausgeblendet statt leer gezeigt. **Today**, **Week**, **Month**, **Year** und **All** wählen den Zeitraum.
+![rounds] Der Tab Rounds nach einem Klick auf All dates. Die neueste Prüfung läuft noch. Rechts gibt es weitere Spalten
 
-**Consultations** hat dieselben Zeitraum-Schaltflächen und eine Zeile je Konsultation: wann sie begann, ihre Art und wofür sie war, wer wen gefragt hat, wo, wie viele Züge, wie sie endete und mit welchem Ergebnis, was sie gekostet hat, was gefragt und was geraten wurde. Eine Zeile, über die noch niemand entschieden hat — kein Ergebnis, oder eines, das abgelaufen ist —, hat **record…**, das nach *Solved*, *Not solved* oder *Abandoned* fragt und dann nach einem optionalen Satz für das Protokoll; Escape in einem der beiden Schritte lässt sie offen. Eine gescheiterte Konsultation hat keines, denn sie hat keinen Rat hervorgebracht, über den man urteilen könnte. Gezeigt werden die neuesten zweihundert, und die Seite sagt es, wenn es mehr gibt.
+- **All dates** (alle Tage) zeigt auch die älteren. **From** (von) und **To** (bis) nehmen einen Tag und eine Uhrzeit.
+- Suchen Sie, oder wählen Sie ein Repository, einen Branch, eine Stufe, einen Status, ein Urteil oder einen Anbieter. **Clear** (löschen) entfernt das alles wieder.
+- Schieben Sie die Tabelle nach rechts, um die Zeit, die Token, die Kosten und die Prüfer zu sehen.
+- Klicken Sie auf den Namen einer Spalte, um zu sortieren. Klicken Sie auf eine Zeile, um ihre Prüfer zu sehen und was sie gefunden haben.
+- **took** unter einem Befund bedeutet, dass Ihre KI ihn angenommen hat. **declined** bedeutet, dass er abgelehnt wurde; der Grund steht daneben. **open** bedeutet, dass noch niemand ihn beantwortet hat.
+- **Status** sagt, was aus einer Prüfung geworden ist. Zum Beispiel bedeutet `1 ✓ 1 ✗`, dass ein Befund angenommen und einer abgelehnt wurde. **awaiting decisions** (wartet auf Entscheidungen) bedeutet, dass Ihre KI die Befunde noch nicht beantwortet hat.
+- **Took** (gedauert) ist die Zeit, die die Prüfer gebraucht haben. Sind die Befunde beantwortet, steht dort eine zweite Zeit: wie lange das gedauert hat.
+- **Cost** (Kosten) steht für Eingabe, Ausgabe und beides zusammen. `~` ist eine Schätzung nach einer Preisliste, und `+` bedeutet, dass es mehr ist, weil ein Preis nicht bekannt ist.
 
-**What each AI has used** sind die Ausgaben und hat einen eigenen Artikel. **What it keeps missing** zählt über den gewählten Zeitraum die Befunde, die die KI angenommen hat — nach Kategorie, nach Reviewer-Rolle und nach Anbieter, in den Spalten *taken*, *of* und *%* —, denn ein angenommener Befund ist etwas, das sie nicht gesehen und dann als wertvoll anerkannt hat. Unter den Zählungen listet *Rejected, and raised again anyway* die Meinungsverschiedenheiten, die sie noch verteidigt: mit Begründung abgelehnt und von einem anderen Reviewer erneut erhoben.
+![opened] Eine geöffnete Prüfung: zwei Prüfer, ein Befund angenommen und einer abgelehnt
+
+**Conversations** (Gespräche) zeigt Ihre Chats mit anderen Modellen, eine Zeile für jede Frage mit ihrer Antwort.
+
+**Consultations** (Beratungen) zeigt jedes Mal, wenn Ihre KI nicht weiterkam und um Rat gefragt hat: wer wen gefragt hat, das Problem, den Rat und die Kosten. Mit **record…** (eintragen) halten Sie fest, wie es ausging, falls Ihre KI das nicht getan hat.
+
+**Questions** (Fragen) zeigt die Fragen Ihrer KI, die zuerst anderen Modellen gestellt wurden, und was danach geschah. Klicken Sie in einer Zeile auf die Zahl der Modelle, um jede Antwort zu sehen.
+
+**Gates** zeigt die Zeichnungen der Design- und Architektur-Gates, bei denen eine Wahl getroffen wurde: welche Variante, wann und von wem.
+
+**What each AI has used** (was jede KI verbraucht hat) zeigt Token, Geld und Zeit. Dazu gibt es einen eigenen Artikel.
+
+**What it keeps missing** (was sie immer wieder übersieht) zählt die Befunde, die Ihre KI angenommen hat, nach Art, nach Rolle und nach Anbieter. Ein Anbieter ist eine Zeile Ihrer Modelle, zum Beispiel codex. Ein angenommener Befund ist etwas, das Ihre KI selbst nicht gesehen hat. Darunter stehen die Befunde, die abgelehnt und dann wieder gemeldet wurden. Nutzen Sie das, um die Anweisungen Ihres Projekts zu verbessern.
+
+![missing] What it keeps missing, gezählt über einen Monat
+
+**Conversations**, **Consultations**, **What each AI has used** und **What it keeps missing** haben Knöpfe für den Zeitraum, von **Today** (heute) bis **Year** (Jahr). Sie öffnen sich mit dem heutigen Tag.
+
+**Um Runden zu exportieren,** klicken Sie am Ende einer Zeile auf **Export**. Für mehrere Zeilen setzen Sie dort Häkchen und klicken auf **Export selected…** (ausgewählte exportieren). Das Kästchen im Kopf der Tabelle setzt das Häkchen bei jeder Zeile, die zu den Filtern passt. Häkchen bleiben, wenn Sie einen Filter ändern. **Clear selection** (Auswahl aufheben) entfernt sie. Sie bekommen eine CSV-Datei mit einer Zeile für jeden Befund, für ein Programm wie Excel.
+
+**Die Datenbanken.** In **Rounds**, **Consultations**, **Questions** und **What it keeps missing** gibt es eine Karte für jede Datenbank mit Runden: dieses Fenster, die andere Umgebung dieses PCs (Windows oder WSL) und die Server, die in Ihren Terminals offen sind. Klicken Sie auf eine Karte, um ihre Runden zu sehen. Ein Server wird nur gefragt, wenn Sie auf seine Karte klicken. Ändern lässt sich nur die Datenbank dieses Fensters. Die anderen tragen den Vermerk **read only** (nur lesen).
+
+![databases] Drei Datenbanken. Gezeigt wird die mit dem Häkchen
+
+**Team server** ist für alle, die einen Team-Server verwalten. Der Tab zeigt, wer im Team wie viel verbraucht hat: eine Karte für jede Person, eine Karte für jeden Anbieter, die Prüfungen, wie viel von einem Abo aufgebraucht ist, und die Läufe der letzten 30 Tage. Wählen Sie **Today**, **Week** (Woche), **Month** (Monat) oder **Year**, suchen Sie nach einer Person, und klicken Sie auf **Refresh** (aktualisieren), um neu zu fragen. Andere sehen diesen Tab nicht.
+
+![team] Der obere Teil des Tabs Team server, wie ihn die Verwaltung des Servers sieht
 
 ## whatCanGoWrong
 
-**Ein Tab sagt, dass er liest, bis er etwas hat**, und sagt dann, was schiefging, wenn nichts ankommt, statt leer zu bleiben — ein leerer Tab sieht auch genau so aus wie eine Übertragung, die nie angekommen ist.
-
-**What it keeps missing wird vom Server gezählt.** Ein `coai-mcp` älter als 0.37.0 kann es nicht nach Zeitraum aufteilen; der Tab sagt das und zeigt die gesamte Zeit, statt die gesamte Zeit als heute auszugeben. *Nothing decided in this period* und *Nothing decided yet* sind verschiedene Sätze: der erste heißt, dass ein weiterer Zeitraum, oder All, etwas zeigen würde.
-
-Ein in From oder To getipptes Datum ist Ihr eigener Zeitraum, deshalb ist auf Conversations keine Zeitraum-Schaltfläche markiert, solange es gilt.
+- **Die Tabelle ist leer.** Sie öffnet sich mit dem heutigen Tag. Klicken Sie auf **All dates**.
+- **Ihre KI sagt, dass sie prüfen lässt, aber hier läuft keine Runde.** Vielleicht schreibt sie in eine andere Datenbank. Sehen Sie sich die Karten über der Tabelle an, und klicken Sie auf die andere.
+- **„Claude Code does not use this folder.“ (Claude Code benutzt diesen Ordner nicht)** Dieses Fenster liest einen alten Ordner. Klicken Sie auf **Where the data is…** (wo die Daten sind) und dann in der Tabelle, die sich öffnet, auf **Use one folder…** (einen gemeinsamen Ordner benutzen).
+- **Bei einer Runde steht interrupted (unterbrochen).** Der Server wurde beendet, während die Runde lief. Bitten Sie Ihre KI, die Prüfung noch einmal zu starten.
+- **Bei einer Runde steht „skipped — did not block“ (übersprungen, hat nichts aufgehalten).** Es lief keine Prüfung, und die Arbeit ging weiter. Öffnen Sie die Zeile, um den Grund zu lesen.
+- **Eine Karte lässt sich nicht anklicken.** Die andere Umgebung läuft nicht, ihr Server ist zu alt, oder dieses Fenster kann sie nicht erreichen. Die Karte sagt, was davon zutrifft, und ihr Tooltip sagt, was zu tun ist.
+- **Der Export hat nichts geschrieben.** Keiner der Befunde ließ sich lesen. Die Meldung nennt die Runden. Öffnen Sie eine davon, und versuchen Sie es noch einmal. Klappt es nur bei einigen Runden nicht, wird die Datei geschrieben, und bei ihnen steht `failed` (fehlgeschlagen).
