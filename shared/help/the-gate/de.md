@@ -1,4 +1,4 @@
-<!-- en: 5f2569b90db8 -->
+<!-- en: e19b6f2b80bf -->
 <!-- words: Gate, Kontrollpunkt, Urteil, Runde, Schwelle, Runden, Befunde, proceed, revise, good enough, not reviewed, gut genug, nicht geprüft, Planprüfung, Code-Prüfung, ablehnen, verdict -->
 # Das Gate: Runden, Urteile und Schwellen
 
@@ -15,13 +15,13 @@ Jede Runde endet mit einem Urteil:
 - `good_enough` (gut genug): Die Runden sind aufgebraucht, und es sind noch Befunde übrig. Die Arbeit geht weiter. Ihre KI nutzt die Befunde, die stimmen, lehnt die anderen ab und soll Ihnen sagen, welche und warum.
 - `not_reviewed` (nicht geprüft): Kein Prüfer hat geantwortet. Die Arbeit geht weiter, aber sie wurde nicht geprüft. Das gilt nie als bestanden.
 
-Diese Prüfungen warten nie auf Sie. Das Urteil steht im Protokoll. Nach `good_enough` und `not_reviewed` hat Ihre KI die Anweisung, das in ihrer Zusammenfassung zu sagen.
+Diese Prüfungen warten nie auf Sie. Das Urteil steht im Protokoll. Nach `good_enough` und `not_reviewed` ist Ihre KI angewiesen, das in ihrer Zusammenfassung zu sagen.
 
 ## why
 
 Ihre KI kann ihren eigenen Plan schlecht beurteilen. Ein Modell einer anderen Firma macht andere Fehler und sieht darum andere Probleme.
 
-Eine Prüfung könnte ewig weitergehen, denn einen Befund gibt es immer noch. Darum legen Sie vorher zwei Zahlen fest: wie viele Runden eine Rolle bekommt und wie viele Befunde noch in Ordnung sind.
+Eine Prüfung könnte ewig weitergehen, denn irgendein Befund findet sich immer. Darum legen Sie vorher zwei Zahlen fest: wie viele Runden eine Rolle bekommt und wie viele Befunde noch in Ordnung sind.
 
 ## setup
 
@@ -29,8 +29,8 @@ Das Gate funktioniert ohne jede Einstellung, sobald bei einem Modell ein Häkche
 
 ![stages] Die Code-Stufe im Tab Stages. Jede Rolle hat ihre eigenen zwei Zahlen
 
-- **Rounds** (Runden): wie viele Runden diese Rolle bekommt, von 1 bis 6. Ohne Ihre Änderung ist es 1, bei der Feature-Prüfung 2.
-- **Passes at or under** (bestanden bis zu dieser Zahl): wie viele wichtige Befunde dieser Rolle übrig bleiben dürfen. Ohne Ihre Änderung sind es 6 für den Plan und 5 für jede andere Rolle. Bei 0 besteht die Rolle nur, wenn nichts Wichtiges übrig ist.
+- **Rounds** (Runden): wie viele Runden diese Rolle bekommt, von 1 bis 6. Wenn Sie nichts ändern, ist es 1, bei der Feature-Prüfung 2.
+- **Passes at or under** (bestanden bis zu dieser Zahl): wie viele wichtige Befunde dieser Rolle übrig bleiben dürfen. Wenn Sie nichts ändern, sind es 6 für den Plan und 5 für jede andere Rolle. Bei 0 besteht die Rolle nur, wenn nichts Wichtiges übrig ist.
 - **What a reviewer gets** (was ein Prüfer bekommt) gilt für die Runden über Code und Tests: **Fast — diffs only** (schnell, nur die Änderungen) schickt die Änderung, den Plan und die Regeln des Projekts. **Full — with the code** (vollständig, mit dem Code) gibt einem Prüfer, der als Terminalprogramm läuft, zusätzlich eine Kopie der committeten Dateien nur zum Lesen.
 
 Um eine Rolle auszuschalten, öffnen Sie **Reviews**, dann **Roles & prompts** (Rollen und Prompts), und entfernen Sie ihr Häkchen bei **Active** (aktiv). Eine ausgeschaltete Rolle wird nicht gefragt und zählt nicht. Ihre Zahlen bleiben gespeichert. Die letzte aktive Rolle einer Stufe lässt sich nicht ausschalten, weil die Stufe dann keinen Prüfer hätte.
@@ -61,7 +61,7 @@ Jede Runde mit ihren Befunden und den Antworten können Sie in **Show review rou
 ## whatCanGoWrong
 
 - **`review_code` wird abgelehnt.** Die Antwort sagt, warum. Meistens sind die Befunde der letzten Runde nicht beantwortet, eine Variante ist noch nicht gewählt, die Änderung ist nicht committet, oder der Text über den Zweck ist zu kurz.
-- **Das Urteil ist `not_reviewed`.** Kein Modell hat geantwortet. Sehen Sie sich die Runde im Protokoll an: Dort steht jeder Prüfer und warum er ausgefallen ist. Ein häufiger Grund ist eine abgelaufene Anmeldung. Beheben Sie das. Die nächste Runde benutzt das Modell wieder. Soll dieselbe Arbeit noch einmal geprüft werden, bitten Sie Ihre KI, eine neue Prüfsitzung zu öffnen.
+- **Das Urteil ist `not_reviewed`.** Kein Modell hat geantwortet. Sehen Sie sich die Runde im Protokoll an: Dort steht jeder Prüfer und warum er ausgefallen ist. Ein häufiger Grund ist eine abgelaufene Anmeldung. Beheben Sie das. Die nächste Runde benutzt das Modell wieder. Soll derselbe Code noch einmal geprüft werden, bitten Sie Ihre KI, `review_code` mit `again: true` aufzurufen. Bei einem Plan bitten Sie sie, eine neue Sitzung auf einem neuen Branch zu öffnen.
 - **Jede Prüfung endet mit `good_enough`.** Bei nur einer Runde gibt es keinen zweiten Versuch. Geben Sie der Rolle eine Runde mehr oder eine höhere Zahl bei **Passes at or under**. Bitten Sie Ihre KI auch, falsche Befunde schon in der ersten Runde abzulehnen. Nimmt sie alles an, ändert sich der Plan oder der Code jedes Mal, und neue Befunde tauchen auf.
 - **Code, der nach der letzten Runde kam, wurde nicht gelesen.** Ist die Stufe beendet, kann Ihre KI den neuen Code committen und `review_code` mit `again: true` aufrufen.
 - **Die Rolle Conventions (Konventionen) lief nicht.** Sie wird übersprungen, wenn das Repository keine geschriebenen Regeln hat und auch die gemeinsamen Regeln Ihres Teams nicht gelesen werden können.

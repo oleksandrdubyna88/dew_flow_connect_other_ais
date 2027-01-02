@@ -1,4 +1,4 @@
-<!-- en: 6e59cad20e3f -->
+<!-- en: 441de09ab97c -->
 <!-- words: Limit, Kontingent, Verbrauch, Nutzung, Prozent, zurücksetzen, Konto, E-Mail, Abo, welches Konto, wie viel übrig, claude, codex, antigravity, agy, ssh, Hosts, AI accounts and usage, quota -->
 # AI accounts and usage: wer wo angemeldet ist und wie viel übrig ist
 
@@ -8,7 +8,7 @@ Ein Tab, der zeigt, welche Konten von Claude Code, Codex und Antigravity auf Ihr
 
 ![tab] Der Tab, nach Server gruppiert. Jede Zeile ist ein Programm auf einem Host.
 
-Er liest die Hosts der Terminals, die in VS Code offen sind: Terminals mit Namen wie `Creds: <host> / <session>` und Ihre offenen gespeicherten Sitzungen. In einem Fenster unter Windows sorgt ein offenes WSL-Terminal dieser beiden Arten dafür, dass auch WSL gelesen wird: jeder Benutzer, auch root, jeder laufenden Distribution.
+Er liest die Hosts der Terminals, die in VS Code offen sind: Terminals mit Namen wie `Creds: <host> / <session>` und Ihre offenen gespeicherten Sitzungen. Ist in einem Fenster unter Windows ein WSL-Terminal dieser beiden Arten offen, liest er auch WSL: in jeder laufenden Distribution alle Benutzer, auch root.
 
 ## why
 
@@ -31,17 +31,17 @@ Gelesen werden die Version, das Konto, das Abo und der Verbrauch jedes Programms
 - **Group by** (gruppieren nach) zeigt dieselben Zahlen nach **Server**, nach **Claude account** (Claude-Konto) oder nach **User** (Benutzer).
 - **Sort by** (sortieren nach) oder ein Klick auf den Titel einer Spalte ändert die Reihenfolge.
 - **Refresh now** (jetzt aktualisieren) liest sofort. In der ersten Minute nach dem Lesen bewirkt es nichts.
-- **Stop the round** löscht die Zahlen und hört auf zu lesen, bis Sie auf **Start the round** klicken.
-- **Not this host** (diesen Host nicht) beendet das Lesen eines Servers. **Read this host again** schaltet es wieder ein.
+- **Stop the round** (Durchgang anhalten) löscht die Zahlen und hört auf zu lesen, bis Sie auf **Start the round** (Durchgang starten) klicken. „Round“ meint hier einen Durchgang durch alle Ihre Server, keine Prüfrunde.
+- **Not this host** (diesen Host nicht) beendet das Lesen eines Servers. **Read this host again** (diesen Host wieder lesen) schaltet es wieder ein.
 - **Withdraw the permission** (Erlaubnis zurücknehmen) beendet alles Lesen auf diesem PC.
 
 ## whatCanGoWrong
 
-**Kein Host zum Lesen.** Kein Terminal, das zählt, ist offen. Öffnen Sie eines, und klicken Sie auf **Refresh now**.
+**Kein Host zum Lesen.** Es ist kein passendes Terminal offen. Öffnen Sie eines, und klicken Sie auf **Refresh now**.
 
 **Eine gespeicherte Sitzung auf einem Server fehlt.** Ihr Name in creds und der Name des `Host` in Ihrer ssh-Konfiguration sind verschieden. Machen Sie beide gleich.
 
-**Nur die gespeicherten Sitzungen fehlen.** Sie haben das Lesen erlaubt, als gespeicherte Sitzungen noch nicht dazugehörten. Lassen Sie das Terminal einer solchen Sitzung offen, führen Sie **CoAI: hosts read over ssh** aus, und wählen Sie **Allow the saved sessions too…** (auch die gespeicherten Sitzungen erlauben).
+**Nur die gespeicherten Sitzungen fehlen.** Sie haben das Lesen erlaubt, als gespeicherte Sitzungen noch nicht dazugehörten. Lassen Sie das Terminal einer solchen Sitzung offen, führen Sie **CoAI: hosts read over ssh** (über ssh gelesene Hosts) aus, und wählen Sie **Allow the saved sessions too…** (auch die gespeicherten Sitzungen erlauben).
 
 **„jq is missing on this host“ (jq fehlt auf diesem Host).** Dort wird das Programm `jq` gebraucht. Klicken Sie auf **Copy install command** (Installationsbefehl kopieren), wenn der Knopf da ist, und führen Sie den Befehl selbst auf diesem Host aus.
 

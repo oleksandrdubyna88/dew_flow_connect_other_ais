@@ -1,4 +1,4 @@
-<!-- en: 6f2bdbf957d1 -->
+<!-- en: 9b4b79d382c1 -->
 <!-- words: Rolle, Auftrag, Aufträge, start_role, role_status, role_cancel, roles, coder, scout, judge, ba, orchestrator, important, Modell, Ersatzmodell, Subagent, Helfer, COAI_ROLES_MODELS, im Hintergrund, role jobs, role models -->
 # Aufträge für Rollen: andere Modelle erledigen einen Teil der Arbeit
 
@@ -21,7 +21,7 @@ Das Modell, mit dem Sie sprechen, ist oft das teuerste, und es muss nicht alles 
 
 ## setup
 
-Jede Rolle hat eine Liste von Modellen. Gefragt wird das erste, und wenn es aufhört, versucht coai das nächste. Die Listen sind gefüllt, wenn Claude Code Ihre Haupt-KI ist. Bei Codex oder Antigravity sind sie leer, und Sie füllen sie selbst. Um die Listen zu sehen, öffnen Sie in den Settings den Tab **Setup** und wählen **Role models** (Modelle für die Rollen).
+Jede Rolle hat eine Liste von Modellen. Gefragt wird das erste, und wenn es abbricht, versucht coai es mit dem nächsten. Die Listen sind gefüllt, wenn Claude Code Ihre Haupt-KI ist. Bei Codex oder Antigravity sind sie leer, und Sie füllen sie selbst. Um die Listen zu sehen, öffnen Sie in den Settings den Tab **Setup** und wählen **Role models** (Modelle für die Rollen).
 
 ![table] Die Tabelle unter Settings › Setup › Role models, auch ein Codex-Modell hat ein Häkchen. Jede Zeile ist eine Rolle mit ihren Modellen, in der Reihenfolge, in der coai sie versucht.
 
@@ -31,7 +31,7 @@ Jede Rolle hat eine Liste von Modellen. Gefragt wird das erste, und wenn es aufh
 
 Unter der Tabelle zeigt die Seite die Helfer, die Claude Code, Codex und Antigravity selbst haben. Diese ändern Sie in der jeweiligen App, nicht in coai.
 
-**Um eine Liste zu ändern**, setzen Sie für Ihr Benutzerkonto die Umgebungsvariable `COAI_ROLES_MODELS`, und starten Sie dann VS Code und Ihre KI neu. Nennen Sie nur die Rollen, die Sie ändern möchten. Ein Beispiel für einen Scout, der immer Haiku ist:
+**Um eine Liste zu ändern**, setzen Sie für Ihr Benutzerkonto die Umgebungsvariable `COAI_ROLES_MODELS`, und starten Sie dann VS Code und Ihre KI neu. Nennen Sie nur die Rollen, die Sie ändern möchten. Soll zum Beispiel immer Haiku der Scout sein:
 
 `COAI_ROLES_MODELS={"scout":[{"vendor":"claude","model":"haiku"}]}`
 
@@ -50,7 +50,7 @@ Sie können ein Modell nennen: „Nimm dafür Haiku.“ Ein Judge nimmt nur ein 
 
 Ein Auftrag darf 30 Minuten dauern, der eines Coders 60, außer Sie verlangen eine andere Zeit, bis zu 24 Stunden. Drei Aufträge können gleichzeitig laufen, in WSL zwei. Für Coder gibt es eine eigene Grenze, die vom Computer abhängt.
 
-Ein Coder braucht eine Story eines Arbeitsplans, die Datei `story.yaml`. Einem Scout oder Judge reicht eine Frage. Ändern Sie keine Dateien im Projekt, solange ein Scout, ein Judge oder ein BA arbeitet: Der Auftrag würde sonst enden.
+Ein Coder braucht eine Story eines Arbeitsplans, die Datei `story.yaml`. Einem Scout oder Judge reicht eine Frage. Ändern Sie keine Dateien im Projekt, solange ein Scout, ein Judge oder ein BA arbeitet: Der Auftrag würde sonst abbrechen.
 
 Das Ergebnis eines Coders ist der Branch `coder/<ID of the job>`. Nichts wird gemergt oder gepusht. Bitten Sie Ihre KI, den Branch von coai prüfen zu lassen, und mergen Sie ihn, wenn Sie zufrieden sind. Für diese Prüfung muss der Plan schon angenommen gewesen sein, bevor der Coder anfing.
 
@@ -60,12 +60,12 @@ Das Ergebnis eines Coders ist der Branch `coder/<ID of the job>`. Nichts wird ge
 
 **Der Auftrag wird abgelehnt, weil zu viele Aufträge laufen.** Die Meldung nennt sie. Warten Sie auf einen davon, oder bitten Sie Ihre KI, einen zu beenden.
 
-**Ein anderes Modell hat geantwortet.** Das erste hatte sein Limit erreicht, lehnte ab oder hörte auf. coai sagt Ihnen, dass gewechselt wurde. `role_status` nennt jedes Modell, das gefragt wurde.
+**Ein anderes Modell hat geantwortet.** Das erste hatte sein Limit erreicht, lehnte ab oder brach ab. coai sagt Ihnen, dass gewechselt wurde. `role_status` nennt jedes Modell, das gefragt wurde.
 
-**Ein Coder endet mit `not-green`.** Die Tests schlagen auch nach den Reparaturen noch fehl; das sind höchstens drei, wenn Sie das nicht geändert haben. Seine Arbeit ist auf seinem Branch. Sehen Sie sie an, oder machen Sie die Story kleiner.
+**Ein Coder endet mit `not-green`.** Die Tests schlagen noch fehl, obwohl der Coder versucht hat, seine Arbeit zu reparieren. Er versucht es höchstens dreimal, außer Sie haben das geändert. Seine Arbeit ist auf seinem Branch. Sehen Sie sie an, oder machen Sie die Story kleiner.
 
 **Ein Coder endet mit `not-configured`.** coai weiß nicht, wie man Ihr Projekt testet. Siehe „Toolchains“.
 
-**Der Zustand ist `lost` (verloren).** Der Auftrag hörte ohne Ergebnis auf, zum Beispiel weil der Computer ausgeschaltet wurde. Starten Sie ihn noch einmal.
+**Der Zustand ist `lost` (verloren).** Der Auftrag brach ohne Ergebnis ab, zum Beispiel weil der Computer ausgeschaltet wurde. Starten Sie ihn noch einmal.
 
 **„Not used (the default stands)“ (nicht benutzt, es gilt der Standard) über der Tabelle.** Eine Ihrer Einstellungen für die Rollen enthält einen Fehler, zum Beispiel `COAI_ROLES_MODELS`. Der Satz sagt, wo, und coai benutzt stattdessen seine eigene Liste.
