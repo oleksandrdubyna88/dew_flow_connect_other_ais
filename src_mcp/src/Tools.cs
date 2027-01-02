@@ -397,34 +397,42 @@ internal static class Tools
             new McpServerToolCreateOptions
             {
                 Name = "review_feature",
-                Title = "Review a WHOLE feature — every epic of a plan at once — before it is released",
+                Title = "Review one WHOLE feature — all its pull requests at once — before it is released",
                 Description = """
-                    The feature gate — the fourth, called ONCE at the very end of a plan of THREE OR MORE
-                    epics: every epic implemented (their pull requests may already be merged), before the
-                    release. Every earlier round saw one slice; this one sends the whole to reviewers the
-                    person ticked for features: whether what shipped is what the plan asked for, whether
-                    the seams between epics hold, and what the implementer learned the hard way. A plan of
-                    fewer epics is covered by `review_code` — do not call this for it (a call is recorded
-                    as `skipped` and does not block).
+                    The feature gate — one review of ONE WHOLE FEATURE, called when its last pull request is
+                    merged and before the release that carries it. Every earlier round saw one slice; this one asks
+                    whether what shipped is what the plan asked for and whether the seams between the pull requests
+                    hold, and it reads what you learned the hard way. Call it for every finished feature: the server
+                    decides whether the feature is large enough, and records a small one as `skipped`.
 
-                    No `open` first: the review is its own session, keyed by the plan's repository-relative
-                    path. Run it from the checkout the feature is on — the head reviewed is that
-                    checkout's HEAD, committed work only.
+                    A feature is one plan = one issue. Name it ONE of two ways:
+                    - `issue` and `planText` — the usual way, for a plan that stands in an issue. `issue` is its number
+                      (`1275`, `#1275`) or a key (`ABC-12`), and it is the review's identity: pass the same value to
+                      `resolve` and `status` as `feature`. `planText` is the plan as it stands there. The reviewers see
+                      ONLY the pull requests you name in `epics`; other work that was merged between or after them is
+                      left out. Name all of them: the server has no access to the issue and cannot find one you forgot.
+                    - `planPath` and `baseRef` — for a plan FILE inside the repository (`todo/PLAN_x.md`), whose path is
+                      then the identity. `baseRef` is the commit BEFORE the first epic, and everything from there to HEAD
+                      is read. Refused unless it is an ancestor of HEAD and something reviewable changed since.
+
+                    `epics` — a JSON array of 1–20 entries, `{"title", "summary", "branch"?, "pr"?}`. Give the `branch`
+                    where there was one: it is what lets the gate's history of a squash-merged part be found.
+                    With `issue`, each entry is one MERGED pull request, and three more keys are required:
+                    `{"pr": 1281, "commit": "<its squash or merge commit on the main line>", "stories": ["..."], "title",
+                    "summary", "branch"?}`. `commit` is `a..b` when it was merged by rebase, where `a` is the commit before
+                    its first one. `stories` names the stories it finished, by title or number, `[]` for none; a story
+                    named twice counts once.
+
+                    How large is large enough: three pull requests or three stories (the person's settings
+                    `COAI_FEATURE_MIN_PRS` and `COAI_FEATURE_MIN_STORIES`; 0 = not counted, both 0 = off). With
+                    `planPath`: three epics.
+
+                    No `open` first: the review is its own session. Run it from a checkout that holds the merged work — the
+                    head reviewed is that checkout's HEAD, committed work only.
 
                     `repoPath` — the repository's top level (`git rev-parse --show-toplevel`).
-                    `planPath` — the plan file, inside the repository (`todo/PLAN_x.md`). Its PATH is the
-                    review's identity: pass the same value to `resolve` and `status` as
-                    `feature`.
-                    `baseRef` — the commit BEFORE the first epic (a SHA, a tag, or a branch still pointing
-                    at it). Refused unless it resolves, differs from HEAD, is an ancestor of HEAD, and
-                    something reviewable changed between them.
-                    `head` — OPTIONAL, and never a choice of what is reviewed: that is always the checkout's
-                    HEAD. Pass it only to have the gate check you are on the right checkout; a value that does
-                    not resolve to the checkout's HEAD commit is refused naming both commits. Omit it and
-                    nothing changes.
-                    `epics` — a JSON array of 1–20 entries, `{"title", "summary", "branch"?, "pr"?}`. Give
-                    each epic's `branch` where it had one: it is what lets the gate's history of a
-                    squash-merged epic be found.
+                    `head` — OPTIONAL, and never a choice of what is reviewed: that is always the checkout's HEAD. Pass it
+                    only to have the gate check you are on the right checkout; any other commit is refused, naming both.
                     `lessons` — REQUIRED, and written by YOU: `{"pitfalls": [...], "blockers": [...],
                     "findings": [...]}`, every array non-empty. Answer: what went wrong or nearly wrong,
                     and where; what blocked you and how it resolved (or is still open); what a reviewer of
@@ -442,21 +450,25 @@ internal static class Tools
                     (`COAI_FEATURE_SOURCE_FOLLOWUPS`, default 3; 0 records the requests on its note in
                     the reply instead), and only the reviewer's last answer counts.
 
-                    The reply is the other gates' shape and carries the same `resolve` duty. `skipped`
-                    (nobody is ticked for features, the stage is switched off, or the plan is too small)
-                    does NOT block the release — tell the person the feature review did not run, and why.
+                    The reply is the other gates' shape and carries the same `resolve` duty. `skipped` (nobody is ticked
+                    for features, the stage is switched off, or the feature is too small) does NOT block the release — tell
+                    the person the feature review did not run, and why.
 
-                    At most two rounds, ever — and the second only when it is needed. `proceed` and
-                    `good_enough` close the review on `resolve`: decide every finding (accept, or reject
-                    with a reason), land the accepted fixes as NEW pull requests, and no second review reads
-                    them. `revise` means a second round runs, and it runs ONLY when round 1 had a reviewer
-                    failure (a retry asks only the reviewers that failed, over the same HEAD, and carries
-                    the answered reviewers' decided findings under `carried`) or a `blocking` finding came
-                    back (fix it, then call again with `again: true` over the new HEAD).
-                    A second round that still carries a `blocking` finding, or fails again, ends as `good_enough`,
-                    or `not_reviewed` when nobody answered in it — nobody is waited for. A third round is never run.
-                    `again: true` is refused when nothing moved and when no
-                    ground admits a round; against a NEW `baseRef` it starts a fresh review of the same plan.
+                    A review by `issue` that ended carries `issueComment`: one line, with nothing of the plan in it. Put it
+                    on the issue as a comment, after `resolve` when there are findings. That line is how the way to a
+                    release sees that the review was made.
+
+                    At most two rounds, and the second only for a `blocking` finding. `proceed`, `good_enough` and
+                    `not_reviewed` close the review on `resolve`: decide every finding (accept, or reject with a reason) and
+                    land the accepted fixes as NEW pull requests. A reviewer that did not answer is named in `reviewers`
+                    and holds nothing; when nobody answered the verdict is `not_reviewed`, and the same call may be made
+                    again later. `revise` means a `blocking` finding came back: land its fix, then call again over the new HEAD —
+                    with `issue`, name the same pull requests AND the one that holds the fix; what was decided in round 1
+                    is carried. A blocking finding in round 2 is still yours to decide, and the verdict is `good_enough`.
+
+                    After the end a call is refused while nothing moved. Another set of pull requests, or a new `baseRef`,
+                    needs `again: true` and is a fresh review: use it when one more pull request of the feature was merged,
+                    name all of them, and put the new line on the issue.
                     """ + WorkItemHelp,
                 ReadOnly = true,
                 Idempotent = false,

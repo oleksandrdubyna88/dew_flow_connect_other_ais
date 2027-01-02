@@ -464,6 +464,18 @@
           "default": "auto",
           "markdownDescription": "When rounds run out with findings still gating, or nobody answered: `auto` (the default) — the gate raises no new hold and never waits for a person; a round nobody answered proceeds as `not_reviewed`, spent rounds as `good_enough`, each logged and noted on the round, and your AI may still ask you a question its consultants could not settle, or when no consultant can be had; `human` — stop and ask you; `continue` as-is (said out loud); `good_enough` — apply what is true, reject the rest with reasons; `escalate` the ladder (reviewer effort → reviewer model → arbiter model)."
         },
+        "coai.featureMinPullRequests": {
+          "type": "integer",
+          "default": 3,
+          "minimum": 0,
+          "description": "A finished feature is reviewed as a whole when it has at least this many merged pull requests, or enough stories. 0: pull requests are not counted. With both numbers at 0 no feature is reviewed."
+        },
+        "coai.featureMinStories": {
+          "type": "integer",
+          "default": 3,
+          "minimum": 0,
+          "description": "A finished feature is reviewed as a whole when it has at least this many stories, or enough merged pull requests. 0: stories are not counted. With both numbers at 0 no feature is reviewed."
+        },
         "coai.maxConcurrency": {
           "type": "integer",
           "default": 3,

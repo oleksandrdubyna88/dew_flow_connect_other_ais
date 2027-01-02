@@ -1,4 +1,4 @@
-<!-- en: 6917a86120e1 -->
+<!-- en: 840940fcf2c3 -->
 <!-- words: revisión de un documento, revisión de una funcionalidad, feature, épica, especificación, política, normativa, propuesta, review_document, review_feature, lecciones, funcionalidad entera -->
 # Revisiones de un documento y de una funcionalidad entera
 
@@ -32,18 +32,22 @@ El número de rondas y el de hallazgos que pueden quedar se ajustan en **Setting
 - Su IA acepta o rechaza cada hallazgo, como en todas las demás etapas.
 - Un documento terminado se puede revisar otra vez desde el principio. Su IA lo pide con `newReview: true`.
 
-**Una funcionalidad entera.** Es para un plan de tres partes o más, que se llaman épicas. Cuando la última está en un commit, su IA llama a `review_feature`. Envía el plan, la lista de las épicas y las lecciones: qué salió mal, qué bloqueó el trabajo y qué encontraron las revisiones. Los revisores reciben un esquema del código. Pueden pedir el texto completo de las partes que necesiten.
+**Una funcionalidad entera.** Una funcionalidad es un plan, y un plan es un issue. Cuando su último pull request está fusionado, y antes de la publicación, su IA llama a `review_feature`. Envía el número del issue, el texto del plan, los pull requests fusionados con sus historias y las lecciones: qué salió mal, qué bloqueó el trabajo y qué encontraron las revisiones. Los revisores reciben un esquema del código que cambiaron esos pull requests, y nada de otros trabajos que se fusionaron entre ellos. Pueden pedir el texto completo de las partes que necesiten.
 
-- Con menos de tres épicas, la revisión se registra como `skipped` (omitida) y el trabajo sigue. En ese caso basta la revisión del código.
+- Una funcionalidad se revisa cuando tiene tres pull requests o tres historias. Basta con una de las dos cosas. Una más pequeña se registra como `skipped` (omitida) y el trabajo sigue. En ese caso basta la revisión del código.
+- Su IA escribe en el issue una línea sobre el resultado. Dice el veredicto y los pull requests leídos, y nada del plan.
+- Si más tarde se fusiona otro pull request de la funcionalidad, su IA pide una revisión nueva de todos.
+- Un plan también puede ser un archivo del repositorio. Entonces sus partes se llaman épicas, y se lee todo desde la primera.
 - Una revisión sin ningún hallazgo bloqueante termina después de una ronda. Su veredicto es `proceed`, o `good_enough` si quedan más hallazgos de los que usted permite.
-- Solo hay una segunda ronda si falló un revisor o si hubo un hallazgo bloqueante. Nunca hay una tercera, aunque usted escriba un número mayor.
+- Solo hay una segunda ronda después de un hallazgo bloqueante. Nunca hay una tercera, aunque usted escriba un número mayor.
+- Un revisor que no responde aparece en el registro, y nadie lo espera. Si no respondió ninguno, el veredicto es `not_reviewed` (sin revisar) y la publicación puede seguir. Su IA puede pedirla otra vez más tarde.
 
 ![feature-round] Una revisión de una funcionalidad en el registro
 
 ## whatCanGoWrong
 
 - **Se rechaza el documento.** El archivo está fuera del repositorio, no es texto sin formato o pasa de 256 KB. Pídale a su IA que envíe el texto mismo y, si es largo, por partes. También puede ser que el propósito sea demasiado corto.
-- **La revisión de la funcionalidad dice `skipped`.** El plan tiene menos de tres épicas, ningún modelo está marcado para **reviews features**, o ninguno de los marcados puede funcionar. La ronda en el registro indica el motivo.
+- **La revisión de la funcionalidad dice `skipped`.** La funcionalidad tiene pocos pull requests y pocas historias, ningún modelo está marcado para **reviews features**, o ninguno de los marcados puede funcionar. La ronda en el registro indica el motivo.
 - **La revisión de la funcionalidad no vio el último cambio.** Solo lee lo que está en un commit. Haga commit y pídala otra vez.
 - **Una revisión de la funcionalidad dice que un archivo quedó fuera.** Los archivos que parecen contener contraseñas o claves no se envían, y los secretos dentro del código se ocultan.
 - **Un documento contiene una contraseña.** El texto de un documento se envía tal cual. Quite las contraseñas y las claves antes de pedir la revisión.

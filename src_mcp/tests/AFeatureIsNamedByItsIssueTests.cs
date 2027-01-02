@@ -30,7 +30,8 @@ public sealed class AFeatureIsNamedByItsIssueTests
     [InlineData(3, 3, 2, 2, false)]
     [InlineData(0, 3, 20, 2, false)]
     [InlineData(3, 0, 2, 50, false)]
-    [InlineData(0, 0, 1, 0, true)]
+    [InlineData(1, 0, 1, 0, true)]
+    [InlineData(0, 0, 20, 50, false)]
     public void EitherNumberIsEnough_AndZeroTakesANumberOutOfTheQuestion(int minPrs, int minStories, int prs, int stories, bool reviewed) =>
         new FeatureSize(minPrs, minStories).IsReached(prs, stories).Should().Be(reviewed);
 

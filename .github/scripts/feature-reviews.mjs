@@ -1,0 +1,189 @@
+#!/usr/bin/env node
+// feature-reviews.mjs — which features go out with this release without a review of the whole feature? (issue #1295)
+//
+//   node .github/scripts/feature-reviews.mjs [--repo <dir>]
+//
+// It only WARNS and always exits 0, also when GitHub does not answer: a missing review must not hold a release (owner
+// 2027-01-02). A feature is one issue. Its pull requests are the merged ones whose text says `Refs`, `Fixes`, `Closes`,
+// `Resolves` or `Part of` with that issue's number; any other mention is not membership.
+//
+// WHY: `review_feature` was not called for a month and nothing on the way to a release said so. coai itself has no GitHub
+// sign-in, so the session that ran the review leaves ONE line as a comment on the issue, and this reads it back.
+//
+// WHAT IT CANNOT SEE: stories. A feature of one or two pull requests may still be large by its stories; it is listed in the
+// summary without a warning.
+
+import { execFileSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { resolved } from './lib/resolved.mjs';
+
+/** The server's own default of COAI_FEATURE_MIN_PRS. */
+const LARGE = 3;
+const GIT_TIMEOUT_MS = 60_000;
+const REQUEST_TIMEOUT_MS = 20_000;
+const AT_ONCE = 6;
+/** Whose comment counts: a stranger can write on an issue of a public repository too. */
+const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+const API = process.env.GITHUB_API_URL ?? 'https://api.github.com';
+const REPOSITORY = process.env.GITHUB_REPOSITORY ?? '';
+
+function git(repo, args) {
+  return execFileSync(resolved('git'), args,
+    { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: GIT_TIMEOUT_MS, killSignal: 'SIGKILL' }).trim();
+}
+
+const numbers = (text) => [...text.matchAll(/#(\d+)/g)].map((m) => Number(m[1]));
+
+/** The issues a pull request says it belongs to. */
+function belongsTo(body) {
+  const said = (body ?? '').replaceAll(/<!--[\s\S]*?-->/g, '');
+  const member = /\b(?:refs?|fix(?:es|ed)?|closes?|closed|resolves?|resolved|part of):?\s+(#\d+(?:(?:\s*,\s*|\s+and\s+)#\d+)*)/gi;
+
+  return new Set([...said.matchAll(member)].flatMap((m) => numbers(m[1])));
+}
+
+/** release-please's own pull request repeats the texts of others. */
+const isRelease = (title) => /^chore\(main\): release\b/.test(title ?? '');
+
+/** The pull requests since the newest tag of each line that STANDS on main; the manifest may name one that is not cut yet. */
+function pullsWaiting(repo) {
+  const config = JSON.parse(fs.readFileSync(path.join(repo, 'release-please-config.json'), 'utf8'));
+  const found = new Set();
+  for (const [folder, { component }] of Object.entries(config.packages ?? {})) {
+    const [tag] = git(repo, ['tag', '--list', `${component}-v[0-9]*`, '--merged', 'HEAD', '--sort=-v:refname']).split('\n');
+    const subjects = tag ? git(repo, ['log', '--first-parent', '--format=%s', `refs/tags/${tag}..HEAD`, '--', `${folder}/`]).split('\n') : [];
+    for (const subject of subjects) {
+      const number = /\(#(\d+)\)$/.exec(subject)?.[1];
+      if (number && !isRelease(subject)) {
+        found.add(Number(number));
+      }
+    }
+  }
+
+  return [...found];
+}
+
+/** One answer of GitHub and the address of its next page. The token goes to the API's own origin only. */
+async function ask(url) {
+  if (new URL(url).origin !== new URL(API).origin) {
+    throw new Error('a next page at another address');
+  }
+  const token = process.env.GITHUB_TOKEN;
+  const answer = await fetch(url, {
+    headers: { accept: 'application/vnd.github+json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (!answer.ok) {
+    throw new Error(`GitHub answered ${answer.status}`);
+  }
+
+  return { value: await answer.json(), next: /<([^>]+)>;\s*rel="next"/.exec(answer.headers.get('link') ?? '')?.[1] };
+}
+
+const one = async (route) => (await ask(`${API}/repos/${REPOSITORY}/${route}`)).value;
+
+/** EVERY page: a list read in part would make a large feature look small. */
+async function all(route) {
+  const items = [];
+  for (let url = `${API}/repos/${REPOSITORY}/${route}?per_page=100`; url;) {
+    const page = await ask(url);
+    items.push(...page.value);
+    url = page.next;
+  }
+
+  return items;
+}
+
+/** Runs a few at a time and keeps what failed beside what answered. */
+async function each(items, work) {
+  const done = [];
+  for (let at = 0; at < items.length; at += AT_ONCE) {
+    const some = items.slice(at, at + AT_ONCE);
+    const settled = await Promise.allSettled(some.map(work));
+    done.push(...settled.map((result, i) => ({ item: some[i], value: result.value, failed: result.reason })));
+  }
+
+  return done;
+}
+
+/** The pull requests of an issue that are merged, from the other side: who refers to it. */
+function mergedFor(issue, timeline) {
+  return timeline
+    .filter((event) => event.event === 'cross-referenced' && event.source?.issue?.pull_request?.merged_at)
+    .map((event) => event.source.issue)
+    .filter((pull) => pull.repository?.full_name === REPOSITORY && !isRelease(pull.title) && belongsTo(pull.body).has(issue))
+    .map((pull) => pull.number);
+}
+
+/** The pull requests that a finished review of this issue named, one list for each line that counts. */
+function reviewsIn(issue, comments) {
+  const line = new RegExp(`^\`?coai feature review · #${issue} · (?:proceed|good_enough|not_reviewed) · PRs ((?:#\\d+ )+)· head [0-9a-f]+\`?\\s*$`, 'gm');
+
+  return comments
+    .filter((comment) => TRUSTED.has(comment.author_association))
+    .flatMap((comment) => [...(comment.body ?? '').matchAll(line)].map((m) => new Set(numbers(m[1]))));
+}
+
+/** One issue: its pull requests and whether a review read all of them. Undefined for a number that is a pull request. */
+async function feature(issue, waiting) {
+  if ((await one(`issues/${issue}`)).pull_request) {
+    return undefined;
+  }
+  const [timeline, comments] = await Promise.all([all(`issues/${issue}/timeline`), all(`issues/${issue}/comments`)]);
+  const pulls = [...new Set([...waiting, ...mergedFor(issue, timeline)])].sort((a, b) => a - b);
+  const reviews = reviewsIn(issue, comments);
+
+  return { issue, pulls, seen: reviews.length > 0, reviewed: reviews.some((named) => pulls.every((pull) => named.has(pull))) };
+}
+
+const list = (pulls) => pulls.map((pull) => `#${pull}`).join(' ');
+
+function verdictOn({ issue, pulls, seen, reviewed }) {
+  const said = `Feature #${issue} (${list(pulls)})`;
+  if (reviewed) {
+    return { said: `${said}: reviewed as a whole.` };
+  }
+  if (pulls.length < LARGE) {
+    return { said: `${said}: no review of the whole feature. That is normal below ${LARGE} pull requests, unless it has ${LARGE} stories.` };
+  }
+
+  return { warns: true, said: seen
+    ? `${said}: its review did not read all of these pull requests. If the feature is finished, call review_feature with all of them and again: true, then put the new line on the issue.`
+    : `${said}: no review of the whole feature. If it is finished, call review_feature with these pull requests and put its line on the issue.` };
+}
+
+const unread = (what, error) => ({ warns: true, said: `${what} could not be read whole (${error.message}), so a missing feature review may not be named here.` });
+
+async function look(repo) {
+  const pulls = await each(pullsWaiting(repo), (number) => one(`pulls/${number}`));
+  const issues = new Map();
+  for (const { item, value } of pulls) {
+    for (const issue of belongsTo(value?.body)) {
+      issues.set(issue, [...(issues.get(issue) ?? []), item]);
+    }
+  }
+  const features = await each([...issues.keys()].sort((a, b) => a - b), (issue) => feature(issue, issues.get(issue)));
+
+  return [
+    ...pulls.filter((pull) => pull.failed).map((pull) => unread(`Pull request #${pull.item}`, pull.failed)),
+    ...features.filter((one) => one.failed || one.value).map((one) => (one.failed ? unread(`Issue #${one.item}`, one.failed) : verdictOn(one.value))),
+  ];
+}
+
+function say(lines) {
+  for (const { warns, said } of lines) {
+    console.log(warns ? `::warning title=Feature review::${said.replaceAll('%', '%25').replaceAll(/\s+/g, ' ')}` : said);
+  }
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const text = lines.map(({ warns, said }) => `- ${warns ? '**Warning.** ' : ''}${said}\n`).join('');
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Feature reviews\n${text || '- No feature waits for this release.\n'}`);
+  }
+}
+
+const argv = process.argv.slice(2);
+try {
+  say(await look(path.resolve(argv[0] === '--repo' && argv[1] ? argv[1] : process.cwd())));
+} catch (error) {
+  say([unread('The list of what waits for a release', error)]);
+}

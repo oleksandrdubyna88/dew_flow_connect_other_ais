@@ -3,7 +3,7 @@ id: "common.coai-review-gate"
 load: "conditional"
 tasks: ["plan","implement","pr"]
 ---
-<!-- coai-snippet v24 -->
+<!-- coai-snippet v25 -->
 ## Multi-model review gate (ConnectOtherAIs)
 
 Work in this repository passes the gates of the `coai` MCP server; its instructions and tool
@@ -16,8 +16,9 @@ descriptions say how.
   own review, never instead of it: run your own review and start the coai round AT ONCE. Never hand
   a reviewer a bare diff: every code round carries the scope too (the goal, what must be true when
   it is done, the constraints), the plan round's scope when there was one. A document
-  that is itself the deliverable goes to `review_document`; a plan of three or more epics gets
-  `review_feature` once, before release.
+  that is itself the deliverable goes to `review_document`.
+- **The whole feature.** When the last pull request of an issue is merged, and before the release, call `review_feature` with
+  `issue`, `planText` and all its pull requests; coai decides whether it is large enough. Put the reply's `issueComment` on the issue.
 - **Design and architecture gates.** Every plan sent to `review_plan` carries two lines, `UI change: yes|no — <reason>`
   and `Architecture change: yes|no — <reason>`. A `yes` opens that gate after the plan stage: draw the variants,
   `review_variants`, `resolve`, `show_variants`, then wait with `variant_choice`; the code round follows the choice.

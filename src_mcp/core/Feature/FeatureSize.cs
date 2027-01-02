@@ -4,8 +4,8 @@ namespace CoaiMcp.Core.Feature;
 /// <param name="Prs">The least pull requests; 0 takes them out of the question.</param>
 /// <param name="Stories">The least stories; 0 takes them out of the question.</param>
 /// <remarks>
-/// With both at 0 nothing is counted, so nothing is too small: every feature is reviewed. Turning the review off is done where it always was, by
-/// unticking the models that read features.
+/// With both at 0 nothing is counted, so nothing starts a review: that is the switch-off. Every feature is reviewed with 1 pull request, which each
+/// feature has. Read the other way, two fields that say "off" would together mean "always", and two fields cleared by accident would spend money.
 /// </remarks>
 public sealed record FeatureSize(int Prs, int Stories)
 {
@@ -17,7 +17,7 @@ public sealed record FeatureSize(int Prs, int Stories)
 
     /// <summary>Whether a feature of this many pull requests and stories is reviewed.</summary>
     public bool IsReached(int prs, int stories) =>
-        (Prs == 0 && Stories == 0) || Reaches(prs, Prs) || Reaches(stories, Stories);
+        Reaches(prs, Prs) || Reaches(stories, Stories);
 
     private static bool Reaches(int count, int least) => least > 0 && count >= least;
 }

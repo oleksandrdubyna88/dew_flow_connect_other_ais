@@ -1,4 +1,4 @@
-<!-- en: 5a9b3d243035 -->
+<!-- en: 89c208d01d48 -->
 <!-- words: fragmento, snippet, AGENTS.md, CLAUDE.md, GEMINI.md, instrucciones, reglas, convenciones, git url, enseñar, decir, pegar, desactualizado, puertas, controles, gates -->
 # A continuación: diga a su IA que use los controles
 
@@ -11,7 +11,7 @@ El fragmento de coai («coai snippet») es un texto corto para el archivo `AGENT
 Dice lo siguiente:
 
 - El trabajo pasa por los controles («gates») en este orden: plan, código, pruebas y después el pull request. La revisión de coai se suma a la que hace la propia IA.
-- Si el resultado de un trabajo es un documento, la IA envía ese documento a `review_document`. Un plan grande, de tres épicas o más, recibe al final una revisión del conjunto, con `review_feature`.
+- Si el resultado de un trabajo es un documento, la IA envía ese documento a `review_document`. Una funcionalidad terminada recibe una revisión del conjunto antes de la publicación, con `review_feature`. El servidor omite las pequeñas.
 - Cada plan dice si cambia la interfaz de usuario o la arquitectura. Un sí abre el control de diseño o el de arquitectura: la IA dibuja dos o tres variantes, y se elige una antes de escribir el código.
 - En momentos fijos la IA pide consejo a otro modelo con `cons`: antes de un plan, cuando está escrito, antes de los dibujos y antes de las pruebas manuales.
 - Lo que ningún programa puede comprobar, la IA se lo trae a usted como pruebas manuales. Mientras espera una prueba así anterior a la publicación, no fusiona nada (merge).

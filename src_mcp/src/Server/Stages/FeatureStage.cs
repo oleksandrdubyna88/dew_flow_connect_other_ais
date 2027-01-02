@@ -263,13 +263,15 @@ internal sealed class FeatureStage(
         var outline = await OutlineAsync(repoPath, call, range, sha, ct);
         var history = await GateHistoryQuery.RenderAsync(
             new GateHistoryAsk(settings.DataDir, repoPath, range.Base, sha, [.. call.Epics.Items.Select(e => e.Branch).Where(b => b.Length > 0)],
-                call.Plan.Text, session.State.SessionId) { Commits = range.Commits.All },
+                call.Plan.Text, session.State.SessionId)
+            { Commits = range.Commits.All },
             launcher, ct);
         var rules = RuleFiles.Collect(repoPath, RuleOrder.ForBranch(session.State.Branch));
         var shared = await RoundConventions.ReadAsync(settings.DataDir, Environment.GetEnvironmentVariable, launcher, log, ct);
         var context = FeatureContext.Render(new FeatureContextInput(
             call.Plan.Issue.Length > 0 ? $"issue {call.Plan.Issue}" : call.Plan.Identity, call.Plan.Text, call.Epics, call.Lessons, history,
-            RulesText.Section(rules, shared.Usable), outline, Guid.NewGuid().ToString("N")[..8]) { PlanIsAFile = call.Plan.Issue.Length == 0 });
+            RulesText.Section(rules, shared.Usable), outline, Guid.NewGuid().ToString("N")[..8])
+        { PlanIsAFile = call.Plan.Issue.Length == 0 });
         LogPack(outline, rules, context);
 
         var round = session.State.RoundsRunThisStage + 1;

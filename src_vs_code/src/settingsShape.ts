@@ -152,6 +152,13 @@ export interface CoaiSettings {
    */
   readonly conventionsSource: string;
 
+  /**
+   * From how many merged pull requests, or stories, a feature is reviewed as a whole: either one is enough, 0 is not counted, and with both at 0
+   * no feature is reviewed (issue #1295). The server's `FeatureSize` holds the same rule and the same defaults.
+   */
+  readonly featureMinPullRequests: number;
+  readonly featureMinStories: number;
+
   readonly onExhausted: OnExhausted;
   readonly maxConcurrency: number;
   readonly maxPerProvider: number;
@@ -252,6 +259,8 @@ export const DEFAULTS: CoaiSettings = {
   onExhausted: 'auto',
   maxConcurrency: 3,
   maxPerProvider: 2,
+  featureMinPullRequests: 3,
+  featureMinStories: 3,
   reviewerTimeoutMinutes: 10,
   roundTimeoutMinutes: 0,
   credsKey: '',
@@ -279,6 +288,7 @@ export type SettingsOverlay = Readonly<Record<string, unknown>>;
  */
 export const OVERLAID_SETTINGS: readonly string[] = [
   'vendors', 'rounds', 'thresholds', 'roleEnabled', 'onExhausted', 'maxConcurrency', 'maxPerProvider',
+  'featureMinPullRequests', 'featureMinStories',
   'reviewerTimeoutMinutes', 'roundTimeoutMinutes', 'credsKey',
   'codeWorkspace',
   'designGatePicker', 'architectureGatePicker', 'gateLanguage',
@@ -386,6 +396,8 @@ export function settingsFrom(read: ConfigReader): CoaiSettings {
     onExhausted: asOnExhausted(read('onExhausted')),
     maxConcurrency: asPositive(read('maxConcurrency'), DEFAULTS.maxConcurrency),
     maxPerProvider: asPositive(read('maxPerProvider'), DEFAULTS.maxPerProvider),
+    featureMinPullRequests: asCount(read('featureMinPullRequests'), DEFAULTS.featureMinPullRequests),
+    featureMinStories: asCount(read('featureMinStories'), DEFAULTS.featureMinStories),
     reviewerTimeoutMinutes: asPositive(read('reviewerTimeoutMinutes'), DEFAULTS.reviewerTimeoutMinutes),
     // `asCount`, not `asPositive`: zero is the meaningful value here — it means "derive it".
     roundTimeoutMinutes: asCount(read('roundTimeoutMinutes'), DEFAULTS.roundTimeoutMinutes),
@@ -520,6 +532,12 @@ export function envBlock(
   }
   if (settings.reviewerTimeoutMinutes !== DEFAULTS.reviewerTimeoutMinutes) {
     env['COAI_REVIEWER_TIMEOUT_MINUTES'] = String(settings.reviewerTimeoutMinutes);
+  }
+  if (settings.featureMinPullRequests !== DEFAULTS.featureMinPullRequests) {
+    env['COAI_FEATURE_MIN_PRS'] = String(settings.featureMinPullRequests);
+  }
+  if (settings.featureMinStories !== DEFAULTS.featureMinStories) {
+    env['COAI_FEATURE_MIN_STORIES'] = String(settings.featureMinStories);
   }
   if (settings.roundTimeoutMinutes !== DEFAULTS.roundTimeoutMinutes) {
     env['COAI_ROUND_TIMEOUT_MINUTES'] = String(settings.roundTimeoutMinutes);

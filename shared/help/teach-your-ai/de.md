@@ -1,4 +1,4 @@
-<!-- en: 5a9b3d243035 -->
+<!-- en: 89c208d01d48 -->
 <!-- words: Snippet, Textbaustein, AGENTS.md, CLAUDE.md, GEMINI.md, Anweisungen, Regeln, Konventionen, git-URL, beibringen, sagen, einfügen, veraltet, Gates, snippet, conventions -->
 # Als Nächstes: Ihrer KI sagen, dass sie die Gates benutzen soll
 
@@ -11,7 +11,7 @@ Das coai-Snippet ist ein kurzer Text für die Datei `AGENTS.md` Ihres Repository
 Darin steht:
 
 - Die Arbeit geht in dieser Reihenfolge durch die Gates, also die Kontrollpunkte: Plan, Code, Tests, dann der Pull Request. Die Prüfung durch coai kommt zur eigenen Prüfung der KI hinzu.
-- Ist das Ergebnis einer Aufgabe ein Dokument, schickt die KI dieses Dokument an `review_document`. Ein großer Plan mit drei oder mehr Epics wird am Ende einmal als Ganzes geprüft, mit `review_feature`.
+- Ist das Ergebnis einer Aufgabe ein Dokument, schickt die KI dieses Dokument an `review_document`. Ein fertiges Feature wird vor dem Release einmal als Ganzes geprüft, mit `review_feature`. Ein kleines überspringt der Server.
 - Jeder Plan sagt, ob er die Oberfläche oder die Architektur ändert. Ein Ja öffnet das Design-Gate oder das Architektur-Gate: Die KI zeichnet zwei oder drei Varianten, und eine wird gewählt, bevor der Code geschrieben wird.
 - An festen Stellen holt sich die KI mit `cons` Rat bei einem anderen Modell: vor einem Plan, wenn er geschrieben ist, vor Zeichnungen und vor manuellen Tests.
 - Was kein Programm prüfen kann, legt die KI Ihnen als manuelle Tests vor. Solange ein Test offen ist, der vor die Veröffentlichung gehört, führt sie nichts zusammen (Merge).

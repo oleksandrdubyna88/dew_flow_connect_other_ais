@@ -31,18 +31,22 @@ How many rounds there are, and how many findings may be left, is set in **Settin
 - Your AI accepts or rejects each finding, as in every other stage.
 - A document that is finished can be reviewed again from the start. Your AI asks for it with `newReview: true`.
 
-**A whole feature.** This is for a plan of three parts or more, which are called epics. When the last one is committed, your AI calls `review_feature`. It sends the plan, the list of the epics, and the lessons: what went wrong, what blocked the work and what the reviews found. The reviewers get an outline of the code. They can ask for the full text of the parts they need.
+**A whole feature.** A feature is one plan, and a plan is one issue. When its last pull request is merged, and before the release, your AI calls `review_feature`. It sends the number of the issue, the text of the plan, the merged pull requests with their stories, and the lessons: what went wrong, what blocked the work and what the reviews found. The reviewers get an outline of the code that these pull requests changed, and nothing of other work that was merged in between. They can ask for the full text of the parts they need.
 
-- With fewer than three epics the review is recorded as `skipped`, and the work goes on. The code review is enough there.
+- A feature is reviewed when it has three pull requests, or three stories. One of the two is enough. A smaller one is recorded as `skipped`, and the work goes on. The code review is enough there.
+- Your AI puts one line about the result on the issue. It names the verdict and the pull requests that were read, and nothing of the plan.
+- If one more pull request of the feature is merged later, your AI asks for a new review of all of them.
+- A plan can also be a file in the repository. Then its parts are called epics, and everything since the first one is read.
 - A review without a blocking finding ends after one round. Its verdict is `proceed`, or `good_enough` when more findings are left than you allow.
-- A second round runs only when a reviewer failed, or when there was a blocking finding. There is never a third one, even if you enter a higher number.
+- A second round runs only after a blocking finding. There is never a third one, even if you enter a higher number.
+- A reviewer that does not answer is named in the log, and nobody waits for it. If none answered, the verdict is `not_reviewed`, and the release can go on. Your AI can ask again later.
 
 ![feature-round] A feature review in the log
 
 ## whatCanGoWrong
 
 - **The document is refused.** The file is outside the repository, is not plain text, or is larger than 256 KB. Ask your AI to send the text itself, and a long document in parts. The purpose may also be too short.
-- **The feature review says `skipped`.** The plan has fewer than three epics, or no model is ticked for **reviews features**, or no ticked model can run. The round in the log says which.
+- **The feature review says `skipped`.** The feature has too few pull requests and stories, or no model is ticked for **reviews features**, or no ticked model can run. The round in the log says which.
 - **The feature review did not see the last change.** It reads only what is committed. Commit it and ask again.
 - **A feature review names a file as left out.** Files that look like they hold passwords or keys are not sent there, and secrets in the code are blacked out.
 - **A document holds a password.** The text of a document is sent as it is. Take passwords and keys out before you ask for the review.

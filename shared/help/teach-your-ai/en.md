@@ -10,7 +10,7 @@ The coai snippet is a short text for the file `AGENTS.md` of your repository. It
 It says these things:
 
 - The work passes the gates in this order: plan, code, tests, then the pull request. The coai review comes in addition to the AI's own review.
-- If the result of a task is a document, the AI sends that document to `review_document`. A large plan, of three or more epics, gets one review of the whole at the end, with `review_feature`.
+- If the result of a task is a document, the AI sends that document to `review_document`. A finished feature gets one review of the whole before the release, with `review_feature`. The server skips a small one.
 - Every plan says whether it changes the user interface or the architecture. A yes opens the design gate or the architecture gate: the AI draws two or three variants, and one is chosen before the code is written.
 - At fixed moments the AI asks another model for advice with `cons`: before a plan, when it is written, before drawings and before manual tests.
 - What no program can check, the AI brings to you as manual tests. It does not merge while such a test before the release waits.

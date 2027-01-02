@@ -40,7 +40,7 @@ No verdict waits for a person. The design gate and the architecture gate may wai
 
 **A rejected finding** does not count again in later rounds, unless a reviewer brings a new argument.
 
-**Other reviews:** `review_document` is for a document that is the result of the task, for example a specification. `review_feature` is for a large plan as a whole, at the end. `review_variants`, `show_variants` and `variant_choice` belong to the design gate and the architecture gate, in this order.
+**Other reviews:** `review_document` is for a document that is the result of the task, for example a specification. `review_feature` is for a finished feature as a whole, before the release. `review_variants`, `show_variants` and `variant_choice` belong to the design gate and the architecture gate, in this order.
 
 **Manual tests:** `record_manual_skip` notes that your reason for a skipped test stands in the issue. `close_manual_tests` ends the tests of work that is given up.
 

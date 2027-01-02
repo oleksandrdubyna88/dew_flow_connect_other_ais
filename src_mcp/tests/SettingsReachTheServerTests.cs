@@ -54,9 +54,12 @@ public sealed class SettingsReachTheServerTests : IDisposable
             ("COAI_GATE_THRESHOLD", "1"),
             ("COAI_MAX_CONCURRENCY", "7"),
             ("COAI_MAX_PER_PROVIDER", "4"),
+            ("COAI_FEATURE_MIN_PRS", "7"),
+            ("COAI_FEATURE_MIN_STORIES", "0"),
             ("COAI_REVIEWER_TIMEOUT_MINUTES", "12"));
 
         var s = host.Current.Settings;
+        s.FeatureMinSize.Should().Be(new CoaiMcp.Core.Feature.FeatureSize(7, 0));
 
         s.Providers.Should().ContainSingle().Which.Provider.Should().Be("antigravity");
         s.Providers[0].Runtime.Should().Be("antigravity");

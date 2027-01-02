@@ -66,6 +66,8 @@ jobs:
       # distinction is the subject of Epic 5.
       contents: write
       pull-requests: write
+      # For the look at feature reviews below: it reads issues and their comments.
+      issues: read
     steps:
       # THE ANCHORS FIRST (2026-09-26). release-please
       # counts each line's next release from the commit its tag sits on, and finds that commit among
@@ -81,6 +83,15 @@ jobs:
 
       - name: Every line's tag sits where release-please can find it
         run: node .github/scripts/release-anchors.mjs
+
+      # BEFORE the action, because the same run can cut a tag (#1295). It only warns: a missing review never holds a release, and
+      # neither does GitHub when it does not answer.
+      - name: Which features go out without a review of the whole feature
+        continue-on-error: true
+        timeout-minutes: 4
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/scripts/feature-reviews.mjs
 
       # SAY WHAT IS MISSING, rather than letting the mint below fail on an empty input. Without this,
       # `create-github-app-token` answers an absent secret with a message about a MALFORMED PRIVATE

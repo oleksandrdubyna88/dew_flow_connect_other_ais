@@ -40,6 +40,8 @@ const CHANGED: { readonly [K in keyof CoaiSettings]: CoaiSettings[K] } = {
   maxConcurrency: 7,
   maxPerProvider: 4,
   reviewerTimeoutMinutes: 12,
+  featureMinPullRequests: 7,
+  featureMinStories: 0,
   roundTimeoutMinutes: 25,
   credsKey: 'coai-key',
   codeWorkspace: 'worktree',

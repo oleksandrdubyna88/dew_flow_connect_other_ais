@@ -1,4 +1,4 @@
-<!-- en: 3c88d5b8f704 -->
+<!-- en: 2e1b016889a2 -->
 <!-- words: mcp, Werkzeuge, Tools, Prompts, Protokoll, Ablauf, Reihenfolge, open, resolve, Urteil, verdict, proceed, revise, not_reviewed, good_enough, status, providers, help, Gate, Befund, annehmen, ablehnen, manuelle Tests, verpflichtende Beratung -->
 # Unter der Haube: wie Ihre KI mit coai spricht
 
@@ -41,7 +41,7 @@ Kein Urteil wartet auf einen Menschen. Das Design-Gate und das Architektur-Gate 
 
 **Ein abgelehnter Befund** zählt in späteren Runden nicht wieder, außer ein Prüfer bringt ein neues Argument.
 
-**Andere Prüfungen:** `review_document` ist für ein Dokument, das das Ergebnis der Aufgabe ist, zum Beispiel eine Spezifikation. `review_feature` ist für einen großen Plan als Ganzes, am Ende. `review_variants`, `show_variants` und `variant_choice` gehören zum Design-Gate und zum Architektur-Gate, in dieser Reihenfolge.
+**Andere Prüfungen:** `review_document` ist für ein Dokument, das das Ergebnis der Aufgabe ist, zum Beispiel eine Spezifikation. `review_feature` ist für ein fertiges Feature als Ganzes, vor dem Release. `review_variants`, `show_variants` und `variant_choice` gehören zum Design-Gate und zum Architektur-Gate, in dieser Reihenfolge.
 
 **Manuelle Tests:** `record_manual_skip` hält fest, dass Ihr Grund für einen übersprungenen Test im Issue steht. `close_manual_tests` beendet die Tests einer Arbeit, die aufgegeben wird.
 
