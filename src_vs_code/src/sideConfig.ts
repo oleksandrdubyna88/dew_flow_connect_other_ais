@@ -49,16 +49,24 @@ export function userLayer(config: vscode.WorkspaceConfiguration): ConfigReader {
   return userLayerReader((section) => config.get(section), (section) => config.inspect(section));
 }
 
-/** The two keys that are saved one after the other and say where the settings file itself is: who saves them brings it along. */
+/** The two keys that are saved one after the other and say where the settings file itself is: announced by {@link dataFolderChosen}, once both are in effect. */
 const MOVES_THE_DATA: readonly string[] = ['dataDirectory', 'dataSide'];
 
-let overlayWritten = (): void => undefined;
+type OverlayWrite = 'setting' | 'data-folder';
+const NOBODY = (_what: OverlayWrite): void => undefined;
+let overlayWritten = NOBODY;
 
-/** What runs after a setting was saved into this side's own settings; the activation writes the server's settings file again. */
-export function onOverlayWritten(run: () => void): vscode.Disposable {
+/** What runs after something was saved into this side's own settings; the activation writes the server's settings file again. */
+export function onOverlayWritten(run: (what: OverlayWrite) => void): vscode.Disposable {
   overlayWritten = run;
 
-  return { dispose: () => { overlayWritten = (): void => undefined; } };
+  return { dispose: () => { overlayWritten = overlayWritten === run ? NOBODY : overlayWritten; } };
+}
+
+/** The data folder a person chose is in effect for this window, and the server's settings file goes into it. */
+export function dataFolderChosen(context: vscode.ExtensionContext): void {
+  storageReadsThisSide(context);
+  overlayWritten('data-folder');
 }
 
 /**
@@ -68,7 +76,7 @@ export function onOverlayWritten(run: () => void): vscode.Disposable {
  */
 function afterOverlayWrite(context: vscode.ExtensionContext, key: string): void {
   if (!MOVES_THE_DATA.includes(key)) {
-    overlayWritten();
+    overlayWritten('setting');
   }
   if (MIGRATION_TRIGGERS.includes(key)) {
     void scheduleCatalogMigration(context);

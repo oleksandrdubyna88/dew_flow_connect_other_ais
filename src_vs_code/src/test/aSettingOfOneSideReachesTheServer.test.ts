@@ -1,34 +1,64 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
-import type * as SideConfig from '../sideConfig';
-import { compileScript, mappedBundle } from './mappedScript';
+import { ownedTemp } from './ownedTemp';
+import { bundleText, extensionContext, installEditor, recordingEditor, writeShell } from './shellHarness';
+
+/** Both files are written by the real disk, so this waits on the clock, bounded. */
+async function until(done: () => boolean, what: string): Promise<void> {
+  const end = Date.now() + 20_000;
+  while (!done()) {
+    assert.ok(Date.now() < end, `never reached: ${what}`);
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+  }
+}
 
 /**
- * A setting saved into one side's own settings raises no event of VS Code, so the activation hears of it here and writes the
- * server's settings file again. Without it the folder chosen for the backup never reached the server.
+ * Issue #1280: the folder a person chose for the backup was kept for this side and read by nobody, so no backup was ever made. The whole
+ * extension runs here against a fake editor, with the default settings, and the file the server reads is the proof.
  */
-test('a setting kept per side is announced after it is saved; the two that move the data folder are not', async () => {
-  const real = require;
-  const vscode = { workspace: { onDidChangeConfiguration: () => ({ dispose: () => undefined }) }, env: { remoteName: undefined }, ConfigurationTarget: { Global: 1 }, Uri: { file: (fsPath: string) => ({ fsPath }) } };
-  const loaded = { exports: {} };
-  const bundle = mappedBundle(process.cwd(), 'sideConfig', 'src/sideConfig.ts', { format: 'cjs', platform: 'node', external: ['vscode'] });
-  compileScript(bundle.text, ['module', 'exports', 'require'], bundle.url)(loaded, loaded.exports, (name: string) => (name === 'vscode' ? vscode : real(name) as unknown));
-  const { onOverlayWritten, saveSetting } = loaded.exports as unknown as typeof SideConfig;
+test('the backup folder a person chooses is in the file the server reads, with the default settings', async () => {
+  const dir = ownedTemp('backup-folder');
+  const data = join(dir, 'data');
+  const chosen = join(dir, 'other-drive');
+  mkdirSync(data, { recursive: true });
+  mkdirSync(chosen);
+  await writeShell(dir);
+  writeFileSync(join(dir, 'modules', 'legacy.js'), await bundleText('legacy'));
+  const before = process.env['COAI_DATA_DIR'];
+  process.env['COAI_DATA_DIR'] = data;
+  (globalThis as unknown as Record<symbol, unknown>)[Symbol.for('coai.shell')] = undefined;
+  const file = join(data, 'settings.json');
+  const said = (): string => (existsSync(file) ? readFileSync(file, 'utf8') : '');
+  const editor = recordingEditor();
+  (editor.vscode['window'] as Record<string, unknown>)['showOpenDialog'] = async () => {
+    // The person chooses after the start has written the file, so only the choice itself can bring the folder into it.
+    await until(() => said() !== '', 'the first settings file');
+    assert.ok(!said().includes('other-drive'));
 
-  const kept = new Map<string, unknown>();
-  const context = { globalStorageUri: { fsPath: '/home/alex/storage' }, globalState: { get: (key: string) => kept.get(key), update: (key: string, value: unknown) => { kept.set(key, value); return Promise.resolve(); } } };
-  const config = { get: () => false, update: () => Promise.resolve() };
-  const heard: number[] = [];
-  const save = (key: string): Promise<void> => saveSetting(context as never, config as never, key, '/mnt/backup');
-  const listening = onOverlayWritten(() => { heard.push(kept.size); });
+    return [{ fsPath: chosen }];
+  };
+  const gone = class extends Error { readonly code = 'FileNotFound'; };
+  editor.vscode['FileSystemError'] = gone;
+  (editor.vscode['workspace'] as { fs: Record<string, unknown> }).fs['readFile'] = async (at: { fsPath: string }) => {
+    if (!existsSync(at.fsPath)) { throw new gone(at.fsPath); }
 
-  await save('dataDirectory');
-  assert.deepEqual(heard, []);
-  await save('backupDirectory');
-  assert.deepEqual(heard, [1], 'heard once, and after the value was kept');
-  listening.dispose();
-  await save('backupDirectory');
-  assert.equal(heard.length, 1);
+    return new Uint8Array(readFileSync(at.fsPath));
+  };
+  const restore = installEditor(editor);
+  const entry = createRequire(__filename)(join(dir, 'extension.js')) as { activate: (context: unknown) => unknown; deactivate: () => Thenable<void> | undefined };
+  try {
+    entry.activate(extensionContext(dir, 3));
+    const pressed = editor.commands.get('coai.changeBackupDirectory')?.();
+    await until(() => said().includes(JSON.stringify(chosen)), 'the chosen folder in the settings file');
+    await pressed;
+  } finally {
+    await entry.deactivate();
+    restore();
+    if (before === undefined) { delete process.env['COAI_DATA_DIR']; } else { process.env['COAI_DATA_DIR'] = before; }
+  }
 });

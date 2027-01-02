@@ -465,7 +465,13 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
       // (Three reviewers, the code round.)
       dispose: forgetTheMirror,
     },
-    onOverlayWritten(() => { mirrorSettings(settingsSync); }),
+    onOverlayWritten((what) => {
+      if (what === 'data-folder') {
+        pathWatch.forget();
+        settingsSync.forget();
+      }
+      mirrorSettings(settingsSync);
+    }),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('coai')) {
         // The settings are mirrored to the server: what the page says about the question consultant's roots is asked

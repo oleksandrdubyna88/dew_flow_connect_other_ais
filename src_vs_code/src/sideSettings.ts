@@ -90,6 +90,8 @@ function alwaysOwn(overlay: SettingsOverlay): SettingsOverlay {
  * overlay that falls through to the shared values looks identical — until the first shared edit on
  * another side silently changes this one, which is the surprise the whole feature exists to remove.</p>
  *
+ * <p>What is always per side stands in the overlay with the switch off too, so it does not count as one, and it is kept.</p>
+ *
  * <p>Idempotent: a side that already has an overlay keeps it. Turning the switch off and on again
  * must not discard what this side had configured.</p>
  */
@@ -99,11 +101,11 @@ export async function seedIfEmpty(
   shared: ConfigReader,
 ): Promise<SettingsOverlay> {
   const existing = readOverlay(store, side);
-  if (Object.keys(existing).length > 0) {
+  if (Object.keys(existing).some((key) => !ALWAYS_PER_SIDE.includes(key))) {
     return existing;
   }
 
-  const seeded = seedOverlay(shared);
+  const seeded = { ...seedOverlay(shared), ...existing };
   await store.update(overlayKey(side), seeded);
 
   return seeded;

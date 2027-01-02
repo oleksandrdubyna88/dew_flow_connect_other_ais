@@ -164,6 +164,11 @@ export class ServerSettingsSync {
     private readonly dataRootMissing: () => Promise<boolean> = async () => false,
   ) {}
 
+  /** The file is somewhere else from now on, so what was last written says nothing about it. */
+  forget(): void {
+    this.lastWritten = '';
+  }
+
   /** What the file would hold now: this side's settings and rows, as the installed binary can take them. */
   private contentNow(): string {
     const { settings, vendors } = this.read();

@@ -9,7 +9,7 @@ import { copyFinishedJobs, ROLE_JOBS, type JobFiles, type JobReader } from './ro
 import { chosenRoot, coaiDataDir, DATABASE_FILE, DATA_TO_MOVE, dataSideName, defaultDataDir, directoryFor, serverEnv } from './dataDir';
 import { backupOfferAfterMove, deleteRefusalForBackup, deleteRefusalForRealPaths, destinationPlaceRefusal, destinationRefusal, logsStrandedInTheRoot, mayDeleteTheOldCopy, MoveRecord, sourceChangedSince, sourceRefusal, sourceWarning, StorageFingerprint, verificationFailure } from './dataMove';
 import { notify, notifyAndAsk, notifyThen } from './notify';
-import { backupFolderThisSide, reportRefusal, saveSetting, storageReadsThisSide } from './sideConfig';
+import { backupFolderThisSide, dataFolderChosen, reportRefusal, saveSetting } from './sideConfig';
 import { mcpServerBlock } from './mcpBlock';
 import { serverPath } from './installer';
 import { asText } from './asText';
@@ -195,14 +195,14 @@ export async function saveChoice(
   } catch (error) {
     reportRefusal(context, 'dataDirectory', error);
     // Whatever landed is now in effect, and the panel must show THAT rather than what was asked for.
-    storageReadsThisSide(context);
+    dataFolderChosen(context);
 
     return 'refused';
   }
 
   // In effect for THIS window immediately: every path the panel resolves from here on, and the block
   // anybody copies next, are built from it.
-  storageReadsThisSide(context);
+  dataFolderChosen(context);
 
   return 'saved';
 }
