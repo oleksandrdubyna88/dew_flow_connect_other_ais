@@ -8,7 +8,7 @@ import { followRestore } from './backupRestoreFollow';
 import { type RestoreStatus, endedMark, isTerminal, parseRestoreStatus, restoreEndText, restoreProgressText, yetToTell } from './backupRestoreStatus';
 import type { RestorePoint } from './backupStatus';
 import { type BackupActionShown, type BackupViewInput, bytesText, filesText, whenText } from './backupView';
-import { isInside } from './dataCommands';
+import { isInside } from './dataMove';
 import type { BackupOffer } from './dataMove';
 import { coaiDataDir } from './dataDir';
 import { serverPath } from './installer';

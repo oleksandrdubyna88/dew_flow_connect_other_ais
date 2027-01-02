@@ -320,7 +320,7 @@ export interface PanelState {
   readonly catalogRows?: readonly Vendor[];
   /** Whether each MCP client registers coai, read from its own config file (`setupTab.ts`, E4.5). */
   readonly mcpClients?: readonly ClientRegistration[] | undefined;
-  /** The data folder's last move, as this profile remembers it across a reload (`coai.lastDataMove`, E4.5). */
+  /** The data folder's last move, as this side remembers it across a reload (`moveRecord.ts`, E4.5). */
   readonly lastDataMove?: MoveRecord | undefined;
   /** The review roles as the Settings page's Roles & prompts draws them (`rolesEmbed.ts`, E4.3) — read only while it can be shown. */
   readonly roles?: RolesEmbedState | undefined;

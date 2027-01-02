@@ -1,6 +1,7 @@
-import { realpath } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
-import { HISTORY_THAT_CLASHES } from './dataDir';
+import { lstat, readdir, readlink, realpath, stat } from 'node:fs/promises';
+import { dirname, isAbsolute, join, parse, resolve, sep } from 'node:path';
+import { asText } from './asText';
+import { DATABASE_FILE, HISTORY_THAT_CLASHES } from './dataDir';
 
 /**
  * Whether a data directory may be moved, and whether the move that happened worked.
@@ -388,6 +389,95 @@ async function realRefusal(oldFolder: string, backupFolder: string, within: (out
     ? `${oldFolder} holds your backup (${home}), so deleting it would delete the backup with it. Choose the backup folder somewhere else first (the command Choose the backup folder), then delete the old folder.`
     : '';
 }
+
+/**
+ * Whether one path is the other, or sits inside it — the platform's own comparison.
+ *
+ * <p>Case-insensitive on Windows, where `C:\Coai` and `c:\coai` are one directory, and a separator
+ * is appended before the prefix test so `C:\coai2` is not read as living inside `C:\coai`.</p>
+ */
+export function isInside(outer: string, inner: string): boolean {
+  const fold = (path: string): string => (process.platform === 'win32' ? path.toLowerCase() : path);
+  const a = fold(resolve(outer));
+  const b = fold(resolve(inner));
+
+  return b === a || b.startsWith(a.endsWith(sep) ? a : `${a}${sep}`);
+}
+
+/** A folder that coai uses, and what the person is told when the old folder is, or holds, that one. */
+export interface FolderInUse {
+  readonly folder: string;
+  readonly cure: string;
+}
+
+/**
+ * Why the old folder must stay because coai uses it, or empty (issue #1293). Asked as the paths are spelled and then as they are on the disk, link by link: a folder in use can be reached through a link that stands inside the old folder and
+ * leads out of it again, and that link would go with the folder. A folder that is not there or cannot be looked at refuses.
+ */
+export async function useRefusal(old: string, used: readonly FolderInUse[]): Promise<string> {
+  const distinct = used.filter(({ folder }, at) => used.findIndex((one) => one.folder === folder) === at);
+  try {
+    const one = distinct.find(({ folder }) => isInside(old, folder)) ?? await usedOnDisk(old, distinct);
+
+    return one === undefined ? '' : inUse(old, one);
+  } catch (error: unknown) {
+    return `${old} is not deleted: it cannot be told whether coai still uses it (${asText(error)}). Make that folder reachable, then try again.`;
+  }
+}
+
+const inUse = (old: string, { folder, cure }: FolderInUse): string =>
+  `${old} is not deleted: ${isInside(folder, old) ? 'it' : `${folder}, which is in it or is reached through it,`} is still in use. ${cure}`;
+
+async function usedOnDisk(old: string, used: readonly FolderInUse[]): Promise<FolderInUse | undefined> {
+  const oldReal = await realpath(old);
+  const ways = await Promise.all(used.map(({ folder }) => wayOnDisk(folder)));
+
+  return used.find((_, at) => ways[at]?.some((place) => isInside(oldReal, place)) === true);
+}
+
+/** Where the folder really is, and where every link stands that leads there. `realpath` comes first: it refuses a circle of links. */
+const wayOnDisk = async (folder: string): Promise<readonly string[]> => [await realpath(folder), ...await linksFrom('', stepsOf(resolve(folder)))];
+
+/** The parts of a path as it is written, the root first when it has one. A `..` stays: after a link it leads out of the folder that the link points to. */
+const stepsOf = (path: string): readonly string[] => {
+  const { root } = parse(path);
+
+  return [root, ...path.slice(root.length).split(sep === '/' ? '/' : /[\\/]/u)].filter((part) => part !== '' && part !== '.');
+};
+
+async function linksFrom(at: string, [part, ...rest]: readonly string[]): Promise<readonly string[]> {
+  if (part === undefined) {
+    return [];
+  }
+  if (part === '..') {
+    return linksFrom(dirname(at), rest); // `at` holds no link: each was replaced by where it points.
+  }
+  const here = join(at, part);
+  if (!(await lstat(here)).isSymbolicLink()) {
+    return linksFrom(here, rest);
+  }
+  const [above, target] = [await realpath(at), await readlink(here)];
+
+  return [join(above, part), ...await linksFrom(startOf(target, above), [...stepsOf(target), ...rest])];
+}
+
+const startOf = (target: string, above: string): string => (isAbsolute(target) ? '' : above);
+
+/** Why the old folder must stay because another side keeps its data in a folder of it, or empty: the move takes the data of one side only. */
+export async function otherSideRefusal(old: string): Promise<string> {
+  const names = await readdir(old);
+  const held = await Promise.all(names.map((name) => stat(join(old, name, DATABASE_FILE)).then(() => true, () => false)));
+  const sides = names.filter((_, at) => held[at] === true);
+
+  return sides.length === 0
+    ? ''
+    : `${old} is not deleted: it also holds the data of another side (${sides.join(', ')}), which was not copied. Move that data from its own side first, or delete only the other files yourself.`;
+}
+
+/** Whether nothing stands at the path while the folder above it can be read. A drive that cannot be reached, and a link whose target is away, are no such answer. */
+export const isGone = async (old: string): Promise<boolean> => await lstat(old).then(() => false, notThere) && await stat(dirname(old)).then((above) => above.isDirectory(), () => false);
+
+const notThere = (error: unknown): boolean => (error as { readonly code?: unknown }).code === 'ENOENT';
 
 /** What the move's last notice offers as **Back up to the old drive**: this folder as the backup folder, or — when the home would sit inside the old data — a pick beside it. */
 export type BackupOffer =
