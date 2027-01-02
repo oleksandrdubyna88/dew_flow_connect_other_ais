@@ -3,6 +3,22 @@
 > The next release of the extension is 2.0.0, requested by hand with a `Release-As: 2.0.0` footer: the v1 data migration runs only from major version 2 (v2 epoch 1, E5).
 > What changes for a person is in `RELEASE_NOTES_2.0.md` at the repository root.
 
+## [3.7.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/extension-v3.6.0...extension-v3.7.0) (2027-01-02)
+
+
+### Features
+
+* **cons:** other models are asked at fixed steps of a work, and the log counts it ([#1283](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1283)) ([a4e785b](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/a4e785bc3c6674b5fd3945c4cda62fc8528803cf))
+* **extension:** the map of the gates ([#1279](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1279)) ([13f76d2](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/13f76d20a7e12fc6fcca0e5823ea73af16fc0699))
+* **help:** every feature in five languages with pictures, and a tool that answers an AI ([#1284](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1284)) ([67507e0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/67507e04197a7cae2ecc646d2b51e9a407797330))
+* **manual-tests:** a list of the checks that only a person can do, in rounds ([#1278](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1278)) ([af13ba4](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/af13ba445abde2f220b1b12aef8de83957fda6a0))
+
+
+### Bug Fixes
+
+* **backup:** the folder a person chooses is the one the backup goes to ([#1282](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1282)) ([b8f72e1](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/b8f72e19d39736ae12a8498601961c8be161618b))
+* **extension:** words that were untrue, a prompt the export lost, and a refresh that said nothing ([#1287](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1287)) ([61be0d7](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/61be0d78ba10c4b86f28c0f526db18d35adf7e9f))
+
 ## [3.6.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/extension-v3.5.0...extension-v3.6.0) (2027-01-01)
 
 
