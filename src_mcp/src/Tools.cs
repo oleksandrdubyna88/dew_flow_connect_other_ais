@@ -497,7 +497,7 @@ internal static class Tools
                     No verdict holds the gate: `not_reviewed` and `good_enough` are resolved like `proceed`.
 
                     A DOCUMENT round is resolved with its `document`; a FEATURE round with its `feature` —
-                    the same `planPath` you gave `review_feature` (the branch is then not read).
+                    the same `issue` or `planPath` you gave `review_feature` (the branch is then not read).
                     """,
                 ReadOnly = false,
                 Idempotent = false,
@@ -521,7 +521,7 @@ internal static class Tools
                     open; each names its `consultant` and, when one call asked several, its `group`.
 
                     A document review is asked about with `document`, a feature review with `feature` —
-                    the `planPath` you gave `review_feature`.
+                    the `issue` or `planPath` you gave `review_feature`.
                     """,
                 ReadOnly = true,
                 Idempotent = true,
