@@ -7,7 +7,7 @@ import { withinTheClock } from './withinTheClock';
 import { measureMark, type OldMark } from './measureMarks';
 import { readFile } from 'node:fs/promises';
 import * as vscode from 'vscode';
-import { DISCOVERY_KEY } from './chatDiscovery';
+import { DISCOVERY_KEY, discoveryFrom } from './chatDiscovery';
 import { chatSettingsFrom, clearedByWriting } from './chatSettings';
 import { userChatPresets } from './modelKeys';
 import { phrasesFrom, type Phrase } from './phrases';
@@ -18,7 +18,9 @@ import { phraseCopier } from './phraseCopy';
 import { chatModelPresetsFrom, vendorOfPreset, type ModelPreset } from './chatPresets';
 import { savedModels } from './chatConfig';
 import { anyHeld, paintEach, SurfaceSlot } from './surfaceSlot';
-import { filledSidebarState, paintSidebarInStages, sidebarState, type SidebarReads } from './firstPaint';
+import { isKnown, sidebarFilled } from './stillReading';
+import { PanelReads } from './panelReads';
+import { otherDirectories, reachable } from './whereDataHost';
 import type { SettingsHost } from './settingsPanel';
 import { heldSettingsTab, moveSettingsTo } from './settingsPlace';
 import { moduleOfPlace } from './catalogPlaces';
@@ -31,10 +33,8 @@ import { forgetSide, pathFieldsModeOf, sideHereOf, sidesIn, type SideHere } from
 import { appliedTextControl } from './textControlsHost';
 import { currentTextTone } from './textToneHost';
 import { currentUiScale } from './uiScaleHost';
-import { pastedSnippetStatus } from './snippetInWorkspace';
 import { LocalEngine, openAiBaseOf, probeEngine } from './localEngines';
 import { discoverEngine } from './localEngineDiscovery';
-import { ModelChoice, parseAgyModels, parseCodexModels } from './models';
 import {
   isPanelCommand,
   PanelState,
@@ -45,7 +45,6 @@ import {
   VSCODE_COMMAND_FOR,
   type ChatLedgers,
 } from './panelView';
-import { parseSession, SessionFile } from './rounds';
 import { PriceOfModel, usageTabHtml } from './roundsLog';
 import { parseUsage, priceOfLine, UsageEntry, Window } from './usage';
 import { stat } from 'node:fs/promises';
@@ -58,15 +57,6 @@ import {
 } from './consultantWrite';
 import { ChatDoorRecord } from './chatDoors';
 import { chatDoorsPath, readChatDoors } from './chatDoorsFile';
-import {
-  CliStatus,
-  latestCliVersion,
-  unquoted,
-  versionProbeCandidates,
-  versionSourceFor,
-} from './cliVersions';
-import { rememberCliStatus } from './cliVersionMemory';
-import { askVersion, capture } from './versionProbe';
 import { ConsultantHealthPanel } from './consultantHealthPanel';
 import { BackupPanel } from './backupPanel';
 import type { BackupOffer } from './dataMove';
@@ -77,7 +67,7 @@ import { ConsultPromptFile } from './consultPromptFile';
 import { QconsultHost, isQconsultCallerKey, type QconsultWriteHooks } from './qconsultHost';
 import { isQconsultCommand } from './qconsultWrite';
 import { RoundsLogCache } from './roundsLogCache';
-import { finishedRounds, RoundCountsCache } from './roundCountsCache';
+import { RoundCountsCache } from './roundCountsCache';
 import { PLAN_PRICES_SETTING, type PlanPriceRefusal, planPricesFrom, savePlanPrice } from './planPrice';
 import { roundsLoader } from './roundCountsRead';
 import { refreshCountsAndReach, refreshCountsThenReach, StoreReach } from './storeReach';
@@ -92,9 +82,7 @@ import { asRecord } from './catalogLaunch';
 import { ALSO_MEMORY_KEY, type AlsoMemory, memoryFrom, rememberedFrom } from './consultantAlsoMemory';
 import { furtherConsultants } from './consultantFurther';
 import { type PressPorts, pressConsultant, pressFor } from './consultantManyHost';
-import { clientFilesFor, ClientReader } from './mcpClientsRead';
 import { moveShown } from './deleteOldFolder';
-import * as os from 'node:os';
 import { inCatalogTurn, MIGRATION_TRIGGERS } from './catalogMigrationHost';
 import { isReviewerRow } from './catalogRules';
 import { hostExecutableSide, hostFamily, hostKind, type HostKind, hostPlatform, Platform } from './hostSide';
@@ -103,9 +91,9 @@ import type { DroppedValue } from './cliPathKeep';
 import { otherSideDataDirectories } from './otherSideValues';
 import { NO_REFUSALS, cliBoxKey, withRefusal, withoutRefusal, type TypedRefusals } from './typedRefusals';
 import { currentFindings } from './findingsBoard';
-import { executableOf, otherSideClis } from './pathFamily';
+import { otherSideClis } from './pathFamily';
 import { thisSide } from './installer';
-import { knownServerVersion, latestServerVersion, latestTeamServerVersion, serverOnThisSide, serverPath } from './installer';
+import { knownServerVersion, serverPath } from './installer';
 import { DbLog } from './roundsDb';
 import { LogPeriod, sinceOf } from './logPeriod';
 import { thisSideLabel } from './consultantSides';
@@ -120,7 +108,7 @@ import { vaultKeyOf } from './vaultKey';
 import { isApiSettingKey, resetTarget, withApiSetting, withoutApiSetting } from './apiSettings';
 import { modelsForKey } from './apiModelsProbe';
 import { NOT_INSTALLED, pressClearMarker } from './kimiMarker';
-import { Found, FoundRound, keysFileIn, readBugs, readFileAt, readPairs, readRealMethod, RoundKey, serverRun, uploadRun, writeDecisions } from './roundsDbRead';
+import { Found, FoundRound, keysFileIn, readFileAt, readPairs, readRealMethod, RoundKey, serverRun, uploadRun, writeDecisions } from './roundsDbRead';
 import { type GateGoPorts, type GateSession, gateSession, goToGateSession, numberCopy } from './gateSession';
 import { localHereOf } from './localHere';
 import { allRows, type GateAsker, type GateRow, gatesArgs, type GatesRead, gateKey, keepsLastList, type OtherGates, readGates } from './gatesList';
@@ -133,7 +121,7 @@ import { manualPanelsOpen, type ManualRun, openManualPanel, refreshManualPanels 
 import { textCopier } from './copyText';
 import { type SavedRecord, SavedRecords } from './sessionRecords';
 import type { LocalHere } from './sessionsLocal';
-import { BinaryFeatures, FEATURES, FeaturesCache, hasFeature, settledFeatures } from './binaryFeatures';
+import { BinaryFeatures, FEATURES, FeaturesCache, hasFeature } from './binaryFeatures';
 import { collectWithPick } from './bugzCollect';
 import { bugzInputsOf, type BugzInputs } from './bugzPick';
 import { readTreeAt } from './reviewTreeRead';
@@ -143,15 +131,14 @@ import { askCalls } from './callHierarchyAsk';
 import { callHierarchyEditor } from './callHierarchyVsCode';
 import { contributorCredentialsFor } from './bugsAdminKey';
 import { mayStart, outcomeOf } from './bugsSend';
-import { BugCorpus, EMPTY_CORPUS } from './roundsDb';
 import { usersPanel } from './bugsKeysPanel';
 import { askForContributorKey } from './bugzKeyFlows';
 import { BugzReviewPanel } from './bugzReviewPanel';
 import { BugChat } from './reviewChoose';
-import { ServerStatus, sideKey, sideLabel } from './coaiInstall';
+import { sideKey, sideLabel } from './coaiInstall';
 import { DeferredRender, renderFresh } from './freshRender';
 import { paintDecision, WriteCount, type PaintDecision } from './writeCount';
-import { countRoleWrites, flushRoleEdits, onRolesRedraw, queueRoleEdit, roleRows, rolesEmbedState, settleRoleEdits } from './rolesHost';
+import { countRoleWrites, flushRoleEdits, onRolesRedraw, queueRoleEdit, roleRows, settleRoleEdits } from './rolesHost';
 import { readRoleModels, ROLES_ARGS, type RoleModelsRead } from './roleModels';
 import { countPhraseWrites, settlePhraseEdits } from './phrasesPanel';
 import { roleEdit } from './rolesMessages';
@@ -160,7 +147,7 @@ import { countChatPresetWrites, flushChatPresetEdits, onChatPresetsRedraw, prune
 import { snapBackAfter, TypedWrites } from './typedWrite';
 import { presetEdit } from './chatPresetsMessages';
 import { ModelPrice, PriceTable, priceFor } from './modelPrices';
-import { billedRoute, cardPrices, PRICE_BOOK } from './priceBook';
+import { billedRoute, PRICE_BOOK } from './priceBook';
 import {
   ConfigReader,
   roleRecordUpdate,
@@ -236,13 +223,10 @@ import {
   rowBelongsTo,
 } from './teamServers';
 import { TeamServerState, slotSentence } from './teamServerView';
-import { access } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { asText } from './asText';
 import { notify, notifyAndAsk, notifyOnce } from './notify';
-import { chosenRoot, coaiDataDir, dataSideName, whereData, type DataLocation } from './dataDir';
-import { alsoWatchDataDirectories } from './alsoWatch';
-import { usableDirs, watchedDirs, type WatchedDir } from './escalationDirs';
+import { coaiDataDir } from './dataDir';
 import { consultationsHtml } from './roundsLog';
 import { CLOSE_CHOICES, refusalIn, SERVER_TOO_OLD } from './consultations';
 import { closeTarget } from './consultKind';
@@ -251,7 +235,6 @@ import { ConsultTab } from './consultTab';
 import { isOwnToken } from './roundStores';
 import { CALLER_KINDS, ConsultSettings, ResolvedConsultant } from './consultSettings';
 import {
-  executableFor,
   VendorInstall,
   vendorInstall,
   updateFor,
@@ -292,6 +275,7 @@ const MINT_BACKOFF_MS = 10 * 60 * 1000;
  * listener render — still settles well inside the half second before its mark would show.</p>
  */
 const SETTLE_GRACE_MS = 250;
+
 
 /** What the panel answers before `extension.ts` has handed it the window's feature cache: no claim about the binary. */
 const NO_CACHE_YET: BinaryFeatures = { features: [], why: 'the window has not handed the panel its feature cache', settled: false };
@@ -442,17 +426,6 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    */
   private readonly storeReach = new StoreReach(reachable);
 
-  private codexModels: ModelChoice[] = [];
-  /**
-   * What `agy models` last listed, and when it was asked.
-   *
-   * <p>Asked rather than remembered, because the remembered list went a model generation stale in
-   * silence — the operator found Gemini 3.8 Flash missing from the dropdown while the CLI had been
-   * listing it. Asked at most once an hour, because it is a process and a network call, and a
-   * subscription does not gain models between two repaints.</p>
-   */
-  private agyModels: ModelChoice[] = [];
-  private agyCheckedAt = 0;
   /** Engines probed for CONSULTANT endpoints, keyed by the endpoint the row stores. */
   private consultEngines: Record<string, LocalEngine> = {};
   private consultEngineAt: Record<string, number> = {};
@@ -475,7 +448,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // EVERY surface showing the figures is told, not only the sidebar: a refresh used to end with `this.render()`,
     // which repaints the sidebar alone and returns early when none is held, so the page never heard (1.1).
     changed: () => {
-      void this.render();
+      this.landed();
       this.onTeamUsageChanged();
     },
   });
@@ -521,32 +494,12 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     stale: boolean;
     contract?: number | undefined;
   }> = {};
-  /** The newest published server version, and when GitHub last answered. */
-  private latestServer = '';
-  /** The newest published Team-server version, shown to admins only. Read-only: it is deployed. */
-  private latestTeamServer = '';
-  private latestCheckedAt = 0;
   /**
    * What this window runs on — Windows, WSL2, WSL1, a native Linux host or a Mac — asked of the kernel ONCE, when the panel is
    * made, and never rejecting (`hostKind`). The Models cards read it through the state (a Vibe card on a native Linux host
    * says it is refused, never "update coai-mcp"), and ⤓ / ⟳ read it for their note.
    */
   private readonly hostKindHere: Promise<HostKind> = hostKind();
-  /** Each vendor's installed and published CLI version, and when they were last read. */
-  private cliStatus: Record<string, CliStatus> = {};
-  private cliCheckedAt = 0;
-  /**
-   * The local engine as last probed, for WHICH endpoint, and when.
-   *
-   * <p>The endpoint is part of the key, not a detail. Without it a probe still in flight for
-   * endpoint A can land after the person has typed endpoint B and populate B's row with A's models
-   * — raised by this product's own gate on the plan for this feature.</p>
-   *
-   * <p><b>And so is the vendor id.</b> These were three scalars, one engine for the whole panel,
-   * looked up with `vendors.find(v => v.runtime === 'local')` — so a second local reviewer showed
-   * the first one's models. Found by Claude Sonnet 5, 2026-09-02.</p>
-   */
-  private localEngines: Record<string, LocalEngine> = {};
   /**
    * What an endpoint row's ≡ last brought back, per row id — kept in memory only, and used by the card
    * only while the row still has the base URL and key it was asked with (`listingFor`). At most one
@@ -559,8 +512,6 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * number did that job too, and the code round showed it could never fire behind this guard.)
    */
   private readonly askingEndpoints = new Set<string>();
-  private localProbedEndpoints: Record<string, string> = {};
-  private localCheckedAt: Record<string, number> = {};
   /** The discovery payload last written, so an unchanged one is not written again. */
   private discoveryWritten = '';
   /** Whether the failure below has already been said. Once a session, never once a render. */
@@ -583,6 +534,15 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * A write's settle waits up to {@link SETTLE_GRACE_MS} for the configuration listener's render before starting one.
    */
   private readonly renders = new RenderTracker((number) => this.renderNow(number), SETTLE_GRACE_MS);
+
+  /** A page was opened or looked at again: the next attempt reads what is old behind what it paints. Kept until an attempt has taken it. */
+  private afreshOwed = false;
+
+  /** Somebody other than a landed answer asked for a render since the last paint: that paint goes to every page, also to one somebody is in. */
+  private fullPaintOwed = false;
+
+  /** All that is slow to know, each read on its own (issue #1291). No render waits for one of them. */
+  private readonly reads: PanelReads;
 
   /** What the pages posted and the host has not finished — what their busy marks are drawn from (`inFlight.ts`). */
   private readonly inFlight = new InFlight<SurfaceSlot>(() => Date.now());
@@ -608,18 +568,25 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     this.unbindCounts = [countRoleWrites, countChatPresetWrites, countPhraseWrites].map((bind) => bind(this.writeCount));
     this.consultPrompt = new ConsultPromptFile(dataDir);
     this.qconsult = new QconsultHost(dataDir);
+    this.reads = new PanelReads({
+      storage: context.globalStorageUri, memory: context.globalState, consultPrompt: this.consultPrompt, qconsult: this.qconsult,
+      features: () => this.features,
+      pricesRefreshed: () => { this.pricesRefreshed?.(); },
+      mark: measureMark,
+      repaint: () => { void this.fill(); },
+    });
     this.roundsLog_ = new RoundsLogCache(context);
     this.roundCounts = this.roundCountsOf(dataDir);
     this.claudeProbes = new ClaudeProbeCache({
       dataDir,
-      render: () => this.render(),
+      render: () => this.fill(),
       watched: () => anyHeld(this.slots),
     });
     this.consultantHealth = this.healthPanel(dataDir);
     this.backup = new BackupPanel({
       context: this.context,
       storage: this.context.globalStorageUri,
-      render: () => { void this.render(); },
+      render: () => { this.landed(); },
       currentFolder: () => settingsFrom(this.read(vscode.workspace.getConfiguration('coai'))).backupDirectory,
     });
   }
@@ -640,7 +607,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   /** The consultant and model checks' host: the caller kinds' checks, and each catalog row's (the "one model catalog" plan E3.3).*/
   private healthPanel(dataDir: vscode.Uri): ConsultantHealthPanel {
     return new ConsultantHealthPanel({
-      dataDir, storage: this.context.globalStorageUri, render: () => { void this.render(); },
+      dataDir, storage: this.context.globalStorageUri, render: () => { this.landed(); },
       modelRows: () => this.vendorsHere(),
       // The further consultants the stored setting names now: their check files are watched and a press of their Check is placed against them (E2.S4).
       furtherConsultants: () => furtherConsultants(asRecord(this.read(vscode.workspace.getConfiguration('coai'))('consultants'))),
@@ -671,7 +638,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // A new document has nothing in it: the render that finds it paints it first from what is known (`paintSidebarFirst`).
     view.onDidDispose(() => { this.sidebar.detach(view); });
     // Shown again: a paint a hidden document somebody typed in was refused is wanted now, and comes through the normal question.
-    view.onDidChangeVisibility(() => { if (view.visible) { void this.render(); void this.otherGates.look(); } });
+    view.onDidChangeVisibility(() => { if (view.visible) { void this.renderAfresh(); void this.otherGates.look(); } });
     // The gate lists: read now and every five seconds while the sidebar is on screen (issue #1174). The other sides wait for the first tick, so that no window start pays for `wsl.exe` (issue #1217).
     this.readGates();
     if (this.otherGates.state() !== 'reading') {
@@ -688,8 +655,8 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
      // resolves a webview view lazily, so in a window where nobody opened this panel there was
      // nothing watching the settings and nothing mirroring them to the server. It now lives in
      // `activate`, which runs whether or not anyone looks at a webview. Registering it here also
-     // added a second listener every time the view was disposed and resolved again.
-    void this.render();
+    // added a second listener every time the view was disposed and resolved again.
+    void this.renderAfresh();
   }
 
   /**
@@ -758,7 +725,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   private async refreshRoundCounts(): Promise<void> {
     // The reach probe runs beside the counts, off the render: a dead share costs one bounded check and a repaint, never a stall.
     if (await refreshCountsAndReach(this.roundCounts, this.storeReach, otherDirectories(this.dataDir.fsPath))) {
-      void this.render();
+      this.landed();
     }
   }
 
@@ -1187,7 +1154,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   }
 
   private gatesLanded(): void {
-    void this.render();
+    void this.fill();
     this.onGatesChanged();
   }
 
@@ -1453,7 +1420,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       const found = raced.inTime ? raced.value : UNREADABLE_GLANCE;
       if (JSON.stringify(found) !== JSON.stringify(this.notificationsGlance)) {
         this.notificationsGlance = found;
-        await this.render();
+        this.landed();
       }
     }, (reason: unknown) => {
       console.error('ConnectOtherAIs: the notification ledgers could not be counted', reason);
@@ -1518,7 +1485,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
           this.consultEnginesShown = probed;
           this.consultEnginesInFlight = false;
 
-          return changed ? this.render() : undefined;
+          return changed ? this.landed() : undefined;
         },
         (error: unknown) => {
           this.consultEnginesInFlight = false;
@@ -1587,7 +1554,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       this.providersFrom = executable;
       await this.tellTheWatch(answer);
       if (changed) {
-        await this.render();
+        this.landed();
       }
     } finally {
       this.providersInFlight = false;
@@ -1657,15 +1624,14 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // decides whether it resumes (the whole-branch review, N2).
     panel.onDidChangeViewState(() => {
       embedded.changed();
-      if (panel.visible) { void this.render(); } else { this.consultantHealth.pause(); this.backup.pause(); void this.settleEdits(); }
+      if (panel.visible) { void this.renderAfresh(); } else { this.consultantHealth.pause(); this.backup.pause(); void this.settleEdits(); }
     });
     panel.webview.onDidReceiveMessage((m: PanelMessage) => { this.receive(this.settingsTab, m); });
-    // The litter rows an older build wrote are cleared when the page that lists the chat's models opens, as the presets
-    // tab cleared them (E5.1c's code round) — awaited before the first paint, so it never draws a row being removed. A
-    // cleanup that cannot run is said, and the tab paints anyway.
-    void pruneDeadModelRows()
-      .catch((error: unknown) => { console.error('ConnectOtherAIs: the unusable model presets could not be cleared', error); })
-      .then(() => this.render());
+    // The litter rows an older build wrote are cleared when the page that lists the chat's models opens, as the presets tab cleared them (E5.1c's code
+    // round). Beside the first paint, not before it (issue #1291): removing one is a change of the settings, which draws the page again. A cleanup that
+    // cannot run is said.
+    pruneDeadModelRows().catch((error: unknown) => { console.error('ConnectOtherAIs: the unusable model presets could not be cleared', error); });
+    void this.renderAfresh();
   }
 
   /** A place was chosen on the open Settings page, by a press on it or by a command that names one (`settingsPlace.ts`). */
@@ -1816,6 +1782,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   /** The panel is going away: whatever is still in flight is settled as not done, so no page is left marked busy. */
   dispose(): void {
     settleEverything(this.inFlight);
+    this.reads.dispose();
     this.consultantHealth.dispose();
     this.backup.dispose();
     this.rolesRedraw.dispose();
@@ -1829,7 +1796,39 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * carried it. Renders still run side by side: one stalled on a slow fetch must not hold up the next paint.
    */
   render(): Promise<void> {
+    this.fullPaintOwed = true;
+
     return this.renders.run();
+  }
+
+  /** The same for a page that was opened or shown again, and when something outside changed: what is old is read again behind what is known. */
+  renderAfresh(): Promise<void> {
+    this.afreshOwed = true;
+
+    return this.render();
+  }
+
+  /** A render that only fills in an answer. */
+  private fill(): Promise<void> {
+    return this.renders.run();
+  }
+
+  /** An answer nobody waits for has come. Those that come together are one repaint, and none of them lands under a control somebody is in. */
+  private landed(): void {
+    this.reads.repaintSoon();
+  }
+
+  /** The installed server is another file now: its version, what it takes, and what only it can read are asked again at once. */
+  async serverChanged(): Promise<void> {
+    this.forgetQconsultRootAnswers();
+    await this.reads.refresh('server', 'features', 'bugz', 'qconsultPlaces');
+    await this.render();
+  }
+
+  /** The pasted block in this workspace was changed by a command of this window. */
+  async snippetChanged(): Promise<void> {
+    await this.reads.refresh('snippet');
+    await this.render();
   }
 
   /** The render that is measured: the first one that finds a view. Its number is kept; any other render's `step` marks nothing. */
@@ -1839,108 +1838,6 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     this.measuredRender ||= number;
 
     return this.measuredRender === number ? (name) => { measureMark(name); } : () => undefined;
-  }
-
-  /**
-   * The sidebar's first paint and the fill of its slow cards (`firstPaint.ts`), before the render reads anything else.
-   *
-   * <p>The M2 of the cold-start measurement ends at the sidebar's `ready`, and a document comes only with the first paint — which used to wait for
-   * every read of the whole state. The sidebar draws almost none of them, so it is painted from what is known, and the Settings page (not painted
-   * from this) and the rest of the state come after, in the render that follows. Only the FIRST render of a document does this; a document already
-   * painted is repainted by the ordinary path alone.</p>
-   *
-   * @returns what the fill read, for the render's state to reuse; `undefined` when the sidebar needed no first paint
-   */
-  private async paintSidebarFirst(
-    number: number, settings: CoaiSettings, vendors: readonly Vendor[], step: (name: OldMark) => void, fillFresh: () => boolean,
-  ): Promise<{ readonly bugz: BugCorpus; readonly localEngines: Record<string, LocalEngine> } | undefined> {
-    if (this.sidebar.hasPainted() || this.sidebar.view === undefined) {
-      return undefined;
-    }
-    let kept: { readonly bugz: BugCorpus; readonly localEngines: Record<string, LocalEngine> } | undefined;
-    await paintSidebarInStages({
-      first: async () => {
-        const state = sidebarState(await this.sidebarKnown(settings, vendors));
-        step('renderSessions');
-
-        return state;
-      },
-      paintFirst: (state) => {
-        if (!this.sidebar.hasPainted()) {
-          this.paintSidebarOnly(state);
-          measureMark('firstPaint');
-        }
-      },
-      fill: async (first) => {
-        const { bugz, localEngines } = kept = await this.sidebarSlow(vendors, step);
-
-        return filledSidebarState(first, {
-          bugz, localEngines, rankByRuntime: await this.rankByRuntime(),
-        });
-      },
-      paintFill: (state) => {
-        if (!this.renders.superseded(number) && fillFresh()) {
-          this.paintSidebarOnly(state);
-          measureMark('firstData');
-        }
-      },
-    });
-
-    return kept;
-  }
-
-  /** What the sidebar is drawn from without waiting for anything slow: the settings, the rows, the sessions (local files) and the caches. */
-  private async sidebarKnown(settings: CoaiSettings, vendors: readonly Vendor[]): Promise<SidebarReads> {
-    const sessions = await this.readSessions();
-
-    return {
-      ...this.sidebarCaches(),
-      settings,
-      vendors: vendors.filter(isReviewerRow),
-      catalogRows: vendors,
-      sessions,
-      rankByRuntime: this.rankByRuntimeKnown(),
-      hostKind: await this.hostKindHere,
-      bugz: undefined,
-    };
-  }
-
-  /** The live regions' own caches and the rest of what the host already holds in memory — read, never asked. */
-  private sidebarCaches(): Pick<SidebarReads, 'openSections' | 'notifications' | 'gates' | 'otherGates' | 'gateAsker' | 'phrases' | 'localEngines'> {
-    return {
-      openSections: this.openSections,
-      notifications: this.notificationsGlance,
-      gates: this.gates,
-      otherGates: this.otherGates.state(),
-      gateAsker: this.gateAsker(),
-      phrases: this.phrases(),
-      localEngines: this.localEngines,
-    };
-  }
-
-  /** The reads only the sidebar's cards wait for: the corpus (a spawn) and the local engines (probes of ports). */
-  private async sidebarSlow(vendors: readonly Vendor[], step: (name: OldMark) => void): Promise<{ readonly bugz: BugCorpus; readonly localEngines: Record<string, LocalEngine> }> {
-    const bugz = await this.bugz();
-    step('renderBugz');
-    const localEngines = await this.probeLocalEngines(vendors);
-    step('renderLocalEngines');
-
-    return { bugz, localEngines };
-  }
-
-  /** Whether the installed server ranks by runtime, asking the binary for its feature list (a spawn the first time). */
-  private async rankByRuntime(): Promise<boolean> {
-    return hasFeature(await this.binaryFeatures(), FEATURES.bugzRuntime);
-  }
-
-  /** The same, from what the binary last settled on saying — never a spawn, so the first paint may ask it. */
-  private rankByRuntimeKnown(): boolean {
-    return hasFeature({ features: this.features?.known() ?? [], why: '', settled: false }, FEATURES.bugzRuntime);
-  }
-
-  /** Paints the sidebar alone, from a state that never carries what the Settings page draws, and marks the document painted. */
-  private paintSidebarOnly(state: PanelState): void {
-    paintEach([this.sidebar], (slot) => this.pageFor(slot, state), { type: 'live', ...liveRegions(state) });
   }
 
   /**
@@ -1959,10 +1856,22 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     }, this.laterRender);
   }
 
+  private takeAfresh(): boolean {
+    const owed = this.afreshOwed;
+    this.afreshOwed = false;
+
+    return owed;
+  }
+
   /** The render deferred when steady writes made every read old: ONE timer, kept while pending, dropped with the panel. */
   private readonly laterRender = new DeferredRender(() => { void this.render(); });
 
-  /** One attempt of the render: the configuration, the sessions, the ledger and the probes, then the paint — or the decision not to paint yet. */
+  /**
+   * One attempt of the render: the configuration and what is known, then the paint — or the decision not to paint yet.
+   *
+   * <p>It waits for NOTHING (issue #1291). Whatever is slow — a process, the network, a file — is read by `panelReads.ts` on its own, drawn as "Reading…" until
+   * it is there, and asks for one more render when it lands. So the page is there at once, and a saved setting is shown without reading any of it again.</p>
+   */
   private async renderAttempt(number: number, step: (name: OldMark) => void, noted: number, retries: number): Promise<PaintDecision> {
     // Never render from a configuration this panel has not finished writing. Blur fires `change`
     // and then `focusout`, and the render the release asks for would otherwise overtake the write
@@ -1977,91 +1886,53 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // (`renderFresh` has waited, and passes the count noted then.)
     const decide = (): PaintDecision => paintDecision(this.writeCount, noted, retries, this.anyPainted());
     step('renderWrites');
-    // The per-step table of the cold-start measurement: the FIRST render that finds a view marks each awaited read of the state (a cheap push, nothing else).
-    const after = <T>(name: OldMark, value: T): T => {
-      step(name);
-
-      return value;
-    };
     const config = vscode.workspace.getConfiguration('coai');
     // THIS side's settings, like the vendors on the next line: a side that keeps its own settings runs with its
     // overlay, and a page drawn from the shared layer showed values it does not run with.
     const settings = settingsFrom(this.read(config));
     const vendors = vendorsFrom(this.read(config)('vendors'));
-    // The sidebar is painted BEFORE the slow reads below, and filled when its own slow cards land (`firstPaint.ts`); what it read is kept for the state.
-    const staged = await this.paintSidebarFirst(number, settings, vendors, step, () => decide() === 'paint');
-    if (decide() === 'again') {
-      return 'again';
-    }
-    this.codexModels = await this.readCodexModels();
-    this.agyModels = await this.readAgyModels(vendors);
-    step('renderCliModels');
-    // The published version is read FIRST because the server's status is stated against it — and
-    // both belong to the side this extension host is running on, never to "the machine".
-    const published = await this.publishedVersion();
-    step('renderPublished');
-    const sessions = await this.readSessions();
-    step('renderSessions');
-    // A round that stopped running since the last paint brings the round count forward; the read itself is not awaited
-    // here — the cards draw the cached count, and a read that lands repaints (story 2.4, never a spawn per render).
+    const settingsOpen = this.newPageCanShow();
+    const known = this.reads.known({ vendors, settings, settingsOpen, afresh: this.takeAfresh() });
+    // Never awaited here — the cards draw the cached count, and a read that lands repaints (story 2.4, never a spawn per render).
     // Only while the Settings page is open: its Models cards are the one surface here that draws the count, and the
     // Review rounds page refreshes on its own tick — a sidebar-only render need not spawn anything (CodeRabbit, #750).
-    this.roundCounts.noteFinishedRounds(finishedRounds(sessions));
-    if (this.settingsTab.view !== undefined) {
+    if (settingsOpen) {
       void this.refreshRoundCounts();
+      this.refreshRoleModels();
     }
     // Display only (the "one model catalog" plan E1.4): a row that exists for its catalog uses alone is not a reviewer. Every
     // write reads the rows afresh, so a hidden row is never dropped by one. The Models cards are priced per ROW from every
     // row (`cardPrices`), so this list no longer decides prices.
     const shown = vendors.filter(isReviewerRow);
-    // Once for the state: two awaits could each see a different answer if one landed in between (epic 3's code round).
-    const features = await this.binaryFeatures();
-    const server = await serverOnThisSide(this.context.globalStorageUri, this.context.globalState, published);
-    step('renderFeatures');
     const state = {
       settings,
       vendors: shown,
       // The Settings page draws every row (the "one model catalog" plan E4): `vendors` above is the reviewers only.
       catalogRows: vendors,
-      ...after('renderNewPageReads', await this.newPageReads(server)),
+      ...known,
+      roleModels: settingsOpen ? this.roleModelsShown() : undefined,
       // The data folder's last move (E4.5), which survives a reload so the delete can be offered — a read of memory.
       lastDataMove: moveShown(this.context),
-      codexModels: this.codexModels,
-      agyModels: this.agyModels,
       // Never awaited. The probe is four real requests to a real CLI; a render that waited for one
       // would be a panel that hangs for half a minute the first time it is opened on a new machine.
       claudeProbe: this.claudeProbes.answer(vendors, settings.consult),
       askingClaude: this.claudeProbes.looking,
-      server,
-      hostKind: after('renderHostKind', await this.hostKindHere),
       side: sideLabel(vscode.env.remoteName, process.env['WSL_DISTRO_NAME']),
       perSide: this.perSide(config),
       // Read from globalState on EVERY render (E2.2): a side another window stamped appears at the next repaint.
       sides: { here: this.sideHere(), seen: sidesIn(this.context.globalState, Date.now()), mode: pathFieldsModeOf(config.get('pathFieldsPerSide')), now: Date.now() },
       gateView: gateViewFrom((setting) => config.get(setting)),
       openSections: this.openSections,
-      sessions,
       // Never awaited: the probe and the watcher land on their own and repaint (epic 5 of the consultant plan). Only while
       // the Consultant tab is SHOWING — --consultants asks every CLI its version — and paused otherwise (the review, N2).
       consultantHealth: this.consultantHealth.stateWhile(consultantTabShowing(this.settingsTab.view?.visible === true, heldSettingsTab())),
       // Never awaited, like the line above: the probe lands on its own and repaints; only while Setup › MCP server is SHOWING, paused otherwise (E4.S2).
-      backup: this.backup.stateWhile(backupBlockShowing(this.settingsTab.view?.visible === true, heldSettingsTab()), settledFeatures(features), settings.backupSchedule, settings.backupDirectory),
+      backup: this.backup.stateWhile(backupBlockShowing(this.settingsTab.view?.visible === true, heldSettingsTab()), known.serverFeatures, settings.backupSchedule, settings.backupDirectory),
       consultAlsoMemory: this.alsoMemory(asRecord(this.read(config)('consultants'))),
-      usage: this.remembered(after('renderUsage', await this.readUsage())),
-      usageWindow: this.usageWindow,
-      latestServerVersion: published,
-      latestTeamServerVersion: this.latestTeamServer,
-      storage: after('renderStorage', await whereThisWindowKeepsItsData()),
-      cliStatus: after('renderCliStatus', await this.vendorCliStatus(vendors)),
-      cardPrices: after('renderCardPrices', await this.cardPrices(vendors)),
       roundsSnapshot: this.roundCounts.current(),
       // Story 6.2 of the "every round is counted" plan: the plan prices as stored, and the last one refused at its card.
       planPrices: planPricesFrom(config.get(PLAN_PRICES_SETTING)),
       planPriceRefusal: this.planPriceRefusal,
-      snippetStatus: after('renderSnippet', await pastedSnippetStatus(settings.conventionsSource)),
-      consultPrompt: await this.consultPrompt.readConsultPrompt(),
-      qconsultPromptOverrides: after('renderPrompts', await this.qconsult.overrides()),
-      qconsultPlaces: after('renderPlaces', await this.qconsult.places(settings.qconsult.roots)),
       // Which rows' CLI paths this side skips as the other side's — asked of the disk HERE (paths per side, E1.5).
       otherSideClis: otherSideClis(vendors, hostExecutableSide()),
       // The paths of this side that are missing or unanswerable, as the watch last published them (E5.4): the marks
@@ -2079,11 +1950,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       gates: this.gates,
       otherGates: this.otherGates.state(),
       gateAsker: this.gateAsker(),
-      localEngines: after('renderLocalEngines', staged?.localEngines ?? await this.probeLocalEngines(vendors)),
-      rankByRuntime: hasFeature(features, FEATURES.bugzRuntime),
-      // The Settings page (the "one model catalog" plan E3): what the binary takes once it has said, when each new
-      // control was first seen, and the clock its "new" marks are measured against.
-      serverFeatures: settledFeatures(features),
+      // The Settings page (the "one model catalog" plan E3): when each new control was first seen, and the clock its "new" marks are measured against.
       // A workspace's own When-the-rounds-run-out, which wins over the choice shown (`onExhaustedPanel.ts`, the gate section).
       workspacePolicy: this.workspacePolicy(config),
       firstSeen: this.context.globalState.get<Record<string, number>>(FIRST_SEEN_KEY) ?? {},
@@ -2100,9 +1967,6 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       // than cached — so awaiting this would put that whole cost on every repaint. It repaints when
       // it lands. (codex and gemini UxDxPerformance, this round.)
       enginesByEndpoint: this.consultEnginesAnswer(settings.consult),
-      // The corpus and the last run, cached for a few seconds: this is a process spawn and a
-      // repaint is frequent. It is what puts a running collect on the screen without a poller.
-      bugz: after('renderBugz', staged?.bugz ?? await this.bugz()),
       teamServers: this.teamServerStates(config),
       providers: this.providerHealth(),
       // From the person's own settings, exactly as the COMMAND reads it — not through the per-side
@@ -2119,15 +1983,6 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       phrases: this.phrases(),
     };
 
-    // What this panel DISCOVERED, left where the chat command can read it. Three of the four model
-    // sources are fetched — the codex and agy CLIs' own lists and a Team server's allowlist — and
-    // every fetch happens here. The command cannot repeat them to open a tab, so without this it
-    // builds its catalog empty and a model chosen in the section above resolves to nothing, opening
-    // the conversation on the row's own model instead. Written on every render, so it is as fresh as
-    // the panel is.
-    await this.rememberDiscovery(state);
-    step('renderDiscovery');
-
     // Two update paths, and which one runs is the whole fix for the pickers.
     //
     // Assigning `webview.html` RELOADS the webview, and a reload closes any open dropdown. The
@@ -2138,13 +1993,6 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // So a change to the CONTROLS repaints (rare, and always the person's own doing), while the
     // live regions — the round in flight, a question waiting on an answer — are posted as HTML
     // and patched into place, touching nothing else.
-    // Re-read AFTER the awaits above: every `await` is a place the event loop can run `onDidDispose`,
-    // so the check at the top of this method proves nothing by the time we get here. Each slot answers
-    // for its own view from here on, disposal included.
-    if (!anyHeld(this.slots)) {
-      return 'paint';
-    }
-
     // Started here rather than inside the state assembly: it is two files and a watermark, and a
     // render that waited for them would be a panel that hangs on a NAS. It repaints itself when
     // the answer lands and only if the answer changed, which is what stops the loop.
@@ -2168,12 +2016,22 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // not left blank); the rest is read again, or left to a later render (`writeCount.ts`, `freshRender.ts`).
     const decision = decide();
     if (decision !== 'paint') {
-      paintEach(this.slots.filter((slot) => !slot.hasPainted()), (slot) => this.pageFor(slot, state), live);
+      this.paintSlots(this.slots.filter((slot) => !slot.hasPainted()), state, live);
       return decision;
     }
-    paintEach(this.slots, (slot) => this.pageFor(slot, state), live);
-    // The first state with its data handed to the webview, which is where M3 (command -> first data) ends. The sidebar's own cards may have been filled earlier.
-    measureMark('firstData');
+    const waiting = this.fullPaintOwed ? [] : this.slots.filter((slot) => slot.focus() !== undefined);
+    this.fullPaintOwed = false;
+    this.paintSlots(this.slots.filter((slot) => !waiting.includes(slot)), state, live);
+    // A repaint that only fills in an answer never lands under a control somebody is in, not even when the hold of the focus has run out: an open
+    // dropdown would close. Its live regions are patched in place as ever, and leaving the control renders (`focusSaid`), which draws the rest.
+    waiting.forEach((slot) => { slot.post(live); });
+
+    // What this panel DISCOVERED, left where the chat command can read it. Three of the four model
+    // sources are fetched — the codex and agy CLIs' own lists and a Team server's allowlist — and
+    // every fetch happens here. The command cannot repeat them to open a tab, so without this it
+    // builds its catalog empty and a model chosen in the section above resolves to nothing, opening
+    // the conversation on the row's own model instead. Asked at every render, written when it changed, and never waited for.
+    this.discoveryKept = this.discoveryKept.then(() => this.rememberDiscovery(state));
 
     // Never awaited: the section draws from what is already known, and this repaints when it
     // lands. A render that waited on a Team server would be a panel that hangs when one is slow.
@@ -2182,98 +2040,28 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     return 'paint';
   }
 
+  /** Hands the state to these pages, and names the two moments of the cold-start measurement: the sidebar's first page, and the first one with all its slow cards in it. */
+  private paintSlots(slots: readonly (typeof this.slots)[number][], state: PanelState, live: object): void {
+    const first = !this.sidebar.hasPainted();
+    paintEach(slots, (slot) => this.pageFor(slot, state), live);
+    if (first && this.sidebar.hasPainted()) {
+      measureMark('firstPaint');
+    }
+    if (!this.dataShown && slots.includes(this.sidebar) && this.sidebar.hasPainted() && sidebarFilled(state)) {
+      this.dataShown = true;
+      measureMark('firstData');
+    }
+  }
+
+  private dataShown = false;
+
+  /** The writes of the discovered models, one after another: an older one that ends last would put its shorter list back. */
+  private discoveryKept: Promise<void> = Promise.resolve();
+
   /** Whether any document this render would paint has been painted before — somebody may have typed in it. */
   private anyPainted(): boolean {
     return this.slots.some((slot) => slot.hasPainted());
   }
-
-  /**
-   * The local model engine, probed only when a local reviewer is actually configured.
-   *
-   * <p>Only then, and that is deliberate: probing two ports on every repaint of every panel would
-   * be this extension knocking on a developer's own machine for a feature they are not using.</p>
-   *
-   * <p>Cached for a minute rather than half an hour, unlike the CLI versions: somebody who has just
-   * started Ollama, or just pulled a model, expects the list to notice. A minute is short enough to
-   * feel live and long enough that a repaint storm costs one probe.</p>
-   *
-   * <p>An endpoint somebody TYPED is asked directly and nothing else is probed — they have said
-   * where it is, and looking elsewhere would be second-guessing them.</p>
-   */
-  private async probeLocalEngines(vendors: readonly Vendor[]): Promise<Record<string, LocalEngine>> {
-    // One Windows-side question per PASS, shared by every local row. It used to be asked once per
-    // row: ten local reviewers on a machine where nothing answers meant ten interop launches, all
-    // asking the same box the same thing. Held for the pass and dropped at the end of it, because
-    // caching a failed answer is what the row-level cache deliberately does not do either.
-    this.windowsSideThisPass = undefined;
-    const probed: Record<string, LocalEngine> = {};
-    for (const vendor of vendors.filter((v) => v.runtime === 'local')) {
-      const engine = await this.probeLocalEngine(vendor);
-      if (engine !== undefined) {
-        probed[vendor.id] = engine;
-      }
-    }
-    this.windowsSideThisPass = undefined;
-
-    return probed;
-  }
-
-  /** The Windows-side answer for THIS pass, asked at most once and never kept beyond it. */
-  private windowsSideThisPass: Promise<string> | undefined = undefined;
-
-  private windowsSideOnce(): Promise<string> {
-    this.windowsSideThisPass ??= windowsSideEngine();
-
-    return this.windowsSideThisPass;
-  }
-
-  private async probeLocalEngine(vendor: Vendor): Promise<LocalEngine | undefined> {
-    const A_MINUTE = 60 * 1000;
-    const wanted = vendor.baseUrl.length > 0 ? openAiBaseOf(vendor.baseUrl) : '';
-    const cached = this.localEngines[vendor.id];
-    // A probe that found NOTHING is not cached, and that is the fix for the other half of the
-    // finding: somebody opens the panel, sees "no local engine answered", starts Ollama, and would
-    // otherwise wait out the TTL staring at a stale sentence. Two connection refusals cost
-    // nothing, so the empty answer is simply re-asked. A successful probe is cached, because
-    // listing models on every repaint is what the cache is for.
-    const fresh = Date.now() - (this.localCheckedAt[vendor.id] ?? 0) < A_MINUTE && (cached?.reachable ?? false);
-    if (cached !== undefined && fresh && this.localProbedEndpoints[vendor.id] === wanted) {
-      return cached;
-    }
-
-    this.localCheckedAt[vendor.id] = Date.now();
-    this.localProbedEndpoints[vendor.id] = wanted;
-    const engine = wanted.length > 0
-      ? await probeEngine(wanted)
-      : await discoverEngine(undefined, undefined, () => this.windowsSideOnce());
-    // The endpoint may have changed WHILE this probe was in flight; the answer then belongs to a
-    // configuration nobody is looking at any more, and showing it would be worse than showing
-    // nothing. The next repaint probes the current one.
-    const current = this.vendorsHere()
-      .find((v) => v.id === vendor.id);
-    const currentWanted = current === undefined ? ''
-      : current.baseUrl.length > 0 ? openAiBaseOf(current.baseUrl) : '';
-    if (currentWanted !== wanted) {
-      this.localCheckedAt[vendor.id] = 0;
-
-      return cached;
-    }
-    this.localEngines[vendor.id] = engine;
-
-    return engine;
-  }
-
-  /**
-   * How old the snippet pasted into this workspace is.
-   *
-   * <p>The same four instruction files the SERVER reads for its conventions pass — a person pastes
-   * into whichever one their AI reads, and there is no reason for the two halves of this product to
-   * disagree about which those are.</p>
-   *
-   * <p>Only the workspace ROOT, and only files that exist. Walking a repository for a pasted block
-   * would be a filesystem crawl on every repaint to answer a question about one paragraph.</p>
-   */
-
 
   /**
    * The published list price of every model the vendors are currently set to.
@@ -2296,13 +2084,6 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     if (await PRICE_BOOK.refresh()) {
       this.pricesRefreshed?.();
     }
-  }
-
-  /** The Models cards' prices, from the price service, after the same refresh the tabs' prices wait for. */
-  private async cardPrices(rows: readonly Vendor[]): Promise<Readonly<Record<string, ModelPrice>>> {
-    await this.refreshPriceTables();
-
-    return cardPrices(rows, (model, baseUrl) => PRICE_BOOK.priceOf(model, baseUrl));
   }
 
   private async modelPrices(vendors: readonly Vendor[], ledger: readonly string[] = []): Promise<Record<string, ModelPrice>> {
@@ -2451,71 +2232,6 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   }
 
   /**
-   * What each reviewer's CLI is, and what its vendor publishes.
-   *
-   * <p>Cached for half an hour, like the server's own update check and for the same reason: the
-   * panel repaints whenever anything changes, and an uncached read would spawn one process and open
-   * one connection PER VENDOR every time. Pressing the button clears the cache, so "I just
-   * updated it" is answered immediately rather than in twenty minutes.</p>
-   *
-   * <p>Nothing here can fail loudly. A CLI that is not installed, a machine with no network, a
-   * vendor with no official version source — each leaves its entry empty, and an empty entry is a
-   * grey button. Guessing would be worse: a button that lights up because a fetch failed is a
-   * button that lies.</p>
-   */
-  private async vendorCliStatus(vendors: readonly Vendor[]): Promise<Record<string, CliStatus>> {
-    const HALF_AN_HOUR = 30 * 60 * 1000;
-    if (Date.now() - this.cliCheckedAt < HALF_AN_HOUR) {
-      return this.cliStatus;
-    }
-    this.cliCheckedAt = Date.now();
-
-    const entries = await Promise.all(vendors.map(async (vendor) => [vendor.id, await this.oneCliStatus(vendor)] as const));
-    this.cliStatus = Object.fromEntries(entries);
-    // What the chat ledger names as the version a turn ran under — this answer, remembered, so a turn never spawns one.
-    rememberCliStatus(this.cliStatus);
-
-    return this.cliStatus;
-  }
-
-  private async oneCliStatus(vendor: Vendor): Promise<CliStatus> {
-    const source = versionSourceFor(vendor.runtime, hostPlatform(), process.arch === 'arm64' ? 'arm64' : 'x64');
-
-    const [installed, latest] = await Promise.all([
-      this.installedCliVersion(vendor),
-      source === undefined ? Promise.resolve('') : latestCliVersion(source),
-    ]);
-
-    return { installed, latest };
-  }
-
-  /**
-   * What the binary on this machine says when asked.
-   *
-   * <p>The vendor's CLI path wins over the bare name, exactly as the ▶ and ⤓ buttons do: the whole
-   * point of that field is that PATH could not answer, and asking the wrong binary its version
-   * would report a number for software the reviews do not run.</p>
-   */
-  private async installedCliVersion(vendor: Vendor): Promise<string> {
-    const executable = executableFor(vendor);
-    if (executable.length === 0) {
-      return '';
-    }
-
-    // On Windows the answer is usually `codex.cmd`, so the candidates are tried in order and the
-    // first that ANSWERS wins. A name that does not exist fails immediately with ENOENT, so this
-    // costs nothing when the first one is right.
-    for (const candidate of versionProbeCandidates(executable, hostPlatform())) {
-      const version = await askVersion(candidate);
-      if (version.length > 0) {
-        return version;
-      }
-    }
-
-    return '';
-  }
-
-  /**
    * A vendor's own CLI, in a terminal, with its usage command typed and waiting.
    *
    * <p>Typed rather than sent: pressing Enter is the person's decision, and a slash command
@@ -2576,7 +2292,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * version comes from the same probe the ⟳ colour was drawn from ({@link updateFor}).</p>
    */
   private async updateVendorCli(id: string): Promise<void> {
-    await this.openCliTerminal(id, 'update', updateFor(this.cliStatus));
+    await this.openCliTerminal(id, 'update', updateFor(this.reads.cliStatus(this.vendorsHere())));
   }
 
   private async openCliTerminal(
@@ -2689,9 +2405,11 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * resolves models the older way, not a sidebar that fails to render.</p>
    */
   private async rememberDiscovery(state: PanelState): Promise<void> {
+    const stored = discoveryFrom(this.context.globalState.get(DISCOVERY_KEY));
     const discovered = {
-      codex: state.codexModels,
-      agy: state.agyModels,
+      // A source that has not answered — still being read, or failed — keeps the list that was stored for it: an empty one would take the models from the chat.
+      codex: isKnown(state, 'codex') ? state.codexModels : stored.codex,
+      agy: isKnown(state, 'agy') ? state.agyModels : stored.agy,
       // The chat resolves its Claude list from this snapshot, so the probe rides in it. Without it
       // the picker offered every curated alias as though each had been confirmed, one surface away
       // from the panel saying which had.
@@ -3224,7 +2942,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
         }
         break;
       case 'checkForUpdate':
-        this.latestCheckedAt = 0;
+        await this.reads.refresh('server', 'published', 'publishedTeam');
         break;
       case 'restoreConsultPrompt':
         await this.consultPrompt.saveConsultPrompt('');
@@ -3247,22 +2965,21 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       case 'installVendorCli':
         if (id !== undefined) {
           await this.installVendorCli(id);
+          this.reads.stale('cli:', 'latest:');
         }
         break;
       case 'updateVendorCli':
         if (id !== undefined) {
-          this.cliCheckedAt = 0; // the button stops being green as soon as the version moves
           await this.updateVendorCli(id);
+          // The terminal only has the command typed in it: the version is asked again when the page is next shown, not before the command ran.
+          this.reads.stale('cli:', 'latest:');
         }
         break;
       case 'fixWslNetwork':
         await this.fixWslNetwork();
         break;
       case 'reprobeLocal':
-        // Clearing the cache is the whole action: the next render probes, because a probe that is
-        // not fresh is not reused. Nothing else to do and nothing to await beyond the repaint.
-        this.localCheckedAt = {};
-        await this.render();
+        await this.reads.refresh('engine:');
         break;
       case 'listEndpointModels':
         if (id !== undefined) {
@@ -3883,35 +3600,11 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   private static readonly COLLECT_TICK_MS = 3_000;
 
 
-  /** The corpus as last read, and when — the section repaints far more often than this changes. */
-  private bugzCache: BugCorpus = EMPTY_CORPUS;
-
-  private bugzAt = 0;
-
   /** The review window, held so a second press returns to it rather than opening another. */
   private review: BugzReviewPanel | undefined;
 
   /** The provider behind files opened at their revision — registered on the first press, see `revisionDocuments()`. */
   private revisions: RevisionDocuments | undefined;
-
-  /**
-   * What the corpus and the last run look like now.
-   *
-   * <p>Cached for a few seconds because a repaint is frequent and this is a process spawn. Setting
-   * {@link bugzAt} to zero is how a press of Collect says "ask again now" without a second path.</p>
-   */
-  private async bugz(): Promise<BugCorpus> {
-    const AGE_MS = 5_000;
-    if (Date.now() - this.bugzAt < AGE_MS) {
-      return this.bugzCache;
-    }
-
-    const server = serverPath(this.context.globalStorageUri);
-    this.bugzAt = Date.now();
-    this.bugzCache = server === undefined ? EMPTY_CORPUS : await readBugs(server.fsPath);
-
-    return this.bugzCache;
-  }
 
   /**
    * Ends a consultation by hand, because the AI that asked may never come back to say.
@@ -4053,31 +3746,9 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     return this.features?.of(serverPath(this.context.globalStorageUri)?.fsPath, serverRun) ?? Promise.resolve(NO_CACHE_YET);
   }
 
-  /** The MCP clients' config files, each read again only when it changed (E4.5). */
-  private readonly clients = new ClientReader();
-
   /** Whether the Settings page can be shown — its tab is open. */
   private newPageCanShow(): boolean {
     return this.settingsTab.view !== undefined;
-  }
-
-  /**
-   * What only the Settings page draws — the roles' prompt files (E4.3) and the MCP
-   * clients' config files (E4.5) — read only while that page can be shown, so a sidebar repaint reads no file.
-   */
-  private async newPageReads(server: ServerStatus): Promise<Pick<PanelState, 'roles' | 'mcpClients' | 'roleModels'>> {
-    if (!this.newPageCanShow()) {
-      return {};
-    }
-    const version = server.kind === 'absent' ? '' : server.version;
-    const folder = workspaceFolderPaths()[0] ?? '';
-    this.refreshRoleModels();
-
-    return {
-      roles: await rolesEmbedState(version),
-      mcpClients: await this.clients.read(clientFilesFor(os.homedir(), folder), folder),
-      roleModels: this.roleModelsShown(),
-    };
   }
 
   /** coai's role table as Setup › Role models last read it (issue #1163), the binary it came from, and when. */
@@ -4127,7 +3798,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       .then((read) => this.landRoleModels(executable, read))
       .finally(() => {
         this.roleModelsReading = false;
-        void this.render();
+        this.landed();
       });
   }
 
@@ -4138,7 +3809,12 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   }
 
   /** A change to the roles' shape redraws the Settings page's Roles & prompts (E4.3). */
-  private readonly rolesRedraw = onRolesRedraw(() => this.render());
+  private readonly rolesRedraw = onRolesRedraw(() => {
+    // The deletions that wait for a file are on the disk. Read behind what is shown: the redraw does not wait for it.
+    void this.reads.refresh('roles');
+
+    return this.render();
+  });
 
   /** The same for the chat presets, edited from the Settings page's Chat or the Chat presets tab (E4.6b). */
   private readonly chatPresetsRedraw = onChatPresetsRedraw(() => this.render());
@@ -4211,8 +3887,8 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       vendors: rows.filter(isReviewerRow),
       catalogRows: rows,
       settings: this.settings(),
-      localEngines: this.localEngines,
-      bugz: await this.bugz(),
+      localEngines: await this.reads.engines(rows),
+      bugz: await this.reads.bugz(),
       rankByRuntime: hasFeature(await this.binaryFeatures(), FEATURES.bugzRuntime),
     });
   }
@@ -4238,7 +3914,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     });
 
     while (!over) {
-      this.bugzAt = 0;
+      await this.reads.refresh('bugz');
       await this.render();
       await Promise.race([
         finished,
@@ -4262,7 +3938,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       });
     }
 
-    this.bugzAt = 0;
+    await this.reads.refresh('bugz');
     await this.render();
   }
   /**
@@ -4321,7 +3997,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       // different window onto the same database. Without this the count sat stale until something
       // unrelated repainted the panel. (Code round, gemini.)
       changed: async () => {
-        this.bugzAt = 0;
+        await this.reads.refresh('bugz');
         await this.render();
       },
       choose: (chat) => this.chooseInChat?.(chat) ?? Promise.resolve(),
@@ -4329,7 +4005,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
 
     await this.review.show();
     // The Bugz section shows how many are waiting, and a decision changes that.
-    this.bugzAt = 0;
+    await this.reads.refresh('bugz');
     await this.render();
   }
 
@@ -4385,7 +4061,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
 
     // The server and its key from ONE value, read the way the key was filed (bugzServerThisSide).
     const { server: where, key } = await contributorCredentialsFor(this.context.secrets, bugzServerThisSide(this.context));
-    const refusal = mayStart({ server: where, key, corpus: this.bugzCache });
+    const refusal = mayStart({ server: where, key, corpus: await this.reads.bugz() });
     if (refusal !== undefined) {
       await notify({
         as: 'warning',
@@ -4438,11 +4114,11 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
 
     while (!over) {
       await Promise.race([finished, new Promise((wake) => setTimeout(wake, PanelProvider.SEND_BEAT_MS))]);
+      await this.reads.refresh('bugz');
       await this.render();
     }
 
     const answer = await finished;
-    await this.render();
 
 
     // A send that WORKED is an outcome and a send that did not is a failure, which is the
@@ -5332,75 +5008,10 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * list we would have to keep up to date by hand.
    */
   /**
-   * The models this subscription actually has, from the CLI that knows.
-   *
-   * <p>Only when a vendor is set to that runtime — an installed `agy` nobody uses is not worth a
-   * process on every repaint — and only once an hour. Anything at all going wrong leaves the list
-   * empty, which the dropdown reads as "use the fallback and say so".</p>
-   */
-  private async readAgyModels(vendors: readonly Vendor[]): Promise<ModelChoice[]> {
-    const AN_HOUR = 60 * 60 * 1000;
-    if (!vendors.some((v) => v.runtime === 'antigravity')) {
-      return [];
-    }
-    if (Date.now() - this.agyCheckedAt < AN_HOUR && this.agyModels.length > 0) {
-      return this.agyModels;
-    }
-    this.agyCheckedAt = Date.now();
-    // This side's agy only: the row's per-side value first, a path spelled for the other OS skipped (paths per side E1.2, E3.1).
-    const agyRow = vendors.find((v) => v.runtime === 'antigravity');
-    const agy = (agyRow === undefined ? '' : executableOf(agyRow, hostExecutableSide())) || 'agy';
-    const { code, output } = await capture(unquoted(agy), ['models'], false, 20_000);
-
-    return code === 0 ? parseAgyModels(output) : [];
-  }
-
-  private async readCodexModels(): Promise<ModelChoice[]> {
-    const home = process.env['USERPROFILE'] ?? process.env['HOME'];
-    const codexHome = process.env['CODEX_HOME'] ?? (home === undefined ? undefined : `${home}/.codex`);
-    if (codexHome === undefined) {
-      return [];
-    }
-    try {
-      const bytes = await vscode.workspace.fs.readFile(vscode.Uri.file(`${codexHome}/models_cache.json`));
-      return parseCodexModels(new TextDecoder().decode(bytes));
-    } catch {
-      return []; // codex has never run here, or keeps its cache elsewhere
-    }
-  }
-
-  /**
    * The server's append-only spending ledger.
    *
    * <p>Read whole: a year of rounds is a few hundred kilobytes, and streaming it would buy
    * nothing a person could notice while adding a second way for the chart to be wrong.</p>
-   */
-  /**
-   * The newest published server version, asked of GitHub at most every half hour.
-   *
-   * <p>The panel repaints on every keystroke in a settings field; asking GitHub each time would
-   * spend the anonymous rate limit in a minute and then answer nothing at all. "Check again" in
-   * the MCP server tab clears the clock for a person who wants an answer now.</p>
-   */
-  private async publishedVersion(): Promise<string> {
-    const halfAnHour = 30 * 60 * 1000;
-    if (Date.now() - this.latestCheckedAt < halfAnHour) {
-      return this.latestServer;
-    }
-    this.latestCheckedAt = Date.now();
-    this.latestServer = (await latestServerVersion()) ?? '';
-    // The Team server's line, on the same clock and in the same breath: two release lines read from
-    // one tag list, and a second timer would mean two rate limits and two answers about one moment.
-    this.latestTeamServer = (await latestTeamServerVersion()) ?? '';
-    return this.latestServer;
-  }
-
-  /**
-   * The consultant's prompt override, or empty when there is none.
-   *
-   * <p>Read at paint rather than cached, exactly like the pasted snippet above it: the file is small,
-   * it can be edited by hand or by another window, and a cache would show a person their own edit
-   * from two minutes ago with nothing saying so.</p>
    */
   /** Every spending line on this side: `coai-mcp`'s ledger, and the extension's probe ledger beside it (story 3.3). */
   private async readUsage(): Promise<UsageEntry[]> {
@@ -5414,136 +5025,6 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     } catch {
       return []; // nothing has run yet, which the chart says in words
     }
-  }
-
-  private async readSessions(): Promise<SessionFile[]> {
-    const dir = vscode.Uri.joinPath(this.dataDir, 'sessions');
-    const sessions: SessionFile[] = [];
-    try {
-      for (const [name, kind] of await vscode.workspace.fs.readDirectory(dir)) {
-        if (kind !== vscode.FileType.File || !name.endsWith('.json')) {
-          continue;
-        }
-        const bytes = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(dir, name));
-        const session = parseSession(new TextDecoder().decode(bytes));
-        if (session !== undefined) {
-          sessions.push(session);
-        }
-      }
-    } catch {
-      // No data dir yet — the panel says "no rounds yet", which is true.
-    }
-    return sessions;
-  }
-}
-
-
-
-/**
- * Where this window keeps its data — and never an exception, whatever the environment says.
- *
- * <p>`coaiDataDir()` THROWS on an unusable `COAI_DATA_SIDE`, which is right for every other caller:
- * the server refuses to start on it, and a token written to a guessed path would be worse than
- * none. It is wrong for the panel. That value is exactly when a person opens this section to find
- * out what is wrong, and an exception here would empty the whole panel and take the sentence that
- * explains it with them.</p>
- *
- * <p>`whereData` already returns the refusal as a state rather than throwing. This wrapper exists
- * for the other half of the same finding (codex, plan round): anything ELSE the environment or the
- * filesystem can throw — a permission error on the existence check, a path the platform rejects —
- * must also reach the page as a sentence instead of a blank section.</p>
- */
-async function whereThisWindowKeepsItsData(): Promise<DataLocation> {
-  try {
-    // The two paths are probed BEFORE the pure rule runs, off the event loop. The primary use case
-    // for a chosen directory is a NAS, and a synchronous existsSync against a disconnected SMB share
-    // blocks the extension host for as long as the share takes to time out — every panel
-    // interaction hung, with nothing on screen to say why. Raised on the code round by codex and
-    // gemini. A probe that throws is a probe that answered "not there", which is the honest reading
-    // of a permission error on a path we are only describing.
-    const present = new Set<string>();
-    // The chosen ROOT, from whichever layer named it — never the variable, which stopped being the
-    // whole answer when a directory could be chosen in a setting.
-    const configured = chosenRoot();
-    for (const path of configured.length === 0 ? [] : probePaths()) {
-      if (await reachable(path)) {
-        present.add(path);
-      }
-    }
-
-    // WITH the other installations' directories. `whereData` is pure and cannot read a setting, and
-    // the panel is the one surface where a mistyped path can be seen at all — a directory that cannot
-    // be read contributes no questions and throws nothing, which is the silence this feature exists
-    // to end, and would be the silence again one level up.
-    const resolved = whereData((path) => present.has(path));
-
-    return {
-      ...resolved,
-      alsoWatched: await probeWatched(resolved.directory.length > 0 ? resolved.directory : coaiDataDir()),
-    };
-  } catch (error) {
-    return {
-      directory: '',
-      side: dataSideName(),
-      ignoredSide: '',
-      refusal: `This window could not work out where its data lives: ${asText(error)}`,
-      notes: [],
-      alsoWatched: [],
-      env: {},
-      // Nothing resolved, so no layer answered. Naming one here would be this surface guessing about
-      // the very question it has just failed to answer.
-      source: 'default',
-    };
-  }
-}
-
-/** The two paths the notes ask about — the shared root's database, and this side's directory. */
-function probePaths(): readonly string[] {
-  const root = chosenRoot();
-
-  // The ROOT itself too (E5.7): `whereData` keeps its quiet "not there yet" note for a side folder inside an existing
-  // root alone — a missing named root is the watch's bright mark, not a note.
-  return [root, join(root, 'coai.db'), coaiDataDir()];
-}
-
-/**
- * The watched directories, each PROBED, so the panel says what is really being read.
- *
- * <p>`watchedDirs` refuses what cannot work on this host — a POSIX path named from a Windows window.
- * A path that is merely absent, unmounted or permission-refused passes that and then contributes no
- * questions and throws nothing, which is indistinguishable from an installation that has asked
- * nothing. That is the exact silence `coai.alsoWatchDataDirectories` exists to end, so leaving it off
- * this surface would be the same bug one level up. (codex and gemini, the code round.)</p>
- *
- * <p>Probed off the event loop, for the reason every other probe in this file is: the use case is a
- * NAS, and a synchronous check against a disconnected share hangs the extension host. The window's
- * OWN directory is not probed here — `whereData` has already answered for it.</p>
- */
-async function probeWatched(own: string): Promise<readonly WatchedDir[]> {
-  const asked = watchedDirs(own, alsoWatchDataDirectories(), process.platform);
-
-  return Promise.all(asked.map(async (dir, at) => (
-    // Never the window's own, never a refused one, never the other side's (no path at all): nothing to probe there.
-    at === 0 || dir.path.length === 0 || await reachable(dir.path)
-      ? dir
-      : {
-        ...dir,
-        refusal: 'this window cannot read that folder — check the path, and that the machine or share holding it is up',
-      })));
-}
-
-/** The other installations' data directories this window was told about, usable from this host — the window's own is left out. */
-function otherDirectories(own: string): readonly string[] {
-  return usableDirs(watchedDirs(own, alsoWatchDataDirectories(), process.platform)).slice(1);
-}
-
-/** Whether a path is there, without ever throwing and without blocking the host. */
-async function reachable(path: string): Promise<boolean> {
-  try {
-    await access(path);
-    return true;
-  } catch {
-    return false;
   }
 }
 

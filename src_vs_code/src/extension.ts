@@ -327,7 +327,8 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
   measureMark('oldRoundsLog');
   // The page draws what the watch publishes, and repaints when it changes; the server's answer about the roots reaches
   // the watch through the panel's probe (paths per side, E5.3 / E5.6).
-  onFindings(() => { void panelRef.render(); });
+  // A folder that was gone, or is back, is read again too.
+  onFindings(() => { void panelRef.renderAfresh(); });
   const startedWith = dataDir().fsPath;
   const panel = panelRef = new PanelProvider(context, dataDir(), (chat) => loadShellModule<ChatModuleDoor>(MODULE_CHAT).then((chatModule) => chatModule.chooseFromBug(context, chat)).catch((reason: unknown) => {
     // CAUGHT, as `takeTheQuestion` is below: the review page starts this with `void`, and a throw nobody
@@ -554,7 +555,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
     bridge.registerCommand('coai.changeDataDirectory', async () => {
       await askWhereDataLives(context);
       void panel.phrasesChanged(); // an overlay answer raises no configuration event; the band's phrase file follows the new directory
-      await panel.render();
+      await panel.renderAfresh();
     }),
     bridge.registerCommand('coai.moveDataDirectory', async () => {
       // The counter is passed IN rather than reached for, because it is the one part of a move that
@@ -562,7 +563,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
       // DESTINATION means running that binary against a directory this window is not pointed at yet.
       await moveDataDirectory(context, (directory) => countStorage(context, directory));
       void panel.phrasesChanged(); // the directory moved: the band's phrase file is written into the new one
-      await panel.render();
+      await panel.renderAfresh();
     }),
     bridge.registerCommand('coai.useOneFolder', () => panel.useOneFolder()),
     bridge.registerCommand('coai.deleteOldDataFolder', async () => {
@@ -570,7 +571,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
       // deleted, and compared with what the move recorded. It is the only thing standing between a
       // round written after the copy and a directory that is gone.
       await deleteTheOldDataFolder(context, (directory) => countStorage(context, directory), startedWith);
-      await panel.render();
+      await panel.renderAfresh();
     }),
     // The data folder's backup: each press is the panel's own flow, so the palette and the Backup block are one road.
     bridge.registerCommand('coai.backupNow', () => panel.backupNow()),
@@ -586,8 +587,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
     // listener — the panel's own button used to be the only path that repainted — makes the MCP server tab show the version that was just installed.
     { dispose: onServerInstalled(() => {
       // A (re)installed server reads the roots afresh on its start; the page asks the disk afresh too.
-      panel.forgetQconsultRootAnswers();
-      void panel.render();
+      void panel.serverChanged();
     }) },
     bridge.registerCommand('coai.copyConfigBlock', () => copyConfigBlock(context)),
     bridge.registerCommand('coai.copyClaudeSnippet', () => copyClaudeSnippet(context)),
@@ -1129,10 +1129,10 @@ async function copyClaudeSnippet(context: vscode.ExtensionContext): Promise<void
  * "Update the snippet": every outdated two-marker block in the workspace's instruction files replaced in place, in one
  * undoable edit left unsaved — then the panel repaints, so its line about the snippet says what is left.
  */
-async function updateClaudeSnippet(context: vscode.ExtensionContext, panel: { render(): Promise<void> }): Promise<void> {
+async function updateClaudeSnippet(context: vscode.ExtensionContext, panel: { snippetChanged(): Promise<void> }): Promise<void> {
   const message = await updateSnippet(readCoaiConfiguration(context).settings.conventionsSource);
   void notify({ as: 'information', class: 'outcome', source: 'claudeSnippet', code: 'gate-snippet-updated', title: message });
-  void panel.render();
+  void panel.snippetChanged();
 }
 
 /** The rounds log at a place: in the database that the map of the gates counted, and its tab and stage. */

@@ -635,7 +635,7 @@
   },
   "src/panelProvider.ts": {
     "complexity": {
-      "count": 25
+      "count": 21
     },
     "max-lines-per-function": {
       "count": 10

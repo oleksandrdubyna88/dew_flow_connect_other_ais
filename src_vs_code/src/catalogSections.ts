@@ -11,6 +11,7 @@ import { rowLabel } from './catalogPicks';
 import { rolesEmbedded } from './rolesEmbed';
 import { roleModelsHtml } from './roleModels';
 import { chatTabHtml } from './chatTabEmbed';
+import { notKnownLine } from './stillReading';
 import { cliTableHtml, mcpClientsHtml, movedFromHtml } from './setupTab';
 import { planPricesHtml } from './planPricesView';
 import type { Vendor } from './vendors';
@@ -25,12 +26,16 @@ import type { Vendor } from './vendors';
  * an old section in E5.1 would have emptied its place on this page without a word from the compiler.</p>
  */
 
+const rolesNotKnown = (state: PanelState): string => (state.parts?.['roles'] === 'failed'
+  ? '<p class="hint" role="status">The prompt files of the roles could not be read. They are read again when this page is shown again.</p>'
+  : '<p class="hint">Reading the roles…</p>');
+
 /**
  * The places whose drawing is not their old section as it is: the stages (E4.1), the features that
  * pick from the catalog (E4.2), the Review roles tab folded in (E4.3), and Chat (E4.6b).
  */
 const SPLIT: Readonly<Record<string, (state: PanelState) => string>> = {
-  'reviews/roles': (state) => (state.roles === undefined ? '<p class="hint">Reading the roles…</p>' : rolesEmbedded(state.roles, state.settings.roleEnabled)),
+  'reviews/roles': (state) => (state.roles === undefined ? rolesNotKnown(state) : rolesEmbedded(state.roles, state.settings.roleEnabled)),
   'reviews/stages': promptsBody,
   // Chat, drawn from the rows ticked Chat with the prompt presets inline (E4.6b).
   chat: chatTabHtml,
@@ -83,7 +88,7 @@ const AFTER: Readonly<Record<string, (state: PanelState) => string>> = {
   'setup/keys': (state) => cliTableHtml(state.catalogRows ?? state.vendors, state.cliStatus, cliButtons),
   // Each vendor account's monthly plan price, typed once.
   'setup/team': (state) => planPricesHtml(state.teamServers ?? [], state.planPrices ?? {}, state.planPriceRefusal),
-  'setup/mcp': (state) => `${movedFromHtml(state.lastDataMove)}\n${mcpClientsHtml(state.mcpClients ?? [])}`,
+  'setup/mcp': (state) => `${movedFromHtml(state.lastDataMove)}\n${mcpClientsHtml(state.mcpClients ?? [], notKnownLine(state, 'mcpClients', 'The config files of the clients did not answer.'))}`,
 };
 
 /** The section drawn at this place — '' where none is (Models, and the pages E4.3 and E4.4 fold in). */

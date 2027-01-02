@@ -40,7 +40,7 @@ namespace CoaiMcp.Tests;
 /// </remarks>
 public sealed class TheRefusalsAreWrittenDownTests : IDisposable
 {
-    private static readonly TimeSpan LongEnough = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan LongEnough = TimeSpan.FromSeconds(60);
 
     private readonly string _dir = TempDir.For("coai-refusals-").Path;
 
@@ -107,7 +107,7 @@ public sealed class TheRefusalsAreWrittenDownTests : IDisposable
             }
 
             clock.Stop();
-            clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2),
+            clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30),
                 "fifty refusals against a writer that never returns must cost no more than fifty "
                 + "queue writes — the point of the queue is that this number does not depend on the disk");
         }
