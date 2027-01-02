@@ -119,23 +119,34 @@ public sealed partial class CliMailbox(string clis, string requests, TimeSpan? p
     /// <summary>True when the request is ours again. False when the updater was quicker: then it is followed to its end.</summary>
     private bool Withdrawn(string name)
     {
+        var (waiting, ours) = (Path.Combine(Watched, name), Path.Combine(Mine, name));
         try
         {
-            File.Move(Path.Combine(Watched, name), Path.Combine(Mine, name), overwrite: true);
-            File.Delete(Path.Combine(Mine, name));
-
-            return true;
+            File.Move(waiting, ours, overwrite: true);
         }
-        catch (DirectoryNotFoundException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // Our own folder is gone. The request must go all the same; only who was quicker is not known now.
-            File.Delete(Path.Combine(Watched, name));
+            // Taken a moment ago, or our own folder is gone or closed to us. Then it must not run later all the same, and only who was
+            // quicker stays unknown.
+            TryDelete(waiting);
 
             return false;
         }
-        catch (IOException)
+
+        TryDelete(ours);
+
+        return true;
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
         {
-            return false;
+            File.Delete(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // One file that cannot go must not keep the others waiting.
         }
     }
 

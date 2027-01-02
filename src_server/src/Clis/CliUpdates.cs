@@ -185,15 +185,13 @@ public sealed class CliUpdates
     {
         // Whatever the set-up looks like now: what nobody took yet must not run later.
         var untaken = _mailbox.WithdrawAll();
-        if (NotSetUp.Length > 0)
+        // With a set-up that is incomplete now there is nobody to ask, and the link still says what happened.
+        if (NotSetUp.Length == 0)
         {
-            // The set-up was taken away meanwhile: there is nobody to ask, and no version from there is what runs here.
-            return CliReasons.Sentence(CliReasons.Interrupted);
+            // What was still waiting was the operation's last request, unless it was a discard: that one follows a request which may be at work.
+            var nothingAtWork = untaken.Any(name => name.StartsWith($"{operation.Id}.", StringComparison.Ordinal) && !name.EndsWith(".discard", StringComparison.Ordinal));
+            await DiscardAsync(operation, cli, nothingAtWork ? null : CliAnswer.Not(CliReasons.TookTooLong));
         }
-
-        // What was still waiting was the operation's last request, unless it was a discard: that one follows a request which may be at work.
-        var nothingAtWork = untaken.Any(name => name.StartsWith(operation.Id, StringComparison.Ordinal) && !name.EndsWith(".discard", StringComparison.Ordinal));
-        await DiscardAsync(operation, cli, nothingAtWork ? null : CliAnswer.Not(CliReasons.TookTooLong));
 
         return Happened(operation, cli) ? string.Empty : CliReasons.Sentence(CliReasons.Interrupted);
     }
