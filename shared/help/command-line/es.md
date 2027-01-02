@@ -20,7 +20,7 @@ Si usted eligió una carpeta de datos, el bloque tiene también `COAI_DATA_DIR` 
 
 ## usage
 
-**Estos puede ejecutarlos cuando quiera.** No llaman a ningún modelo y no cambian ni sus ajustes ni su historial:
+**Estos argumentos puede usarlos cuando quiera.** No llaman a ningún modelo y no cambian ni sus ajustes ni su historial:
 
 - `--version` muestra la versión.
 - `--help` muestra la ayuda incorporada con los argumentos.
@@ -40,7 +40,7 @@ Si usted eligió una carpeta de datos, el bloque tiene también `COAI_DATA_DIR` 
 - `--setup-clients --dry-run` muestra lo que escribiría en sus clientes de IA.
 - `--migrate-v2` muestra lo que haría una migración de la carpeta de datos.
 
-**Estos cambian algo o cuestan dinero.** Ejecútelos solo cuando de verdad lo quiera:
+**Estos cambian algo o cuestan dinero.** Úselos solo cuando de verdad lo quiera:
 
 - `--backup` hace una copia de seguridad, y `--backup-restore --from <backup> --to <empty folder>` restaura una.
 - `--setup-clients` sin `--dry-run` escribe la entrada `coai` en sus clientes de IA.
@@ -57,9 +57,9 @@ Cuando el programa termina, da un número: el código de salida. **0** significa
 - **64**: esta versión no conoce el argumento. Compruebe cómo está escrito y después actualice el servidor MCP.
 - **65**: el argumento es conocido, pero su valor es incorrecto.
 - **66** y **73**: no se pudo leer un archivo de entrada, o no se pudo escribir un resultado o una copia de seguridad.
-- **69**: lo que pidió no existe o no se puede alcanzar: no hay tal ronda, no se encontró el programa o no hay conexión.
+- **69**: lo que pidió no existe o no es accesible: esa ronda no existe, no se encontró el programa o no hay conexión.
 - **70**: un error dentro del programa, o una respuesta de un modelo que no se puede usar.
-- **74**: no se pudo leer o escribir un archivo, una carpeta o la base de datos. A menudo la carpeta de datos no está.
+- **74**: no se pudo leer o escribir un archivo, una carpeta o la base de datos. A menudo es la carpeta de datos la que falta.
 - **75**: alguien más lo está usando, o se alcanzó un límite. Inténtelo más tarde.
 - **76**: la conexión se cortó en medio de una respuesta.
 - **77**: se rechazó una clave o un inicio de sesión.

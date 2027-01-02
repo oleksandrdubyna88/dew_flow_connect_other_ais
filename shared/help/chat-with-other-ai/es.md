@@ -53,11 +53,11 @@ Un terminal con un nombre como `Creds: <host> / <session>` tiene las mismas dos 
 **En el chat:**
 
 - Enter envía, Shift+Enter empieza una línea nueva. Puede pegar una captura de pantalla.
-- Puede hacer la pregunta siguiente mientras llega una respuesta. Espera en una lista, y **✕** la retira. **Stop** detiene la respuesta en curso.
-- Cambie de modelo cuando quiera. La conversación le acompaña. Para hacerle al nuevo su última pregunta, deje el cuadro vacío y pulse **Re-ask** (volver a preguntar).
+- Puede hacer la pregunta siguiente mientras llega una respuesta. Esa pregunta espera en una lista, y **✕** la retira. **Stop** detiene la respuesta en curso.
+- Cambie de modelo cuando quiera: la conversación se conserva. Para hacerle al nuevo su última pregunta, deje el cuadro vacío y pulse **Re-ask** (volver a preguntar).
 - **Copy answer** copia la respuesta entera. **Copy block** copia uno de sus bloques. Si pide un prompt para pegarlo en Claude, dígale al modelo que lo ponga en un bloque de código con la etiqueta `reply`. El botón del bloque dirá entonces **Copy the reply prompt**.
-- **Carry nothing above** (no llevar nada de arriba), en la última respuesta, traza una línea. Otro modelo, o un Team server, solo recibe lo que viene después de ella.
-- **Asked** (preguntado) muestra lo que usted escribió en la sesión de Claude de la que salió el chat.
+- **Carry nothing above** (no incluir nada de lo anterior), en la última respuesta, traza una línea. Otro modelo, o un Team server, solo recibe lo que viene después de ella.
+- **Asked** (lo que preguntó) muestra lo que usted escribió en la sesión de Claude de la que salió el chat.
 - **New chat** empieza una conversación vacía en la misma pestaña. La anterior se conserva.
 - **Agent mode — full access** (modo agente, acceso total) permite al modelo leer y cambiar cualquier archivo y ejecutar cualquier comando en este equipo sin preguntar. Déjelo desactivado si solo quiere una explicación. coai pregunta antes de activarlo. No existe en un chat que viene de un terminal, con un modelo de un Team server ni en una ventana sin carpeta.
 
@@ -67,7 +67,7 @@ El chat muestra lo que ha costado la conversación hasta ahora. Un `~` indica qu
 
 **«copying the selection needs Windows» (copiar la selección requiere Windows).** El atajo solo puede copiar una selección del panel de Claude Code en Windows, o en una ventana de WSL de Windows. En otros sistemas, copie usted el texto y use el botón derecho.
 
-**`Ctrl+Alt+A` no hace nada en un terminal.** Su propio ajuste `terminal.integrated.commandsToSkipShell` oculta el atajo. Añada `coai.askFromTerminal` a esa lista. Si es uno de sus ajustes de usuario, coai se ofrece a hacerlo.
+**`Ctrl+Alt+A` no hace nada en un terminal.** Su propio ajuste `terminal.integrated.commandsToSkipShell` impide que el atajo funcione. Añada `coai.askFromTerminal` a esa lista. Si es uno de sus ajustes de usuario, coai se ofrece a hacerlo.
 
 **No se tomó la pregunta.** Ya está respondida, o dos sesiones de esta carpeta esperan una respuesta. El mensaje dice cuál de las dos cosas.
 

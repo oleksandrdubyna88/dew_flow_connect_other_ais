@@ -15,8 +15,8 @@ Sus rondas de revisión, sus chats y sus prompts están en una sola carpeta de u
 ## setup
 
 - Abra la página Settings en **Setup**, luego **MCP server**, y vaya a **Backup** (copia de seguridad).
-- Elija un horario en **Schedule**: desactivado, diario o cada 12 horas. Al principio está en diario, es decir, una vez al día a partir de las 5 de la mañana, hora local.
-- Pulse **Choose…** (elegir) y tome una carpeta de otra unidad. coai crea dentro la carpeta `coai-backups` y empieza la primera copia.
+- Elija un horario en **Schedule**: off (desactivado), daily (diario) o every 12 hours (cada 12 horas). Al principio está en daily, es decir, una vez al día a partir de las 5 de la mañana, hora local.
+- Pulse **Choose…** (elegir) y seleccione una carpeta de otra unidad. coai crea dentro la carpeta `coai-backups` y empieza la primera copia.
 - Espere a que la línea **Last backup** (última copia) muestre la palabra complete.
 
 No se copia nada hasta que elija una carpeta. Lo que elige se guarda en los ajustes `coai.backupDirectory` y `coai.backupSchedule`. Los mismos botones están en la paleta de comandos: **Choose the backup folder**, **Back up your data now** y **Restore a backup**.
@@ -41,7 +41,7 @@ No se copia nada hasta que elija una carpeta. Lo que elige se guarda en los ajus
 
 **El último intento falló.** La línea roja da el motivo, y la línea de debajo, el remedio. Lo más habitual es que la unidad no esté conectada o esté llena. Corríjalo y pulse **Back up now** (hacer la copia ahora); si no lo pulsa, coai lo intenta de nuevo al cabo de una hora. Los puntos de restauración anteriores siguen siendo válidos.
 
-**«The folder … is saved, but the server has not read it yet.» (la carpeta está guardada, pero el servidor aún no la ha leído).** El servidor toma una carpeta nueva en unos segundos. Espere un momento y pulse **Start a new series here** (empezar una serie nueva aquí). Si la página sigue diciendo que no hay carpeta elegida, pulse otra vez **Choose…**. Las extensiones hasta la 3.6.0 perdían aquí la carpeta, así que actualice también la extensión.
+**«The folder … is saved, but the server has not read it yet.» (la carpeta está guardada, pero el servidor aún no la ha leído).** El servidor tarda unos segundos en reconocer una carpeta nueva. Espere un momento y pulse **Start a new series here** (empezar una serie nueva aquí). Si la página sigue diciendo que no hay carpeta elegida, pulse otra vez **Choose…**. Las versiones de la extensión hasta la 3.6.0 perdían la carpeta en este paso, así que actualice también la extensión.
 
 **La carpeta está en la misma unidad que los datos.** coai le avisa porque esa copia no sobrevive si el disco se rompe. Elija otra unidad, o pulse **Use it anyway** (usarla de todos modos).
 

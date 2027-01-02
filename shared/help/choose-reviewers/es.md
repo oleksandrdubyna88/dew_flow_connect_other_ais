@@ -45,17 +45,17 @@ Después marque en **Use for** (usar para) lo que hará el modelo: **reviews pla
 
 - **Model**: el modelo de este proveedor. Elija **another model…** (otro modelo) para escribir usted un id. Un modelo con clave de API tiene el botón `≡`, que trae la lista de los modelos que su clave puede usar.
 - **Effort** (esfuerzo): cuánto tiempo piensa el modelo. En Antigravity el esfuerzo forma parte del nombre del modelo. Algunos modelos con clave de API tienen además un interruptor **thinking** (razonamiento) y un enlace para volver al valor predeterminado.
-- **Give up on one answer after, minutes** (minutos de espera por respuesta): un límite de tiempo solo para este modelo. Vacío significa el límite de **Reviews › Limits**. Un modelo con clave de API tiene en su lugar **max review time (minutes)** (tiempo máximo de revisión). Una tarjeta de estas solo muestra estos campos cuando `coai-mcp` ya ha informado sobre el modelo.
-- **Largest prompt it reads, KiB** (el prompt más grande que lee): si el texto de una ronda es mayor, este modelo no participa en ella, y la respuesta lo dice. Vacío significa sin límite.
+- **Give up on one answer after, minutes** (minutos de espera por respuesta): un límite de tiempo solo para este modelo. Si lo deja vacío, se usa el límite de **Reviews › Limits**. Un modelo con clave de API tiene en su lugar **max review time (minutes)** (tiempo máximo de revisión). Una tarjeta de estas solo muestra estos campos cuando `coai-mcp` ya ha informado sobre el modelo.
+- **Largest prompt it reads, KiB** (el prompt más grande que lee): si el texto de una ronda es mayor, este modelo no participa en ella, y la respuesta lo dice. Si lo deja vacío, no hay límite.
 - **Fast mode** (modo rápido): para Codex en su propio servicio y para algunos modelos Opus de Claude. **Off** pide el nivel estándar. **On** pide el nivel rápido, que cuesta entre 2 y 2,5 veces el precio normal. **As the CLI is set** lo deja como esté en el CLI.
 - **stream the answer** (recibir la respuesta poco a poco): solo para un modelo con clave de API. Algunos modelos solo responden así. También ayuda cuando un servidor intermedio corta las conexiones que pasan mucho tiempo en silencio.
 - **System prompt**: sus propias instrucciones para este modelo, 8192 bytes como máximo. Lo normal es dejarlo vacío.
 
 **Connection** (conexión) contiene la dirección de un servicio, su **dialect** (formato de la API) y la ruta de un CLI. Deje la ruta vacía y coai encontrará el programa por sí mismo. En WSL puede encontrar por error el programa de Windows; en ese caso, escriba la ruta del programa de Linux.
 
-**Price** (precio) contiene dólares por millón de tokens. Vacío significa el precio de lista publicado, si lo hay. coai solo lo usa para calcular costes, y marca esas cantidades con `~`. Si el propio proveedor informa del coste, se muestra ese número. Un Team server no tiene precio aquí.
+**Price** (precio) se indica en dólares por millón de tokens. Si lo deja vacío, se usa el precio de lista publicado, si lo hay. coai solo lo usa para calcular costes, y marca esas cantidades con `~`. Si el propio proveedor informa del coste, se muestra ese número. Un Team server no tiene precio aquí.
 
-**Sus ajustes de antes del catálogo.** Las versiones antiguas guardaban los revisores, los consultores y los modelos de chat en listas separadas. coai los pasó a **Models** por sí mismo. Para deshacerlo, ejecute **ConnectOtherAIs: Restore settings from before the catalog**. Nombra los ajustes que va a cambiar y pregunta una vez.
+**Sus ajustes de antes del catálogo.** Las versiones antiguas guardaban los revisores, los consultores y los modelos de chat en listas separadas. coai los pasó a **Models** por sí mismo. Para deshacerlo, ejecute **ConnectOtherAIs: Restore settings from before the catalog**. Muestra los ajustes que va a cambiar y pregunta una vez.
 
 ## whatCanGoWrong
 
@@ -73,6 +73,6 @@ Después marque en **Use for** (usar para) lo que hará el modelo: **reviews pla
 
 **Vibe dice en Windows que la ruta de su carpeta es demasiado larga.** Vibe y Kimi guardan los archivos de sus sesiones en una carpeta propia. Cree una carpeta con una ruta corta en un disco local, por ejemplo `C:\vh`, y escríbala en **Vibe and Kimi homes folder**, en **Cons & consask › Cons**.
 
-**Kimi no quiere iniciarse porque la carpeta de su inicio de sesión está en un almacenamiento de red.** Otra máquina podría cerrarle la sesión. Mueva la carpeta a un disco local. Si nunca usa Kimi en otra máquina, marque **Allow a Kimi sign-in on network storage** (permitir el inicio de sesión de Kimi en la red) en **Connection**, en la tarjeta.
+**Kimi no quiere iniciarse porque la carpeta de su inicio de sesión está en un almacenamiento de red.** Otra máquina podría cerrarle la sesión. Mueva la carpeta a un disco local. Si nunca usa Kimi en otra máquina, marque **Allow a Kimi sign-in on network storage** (permitir que el inicio de sesión de Kimi se guarde en un almacenamiento de red) en **Connection**, en la tarjeta.
 
 **No se pueden añadir más modelos.** En la lista caben 64 como máximo.

@@ -4,7 +4,7 @@
 
 ## whatItIs
 
-Quien hace las revisiones es `coai-mcp`, un pequeño programa que su asistente de IA inicia y con el que habla. Esta extensión es su pantalla. Mientras `coai-mcp` no esté instalado, no se revisa nada.
+Las revisiones las hace `coai-mcp`, un pequeño programa que su asistente de IA inicia y con el que habla. Esta extensión es su pantalla. Mientras `coai-mcp` no esté instalado, no se revisa nada.
 
 coai tiene dos mitades, y cada una tiene su propia versión: esta extensión y `coai-mcp`. La extensión la actualiza VS Code. `coai-mcp` se actualiza con un botón de esta extensión.
 
@@ -30,13 +30,13 @@ Las demás entradas de esos archivos quedan como están. Antes de cada cambio se
 
 **Reinicie el cliente de IA.** Solo lee su lista de servidores cuando se inicia.
 
-**Registrar a mano.** Una instalación deja un bloque de configuración en su portapapeles. **ConnectOtherAIs: Copy the MCP config block** lo copia de nuevo. Péguelo una vez en el archivo de configuración de su cliente. En el `.mcp.json` de un proyecto sirve tal cual. En `.vscode/mcp.json` el nombre exterior debe ser `servers`, no `mcpServers`.
+**Registrar a mano.** Una instalación deja un bloque de configuración en su portapapeles. **ConnectOtherAIs: Copy the MCP config block** lo copia de nuevo. Péguelo una vez en el archivo de configuración de su cliente. En el `.mcp.json` de un proyecto sirve tal cual. En `.vscode/mcp.json` la clave principal debe ser `servers`, no `mcpServers`.
 
 ## usage
 
-**Setup › MCP server** dice qué versión está instalada y cuál está publicada. Si hay una más nueva, aparece el botón **Update coai-mcp** (actualizar coai-mcp). coai busca una versión nueva como mucho cada media hora; **Check again** (comprobar de nuevo) la busca ahora. La primera vez que usa coai en una ventana, un aviso ofrece también **Install it** (instalarla) si hay una versión más nueva.
+**Setup › MCP server** dice qué versión está instalada y cuál está publicada. Si hay una más nueva, aparece el botón **Update coai-mcp** (actualizar coai-mcp). coai busca una versión nueva una vez cada media hora como máximo; **Check again** (comprobar de nuevo) la busca ahora. La primera vez que usa coai en una ventana, un aviso ofrece también **Install it** (instalarla) si hay una versión más nueva.
 
-![server] Hay una versión más nueva publicada: el botón la instala.
+![server] Hay una versión más nueva publicada: el botón actualiza coai-mcp.
 
 La tabla **MCP clients**, en la misma página, muestra dónde está registrado `coai`. Mira Claude Code para este equipo, Claude Code para este proyecto y VS Code para este proyecto. Claude Code puede guardar una entrada para un solo proyecto en dos sitios: en el `.mcp.json` del proyecto y en `projects`, dentro de `~/.claude.json`. Codex también queda registrado, pero no está en la tabla.
 
@@ -56,7 +56,7 @@ Windows y WSL son dos lados de un mismo PC. Cada lado tiene su propio `coai-mcp`
 
 **El asistente no muestra las herramientas de coai.** Reinícielo. Si eso no ayuda, mire la tabla **MCP clients**. Una entrada para un proyecto tiene prioridad sobre la entrada para el equipo. Si contiene una ruta antigua, corríjala o bórrela, en `.mcp.json` o en `projects`, dentro de `~/.claude.json`.
 
-**Un aviso dice que coai-mcp no pudo configurar un cliente de IA.** Nombra el cliente y el motivo. Corríjalo, recargue la ventana y abra la barra lateral de coai: coai lo intenta de nuevo.
+**Un aviso dice que coai-mcp no pudo configurar un cliente de IA.** Indica el cliente y el motivo. Corríjalo, recargue la ventana y abra la barra lateral de coai: coai lo intenta de nuevo.
 
 **La actualización dice que el archivo está en uso.** En Windows, un cliente de IA en marcha mantiene abierto `coai-mcp`. Cierre el cliente y pulse otra vez el botón.
 

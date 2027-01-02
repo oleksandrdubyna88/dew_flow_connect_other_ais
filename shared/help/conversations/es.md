@@ -37,7 +37,7 @@ Un chat que viene de un terminal en un servidor puede necesitar un permiso; vea 
 
 - Escriba una palabra del título, del modelo o de lo último que se dijo.
 - **Open** (abiertos) muestra los chats de esta ventana. **Recent** (recientes) muestra los demás chats de esta carpeta, primero los más nuevos. Caben 100: escriba una palabra para encontrar uno más antiguo.
-- El globo muestra los chats de todas las carpetas, no solo los de esta.
+- El icono del globo terráqueo muestra los chats de todas las carpetas, no solo los de esta.
 - El botón de la papelera olvida un chat cerrado. `Alt+Delete` (`Cmd+Delete` en un Mac) hace lo mismo con la fila elegida: **CoAI: forget the picked conversation**. coai no pregunta antes. Un chat abierto no se puede olvidar: cierre primero su pestaña.
 
 Un chat que abre de nuevo muestra todo lo que se dijo. Ningún modelo se pone en marcha hasta que usted pregunta algo. Con la primera pregunta se envía también la conversación.
@@ -59,8 +59,8 @@ Es el mismo permiso que usa **AI accounts and usage**.
 
 **«This conversation does not know where it came from» (esta conversación no sabe de dónde viene).** No se guardó nada sobre su origen. Abra usted el archivo o la sesión de Claude.
 
-**La lista no está lista.** Después de un inicio, coai lee sus chats en segundo plano. Abra la lista otra vez dentro de un momento.
+**La lista aún no está disponible.** Después de iniciarse, coai lee sus chats en segundo plano. Abra la lista otra vez dentro de un momento.
 
-**Las teclas no hacen nada en un terminal.** Su propio ajuste `terminal.integrated.commandsToSkipShell` las oculta. Añada `coai.goToFromTerminal` a esa lista.
+**Las teclas no hacen nada en un terminal.** Su propio ajuste `terminal.integrated.commandsToSkipShell` impide que funcionen. Añada `coai.goToFromTerminal` a esa lista.
 
 **Olvidó el chat equivocado.** Ya no está en la lista, y no hay ningún botón para recuperarlo. Su archivo se borra más tarde, a los 90 días.

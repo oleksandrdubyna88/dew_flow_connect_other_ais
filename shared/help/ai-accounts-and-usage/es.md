@@ -27,7 +27,7 @@ Qué se lee: la versión, la cuenta, el plan y el uso de cada programa. Para obt
 ## usage
 
 - Cada número dice lo que **queda**, no lo que se ha gastado. Un guion significa que el host no dio ningún número.
-- Deje el puntero sobre una antigüedad o una hora de reinicio para ver la fecha y la hora exactas.
+- Deje el puntero sobre el tiempo transcurrido o sobre la hora de reinicio para ver la fecha y la hora exactas.
 - **Group by** (agrupar por) muestra los mismos números por **Server** (servidor), por **Claude account** (cuenta de Claude) o por **User** (usuario).
 - **Sort by** (ordenar por), o un clic en el título de una columna, cambia el orden.
 - **Refresh now** (actualizar ahora) lee de inmediato. Durante el primer minuto después de una lectura no hace nada.
@@ -37,7 +37,7 @@ Qué se lee: la versión, la cuenta, el plan y el uso de cada programa. Para obt
 
 ## whatCanGoWrong
 
-**No hay ningún host que leer.** No está abierto ningún terminal que cuente. Abra uno y pulse **Refresh now**.
+**No hay ningún host que leer.** No hay abierto ningún terminal de los que coai tiene en cuenta. Abra uno y pulse **Refresh now**.
 
 **Falta una sesión guardada en un servidor.** Su nombre en creds y el nombre del `Host` en su configuración de ssh no son iguales. Haga que coincidan.
 

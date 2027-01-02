@@ -16,13 +16,13 @@ Cuando no hay nada que mostrar, la franja no aparece.
 
 ## why
 
-Ve que otro modelo sigue pensando sin salir del terminal. Y una frase que usa muchas veces al día está a una pulsación.
+Ve que otro modelo sigue pensando sin salir del terminal. Y una frase que usa muchas veces al día se inserta con una sola pulsación.
 
 ## setup
 
 Nada, si el servidor de coai está instalado. La extensión prepara la franja por sí misma la primera vez que usted abre la barra lateral de coai, o ejecuta un comando de coai, después de iniciar VS Code. Después empiece una sesión nueva de Claude Code.
 
-La franja es un mod, un pequeño complemento de Claude Code. Funciona en Linux y en WSL. En Windows mismo no se instala.
+La franja es un mod, un pequeño complemento de Claude Code. Funciona en Linux y en WSL. Directamente en Windows no se instala.
 
 Las frases son las de la sección **Phrases** de la barra lateral de coai. Para cambiarlas, pulse allí **Edit phrases…** (editar frases). Las frases que solo están en los ajustes de un proyecto no se muestran. La franja muestra hasta 30 frases y omite las que pasan de 2000 caracteres.
 
