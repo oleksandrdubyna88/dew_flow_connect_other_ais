@@ -100,9 +100,11 @@ public sealed class TheClisAreUpdatedFromOutsideTests : IDisposable
         File.WriteAllText(Path.Combine(slots.DirectoryFor("claude", "b"), "claude.token"), "not-a-real-token");
         using var reviewed = ((Acquisition.Taken)await slots.AcquireAsync(slots.Read("claude", "a"), TimeSpan.Zero, ct: TestContext.Current.CancellationToken)).Lease;
 
-        await WithOneInstalled();
+        var triedWith = Path.Combine(_host.Data, "account");
+        var done = await Change(_host.Server(), "1.0.0", $"echo \"$CLAUDE_CONFIG_DIR\" > '{triedWith}'; {CliUpdaterHost.Answers}");
 
-        InUse.Should().Be("1.0.0");
+        (done.Step, InUse).Should().Be(("done", "1.0.0"));
+        File.ReadAllText(triedWith).Should().StartWith(slots.DirectoryFor("claude", "b"), "two processes on one account break its sign-in");
     }
 
     [Fact]
@@ -283,7 +285,10 @@ public sealed class TheClisAreUpdatedFromOutsideTests : IDisposable
 
         (admin!.Manage!.Clis, admin.Manage.Operation!.By).Should().Be((true, Mia));
         (await dev.GetStringAsync("/api/catalog")).Should().NotContain(Mia);
-        (await dev.PostAsync("/api/clis/claude/update", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        foreach (var kind in (string[])[CliUpdates.Update, CliUpdates.Back])
+        {
+            (await dev.PostAsync($"/api/clis/claude/{kind}", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
     }
 
     [Theory]

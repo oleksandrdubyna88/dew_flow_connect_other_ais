@@ -58,18 +58,20 @@ public sealed class AStatedResetParksTheSlotTests : IDisposable
         agy.Launches.Should().Be(1, "a second job must not ask an exhausted account again");
     }
 
-    [Fact]
-    public async Task AnAccountWhoseCliFindsNoSignIn_IsNotChosenAgainUntilAPersonSignsIn()
+    [Theory]
+    [InlineData("unexpected status 401 Unauthorized: Missing bearer or basic authentication in header", true)]
+    [InlineData("unexpected status 401 Unauthorized", false)]
+    public async Task AnAccountWhoseCliFindsNoSignIn_IsNotChosenAgainUntilAPersonSignsIn(string refusal, bool signedOut)
     {
-        var cli = new Refusing("unexpected status 401 Unauthorized: Missing bearer or basic authentication in header");
+        var cli = new Refusing(refusal);
         var (jobs, runner) = Build(cli);
         jobs.Submit(Job());
 
         await runner.PumpAsync("antigravity", CancellationToken.None);
 
-        new SlotRegistry(_dir, new JsonFileStore()).Read("antigravity", "a").NeedsSignIn.Should().BeTrue();
+        new SlotRegistry(_dir, new JsonFileStore()).Read("antigravity", "a").NeedsSignIn.Should().Be(signedOut, "a plain 401 has other causes, and the mark keeps an account out until a person comes");
         jobs.Submit(Job());
-        (await runner.PumpAsync("antigravity", CancellationToken.None)).Should().BeFalse("it would fail every review the same way");
+        (await runner.PumpAsync("antigravity", CancellationToken.None)).Should().Be(!signedOut, "without a sign-in it would fail every review the same way");
     }
 
     private (JobStore Jobs, JobRunner Runner) Build(IProcessLauncher agy)
