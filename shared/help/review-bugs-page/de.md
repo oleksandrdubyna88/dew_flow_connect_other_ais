@@ -31,7 +31,7 @@ So sehen Sie den Code in seiner Datei:
 
 - Der Knopf, der mit **Open at** (öffnen bei) beginnt, öffnet die Datei so, wie die Prüfer sie gesehen haben.
 - **Open CURRENT (may differ)** (jetzigen Stand öffnen, kann abweichen) öffnet die Datei, wie sie jetzt ist. Das Projekt, zu dem sie gehört, muss in diesem Fenster offen sein.
-- Der Knopf, der mit **Check out** beginnt, öffnet das ganze Projekt von damals in einem neuen Fenster. Das dauert länger und braucht Speicherplatz. Um solche Kopien zu entfernen, führen Sie **ConnectOtherAIs: Review checkouts on this machine** (Kopien für Prüfungen auf diesem Rechner) aus.
+- Der Knopf, der mit **Check out** (auschecken) beginnt, öffnet das ganze Projekt von damals in einem neuen Fenster. Das dauert länger und braucht Speicherplatz. Um solche Kopien zu entfernen, führen Sie **ConnectOtherAIs: Review checkouts on this machine** (Kopien für Prüfungen auf diesem Rechner) aus.
 - **Who calls this?** (wer ruft das auf?) zeigt, welche Methoden diese Methode jetzt benutzen und welche sie selbst benutzt.
 
 **CoAI: choose** (auswählen) fügt das Paar in einen Chat ein, immer mit den ersetzten Namen. Das Modell und die Frage wählen Sie dort.

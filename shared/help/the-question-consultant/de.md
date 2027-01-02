@@ -57,5 +57,5 @@ Alle Fragen stehen in **Show review rounds** (Prüfrunden anzeigen), im Tab **Qu
 - **Eine Zeile wird nicht gefragt.** Das Modell der Zeile wurde aus **Models** entfernt, oder der Prompt braucht einen Ordner, und keiner ist angegeben. Öffnen Sie die Frage im Tab **Questions**: Dort steht bei jedem Modell der Grund.
 - **Ein Ordner ist als „missing“ (fehlt) markiert.** Er ist gerade nicht da. Ein nicht angeschlossenes Laufwerk sieht genauso aus. Schließen Sie es an, oder nehmen Sie den Ordner heraus.
 - **Ein Ordner wird abgelehnt.** Nicht erlaubt sind ein ganzes Laufwerk, Ihr Home-Ordner selbst, ein Systemordner, ein Ordner mit Anmeldedaten wie `.ssh` und der Datenordner von coai. Nennen Sie den Ordner eines Projekts.
-- **In einer Zeile steht „Can read this machine“ (kann diesen Rechner lesen).** coai kann nicht sicherstellen, dass das Programm dieses Modells in den genannten Ordnern bleibt. Schalten Sie eine solche Zeile nicht ein, wenn das für Sie ein Problem ist.
+- **In einer Zeile steht „Can read this machine“ (kann Dateien auf diesem Rechner lesen).** coai kann nicht sicherstellen, dass das Programm dieses Modells in den genannten Ordnern bleibt. Schalten Sie eine solche Zeile nicht ein, wenn das für Sie ein Problem ist.
 - **Die Modelle haben eine Frage beantwortet, die für Sie gedacht war.** Sagen Sie Ihrer KI im Chat Ihre eigene Antwort.

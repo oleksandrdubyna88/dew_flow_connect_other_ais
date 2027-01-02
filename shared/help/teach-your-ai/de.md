@@ -44,7 +44,7 @@ coai hat in seinem Datenordner eine eigene Kopie der Konventionen. Beim Start de
 
 ![stale] Die Zeile über ein altes Snippet und der Knopf, der es ersetzt.
 
-Klicken Sie auf **Update the snippet** (Snippet aktualisieren), oder führen Sie **ConnectOtherAIs: Update the coai snippet in this workspace** aus. Ersetzt wird nur der Block zwischen seinen beiden Markierungen. Die Datei ist dann geändert, aber nicht gespeichert: Sehen Sie sich die Änderung an, und speichern Sie sie dann.
+Klicken Sie auf **Update the snippet** (Snippet aktualisieren), oder führen Sie **ConnectOtherAIs: Update the coai snippet in this workspace** (Snippet in diesem Projekt aktualisieren) aus. Ersetzt wird nur der Block zwischen seinen beiden Markierungen. Die Datei ist dann geändert, aber nicht gespeichert: Sehen Sie sich die Änderung an, und speichern Sie sie dann.
 
 ## whatCanGoWrong
 

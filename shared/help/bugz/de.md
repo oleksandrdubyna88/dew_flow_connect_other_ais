@@ -22,7 +22,7 @@ Ohne ein Modell, das auf diesem PC läuft, beginnt das Sammeln nicht. Derzeit wi
 Das Senden ist ein zweiter Schritt, den Sie weglassen können. Dafür brauchen Sie die Adresse eines Servers und einen Schlüssel:
 
 - Klicken Sie auf **Set the ingest server…** (Sammelserver festlegen), und geben Sie die Adresse ein, und zwar vor dem Schlüssel. Die Adresse muss mit `https://` beginnen. Danach steht sie auf dem Knopf.
-- Klicken Sie auf **Set the contributor key…** (Schlüssel zum Senden eingeben), und geben Sie den Schlüssel ein, den Sie von der Person bekommen haben, die den Server verwaltet. In der Befehlspalette heißt das **ConnectOtherAIs: Set the bugs contributor key**.
+- Klicken Sie auf **Set the contributor key…** (Schlüssel zum Senden eingeben), und geben Sie den Schlüssel ein, den Sie von der Person bekommen haben, die den Server verwaltet. In der Befehlspalette heißt das **ConnectOtherAIs: Set the bugs contributor key** (Schlüssel zum Senden festlegen).
 
 Der Schlüssel liegt im geschützten Speicher von VS Code auf diesem PC, nicht in den Einstellungen.
 

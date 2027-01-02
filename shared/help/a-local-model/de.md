@@ -43,7 +43,7 @@ Wählen Sie ein Modell, das einen langen Text auf einmal lesen kann. Der Plan od
 
 **Jede Prüfung endet mit dem Fehler 404.** Die Adresse endet falsch, oder die Engine hat dieses Modell nicht. Die Adresse endet auf `/v1`, danach kommt nichts mehr.
 
-**Den Prüfungen geht die Zeit aus.** Eine Engine bekommt immer nur eine Prüfung auf einmal, und die anderen warten. Geben Sie dem Modell mehr Minuten, nehmen Sie ein kleineres Modell, oder geben Sie ihm weniger Aufgaben.
+**Die Prüfungen werden nicht rechtzeitig fertig.** Eine Engine bekommt immer nur eine Prüfung auf einmal, und die anderen warten. Geben Sie dem Modell mehr Minuten, nehmen Sie ein kleineres Modell, oder geben Sie ihm weniger Aufgaben.
 
 **Die Karte warnt, dass der Endpunkt nicht auf diesem Rechner liegt.** Dann schickt jede Prüfung Ihren Plan, Ihre Änderungen und Teile Ihrer Dateien an diesen Host. Benutzen Sie ihn nur, wenn Sie selbst die Kontrolle über ihn haben.
 

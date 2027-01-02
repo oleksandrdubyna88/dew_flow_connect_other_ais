@@ -9,7 +9,7 @@ Ein Arbeitsplan ist ein Ordner in Ihrem Projekt, der Stück für Stück sagt, wa
 ![tree] Der Tab Plans. Ein Feature hat Epochen, eine Epoche hat Epics, und ein Epic hat Storys.
 
 - Ein **Feature** ist das Ganze, das Sie haben möchten. In seinem Ordner liegt die Datei `feature.yaml`.
-- Eine **Epoche** ist ein Teil, den man schon für sich benutzen kann.
+- Eine **Epoche** ist ein Teil, den man für sich allein benutzen kann.
 - Ein **Epic** ist eine Gruppe von Storys.
 - Eine **Story** ist ein Stück Arbeit für eine KI. Sie ist die unterste Ebene.
 

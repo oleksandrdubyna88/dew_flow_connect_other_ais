@@ -18,7 +18,7 @@ VS Code gibt jedem Fenster auf Ihrem PC dieselbe Einstellungsdatei. Das ist bequ
 
 **Separate settings for each side** (eigene Einstellungen für jede Umgebung) ist am Anfang aus: Alle Umgebungen teilen sich dieselben Einstellungen. Schalten Sie das ein, dann hat ab jetzt jede Umgebung ihre eigenen Werte: Modelle, Rollen, Gates, Limits, Schlüssel, Berater, Bugz und Sicherung. Jede beginnt mit den Werten, die sie gerade hat, es ändert sich also nichts, bis Sie etwas bearbeiten. Schalten Sie das aus und wieder ein, findet eine Umgebung ihre eigenen Werte wieder.
 
-Textgröße, Helligkeit des Textes, Sprache der Hilfe, Textbausteine und Chat-Prompts bleiben gemeinsam.
+Textgröße, Helligkeit und Ton des Textes, Sprache der Hilfe, Textbausteine und Chat-Prompts bleiben gemeinsam.
 
 **Path fields per side** (Pfadfelder pro Umgebung) hat drei Möglichkeiten:
 

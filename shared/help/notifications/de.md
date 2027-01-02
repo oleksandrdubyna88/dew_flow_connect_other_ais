@@ -18,7 +18,7 @@ Einzurichten ist nichts. Die Meldungen liegen in zwei Dateien im Datenordner von
 
 ## usage
 
-Der Abschnitt **Notifications** in der Seitenleiste sagt, wie viele Meldungen neu sind. Klicken Sie auf **Read them** (lesen), oder auf **Open notifications** (Meldungen öffnen), wenn nichts neu ist. Sie können auch in der Befehlspalette **ConnectOtherAIs: Show notifications** ausführen.
+Der Abschnitt **Notifications** in der Seitenleiste sagt, wie viele Meldungen neu sind. Klicken Sie auf **Read them** (lesen), oder auf **Open notifications** (Meldungen öffnen), wenn nichts neu ist. Sie können auch in der Befehlspalette **ConnectOtherAIs: Show notifications** (Meldungen anzeigen) ausführen.
 
 ![section] Drei neue Meldungen in der Seitenleiste
 
