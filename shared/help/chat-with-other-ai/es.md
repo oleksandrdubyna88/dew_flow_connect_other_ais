@@ -1,4 +1,4 @@
-<!-- en: ecc92c724e0f -->
+<!-- en: ca56a85a5462 -->
 <!-- words: explicar, preguntar, segunda opinión, otro modelo, chat, traducir, selección, pregunta, respuesta, gemini, codex, claude, captura de pantalla, prompt, preset, idioma, agent mode, modo agente, enviar, portapapeles -->
 # Chat con otra IA: pregunte a un segundo modelo sobre un texto
 
@@ -16,7 +16,7 @@ Una respuesta larga no siempre es clara. El modelo que la escribió la explicar�
 
 ## setup
 
-En **Models**, dentro de Settings, marque **chat** en al menos un modelo. Un chat puede usar Claude, Codex o Antigravity. En un modelo de un Team server no se puede marcar. Un modelo así solo responde si era su modelo de chat en una versión anterior.
+En **Models**, dentro de Settings, marque **chat** en al menos un modelo. Un chat puede usar Claude, Codex o Antigravity. En un modelo de un Team server no se puede marcar. Un modelo así solo responde si era su modelo de chat antes de que Settings tuviera la pestaña **Models**.
 
 Lo demás está en Settings, pestaña **Chat**. Allí todo se guarda mientras escribe.
 

@@ -1,4 +1,4 @@
-<!-- en: 8e84f4d91602 -->
+<!-- en: bf38d20134b3 -->
 <!-- words: Team-Server, Firma, Abo, gemeinsam, anmelden, abmelden, Konto, microsoft, Betreiber, Administrator, freie Plätze, Limit, Abopreis, entfernt, team server, sign in, rate limited -->
 # Team-Server: Prüfer über das Abo der Firma
 
@@ -49,4 +49,4 @@ Bei jedem Server sehen Sie Ihr Konto, den Zustand des Servers und wie viele Kont
 
 **Ein Modell eines entfernten Servers steht noch unter Models.** Sie haben **Remove the server only** (nur den Server entfernen) gewählt. Anfragen an dieses Modell schlagen jetzt immer fehl: Entfernen Sie seine Karte, oder fügen Sie den Server wieder hinzu.
 
-**Ein Modell des Servers kann nicht alles.** Es kann Pläne, Code und Dokumente prüfen. Das Häkchen **chat** lässt sich auf seiner Karte nicht setzen; in einem Chat antwortet es nur, wenn es in einer älteren Version Ihr Chat-Modell war. Tests, ein ganzes Feature und die Varianten der Design- und Architektur-Gates kann es nicht prüfen, und bei `cons` und `consask` kann es nicht antworten. Behalten Sie dafür ein anderes Modell.
+**Ein Modell des Servers kann nicht alles.** Es kann Pläne, Code und Dokumente prüfen. Das Häkchen **chat** lässt sich auf seiner Karte nicht setzen; in einem Chat antwortet es nur, wenn es Ihr Chat-Modell war, bevor es in den Settings den Tab **Models** gab. Tests, ein ganzes Feature und die Varianten der Design- und Architektur-Gates kann es nicht prüfen, und bei `cons` und `consask` kann es nicht antworten. Behalten Sie dafür ein anderes Modell.

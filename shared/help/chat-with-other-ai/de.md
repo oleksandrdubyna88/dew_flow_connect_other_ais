@@ -1,4 +1,4 @@
-<!-- en: ecc92c724e0f -->
+<!-- en: ca56a85a5462 -->
 <!-- words: erklären, fragen, zweite Meinung, anderes Modell, Chat, übersetzen, Auswahl, markierter Text, Frage, Antwort, gemini, codex, claude, Screenshot, Bildschirmfoto, Prompt, Vorlage, Sprache, Agent mode, senden, Zwischenablage, Ask other AI -->
 # Chat mit anderer KI: ein zweites Modell zu einem Text fragen
 
@@ -16,7 +16,7 @@ Eine lange Antwort ist nicht immer eine klare. Das Modell, das sie geschrieben h
 
 ## setup
 
-Setzen Sie in den Settings (Einstellungen) unter **Models** bei mindestens einem Modell das Häkchen **chat**. Ein Chat kann mit Claude, Codex oder Antigravity laufen. Bei einem Modell eines Team-Servers lässt sich das Häkchen nicht setzen. Ein solches Modell antwortet nur, wenn es in einer älteren Version Ihr Chat-Modell war.
+Setzen Sie in den Settings (Einstellungen) unter **Models** bei mindestens einem Modell das Häkchen **chat**. Ein Chat kann mit Claude, Codex oder Antigravity laufen. Bei einem Modell eines Team-Servers lässt sich das Häkchen nicht setzen. Ein solches Modell antwortet nur, wenn es Ihr Chat-Modell war, bevor es in den Settings den Tab **Models** gab.
 
 Alles andere steht in den Settings im Tab **Chat**. Dort wird alles beim Tippen gespeichert.
 
