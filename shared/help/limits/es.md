@@ -1,4 +1,4 @@
-<!-- en: 2ffcde0cc882 -->
+<!-- en: 92d9de28c0ff -->
 <!-- words: límite, tiempo de espera, timeout, minutos, a la vez, al mismo tiempo, en paralelo, simultáneo, por proveedor, límite de la ronda, cancelado, demasiadas peticiones, lento, tandas, limits -->
 # Límites: cuántos a la vez y cuánto puede tardar cada uno
 
@@ -30,15 +30,15 @@ Un cambio se aplica desde la ronda siguiente.
 - **Suba Reviewers at once** en un equipo potente, si las rondas tardan demasiado.
 - **Bájelo** si su equipo va lento durante una ronda.
 - **Baje Per vendor** si un proveedor responde a menudo que hay demasiadas peticiones.
-- **Suba Reviewer timeout** si un buen modelo suele detenerse por el tiempo antes de terminar.
+- **Suba Reviewer timeout** si a un buen modelo se le suele acabar el tiempo antes de terminar.
 
-Un modelo puede tener su propio límite de tiempo: **Give up on one answer after, minutes** (minutos de espera por respuesta), en su tarjeta de **Models**. Se usa en lugar del tiempo máximo de un revisor. Un modelo con clave de API tiene **max review time (minutes)** (tiempo máximo de revisión), que abarca todo su trabajo en una ronda. El límite de la ronda no crece con estos números, así que suba también **Round limit, minutes** si le da mucho más tiempo a un modelo.
+Un modelo puede tener su propio límite de tiempo: **Give up on one answer after, minutes** (minutos de espera por respuesta), en su tarjeta de **Models**. Se usa en lugar del tiempo máximo de un revisor. Un modelo con clave de API tiene **max review time (minutes)** (tiempo máximo de revisión), que abarca todo su trabajo en la revisión de la funcionalidad; en las demás revisiones se usa el tiempo máximo de un revisor. Si **Round limit, minutes** está en 0, el límite de la ronda se calcula con el tiempo más largo que tenga un modelo de esa ronda, normalmente hasta ocho horas. Si escribió usted un límite, súbalo también. La línea debajo del campo no cuenta ese tiempo de un modelo con clave de API, así que no le avisa.
 
-Los modelos en su propia tarjeta gráfica siguen otra regla: cada motor, por ejemplo Ollama, recibe los revisores de uno en uno. No les quitan puesto a los demás. Kimi también recibe los revisores de uno en uno.
+Los modelos en su propia tarjeta gráfica siguen otra regla: cada motor, por ejemplo Ollama, recibe los revisores de uno en uno. No les quitan el puesto a los demás. Kimi también recibe los revisores de uno en uno.
 
 ## whatCanGoWrong
 
-**El resultado dice que a un revisor se le acabó el tiempo.** La ronda da un veredicto de todos modos y dice quién faltó. Suba **Reviewer timeout, minutes**, o dele menos esfuerzo al modelo. Si nadie respondió a tiempo, el veredicto es `not_reviewed`. Eso no es un aprobado.
+**El resultado dice que a un revisor se le acabó el tiempo.** La ronda da un veredicto de todos modos y dice quién faltó. Suba **Reviewer timeout, minutes**, o baje el esfuerzo del modelo. Si nadie respondió a tiempo, el veredicto es `not_reviewed`. Eso no es un aprobado.
 
 **La línea debajo de Round limit dice «shorter than one reviewer's … min — reviewers will be cut off» (más corto que el tiempo de un revisor: habrá revisores interrumpidos).** Su número es demasiado pequeño. A los revisores que no hayan terminado se les detiene, y lo que encontraron se pierde. Vuelva a poner 0.
 

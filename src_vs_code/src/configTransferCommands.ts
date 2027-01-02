@@ -12,6 +12,7 @@ import { vendorsFrom } from './vendors';
 import { coaiDataDir } from './dataDir';
 import { notify, notifyAndAsk } from './notify';
 import { oneAtATime } from './oneAtATime';
+import { sayPromptFileChange } from './promptFilesChanged';
 import { promptsDir } from './rolesPrompts';
 import { askPerson } from './personWait';
 import { makeDataDirectory } from './dataDirMaker';
@@ -202,8 +203,14 @@ function hostIo(): ApplyIo {
     baseValue: (key) => config.inspect(key)?.globalValue,
     writeSetting: async (key, value) => config.update(key, value, vscode.ConfigurationTarget.Global),
     readPrompt: (id) => readPromptOrAbsent(promptPath(coaiDataDir(), id)),
-    writePrompt: (id, text) => writeFileAtomically(promptPath(coaiDataDir(), id), text),
-    removePrompt: (id) => rm(promptPath(coaiDataDir(), id), { force: true }),
+    writePrompt: async (id, text) => {
+      await writeFileAtomically(promptPath(coaiDataDir(), id), text);
+      sayPromptFileChange({ id, text });
+    },
+    removePrompt: async (id) => {
+      await rm(promptPath(coaiDataDir(), id), { force: true });
+      sayPromptFileChange({ id, text: '' });
+    },
   };
 }
 

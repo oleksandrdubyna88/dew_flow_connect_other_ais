@@ -29,7 +29,13 @@ export const DATABASE_FILE = 'coai.db';
  * fixture covers only the filename half.</p>
  */
 export function coaiDataDir(): string {
-  const chosen = currentChoice();
+  return directoryOf(currentChoice());
+}
+
+/** The folder that these two layers name, whatever this process has in its environment: what a window without COAI_DATA_DIR uses. */
+export const dataDirNamedBy = (thisSide: StorageChoice, shared: StorageChoice): string => directoryOf(chooseStorage(NOTHING_CHOSEN, thisSide, shared));
+
+function directoryOf(chosen: ChosenStorage): string {
 
   // Whitespace is not a configured directory, and the server agrees: its own check is `Length > 0`
   // on a trimmed value, so `COAI_DATA_DIR=' '` must mean "unset" on both sides or the extension

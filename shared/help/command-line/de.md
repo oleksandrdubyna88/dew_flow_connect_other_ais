@@ -34,7 +34,7 @@ Haben Sie einen Datenordner gewählt, enthält der Block auch `COAI_DATA_DIR`, u
 - `--roles` gibt die Modelle für jede Rolle aus.
 - `--prompts-json` gibt alle Prompts aus.
 - `--backup-status` gibt den Zustand der Sicherung aus.
-- `--trees` gibt die Review-Checkouts aus.
+- `--trees` gibt die Review-Checkouts aus (Ordner mit dem Stand eines Commits).
 - `--validate-work <folder>` prüft die Dateien eines Arbeitsplans.
 - `--validate-toolchain <repository>` gibt die Prüfbefehle aus, die ein Coder-Auftrag ausführen würde.
 - `--setup-clients --dry-run` gibt aus, was es in Ihre KI-Clients schreiben würde.
@@ -53,12 +53,12 @@ Fast jede Antwort ist JSON, damit ein Skript sie lesen kann. Die Erklärungen ge
 
 Wenn das Programm endet, gibt es eine Zahl zurück, den Exit-Code. **0** heißt, dass es geklappt hat. Die anderen sind:
 
-- **1**: Die Prüfung ist gelaufen, und die Antwort ist nein. Zum Beispiel hat ein Arbeitsplan Fehler.
+- **1**: Die Prüfung lief, aber das Ergebnis ist negativ. Zum Beispiel hat ein Arbeitsplan Fehler.
 - **64**: Diese Version kennt das Argument nicht. Prüfen Sie die Schreibweise, und aktualisieren Sie dann den MCP-Server.
 - **65**: Das Argument ist bekannt, aber sein Wert ist falsch.
 - **66** und **73**: Eine Eingabedatei ließ sich nicht lesen, oder eine Ausgabe oder Sicherung ließ sich nicht schreiben.
 - **69**: Was Sie verlangt haben, ist nicht da oder nicht erreichbar: keine solche Runde, kein Programm gefunden, keine Verbindung.
-- **70**: ein Fehler im Programm selbst oder eine Antwort eines Modells, mit der es nichts anfangen kann.
+- **70**: ein Fehler im Programm selbst oder eine Antwort eines Modells, die nicht zu gebrauchen ist.
 - **74**: Eine Datei, ein Ordner oder die Datenbank ließ sich nicht lesen oder schreiben. Oft ist der Datenordner nicht da.
 - **75**: Jemand anderes arbeitet gerade damit, oder ein Limit ist erreicht. Versuchen Sie es später noch einmal.
 - **76**: Die Verbindung brach mitten in einer Antwort ab.
@@ -67,4 +67,4 @@ Wenn das Programm endet, gibt es eine Zahl zurück, den Exit-Code. **0** heißt,
 
 **„command not found“ (Befehl nicht gefunden).** Das Programm ist nicht im Suchpfad des Terminals. Schreiben Sie seinen vollen Pfad.
 
-**Das Terminal scheint zu hängen.** Sie haben das Programm ohne Argument gestartet, darum wartet es auf einen KI-Client. Drücken Sie `Ctrl+C`.
+**Das Terminal scheint zu hängen.** Sie haben das Programm ohne Argument gestartet, darum wartet es auf einen KI-Client. Drücken Sie `Ctrl+C` (Strg+C).

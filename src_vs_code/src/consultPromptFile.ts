@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { CONSULT_PROMPT_PATH, type ConsultPromptWrite, consultPromptWrite } from './consultPrompt';
+import { sayPromptFileChange } from './promptFilesChanged';
 import { notify } from './notify';
 import { writeFileAtomically } from './atomicFile';
 
@@ -35,8 +36,12 @@ export class ConsultPromptFile {
       return new TextDecoder().decode(
         await vscode.workspace.fs.readFile(vscode.Uri.joinPath(this.dataDir, ...this.path)),
       );
-    } catch {
-      return ''; // no override, which is the ordinary state and means the shipped prompt
+    } catch (error) {
+      if (isNotThere(error)) {
+        return ''; // no override, which is the ordinary state and means the shipped prompt
+      }
+      // A file that IS there and cannot be read is not "the shipped prompt": an empty box would be typed into and saved over it (issue #1291).
+      throw error;
     }
   }
 
@@ -79,7 +84,7 @@ export class ConsultPromptFile {
             throw error;
           }
         }
-        this.promptWriteFailed = '';
+        this.written('');
         return;
       }
       // The shared atomic write: beside it and renamed over it, the temporary removed on a failure, and — never the
@@ -87,11 +92,16 @@ export class ConsultPromptFile {
       // maker, which never makes a named root. It replaced VS Code's write and rename here, which make missing parent
       // folders: a root removed after the guard was made again by the write.
       await writeFileAtomically(target.fsPath, write.text);
-      // The situation is over. A failure after this is news rather than a repeat.
-      this.promptWriteFailed = '';
+      this.written(write.text);
     } catch (e) {
       this.reportPromptFailure(e instanceof Error ? e.message : String(e));
     }
+  }
+
+  /** The file is what was asked for. The situation of an earlier failure is over, so one after this is news rather than a repeat; and the pages are told. */
+  private written(text: string): void {
+    this.promptWriteFailed = '';
+    sayPromptFileChange({ id: (this.path.at(-1) ?? '').replace(/\.md$/u, ''), text });
   }
 
   /**
@@ -119,3 +129,8 @@ export class ConsultPromptFile {
     });
   }
 }
+
+/** VS Code's name for a missing file, and Node's. */
+const NOT_THERE: ReadonlySet<unknown> = new Set(['FileNotFound', 'ENOENT']);
+
+export const isNotThere = (error: unknown): boolean => NOT_THERE.has((error as { readonly code?: unknown } | undefined)?.code);

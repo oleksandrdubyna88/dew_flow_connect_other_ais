@@ -138,7 +138,8 @@ public sealed class LocalRuntime(string id, string baseUrl) : IReviewerRuntime
                 [
                     ..leading,
                     "--ask-local",
-                    "--endpoint", endpoint,
+                    // Left out when nobody typed one: the shim looks for the engine itself (`LocalEngineAddress`).
+                    ..(baseUrl.Length > 0 ? new[] { "--endpoint", endpoint } : []),
                     "--model", settings.Model,
                     "--prompt-file", promptFile,
                     "--schema-file", schemaFilePath,

@@ -2,7 +2,7 @@
 import type { MapWords } from './gateMapWordsShape';
 
 export const uk: MapWords = {
-  title: 'Карта перевірок',
+  title: 'Карта гейтів',
   onward: 'далі', unapproved: 'далі без схвалення', back: 'назад', skip: 'можна пропустити', you: 'ви', waitsForYou: 'чекають на вас', models: 'моделі', theyChoose: 'обирають вони',
   aside: 'Будь-коли, поруч із дорогою', writing: 'Агент пише код', pullRequest: 'Pull request і мерж', release: 'Випуск',
   backTo: {
@@ -61,7 +61,7 @@ export const uk: MapWords = {
       rule: 'Якщо її роль вимкнено, перевірка відмовляє. Мовчки вона не проходить.',
     },
     ManualTests: {
-      name: 'Ручні тести', when: 'Лише якщо після перевірки тестів лишилося те, що можете перевірити тільки ви.', sees: 'Яку збірку відкрити, а для кожного тесту кроки, що має бути і як виглядає помилка.',
+      name: 'Ручні перевірки', when: 'Лише якщо після перевірки тестів лишилося те, що можете перевірити тільки ви.', sees: 'Яку збірку відкрити, а для кожного тесту кроки, що має бути і як виглядає помилка.',
       steps: ['агент складає список', 'ви проходите тести', 'агент читає ваші відповіді'],
       next: {
         passed: 'Усе пройшло: далі до pull request.', failed: 'Щось не так. Агент виправляє, код і тести перевіряють ще раз, і до вас приходить наступний раунд.',
@@ -198,7 +198,7 @@ export const de: MapWords = {
 };
 
 export const es: MapWords = {
-  title: 'Mapa de las revisiones',
+  title: 'Mapa de los controles',
   onward: 'adelante', unapproved: 'adelante sin aprobación', back: 'atrás', skip: 'se puede omitir', you: 'usted', waitsForYou: 'le espera a usted', models: 'modelos', theyChoose: 'eligen ellos',
   aside: 'En cualquier momento, junto al camino', writing: 'El agente escribe el código', pullRequest: 'Pull request y merge', release: 'Publicación',
   backTo: {
@@ -268,7 +268,7 @@ export const es: MapWords = {
       rule: 'Hasta 5 pruebas antes de publicar y 2 después, o el agente dice por qué hay más. Las de después son una ronda propia y no retienen nada.',
     },
     FeatureReview: {
-      name: 'Revisión de la función', when: 'Una vez antes de publicar, si el plan tiene varias épicas.', sees: 'Toda la función: su plan y un resumen de todos los cambios.', steps: ['los modelos leen', 'piden archivos', 'el agente decide cada hallazgo'],
+      name: 'Revisión de la funcionalidad', when: 'Una vez antes de publicar, si el plan tiene varias épicas.', sees: 'Toda la función: su plan y un resumen de todos los cambios.', steps: ['los modelos leen', 'piden archivos', 'el agente decide cada hallazgo'],
       next: {
         proceed: 'Bien: se puede publicar.', revise: 'Un hallazgo bloquea, o un modelo no respondió. Se lee una vez más.', good_enough: 'No habrá más rondas, pero quedan hallazgos. Las correcciones van en nuevos pull requests.',
         not_reviewed: 'Nadie respondió en la última ronda. El registro lo dice.', skipped: 'Omitida: pocas épicas, o no hay nadie activado.',

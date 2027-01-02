@@ -64,7 +64,7 @@ import type { RoundsSnapshot } from './roundCountsCache';
 import type { PlanPriceRefusal, PlanPrices } from './planPrice';
 import { CUSTOM_ROLES_SINCE } from './rolesBlocks';
 import { barWidth, estimated, money, shortDuration, shortNumber, totalsByVendor, UsageEntry, VendorTotals, Window, within } from './usage';
-import { RoundRecord, SessionFile } from './rounds';
+import { RoundRecord } from './rounds';
 import { vendorPalette } from './vendorColour';
 import { CliStatus, cliStatusNote, updateAvailable, UNKNOWN_CLI } from './cliVersions';
 import { SnippetStatus, snippetNote } from './claudeSnippet';
@@ -74,6 +74,7 @@ import { LocalEngine, remoteWarning } from './localEngines';
 import { bugzBody } from './bugzView';
 import { bugzInputsOf, bugzPickFrom } from './bugzPick';
 import { BugCorpus, EMPTY_CORPUS } from './roundsDb';
+import { isReading, notKnownLine, type Parts } from './stillReading';
 import { ServerStatus, compareVersions } from './coaiInstall';
 import { ModelPrice } from './modelPrices';
 import { vaultKeyOf } from './vaultKey';
@@ -171,7 +172,7 @@ export interface PanelState {
    * The question consultant's shipped prompts' override files as they are ON DISK, by prompt id — read at paint
    * time like {@link consultPrompt} (S4). Absent or empty = the shipped words.
    */
-  readonly qconsultPromptOverrides?: Readonly<Record<string, string>> | undefined;
+  readonly qconsultPromptOverrides?: Readonly<Record<string, string | undefined>> | undefined;
   /** Where a disk root may not be on this machine — the data folder, the profile, the system folders (D14 c). */
   readonly qconsultPlaces?: RootPlaces | undefined;
   /**
@@ -185,9 +186,10 @@ export interface PanelState {
    * (`hostKind`). It decides what a Vibe card says about the host: "update
    * coai-mcp" on WSL2 only, a refusal on WSL1 and a native host. REQUIRED, with no fallback: the one fallback there could be
    * — this platform's own — maps every Linux platform to a native host, which would draw the refusal on a WSL2 window.
-   * Whoever builds a state says what the window runs on (a test names it, so a page is the same on any machine).
+   * Whoever builds a state says what the window runs on (a test names it, so a page is the same on any machine). `undefined` is the moment before the kernel
+   * has answered: nothing is said about the host then.
    */
-  readonly hostKind: HostKind;
+  readonly hostKind: HostKind | undefined;
   /**
    * The ids of the reviewer rows whose CLI path this side skips as the other side's — `otherSideClis`, decided by the host
    * with the disk (`pathForThisSide`), because this page's modules ask none. Absent draws no note.
@@ -261,24 +263,16 @@ export interface PanelState {
    * sidebar) draws Setup › This side without the list.
    */
   readonly sides?: SidesView | undefined;
-  readonly sessions: readonly SessionFile[];
+  /**
+   * What is not known yet, by part: still being read, or asked and not answered (issue #1291). Every place that draws such a part says so in its own place,
+   * and never what an empty answer would mean. Absent is a state that is whole, as every test and the builder by hand makes it.
+   */
+  readonly parts?: Parts | undefined;
   /** Which collapsible sections are open. Empty falls back to {@link OPEN_BY_DEFAULT}. */
   readonly openSections: readonly string[];
   /** The Settings tab's text size and tone; absent is the theme's own, as on the help page. */
   readonly uiScale?: number;
   readonly textTone?: number;
-  /**
-   * Which ROUNDS are expanded, by {@link roundKey}.
-   *
-   * <p>Carried in the state for the same reason the sections are: this list is patched into the
-   * page every five seconds while a round runs, and a `<details>` whose open state lived only in
-   * the DOM would snap shut under the person mid-read. Raised as Blocking by this change's own
-   * gate, which is the failure it would have shipped with.</p>
-   */
-  /** Every reviewer run the server has recorded, newest last. */
-  readonly usage: readonly UsageEntry[];
-  /** Which window the spending chart is showing. */
-  readonly usageWindow: Window;
   /** The newest published server version, or empty while it is unknown or unreachable. */
   readonly latestServerVersion: string;
   /**
@@ -326,7 +320,7 @@ export interface PanelState {
   readonly catalogRows?: readonly Vendor[];
   /** Whether each MCP client registers coai, read from its own config file (`setupTab.ts`, E4.5). */
   readonly mcpClients?: readonly ClientRegistration[] | undefined;
-  /** The data folder's last move, as this profile remembers it across a reload (`coai.lastDataMove`, E4.5). */
+  /** The data folder's last move, as this side remembers it across a reload (`moveRecord.ts`, E4.5). */
   readonly lastDataMove?: MoveRecord | undefined;
   /** The review roles as the Settings page's Roles & prompts draws them (`rolesEmbed.ts`, E4.3) — read only while it can be shown. */
   readonly roles?: RolesEmbedState | undefined;
@@ -366,7 +360,7 @@ export interface PanelState {
   readonly bugz?: BugCorpus | undefined;
   /**
    * The corpus has been asked for and has not answered: the Bugz card says it is loading, rather than "not read" (which is the
-   * answer of a server that is not installed). The first paint of the sidebar sets it (`firstPaint.ts`); absent means not loading.
+   * answer of a server that is not installed). It is so until the read lands (`panelReads.ts`); absent means not loading.
    */
   readonly bugzLoading?: boolean;
 
@@ -549,7 +543,7 @@ export function consultantSection(state: PanelState, callerRows: string): string
     + vaultKeySplit(state)
     // Each caller's pick carries its own health block (`consultantPicks.ts`); the body draws the switch, the caps and
     // the prompt around the picks.
-    + consultantBody(state.settings.consult, { consultPrompt: state.consultPrompt, vibeHomes: state.settings.vibeHomesDirectory,
+    + consultantBody(state.settings.consult, { consultPrompt: state.consultPrompt, promptNotKnown: notKnownLine(state, 'consultPrompt', PROMPT_NOT_READ), vibeHomes: state.settings.vibeHomesDirectory,
       vibeHomesFinding: findingFor(state.pathFindings ?? [], VIBE_HOMES.id, state.settings.vibeHomesDirectory) }, callerRows);
 }
 
@@ -562,6 +556,8 @@ export function questionConsultantSection(state: PanelState, pickFrom: readonly 
     pickFrom,
     serverVersion: state.server.version,
     promptOverrides: state.qconsultPromptOverrides,
+    promptsNotKnown: { all: notKnownLine(state, 'qconsultPrompts', PROMPT_NOT_READ), one: `<p class="hint" role="status">${PROMPT_NOT_READ}</p>` },
+    placesReading: isReading(state, 'qconsultPlaces'),
     places: state.qconsultPlaces,
     findings: state.pathFindings,
     // The folders in three groups once both sides are known, the typed box's refusal beside it (paths per side E4.2).
@@ -1065,10 +1061,20 @@ function rateNote(model: string, price: ModelPrice | undefined): string {
  * carry the same fact in words.</p>
  */
 function updateLabel(id: string, cli: CliStatus): string {
+  if (cli.reading !== undefined) {
+    return cliStatusNote(id, cli);
+  }
+
   return updateAvailable(cli.installed, cli.latest)
     ? `Update the ${id} CLI to ${cli.latest}`
     : `The ${id} CLI is up to date`;
 }
+
+/** The part of the state that lists the models of a runtime, for those whose own CLI is asked. */
+const MODEL_LIST_OF: Readonly<Partial<Record<Runtime, string>>> = { codex: 'codex', antigravity: 'agy' };
+
+/** In the place of a prompt's box: an empty box means the shipped prompt, and what is typed into it is saved over the file. */
+const PROMPT_NOT_READ = 'This prompt file could not be read, so it is not shown: an empty box would be saved over it. It is read again when this page is shown again.';
 
 /**
  * What each Models card needs beyond its row (the "one model catalog" plan E3.2).
@@ -1094,7 +1100,8 @@ export function cardContextFor(state: PanelState): (vendor: Vendor) => CardConte
     claudeProbe: state.claudeProbe,
     askingClaude: state.askingClaude,
     cli: state.cliStatus[v.id] ?? UNKNOWN_CLI,
-    price: state.cardPrices[v.id],
+    price: state.cardPrices[v.id] ?? (isReading(state, 'prices') ? 'reading' : undefined),
+    modelsReading: isReading(state, v.runtime === 'local' ? `engine:${v.id}` : MODEL_LIST_OF[v.runtime] ?? ''),
     localEngine: state.localEngines[v.id],
     endpointListing: state.endpointListings?.[v.id],
     askingEndpoint: (state.askingEndpoints ?? []).includes(v.id),
@@ -1186,7 +1193,10 @@ export interface CardContext {
   readonly codexModels: readonly ModelChoice[];
   readonly agyModels: readonly ModelChoice[];
   readonly cli: CliStatus;
-  readonly price: ModelPrice | undefined;
+  /** `undefined` is a model no list carries a price for; `reading` is that the lists have not been read yet. */
+  readonly price: ModelPrice | 'reading' | undefined;
+  /** The list this row's models come from has not answered yet: nothing is said about which there are, or which are gone. */
+  readonly modelsReading?: boolean | undefined;
   readonly localEngine: LocalEngine | undefined;
   /** What this row's endpoint listed when ≡ was last pressed — used only while the row still matches it. */
   readonly endpointListing?: EndpointListing | undefined;
@@ -1338,6 +1348,13 @@ export function dialectField(vendor: Vendor, id: string, off: boolean): string {
   </div>`;
 }
 
+/** What the price boxes say of the public lists: the listed price, or that the lists are still being read — never "no list carries it" before they are. */
+function priceSaid(vendor: Vendor, asked: ModelPrice | 'reading' | undefined): { readonly price: ModelPrice | undefined; readonly empty: (listed: number | undefined) => string; readonly note: string } {
+  return asked === 'reading'
+    ? { price: undefined, empty: () => 'Reading…', note: 'Reading the public price lists…' }
+    : { price: asked, empty: ratePlaceholder, note: rateNote(vendor.model, asked) };
+}
+
 /**
  * The two price rows, each carrying the stage box it pays for.
  *
@@ -1348,7 +1365,8 @@ export function dialectField(vendor: Vendor, id: string, off: boolean): string {
  * answered yes and silently lost both stage controls. Now the question and the answer are the same
  * thing.</p>
  */
-export function priceFields(vendor: Vendor, id: string, local: boolean, remote: boolean, price: ModelPrice | undefined, plan: string, code: string, off: boolean): string {
+export function priceFields(vendor: Vendor, id: string, local: boolean, remote: boolean, asked: ModelPrice | 'reading' | undefined, plan: string, code: string, off: boolean): string {
+  const { price, empty, note } = priceSaid(vendor, asked);
   // The two rows differ in five values and in nothing else, so they are one row rendered twice
   // rather than two near-identical blocks — which is also what SonarCloud measured as duplication
   // on the pull request that moved the stage boxes onto them.
@@ -1359,7 +1377,7 @@ export function priceFields(vendor: Vendor, id: string, local: boolean, remote: 
     <input type="number" id="price-${which}-${id}" min="0" step="0.01"
            data-setting="pricePerMillion${RATE_SETTING[which]}" data-vendor="${id}"
            value="${typed === 0 ? '' : typed}"
-           placeholder="${ratePlaceholder(listed)}" title="${escapeHtml(local ? HELP.localPrice : rateNote(vendor.model, price))}"${disabled}>${stage}
+           placeholder="${empty(listed)}" title="${escapeHtml(local ? HELP.localPrice : note)}"${disabled}>${stage}
   </div>`;
 
   return remote
@@ -1606,7 +1624,7 @@ ${onExhaustedNotes(state)}
  * `aria-describedby` — visual proximity is what tied it to the input while it sat inside the row,
  * and a screen reader never had that. Raised on the code round of the move.</p>
  */
-function limitsBody(s: CoaiSettings, enabledVendors: number): string {
+function limitsBody(s: CoaiSettings, vendors: readonly Vendor[]): string {
   return `<div class="field inline">
   ${labelled('maxConcurrency', 'Reviewers at once', 'maxConcurrency')}
   <input type="number" id="maxConcurrency" min="1" data-setting="maxConcurrency" value="${s.maxConcurrency}">
@@ -1624,7 +1642,7 @@ function limitsBody(s: CoaiSettings, enabledVendors: number): string {
   <input type="number" id="roundTimeoutMinutes" min="0" data-setting="roundTimeoutMinutes" value="${s.roundTimeoutMinutes}"
          aria-describedby="roundTimeoutNote">
 </div>
-<div class="hint" id="roundTimeoutNote">${escapeHtml(roundLimitNote(s, enabledVendors))}</div>`;
+<div class="hint" id="roundTimeoutNote">${escapeHtml(roundLimitNote(s, vendors))}</div>`;
 }
 
 /**
@@ -1632,7 +1650,7 @@ function limitsBody(s: CoaiSettings, enabledVendors: number): string {
  * One function rather than the expression written into each page's table, which would be the second copy that drifts.
  */
 export function limitsSection(state: PanelState): string {
-  return limitsBody(state.settings, state.vendors.filter((v) => v.enabled && v.code).length);
+  return limitsBody(state.settings, state.vendors.filter((v) => v.enabled && v.code));
 }
 
 /**
@@ -1711,6 +1729,12 @@ function vendorNames(vendors: readonly Vendor[]): string {
  */
 export function serverSentence(server: ServerStatus, side: string): string {
   const here = side.length === 0 ? '' : ` in ${side}`;
+  if (server.kind === 'reading') {
+    return `Reading which coai-mcp is installed${here}…`;
+  }
+  if (server.kind === 'silent') {
+    return `The place of coai-mcp${here} did not answer, so nobody can say which one is installed. Check again asks it again.`;
+  }
   if (server.kind === 'absent') {
     return `coai-mcp is not installed${here.length === 0 ? ' yet' : here}.`;
   }
@@ -1726,6 +1750,25 @@ export function serverSentence(server: ServerStatus, side: string): string {
     : `coai-mcp ${server.version} is installed${here}.`;
 }
 
+/** The published version beside the installed one. Without both there is no comparison, so neither "up to date" nor a button is drawn until both are read. */
+function publishedLine(state: PanelState): string {
+  const version = escapeHtml(state.latestServerVersion);
+  if (version.length === 0) {
+    return `<div class="hint">${isReading(state, 'published') ? 'Reading which version is published…' : 'The published version could not be read from GitHub just now.'}</div>`;
+  }
+
+  return ['reading', 'silent'].includes(state.server.kind) ? `<div class="hint">${version} is published.</div>` : publishedBeside(state.server, version);
+}
+
+function publishedBeside(server: ServerStatus, version: string): string {
+  const present = server.kind !== 'absent';
+
+  return present && !server.updateOffered
+    ? `<div class="hint">${version} is the newest published — you are up to date.</div>`
+    : `<div class="hint">${version} is published.</div>
+<button class="add" data-command="installServer">⬇&nbsp; ${present ? 'Update' : 'Install'} coai-mcp ${version}</button>`;
+}
+
 /**
  * What is installed, what is published, and a button when those differ.
  *
@@ -1738,18 +1781,12 @@ export function serverSentence(server: ServerStatus, side: string): string {
  */
 export function serverBody(state: PanelState): string {
   const installed = `<div class="status">${escapeHtml(serverSentence(state.server, state.side))}</div>`;
-  const present = state.server.kind !== 'absent';
 
   // Three states, and the button appears in exactly one of them: something newer is published over
   // what is here, or nothing is here at all. `updateOffered` is false whenever the published version
   // could not be read, so no sentence in this section promises an action the section cannot offer —
   // which is what the "press Update" wording did offline, with no button under it.
-  const published = state.latestServerVersion.length === 0
-    ? '<div class="hint">The published version could not be read from GitHub just now.</div>'
-    : present && !state.server.updateOffered
-      ? `<div class="hint">${escapeHtml(state.latestServerVersion)} is the newest published — you are up to date.</div>`
-      : `<div class="hint">${escapeHtml(state.latestServerVersion)} is published.</div>
-<button class="add" data-command="installServer">⬇&nbsp; ${present ? 'Update' : 'Install'} coai-mcp ${escapeHtml(state.latestServerVersion)}</button>`;
+  const published = publishedLine(state);
 
   // The pasted snippet is the other half of this section: the server is installed here, and
   // the instruction that makes an AI USE it lives in somebody's CLAUDE.md, where it goes stale
@@ -1779,7 +1816,7 @@ export function serverBody(state: PanelState): string {
 ${published}
 <div class="hint">Changes here are saved for the server straight away; it reads them when your MCP client next starts it. The config block in the ⋯ menu of the ConnectOtherAIs sidebar is pasted once, when you first set it up.</div>
 <button class="link" data-command="checkForUpdate">Check again</button>
-${storageBlock(state.storage, storagePathsOf(state), placesOf(state))}
+${storageNotKnown(state)}${storageBlock(state.storage, storagePathsOf(state), placesOf(state))}
 ${state.backup === undefined ? '' : backupBlockHtml(backupModel(state.backup), HELP.backup)}`;
 }
 
@@ -1865,6 +1902,13 @@ function storagePathsOf(state: PanelState): StoragePaths {
 
 /** The table of every place, or nothing while nobody asked. */
 const placesOf = ({ places }: PanelState): string => (places === undefined ? '' : dataPlacesHtml(places.stores, places.here, places.result));
+
+/** The data folder before it has answered: its heading and why there is nothing under it. A folder on a share that is down is this, and not an error of the page. */
+function storageNotKnown(state: PanelState): string {
+  const line = notKnownLine(state, 'storage', 'The data folder did not answer. It is asked again when this page is shown again.');
+
+  return line.length === 0 ? '' : `<h3>Where this window keeps its data</h3>\n${line}\n`;
+}
 
 function storageBlock(storage: DataLocation | undefined, paths: StoragePaths, places: string): string {
   if (storage === undefined) {
@@ -2002,23 +2046,36 @@ export
  * Conventions reviewers and the round is one wave narrower — the same "up to" the fan-out sentence
  * carries, and for the same reason.</p>
  */
-function roundLimitNote(s: CoaiSettings, enabledVendors: number): string {
-  if (s.roundTimeoutMinutes > 0) {
-    return s.roundTimeoutMinutes < s.reviewerTimeoutMinutes
-      ? `shorter than one reviewer's ${s.reviewerTimeoutMinutes} min — reviewers will be cut off`
-      : 'set by hand';
-  }
+function roundLimitNote(s: CoaiSettings, vendors: readonly Vendor[]): string {
+  const longest = longestReviewer(s, vendors);
 
+  return s.roundTimeoutMinutes > 0 ? typedLimitNote(s.roundTimeoutMinutes, longest) : derivedLimitNote(s, vendors.length, longest);
+}
+
+function typedLimitNote(typed: number, longest: number): string {
+  return typed < longest ? `shorter than one reviewer's ${longest} min — reviewers will be cut off` : 'set by hand';
+}
+
+function derivedLimitNote(s: CoaiSettings, enabledVendors: number, longest: number): string {
   const codeRoles = enabledCodeRoles(s).length;
   const reviewers = Math.max(1, enabledVendors) * codeRoles;
   const waves = Math.max(1, Math.ceil(reviewers / Math.max(1, s.maxConcurrency)));
+  const whole = waves * longest;
+  const shown = Math.max(longest, Math.min(whole, DERIVED_ROUND_CEILING));
 
   // "AT MOST", because the server derives from the reviewers a round ACTUALLY schedules, and it
   // schedules fewer than this in two cases the panel cannot see from here: a repository that wrote
   // no rules down loses its Conventions reviewers, and a plan round runs one role rather than four.
   // The fan-out sentence above carries the same hedge for the same reason.
-  return `worked out: at most ${waves} wave${waves === 1 ? '' : 's'} × ${s.reviewerTimeoutMinutes} min `
-    + `= ${waves * s.reviewerTimeoutMinutes} min`;
+  return `worked out: at most ${waves} wave${waves === 1 ? '' : 's'} × ${longest} min = ${whole} min${shown < whole ? `, cut to ${shown} min` : ''}`;
+}
+
+/** The server's `RoundBudget.Ceiling`, in minutes: a limit that is worked out never goes past eight hours, unless one reviewer may take longer. */
+const DERIVED_ROUND_CEILING = 480;
+
+/** The longest time one reviewer of the round may take: a card's own limit where it is longer. An API card's own limit is for the feature review only. */
+function longestReviewer(s: CoaiSettings, vendors: readonly Vendor[]): number {
+  return Math.max(s.reviewerTimeoutMinutes, ...vendors.map((v) => (v.runtime === 'api' ? 0 : v.timeoutMinutes ?? 0)));
 }
 
 /**

@@ -12,7 +12,7 @@ Para el código puede darle más con **What a reviewer gets** (qué recibe un re
 
 ## why
 
-En nuestra prueba con un cambio, todos los modelos en la nube encontraron más cosas solo con el texto, y leyeron entre un tercio y la mitad de los tokens. Con el proyecto entero abierto, un modelo gasta su esfuerzo en mirar alrededor.
+En nuestra prueba con un cambio, todos los modelos en la nube encontraron más cosas solo con el texto, y leyeron entre un tercio y la mitad de los tokens. Con el proyecto entero abierto, un modelo dedica su esfuerzo a explorarlo.
 
 A veces un cambio solo se puede juzgar junto con el código que lo rodea. Entonces los archivos ayudan.
 
@@ -27,14 +27,14 @@ La elección se aplica desde la ronda siguiente.
 
 **Qué hay en la copia.** Solo los archivos que están en un commit de la rama. Lo que no está en un commit no aparece. Se excluyen el historial de git, `.env` y `.env.local`, y los archivos que dan órdenes a una herramienta de IA, como `AGENTS.md`, `CLAUDE.md`, `.claude` y `.codex`. Así, una rama no puede dar órdenes a su propio revisor. También se excluyen los enlaces a otros archivos y los archivos grandes que Git LFS no ha descargado.
 
-La copia es para leer. coai la crea en la carpeta de archivos temporales de su sistema y la borra después de la ronda. Un revisor nunca cambia los archivos de usted.
+La copia es para leer. coai la crea en la carpeta de archivos temporales de su sistema y la borra después de la ronda. Un revisor nunca cambia los archivos de su proyecto.
 
 **Qué recibe cada etapa:**
 
 - Plan y documentos: solo el texto.
 - Código y pruebas: lo que usted eligió aquí.
 - Funcionalidad: un esquema del código con las partes cambiadas. Si están activadas las preguntas de seguimiento, el revisor puede pedir más partes del código que está en los commits.
-- Puerta de diseño y puerta de arquitectura: un revisor con CLI recibe siempre la copia, elija usted lo que elija, para que pueda comparar los dibujos con el producto.
+- Control de diseño y control de arquitectura: un revisor con CLI recibe siempre la copia, elija usted lo que elija, para que pueda comparar los dibujos con el producto.
 
 **Elija Full** cuando un cambio dependa de código que no se ve en él, por ejemplo de quién llama a una función.
 

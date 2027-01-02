@@ -17,11 +17,6 @@ import { everyPanelPage } from './panelPages';
  * so the section sat on Week for good.</p>
  */
 
-const usage = [
-  { utc: new Date().toISOString(), provider: 'codex', model: 'gpt-5.6', role: 'PlanCritique',
-    stage: 'PlanReview', outcome: 'Ok', tokensIn: 40_500, tokensOut: 4_500, costUsd: null, seconds: 59 },
-];
-
 const state = (over: Partial<PanelState> = {}): PanelState => ({
   settings: DEFAULTS,
   vendors: DEFAULT_VENDORS,
@@ -33,9 +28,6 @@ const state = (over: Partial<PanelState> = {}): PanelState => ({
   perSide: false,
   latestServerVersion: '0.6.0',
   openSections: ['usage'],
-  sessions: [],
-  usage,
-  usageWindow: 'week',
   cliStatus: {},
   cardPrices: {},
   snippetStatus: { kind: 'current', current: SNIPPET_VERSION },

@@ -12,11 +12,11 @@ Auf dem Weg stehen sieben Stationen: **Plan**, **Architecture** (Architektur), *
 
 ## why
 
-Die meisten dieser Prüfungen laufen ohne Sie. Darum sehen Sie nicht, welche es überhaupt gibt. Die Karte zeigt, wann jede kommt, welches Ihrer Modelle sie fragt, was auf die Antwort folgt und wie oft sie wirklich gelaufen ist.
+Die meisten dieser Prüfungen laufen ohne Sie. Darum sehen Sie nicht, welche es überhaupt gibt. Die Karte zeigt, wann jede kommt, welche Ihrer Modelle dabei gefragt werden, was auf die Antwort folgt und wie oft sie wirklich gelaufen ist.
 
 ## setup
 
-Einzurichten ist nichts. Die Zahlen kommen von `coai-mcp`, darum muss es installiert sein. Ohne es sehen Sie die Karte ohne Zahlen.
+Einzurichten ist nichts. Die Zahlen kommen von `coai-mcp`, darum muss es installiert sein. Fehlt es, sehen Sie die Karte ohne Zahlen.
 
 ## usage
 
@@ -25,9 +25,9 @@ Gehen Sie mit der Maus über die coai-Seitenleiste, und klicken Sie in ihrer Tit
 **Lesen Sie die Karte von oben nach unten.** Die Linien sagen, wie es weitergeht:
 
 - Eine grüne Linie führt weiter: Die Prüfung ist bestanden, oder eine Variante ist gewählt.
-- Eine graue führt ohne Zustimmung weiter: Die Runden sind aufgebraucht, oder niemand hat geantwortet.
-- Eine orange führt zurück: Etwas wird verbessert und noch einmal angesehen.
-- Eine gestrichelte führt an einer Station vorbei, die diese Arbeit nicht braucht, zum Beispiel wenn die Oberfläche bleibt, wie sie ist.
+- Eine graue Linie führt ohne Zustimmung weiter: Die Runden sind aufgebraucht, oder niemand hat geantwortet.
+- Eine orangefarbene Linie führt zurück: Etwas wird verbessert und noch einmal angesehen.
+- Eine gestrichelte Linie führt an einer Station vorbei, die diese Arbeit nicht braucht, zum Beispiel wenn die Oberfläche bleibt, wie sie ist.
 
 An einer Station kann eines von zwei Wörtern stehen. **you** (Sie) heißt, dass die Station auf Sie wartet: bei **Architecture** und **Design** auf Ihre Wahl, bei **Manual tests** auf Ihre Antworten. **models** (Modelle) heißt, dass die Modelle wählen.
 
@@ -42,7 +42,7 @@ An einer Station kann eines von zwei Wörtern stehen. **you** (Sie) heißt, dass
 - **Limits** (Grenzen) zeigt, wie viele Runden, Antworten oder Fragen Ihre Einstellungen jetzt erlauben.
 - **Use** (Nutzung) sagt, wie oft die Prüfung in den letzten 30 Tagen lief, wann zuletzt und wie oft sie übersprungen wurde.
 
-**Settings** (Einstellungen) im Kärtchen öffnet die Stelle, an der diese Prüfung eingestellt wird. **Show in the log** (im Protokoll zeigen) öffnet **Show review rounds** im Tab dieser Prüfung, mit derselben Datenbank und mit allen Tagen.
+**Settings** (Einstellungen) im Kärtchen öffnet die Stelle, an der diese Prüfung eingestellt wird. **Show in the log** (im Protokoll zeigen) öffnet **Show review rounds** (Prüfrunden anzeigen) im Tab dieser Prüfung, mit derselben Datenbank und für alle Tage.
 
 **Die Zeile über der Karte** nennt die Datenbank, in der gezählt wurde. Ist **Show review rounds** offen, ist es die, die Sie dort sehen. Sonst ist es die Datenbank dieses PCs, die zuletzt benutzt wurde. **Count again** (neu zählen) zählt noch einmal.
 
@@ -53,7 +53,7 @@ Die Liste mit dem Namen einer Sprache ändert die Sprache der Karte. Die Hilfe w
 ## whatCanGoWrong
 
 - **Es gibt keine Zahlen.** Die Zeile über der Karte sagt, warum: `coai-mcp` ist nicht installiert, ist älter als die Seite oder hat nicht rechtzeitig geantwortet. Klicken Sie auf **Install the new one** (neue Version installieren) oder **Count again**, je nachdem, was dort steht. Die Karte selbst funktioniert.
-- **An einer Station steht “not tracked in this database” (in dieser Datenbank nicht erfasst).** Ein älteres `coai-mcp` hat diese Datenbank angelegt und diese Prüfung nicht aufgeschrieben. Das heißt nicht, dass sie nie gelaufen ist.
+- **An einer Station steht „not tracked in this database“ (in dieser Datenbank nicht erfasst).** Ein älteres `coai-mcp` hat diese Datenbank angelegt und diese Prüfung nicht aufgeschrieben. Das heißt nicht, dass sie nie gelaufen ist.
 - **Die Zahlen eines Servers fehlen.** Einen Server zählt die Karte nie. Ist in **Show review rounds** ein Server offen, nimmt die Karte die Datenbank dieses Fensters.
-- **“Nobody is switched on for this.” (dafür ist niemand eingeschaltet).** Kein Modell hat ein Häkchen für diese Arbeit. Öffnen Sie **Settings**, dann **Models** (Modelle), und setzen Sie eines.
-- **“This check is switched off in the settings.” (diese Prüfung ist in den Einstellungen ausgeschaltet).** Klicken Sie im Kärtchen auf **Settings**, um den Schalter oder die Rollen zu sehen.
+- **„Nobody is switched on for this.“ (dafür ist niemand eingeschaltet).** Kein Modell hat ein Häkchen für diese Arbeit. Öffnen Sie **Settings**, dann **Models** (Modelle), und setzen Sie eines.
+- **„This check is switched off in the settings.“ (diese Prüfung ist in den Einstellungen ausgeschaltet).** Klicken Sie im Kärtchen auf **Settings**, um den Schalter oder die Rollen zu sehen.

@@ -9,8 +9,8 @@ import { whenText } from './gatesList';
 type Row = readonly [string, string, string, string, string];
 
 const ROWS = {
-  design: ['Design gate', 'Гейт дизайна', 'Гейт дизайну', 'Design-Gate', 'Puerta de diseño'],
-  architecture: ['Architecture gate', 'Гейт архитектуры', 'Гейт архітектури', 'Architektur-Gate', 'Puerta de arquitectura'],
+  design: ['Design gate', 'Гейт дизайна', 'Гейт дизайну', 'Design-Gate', 'Control de diseño'],
+  architecture: ['Architecture gate', 'Гейт архитектуры', 'Гейт архітектури', 'Architektur-Gate', 'Control de arquitectura'],
   manual: ['Manual tests', 'Ручные проверки', 'Ручні перевірки', 'Manuelle Tests', 'Pruebas manuales'],
   variant: ['Variant', 'Вариант', 'Варіант', 'Variante', 'Variante'],
   yourChoice: ['Your choice', 'Ваш выбор', 'Ваш вибір', 'Ihre Wahl', 'Su elección'],

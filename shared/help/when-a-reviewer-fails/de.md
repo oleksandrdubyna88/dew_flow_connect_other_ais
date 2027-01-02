@@ -39,7 +39,7 @@ Bei bekannten Fehlern sagt coai auch, was zu tun ist: zum Beispiel anmelden, das
 
 **Als Grund steht da, dass die CLI eine Option nicht kennt.** Sie ist zu alt. Klicken Sie auf der Karte auf `⟳`.
 
-**Ein Prüfer ist immer wieder „unparseable“.** Seine Antwort wird meistens im Ordner `unparseable` des Datenordners von coai aufgehoben, und der Grund nennt die Datei. Oft hilft ein stärkeres Modell oder eine kleinere Änderung.
+**Ein Prüfer ist immer wieder „unparseable“.** Seine Antwort wird meistens im Ordner `unparseable` des Datenordners von coai aufbewahrt, und der Grund nennt die Datei. Oft hilft ein stärkeres Modell oder eine kleinere Änderung.
 
 **Als Grund steht da, dass keine lokale Engine erreichbar ist.** Starten Sie die Engine, zum Beispiel Ollama. Was in WSL zu tun ist, steht im Artikel über ein Modell auf Ihrem eigenen Rechner.
 

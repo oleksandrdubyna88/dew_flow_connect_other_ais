@@ -22,20 +22,20 @@ Einzurichten ist nichts. Um das Protokoll zu öffnen, klicken Sie oben in der Co
 
 ![rounds] Der Tab Rounds nach einem Klick auf All dates. Die neueste Prüfung läuft noch. Rechts gibt es weitere Spalten
 
-- **All dates** (alle Tage) zeigt auch die älteren. **From** (von) und **To** (bis) nehmen einen Tag und eine Uhrzeit.
-- Suchen Sie, oder wählen Sie ein Repository, einen Branch, eine Stufe, einen Status, ein Urteil oder einen Anbieter. **Clear** (löschen) entfernt das alles wieder.
-- Schieben Sie die Tabelle nach rechts, um die Zeit, die Token, die Kosten und die Prüfer zu sehen.
+- **All dates** (alle Tage) zeigt auch die älteren. Bei **From** (von) und **To** (bis) geben Sie einen Tag und eine Uhrzeit ein.
+- Suchen Sie, oder wählen Sie ein Repository, einen Branch, eine Stufe, einen Status, ein Urteil oder einen Anbieter. **Clear** (leeren) hebt diese Auswahl wieder auf.
+- Scrollen Sie in der Tabelle nach rechts, um die Zeit, die Token, die Kosten und die Prüfer zu sehen.
 - Klicken Sie auf den Namen einer Spalte, um zu sortieren. Klicken Sie auf eine Zeile, um ihre Prüfer zu sehen und was sie gefunden haben.
 - **took** unter einem Befund bedeutet, dass Ihre KI ihn angenommen hat. **declined** bedeutet, dass er abgelehnt wurde; der Grund steht daneben. **open** bedeutet, dass noch niemand ihn beantwortet hat.
 - **Status** sagt, was aus einer Prüfung geworden ist. Zum Beispiel bedeutet `1 ✓ 1 ✗`, dass ein Befund angenommen und einer abgelehnt wurde. **awaiting decisions** (wartet auf Entscheidungen) bedeutet, dass Ihre KI die Befunde noch nicht beantwortet hat.
-- **Took** (gedauert) ist die Zeit, die die Prüfer gebraucht haben. Sind die Befunde beantwortet, steht dort eine zweite Zeit: wie lange das gedauert hat.
+- **Took** (Dauer) ist die Zeit, die die Prüfer gebraucht haben. Sind die Befunde beantwortet, steht dort eine zweite Zeit: wie lange das gedauert hat.
 - **Cost** (Kosten) steht für Eingabe, Ausgabe und beides zusammen. `~` ist eine Schätzung nach einer Preisliste, und `+` bedeutet, dass es mehr ist, weil ein Preis nicht bekannt ist.
 
 ![opened] Eine geöffnete Prüfung: zwei Prüfer, ein Befund angenommen und einer abgelehnt
 
 **Conversations** (Gespräche) zeigt Ihre Chats mit anderen Modellen, eine Zeile für jede Frage mit ihrer Antwort.
 
-**Consultations** (Beratungen) zeigt jedes Mal, wenn Ihre KI ein anderes Modell um Rat gefragt hat: weil sie nicht weiterkam oder weil ein Schritt ihrer Arbeit es verlangt. Eine Tabelle nach Arbeit sagt, welcher Schritt seinen Rat hat und wo niemand geantwortet hat. Die Liste darunter zeigt, wer wen gefragt hat, das Problem, den Rat und die Kosten. Mit **record…** (eintragen) halten Sie fest, wie es ausging, falls Ihre KI das nicht getan hat. Jedes Wort der Tabelle erklärt der Artikel über cons.
+**Consultations** (Beratungen) zeigt jeden Fall, in dem Ihre KI ein anderes Modell um Rat gefragt hat, weil sie nicht weiterkam oder weil ein Schritt ihrer Arbeit es verlangt. Eine Tabelle zeigt für jede Arbeit, welcher Schritt seinen Rat schon hat und wo niemand geantwortet hat. Die Liste darunter zeigt, wer wen gefragt hat, das Problem, den Rat und die Kosten. Mit **record…** (eintragen) halten Sie fest, wie es ausging, falls Ihre KI das nicht getan hat. Jedes Wort der Tabelle erklärt der Artikel über cons.
 
 **Questions** (Fragen) zeigt die Fragen Ihrer KI, die zuerst anderen Modellen gestellt wurden, und was danach geschah. Klicken Sie in einer Zeile auf die Zahl der Modelle, um jede Antwort zu sehen.
 
@@ -55,7 +55,7 @@ Einzurichten ist nichts. Um das Protokoll zu öffnen, klicken Sie oben in der Co
 
 ![databases] Drei Datenbanken. Gezeigt wird die mit dem Häkchen
 
-**Team server** ist für alle, die einen Team-Server verwalten. Der Tab zeigt, wer im Team wie viel verbraucht hat: eine Karte für jede Person, eine Karte für jeden Anbieter, die Prüfungen, wie viel von einem Abo aufgebraucht ist, und die Läufe der letzten 30 Tage. Wählen Sie **Today**, **Week** (Woche), **Month** (Monat) oder **Year**, suchen Sie nach einer Person, und klicken Sie auf **Refresh** (aktualisieren), um neu zu fragen. Andere sehen diesen Tab nicht.
+**Team server** ist für alle, die einen Team-Server verwalten. Der Tab zeigt, wer im Team wie viel verbraucht hat: eine Karte für jede Person, eine Karte für jeden Anbieter, die Prüfungen, wie viel von einem Abo aufgebraucht ist, und die Läufe der letzten 30 Tage. Wählen Sie **Today**, **Week** (Woche), **Month** (Monat) oder **Year**, suchen Sie nach einer Person, und klicken Sie auf **Refresh** (aktualisieren), um die Zahlen neu zu holen. Andere sehen diesen Tab nicht.
 
 ![team] Der obere Teil des Tabs Team server, wie man ihn sieht, wenn man den Server verwaltet
 

@@ -4,7 +4,7 @@
 
 ## whatItIs
 
-**Models**, der erste Tab der Settings, zeigt jedes Modell, das coai benutzen darf. Jedes Modell ist eine Karte, und die Karte sagt, wofür das Modell benutzt wird.
+**Models**, der erste Tab der Settings (Einstellungen), zeigt jedes Modell, das coai benutzen darf. Jedes Modell ist eine Karte, und die Karte sagt, wofür das Modell benutzt wird.
 
 ![card] Eine Karte: wofür das Modell benutzt wird und wie es antwortet.
 

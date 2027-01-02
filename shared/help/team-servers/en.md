@@ -24,7 +24,7 @@ If the server cannot be reached while you add it, coai tells you and offers **Ad
 
 ## usage
 
-Each server shows your account, its state, and how many accounts of each vendor are free:
+Each server shows your account, the state of the server, and how many accounts of each vendor are free:
 
 - "codex: 2 of 3 ready, 1 cooling down": reviews run now.
 - "claude: all 2 rate-limited, they come back by themselves": wait. If the time is known, it is there too.

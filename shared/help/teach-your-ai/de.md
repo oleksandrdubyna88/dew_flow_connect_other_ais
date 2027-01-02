@@ -14,8 +14,8 @@ Darin steht:
 - Ist das Ergebnis einer Aufgabe ein Dokument, schickt die KI dieses Dokument an `review_document`. Ein großer Plan mit drei oder mehr Epics wird am Ende einmal als Ganzes geprüft, mit `review_feature`.
 - Jeder Plan sagt, ob er die Oberfläche oder die Architektur ändert. Ein Ja öffnet das Design-Gate oder das Architektur-Gate: Die KI zeichnet zwei oder drei Varianten, und eine wird gewählt, bevor der Code geschrieben wird.
 - An festen Stellen holt sich die KI mit `cons` Rat bei einem anderen Modell: vor einem Plan, wenn er geschrieben ist, vor Zeichnungen und vor manuellen Tests.
-- Was kein Programm prüfen kann, bringt die KI Ihnen als manuelle Tests. Solange so ein Test vor der Veröffentlichung wartet, führt sie nichts zusammen (Merge).
-- Bevor die KI Ihnen eine Frage stellt, fragt sie andere Modelle, mit `cons` oder `consask`. Oft können die sie beantworten.
+- Was kein Programm prüfen kann, legt die KI Ihnen als manuelle Tests vor. Solange ein Test offen ist, der vor die Veröffentlichung gehört, führt sie nichts zusammen (Merge).
+- Bevor die KI Ihnen eine Frage stellt, fragt sie andere Modelle, mit `cons` oder `consask`. Oft wissen diese schon die Antwort.
 - Einmal pro Aufgabe liest die KI Ihre gemeinsamen Konventionen.
 - Am Ende nennt sie jedes Urteil, alles, was nicht geprüft wurde, und die Befunde, die sie abgelehnt hat, mit dem Grund.
 
@@ -30,7 +30,7 @@ Eine KI, die die Werkzeuge hat, benutzt sie nicht immer. Das Snippet ist die Anw
 - Claude Code liest `CLAUDE.md`. Schreiben Sie die Zeile `@AGENTS.md` in diese Datei. Codex liest `AGENTS.md` von selbst. Bei einem anderen Werkzeug nehmen Sie die Datei, die es liest, zum Beispiel `GEMINI.md`.
 - Committen Sie beide Dateien.
 
-**Gemeinsame Konventionen.** Das sind Regeln für alle Ihre Projekte, die in einem git-Repository liegen. Wo es liegt, steht in **Conventions git URL** (git-URL der Konventionen) unter **Settings › Reviews › The gate**. Möglich sind eine git-URL, der volle Pfad eines lokalen Ordners oder `off` (aus). Der Standard ist ein öffentliches Repository. Ein eigenes Repository braucht einen Branch `main` mit den Regeln in `.md`-Dateien.
+**Gemeinsame Konventionen.** Das sind Regeln für alle Ihre Projekte. Sie liegen zusammen in einem git-Repository. Wo es liegt, steht in **Conventions git URL** (git-URL der Konventionen) unter **Settings › Reviews › The gate** (in den Einstellungen). Möglich sind eine git-URL, der volle Pfad eines lokalen Ordners oder `off` (aus). Der Standard ist ein öffentliches Repository. Ein eigenes Repository braucht einen Branch `main` mit den Regeln in `.md`-Dateien.
 
 Das Snippet nennt diese URL. Die Standard-URL kommt ohne Rückfrage hinein. Bei einer anderen URL fragt coai vorher, denn alle, die Ihr Repository lesen, werden sie sehen. Ein lokaler Ordner, `off` oder eine URL mit einem Benutzernamen oder Passwort darin wird nie in das Snippet geschrieben.
 
@@ -38,13 +38,13 @@ Das Snippet nennt diese URL. Die Standard-URL kommt ohne Rückfrage hinein. Bei 
 
 Geben Sie Ihrer KI eine Aufgabe wie gewohnt. Sie öffnet eine Sitzung, schickt ihren Plan, beantwortet die Befunde, schreibt den Code und schickt auch den. Verfolgen können Sie das mit **Show review rounds** (Prüfrunden anzeigen), dem Knopf `☰` oben in der coai-Seitenleiste.
 
-coai hält eine eigene Kopie der Konventionen in seinem Datenordner. Ob es eine neue Fassung gibt, sieht es beim Start des Servers nach, und vor einer Runde, wenn das letzte Mal eine Stunde her ist. Die KI findet die Kopie mit dem Werkzeug `conventions`, das auch ohne Netz funktioniert. Die Prüfer bekommen dieselben Regeln.
+coai hat in seinem Datenordner eine eigene Kopie der Konventionen. Beim Start des Servers sieht es nach, ob es eine neue Fassung gibt. Vor einer Runde sieht es wieder nach, wenn das letzte Mal eine Stunde her ist. Die KI findet die Kopie mit dem Werkzeug `conventions`, das auch ohne Netz funktioniert. Die Prüfer bekommen dieselben Regeln.
 
 **Das Snippet aktuell halten.** Der Text in Ihrem Repository ändert sich nicht von selbst. Öffnen Sie das Repository in VS Code, und sehen Sie unter **Setup › MCP server** nach. Die Seite sieht sich die üblichen Anweisungsdateien im ersten Ordner Ihres Arbeitsbereichs an und nennt jede, deren Snippet alt ist. Sie sagt auch, wenn in `CLAUDE.md` die Zeile `@AGENTS.md` fehlt.
 
 ![stale] Die Zeile über ein altes Snippet und der Knopf, der es ersetzt.
 
-Klicken Sie auf **Update the snippet** (Snippet aktualisieren), oder führen Sie **ConnectOtherAIs: Update the coai snippet in this workspace** aus. Ersetzt wird nur der Block zwischen seinen beiden Markierungen. Die Datei ist dann geändert, aber nicht gespeichert: Sehen Sie sich die Änderung an, und speichern Sie sie dann.
+Klicken Sie auf **Update the snippet** (Snippet aktualisieren), oder führen Sie **ConnectOtherAIs: Update the coai snippet in this workspace** (Snippet in diesem Projekt aktualisieren) aus. Ersetzt wird nur der Block zwischen seinen beiden Markierungen. Die Datei ist dann geändert, aber nicht gespeichert: Sehen Sie sich die Änderung an, und speichern Sie sie dann.
 
 ## whatCanGoWrong
 

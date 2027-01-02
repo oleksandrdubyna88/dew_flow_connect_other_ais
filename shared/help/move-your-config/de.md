@@ -20,7 +20,7 @@ Nichts. Die Datei ist einfaches JSON. Lesen Sie sie, bevor Sie sie verschicken: 
 
 **Exportieren:** Klicken Sie in der Titelleiste der coai-Seitenleiste auf **⋯** und dann auf **Export config**. Oder führen Sie in der Befehlspalette **ConnectOtherAIs: Export config** aus. Wählen Sie, wohin die Datei soll. Sie enthält die Einstellungen, die vom Standard abweichen, und die Prompt-Texte, die Sie geschrieben haben.
 
-**Importieren:** Wählen Sie im selben Menü **Import config**, oder führen Sie **ConnectOtherAIs: Import config** aus, und wählen Sie die Datei. Bevor sich etwas ändert, fragt coai Sie. Dabei steht:
+**Importieren:** Wählen Sie im selben Menü **Import config**, oder führen Sie **ConnectOtherAIs: Import config** aus, und wählen Sie die Datei. Bevor sich etwas ändert, fragt coai nach. In der Frage steht:
 
 - wie viele Einstellungen und Prompt-Texte es anwenden wird
 - wie viele Ihrer Prompt-Texte es ersetzen wird
@@ -29,13 +29,13 @@ Nichts. Die Datei ist einfaches JSON. Lesen Sie sie, bevor Sie sie verschicken: 
 
 ![question] Zeichnung: die Frage vor einem Import. Bis Sie auf Import klicken, hat sich nichts geändert.
 
-Einstellungen, die in der Datei nicht vorkommen, bleiben, wie sie sind. Bringt die Datei Modelle oder Berater mit, ersetzen sie alle Ihre eigenen. Darum speichert coai, wenn Sie auf **Import** klicken, zuerst Ihre jetzige Einrichtung im Ordner `config-backups` des Datenordners. Die Frage nennt diese Datei. Importieren Sie sie, um Ihre Modelle zurückzubekommen. Prompt-Texte, die der Import hinzugefügt hat, bleiben.
+Einstellungen, die in der Datei nicht vorkommen, bleiben, wie sie sind. Enthält die Datei Modelle oder Berater, ersetzen diese alle Ihre eigenen. Darum speichert coai, wenn Sie auf **Import** klicken, zuerst Ihre jetzige Einrichtung im Ordner `config-backups` des Datenordners. Die Frage nennt diese Datei. Importieren Sie sie, um Ihre Modelle zurückzubekommen. Prompt-Texte, die der Import hinzugefügt hat, bleiben.
 
 **Das wird nie mitgenommen:**
 
 - der Zugriffsschlüssel von CredsForDevs und alles, was keine Einstellung ist, zum Beispiel Anmeldungen
 - Pfade dieses PCs: der Datenordner, der Ordner für die Sicherungen, die beobachteten Ordner, die Ordner, die consask lesen darf, die eigenen Ordner von Vibe und Kimi und der Pfad jedes Programms
-- Einstellungen, die nur für diesen PC gelten, zum Beispiel wie oft er sichert
+- Einstellungen, die nur für diesen PC gelten, zum Beispiel wie oft gesichert wird
 - die Einstellungen einer einzelnen Umgebung, wenn jede Umgebung (Windows, WSL) ihre eigenen hat. Exportiert werden nur die gemeinsamen Werte, und ein Import ändert die Werte einer Umgebung nicht.
 
 Ein Programmpfad, den Sie auf diesem PC schon haben, bleibt beim Importieren erhalten.

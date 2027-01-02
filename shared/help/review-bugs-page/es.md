@@ -16,7 +16,7 @@ Pulse primero **Collect** (recopilar) en la sección **Bugz** de la barra latera
 
 ## usage
 
-![list] La lista de pares. Uno se conserva, otro se descarta y dos esperan una decisión
+![list] La lista de pares. Uno está conservado, otro está descartado y dos esperan una decisión
 
 - Pulse una fila para abrirla. Ve dónde estaba el fallo, por qué lo es, qué corrección propusieron los revisores y el código.
 - Marque las filas que haya leído y pulse **Keep selected** (conservar las seleccionadas) o **Drop selected** (descartar las seleccionadas).
@@ -36,11 +36,11 @@ Para ver el código en su archivo:
 
 **CoAI: choose** (elegir) pone el par en un chat, siempre con los nombres sustituidos. Allí elige usted el modelo y la pregunta.
 
-**Your comment on this pair** (su comentario sobre este par) se guarda solo mientras escribe, y se envía junto con el par. Es público y no se anonimiza, así que no escriba nombres ni contraseñas. Puede tener hasta 1000 caracteres.
+**Your comment on this pair** (su comentario sobre este par) se guarda automáticamente mientras escribe, y se envía junto con el par. Es público y no se anonimiza, así que no escriba nombres ni contraseñas. Puede tener hasta 1000 caracteres.
 
 ## whatCanGoWrong
 
 - **«Nothing has been collected yet.» (todavía no se ha recopilado nada).** Pulse **Collect** en la sección **Bugz**.
-- **No se pudieron leer los pares.** El motivo está al lado. Cierre la página y ábrala de nuevo. Si no ayuda, actualice coai-mcp en **Settings**, **Setup**, **MCP server**.
+- **No se pudieron leer los pares.** El motivo está al lado. Cierre la página y ábrala de nuevo. Si eso no lo soluciona, actualice coai-mcp en **Settings**, **Setup**, **MCP server**.
 - **Falta el botón Open at.** El commit, el archivo o el proyecto entero ya no está, o nunca se anotó. La fila dice por qué. Si aparece **Open CURRENT (may differ)**, pruébelo.
 - **No se puede cambiar el comentario.** El par ya se envió. La línea debajo del comentario dice cuándo se envió. También avisa si el servidor no guardó su comentario.

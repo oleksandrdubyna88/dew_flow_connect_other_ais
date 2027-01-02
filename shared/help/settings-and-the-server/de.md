@@ -10,7 +10,7 @@ Die Erweiterung zeigt Ihre Einstellungen, aber geprüft wird von `coai-mcp`, ein
 
 ## why
 
-Sie ändern in den Settings eine Zahl, und die nächste Runde benutzt sie. Sie müssen nichts kopieren und Ihre KI nicht neu starten.
+Sie ändern in den Settings (Einstellungen) eine Zahl, und die nächste Runde benutzt sie. Sie müssen nichts kopieren und Ihre KI nicht neu starten.
 
 ## setup
 
@@ -20,7 +20,7 @@ Einzurichten ist nichts. **Setup › MCP server** zeigt den Datenordner dieses V
 
 **Ab wann eine Änderung gilt.** `coai-mcp` sieht sich die Datei jedes Mal an, wenn Ihre KI ein Werkzeug aufruft. Hat sich die Datei seit dem letzten Mal geändert, liest es die neuen Einstellungen, bevor es antwortet. Eine Runde, die schon läuft, behält ihre alten Einstellungen.
 
-**Wofür Sie Ihren KI-Client neu starten müssen:** für ein neues `coai-mcp` nach einem Update, für einen geänderten Schlüssel in CredsForDevs oder einen geänderten **CredsForDevs config key** und für einen anderen Datenordner. Das alles wird nur beim Start gelesen.
+**Wofür Sie Ihren KI-Client neu starten müssen:** für ein neues `coai-mcp` nach einem Update, für einen geänderten Schlüssel in CredsForDevs oder einen geänderten **CredsForDevs config key** (Schlüssel für den Eintrag dort) und für einen anderen Datenordner. Das alles wird nur beim Start gelesen.
 
 **Was in der Datei steht.** Nur das, was vom Standard abweicht, und die Version der Erweiterung, die sie geschrieben hat. Setzen Sie eine Zahl auf ihren Standard zurück, verschwindet ihre Zeile. Die API-Schlüssel der Anbieter stehen nie darin, nur der CredsForDevs config key. Bearbeiten Sie die Datei nicht von Hand: Die Erweiterung schreibt sie neu.
 
@@ -36,8 +36,8 @@ Gibt es dort keine, liest das Programm vielleicht einen anderen Ordner. Bitten S
 
 Ein dritter Grund ist ein altes Fenster. Bietet eine Meldung **Reload Window** (Fenster neu laden) an, klicken Sie darauf.
 
-**Eine Meldung sagt, dass die Einstellungsdatei nicht gelesen werden konnte und jede Einstellung auf ihrem Standard steht.** Ist die Datei beschädigt, ändern Sie irgendeine Einstellung: Die Erweiterung schreibt sie dann neu. Darf ein Programm sie nicht öffnen, korrigieren Sie zuerst die Rechte der Datei. Beim nächsten Aufruf sieht `coai-mcp` wieder nach.
+**Eine Meldung sagt, dass die Einstellungsdatei nicht gelesen werden konnte und alle Einstellungen auf ihren Standardwerten stehen.** Ist die Datei beschädigt, ändern Sie irgendeine Einstellung: Die Erweiterung schreibt sie dann neu. Darf ein Programm sie nicht öffnen, korrigieren Sie zuerst die Rechte der Datei. Beim nächsten Aufruf sieht `coai-mcp` wieder nach.
 
 **Eine Meldung sagt, dass der Server einige Einstellungen nicht verstanden hat.** Er läuft ohne sie. Meistens ist `coai-mcp` älter als die Erweiterung. Aktualisieren Sie es unter **Setup › MCP server**, und starten Sie den KI-Client neu. Ist es aktuell, nennt die Meldung den Wert, den Sie korrigieren müssen.
 
-**Die Erweiterung meldet, dass sie die Einstellungen nicht schreiben konnte.** Vielleicht hält ein anderes Fenster die Datei fest, oder Sie dürfen in dem Ordner nicht schreiben. Schließen Sie das andere Fenster oder korrigieren Sie die Rechte, und klicken Sie dann auf **Try again** (noch einmal versuchen).
+**Die Erweiterung meldet, dass sie die Einstellungen nicht schreiben konnte.** Vielleicht benutzt gerade ein anderes Fenster die Datei, oder Sie dürfen in dem Ordner nicht schreiben. Schließen Sie das andere Fenster oder korrigieren Sie die Rechte, und klicken Sie dann auf **Try again** (noch einmal versuchen).

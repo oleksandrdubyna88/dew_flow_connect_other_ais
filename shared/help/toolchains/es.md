@@ -38,16 +38,16 @@ Su IA puede escribir el archivo por usted. Cuando el archivo esté en un commit,
 - Ejecute `coai-mcp --keys add --label work`, pegue la clave y pulse Enter. Al pegarla no se ve. `work` es un nombre que puede elegir usted.
 - Haga lo mismo con otra cuenta, si la tiene. Las tareas usan las claves por turnos.
 
-Sin ninguna clave, puede permitir que las tareas usen el inicio de sesión de usted: ponga la variable de entorno `COAI_ROLE_CLAUDE_PERSON_SIGN_IN` en `1`. Esto solo funciona mientras no haya ninguna clave, ni siquiera una desactivada.
+Sin ninguna clave, puede permitir que las tareas usen el mismo inicio de sesión que usted: ponga la variable de entorno `COAI_ROLE_CLAUDE_PERSON_SIGN_IN` en `1`. Esto solo funciona mientras no haya ninguna clave, ni siquiera una desactivada.
 
 ## usage
 
 **Comprobar un plan.** Pídaselo a su IA: «Comprueba el plan de trabajo de la nueva página de pago con `validate_work` de coai». No cambia nada. Usted recibe cada error con el archivo en el que está, y la lista de las historias que necesitan su modelo más potente.
 
-**Cuidar de las claves.** Estos comandos se ejecutan en un terminal:
+**Gestionar las claves.** Estos comandos se ejecutan en un terminal:
 
 - `coai-mcp --keys list` muestra el ID y el nombre de cada clave, y si se puede usar. Nunca muestra una clave.
-- `coai-mcp --keys disable --id <id>` deja de usar una clave, y `enable` vuelve a permitirla.
+- `coai-mcp --keys disable --id <id>` impide que se use una clave, y `enable` lo permite de nuevo.
 - `coai-mcp --keys remove --id <id>` la borra de este equipo. Para anularla en todas partes, revóquela también en su cuenta de Claude.
 
 Cuando una clave llega a su límite, la tarea sigue con la siguiente, hasta tres veces.
@@ -58,7 +58,7 @@ Cuando una clave llega a su límite, la tarea sigue con la siguiente, hasta tres
 
 **Una tarea termina con `toolchain-refused`.** El archivo tiene un error, o coai encontró un proyecto que no puede probar sin ese archivo: por ejemplo PHP, Python, Rust o Java, o Node con pnpm, yarn o bun, o sin archivo de bloqueo. El mensaje indica la carpeta. Escriba los comandos en `.coai/toolchain.yaml`.
 
-**Una prueba falla solo en una tarea.** Allí las pruebas se ejecutan sin internet. Una prueba que lo necesita falla.
+**Una prueba falla solo en una tarea.** En las tareas, las pruebas se ejecutan sin internet. Una prueba que lo necesite falla.
 
 **El plan es correcto en un equipo e incorrecto en otro.** Los límites, como el número de historias de una épica, pueden cambiarse en cada equipo. La respuesta indica los límites que se usaron.
 

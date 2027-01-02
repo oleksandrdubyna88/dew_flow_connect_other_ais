@@ -19,7 +19,7 @@ Las dos usan los modelos que usted ya tiene. Abra **Settings** y después **Mode
 - **reviews documents** (revisa documentos): el modelo lee documentos. Al principio esta casilla está igual que **reviews plans** (revisa planes). Para un Team server está desactivada hasta que usted la marque, porque el documento iría a ese servidor.
 - **reviews features** (revisa funcionalidades): el modelo lee funcionalidades enteras. Está desactivada hasta que usted la marque. Un Team server no puede hacerlo.
 
-Cuántas rondas hay y cuántos hallazgos pueden quedar se ajusta en **Settings**, **Reviews**, **Stages**, en **Document stage** (etapa de documentos) y **Feature stage** (etapa de la funcionalidad). Un documento tiene dos roles, **The document** (el documento) y **Summary** (resumen).
+El número de rondas y el de hallazgos que pueden quedar se ajustan en **Settings**, **Reviews**, **Stages**, en **Document stage** (etapa de documentos) y **Feature stage** (etapa de la funcionalidad). Un documento tiene dos roles, **The document** (el documento) y **Summary** (resumen).
 
 ![stages] Document stage y Feature stage en la pestaña Stages
 
@@ -43,7 +43,7 @@ Cuántas rondas hay y cuántos hallazgos pueden quedar se ajusta en **Settings**
 ## whatCanGoWrong
 
 - **Se rechaza el documento.** El archivo está fuera del repositorio, no es texto sin formato o pasa de 256 KB. Pídale a su IA que envíe el texto mismo y, si es largo, por partes. También puede ser que el propósito sea demasiado corto.
-- **La revisión de la funcionalidad dice `skipped`.** El plan tiene menos de tres épicas, ningún modelo está marcado para **reviews features**, o ninguno de los marcados puede funcionar. La ronda en el registro dice cuál es el caso.
+- **La revisión de la funcionalidad dice `skipped`.** El plan tiene menos de tres épicas, ningún modelo está marcado para **reviews features**, o ninguno de los marcados puede funcionar. La ronda en el registro indica el motivo.
 - **La revisión de la funcionalidad no vio el último cambio.** Solo lee lo que está en un commit. Haga commit y pídala otra vez.
-- **Una revisión de la funcionalidad dice que un archivo quedó fuera.** Los archivos que parecen contener contraseñas o claves no se envían, y los secretos dentro del código se tachan.
+- **Una revisión de la funcionalidad dice que un archivo quedó fuera.** Los archivos que parecen contener contraseñas o claves no se envían, y los secretos dentro del código se ocultan.
 - **Un documento contiene una contraseña.** El texto de un documento se envía tal cual. Quite las contraseñas y las claves antes de pedir la revisión.

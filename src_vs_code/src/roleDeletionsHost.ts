@@ -2,6 +2,7 @@ import { rm } from 'node:fs/promises';
 import * as vscode from 'vscode';
 import { coaiDataDir } from './dataDir';
 import { notify } from './notify';
+import { sayPromptFileChange } from './promptFilesChanged';
 import { RoleDeletions, Tombstone } from './roleDeletion';
 import { tombstonesIn } from './roleDeletionStore';
 import { rolesFrom, type RoleRow } from './roles';
@@ -117,7 +118,7 @@ async function forget(promptIds: readonly string[]): Promise<void> {
   for (const promptId of promptIds) {
     const file = promptFile(coaiDataDir(), promptId);
     if (file !== undefined) {
-      await rm(file, { force: true }).catch((error: unknown) => {
+      await rm(file, { force: true }).then(() => { sayPromptFileChange({ id: promptId, text: '' }); }, (error: unknown) => {
         console.error('[coai] a deleted role\'s saved prompt could not be removed', error);
       });
     }

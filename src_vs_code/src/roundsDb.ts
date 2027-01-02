@@ -6,6 +6,7 @@
  * Both leave the page showing its session-file information without database findings.
  */
 
+import type { SessionFile } from './rounds';
 import { type ConsultStats, consultStatsOf } from './consultStats';
 import { type DbQuestion, questionsOf } from './qconsultLog';
 
@@ -193,6 +194,8 @@ export interface DbLog {
    * switch on *What it keeps missing* reads this to say when its server could not split by period.</p>
    */
   readonly spotsSince: string;
+  /** The rounds with their whole rows, as session files: there only when they were asked for, to stand in for the files that are not read yet (issue #1291). */
+  readonly sessions?: readonly SessionFile[];
 }
 
 export const EMPTY_LOG: DbLog = {

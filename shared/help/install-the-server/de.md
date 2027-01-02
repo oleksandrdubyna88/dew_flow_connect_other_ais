@@ -54,7 +54,7 @@ Windows und WSL sind zwei Umgebungen auf einem PC. Jede hat ihr eigenes `coai-mc
 
 ## whatCanGoWrong
 
-**Der Assistent zeigt die Werkzeuge von coai nicht an.** Starten Sie ihn neu. Hilft das nicht, sehen Sie in die Tabelle **MCP clients**. Ein Eintrag für ein einzelnes Projekt hat Vorrang vor dem Eintrag für den Rechner. Nennt er einen alten Pfad, korrigieren oder löschen Sie ihn, in `.mcp.json` oder unter `projects` in `~/.claude.json`.
+**Der Assistent zeigt die Werkzeuge von coai nicht an.** Starten Sie ihn neu. Hilft das nicht, sehen Sie in der Tabelle **MCP clients** nach. Ein Eintrag für ein einzelnes Projekt hat Vorrang vor dem Eintrag für den Rechner. Nennt er einen alten Pfad, korrigieren oder löschen Sie ihn, in `.mcp.json` oder unter `projects` in `~/.claude.json`.
 
 **Eine Meldung sagt, dass coai-mcp einen KI-Client nicht einrichten konnte.** Sie nennt den Client und den Grund. Beheben Sie die Ursache, laden Sie dann das Fenster neu, und öffnen Sie die coai-Seitenleiste: coai versucht es noch einmal.
 
