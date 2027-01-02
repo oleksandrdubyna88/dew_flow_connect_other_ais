@@ -38,9 +38,7 @@ internal static class RoundDeadline
         RuntimeResolution.For(provider.Identity()) switch
         {
             null => TimeSpan.Zero,
-            // The same rule as `RosterAssembly.CapFor`: every turn of an api row's feature review, in one number.
-            ApiRuntime => stage == Stage.FeatureReview
-                ? TimeSpan.FromMinutes(ApiRowView.Of(provider, settings.ApiOverrides).Effective.ReviewMinutes) : TimeSpan.Zero,
+            ApiRuntime api => RosterFrame.CapOn(stage, api, ApiRowView.Of(provider, settings.ApiOverrides)) ?? TimeSpan.Zero,
             var runtime => RosterBuilder.TimeoutFor(provider, runtime, settings.ReviewerTimeout) * (1 + followUps),
         };
 

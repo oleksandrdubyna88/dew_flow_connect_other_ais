@@ -31,7 +31,7 @@ A change counts from the next round.
 - **Lower Per vendor** if a vendor often answers that there are too many requests.
 - **Raise Reviewer timeout** if a good model is often stopped before it is done.
 
-A model may have its own time limit: **Give up on one answer after, minutes** on its card in **Models**. It is used instead of the reviewer timeout. A model with an API key has **max review time (minutes)**, which covers its whole work in a round. When **Round limit, minutes** is 0, the round limit grows with the longest time a model of the round may take. If you typed a limit, raise it too.
+A model may have its own time limit: **Give up on one answer after, minutes** on its card in **Models**. It is used instead of the reviewer timeout. A model with an API key has **max review time (minutes)**, which covers its whole work in a round. When **Round limit, minutes** is 0, the round limit follows the longest time a model of the round may take, normally up to eight hours. If you typed a limit, raise it too.
 
 Models on your own graphics card follow another rule: each engine, for example Ollama, gets one reviewer at a time. They do not take a place from the others. Kimi also gets one reviewer at a time.
 

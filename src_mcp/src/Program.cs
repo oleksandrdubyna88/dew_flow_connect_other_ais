@@ -2206,9 +2206,9 @@ internal static class Program
             : TimeSpan.FromMinutes(10);
         var waited = System.Diagnostics.Stopwatch.StartNew();
         var untilUtc = DateTime.UtcNow + deadline;
-        var typed = flags.GetValueOrDefault("--endpoint", string.Empty);
         // Inside the deadline: looking for the engine is part of this reviewer's time.
-        var (endpoint, looked) = await Runners.Reviewers.LocalEngineAddress.OfAsync(typed, model);
+        var address = await Runners.Reviewers.LocalEngineAddress.OfAsync(flags.GetValueOrDefault("--endpoint", string.Empty), model, deadline);
+        var endpoint = address.Endpoint;
 
         try
         {
@@ -2286,9 +2286,15 @@ internal static class Program
                 return 69; // EX_UNAVAILABLE
             }
 
+            if (await address.WhyNotNowAsync(model, remaining) is { Length: > 0 } gone)
+            {
+                Note(Runners.Reviewers.LocalAsk.UnreachableMessage(endpoint, gone));
+
+                return 69; // EX_UNAVAILABLE
+            }
+
             var thinking = System.Diagnostics.Stopwatch.StartNew();
-            // A place that was only found may not send the change under review on to another one.
-            using var http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = typed.Length > 0 }) { Timeout = remaining };
+            using var http = address.Client(untilUtc - DateTime.UtcNow is var left && left > TimeSpan.Zero ? left : TimeSpan.FromMilliseconds(1));
             using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
             using var response = await http.PostAsync($"{endpoint.TrimEnd('/')}/chat/completions", content);
             var text = await response.Content.ReadAsStringAsync();
@@ -2342,7 +2348,7 @@ internal static class Program
                     $"this reviewer was cancelled after {waited.Elapsed.TotalSeconds:F0}s of the "
                         + $"{deadline.TotalSeconds:F0}s it was given — the round ended, or the client "
                         + "went away. The engine at " + endpoint + " was not asked to stop by us.",
-                _ => Runners.Reviewers.LocalAsk.UnreachableMessage(endpoint, looked.Length > 0 ? $"{ex.Message}; {looked}" : ex.Message),
+                _ => Runners.Reviewers.LocalAsk.UnreachableMessage(endpoint, address.Looked.Length > 0 ? $"{ex.Message}; {address.Looked}" : ex.Message),
             });
 
             return 69; // EX_UNAVAILABLE

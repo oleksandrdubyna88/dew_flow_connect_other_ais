@@ -7,7 +7,7 @@ using Xunit;
 namespace CoaiMcp.Tests;
 
 /// <summary>
-/// A local model without an address (issue #1281): the change under review goes to an engine that named the model, and to nobody else.
+/// A local model without an address (issue #1281): the first place wins when it accepts a connection; the second one is sent the change only when it lists the model.
 /// </summary>
 [Collection("fakecli-env")]
 public sealed class ALocalReviewWithoutAnAddressFindsTheEngineTests : IDisposable
@@ -99,7 +99,7 @@ public sealed class ALocalReviewWithoutAnAddressFindsTheEngineTests : IDisposabl
         LocalEngineAddress.Places = (first, _second.Endpoint);
         _second.Answers = _ => Models("gemma4");
 
-        (await LocalEngineAddress.OfAsync(string.Empty, "gemma4")).Endpoint.Should().Be(first);
+        (await LocalEngineAddress.OfAsync(string.Empty, "gemma4", TimeSpan.FromSeconds(20))).Endpoint.Should().Be(first);
         _second.Requests.Should().BeEmpty();
     }
 }

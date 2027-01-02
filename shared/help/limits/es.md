@@ -1,4 +1,4 @@
-<!-- en: 7055f37df0b4 -->
+<!-- en: 3b78cc3011a1 -->
 <!-- words: límite, tiempo de espera, timeout, minutos, a la vez, al mismo tiempo, en paralelo, simultáneo, por proveedor, límite de la ronda, cancelado, demasiadas peticiones, lento, tandas, limits -->
 # Límites: cuántos a la vez y cuánto puede tardar cada uno
 
@@ -32,7 +32,7 @@ Un cambio se aplica desde la ronda siguiente.
 - **Baje Per vendor** si un proveedor responde a menudo que hay demasiadas peticiones.
 - **Suba Reviewer timeout** si un buen modelo suele detenerse por el tiempo antes de terminar.
 
-Un modelo puede tener su propio límite de tiempo: **Give up on one answer after, minutes** (minutos de espera por respuesta), en su tarjeta de **Models**. Se usa en lugar del tiempo máximo de un revisor. Un modelo con clave de API tiene **max review time (minutes)** (tiempo máximo de revisión), que abarca todo su trabajo en una ronda. Si **Round limit, minutes** está en 0, el límite de la ronda crece con el tiempo más largo que tenga un modelo de esa ronda. Si escribió usted un límite, súbalo también.
+Un modelo puede tener su propio límite de tiempo: **Give up on one answer after, minutes** (minutos de espera por respuesta), en su tarjeta de **Models**. Se usa en lugar del tiempo máximo de un revisor. Un modelo con clave de API tiene **max review time (minutes)** (tiempo máximo de revisión), que abarca todo su trabajo en una ronda. Si **Round limit, minutes** está en 0, el límite de la ronda se calcula con el tiempo más largo que tenga un modelo de esa ronda, normalmente hasta ocho horas. Si escribió usted un límite, súbalo también.
 
 Los modelos en su propia tarjeta gráfica siguen otra regla: cada motor, por ejemplo Ollama, recibe los revisores de uno en uno. No les quitan puesto a los demás. Kimi también recibe los revisores de uno en uno.
 

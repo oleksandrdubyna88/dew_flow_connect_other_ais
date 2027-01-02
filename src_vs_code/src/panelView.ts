@@ -2003,24 +2003,31 @@ export
  * carries, and for the same reason.</p>
  */
 function roundLimitNote(s: CoaiSettings, vendors: readonly Vendor[]): string {
-  if (s.roundTimeoutMinutes > 0) {
-    return s.roundTimeoutMinutes < s.reviewerTimeoutMinutes
-      ? `shorter than one reviewer's ${s.reviewerTimeoutMinutes} min — reviewers will be cut off`
-      : 'set by hand';
-  }
+  const longest = longestReviewer(s, vendors);
 
+  return s.roundTimeoutMinutes > 0 ? typedLimitNote(s.roundTimeoutMinutes, longest) : derivedLimitNote(s, vendors.length, longest);
+}
+
+function typedLimitNote(typed: number, longest: number): string {
+  return typed < longest ? `shorter than one reviewer's ${longest} min — reviewers will be cut off` : 'set by hand';
+}
+
+function derivedLimitNote(s: CoaiSettings, enabledVendors: number, longest: number): string {
   const codeRoles = enabledCodeRoles(s).length;
-  const reviewers = Math.max(1, vendors.length) * codeRoles;
+  const reviewers = Math.max(1, enabledVendors) * codeRoles;
   const waves = Math.max(1, Math.ceil(reviewers / Math.max(1, s.maxConcurrency)));
+  const whole = waves * longest;
+  const shown = Math.max(longest, Math.min(whole, DERIVED_ROUND_CEILING));
 
   // "AT MOST", because the server derives from the reviewers a round ACTUALLY schedules, and it
   // schedules fewer than this in two cases the panel cannot see from here: a repository that wrote
   // no rules down loses its Conventions reviewers, and a plan round runs one role rather than four.
   // The fan-out sentence above carries the same hedge for the same reason.
-  const longest = longestReviewer(s, vendors);
-
-  return `worked out: at most ${waves} wave${waves === 1 ? '' : 's'} × ${longest} min = ${waves * longest} min`;
+  return `worked out: at most ${waves} wave${waves === 1 ? '' : 's'} × ${longest} min = ${whole} min${shown < whole ? `, cut to ${shown} min` : ''}`;
 }
+
+/** The server's `RoundBudget.Ceiling`, in minutes: a limit that is worked out never goes past eight hours, unless one reviewer may take longer. */
+const DERIVED_ROUND_CEILING = 480;
 
 /** The longest time one reviewer of the round may take: a card's own limit where it is longer. An API card's own limit is for the feature review only. */
 function longestReviewer(s: CoaiSettings, vendors: readonly Vendor[]): number {
