@@ -2,6 +2,14 @@
   "group": "sessions",
   "place": 20,
   "oldIds": [],
-  "covers": {},
-  "pictures": {}
+  "covers": {
+    "command:coai.pasteImage": "Paste image into Claude session"
+  },
+  "pictures": {
+    "paste": {
+      "width": 678,
+      "height": 203,
+      "page": "9be6c803c63c1431"
+    }
+  }
 }

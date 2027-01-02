@@ -1,23 +1,44 @@
-# Paste image into Claude session: the picture icon in the terminal title bar
+<!-- words: screenshot, picture, clipboard, image, paste, terminal, ssh, wsl, tmux, png, attach a picture -->
+# Paste an image into a Claude session
 
 ## whatItIs
 
-The button **Paste image into Claude session** (the picture icon right after **AI accounts and usage** in the title bar of the terminal panel, in a window on Windows; also in the command palette, and Ctrl+Shift+Alt+V while the terminal has the focus) takes the image from the clipboard of your computer, stores it on the machine where the saved session of the active terminal runs, and pastes its path into Claude Code, which shows it as `[Image #1]`. Enter is not pressed: add your words and send the message yourself.
+A button that sends a screenshot from the Windows clipboard to Claude Code in a saved session, on a server or in WSL. Claude shows it as `[Image #1]`.
+
+![paste] Drawing: the button in the title bar of the terminal panel, and the image in the input line of Claude Code.
 
 ## why
 
-Claude Code on a server, or in tmux inside WSL, cannot see the clipboard of your computer, so its own paste key finds no image there. Without the button you would copy the file to the machine by hand and type its path.
+Claude Code on a server cannot see the clipboard of your computer, so its own paste key finds no image there. Without the button you would copy the file to that machine by hand and type its path.
 
 ## setup
 
-The terminal must be a session from the **Saved sessions** view, opened with Attach or Resume. A session in a WSL distro of this computer needs nothing more. A session on a server goes through CredsForDevs and needs a creds version that can take an image; with an older one the button says so before it reads the clipboard, and nothing is sent. creds may ask for your consent.
+The terminal must be opened from the view **Saved sessions**.
+
+- **A session in WSL** needs nothing more.
+- **A session on a server** needs a version of CredsForDevs that can take an image. If yours is too old, coai says so, and nothing is sent.
+
+The button works in a VS Code window on Windows, and in a WSL window of that computer. On Linux and macOS it is not shown.
 
 ## usage
 
-Take a screenshot or copy ONE picture file (PNG, JPEG, GIF or WebP), click into the terminal of the session, and press the button. An image over 3 MB is sent as a JPEG. It is refused when that is over 3 MB too, when it is a WebP image over 3 MB (Windows cannot convert it), or when the copied file is over 32 MB.
+- Take a screenshot, or copy one picture file: PNG, JPEG, GIF or WebP.
+- Click into the terminal of the session.
+- Press **Paste image into Claude session** in the title bar of the terminal panel, or `Ctrl+Shift+Alt+V`. The command palette has it too.
+- Add your words and press Enter yourself. coai does not send the message.
 
-The image is a private file in the folder `.coai-images` of the home of the session's user: only that user can read it. Each new image first removes the ones older than a day, and nothing else removes them: an image stays until you send another one a day or more later. Delete the folder when you want it gone sooner. No other copy is written: with a WSL session the file is in that distro, and nothing is saved on the Windows side.
+For a server, creds may ask you to allow it.
+
+**How large it may be.** An image over 3 MB is sent as a JPEG. It is refused if the JPEG is over 3 MB too, or if the copied file is over 32 MB. A WebP image over 3 MB is refused, because Windows cannot convert it.
+
+**Where the image is kept.** It is a file in `.coai-images`, inside the home folder of the user on the machine where Claude runs. Only that user can read it. Each new image removes the ones that are older than a day. Delete the folder to remove them sooner.
 
 ## whatCanGoWrong
 
-*coai cannot say for certain which saved session this terminal shows*: the tab was renamed, the host entry in creds was changed after the tab was opened, or the window was reloaded. Close the terminal and attach the session again; the tmux session keeps running. When Claude Code is not running in the terminal, the path is only text at the prompt: delete it. On macOS and Linux, and in a Remote-SSH window, the clipboard cannot be read.
+**“This terminal is not a saved session of coai”.** Open the session from the view **Saved sessions**, and press the button there. When Claude Code runs directly on your own computer, use its own paste key.
+
+**“coai cannot say for certain which saved session this terminal shows”.** The tab was renamed, the host was changed in creds, or the window was reloaded. Close the terminal and attach the session again. Your session keeps running. A server behind a jump host (`-J`) is always refused.
+
+**“creds could not be read”.** Open the CredsForDevs window, unlock the vault, and try again.
+
+**There is only a path, and no image.** Check that Claude Code runs in this terminal and waits for your input. If it does not, delete the path, start Claude Code, and press the button again.
