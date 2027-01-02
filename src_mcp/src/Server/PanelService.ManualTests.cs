@@ -149,7 +149,7 @@ public sealed partial class PanelService
 
         try
         {
-            return _manual.Line(settled) is { Length: > 0 } line ? " " + line : string.Empty;
+            return _manual.Line(settled) is { Length: > 0 } line ? $" {line} {OwedStep(settled)}".TrimEnd() : string.Empty;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

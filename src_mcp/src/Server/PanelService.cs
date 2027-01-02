@@ -1895,7 +1895,7 @@ public sealed partial class PanelService
                 var instruction = moved.State.Stage != session.State.Stage
                     ? GateSentences.Entering(moved.State.Stage) is { Length: > 0 } entering ? entering + LanguageNote() + "\n\n" + GateDrawPrompt.Text : Stages.Of(session.State.Stage).CompletedSentence
                     : RoundMachine.GateOf(session.State.Stage) is not null
-                        ? "Decisions recorded. " + (OwedStep(moved) is { Length: > 0 } owed ? "Fix the accepted findings in the file. " + owed : "Now " + GateSentences.FixThenShow + ".")
+                        ? "Decisions recorded. " + (OwedStep(session with { State = moved.State }) is { Length: > 0 } owed ? "Fix the accepted findings in the file. " + owed : "Now " + GateSentences.FixThenShow + ".")
                         : "Decisions recorded. Apply the accepted findings, then run the review again.";
                 return Json(new ResolveAnswer(moved.State.Stage.ToString(), moved.State.AwaitingResolve, decisions.Count, instruction + ManualLine(session.State, settled)),
                     ServerJsonContext.Default.ResolveAnswer);

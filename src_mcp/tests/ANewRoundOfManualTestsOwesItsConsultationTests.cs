@@ -25,6 +25,7 @@ public sealed class ANewRoundOfManualTestsOwesItsConsultationTests : MandatoryCo
     /// <summary>A finished work with one check that only a person can do.</summary>
     private async Task AfterItsTestsRound(List<ConsultDuty>? duties = null)
     {
+        await Git("commit", "-qam", "what the work changed");
         Given(fresh => fresh with { Stage = Stage.Done, PlanProceeded = true }, duties);
         Sessions.Save(Session with { Manual = new TestsRoundChecks(new PersonChecks([ManualWork.Check("total")], [], string.Empty), 1, await HeadAsync(), Settled: true) });
         new ManualRecords(_data, TimeProvider.System).OfSession(Session).Should().NotBeNull();
@@ -37,7 +38,7 @@ public sealed class ANewRoundOfManualTestsOwesItsConsultationTests : MandatoryCo
     public async Task A_round_waits_for_its_consultation_the_same_round_again_does_not_and_a_new_one_owes_its_own()
     {
         using var _ = CallingAs("CLAUDE_CODE_SESSION_ID");
-        Script(new() { ["a"] = new("The step is clear.") });
+        Script(new Dictionary<string, Says> { ["a"] = new("The step is clear.") });
         await AfterItsTestsRound();
         var prompts = new System.Collections.Concurrent.ConcurrentBag<string>();
         var service = Owing(Consultants("a"), new TurnLauncher(_launcher) { Consultant = (request, ct) => { prompts.Add(request.StdIn); return _launcher.RunAsync(request, ct); } });

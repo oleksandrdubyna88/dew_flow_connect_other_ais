@@ -71,8 +71,8 @@ internal sealed partial class ManualGate
 
     internal static Core.Consultation.ConsultPlace PlaceOf(Core.Rounds.SessionState state, ManualHistory? own) =>
         own is { Record.Closed: null } && Kinds.Any(kind => own.Due(kind).Count > 0)
-            ? new(state, own.NextRound, Kinds.Any(kind => own.WaitingRound(kind) is not null))
-            : state;
+            ? new Core.Consultation.ConsultPlace(state, own.NextRound, Kinds.Any(kind => own.WaitingRound(kind) is not null))
+            : new Core.Consultation.ConsultPlace(state);
 
     private static readonly IReadOnlyList<string> Kinds = [PersonCheck.Before, PersonCheck.After];
 
