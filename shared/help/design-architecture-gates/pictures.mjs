@@ -19,9 +19,9 @@ export async function pictures(kit) {
   const gates = { kind: 'rows', rows: [row, architectureRow(kit)] };
 
   return {
-    sidebar: { html: kit.sidebar(['designGates', 'architectureGates'], { gates, otherGates: [], gateAsker: () => 'shop-cart' }, { then: "const all = [...document.querySelectorAll('.sec-designGates, .sec-architectureGates')]; const box = document.createElement('div'); box.id = 'both'; all[0].before(box); box.append(...all);" }), width: 360, height: 900, cut: '#both' },
+    sidebar: { html: kit.sidebar(['designGates', 'architectureGates'], { gates, otherGates: [], gateAsker: (row) => (row.gate === 'design' ? 'shop-cart' : 'api-orders') }, { then: "const all = [...document.querySelectorAll('.sec-designGates, .sec-architectureGates')]; const box = document.createElement('div'); box.id = 'both'; all[0].before(box); box.append(...all);" }), width: 360, height: 900, cut: '#both' },
     settings: { html: kit.settings('reviews/stages', { settings: { ...DEFAULTS, conventionsSource: kit.data.CONVENTIONS } }, { then: "document.querySelectorAll('[data-pane=\"reviews/stages\"] .role-group').forEach((group, i) => { if (i !== 5) { group.remove(); } });" }), width: 900, height: 1400, cut: '[data-pane="reviews/stages"] .role-group' },
-    texts: { html: page({ texts: 'narrow' }), ...size },
+    texts: { html: page({ texts: 'narrow' }), width: 1000, height: 986 },
     choose: { ...size, frames: [
       { html: page({}), ms: 2200 },
       { html: page({ first: 'v2' }), ms: 2200 },

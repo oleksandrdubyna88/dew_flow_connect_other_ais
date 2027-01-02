@@ -26,7 +26,7 @@ export function gateRow(kit, over = {}) {
     state: 'waiting', path: '/home/alex/gates/7c2e9a41.design-1.html', sha256: 'a'.repeat(64), pageScriptHash: page, frameScriptHash: frame, cards: CARDS, recommended: 'v1', takesPictures: true, ...over,
   };
 }
-export const architectureRow = (kit, over = {}) => gateRow(kit, { fileId: '5b1d3f60.architecture-1', gate: 'architecture', title: 'Where the delivery prices are kept', created: kit.data.ago(25), cards: STORE_CARDS, ...over });
+export const architectureRow = (kit, over = {}) => gateRow(kit, { fileId: '5b1d3f60.architecture-1', gate: 'architecture', repo: kit.data.REPOS.api, branch: 'feat/delivery-prices', title: 'Where the delivery prices are kept', created: kit.data.ago(25), cards: STORE_CARDS, ...over });
 
 const CSS = `.shop{width:560px;font:14px "Segoe UI",sans-serif;color:#ddd;background:#252526;border:1px solid #3c3c3c;border-radius:6px;padding:16px 20px}
 .shop h1{font-size:18px;margin:0 0 12px}.r{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #3c3c3c}.t{font-weight:600;font-size:16px;border:0}

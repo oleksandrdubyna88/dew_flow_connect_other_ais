@@ -5,7 +5,7 @@
 
 The tests gate asks other companies' models one question: are these the fewest tests that still keep the work safe? It comes after the code is reviewed and before the pull request.
 
-Your AI sends three lists: the tests, the definition of done and the acceptance checks. Every test is in one of two groups. A **Critical** test protects something that must not break. An **Additional** test is useful, but the work is safe without it.
+Your AI sends three things: the tests, the definition of done and the acceptance checks. Every test is in one of two groups. A **Critical** test protects something that must not break. An **Additional** test is useful, but the work is safe without it.
 
 ## why
 
@@ -26,26 +26,26 @@ The **Active** tick of this role cannot be removed while it is the only role of 
 
 ## usage
 
-Your AI calls the gate with the server tool `review_tests` when the tests are written. You can also ask for it in your own words, for example "run the tests gate". It needs:
+Your AI calls the gate with the tool `review_tests` when the tests are written and committed. You can also ask for it in your own words, for example "run the tests gate". It needs:
 
 - **The tests**: the name of each test, its group, and the file it is in when there is one.
 - **The definition of done**: what must be true when the work is finished, in 200 characters or more.
-- **The acceptance checks**: what has to be looked at by hand, and by whom. A check that only a person can do needs a reason.
+- **The acceptance checks**: what else is checked at the end, and who does it, your AI or you. A check for you needs a reason why an AI cannot do it. The list may be empty.
 
 The server counts the tests before any model is asked:
 
 - There are never more Additional tests than Critical ones.
-- From six Critical tests on, there are at most half as many Additional ones.
+- With six or more Critical tests, there are at most half as many Additional ones. Seven Critical tests allow three Additional ones.
 
-If the count is wrong, the call is refused with the reason. No round is used up. Then the reviewers look at the lists and at the code of the branch. They say which Critical test is not critical, what is missing and which check has no value.
+If the count is wrong, the call is refused with the reason. No round is used up. Then the reviewers look at the three things and at the committed change. They say which Critical test is not critical, what is missing and which check has no value.
 
-Your AI answers each finding, just as in the other stages. With the verdict `revise` it changes the tests and calls the gate once more.
+Your AI answers each finding. The article on the gate explains the verdicts. With `revise` it changes the tests, commits them and calls the gate once more.
 
-![round] One round of the tests gate in the log, with a finding that was accepted and one that was rejected
+![round] One round of the tests gate in the log, with a finding that was accepted (took) and one that was rejected (declined)
 
 ## whatCanGoWrong
 
-- **The call is refused because the code stage is open.** The findings of the code round must be answered first.
-- **The call is refused because of the count.** Your AI has to remove Additional tests, or move a test to the other group if it was listed in the wrong one.
-- **Code changed while the tests were being fixed.** The code round did not see that change. Your AI can call `review_code` with `again: true`.
+- **The call is refused because the code stage is open.** The code review has to be finished first: no `revise` is left, and its findings are answered.
+- **The call is refused because of the count.** Your AI has to delete or join Additional tests, in the files and in the list. If a test is in the wrong group, it corrects the list.
+- **Code changed while the tests were being fixed.** The code round did not see that change. Your AI answers the findings about the tests, and then calls `review_code` with `again: true`.
 - **The verdict is `not_reviewed`.** No model answered. The tests were not checked. The round in the log says why.

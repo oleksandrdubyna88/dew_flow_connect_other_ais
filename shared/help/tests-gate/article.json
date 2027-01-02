@@ -6,7 +6,7 @@
     "place:reviews/stages": "then **Stages**, and find **Tests stage**",
     "setting:coai.rounds": "**Rounds**: how many rounds the gate has",
     "setting:coai.thresholds": "**Passes at or under**",
-    "tool:review_tests": "the server tool `review_tests`"
+    "tool:review_tests": "the tool `review_tests`"
   },
   "pictures": {
     "stage": {
@@ -17,7 +17,7 @@
     "round": {
       "width": 748,
       "height": 245,
-      "page": "af525d9a63d3c0b0"
+      "page": "fa6765df76fdd84e"
     }
   }
 }

@@ -7,8 +7,8 @@ export async function pictures(kit) {
     stage: 'TestsReview', began: 40, subject: 'Show the delivery price in the cart total',
     states: [state('codex', 'TestsReview', 1, 96), state('gemini', 'TestsReview', 1, 71)],
     found: [
-      finding({ category: 'tests', file: 'test/cart/total.test.ts', line: 12, title: 'No Critical test for an empty cart', why: 'The total of an empty cart must be 0 and no delivery price may be added. No test checks this.', fix: 'Add one Critical test for an empty cart.', role: 'TestsReview' }),
-      finding({ severity: 'Minor', isGating: false, category: 'tests', file: 'test/cart/icon.test.ts', line: 8, title: 'The icon test checks only a colour', why: 'A wrong colour breaks nothing. The test could go.', role: 'TestsReview', providers: 'gemini', resolution: 'reject', reason: 'The colour tells a person that the delivery is free, so it stays as an Additional test.' }),
+      finding({ category: 'Completeness', file: 'test/cart/total.test.ts', line: 12, title: 'No Critical test for an empty cart', why: 'The total of an empty cart must be 0 and no delivery price may be added. No test checks this.', fix: 'Add one Critical test for an empty cart.', role: 'TestsReview' }),
+      finding({ severity: 'Minor', isGating: false, category: 'Completeness', file: 'test/cart/icon.test.ts', line: 8, title: 'The icon test checks only a colour', why: 'A wrong colour breaks nothing. The test could go.', role: 'TestsReview', providers: 'gemini', resolution: 'reject', reason: 'The colour tells a person that the delivery is free, so it stays as an Additional test.' }),
     ],
   })];
 
