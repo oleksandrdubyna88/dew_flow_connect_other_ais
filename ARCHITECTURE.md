@@ -41,7 +41,13 @@ Unprefixed tools (the client's `coai` id is the namespace), among them `provider
 and `consult` with `close_consult`, the pair that gates nothing: a stuck assistant asking another
 vendor's model about the LIVE working tree, uncommitted edits included, getting an answer rather than
 a verdict, and recording afterwards whether it helped. `review_feature` is the fourth gate, called
-once at the end of a plan of three or more epics over the whole feature; it needs no `open`.
+once for each finished feature before its release; it needs no `open`. A feature is one issue (`issue`, `planText` and its merged
+pull requests, issue #1295), or a plan file with everything since `baseRef`. By issue, the reviewers see that feature's changes in the lines of today
+(a file that other work changed later is named, because a line there may be that work's):
+`FeatureChangeSet` takes the named commits back out of HEAD, newest first, with `git merge-tree`, and the outline runs from that tree
+to HEAD. The objects go to a temporary folder (`FeatureGit`), so the repository gets none. It runs from three pull requests or three
+stories (`FeatureSize`; the person's choice on the page becomes its two numbers in `featureSize.ts`); a plan file is measured by its epics
+(`COAI_FEATURE_MIN_EPICS`), and "every" and "off" hold for it too. `.github/scripts/feature-reviews.mjs` warns on the way to a release, and never blocks it.
 `review_tests` is the tests gate (issue #1136): after the code stage, in the same session, it checks that the
 Critical tests are really critical and enough, that the definition of done and the acceptance checks guarantee the
 requirement, and — by counting, before any reviewer — that Additional tests never outnumber Critical ones (at most half
@@ -197,8 +203,7 @@ Without a rule, three verbose reviewers guarantee escalation forever. So:
 
 Defaults (`DEFAULTS` in `settingsShape.ts`): one round for every role — two for the feature review —
 and a threshold of 6 for the plan role and 5 for every other role. When the rounds run out the answer is
-always `good_enough` (a round nobody answered is `not_reviewed`; a feature review's first round of two is
-retried first): the gate never waits and never writes a card. Only the AI's own question can still reach a
+always `good_enough` (a round nobody answered is `not_reviewed`; a feature review runs its second round only for a blocking finding): the gate never waits and never writes a card. Only the AI's own question can still reach a
 person, and it does so in the AI's own chat, after its consultants.
 
 ## Role jobs and the BA (v2, epoch 3)

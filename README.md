@@ -281,7 +281,7 @@ identity in history. Missing lane answers are recorded explicitly.
 
 v2 has four outcomes and no choice to make. A round ends as `proceed`, `revise`, `good_enough` or
 `not_reviewed`. The gate never holds, never waits for a person and never writes a card: a round nobody
-answered proceeds as `not_reviewed` (never a pass; a feature review's first round is retried first), and
+answered proceeds as `not_reviewed` (never a pass), and
 spent rounds proceed as `good_enough` — the agent applies what is true, rejects the rest *with reasons*,
 and proceeds — each logged and noted on the round. Your AI may still ask you a question its consultants
 could not settle, but it asks in its own chat: the `ask_human` tool only points it back there. The old

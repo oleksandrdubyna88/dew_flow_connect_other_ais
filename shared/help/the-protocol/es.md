@@ -1,4 +1,4 @@
-<!-- en: 3c88d5b8f704 -->
+<!-- en: 2e1b016889a2 -->
 <!-- words: mcp, herramientas, tools, prompts, protocolo, open, resolve, veredicto, proceed, revise, not_reviewed, good_enough, status, providers, help, orden, puerta, control, gate, hallazgo, aceptar, rechazar, pruebas manuales, consulta obligatoria -->
 # Cómo funciona por dentro: cómo habla su IA con coai
 
@@ -41,7 +41,7 @@ Ningún veredicto espera a una persona. El control de diseño y el de arquitectu
 
 **Un hallazgo rechazado** no vuelve a contar en rondas posteriores, salvo que un revisor traiga un argumento nuevo.
 
-**Otras revisiones:** `review_document` es para un documento que es el resultado del trabajo, por ejemplo una especificación. `review_feature` es para un plan grande en su conjunto, al final. `review_variants`, `show_variants` y `variant_choice` pertenecen al control de diseño y al de arquitectura, en este orden.
+**Otras revisiones:** `review_document` es para un documento que es el resultado del trabajo, por ejemplo una especificación. `review_feature` es para una funcionalidad terminada en su conjunto, antes de la publicación. `review_variants`, `show_variants` y `variant_choice` pertenecen al control de diseño y al de arquitectura, en este orden.
 
 **Pruebas manuales:** `record_manual_skip` anota que el motivo por el que usted omitió una prueba está en el issue. `close_manual_tests` cierra las pruebas de un trabajo que se abandona.
 

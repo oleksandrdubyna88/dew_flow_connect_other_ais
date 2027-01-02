@@ -1,5 +1,7 @@
 using CoaiMcp.Core.Feature;
+using CoaiMcp.Core.Rounds;
 using CoaiMcp.Runners.Context;
+using CoaiMcp.Runners.Feature;
 using CoaiMcp.Runners.Processes;
 using CoaiMcp.Runners.Worktrees;
 
@@ -8,7 +10,14 @@ namespace CoaiMcp.Server;
 /// <summary>The two commits a feature review compares — both resolved to full ids before anything is built.</summary>
 /// <param name="Base">The commit before the first epic; empty when the round is skipped before it mattered (D17).</param>
 /// <param name="Head">The checkout's HEAD — what the review reads and records.</param>
-internal sealed record FeatureRange(string Base, string Head);
+internal sealed record FeatureRange(string Base, string Head)
+{
+    /// <summary>The feature's own commits, for a review by issue; none for a plan file, which compares the whole range.</summary>
+    public FeatureCommits Commits { get; init; } = FeatureCommits.None;
+
+    /// <summary>What the session keeps to know this work again: the commits, which stay the same while HEAD moves, or else the base.</summary>
+    public string Hold => Commits.Any ? FeatureCommitSet.Of(Commits.All) : Base;
+}
 
 /// <summary>
 /// The git half of <c>review_feature</c>'s refusals (plan §4.5, item 4): the repository's top level

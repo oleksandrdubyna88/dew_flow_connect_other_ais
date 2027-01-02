@@ -5,7 +5,11 @@ namespace CoaiMcp.Server;
 
 /// <summary>The plan a feature review is OF: its identity (the session's fourth key segment) and its text.</summary>
 /// <param name="Identity">The plan's repository-relative path, as <see cref="DocumentReader.IdentityOf"/> spells it (D13).</param>
-internal sealed record FeaturePlanText(string Identity, string Text);
+internal sealed record FeaturePlanText(string Identity, string Text)
+{
+    /// <summary>The issue the plan stands in, as it is spelled for people (<c>#1275</c>); empty for a plan that is a file.</summary>
+    public string Issue { get; init; } = string.Empty;
+}
 
 /// <summary>
 /// Reads <c>planPath</c> for <c>review_feature</c>: inside the repository, a file, UTF-8 text — and keyed
@@ -36,6 +40,17 @@ internal static class FeaturePlan
         return said.Length == 0 ? Refused("planPath was not given — pass the plan file, repository-relative (todo/PLAN_x.md)")
             : CredentialFiles.WhichPattern(said) is { Length: > 0 } shape ? Refused(CredentialNamed(said, shape))
             : Located(repoPath, said, Inside(repoPath, said));
+    }
+
+    /// <summary>The plan as it stands in an issue (issue #1295): the caller reads it there, because coai has no sign-in to GitHub.</summary>
+    public static FeatureInput<FeaturePlanText> OfIssue(string issue, string planText)
+    {
+        var named = FeatureIssue.Canonical(issue);
+
+        return named.Length == 0 ? Refused($"'{issue.Trim()}' is not an issue — pass {FeatureIssue.Shape}")
+            : planText.Trim().Length == 0 ? Refused("planText was not given — with `issue`, pass the plan as it stands in the issue, whole")
+            : DocumentRules.SizeRefusal(System.Text.Encoding.UTF8.GetByteCount(planText)) is { } tooBig ? Refused($"planText: {tooBig}")
+            : new FeatureInput<FeaturePlanText>.Accepted(new FeaturePlanText(FeatureIssue.IdentityOf(issue), planText) { Issue = named });
     }
 
     private static string CredentialNamed(string said, string shape) => CredentialFiles.NamedSentence(said, shape);

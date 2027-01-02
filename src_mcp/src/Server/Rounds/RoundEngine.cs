@@ -367,6 +367,7 @@ internal sealed partial class RoundEngine(
             {
                 answer = FeatureSecondRound.Apply(
                     answer, completed.Verdict, decisionSummary, completed.State, FeatureSecondRound.IsSecondRound(session.State) ? session.Carried : []);
+                answer = FeatureSecondRound.WithComment(answer, session.State, stage.IssueComment);
             }
             // And, on a document round whose work reached a Team server, where the document went.
             // Appended to the reviewer line rather than given a field of its own: it is a fact about
@@ -536,9 +537,9 @@ internal sealed partial class RoundEngine(
     /// round, or a person decides.
     /// </remarks>
     private string SkippedOrOwed(StageRun stage, PersistedSession loaded, int number, string sha, string planText, string reason, string from) =>
-        FeatureSecondRound.IsSecondRound(loaded.State)
+        FeatureSecondRound.BlocksASkip(loaded.State)
             ? Error(FeatureSecondRound.NobodyForAnAdmittedRound(loaded.State, reason), from)
-            : _skips.Record(stage.Stage, loaded, number, sha, planText, reason, stage.WorkItem);
+            : _skips.Record(stage.Stage, loaded, number, sha, planText, reason, stage.WorkItem, stage.IssueComment(RoundRecord.Skipped));
 
     /// <summary>
     /// The session held to a feature base: the base recorded — and, when it is another base than the one
@@ -547,7 +548,7 @@ internal sealed partial class RoundEngine(
     /// </summary>
     private static PersistedSession HeldToBase(PersistedSession session, string featureBase) =>
         featureBase.Length == 0 ? session
-        : FeatureBases.IsAnother(session.FeatureBase, featureBase)
+        : FeatureSecondRound.Means(session, featureBase) is FeatureMeaning.Another or FeatureMeaning.AFirstReview
             ? session with { FeatureBase = featureBase, State = RoundMachine.FreshFeatureReview(session.State), Carried = [] }
             : session with { FeatureBase = featureBase };
 

@@ -81,7 +81,43 @@ public sealed class GateHistoryQueryTests : IAsyncLifetime
         history.NotAttached.Should().Be(0, "a round of another repository is not a round of this one at all");
     }
 
+    /// <summary>
+    /// Issue #1295: a feature named by its pull requests is not told what was argued about another feature of the same release, though both stand in
+    /// <c>base..head</c>.
+    /// </summary>
+    [Fact]
+    public async Task ARoundOfAnotherPullRequestInTheSameRange_IsNotAttached_WhenTheFeatureNamesItsCommits()
+    {
+        var mine = await CommitOnMainAsync("this feature");
+        var foreign = await CommitOnMainAsync("another feature of the same release");
+        SeedRound("mine#x", "feat/mine", "CodeReview", 1, _t0.AddMinutes(1), mine, ("Mine", "about this feature"));
+        SeedRound("foreign#y", "feat/foreign", "CodeReview", 1, _t0.AddMinutes(2), foreign, ("Foreign", "about the other feature"));
+        SeedRound("mine#branch", "feat/mine", "CodeReview", 1, _t0.AddMinutes(-9), Unreachable('5'), ("Before the merge", "on the branch, before it landed"));
+        SeedRound("used#again", "feat/mine", "CodeReview", 1, _t0.AddDays(2), Unreachable('6'), ("Foreign again", "about the other feature, on a branch of the same name"));
+        SeedRound("like#plan", "feat/foreign", "PlanReview", 1, _t0.AddMinutes(-8), Unreachable('7'),
+            "PLAN — the widget grows a handle, and the handle turns", "# PLAN — the widget grows a handle, and the handle turns blue", ("Foreign plan", "about the other feature's plan"));
+
+        SeedRound("whole#title", "feat/foreign", "PlanReview", 1, _t0.AddMinutes(-7), Unreachable('8'), "PLAN — the widget", "# " + LongHeading, ("Long title", "on the plan of this feature, whose title is long"));
+        SeedRound("early#again", "feat/early", "CodeReview", 1, _t0.AddMinutes(8), Unreachable('9'), ("Early again", "about the other feature, on a branch used again between two parts"));
+        SeedRound("early#mine", "feat/early", "CodeReview", 1, _t0.AddMinutes(-6), Unreachable('a'), ("Early", "about this feature's first part"));
+
+        var history = await GateHistoryQuery.ReadAsync(Ask(foreign, ["feat/mine"]) with { Commits = [mine] }, _launcher);
+        var two = await GateHistoryQuery.ReadAsync(
+            Ask(foreign, ["feat/early", "feat/mine"]) with { Commits = [foreign, mine], Landed = [("feat/mine", foreign), ("feat/early", _base)], PlanText = "# " + LongHeading }, _launcher);
+        var endless = await GateHistoryQuery.ReadAsync(Ask(foreign, ["feat/mine"]) with { Commits = [Unreachable('b'), mine] }, _launcher);
+        var root = await GateHistoryQuery.ReadAsync(Ask(foreign, []) with { BaseSha = string.Empty, Commits = [mine, _base] }, _launcher);
+
+        history.Rounds.Select(r => r.SessionId).Should().BeEquivalentTo(["mine#x", "mine#branch"]);
+        two.Rounds.Select(r => r.SessionId).Should().Contain(["early#mine", "whole#title"]).And.NotContain("early#again", "its own pull request had landed");
+        endless.Unavailable.Should().NotBeEmpty("without the end of the work, later rounds of other work would pass for its own");
+        root.Unavailable.Should().BeEmpty("a feature that begins with the repository has a history too");
+        GateHistoryText.Render(history).Should().NotContain("about the other feature");
+    }
+
     // ----------------------------------------------------------------------------------------------
+
+    /// <summary>Longer than what was once read of a plan.</summary>
+    private static readonly string LongHeading = "PLAN — " + string.Concat(Enumerable.Repeat("the widget grows a handle ", 18)).Trim();
 
     private async Task<string> CommitOnMainAsync(string message)
     {

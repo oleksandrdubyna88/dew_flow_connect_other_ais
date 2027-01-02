@@ -129,6 +129,11 @@ internal sealed record StageRun(
     public string FeatureBase { get; init; } = string.Empty;
 
     /// <summary>
+    /// The line a person's issue gets about this review, for a verdict — empty for every stage but a feature review by issue (issue #1295).
+    /// </summary>
+    public Func<string, string> IssueComment { get; init; } = static _ => string.Empty;
+
+    /// <summary>
     /// How many follow-up turns ONE reviewer of this run may take after its first (S3.2) — zero for every
     /// stage but the feature review, where it is <c>COAI_FEATURE_SOURCE_FOLLOWUPS</c>.
     /// </summary>

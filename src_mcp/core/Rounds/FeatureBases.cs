@@ -21,15 +21,37 @@ public static class FeatureBases
     public static bool IsAnother(string recorded, string asked) =>
         recorded.Length > 0 && !string.Equals(recorded, asked, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>What a call over <paramref name="asked"/> means for a review on record — asked by the stage for its refusal and by the engine for the reset.</summary>
+    /// <param name="asked">The base or the commits this call names; empty for a call that only records a skip, which changes nothing.</param>
+    /// <param name="nothingWasReviewed">Whether the review on record ended with nobody having answered and nothing found.</param>
+    public static FeatureMeaning Means(string recorded, string asked, SecondRoundGround owed, bool nothingWasReviewed) =>
+        asked.Length == 0 || recorded.Length == 0 ? FeatureMeaning.TheSame
+        : nothingWasReviewed ? FeatureMeaning.AFirstReview
+        : Compared(recorded, asked, owed);
+
+    private static FeatureMeaning Compared(string recorded, string asked, SecondRoundGround owed) =>
+        !IsAnother(recorded, asked) ? FeatureMeaning.TheSame
+        : owed == SecondRoundGround.BlockingFinding && FeatureCommitSet.Grew(recorded, asked) ? FeatureMeaning.TheFix
+        : FeatureMeaning.Another;
+
     /// <param name="recorded">The base the session recorded, or empty before any round recorded one.</param>
     /// <param name="asked">The base this call resolved.</param>
     /// <param name="again">Whether the caller asked for a fresh review — the door.</param>
     /// <returns>Why this call may not continue the recorded review, or empty when it may.</returns>
     public static string WhyNot(string recorded, string asked, bool again) =>
-        again || !IsAnother(recorded, asked)
-            ? string.Empty
+        again || !IsAnother(recorded, asked) ? string.Empty
+            : FeatureCommitSet.IsOne(recorded) ? OtherCommits(recorded, asked)
             : $"this plan's feature review was opened against base {recorded}, and this call names base {asked} — "
               + "a different base is a different review (a release branch, a backport, a mistyped ref), and "
               + "continuing would inherit the other review's rejections and budget. Pass again: true to start a "
               + $"fresh review against {asked}; the earlier rounds stay on the record.";
+
+    private static string OtherCommits(string recorded, string asked)
+    {
+        var (added, missing) = FeatureCommitSet.Difference(recorded, asked);
+
+        return $"this feature was reviewed already, over other commits: this call names {added} that the review did not have and leaves out {missing} that it had. "
+            + "If pull requests came after the review, call it once, when the last one is merged, with all of them and again: true — that starts a fresh review; "
+            + "the earlier rounds stay on the record.";
+    }
 }

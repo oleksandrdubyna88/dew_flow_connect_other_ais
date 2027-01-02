@@ -25,7 +25,17 @@ public sealed record GateHistoryAsk(
     string HeadSha,
     IReadOnlyList<string> EpicBranches,
     string PlanText,
-    string ExcludeSessionId);
+    string ExcludeSessionId)
+{
+    /// <summary>
+    /// The feature's own commits, when the review names them (issue #1295): they take the place of <c>base..head</c>, which holds other features too. Empty
+    /// for a review of a range. Newest first: the last round of a branch or a plan that can belong to the feature ran before its newest commit landed.
+    /// </summary>
+    public IReadOnlyList<string> Commits { get; init; } = [];
+
+    /// <summary>The commit that each named branch landed with; empty for a review of a range. Two pull requests may have had one branch, one after the other.</summary>
+    public IReadOnlyList<(string Branch, string Commit)> Landed { get; init; } = [];
+}
 
 /// <summary>Which rule tied a round or a consultation to the work — none of them a proof.</summary>
 [Flags]

@@ -85,7 +85,7 @@ public sealed class FeatureOutlineBuilder(IProcessLauncher launcher, ISourceOutl
         var head = CommitOrThrow(headSha);
         var (against, kind) = await new ContextAssembler(launcher).ComparisonBase(repoPath, baseRef, head, ct, GitDeadline);
 
-        return await BuildAgainstAsync(repoPath, against, head, BaseNote(kind), limits, exclusions, withHunks: true, ct);
+        return await BuildAgainstAsync(repoPath, against, head, BaseNote(kind), limits, exclusions, withHunks: true, ct, OneFeature.None);
     }
 
     /// <summary>
@@ -119,7 +119,26 @@ public sealed class FeatureOutlineBuilder(IProcessLauncher launcher, ISourceOutl
 
         return await BuildAgainstAsync(
             repoPath, emptyTree, head, "the whole tree at head, outlined as what exists — every file is new against the empty tree",
-            limits, exclusions, withHunks: false, ct);
+            limits, exclusions, withHunks: false, ct, OneFeature.None);
+    }
+
+    /// <summary>
+    /// The outline of ONE feature at HEAD (issue #1295): HEAD against the tree that <see cref="FeatureChangeSet"/> made by taking the feature back out,
+    /// so what was merged between its pull requests is not in it.
+    /// </summary>
+    /// <returns>
+    /// The outline, its base named as the commit before the first pull request — the tree is gone after the round. No changed file at all when nothing
+    /// of the feature is left at HEAD.
+    /// </returns>
+    public async Task<FeatureOutline> BuildForFeatureAsync(
+        string repoPath, FeatureCommits commits, FeatureOutlineLimits? limits = null, IReadOnlyList<string>? exclusions = null, CancellationToken ct = default)
+    {
+        using var git = await FeatureGit.OpenAsync(launcher, repoPath, ct);
+        var without = await FeatureChangeSet.BuildAsync(git, commits, ct);
+        var outline = await BuildAgainstAsync(
+            repoPath, without.Tree, CommitOrThrow(commits.Head), string.Empty, limits, exclusions, withHunks: true, ct, new OneFeature(git.Environment, without.ChangedLater));
+
+        return outline with { BaseSha = commits.Before, BaseNote = FeatureNotes.Of(commits, without, outline.Files) };
     }
 
     private static string CommitOrThrow(string headSha) => IsCommit(headSha)
@@ -145,15 +164,17 @@ public sealed class FeatureOutlineBuilder(IProcessLauncher launcher, ISourceOutl
         FeatureOutlineLimits? limits,
         IReadOnlyList<string>? exclusions,
         bool withHunks,
-        CancellationToken ct)
+        CancellationToken ct,
+        OneFeature feature)
     {
         var bounds = limits ?? FeatureOutlineLimits.Shipped;
-        var range = new Range(repoPath, against, head, [.. (exclusions ?? DiffExclusions.Default).Select(e => $":(exclude,glob){e}")]);
+        var range = new Range(repoPath, against, head, [.. (exclusions ?? DiffExclusions.Default).Select(e => $":(exclude,glob){e}")]) { Environment = feature.Environment };
+        var later = feature.ChangedLater.ToHashSet(StringComparer.Ordinal);
 
         var numstat = await Git(range, ["diff", "--numstat", "-z", "-M", range.Span, "--", ".", .. range.Excludes], ct);
         var counted = NumstatReader.ReadCounted(numstat.StdOut).ToList();
         var objects = await CheckAsync(range, counted, ct);
-        var files = ChangedFile.Ordered(counted.Select(c => Changed(c, objects[c.Change.Path])));
+        var files = ChangedFile.Ordered(counted.Select(c => Changed(c, objects[c.Change.Path]) with { ByOthersLater = later.Contains(c.Change.Path) }));
 
         var plan = ReadPlan.For(files, p => (objects[p].Head, objects[p].Askable), outliner.LanguageOf, bounds);
         var blobs = await ReadAsync(range, plan.Read, ct);
@@ -369,7 +390,7 @@ public sealed class FeatureOutlineBuilder(IProcessLauncher launcher, ISourceOutl
     private async Task<ProcessResult> Git(Range range, IReadOnlyList<string> args, CancellationToken ct, string stdin = "", int maxChars = AnswerCeilingChars)
     {
         var result = await launcher.RunAsync(
-            new ProcessRequest("git", args, range.Repo) { StdIn = stdin, Timeout = GitDeadline, MaxOutputChars = maxChars }, ct);
+            new ProcessRequest("git", args, range.Repo) { Environment = range.Environment, StdIn = stdin, Timeout = GitDeadline, MaxOutputChars = maxChars }, ct);
         ct.ThrowIfCancellationRequested();
 
         return result.TimedOut ? throw new ContextException(string.Join(' ', args.Take(2)), $"did not finish within {GitDeadline.TotalSeconds:0} s; its process tree was killed")
@@ -384,12 +405,23 @@ public sealed class FeatureOutlineBuilder(IProcessLauncher launcher, ISourceOutl
         _ => "no common ancestor with head; compared tip to tip, and the base's own commits may read as deletions",
     };
 
+    private static readonly IReadOnlyDictionary<string, string?> Inherited = new Dictionary<string, string?>();
+
     /// <summary>A hex object id — the only kind of value that reaches a range or a <c>rev:path</c> name here.</summary>
     private static bool IsCommit(string value) => value is { Length: >= 7 and <= 64 } && value.All(Uri.IsHexDigit);
 
     /// <summary>The range every call reads: the repository, the two commits, the exclusion pathspecs.</summary>
+    /// <summary>What the comparison for ONE feature knows besides: where its made-up base stands, and which files other work changed after it.</summary>
+    private sealed record OneFeature(IReadOnlyDictionary<string, string?> Environment, IReadOnlyList<string> ChangedLater)
+    {
+        public static readonly OneFeature None = new(Inherited, []);
+    }
+
     private sealed record Range(string Repo, string Against, string Head, IReadOnlyList<string> Excludes)
     {
+        /// <summary>What git is told besides: where the objects of a made-up base are, when there is one.</summary>
+        public IReadOnlyDictionary<string, string?> Environment { get; init; } = Inherited;
+
         public string Span => $"{Against}..{Head}";
     }
 

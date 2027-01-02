@@ -99,7 +99,7 @@ export const BUILTIN_ROLES: readonly RoleDefinition[] = [
     stage: 'feature',
     programmingTask: true,
     prompts: [
-      { id: 'feature-review', label: 'Universal', purpose: 'The feature as a whole, once every epic is built: plan-to-code gaps across epics, the seams between them, the members that changed, and what the implementer learned the hard way.' },
+      { id: 'feature-review', label: 'Universal', purpose: 'The feature as a whole, once its last pull request is merged: plan-to-code gaps across its parts, the seams between them, the members that changed, and what the implementer learned the hard way.' },
     ],
   },
   {

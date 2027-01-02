@@ -44,10 +44,34 @@ public static class GateHistoryQuery
     internal static async Task<GateHistory> ReadAsync(
         GateHistoryAsk ask, IProcessLauncher launcher, int maxCommits, CancellationToken ct)
     {
-        var range = await new WorkRangeReader(launcher).ReadAsync(ask.RepoPath, ask.BaseSha, ask.HeadSha, maxCommits, ct);
+        var range = ask.Commits.Count > 0
+            ? await NamedAsync(ask, launcher, ct)
+            : await new WorkRangeReader(launcher).ReadAsync(ask.RepoPath, ask.BaseSha, ask.HeadSha, maxCommits, ct);
 
         return Query(ask, range);
     }
+
+    /// <summary>
+    /// The work of a feature that names its commits, newest first: git is asked only WHEN it began and ended, by two empty ranges, and when each of its
+    /// branches landed. A feature that begins with the repository has no commit before it, and begins with its own first one. Without the end nothing is
+    /// attached: later rounds of other work could not be told from its own.
+    /// </summary>
+    private static async Task<WorkRange> NamedAsync(GateHistoryAsk ask, IProcessLauncher launcher, CancellationToken ct)
+    {
+        var (first, last, reader) = (ask.BaseSha.Length > 0 ? ask.BaseSha : ask.Commits[^1], ask.Commits[0], new WorkRangeReader(launcher));
+        var begun = await reader.ReadAsync(ask.RepoPath, first, first, 1, ct);
+        var ended = await reader.ReadAsync(ask.RepoPath, last, last, 1, ct);
+        var times = await reader.TimesAsync(ask.RepoPath, [.. ask.Landed.Select(one => one.Commit).Distinct(StringComparer.Ordinal)], ct);
+
+        return !ended.TimeKnown ? ended
+            : begun with { Commits = ask.Commits.ToHashSet(StringComparer.Ordinal), Until = ended.BaseTime, BranchUntil = LastOfEach(ask.Landed, times) };
+    }
+
+    /// <summary>The last landing of each branch. A branch whose time git did not say is bound by the end of the whole feature.</summary>
+    private static Dictionary<string, DateTimeOffset> LastOfEach(IReadOnlyList<(string Branch, string Commit)> landed, IReadOnlyDictionary<string, DateTimeOffset> times) =>
+        landed.Where(one => times.ContainsKey(one.Commit))
+            .GroupBy(one => one.Branch.Trim(), StringComparer.Ordinal)
+            .ToDictionary(branch => branch.Key, branch => branch.Max(one => times[one.Commit]), StringComparer.Ordinal);
 
     /// <summary>The history for a range already read from git.</summary>
     public static GateHistory Query(GateHistoryAsk ask, WorkRange range)
@@ -89,7 +113,8 @@ public static class GateHistoryQuery
         GateHistoryRules.EpicBranchesOf(ask.EpicBranches),
         PlanHeading.Of(ask.PlanText),
         Stamp(range.BaseTime),
-        Stamp(range.BaseTime - PlanWindow));
+        Stamp(range.BaseTime - PlanWindow),
+        Stamp(range.Until));
 
     private static GateHistory Read(SqliteConnection db, GateHistoryAsk ask, GateHistoryWork work)
     {
@@ -181,10 +206,10 @@ public static class GateHistoryQuery
     private static List<CandidateRound> Rounds(SqliteConnection db, string since)
     {
         using var read = db.CreateCommand();
-        // The opening of the plan text only: rule (c) reads its first line, and a plan is tens of KB.
+        // The opening of the plan text only: rule (c) reads its first line, and a plan is tens of KB. No heading is as long as this; one that is cut matches nothing.
         read.CommandText = """
             SELECT r.id, r.session_id, r.stage, r.number, r.subject, r.started_utc, r.head_sha,
-                   substr(r.plan_text, 1, 400) AS plan_opening,
+                   substr(r.plan_text, 1, 4000) AS plan_opening,
                    COALESCE(s.repo_path, '') AS repo_path, COALESCE(s.branch, '') AS branch
             FROM rounds r LEFT JOIN sessions s ON s.id = r.session_id
             WHERE r.started_utc >= $since
@@ -308,7 +333,7 @@ public static class GateHistoryQuery
         """;
 
     /// <summary>An instant as the store writes one (<c>"O"</c>, UTC), so text comparison orders it.</summary>
-    private static string Stamp(DateTimeOffset at) => at.UtcDateTime.ToString("O", CultureInfo.InvariantCulture);
+    internal static string Stamp(DateTimeOffset at) => at.UtcDateTime.ToString("O", CultureInfo.InvariantCulture);
 
     private static string OneLine(string text) =>
         string.Join(' ', text.Split((char[])['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)).Trim();

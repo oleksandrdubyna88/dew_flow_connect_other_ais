@@ -79,16 +79,25 @@ public sealed class TheSecondFeatureRoundTests
             .Which.Sentence.Should().Contain("two rounds", "D23: at most two, ever");
     }
 
-    // ---------- a reviewer failure admits a retry ----------
+    // ---------- silence holds nothing (issue #1295) ----------
 
     [Fact]
-    public void APartlyFailedRound_AdmitsARetry_EvenWhenTheAnsweredReviewersFoundNothing()
+    public void AReviewerThatDidNotAnswer_BesideOneThatDid_HoldsNothing()
     {
         var ok = RoundMachine.CompleteRound(Feature(), GateResult.Empty, OneOfTwoFailed).Should().BeOfType<Transition.Ok>().Subject;
 
-        ok.Verdict.Should().BeOfType<RoundVerdict.Revise>("a passed gate with a failed reviewer is a retry, not a proceed");
-        ok.State.SecondRound.Should().Be(SecondRoundGround.ReviewerFailure);
-        ok.State.AdvanceOnResolve.Should().BeFalse();
-        RoundMachine.BeginFeatureRound(Resolved(ok.State)).Should().BeOfType<Transition.Moved>();
+        ok.Verdict.Should().BeOfType<RoundVerdict.Proceed>("the round is judged on the answers there are; the silent one is named in the reviewers line");
+        Resolved(ok.State).Stage.Should().Be(Stage.Done);
+    }
+
+    [Fact]
+    public void ARoundNobodyAnswered_IsNotReviewed_NeverAProceed_AndABlockingFindingOfTheSecurityLaneStillBuysTheSecondRound()
+    {
+        var silent = RoundMachine.CompleteRound(Feature(), GateResult.Empty, Nobody).Should().BeOfType<Transition.Ok>().Subject;
+        silent.Verdict.Should().BeOfType<RoundVerdict.NotReviewed>();
+        Resolved(silent.State).Stage.Should().Be(Stage.Done, "nobody is waited for");
+
+        RoundMachine.CompleteRound(Feature(), OneBlocking(), Nobody, awaiting: 1).Should().BeOfType<Transition.Ok>()
+            .Which.Verdict.Should().BeOfType<RoundVerdict.Revise>();
     }
 }
