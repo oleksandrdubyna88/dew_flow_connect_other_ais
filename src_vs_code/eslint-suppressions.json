@@ -511,14 +511,6 @@
       "count": 2
     }
   },
-  "src/helpPage.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/installer.ts": {
     "complexity": {
       "count": 3

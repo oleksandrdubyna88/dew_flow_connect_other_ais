@@ -853,5 +853,27 @@ internal static class Tools
                 Destructive = false,
                 OpenWorld = false,
             });
+
+        yield return McpServerTool.Create(
+            // Needs no service, like `roles`: the help is inside the binary, so it answers also when the settings or the data folder are what is broken.
+            (string? query = null, string? id = null, int? part = null) => Help.HelpAnswer.Json(Help.HelpBook.Current, query, id, part),
+            new McpServerToolCreateOptions
+            {
+                Name = "help",
+                Title = "What coai does, how a person uses it, and what its errors mean",
+                Description = """
+                    Read-only, offline: coai's own help for people, in English. Call it when the person asks how
+                    something in coai works, where a button or a setting is, or what a message of coai means, before
+                    you answer from memory; answer in the person's language. `query`: their question, or the message
+                    word for word — answers the error entry that fits (what it means, a check that changes nothing,
+                    what to do, when to ask the person) and up to three articles. `id`: one article or entry whole;
+                    a long one comes in parts, and `next` says how to get the rest with `part`. `id` wins over
+                    `query`. Neither: the list of everything.
+                    """,
+                ReadOnly = true,
+                Idempotent = true,
+                Destructive = false,
+                OpenWorld = false,
+            });
     }
 }

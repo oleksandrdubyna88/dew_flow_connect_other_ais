@@ -30,7 +30,8 @@ import { OWN } from './roundStores';
 import { STORES_CSS, STORES_SCRIPT } from './roundStoresHtml';
 import { GATE_TAB_CSS, GATE_TAB_SCRIPT } from './gateLog';
 import { BUSY_BAR, BUSY_CSS, busyMarkScript } from './busyMark';
-import { TEAM_TAB_BUTTON, TEAM_TAB_CSS, TEAM_TAB_SCRIPT, teamSectionHtml } from './teamServerTabPage';
+import { LOG_TABS_HTML } from './roundsLogTabs';
+import { TEAM_TAB_CSS, TEAM_TAB_SCRIPT, teamSectionHtml } from './teamServerTabPage';
 import { IDLE } from './busySnapshot';
 
 /**
@@ -1589,7 +1590,7 @@ ${BUSY_CSS}
 ${BUSY_BAR}
 <header><h1>Review rounds</h1>${textControlsHtml(text.size, text.tone)}</header>
 <div id="failed" class="failed" hidden></div>
-<div class="tabs"><button type="button" class="tab on" data-tab="rounds">Rounds</button><button type="button" class="tab" data-tab="conversations">Conversations</button><button type="button" class="tab" data-tab="consultations">Consultations</button><button type="button" class="tab" data-tab="questions">Questions</button><button type="button" class="tab" data-tab="gates">Gates</button><button type="button" class="tab" data-tab="usage">What each AI has used</button><button type="button" class="tab" data-tab="spots">What it keeps missing</button>${TEAM_TAB_BUTTON}</div>
+<div class="tabs">${LOG_TABS_HTML}</div>
 <div id="stores" data-of="${escapeHtml(store)}"></div>
 <section id="tab-rounds" data-section="rounds" class="view-rounds">
 <div class="asChat">${periodButtonsHtml('conversations', DEFAULT_PERIOD)}</div>

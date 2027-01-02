@@ -1,0 +1,86 @@
+{
+  "start": {
+    "en": "Start here",
+    "ru": "С чего начать",
+    "uk": "З чого почати",
+    "de": "Der Anfang",
+    "es": "Para empezar"
+  },
+  "reviewers": {
+    "en": "Models and reviewers",
+    "ru": "Модели и ревьюеры",
+    "uk": "Моделі та рев’юери",
+    "de": "Modelle und Prüfer",
+    "es": "Modelos y revisores"
+  },
+  "gates": {
+    "en": "Gates",
+    "ru": "Проверки",
+    "uk": "Перевірки",
+    "de": "Prüfungen",
+    "es": "Controles"
+  },
+  "advice": {
+    "en": "Advice from other models",
+    "ru": "Советы других моделей",
+    "uk": "Поради інших моделей",
+    "de": "Rat von anderen Modellen",
+    "es": "Consejo de otros modelos"
+  },
+  "sessions": {
+    "en": "Claude sessions and the terminal",
+    "ru": "Сессии Claude и терминал",
+    "uk": "Сесії Claude і термінал",
+    "de": "Claude-Sitzungen und das Terminal",
+    "es": "Sesiones de Claude y el terminal"
+  },
+  "chat": {
+    "en": "Chat with other AI",
+    "ru": "Чат с другим ИИ",
+    "uk": "Чат з іншим ШІ",
+    "de": "Chat mit anderer KI",
+    "es": "Chat con otra IA"
+  },
+  "work": {
+    "en": "Work plans and jobs",
+    "ru": "Планы работ и задания",
+    "uk": "Плани робіт і завдання",
+    "de": "Arbeitspläne und Aufträge",
+    "es": "Planes de trabajo y tareas"
+  },
+  "log": {
+    "en": "The log",
+    "ru": "Журнал",
+    "uk": "Журнал",
+    "de": "Das Protokoll",
+    "es": "El registro"
+  },
+  "bugs": {
+    "en": "Bugz",
+    "ru": "Bugz",
+    "uk": "Bugz",
+    "de": "Bugz",
+    "es": "Bugz"
+  },
+  "settings": {
+    "en": "Settings and your data",
+    "ru": "Настройки и ваши данные",
+    "uk": "Налаштування і ваші дані",
+    "de": "Einstellungen und Ihre Daten",
+    "es": "Ajustes y sus datos"
+  },
+  "hood": {
+    "en": "Under the hood",
+    "ru": "Как это устроено",
+    "uk": "Як це влаштовано",
+    "de": "Unter der Haube",
+    "es": "Cómo funciona por dentro"
+  },
+  "ai": {
+    "en": "For your AI",
+    "ru": "Для вашего ИИ",
+    "uk": "Для вашого ШІ",
+    "de": "Für Ihre KI",
+    "es": "Para su IA"
+  }
+}

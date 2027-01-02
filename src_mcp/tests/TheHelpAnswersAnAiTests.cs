@@ -1,0 +1,71 @@
+using System.Text;
+using System.Text.Json;
+using CoaiMcp.Help;
+using FluentAssertions;
+using Xunit;
+
+namespace CoaiMcp.Tests;
+
+/// <summary>The tool <c>help</c> (issue #1275), over the help that is inside the binary: what an AI asks when a person asks it how coai works.</summary>
+public sealed class TheHelpAnswersAnAiTests
+{
+    private static readonly HelpBook Book = HelpBook.Current;
+
+    private static JsonElement Ask(string? query = null, string? id = null, int? part = null)
+    {
+        var answer = HelpAnswer.Json(Book, query, id, part);
+        Encoding.UTF8.GetByteCount(answer).Should().BeLessThanOrEqualTo(HelpAnswer.MostBytes, "an answer over the limit is one a client may cut");
+
+        return JsonDocument.Parse(answer).RootElement;
+    }
+
+    [Fact]
+    public void EveryArticle_IsReadWhole_InPartsWithinTheLimit()
+    {
+        Book.Articles.Should().NotBeEmpty();
+        foreach (var article in Book.Articles)
+        {
+            var read = new StringBuilder();
+            var part = 1;
+            for (var more = true; more; part++)
+            {
+                var answer = Ask(id: article.Id, part: part);
+                read.Append(answer.GetProperty("text").GetString());
+                more = answer.TryGetProperty("next", out _);
+            }
+
+            Bare(read.ToString()).Should().Be(Bare(article.Text), $"the parts of {article.Id} are the article, with nothing left out");
+        }
+    }
+
+    [Fact]
+    public void EveryErrorEntry_IsFoundByItsMessage_AndNamesAnArticleThatExists()
+    {
+        Book.Errors.Should().NotBeEmpty();
+        foreach (var error in Book.Errors)
+        {
+            Ask(query: $"coai said: {error.Seen} — what do I do?").GetProperty("error").GetProperty("id").GetString().Should().Be(error.Id);
+            Book.Articles.Should().Contain(article => article.AnswersTo(error.Article), $"{error.Id} sends the reader there");
+        }
+    }
+
+    [Fact]
+    public void WhatTheHelpDoesNotHave_IsAnsweredWithTheList_NeverWithAGuess()
+    {
+        foreach (var answer in new[] { Ask(), Ask(id: "no-such-article"), Ask(query: "zzqx vvkp") })
+        {
+            answer.GetProperty("articles").EnumerateObject().Select(one => one.Name).Should().BeEquivalentTo(Book.Articles.Select(article => article.Id));
+            answer.GetProperty("errors").GetArrayLength().Should().Be(Book.Errors.Length);
+        }
+    }
+
+    [Fact]
+    public void AnArticleThatMoved_StillAnswersToItsOldId()
+    {
+        var book = HelpBook.From(new Dictionary<string, string> { ["new-name/en.md"] = "<!-- words: a, b -->\n# Title\n\n## whatItIs\n\nText.\n", ["new-name/article.json"] = """{"oldIds":["old-name"]}""" });
+
+        JsonDocument.Parse(HelpAnswer.Json(book, null, "old-name", null)).RootElement.GetProperty("id").GetString().Should().Be("new-name");
+    }
+
+    private static string Bare(string text) => string.Concat(text.Where(letter => !char.IsWhiteSpace(letter)));
+}

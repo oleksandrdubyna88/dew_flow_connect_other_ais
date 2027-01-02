@@ -87,6 +87,7 @@
     "tool:work_status": "roles",
     "tool:work_cancel": "roles",
     "tool:roles": "roles",
-    "tool:conventions": "gates"
+    "tool:conventions": "gates",
+    "tool:help": "roles"
   }
 }

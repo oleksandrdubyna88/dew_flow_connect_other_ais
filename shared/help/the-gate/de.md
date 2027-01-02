@@ -1,0 +1,34 @@
+<!-- en: f684b3bece00 -->
+# Das Tor: Runden, die Schwelle, und was passiert, wenn sie aufgebraucht sind
+
+## whatItIs
+
+Drei Einstellungen, die entscheiden, wann eine Prüfung vorbei ist. **Rounds**, im Kasten jeder Rolle, ist, wie viele Versuche diese ROLLE bekommt. **Passes at or under**, daneben, ist, wie viele blockierende Befunde dieser Rolle hinnehmbar sind. **When the rounds run out**, in **Reviews › The gate**, ist, was passiert, wenn es nie dorthin kommt.
+
+## why
+
+Ohne Grenze endet eine Prüfschleife nie: es gibt immer noch einen Befund. Die Schwelle sagt als Zahl, was „gut genug“ heißt, bevor der Streit beginnt.
+
+## setup
+
+JEDE Rolle hat ihre eigenen Runden und ihre eigene Schwelle, eingestellt im Kasten dieser Rolle in **Reviews › Stages**: Architektur mag zwei Durchgänge mit verschiedenen Linsen wert sein, Performance nur einen, und ein gemeinsames Budget lässt die günstigste Rolle für die teuerste zahlen. Jede Code-Rolle hat zudem **einen Schalter**, ihr Häkchen **Active** in **Reviews › Roles & prompts**: nicht angehakt, nimmt die Rolle an der Runde überhaupt nicht teil — kein Prüfer wird für sie gestartet, nichts, was sie gefunden hätte, zählt, und sie leiht der Stufe weder ihre Runden noch ihre Schwelle; ihr Kasten in Stages sagt, wo ihr Schalter ist. Ihre Zahlen und Prompt-Auswahlen bleiben erhalten und kommen unverändert zurück, wenn Sie sie wieder ankreuzen. Die letzte lässt sich nicht ausschalten: eine Runde ohne jeden Prüfer wird nie aufgelöst. **Deal the lenses across vendors** steht ebenfalls in **Reviews › Stages**, auf der Plan-Stufe: aus — jeder Anbieter beantwortet dieselbe Frage, und die Übereinstimmung zweier Anbieter über einen Befund ist eine Tatsache, mit der das Tor arbeiten kann; ein — jede Linse wird einmal gefragt, bei halb so vielen Starts, und diese Übereinstimmung ist weg. Sein Zwilling auf der Code-Stufe ist **Deal the roles across vendors**: ein — jede Code-Rolle wird einem Anbieter gestellt statt allen, zum selben Preis an Übereinstimmung. Standard ist eine Runde für jede Rolle — zwei für das Feature-Review, dessen zweite Runde nur nach einem Prüferausfall, einem blockierenden Befund oder auf Ihren Wunsch läuft —, eine Schwelle von sechs für den Plan und fünf für jede Code-, Dokument- und Feature-Rolle, Verteilen aus, und *Auto*. Zur Schwelle zählen nur **blocking** und **major**; minor und nit blockieren nie.
+
+Ein von zwei Anbietern erhobener Befund zählt EINMAL. Ein Befund, den Sie mit Begründung abgelehnt haben, zählt nicht wieder, bis ein Prüfer ihn mit einem wirklich neuen Argument erneut erhebt.
+
+## usage
+
+*Auto* (die Voreinstellung) ist die Wahl, die die Arbeit nie aufhält: Das Tor löst keine neue Sperre aus, wartet nie auf Sie und schreibt keine Karte, die Sie beantworten müssten. Eine Runde, in der niemand geantwortet hat, geht als `not_reviewed` weiter — nie als bestanden, und die KI soll in ihrer Zusammenfassung sagen, dass die Stufe NICHT geprüft wurde und warum —, und aufgebrauchte Runden mit noch offenen Befunden gehen als „gut genug“ weiter. Eine Ausnahme ist das Feature-Review: Bei seinen zwei Standardrunden wird eine unbeantwortete ERSTE Runde wiederholt, und nur eine unbeantwortete Runde an ihrer Obergrenze geht als `not_reviewed` weiter. Jedes davon wird protokolliert, an der Runde vermerkt und im Rundenprotokoll gezeigt. Eine Sperre, die diese Version auslöste, als *Ask a human* galt, beantworten weiterhin Sie. Eine von einem älteren Build ausgelöste Sperre, die noch niemand beantwortet hat, wird freigegeben — wenn das Tor diese Sitzung das nächste Mal lädt (bei einer Prüfung, `resolve`, `status` oder einer Frage), nicht in dem Moment, in dem Sie die Einstellung ändern; eine Freigabe, die scheitert, versucht der nächste Aufruf erneut. Eine Sperre, deren Hinweis Sie schon beantwortet haben, zum Beispiel mit *discuss*, bleibt gesperrt und gehört weiter Ihnen. Ihre KI darf Ihnen weiterhin eine Frage stellen, die ihre Konsultanten nicht klären konnten, oder wenn kein Konsultant zu haben ist; und eine Frage, die sie mit Begründung als Produktionsrisiko kennzeichnet, erreicht Sie in der Planungs- oder der Freigabephase sofort, ohne dass vorher ein Konsultant gefragt wird. Das sind unter Auto die einzigen Wege zu Ihnen, und die KI entscheidet selbst, sie zu stellen. *Ask a human* ist der Weg, einen Menschen im Kreis zu halten: das Tor hält an und legt die Entscheidung vor Sie. *Continue, and say so* macht weiter und sagt laut, dass Befunde offen bleiben — und rührt keinen davon an, genau so wird ein Tor zur Dekoration. *Good enough — take what’s true and move on* ist das Dazwischen: die KI liest die offenen Befunde, wendet die wahren und nützlichen an, lehnt den Rest mit Begründung ab und geht weiter. *Climb the ladder* eskaliert — mehr Prüferaufwand, dann ein stärkeres Prüfermodell, dann ein stärkerer Schiedsrichter — und gibt der Stufe jedes Mal einen frischen Satz Runden.
+
+## whatCanGoWrong
+
+Für eine Rolle mit der Schwelle null überschreitet schon ein einziger **blocking**- oder **major**-Befund sie (minor und nit zählen nie); eine Stufe besteht, wenn jede Rolle auf oder unter ihrer eigenen Schwelle liegt.
+
+Runden gelten pro ROLLE: jede Rolle bekommt ihre eigene volle Zahl, und ein Befund zählt gegen die Schwelle der Rolle, die ihn erhoben hat, sodass eine laute Rolle nicht die Toleranz einer anderen verbrauchen kann. Eine Stufe besteht, wenn jede Rolle auf oder unter ihrer eigenen Zahl liegt.
+
+**Ein Wert im Arbeitsbereich schlägt Ihre eigene Wahl.** Ein `coai.onExhausted` in der `.vscode/settings.json` eines Arbeitsbereichs (oder in der `.code-workspace`-Datei eines Multi-Root-Arbeitsbereichs) schlägt die Wahl, die Sie in Ihren Benutzereinstellungen getroffen haben — außer diese Seite hat einen eigenen Wert, der über beiden steht. Die Erweiterung ändert den Wert eines Arbeitsbereichs nie, und **Reviews › The gate** nennt ihn immer, wenn er der geltende Wert ist, auch bei Auto.
+
+**Ein coai-mcp älter als 0.66.0 kennt Auto nicht.** Das Panel schickt dann *Good enough*, das weiterhin einen Menschen fragt, wenn niemand geantwortet hat, und **Reviews › The gate** sagt, der Server „predates Auto“ (kenne Auto noch nicht).
+
+**Ein `COAI_ON_EXHAUSTED` im `env`-Block Ihres MCP-Clients schlägt das Panel.** Die Startmeldungen des Servers nennen es, wenn es nicht `auto` ist.
+
+Ein vor dieser Version gewählter Wert wird einmal auf Auto zurückgesetzt, mit einer Benachrichtigung; wählen Sie danach erneut, bleibt Ihre Wahl erhalten, außer in seltenen Fällen, die die Moduldokumentation der Erweiterung nennt — auf diesem Rechner und auf den anderen Rechnern, zu denen Settings Sync Ihre Einstellungen trägt. Bleibt ein anderer Wert in Kraft, nennt die Benachrichtigung ihn und wo er gesetzt ist. Die Einstellung `coai.onExhaustedResetToAuto` hält fest, dass das Zurücksetzen gelaufen ist: die Erweiterung schreibt sie, nicht Sie.

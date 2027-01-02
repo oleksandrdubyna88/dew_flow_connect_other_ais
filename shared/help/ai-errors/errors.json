@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "database-is-locked",
+      "seen": "database is locked",
+      "where": "outside: SQLite says it",
+      "means": "Another process of coai is writing to the log at this moment.",
+      "check": "Look whether coai runs in a second VS Code window or a second session.",
+      "do": "Wait a minute and repeat the same step. Nothing of it was written.",
+      "askPersonWhen": "It is still there after ten minutes.",
+      "article": "where-your-data-lives"
+    }
+  ]
+}

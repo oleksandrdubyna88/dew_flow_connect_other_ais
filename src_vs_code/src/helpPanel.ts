@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
-import { HELP_LANGUAGES, HelpLanguage } from './helpContent';
 import { renderHelpHtml } from './helpPage';
+import { HELP_LANGUAGES, type HelpLanguage, readHelp } from './helpSource';
 import { settingWritten } from './settingWrite';
 import { applyZoomDelta, currentUiScale, pushUiScaleTo } from './uiScaleHost';
 import { applyToneDelta, currentTextTone, pushTextToneTo } from './textToneHost';
@@ -57,7 +57,9 @@ export function helpLanguage(): HelpLanguage {
   return (HELP_LANGUAGES as readonly string[]).includes(value) ? (value as HelpLanguage) : 'en';
 }
 
-export function showHelp(): void {
+/** Opens the help, or shows the tab that is open. `extensionUri` is where the package is: its texts and its pictures. */
+export function showHelp(extensionUri: vscode.Uri): void {
+  const pictures = vscode.Uri.joinPath(extensionUri, 'media', 'help');
   if (panel !== undefined) {
     panel.reveal();
     return;
@@ -68,12 +70,15 @@ export function showHelp(): void {
     vscode.ViewColumn.Active,
     // The page has a search box of its own; the find bar is chrome ABOVE the webview and displaces
     // nothing, and one behaviour everywhere beats a page where Ctrl+F is dead for no visible reason.
-    { enableScripts: true, enableFindWidget: true, localResourceRoots: [] },
+    { enableScripts: true, enableFindWidget: true, localResourceRoots: [pictures] },
   );
   const render = (): void => {
     if (panel !== undefined) {
+      const language = helpLanguage();
       panel.webview.html = renderHelpHtml({
-        language: helpLanguage(),
+        language,
+        catalog: readHelp(extensionUri.fsPath, language),
+        media: { base: panel.webview.asWebviewUri(pictures).toString(), cspSource: panel.webview.cspSource },
         uiScale: currentUiScale(),
         textTone: currentTextTone(),
       });
