@@ -48,6 +48,8 @@ internal static class FeaturesMode
         "onExhaustedAuto",
         // The data folder backup (E1): `--backup` and `--backup-status`. The extension enables its Backup block only for a binary that lists this.
         "dataBackup",
+        // `--gate-counts`: how often each stop of the map of the gates ran (issue #1274).
+        "gateCounts",
         // E1.S1 of the "cons asks several consultants" plan: a consultant entry's `also` — further consultants for the caller —
         // is read, validated and reported; the extension writes it only to a binary that lists this. Until E1.S3 only the FIRST is asked.
         "consultantsMany",

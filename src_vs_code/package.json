@@ -274,6 +274,12 @@
         "category": "ConnectOtherAIs"
       },
       {
+        "command": "coai.showGateMap",
+        "title": "Map of the gates",
+        "icon": "$(type-hierarchy)",
+        "category": "ConnectOtherAIs"
+      },
+      {
         "command": "coai.chatWithOtherAi",
         "title": "Chat with other AI",
         "category": "ConnectOtherAIs"
@@ -1353,6 +1359,11 @@
           "command": "coai.showRounds",
           "when": "view == coai.panel",
           "group": "navigation@2"
+        },
+        {
+          "command": "coai.showGateMap",
+          "when": "view == coai.panel",
+          "group": "navigation@3"
         },
         {
           "command": "coai.installServer",

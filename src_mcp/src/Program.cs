@@ -374,6 +374,9 @@ internal static class Program
         /// </remarks>
         RoundCountsMerged,
 
+        /// <summary>How often each stop of the map of the gates ran (issue #1274). See <see cref="Server.GateCountsMode"/>.</summary>
+        GateCounts,
+
         /// <summary>
         /// Who wrote the code a round reviewed, and what the reviewers found, as additive sums over the rounds database
         /// — read-only, one document of JSON or a table.
@@ -490,6 +493,7 @@ internal static class Program
                 "--log" => Startup.Log,
                 "--round-counts" => Startup.RoundCounts,
                 "--round-counts-merged" => Startup.RoundCountsMerged,
+                Server.GateCountsMode.Mode => Startup.GateCounts,
                 "--round-authors" => Startup.RoundAuthors,
                 "--backfill-authors" => Startup.BackfillAuthors,
                 "--backup" => Startup.Backup,
@@ -699,6 +703,9 @@ internal static class Program
                 // The clock is the system's here and a `--now` in a test; the data directory is
                 // resolved exactly as `--log` resolves it, and the read is read-only.
                 return Server.RoundCountsMode.Run(args, Environment.GetEnvironmentVariable, Console.Out, Note, TimeProvider.System);
+
+            case Startup.GateCounts:
+                return Server.GateCountsMode.Run(args, Environment.GetEnvironmentVariable, Console.Out, Note, TimeProvider.System);
 
             case Startup.RoundCountsMerged:
                 // Read-only, like the counter: this side's database is opened read-only, a snapshot is only read, and the data directory is
@@ -2893,6 +2900,10 @@ internal static class Program
         and which paths it could not read and why (`storesNotIncluded`: missing, unreadable, newer-schema); no path
         answers this side alone. Read-only, as JSON; a bad argument or more than 32 paths is 65; this side's database
         that will not read is 74; a snapshot problem is never an exit code — never 64.
+        `--gate-counts [--now <utc instant>] [(--claude-folder | --given-folder) [--store <id>]]` prints how often each stage,
+        `cons` and `consask` ran in the trailing 30 days, how many were skipped, and when each last ran — from the rounds database
+        alone, read-only, as JSON. A missing database is noughts and exit 0; a stop without a `count` has no table, or no start times, in this database;
+        a bad argument is 65, a database or folder that will not read is 74, another store than `--store` is 75 — never 64.
         `--round-authors [--since <utc>] [--until <utc>] [--split <utc>] [--stage code|plan] [--cohort first|corrective|all]
         [--with-before-open] [--kinds <k,…>] [--without-elided] [--with-uncovered] [--add <file.json>]… [--table]` reports who wrote the code
         the reviewed rounds held — coder mix, effort, main model — against what the reviewers found, per cell and per 100 lines the

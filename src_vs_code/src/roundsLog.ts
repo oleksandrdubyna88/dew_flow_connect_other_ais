@@ -30,6 +30,7 @@ import { OWN } from './roundStores';
 import { STORES_CSS, STORES_SCRIPT } from './roundStoresHtml';
 import { CONSULT_STATS_CSS, CONSULT_STATS_SCRIPT } from './consultStatsPage';
 import { GATE_TAB_CSS, GATE_TAB_SCRIPT } from './gateLog';
+import { PLACE_SCRIPT } from './roundsLogPlace';
 import { BUSY_BAR, BUSY_CSS, busyMarkScript } from './busyMark';
 import { TEAM_TAB_BUTTON, TEAM_TAB_CSS, TEAM_TAB_SCRIPT, teamSectionHtml } from './teamServerTabPage';
 import { IDLE } from './busySnapshot';
@@ -1607,6 +1608,7 @@ ${BUSY_BAR}
       <button type="button" class="secondary" id="clearpicked" hidden>Clear selection</button>
       <span id="count"></span>
 </div>
+<div id="place" class="hint" role="status" hidden></div>
 <div class="wrap">
 <table id="log">
   <thead><tr>${headers}</tr></thead>
@@ -2147,6 +2149,7 @@ ${teamSectionHtml(waitingFor())}
     selects[s].addEventListener('change', function (event) {
       touched();
       state.filters[event.target.getAttribute('data-filter')] = event.target.value;
+      document.getElementById('place').hidden = true;
       firstPage();
       render();
     });
@@ -2234,6 +2237,7 @@ ${teamSectionHtml(waitingFor())}
   }
 
   document.getElementById('clear').addEventListener('click', function () {
+    document.getElementById('place').hidden = true;
     state.filters = {};
     state.search = '';
     document.getElementById('search').value = '';
@@ -2326,6 +2330,7 @@ ${teamSectionHtml(waitingFor())}
 ${STORES_SCRIPT}
 ${CONSULT_STATS_SCRIPT}
 ${GATE_TAB_SCRIPT}
+${PLACE_SCRIPT}
 ${TEAM_TAB_SCRIPT}
   window.addEventListener('message', function (event) {
     var message = event.data;
@@ -2376,6 +2381,7 @@ ${TEAM_TAB_SCRIPT}
       return;
     }
     if (message.type === 'cards') { cardsPushed(message); return; }
+    if (message.type === 'goto' && message.place) { goTo(message.place); return; }
     if (message.type === 'found' && typeof message.id === 'string') {
       if (!isOfThis(message)) { return; } // the same round in a database that was left meanwhile
       for (var f = 0; f < ROWS.length; f++) {
@@ -2410,7 +2416,7 @@ ${TEAM_TAB_SCRIPT}
         ? r
         : Object.assign({}, r, { found: was.found, foundState: was.foundState, orders: was.orders });
     });
-    try { if (other) { ownOnly(); datesFit(); facetsFit(); } render(); } catch (e) { failed(String(e && e.message ? e.message : e)); }
+    try { if (other) { ownOnly(); datesFit(); facetsFit(); } render(); if (other) { arrived(); } } catch (e) { failed(String(e && e.message ? e.message : e)); }
   });
   // The listener is attached, so from this moment a push can actually be RECEIVED. Until this word
   // the panel sends nothing: postMessage answers true for a webview that merely exists, and one

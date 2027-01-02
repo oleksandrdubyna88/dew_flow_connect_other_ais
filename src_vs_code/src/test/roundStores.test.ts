@@ -490,3 +490,37 @@ test('the consultations of another side are read along its own road, by words th
   assert.equal(await all.consultations(token, '', []), 'that side uses another folder now');
   assert.equal(await all.consultations('wsl:Gone#1', '', []), 'its database is not shown any more');
 });
+
+test('the map of the gates counts the database that the log shows or would open with, and never asks a server (issue #1274)', async () => {
+  const own = new Folder('D:\\old', DAY('11'), 'none');
+  const wsl = new Folder('/home/ann/coai-data', DAY('31'));
+  const server = new Folder('/srv/one', DAY('31', '23:00'));
+  const sideOf: GateSide = { key: 'server:one.example', label: 'plants', run: server.run, server: { names: ['plants'], place: 'ann@one.example:22' } };
+  const { stores: all } = stores(own, new Folder('D:\\data', DAY('20')), {
+    roads: [road(side('Ubuntu', wsl))], servers: { open: () => [{ key: 'ann@one.example:22', label: 'plants' }], road: road(sideOf) },
+  });
+  const ask = async (): Promise<string> => {
+    const { store } = await all.askForTheMap(['--gate-counts'], { ms: 1, maxBytes: 1 });
+    const counted = (store.key === OWN ? own : wsl).asked.filter(([mode]) => mode === '--gate-counts');
+    assert.match(counted.at(-1)![1]!, /^--(claude|given)-folder$/, 'the folder is named, or a server of another folder answers');
+    return store.key;
+  };
+
+  assert.equal(await ask(), 'wsl:Ubuntu', 'the log is closed: the newest one');
+  all.pageOpened();
+  await all.choose(OWN);
+  assert.equal(await ask(), OWN);
+  await all.choose('wsl:Ubuntu');
+  assert.equal(await ask(), 'wsl:Ubuntu');
+  // The entry of Claude Code names another folder by now: the rows on the page are not of the one that would be counted.
+  wsl.id = 'b2';
+  wsl.newest = DAY('31', '22:00');
+  const before = wsl.asked.length;
+  await ask();
+  assert.deepEqual(wsl.asked.slice(before).filter(([mode]) => mode === '--gate-counts').map((args) => args.at(-1)), ['a1', 'b2'], 'refused, looked at anew, and counted');
+  assert.equal(all.shown().token, 'wsl:Ubuntu#b2', 'the page has the rows of the same folder');
+  await all.choose('server:ann@one.example:22');
+  assert.equal(all.shown().store.folder, '/srv/one');
+  assert.equal(await ask(), OWN);
+  assert.ok(server.asked.every(([mode]) => mode !== '--gate-counts'));
+});

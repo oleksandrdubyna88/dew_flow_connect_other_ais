@@ -396,6 +396,7 @@ public sealed record ConsultantRow(string Consultant, string? Id, string Vendor,
 [JsonSerializable(typeof(Store.LoggedLog))]
 [JsonSerializable(typeof(Store.RoundCountsAnswer))]
 [JsonSerializable(typeof(Store.RoundCountsMergedAnswer))]
+[JsonSerializable(typeof(Store.GateCountsAnswer))]
 [JsonSerializable(typeof(BackfillSummary))]
 [JsonSerializable(typeof(BackupVerdict))]
 [JsonSerializable(typeof(Store.LoggedManyFindings))]

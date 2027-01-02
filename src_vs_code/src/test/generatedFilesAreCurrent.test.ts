@@ -36,6 +36,8 @@ const SCRIPTS = [
   // Added 2026-10-04, the "one model catalog" plan E1.2: which runtime serves the consultant and the chat, and the
   // efforts each accepts. A stale copy is a picker offering what the CLI or coai-mcp then refuses.
   'generate-feature-availability.mjs',
+  // The stops and the ways of the map of the gates, from shared/gate-map.json (issue #1274).
+  'generate-gate-map.mjs',
 ] as const;
 
 // out/test at run time, so two levels reach the package root.
