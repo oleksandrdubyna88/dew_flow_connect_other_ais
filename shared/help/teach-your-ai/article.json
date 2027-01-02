@@ -2,6 +2,22 @@
   "group": "start",
   "place": 20,
   "oldIds": [],
-  "covers": {},
-  "pictures": {}
+  "covers": {
+    "command:coai.copyClaudeSnippet": "ConnectOtherAIs: Copy the coai snippet (v22)",
+    "command:coai.updateClaudeSnippet": "ConnectOtherAIs: Update the coai snippet in this workspace",
+    "setting:coai.conventionsSource": "**Conventions git URL**",
+    "tool:conventions": "the tool `conventions`"
+  },
+  "pictures": {
+    "snippet": {
+      "width": 880,
+      "height": 414,
+      "page": "ea00a95e0cf2c24f"
+    },
+    "stale": {
+      "width": 672,
+      "height": 144,
+      "page": "32373a9202964159"
+    }
+  }
 }
