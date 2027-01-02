@@ -1,4 +1,4 @@
-<!-- en: e19b6f2b80bf -->
+<!-- en: 04cc8e9c9ef0 -->
 <!-- words: Gate, Kontrollpunkt, Urteil, Runde, Schwelle, Runden, Befunde, proceed, revise, good enough, not reviewed, gut genug, nicht geprüft, Planprüfung, Code-Prüfung, ablehnen, verdict -->
 # Das Gate: Runden, Urteile und Schwellen
 
@@ -61,7 +61,7 @@ Jede Runde mit ihren Befunden und den Antworten können Sie in **Show review rou
 ## whatCanGoWrong
 
 - **`review_code` wird abgelehnt.** Die Antwort sagt, warum. Meistens sind die Befunde der letzten Runde nicht beantwortet, eine Variante ist noch nicht gewählt, die Änderung ist nicht committet, oder der Text über den Zweck ist zu kurz.
-- **Das Urteil ist `not_reviewed`.** Kein Modell hat geantwortet. Sehen Sie sich die Runde im Protokoll an: Dort steht jeder Prüfer und warum er ausgefallen ist. Ein häufiger Grund ist eine abgelaufene Anmeldung. Beheben Sie das. Die nächste Runde benutzt das Modell wieder. Soll derselbe Code noch einmal geprüft werden, bitten Sie Ihre KI, `review_code` mit `again: true` aufzurufen. Bei einem Plan bitten Sie sie, eine neue Sitzung auf einem neuen Branch zu öffnen.
+- **Das Urteil ist `not_reviewed`.** Kein Modell hat geantwortet. Sehen Sie sich die Runde im Protokoll an: Dort steht jeder Prüfer und warum er ausgefallen ist. Ein häufiger Grund ist eine abgelaufene Anmeldung: Melden Sie sich neu an. Die nächste Runde benutzt das Modell wieder. Soll derselbe Code noch einmal geprüft werden, bitten Sie Ihre KI, `review_code` mit `again: true` aufzurufen. Bei einem Plan bitten Sie sie, eine neue Sitzung auf einem neuen Branch zu öffnen.
 - **Jede Prüfung endet mit `good_enough`.** Bei nur einer Runde gibt es keinen zweiten Versuch. Geben Sie der Rolle eine Runde mehr oder eine höhere Zahl bei **Passes at or under**. Bitten Sie Ihre KI auch, falsche Befunde schon in der ersten Runde abzulehnen. Nimmt sie alles an, ändert sich der Plan oder der Code jedes Mal, und neue Befunde tauchen auf.
 - **Code, der nach der letzten Runde kam, wurde nicht gelesen.** Ist die Stufe beendet, kann Ihre KI den neuen Code committen und `review_code` mit `again: true` aufrufen.
 - **Die Rolle Conventions (Konventionen) lief nicht.** Sie wird übersprungen, wenn das Repository keine geschriebenen Regeln hat und auch die gemeinsamen Regeln Ihres Teams nicht gelesen werden können.

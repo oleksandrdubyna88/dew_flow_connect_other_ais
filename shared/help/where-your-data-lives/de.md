@@ -1,4 +1,4 @@
-<!-- en: 9b94b938f3b0 -->
+<!-- en: 916f367c56ca -->
 <!-- words: Daten, Ordner, Datenordner, Speicherort, Datenbank, Verlauf, Laufwerk, NAS, Netzlaufwerk, neu installieren, umziehen, verschieben, löschen, ein Ordner, zwei Ordner, leere Liste, COAI_DATA_DIR, Name der Umgebung, data folder, side name -->
 # Wo Ihre Daten liegen und wie Sie sie verschieben
 
@@ -54,4 +54,4 @@ Beim Umzug wird nichts gelöscht. Die Anmeldungen bei Team-Servern und die Claud
 
 **Der neue Ordner wird abgelehnt.** Darin liegt schon ein Verlauf, oder er liegt im alten Ordner oder über ihm. Wählen Sie woanders einen leeren Ordner. Um mit einem Verlauf weiterzumachen, der dort schon liegt, nehmen Sie **Change where your data lives…**.
 
-**Der Name der Umgebung wird abgelehnt.** Erlaubt sind Kleinbuchstaben, Ziffern, Punkt, Bindestrich und Unterstrich.
+**Der Name der Umgebung wird abgelehnt.** Erlaubt sind lateinische Kleinbuchstaben ohne Umlaute, Ziffern, Punkt, Bindestrich und Unterstrich.

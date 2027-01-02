@@ -1,12 +1,12 @@
 <!-- en: 2d845120907e -->
 <!-- words: mapa, mapa de las revisiones, controles, puertas, camino, etapas, resumen, orden, a qué modelo se pregunta, cuántas veces, números, límites, plan, arquitectura, diseño, revisión del código, revisión de las pruebas, map, gates, count, cons, consask -->
-# El mapa de las revisiones
+# El mapa de los controles
 
 ## whatItIs
 
 El mapa es una página que muestra las revisiones de coai y el camino que sigue un trabajo a través de ellas, desde el plan hasta la publicación. Cada revisión es una parada que puede pulsar.
 
-En el camino hay siete paradas: **Plan**, **Architecture** (arquitectura), **Design** (diseño), **Code review** (revisión del código), **Tests review** (revisión de las pruebas), **Manual tests** (pruebas manuales) y **Feature review** (revisión de la función). Al lado hay tres que pueden aparecer en cualquier momento: **cons**, **consask** y **Document** (documento).
+En el camino hay siete paradas: **Plan**, **Architecture** (arquitectura), **Design** (diseño), **Code review** (revisión del código), **Tests review** (revisión de las pruebas), **Manual tests** (pruebas manuales) y **Feature review** (revisión de la funcionalidad). Al lado hay tres que pueden aparecer en cualquier momento: **cons**, **consask** y **Document** (documento).
 
 ![map] El mapa entero. Debajo del nombre de cada parada está cuántas veces se usó en 30 días
 
@@ -20,7 +20,7 @@ No hay nada que configurar. Los números vienen de `coai-mcp`, así que tiene qu
 
 ## usage
 
-Pase el puntero por la barra lateral de coai y pulse en la línea de su título el icono **Map of the gates** (mapa de las revisiones). O ejecute **ConnectOtherAIs: Map of the gates** desde la paleta de comandos.
+Pase el puntero por la barra lateral de coai y pulse en la línea de su título el icono **Map of the gates** (mapa de los controles). O ejecute **ConnectOtherAIs: Map of the gates** desde la paleta de comandos.
 
 **Lea el mapa de arriba abajo.** Las líneas dicen cómo sigue el trabajo:
 

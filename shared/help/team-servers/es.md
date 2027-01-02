@@ -1,4 +1,4 @@
-<!-- en: ced17ada6cfd -->
+<!-- en: c400f3bdec16 -->
 <!-- words: team server, servidor de equipo, empresa, suscripción, compartido, iniciar sesión, cerrar sesión, cuenta, microsoft, operador, administrador, cuentas libres, límite alcanzado, precio del plan, remoto -->
 # Team servers: revisores con la suscripción de la empresa
 
@@ -25,7 +25,7 @@ Si no se puede conectar con el servidor mientras lo añade, coai se lo dice y of
 
 ## usage
 
-Cada servidor muestra su cuenta, su estado y cuántas cuentas de cada proveedor están libres:
+Cada servidor muestra su cuenta, el estado del servidor y cuántas cuentas de cada proveedor están libres:
 
 - «codex: 2 of 3 ready, 1 cooling down» (2 de 3 listas, 1 en pausa): las revisiones funcionan ahora.
 - «claude: all 2 rate-limited, they come back by themselves» (las 2 han llegado al límite y vuelven solas): espere. Si se sabe la hora, también aparece.

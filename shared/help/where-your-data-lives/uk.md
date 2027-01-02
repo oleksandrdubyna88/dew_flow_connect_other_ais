@@ -1,4 +1,4 @@
-<!-- en: 9b94b938f3b0 -->
+<!-- en: 916f367c56ca -->
 <!-- words: дані, папка, папка даних, база даних, історія, диск, мережевий диск, перевстановлення, перенести, видалити, одна папка, дві папки, порожній список, назва сторони, data, folder, data directory, database, history, disk, NAS, network drive, reinstall, move, delete, one folder, two folders, empty list, COAI_DATA_DIR, side name -->
 # Де зберігаються ваші дані і як їх перенести
 

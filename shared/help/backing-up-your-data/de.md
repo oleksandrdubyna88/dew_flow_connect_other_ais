@@ -1,4 +1,4 @@
-<!-- en: 00ab293af664 -->
+<!-- en: 18d5f1c4dd96 -->
 <!-- words: Sicherung, sichern, Backup, Kopie, speichern, wiederherstellen, zurückholen, Daten verloren, Zeitplan, täglich, Laufwerk, Festplatte kaputt, Wiederherstellungspunkt, Reihe, NAS, coai-backups, restore -->
 # Ihre Daten sichern und wiederherstellen
 
@@ -15,7 +15,7 @@ Ihre Prüfrunden, Chats und Prompt-Texte liegen in einem Ordner auf einem Datent
 ## setup
 
 - Öffnen Sie auf der Settings-Seite (Einstellungen) **Setup**, dann **MCP server**, und gehen Sie zu **Backup** (Sicherung).
-- Wählen Sie unter **Schedule** (Zeitplan): Off (aus), Daily (täglich) oder Every 12 hours (alle 12 Stunden). Voreingestellt ist täglich, also einmal am Tag ab 5 Uhr morgens Ihrer Ortszeit.
+- Wählen Sie unter **Schedule** (Zeitplan): **Off** (aus), **Daily** (täglich) oder **Every 12 hours** (alle 12 Stunden). Voreingestellt ist **Daily**, also einmal am Tag ab 5 Uhr morgens Ihrer Ortszeit.
 - Klicken Sie auf **Choose…** (auswählen), und nehmen Sie einen Ordner auf einem anderen Laufwerk. coai legt darin den Ordner `coai-backups` an und beginnt mit der ersten Sicherung.
 - Warten Sie, bis in der Zeile **Last backup** (letzte Sicherung) das Wort „complete“ (vollständig) steht.
 

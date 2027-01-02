@@ -1,4 +1,4 @@
-<!-- en: ced17ada6cfd -->
+<!-- en: c400f3bdec16 -->
 <!-- words: командный сервер, сервер команды, компания, подписка, общая подписка, войти, выйти, рабочий аккаунт, администратор, свободные места, цена подписки, team server, company, subscription, shared, sign in, sign out, account, microsoft, operator, admin, slots, rate limited, plan price, remote -->
 # Командные серверы (Team servers): ревьюеры по подписке компании
 

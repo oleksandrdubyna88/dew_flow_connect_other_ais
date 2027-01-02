@@ -1,4 +1,4 @@
-<!-- en: e19b6f2b80bf -->
+<!-- en: 04cc8e9c9ef0 -->
 <!-- words: гейт, перевірка, вердикт, раунд, поріг, раунди, зауваження, досить добре, без рев’ю, рев’ю плану, рев’ю коду, відхилити, verdict, round, threshold, rounds, findings, proceed, revise, good enough, not reviewed, plan review, code review, reject -->
 # Гейт: раунди, вердикти й пороги
 

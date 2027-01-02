@@ -1,4 +1,4 @@
-<!-- en: ced17ada6cfd -->
+<!-- en: c400f3bdec16 -->
 <!-- words: Team-Server, Firma, Abo, gemeinsam, anmelden, abmelden, Konto, microsoft, Betreiber, Administrator, freie Plätze, Limit, Abopreis, entfernt, team server, sign in, rate limited -->
 # Team-Server: Prüfer über das Abo der Firma
 

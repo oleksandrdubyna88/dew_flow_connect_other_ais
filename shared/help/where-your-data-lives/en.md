@@ -53,4 +53,4 @@ Nothing is deleted by a move. Sign-ins to Team servers and the Claude keys for j
 
 **The new folder is refused.** It already holds a history, or it is inside the old folder or above it. Choose an empty folder somewhere else. To go on with a history that is already there, use **Change where your data lives…**.
 
-**The side name is refused.** It may have lower-case letters, digits, dot, dash and underscore.
+**The side name is refused.** It may have lower-case Latin letters, digits, dot, dash and underscore.

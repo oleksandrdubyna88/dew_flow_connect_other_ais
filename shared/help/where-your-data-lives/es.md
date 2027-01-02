@@ -1,4 +1,4 @@
-<!-- en: 9b94b938f3b0 -->
+<!-- en: 916f367c56ca -->
 <!-- words: datos, carpeta, carpeta de datos, base de datos, historial, disco, NAS, unidad de red, reinstalar, mover, trasladar, borrar, una carpeta, dos carpetas, lista vacía, COAI_DATA_DIR, nombre del lado -->
 # Dónde están sus datos y cómo moverlos
 
@@ -54,4 +54,4 @@ Al mover los datos no se borra nada. Los inicios de sesión en los Team servers 
 
 **La carpeta nueva se rechaza.** Ya contiene un historial, está dentro de la carpeta anterior o la contiene. Elija una carpeta vacía en otro sitio. Para continuar con un historial que ya existe, use **Change where your data lives…**.
 
-**El nombre del lado se rechaza.** Puede tener letras minúsculas, cifras, punto, guion y guion bajo.
+**El nombre del lado se rechaza.** Puede tener letras latinas minúsculas sin acentos, cifras, punto, guion y guion bajo.
