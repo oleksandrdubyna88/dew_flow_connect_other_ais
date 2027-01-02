@@ -417,7 +417,7 @@ internal static class Tools
 
                     `epics` — a JSON array of 1–20 entries, `{"title", "summary", "branch"?, "pr"?}`. Give the `branch`
                     where there was one: it is what lets the gate's history of a squash-merged part be found.
-                    With `issue`, each entry is one MERGED pull request, and three more keys are required:
+                    With `issue`, each entry (up to 100) is one MERGED pull request, and three more keys are required:
                     `{"pr": 1281, "commit": "<its squash or merge commit on the main line>", "stories": ["..."], "title",
                     "summary", "branch"?}`. `commit` is `a..b` when it was merged by rebase, where `a` is the commit before
                     its first one. `stories` names the stories it finished, by title or number, `[]` for none; a story

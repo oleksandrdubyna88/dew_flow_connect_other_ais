@@ -57,6 +57,7 @@ public sealed class OneFeatureIsTakenOutOfTheMainLineTests : IAsyncLifetime
         outline.Files.Select(f => f.Path).Should().BeEquivalentTo(["src/Shared.cs", "src/Mine.cs", "src/Renamed.cs", "src/Last.cs"]);
         outline.Section.Should().Contain("feature").And.NotContain("+// 9 other", "the line of the other work in a shared file is not this feature's");
         var later = outline.BaseNote.Split('\n').Single(line => line.Contains("changed by OTHER work", StringComparison.Ordinal));
+        outline.Section.Should().Contain("### src/Shared.cs (M, +1/-1) — also changed by OTHER work later").And.Contain("(+1/-1) — also changed by OTHER work later\n").And.NotMatchRegex("Mine.cs .*OTHER work");
         later.Should().Contain("`src/Shared.cs`").And.Contain("`src/Renamed.cs`", "the file is followed through the rename").And.NotContain("Mine.cs").And.NotContain("Foreign.cs");
         (await Objects()).Should().Be(before, "the tool says it only reads");
     }
@@ -64,16 +65,48 @@ public sealed class OneFeatureIsTakenOutOfTheMainLineTests : IAsyncLifetime
     [Fact]
     public async Task AFileGitCannotMerge_IsSettledByWhatTheFeatureDidToIt()
     {
-        await Commit("base", ("src/Gone.cs", Class("Gone", 1)), ("src/Again.cs", Class("Again", 1)), ("src/folder", "a file\n"));
-        var one = await Commit("feature", ("src/Added.cs", Class("Added", 1)), ("src/Gone.cs", Class("Gone", 2)), ("src/Again.cs", null), ("src/folder", "a file of the feature\n"));
-        await Commit("other", ("src/Added.cs", Class("Added", 7)), ("src/Gone.cs", null), ("src/Again.cs", Class("SomethingElse", 1)), ("src/folder", null));
-        await Commit("other too", ("src/folder/Inside.cs", Class("Inside", 1)));
+        await Commit("base", ("src/Gone.cs", Class("Gone", 1)), ("src/Again.cs", Class("Again", 1)), ("src/[x]/folder", "a file\n"));
+        var one = await Commit("feature", ("src/Added.cs", Class("Added", 1)), ("src/Gone.cs", Class("Gone", 2)), ("src/Again.cs", null), ("src/[x]/folder", "a file of the feature\n"));
+        await Commit("other", ("src/Added.cs", Class("Added", 7)), ("src/Gone.cs", null), ("src/Again.cs", Class("SomethingElse", 1)), ("src/[x]/folder", null));
+        await Commit("other too", ("src/[x]/folder/Inside.cs", Class("Inside", 1)));
 
         var outline = await OutlineAsync(_repo, one);
 
         outline.Files.Select(f => (f.Path, f.Change)).Should().Equal([("src/Added.cs", FileChange.Added)],
             "the added file is the feature's; the one removed later, the one somebody else made again and the folder are not");
         outline.BaseNote.Should().Contain("nothing of that is left at head").And.Contain("`src/Gone.cs`").And.Contain("`src/Again.cs`");
+    }
+
+    /// <summary>Git pairs a removed file with a like one that comes later and calls it a rename; the commits say who made it.</summary>
+    [Fact]
+    public async Task ALikeFileOfOtherWork_IsNotTheFeatures_ButARenameOfTheFeaturesOwnFileIs()
+    {
+        await Commit("base", ("README", "base\n"));
+        var one = await Commit("feature", ("src/[id]/Gone.cs", Class("Gone", 1)), ("src/Moved.cs", Lines()));
+        await Commit("other removes it", ("src/[id]/Gone.cs", null));
+        await Commit("other adds a like one", ("src/[id]/Foreign.cs", Class("Gone", 1) + "// other\n"));
+        await Git("mv", "src/Moved.cs", "src/Here.cs");
+        await Commit("other moves the feature's file", ("README", "other\n"));
+
+        var outline = await OutlineAsync(_repo, one);
+
+        outline.Files.Select(f => f.Path).Should().Equal("src/Here.cs");
+        outline.Section.Should().NotContain("Foreign");
+    }
+
+    /// <summary>A clone that fetched no old files reads them when it needs them, as it does for every other review.</summary>
+    [Fact]
+    public async Task APartialClone_IsReviewedToo()
+    {
+        await Commit("base", ("src/Mine.cs", Class("Mine", 1)));
+        var one = await Commit("feature", ("src/Mine.cs", Class("Mine", 2)));
+        await Commit("other", ("src/Mine.cs", Class("Mine", 2) + "// other\n"));
+        await Git("config", "uploadpack.allowFilter", "true");
+        await Git("config", "uploadpack.allowAnySHA1InWant", "true");
+        var partial = Path.Combine(_root, "partial");
+        await Git("clone", "-q", "--filter=blob:none", new Uri(_repo).AbsoluteUri, partial);
+
+        (await OutlineAsync(partial, one)).Files.Select(f => f.Path).Should().Equal("src/Mine.cs");
     }
 
     [Fact]

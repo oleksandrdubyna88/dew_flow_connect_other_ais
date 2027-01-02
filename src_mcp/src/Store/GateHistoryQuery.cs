@@ -44,12 +44,24 @@ public static class GateHistoryQuery
     internal static async Task<GateHistory> ReadAsync(
         GateHistoryAsk ask, IProcessLauncher launcher, int maxCommits, CancellationToken ct)
     {
-        // For a feature named by its commits only the base's TIME is asked of git: an empty range, and the commits are the ones named.
         var range = ask.Commits.Count > 0
-            ? await new WorkRangeReader(launcher).ReadAsync(ask.RepoPath, ask.BaseSha, ask.BaseSha, maxCommits, ct) with { Commits = ask.Commits.ToHashSet(StringComparer.Ordinal) }
+            ? await NamedAsync(ask, launcher, ct)
             : await new WorkRangeReader(launcher).ReadAsync(ask.RepoPath, ask.BaseSha, ask.HeadSha, maxCommits, ct);
 
         return Query(ask, range);
+    }
+
+    /// <summary>
+    /// The work of a feature that names its commits, newest first: git is asked only WHEN it began and ended, by two empty ranges. A feature that begins
+    /// with the repository has no commit before it, and begins with its own first one.
+    /// </summary>
+    private static async Task<WorkRange> NamedAsync(GateHistoryAsk ask, IProcessLauncher launcher, CancellationToken ct)
+    {
+        var (first, last, reader) = (ask.BaseSha.Length > 0 ? ask.BaseSha : ask.Commits[^1], ask.Commits[0], new WorkRangeReader(launcher));
+        var begun = await reader.ReadAsync(ask.RepoPath, first, first, 1, ct);
+        var ended = await reader.ReadAsync(ask.RepoPath, last, last, 1, ct);
+
+        return begun with { Commits = ask.Commits.ToHashSet(StringComparer.Ordinal), Until = ended.TimeKnown ? ended.BaseTime : DateTimeOffset.MaxValue };
     }
 
     /// <summary>The history for a range already read from git.</summary>
@@ -92,7 +104,8 @@ public static class GateHistoryQuery
         GateHistoryRules.EpicBranchesOf(ask.EpicBranches),
         PlanHeading.Of(ask.PlanText),
         Stamp(range.BaseTime),
-        Stamp(range.BaseTime - PlanWindow));
+        Stamp(range.BaseTime - PlanWindow),
+        Stamp(range.Until));
 
     private static GateHistory Read(SqliteConnection db, GateHistoryAsk ask, GateHistoryWork work)
     {

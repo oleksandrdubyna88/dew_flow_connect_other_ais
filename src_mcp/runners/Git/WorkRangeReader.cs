@@ -31,6 +31,9 @@ public sealed record WorkRange(
     IReadOnlySet<string> Commits,
     string Trouble)
 {
+    /// <summary>When the last commit of the work was made, for work known by its commits; no end for a range, or when git could not say.</summary>
+    public DateTimeOffset Until { get; init; } = DateTimeOffset.MaxValue;
+
     /// <summary>Nothing could be read; <paramref name="why"/> says what went wrong.</summary>
     public static WorkRange Unreadable(string why) =>
         new(false, DateTimeOffset.MinValue, false, new HashSet<string>(), why);

@@ -136,7 +136,7 @@ public sealed class FeatureOutlineBuilder(IProcessLauncher launcher, ISourceOutl
         using var git = await FeatureGit.OpenAsync(launcher, repoPath, ct);
         var without = await FeatureChangeSet.BuildAsync(git, commits, ct);
         var outline = await BuildAgainstAsync(
-            repoPath, without.Tree, CommitOrThrow(commits.Head), string.Empty, limits, exclusions, withHunks: true, ct, git.Environment);
+            repoPath, without.Tree, CommitOrThrow(commits.Head), string.Empty, limits, exclusions, withHunks: true, ct, new OneFeature(git.Environment, without.ChangedLater));
 
         return outline with { BaseSha = commits.Before, BaseNote = FeatureNotes.Of(commits, without, outline.Files) };
     }
@@ -165,15 +165,16 @@ public sealed class FeatureOutlineBuilder(IProcessLauncher launcher, ISourceOutl
         IReadOnlyList<string>? exclusions,
         bool withHunks,
         CancellationToken ct,
-        IReadOnlyDictionary<string, string?>? environment = null)
+        OneFeature? feature = null)
     {
         var bounds = limits ?? FeatureOutlineLimits.Shipped;
-        var range = new Range(repoPath, against, head, [.. (exclusions ?? DiffExclusions.Default).Select(e => $":(exclude,glob){e}")]) { Environment = environment ?? Inherited };
+        var range = new Range(repoPath, against, head, [.. (exclusions ?? DiffExclusions.Default).Select(e => $":(exclude,glob){e}")]) { Environment = feature?.Environment ?? Inherited };
+        var later = (feature?.ChangedLater ?? []).ToHashSet(StringComparer.Ordinal);
 
         var numstat = await Git(range, ["diff", "--numstat", "-z", "-M", range.Span, "--", ".", .. range.Excludes], ct);
         var counted = NumstatReader.ReadCounted(numstat.StdOut).ToList();
         var objects = await CheckAsync(range, counted, ct);
-        var files = ChangedFile.Ordered(counted.Select(c => Changed(c, objects[c.Change.Path])));
+        var files = ChangedFile.Ordered(counted.Select(c => Changed(c, objects[c.Change.Path]) with { ByOthersLater = later.Contains(c.Change.Path) }));
 
         var plan = ReadPlan.For(files, p => (objects[p].Head, objects[p].Askable), outliner.LanguageOf, bounds);
         var blobs = await ReadAsync(range, plan.Read, ct);
@@ -410,6 +411,9 @@ public sealed class FeatureOutlineBuilder(IProcessLauncher launcher, ISourceOutl
     private static bool IsCommit(string value) => value is { Length: >= 7 and <= 64 } && value.All(Uri.IsHexDigit);
 
     /// <summary>The range every call reads: the repository, the two commits, the exclusion pathspecs.</summary>
+    /// <summary>What the comparison for ONE feature knows besides: where its made-up base stands, and which files other work changed after it.</summary>
+    private sealed record OneFeature(IReadOnlyDictionary<string, string?> Environment, IReadOnlyList<string> ChangedLater);
+
     private sealed record Range(string Repo, string Against, string Head, IReadOnlyList<string> Excludes)
     {
         /// <summary>What git is told besides: where the objects of a made-up base are, when there is one.</summary>

@@ -92,10 +92,16 @@ public sealed class GateHistoryQueryTests : IAsyncLifetime
         var foreign = await CommitOnMainAsync("another feature of the same release");
         SeedRound("mine#x", "feat/mine", "CodeReview", 1, _t0.AddMinutes(1), mine, ("Mine", "about this feature"));
         SeedRound("foreign#y", "feat/foreign", "CodeReview", 1, _t0.AddMinutes(2), foreign, ("Foreign", "about the other feature"));
+        SeedRound("mine#branch", "feat/mine", "CodeReview", 1, _t0.AddMinutes(-9), Unreachable('5'), ("Before the merge", "on the branch, before it landed"));
+        SeedRound("used#again", "feat/mine", "CodeReview", 1, _t0.AddDays(2), Unreachable('6'), ("Foreign again", "about the other feature, on a branch of the same name"));
+        SeedRound("like#plan", "feat/foreign", "PlanReview", 1, _t0.AddMinutes(-8), Unreachable('7'),
+            "PLAN — the widget grows a handle, and the handle turns", "# PLAN — the widget grows a handle, and the handle turns blue", ("Foreign plan", "about the other feature's plan"));
 
-        var history = await GateHistoryQuery.ReadAsync(Ask(foreign, []) with { Commits = [mine] }, _launcher);
+        var history = await GateHistoryQuery.ReadAsync(Ask(foreign, ["feat/mine"]) with { Commits = [mine] }, _launcher);
+        var root = await GateHistoryQuery.ReadAsync(Ask(foreign, []) with { BaseSha = string.Empty, Commits = [mine, _base] }, _launcher);
 
-        history.Rounds.Should().ContainSingle().Which.SessionId.Should().Be("mine#x");
+        history.Rounds.Select(r => r.SessionId).Should().BeEquivalentTo(["mine#x", "mine#branch"]);
+        root.Unavailable.Should().BeEmpty("a feature that begins with the repository has a history too");
         GateHistoryText.Render(history).Should().NotContain("about the other feature");
     }
 

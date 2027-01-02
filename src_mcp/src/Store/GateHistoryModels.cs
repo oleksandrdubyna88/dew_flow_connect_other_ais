@@ -29,7 +29,7 @@ public sealed record GateHistoryAsk(
 {
     /// <summary>
     /// The feature's own commits, when the review names them (issue #1295): they take the place of <c>base..head</c>, which holds other features too. Empty
-    /// for a review of a range.
+    /// for a review of a range. Newest first: the last round of a branch or a plan that can belong to the feature ran before its newest commit landed.
     /// </summary>
     public IReadOnlyList<string> Commits { get; init; } = [];
 }

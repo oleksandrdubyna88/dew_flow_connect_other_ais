@@ -386,6 +386,10 @@ public sealed class AFeatureIsReviewedEndToEndTests : IAsyncLifetime
         Prompts()[0].Should().Contain("what was argued about this feature").And.NotContain("what was argued about somebody else's work", "a review reads the pull requests of its own feature");
         await service.ResolveAsync(_repo, "any-branch", RejectTheFinding, feature: "1275");
 
+        Write("src/Foreign.cs", "public sealed class Foreign\n{\n    public int Value() => 2;\n}\n");
+        await Commit("more of somebody else's work");
+        Text(Parse(await ByIssueAsync(service, [("10", one, "\"a\",\"b\",\"c\"")])), "error").Should().Contain("moved by other work, not by a fix of this feature");
+
         await CommitMore(2);
         var two = await Rev("HEAD");
         Script(Clean);

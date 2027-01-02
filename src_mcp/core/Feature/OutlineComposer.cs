@@ -189,7 +189,8 @@ public static class OutlineComposer
     /// <summary><c>### path (M, +3/-1)</c> — with <c>, new</c> for an added file and the old name for a rename.</summary>
     public static string Heading(ChangedFile file) =>
         $"### {file.Path} ({file.Letter}{(file.Change == FileChange.Added ? ", new" : string.Empty)}, +{file.Added}/-{file.Deleted})"
-        + (file.Change == FileChange.Renamed ? $" — renamed from {file.RenamedFrom}" : string.Empty);
+        + (file.Change == FileChange.Renamed ? $" — renamed from {file.RenamedFrom}" : string.Empty)
+        + file.Mark;
 
     /// <summary>A file with its rendered outline, as the budget sees it.</summary>
     public sealed record Rendered(OutlinedFile File, string Text, int Elided, int Bytes)

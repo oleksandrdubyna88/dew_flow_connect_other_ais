@@ -18,6 +18,12 @@ public enum FileChange
 /// <param name="Deleted">Lines deleted — 0 for a binary.</param>
 public sealed record ChangedFile(string Path, string RenamedFrom, FileChange Change, int Added, int Deleted, bool IsBinary)
 {
+    /// <summary>Whether other work changed this file after the feature did (issue #1295), so that its lines may not be the feature's.</summary>
+    public bool ByOthersLater { get; init; }
+
+    /// <summary>Said at the file itself, in the outline and above every hunk of it: a list elsewhere can be cut, and is read apart from the lines.</summary>
+    public string Mark => ByOthersLater ? " — also changed by OTHER work later" : string.Empty;
+
     /// <summary>The order files are read, outlined and cut in: the larger change first.</summary>
     public int Size => Added + Deleted;
 

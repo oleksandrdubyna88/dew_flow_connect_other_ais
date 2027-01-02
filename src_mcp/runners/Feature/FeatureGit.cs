@@ -31,6 +31,8 @@ internal sealed class FeatureGit : IDisposable
         (_launcher, _repoPath, _objects) = (launcher, repoPath, objects);
         Environment = new Dictionary<string, string?>(CoderGit.Environment, StringComparer.Ordinal)
         {
+            // The person's own repository, and no file of its worktree is read: a partial clone may fetch the old files, as every other review of it does.
+            ["GIT_NO_LAZY_FETCH"] = null,
             ["GIT_OBJECT_DIRECTORY"] = objects,
             ["GIT_ALTERNATE_OBJECT_DIRECTORIES"] = commonObjects,
             ["GIT_ATTR_NOSYSTEM"] = "1",

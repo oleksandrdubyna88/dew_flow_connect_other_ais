@@ -17,29 +17,35 @@ public static partial class FeatureInputs
     /// <summary>The keys of a pull request's entry; only <c>branch</c> may be left out.</summary>
     public static readonly IReadOnlyList<string> PullKeys = [.. EpicKeys, "commit", "stories"];
 
+    /// <summary>The most pull requests one call may name. More than the epics of a plan: a fix after the review is one more.</summary>
+    public const int MaxPulls = 100;
+
+    /// <summary>The most the pull requests may weigh, in UTF-8 bytes.</summary>
+    public const int PullsMaxBytes = 64 * 1024;
+
     /// <summary>The most stories one entry may name.</summary>
     public const int MaxStories = 50;
 
-    /// <summary>Reads <c>epics</c> as pull requests: <c>[{title, summary, branch?, pr, commit, stories}]</c>, 1–20 entries, ≤16 KB.</summary>
+    /// <summary>Reads <c>epics</c> as pull requests: <c>[{title, summary, branch?, pr, commit, stories}]</c>, 1–100 entries, ≤64 KB.</summary>
     public static FeatureInput<FeatureEpics> ParsePulls(string json)
     {
         var text = json ?? string.Empty;
         var bytes = Encoding.UTF8.GetByteCount(text);
 
         return text.Trim().Length == 0 ? PullsRefusal("epics was not given")
-            : bytes > EpicsMaxBytes ? PullsRefusal($"epics is {bytes} bytes, over the {EpicsMaxBytes}-byte cap — a summary is a paragraph, not the diff")
+            : bytes > PullsMaxBytes ? PullsRefusal($"epics is {bytes} bytes, over the {PullsMaxBytes}-byte cap — a summary is a paragraph, not the diff")
             : Document(text, PullsFrom, PullsRefusal);
     }
 
     private static FeatureInput<FeatureEpics>.Refused PullsRefusal(string problem) =>
-        new($"with `issue`, review_feature needs `epics` as a JSON array of {MinEpics} to {MaxEpics} entries, one for each MERGED pull request of the feature: "
+        new($"with `issue`, review_feature needs `epics` as a JSON array of {MinEpics} to {MaxPulls} entries, one for each MERGED pull request of the feature: "
             + "{\"pr\":12,\"commit\":\"<its merge or squash commit on the main line, or a..b when it was merged by rebase>\",\"title\":\"…\",\"summary\":\"…\","
             + "\"stories\":[\"<each story it finished>\"],\"branch\":\"…\"} — only branch is optional, and stories is [] when it finished none: "
             + $"{problem}.");
 
     private static FeatureInput<FeatureEpics> PullsFrom(JsonElement root) =>
         root.ValueKind != JsonValueKind.Array ? PullsRefusal($"it is a JSON {Kind(root)}, not an array")
-        : root.GetArrayLength() is < MinEpics or > MaxEpics ? PullsRefusal($"it has {root.GetArrayLength()} entries")
+        : root.GetArrayLength() is < MinEpics or > MaxPulls ? PullsRefusal($"it has {root.GetArrayLength()} entries")
         : Pulls([.. root.EnumerateArray()]);
 
     private static FeatureInput<FeatureEpics> Pulls(IReadOnlyList<JsonElement> entries)

@@ -29,13 +29,14 @@ internal static class FeatureChangeSet
         var empty = (await git.RunAsync(["hash-object", "-t", "tree", "--stdin"], ct)).Out.Trim();
         var tree = commits.Head;
         empty = await CommitOfAsync(git, empty, ct);
+        var walk = FeatureFiles.Follow(await HistoryAsync(git, commits, ct), commits.All.ToHashSet(StringComparer.Ordinal));
+        var touched = walk.Touched.ToHashSet(StringComparer.Ordinal);
         foreach (var change in commits.NewestFirst)
         {
-            tree = await WithoutAsync(git, tree, change, empty, ct);
+            tree = await WithoutAsync(git, tree, change, empty, touched, ct);
         }
 
         tree = (await git.RunAsync(["rev-parse", "--verify", $"{tree}^{{tree}}"], ct)).Out.Trim();
-        var walk = FeatureFiles.Follow(await HistoryAsync(git, commits, ct), commits.All.ToHashSet(StringComparer.Ordinal));
 
         return new FeatureTree(tree, walk.ChangedLater, walk.Touched);
     }
@@ -45,14 +46,14 @@ internal static class FeatureChangeSet
         (await git.RunAsync(["commit-tree", tree, "-m", "coai: HEAD without one feature"], ct)).Out.Trim();
 
     /// <summary>A commit over the tree without one change. The first step starts from HEAD itself.</summary>
-    private static async Task<string> WithoutAsync(FeatureGit git, string tree, FeatureChange change, string empty, CancellationToken ct)
+    private static async Task<string> WithoutAsync(FeatureGit git, string tree, FeatureChange change, string empty, HashSet<string> touched, CancellationToken ct)
     {
         var before = change.Before.Length > 0 ? change.Before : empty;
         var (exit, output) = await MergedAsync(git, [$"--merge-base={change.After}", tree, before], empty, ct);
         var fields = output.Split('\0');
         var open = exit == 0 ? [] : fields.Skip(1).TakeWhile(path => path.Length > 0);
         string[] unsettled = [.. open.Concat(await MadeAgainAsync(git, tree, change.After, before, ct)).Distinct(StringComparer.Ordinal)];
-        var without = unsettled.Length == 0 ? fields[0] : await SettledAsync(git, fields[0], unsettled, tree, change.After, before, ct);
+        var without = unsettled.Length == 0 ? fields[0] : await SettledAsync(git, fields[0], unsettled, touched, tree, change.After, before, ct);
 
         return await CommitOfAsync(git, without, ct);
     }
@@ -87,8 +88,12 @@ internal static class FeatureChangeSet
     /// <summary>
     /// The files git could not merge, or merged into somebody else's, put to what they were without the change, in an index of their own.
     /// </summary>
+    /// <remarks>
+    /// Git also pairs a file the feature added, and somebody removed, with a like file somebody else added later, and calls it a rename. The history says
+    /// it is none, so a name the feature never had stays as it is today.
+    /// </remarks>
     private static async Task<string> SettledAsync(
-        FeatureGit git, string merged, IReadOnlyList<string> paths, string now, string after, string before, CancellationToken ct)
+        FeatureGit git, string merged, IReadOnlyList<string> paths, HashSet<string> touched, string now, string after, string before, CancellationToken ct)
     {
         var index = git.Scratch("index");
         File.Delete(index);
@@ -97,7 +102,8 @@ internal static class FeatureChangeSet
         var entries = new List<string>();
         foreach (var path in paths)
         {
-            var settled = Without(await EntryAsync(git, now, path, ct), await EntryAsync(git, after, path, ct), await EntryAsync(git, before, path, ct));
+            var (today, left, was) = (await EntryAsync(git, now, path, ct), await EntryAsync(git, after, path, ct), await EntryAsync(git, before, path, ct));
+            var settled = left is null && was is null && !touched.Contains(path) ? today : Without(today, left, was);
             entries.Add(settled is null ? $"0 {new string('0', after.Length)}\t{path}\0" : $"{settled.Mode} {settled.Oid}\t{path}\0");
         }
 
@@ -115,7 +121,7 @@ internal static class FeatureChangeSet
     /// </summary>
     private static async Task<IReadOnlyList<string>> SecondCopiesAsync(FeatureGit git, string merged, string now, IReadOnlyList<string> paths, CancellationToken ct)
     {
-        string[] patterns = [.. paths.Select(path => path[..(path.LastIndexOf('/') + 1)]).Distinct().Select(folder => folder.Length == 0 ? "." : folder)];
+        string[] patterns = [.. paths.Select(path => path[..(path.LastIndexOf('/') + 1)]).Distinct().Select(folder => folder.Length == 0 ? "." : $":(top,literal){folder}")];
         var names = (await git.RunAsync(["ls-tree", "-z", "--name-only", merged, "--", .. patterns], ct)).Out.Split('\0');
         var today = (await git.RunAsync(["ls-tree", "-z", "--name-only", now, "--", .. patterns], ct)).Out.Split('\0').ToHashSet(StringComparer.Ordinal);
 

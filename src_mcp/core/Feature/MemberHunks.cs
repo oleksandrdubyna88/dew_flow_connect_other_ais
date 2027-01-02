@@ -70,7 +70,7 @@ public static class MemberHunks
             .GroupBy(p => p.Owner);
 
         return [.. owned
-            .Select(g => Unit(file.File.Path, g.Key, [.. g.Select(p => p.Line)], cap))
+            .Select(g => Unit(file.File, g.Key, [.. g.Select(p => p.Line)], cap))
             .Where(u => u.Size > 0)];
     }
 
@@ -182,24 +182,24 @@ public static class MemberHunks
         entry.Depth > than.Depth || (entry.Depth == than.Depth && entry.EndLine - entry.StartLine < than.EndLine - than.StartLine);
 
     /// <summary>One member's unit: its heading, then its hunk runs in a fenced diff — truncated at the cap.</summary>
-    private static MemberUnit Unit(string path, OutlineEntry member, IReadOnlyList<DiffLine> lines, int cap)
+    private static MemberUnit Unit(ChangedFile file, OutlineEntry member, IReadOnlyList<DiffLine> lines, int cap)
     {
         var added = lines.Count(l => l.Kind == '+');
         var deleted = lines.Count(l => l.Kind == '-');
-        var heading = $"#### {path} — {member.Signature} [{member.StartLine}-{member.EndLine}] (+{added}/-{deleted})\n\n";
+        var heading = $"#### {file.Path} — {member.Signature} [{member.StartLine}-{member.EndLine}] (+{added}/-{deleted}){file.Mark}\n\n";
         var rows = Rows(lines);
         var fence = Fence(string.Join("\n", rows.Select(r => r.Text)));
         var whole = Block(heading, fence, rows.Select(r => r.Text));
         if (OutlineComposer.Bytes(whole) <= cap)
         {
-            return new MemberUnit(path, member, added, deleted, whole);
+            return new MemberUnit(file.Path, member, added, deleted, whole);
         }
 
         // The marker is measured with the largest number it could carry, so its digits never break the cap.
         var taken = Within(rows, cap - OutlineComposer.Bytes(Block(heading, fence, [Marker(added + deleted)])));
         var left = rows.Skip(taken).Count(r => r.Changed);
 
-        return new MemberUnit(path, member, added, deleted, Block(heading, fence, [.. rows.Take(taken).Select(r => r.Text), Marker(left)]), Truncated: true);
+        return new MemberUnit(file.Path, member, added, deleted, Block(heading, fence, [.. rows.Take(taken).Select(r => r.Text), Marker(left)]), Truncated: true);
     }
 
     /// <summary>The hunk runs as rows: a <c>@@ +N @@</c> row opening each run, then its lines.</summary>

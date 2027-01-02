@@ -220,13 +220,24 @@ internal sealed class FeatureStage(
         FeatureSecondRound.Means(loaded, baseSha) switch
         {
             FeatureMeaning.Another => FeatureBases.WhyNot(loaded.FeatureBase, baseSha, again),
-            FeatureMeaning.TheSame when MustReadANewHead(loaded.State, again) => Unmoved(FeatureSecondRound.LastReviewed(loaded), head),
+            FeatureMeaning.TheSame when MustReadANewHead(loaded.State, again) =>
+                Unmoved(FeatureSecondRound.LastReviewed(loaded), head) is { Length: > 0 } unmoved ? unmoved : NoFixNamed(loaded.State, baseSha, again),
             _ => string.Empty,
         };
 
     /// <summary>A blocking finding's round 2 reads a fix, and <c>again</c> reopens nothing but a retry or the person's second look.</summary>
     private static bool MustReadANewHead(SessionState state, bool again) =>
         state.SecondRound == SecondRoundGround.BlockingFinding || (again && !ReadsTheSameHeadByDesign(state));
+
+    /// <summary>
+    /// A feature known by its pull requests is not fixed because the head moved: other work moves it too, and would use up the one round that is owed.
+    /// <c>again</c> still opens it, for a person who wants the same pull requests read once more.
+    /// </summary>
+    private static string NoFixNamed(SessionState state, string asked, bool again) =>
+        !again && state.SecondRound == SecondRoundGround.BlockingFinding && FeatureCommitSet.IsOne(asked)
+            ? "this call names the same pull requests as the round that found something blocking: the head moved by other work, not by a fix of this feature — "
+              + "merge the fix, name its pull request too, and call again; or pass again: true to have the same pull requests read once more"
+            : string.Empty;
 
     private static bool ReadsTheSameHeadByDesign(SessionState state) =>
         state.SecondRound is SecondRoundGround.ReviewerFailure or SecondRoundGround.PersonAsked;

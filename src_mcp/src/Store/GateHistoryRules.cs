@@ -76,15 +76,15 @@ internal static partial class GateHistoryRules
 
     /// <summary>Every rule that admits this round, or <see cref="Admission.None"/>.</summary>
     internal static Admission Admit(CandidateRound row, GateHistoryWork work) =>
-        ByBranch(row.Branch, work) | ByCommit(row.HeadSha, row.StartedUtc, work) | ByHeading(row, work);
+        ByBranch(row.Branch, row.StartedUtc, work) | ByCommit(row.HeadSha, row.StartedUtc, work) | ByHeading(row, work);
 
     /// <summary>Every rule that admits this consultation: its branch, or the commit it was asked at.</summary>
     internal static Admission Admit(CandidateConsultation row, GateHistoryWork work) =>
-        ByBranch(row.Branch, work) | ByCommit(row.HeadSha, row.StartedUtc, work);
+        ByBranch(row.Branch, row.StartedUtc, work) | ByCommit(row.HeadSha, row.StartedUtc, work);
 
     /// <summary>Rule (b): an epic's branch — the caller's own claim, and the strongest one there is.</summary>
-    private static Admission ByBranch(string branch, GateHistoryWork work) =>
-        work.EpicBranches.Contains(branch.Trim()) ? Admission.EpicBranch : Admission.None;
+    private static Admission ByBranch(string branch, string startedUtc, GateHistoryWork work) =>
+        work.EpicBranches.Contains(branch.Trim()) && BeforeItLanded(startedUtc, work) ? Admission.EpicBranch : Admission.None;
 
     /// <summary>Rule (a): the commit it read is in <c>base..head</c>, and it ran after the base existed.</summary>
     private static Admission ByCommit(string headSha, string startedUtc, GateHistoryWork work) =>
@@ -94,9 +94,11 @@ internal static partial class GateHistoryRules
             ? Admission.CommitInRange
             : Admission.None;
 
+    private static bool BeforeItLanded(string startedUtc, GateHistoryWork work) => string.CompareOrdinal(startedUtc, work.Until) <= 0;
+
     /// <summary>Rule (c): a plan round under this plan's heading.</summary>
     private static Admission ByHeading(CandidateRound row, GateHistoryWork work) =>
-        row.Stage == nameof(Stage.PlanReview) && work.Heading.Matches(row.Subject, row.PlanOpening)
+        row.Stage == nameof(Stage.PlanReview) && BeforeItLanded(row.StartedUtc, work) && work.Heading.Matches(row.Subject, row.PlanOpening)
             ? Admission.PlanHeading
             : Admission.None;
 }
@@ -127,9 +129,12 @@ internal sealed record PlanHeading(string Text, string Subject)
         return line is null ? None : new PlanHeading(line[2..].Trim(), RoundSubject.From(line, _ => false));
     }
 
-    /// <summary>Whether a round's subject, or its text's opening line, is this heading.</summary>
+    /// <summary>
+    /// Whether a round's text opens with this heading — or, when it opens with none, whether its subject is this heading. A subject is cut at sixty
+    /// characters, so beside a whole heading it proves nothing: two plans of one release can begin alike.
+    /// </summary>
     public bool Matches(string subject, string opening) =>
-        Known && (subject.Trim() == Subject || HeadingOf(opening) == Text);
+        Known && (HeadingOf(opening) is { Length: > 0 } heading ? heading == Text : subject.Trim() == Subject);
 
     /// <summary>The first non-empty line of a text, as a heading — or empty when it is not one.</summary>
     private static string HeadingOf(string text)
@@ -143,12 +148,16 @@ internal sealed record PlanHeading(string Text, string Subject)
 /// <summary>What the rules are applied against: the work's range, its epics and its plan heading.</summary>
 /// <param name="Since">T0 as stored text — rule (a)'s window, and where "NOT attached" starts counting.</param>
 /// <param name="WideSince">T0 − 90 days as stored text — the window of rules (b) and (c).</param>
+/// <param name="Until">
+/// Where rules (b) and (c) stop, as stored text: a branch name or a heading used again after the feature landed is other work (issue #1295).
+/// </param>
 internal sealed record GateHistoryWork(
     WorkRange Range,
     IReadOnlySet<string> EpicBranches,
     PlanHeading Heading,
     string Since,
-    string WideSince);
+    string WideSince,
+    string Until);
 
 /// <summary>A round in the window, as read — before any rule has looked at it.</summary>
 internal sealed record CandidateRound(
