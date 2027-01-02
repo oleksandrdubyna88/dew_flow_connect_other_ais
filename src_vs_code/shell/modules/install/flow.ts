@@ -76,7 +76,7 @@ async function copyTheBlockAndSay(target: vscode.Uri): Promise<void> {
     class: 'outcome',
     source: 'installServer',
     code: 'server-installed',
-    title: `${installedMessage(target.fsPath)} Paste it into: ${targets}`,
+    title: `${installedMessage(target.fsPath)} It goes into: ${targets}`,
   });
 }
 

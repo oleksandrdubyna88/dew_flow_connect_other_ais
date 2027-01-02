@@ -25,7 +25,7 @@ export const CLIENT_TARGETS: readonly { label: string; path: string; note: strin
       + 'takes precedence over it — check there first, and edit that one if it exists.',
   },
   { label: 'Claude Code (one project)', path: '<project>/.mcp.json', note: '' },
-  { label: 'VS Code', path: '.vscode/mcp.json', note: '' },
+  { label: 'VS Code', path: '.vscode/mcp.json', note: 'the outer name there is servers, not mcpServers.' },
 ];
 
 /** The targets as one line for a notification, each carrying its caveat when it has one. */
@@ -63,11 +63,12 @@ export function mcpServerBlock(binaryPath: string, env: Readonly<Record<string, 
   return JSON.stringify({ mcpServers: { coai: server } }, null, 2);
 }
 
-/** What the person is told once the binary is in place. */
+/** What the person is told once the binary is in place: `--setup-clients` runs after every install, so the paste is for the clients it does not write. */
 export function installedMessage(binaryPath: string): string {
   return (
     `coai-mcp is installed at ${binaryPath}. ` +
-    'Its configuration is on your clipboard — paste it into your MCP client and restart it. ' +
-    'That is a one-time paste: settings you change later are saved for the server itself.'
+    'coai registers it in Claude Code and Codex by itself: restart your AI client. ' +
+    'For another client, or by hand, the config block is on your clipboard, to be pasted once. ' +
+    'Settings you change later count from the server\'s next call.'
   );
 }

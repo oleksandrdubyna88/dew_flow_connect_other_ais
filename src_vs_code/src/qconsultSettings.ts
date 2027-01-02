@@ -46,7 +46,7 @@ export interface QuestionPromptSetting {
 }
 
 export interface QconsultSettings {
-  /** Off: `ask_consultants` answers `off`, and the gate stands down (D9). */
+  /** Off: `consask` answers `off`, and the gate stands down (D9). */
   readonly enabled: boolean;
   readonly rows: readonly QuestionRowSetting[];
   readonly prompts: readonly QuestionPromptSetting[];
@@ -87,7 +87,7 @@ export const QCONSULT_SETTINGS: readonly string[] = [
  * minor after `mcp-v0.40.5`. If another release is cut before this branch merges, move this with it.
  *
  * <p>Below it the keys are KEPT OUT of the settings file (the `API_RUNTIME_SINCE` precedent): such a server
- * has no `ask_consultants`, so the rows would be keys nobody reads while the section suggested they run.</p>
+ * has no `consask`, so the rows would be keys nobody reads while the section suggested they run.</p>
  */
 export const QCONSULT_SINCE = '0.41.0';
 

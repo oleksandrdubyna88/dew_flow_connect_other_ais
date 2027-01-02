@@ -1,4 +1,4 @@
-<!-- en: 83e3b0a57d62 -->
+<!-- en: 20db0b1daf40 -->
 <!-- words: промпт, промпти, команди, текст, вказівки, системний промпт, заміна, власний текст, відновити, токени, розмір, що надсилається, запитання до моделі, prompt, prompts, commands, text, instructions, system prompt, override, own text, restore, tokens, size, what is sent, lens -->
 # Prompts & Commands: усі тексти, які надсилає coai
 
@@ -16,7 +16,7 @@
 
 ## setup
 
-Налаштовувати нічого не треба. Відкрийте сторінку Settings на **Prompts & Commands** (промпти й команди) або виконайте **ConnectOtherAIs: CoAI: Prompts and Commands** з палітри команд. Список надає встановлений MCP-сервер.
+Налаштовувати нічого не треба. Відкрийте сторінку Settings на **Prompts & Commands** (промпти й команди) або виконайте **ConnectOtherAIs: Prompts and Commands** з палітри команд. Список надає встановлений MCP-сервер.
 
 ## usage
 

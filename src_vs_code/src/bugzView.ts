@@ -129,8 +129,8 @@ export function lastSendLine(corpus: BugCorpus): string {
 }
 
 /** What the section says while no row is ticked Bugz on Models — and why the pick is a model on this machine. */
-const NONE_TICKED = '<div class="hint">No model is ticked for Bugz. Tick one under Settings › Models — the ranking pass'
-  + ' reads findings that are not anonymised, so it runs on a model on this machine or not at all.</div>';
+const NONE_TICKED = '<div class="hint">No model is ticked for Bugz. Tick one under Settings › Models — Collect needs a'
+  + ' model on this machine, because findings are not anonymised. Nothing is ranked yet: its name is only noted with the run.</div>';
 
 /**
  * The ranking picker (E5.1 step 2): the rows ticked Bugz on Models (`bugzPick.ts`), a
@@ -150,7 +150,7 @@ function pickerHtml(offered: readonly RankingChoice[], model: string, stranded: 
 /** What a stranded pick's own option says after it — why it is not one of the picker's rows. */
 const STRANDED_TAG: Readonly<Record<StrandedPick['why'], string>> = {
   unticked: 'no longer ticked Bugz',
-  refused: 'not a model the ranking pass runs on',
+  refused: 'not a model that Bugz may use',
 };
 
 /**
@@ -179,7 +179,7 @@ function strandedLine(stranded: StrandedPick, pickable: boolean): string {
     ? ''
     : `<div class="stale">${escape(strandedHead(stranded.stranded, stranded.why, stranded.rankers))} Until you tick a model`
       + ` for Bugz under Settings › Models${pickable ? ', or pick one here' : ''}, Collect is refused by that name — it`
-      + ' never ranks with a model you did not choose.</div>';
+      + ' never takes a model you did not choose.</div>';
 }
 
 /** What the card says while the corpus is being read: no paint waits for it (`panelReads.ts`). */

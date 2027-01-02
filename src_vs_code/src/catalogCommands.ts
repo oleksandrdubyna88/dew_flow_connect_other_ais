@@ -70,7 +70,7 @@ function bugzMoved(rows: readonly Vendor[], row: Vendor, uses: readonly CatalogU
     rows: moved,
     bugzModel: on ? `${row.id}/${row.model}` : heldElsewhere(bugzModel, row.id),
     refused: '',
-    said: on && others.length > 0 ? `Bugz ranks with ${row.id} now — moved from ${others.join(', ')}.` : '',
+    said: on && others.length > 0 ? `The ranking model of Bugz is ${row.id} now — moved from ${others.join(', ')}.` : '',
   };
 }
 

@@ -1,4 +1,4 @@
-<!-- en: 83e3b0a57d62 -->
+<!-- en: 20db0b1daf40 -->
 <!-- words: prompt, prompts, comandos, commands, texto, instrucciones, system prompt, sustituir, texto propio, restaurar, tokens, tamaño, qué se envía, pregunta a un modelo, lente -->
 # Prompts & Commands: todos los textos que envía coai
 
@@ -16,7 +16,7 @@ Una respuesta vale lo que vale su pregunta. Si puede leer la pregunta, puede juz
 
 ## setup
 
-Nada. Abra la página Settings en **Prompts & Commands**, o ejecute **ConnectOtherAIs: CoAI: Prompts and Commands** desde la paleta de comandos. La lista viene del servidor MCP instalado.
+Nada. Abra la página Settings en **Prompts & Commands**, o ejecute **ConnectOtherAIs: Prompts and Commands** desde la paleta de comandos. La lista viene del servidor MCP instalado.
 
 ## usage
 

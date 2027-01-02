@@ -166,9 +166,9 @@ export function sourceRefusal(activity: SourceActivity): string {
  * What a PARTITIONED move is about to leave behind, or empty.
  *
  * <p><b>All three vendors of the plan round found this independently, one of them Blocking.</b> The
- * server writes its logs to the ROOT of a chosen directory and not to the side inside it, because
- * `SettingsFile.DataDirFrom` applies no side — so a move reading `<root>/<side>` finds no `logs/`
- * there to take, succeeds, and leaves them on the machine the person is about to reformat.</p>
+ * server before coai-mcp 0.30.0 wrote its logs to the ROOT of a chosen directory and not to the side inside
+ * it — so a move reading `<root>/<side>` found no `logs/` there to take, succeeded, and left them on the machine
+ * the person was about to reformat. Since 0.30.0 they are inside the side; what an older server wrote is still in the root.</p>
  *
  * <p>The first draft called that a caveat and wrote it in the inventory fixture and a code comment.
  * Neither is a thing anybody opens while moving their data: at the moment it mattered it was still a
@@ -176,12 +176,10 @@ export function sourceRefusal(activity: SourceActivity): string {
  * made.</p>
  *
  * <p><b>Said rather than compensated for.</b> Copying the root's logs into the side directory would
- * put them where the server will never write again — trading a gap somebody can see for a divergence
- * nobody can. Where the server writes them is the other half's defect
- * and needs a release.</p>
+ * mix them with what the server writes there now. They are old, and the person can see where they are.</p>
  *
  * @param side The side in effect, or empty. No side means the logs are inside the folder being moved.
- * @param rootLogs Where they actually are — empty when there are none to mention.
+ * @param rootLogs Where an older server wrote them — empty when there is no such place to mention.
  */
 export function logsStrandedInTheRoot(side: string, rootLogs: string, source: StorageFingerprint): string {
   // Decided from what the SOURCE actually holds, never from a probe of the root. The probe had three
@@ -190,9 +188,8 @@ export function logsStrandedInTheRoot(side: string, rootLogs: string, source: St
   // answers 'no' for a permission error exactly as for absence, so an unreadable root silently
   // suppressed it; and it ran when the modal opened, which is a wait of unbounded length on a share.
   //
-  // Reading the fingerprint instead removes all three AND self-corrects: when the server's own fix
-  // puts logs inside the side directory, the source will hold them, this returns nothing, and
-  // nobody has to remember to edit it. (gemini and codex, code round.)
+  // Reading the fingerprint instead removes all three: a side whose server writes its logs inside
+  // holds them, and this returns nothing. (gemini and codex, code round.)
   if (side.trim().length === 0 || rootLogs.trim().length === 0) {
     return '';
   }
@@ -201,10 +198,9 @@ export function logsStrandedInTheRoot(side: string, rootLogs: string, source: St
     return '';
   }
 
-  return `Your logs are NOT part of this move. This installation is partitioned as '${side}', and the `
-    + `server writes its logs to ${rootLogs} — outside the folder being copied — so they stay where `
-    + 'they are. Copy that folder yourself if you want them, and keep it if you are about to reformat '
-    + 'this machine.';
+  return `The folder of the side '${side}' holds no logs, so none are part of this move. A coai-mcp older than `
+    + `0.30.0 wrote them to ${rootLogs}, outside the folder being copied. If that folder is there, it stays `
+    + 'where it is: copy it yourself if you want the old logs, and keep it if you are about to reformat this machine.';
 }
 
 export function sourceWarning(activity: SourceActivity): string {

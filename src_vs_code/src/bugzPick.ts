@@ -87,8 +87,8 @@ export type StrandedWhy = 'unticked' | 'refused';
  */
 export function strandedHead(stranded: string, why: StrandedWhy, rankers: readonly string[]): string {
   return why === 'refused'
-    ? `${stranded} is ticked Bugz, but the ranking pass does not run on it — it runs only on ${rankers.join(', ')}, because`
-      + ' the findings it reads are not anonymised.'
+    ? `${stranded} is ticked Bugz, but Bugz may not use it — it takes only ${rankers.join(', ')}, because`
+      + ' findings are not anonymised.'
     : `${stranded} is no longer ticked Bugz on Models, or was removed.`;
 }
 
@@ -230,7 +230,7 @@ export function bugzCollectRefusal(pick: BugzPick): string {
 function strandedRefusal(pick: BugzPick): string {
   const orHere = pick.offered.length > 0 ? ', or pick one in the Bugz section' : '';
 
-  return `Bugz is set to rank with ${strandedHead(pick.stranded, pick.why, pick.rankers)} `
+  return `The ranking model of Bugz: ${strandedHead(pick.stranded, pick.why, pick.rankers)} `
     + `Tick a model for Bugz under ${WHERE}${orHere} — nothing is collected with a model nobody chose.`;
 }
 
@@ -241,5 +241,5 @@ function strandedRefusal(pick: BugzPick): string {
 function noPick(pick: BugzPick): string {
   return pick.offered.length > 0
     ? 'Pick a ranking model in the Bugz section before collecting.'
-    : `No model is ticked for Bugz. Tick one under ${WHERE} (the ranking pass runs on a model on this machine), then collect.`;
+    : `No model is ticked for Bugz. Tick one under ${WHERE} (it has to be a model on this machine), then collect.`;
 }
