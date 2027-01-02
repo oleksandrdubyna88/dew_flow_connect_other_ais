@@ -44,4 +44,4 @@ Die Kopie ist nur zum Lesen da. coai legt sie im Ordner für temporäre Dateien 
 
 **Die Runde meldet, dass die Prüfer keine Kopie bekommen haben.** Die Runde lief nur mit dem Text, und die Antwort nennt den Grund. Zum Beispiel wird ein Projekt mit mehr als 50.000 Dateien oder 512 MB nicht kopiert. Außerdem braucht der Datenträger für temporäre Dateien 5 GB freien Platz.
 
-**Ein Geheimnis ist in einer anderen Datei committet.** Dann kann es in den Änderungen oder in der Kopie stehen. coai sucht in Ihren Dateien nicht nach Geheimnissen. Committen Sie keine Geheimnisse.
+**Ein Geheimnis, zum Beispiel ein Passwort, ist in einer anderen Datei committet.** Dann kann es in den Änderungen oder in der Kopie stehen. coai sucht in Ihren Dateien nicht nach Geheimnissen. Committen Sie keine Geheimnisse.
