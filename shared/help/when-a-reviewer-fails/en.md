@@ -21,8 +21,8 @@ Open a round in **Show review rounds**. Each reviewer has one line with its stat
 
 - **timeout**: it was not done in time. Raise the time in **Reviews › Limits** or on the card, or lower the effort of the model.
 - **rate limited**: the vendor refused because of too many requests or a used-up quota. coai tries again up to four times, with longer and longer pauses, as long as the time of the reviewer lasts.
-- **exit** with a number: the program ended with an error. The reason stands after it.
-- **not started**: the program is missing, or coai refused to start it. The reason stands after it.
+- **exit** with a number: the program ended with an error. The reason follows.
+- **not started**: the program is missing, or coai refused to start it. The reason follows.
 - **unparseable**: it answered, but not in the form that coai needs. coai has already asked once more for the right form.
 - **cancelled**: the round was stopped, for example by its own limit.
 

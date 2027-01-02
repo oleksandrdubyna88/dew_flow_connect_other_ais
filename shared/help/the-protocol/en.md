@@ -9,7 +9,7 @@
 
 ## why
 
-The order is kept by refusals, not by good will. `review_code` refuses until the plan stage is passed. `review_tests` refuses until the code stage is passed. A new round waits until every finding of the last one has an answer.
+coai does not trust that an AI keeps the order. It refuses a wrong step. `review_code` refuses until the plan stage is passed. `review_tests` refuses until the code stage is passed. After every round the AI must call `resolve`, also when there are no findings. Before that nothing goes on.
 
 ## setup
 
@@ -23,41 +23,41 @@ Nothing to do. The coai snippet in your repository tells the AI the order.
 - `review_plan` sends the plan to the reviewers and brings back their findings.
 - `resolve` records an answer for every finding: accepted or rejected. A rejection needs a reason.
 - If the verdict asks for it, the AI corrects the plan and sends it again.
-- `review_code` does the same for the code, and `review_tests` for the tests.
+- `review_code` does the same for the code, and `review_tests` for the tests. Both read only what is committed on the branch.
 
 **The verdicts:**
 
 - `proceed`: the findings are few or light enough. Go on.
 - `revise`: correct the work and ask again.
-- `good_enough`: the last round is used, and findings are left. The work goes on, and the AI must tell you about them.
-- `not_reviewed`: no reviewer answered. The work goes on, but nobody checked it. This is not a pass.
-- `skipped`: this stage did not run, and the reason stands beside it.
+- `good_enough`: the stage has no rounds left, and some findings are open. The work goes on, and the AI must tell you about them.
+- `not_reviewed`: the ordinary reviewers gave no answer. The work goes on, but it was not checked. This is not a pass.
+- `skipped`: this review did not run, and coai gives the reason.
 
-No verdict waits for a person. Read what your AI reports at the end.
+No verdict waits for a person. Only the design gate and the architecture gate may wait until you choose a variant. Read what your AI reports at the end.
 
 **A rejected finding** does not count again in later rounds, unless a reviewer brings a new argument.
 
-**Other reviews:** `review_document` is for a text that is the result itself. `review_feature` is for a large plan as a whole, at the end. `show_variants`, `review_variants` and `variant_choice` belong to the design gate and the architecture gate.
+**Other reviews:** `review_document` is for a document that is the result of the task, for example a specification. `review_feature` is for a large plan as a whole, at the end. `review_variants`, `show_variants` and `variant_choice` belong to the design gate and the architecture gate, in this order.
 
 **Tools that change nothing:**
 
 - `providers` says which reviewers are ready, and why one is not.
 - `status` shows where a session stands. It also lists findings that wait for an answer. An AI that lost a reply finds them there.
 - `conventions` says where the copy of your shared rules is.
-- `roles` lists the models for the jobs that coai starts itself, and the rules of the work method.
+- `roles` lists the models for the jobs that coai starts itself, and the limits for a work plan.
 - `help` is this help, in English. Ask your AI "how do I … in coai?" or show it an error message, and it can look here. `help` works without a network, and also when your settings are broken.
 
 **Advice:** `cons` asks another model when the AI is stuck, and `cons_close` records how that ended. `consask` asks several models before the AI asks you.
 
-**Work that coai starts itself:** `validate_work`, `start_work`, `work_status` and `work_cancel` are for a whole plan. `start_role`, `role_status` and `role_cancel` are for one job.
+**Work that coai starts itself:** `validate_work`, `start_work`, `work_status` and `work_cancel` check and run a whole work plan. `start_role`, `role_status` and `role_cancel` are for one helper, for example a coder.
 
 `ask_human` does nothing any more. It only tells the AI to ask you in your own conversation.
 
-**Prompts.** `cons` is also a command for you. In Claude Code type `/mcp__coai__cons` and, if you like, your problem after it. `gate-draw` tells the AI how to draw the variants for a gate.
+**Prompts.** `cons` is also a command that you can type yourself. In Claude Code type `/mcp__coai__cons` and, if you like, your problem after it. `gate-draw` tells the AI how to draw the variants for a gate.
 
 ## whatCanGoWrong
 
-**The AI says that `review_code` was refused.** The plan stage is not passed yet, or the findings of the last round have no answers. Tell it to call `status` and to finish that first.
+**The AI says that `review_code` was refused.** There are four common reasons: the plan stage is not passed, the last round has no `resolve`, a design or architecture gate waits for a choice, or the changes are not committed. Tell it to call `status` and to finish that first.
 
 **The AI accepts everything, and the rounds do not end.** Every change brings new text and new findings. Tell it to reject what is wrong, with a reason, in the first round.
 

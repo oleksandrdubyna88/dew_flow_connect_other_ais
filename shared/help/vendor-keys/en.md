@@ -18,7 +18,7 @@ Settings are copied between machines and shown on screens. A key in them would s
 ## setup
 
 - In CredsForDevs, make an entry of the kind `config`. Its text is a JSON object with one line for each key, for example `{"deepseek": "…", "grok": "…"}`.
-- The name of a key is the id of the model. The id stands under the name on the card of the model. A copy of a card goes on using the key of the first one.
+- The name of a key is the id of the model. You see the id below the name on the card of the model. A copy of a card goes on using the key of the first one.
 - Turn on **Enable Code Access…** for the entry. CredsForDevs gives you a key for this entry.
 - Paste it into **CredsForDevs config key** in **Setup › Vendor keys**.
 - Restart your AI client, so that `coai-mcp` starts again and reads the entry.

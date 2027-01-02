@@ -17,7 +17,7 @@ Sometimes a change can only be judged together with the code around it. Then the
 
 ## setup
 
-- **Fast — diffs only**: the first value. The reviewer gets the changes, the plan and the rules of the project.
+- **Fast — diffs only**: the default. The reviewer gets the changes, the plan and the rules of the project.
 - **Full — with the code**: a reviewer that is a CLI also gets a copy of the files of your branch and may read in it. A model with an API key, a local model and a model on a Team server get the text only, always.
 
 The choice counts from the next round.
@@ -40,6 +40,6 @@ The copy is for reading. It lies in the folder for temporary files of your syste
 
 **A reviewer says that it cannot find a file or cannot check a line.** With **Fast** it has no files. Choose **Full** for such a review. In the plan stage there is no choice: a plan reviewer cannot check whether a file named in the plan exists.
 
-**The round says that the reviewers got no copy.** The round ran with the text only, and the reason stands in the reply. For example, a project with more than 50,000 files or 512 MB is not copied.
+**The round says that the reviewers got no copy.** The round ran with the text only, and the reply gives the reason. For example, a project with more than 50,000 files or 512 MB is not copied.
 
 **A secret is committed in another file.** Then it may be in the changes or in the copy. Only the files named above are left out. Do not commit secrets.

@@ -17,7 +17,7 @@ A model does not see its own mistakes. A model of another vendor often does. If 
 
 A new install has two models: Codex and Antigravity. To add one, press **＋ Add a model** and choose where it runs:
 
-- **A CLI on this machine**: Codex, Antigravity, Claude Code, Mistral Vibe, Kimi Code. It uses your own subscription and your own sign-in. DeepSeek and OpenRouter stand here too: they run through the Codex CLI, but with a key.
+- **A CLI on this machine**: Codex, Antigravity, Claude Code, Mistral Vibe, Kimi Code. It uses your own subscription and your own sign-in. DeepSeek and OpenRouter are in this group too: they run through the Codex CLI, but with a key.
 - **An API key**: xAI, Alibaba Model Studio, or any other service that works like the API of OpenAI. The key stays in CredsForDevs. The article about vendor keys tells how.
 - **This machine's GPU**: a model that runs in Ollama or vLLM.
 - **A Team server**: the subscription of your company.
@@ -43,7 +43,7 @@ Then tick under **Use for** what the model does: **reviews plans**, **reviews co
 **Set how it answers.** What a card offers depends on the model.
 
 - **Model**: the model of this vendor. Choose **another model…** to type an id yourself. A model with an API key has the button `≡`, which fetches the list of models that your key may use.
-- **Effort**: how long the model thinks. Antigravity has the effort in the name of the model. Some models with an API key also have a switch **thinking**, and a link to go back to the first value.
+- **Effort**: how long the model thinks. Antigravity has the effort in the name of the model. Some models with an API key also have a switch **thinking**, and a link to go back to the default.
 - **Give up on one answer after, minutes**: a time limit for this model only. Empty means the limit in **Reviews › Limits**. A model with an API key has **max review time (minutes)** instead. Such a card shows these fields only when `coai-mcp` has reported on the model.
 - **Largest prompt it reads, KiB**: if the text for a round is larger, this model is left out of it, and the reply says so. Empty means no limit.
 - **Fast mode**: for Codex on its own service, and for some Opus models of Claude. **Off** asks for the standard tier. **On** asks for the fast tier, which costs two to two and a half times as much. **As the CLI is set** leaves it to the CLI.

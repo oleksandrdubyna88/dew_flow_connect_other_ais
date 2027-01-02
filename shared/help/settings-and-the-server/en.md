@@ -21,7 +21,7 @@ Nothing to set up. **Setup › MCP server** shows which data folder is used.
 
 **What needs a restart of your AI client:** a new `coai-mcp` after an update, and a changed key in CredsForDevs. Both are read only at the start.
 
-**What the file holds.** Only what differs from the first values. If you set a number back, its line disappears. Keys of vendors are never in it. Do not edit the file by hand: the extension writes it again.
+**What the file holds.** Only what differs from the defaults. If you set a number back to its default, its line disappears. Keys of vendors are never in it. Do not edit the file by hand: the extension writes it again.
 
 **Variables of the AI client win.** In the config file of your AI client, the entry `coai` may have variables whose names begin with `COAI_`. Such a variable is stronger than the file. This is good for a machine without VS Code.
 
@@ -29,7 +29,7 @@ Nothing to set up. **Setup › MCP server** shows which data folder is used.
 
 ## whatCanGoWrong
 
-**You change a setting, and nothing happens.** Look at the entry `coai` in the config file of your AI client. If a variable for this setting stands there, remove it and restart the client. An old config block may still have some.
+**You change a setting, and nothing happens.** Look at the entry `coai` in the config file of your AI client. If it has a variable for this setting, remove it and restart the client. An old config block may still have some.
 
 **A notice says that the settings file could not be read, and every setting is at its default.** The file is broken, or the program may not open it. Change any setting: the extension then writes the file again. `coai-mcp` reads it at the next call.
 
