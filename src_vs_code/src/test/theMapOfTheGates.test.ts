@@ -204,6 +204,8 @@ test('a count that was not made is never a nought, and each reason has its own s
     ['missing', /is not installed/, 'install'],
     [{ store: { ...store, here: true }, run: { code: 64, output: '' } }, /is older than this page/, 'install'],
     [{ store: { ...store, key: 'wsl:Ubuntu' }, run: { code: 64, output: '' } }, /is older than this page/, 'recount'],
+    [{ store: { ...store, here: true }, run: { code: 127, output: '' } }, /is not installed/, 'install'],
+    [{ store: { ...store, label: 'WSL: Ubuntu' }, run: { code: 127, output: '' } }, /was not found on WSL: Ubuntu/, 'recount'],
     [{ store, run: { code: -1, output: '', ended: 'timeout' } }, /did not answer in time/, 'recount'],
     [{ store, run: { code: 74, output: '', stderrTail: 'the file is locked' } }, /the file is locked/, 'recount'],
     [{ store, run: { code: 0, output: 'not json' } }, /could not be read/, 'recount'],

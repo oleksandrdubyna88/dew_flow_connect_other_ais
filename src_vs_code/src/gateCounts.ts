@@ -55,7 +55,8 @@ const unread: Reading = (run) => ({ state: 'unread', why: whyNot(run, COUNTS_CAL
 const BY_CODE: ReadonlyMap<number, Reading> = new Map<number, Reading>([
   [0, (run, store) => parsed(run.output, store)],
   [EX_USAGE, (_run, store) => ({ state: 'old', here: store.here === true })],
-  [EX_NOT_FOUND, () => ({ state: 'none' })],
+  // Install works on this side only.
+  [EX_NOT_FOUND, (_run, store) => (store.here === true ? { state: 'none' } : { state: 'unread', why: `coai-mcp was not found on ${store.label}` })],
 ]);
 
 function parsed(output: string, store: CountedStore): GateCounts {
