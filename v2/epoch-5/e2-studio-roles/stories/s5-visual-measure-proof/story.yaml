@@ -1,0 +1,6 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s5-visual-measure-proof
+title: "The visual seam role measured on the known seam and four clean pairs, the whole road proven on a scratch Studio, the documents"
+dependsOn:
+  - s3-studio-ingest
+  - s4-seam-roles-text

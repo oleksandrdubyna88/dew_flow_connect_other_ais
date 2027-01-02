@@ -1,0 +1,32 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t4-round-record
+title: "The answer and the round record say which pictures were sent and which were skipped; a later round without them is refused unless the caller says so on purpose"
+kind: code
+complexity: 5
+dependsOn:
+  - t3-skip-with-note
+parallel: false
+security: false
+files:
+  - src_mcp/src/Tools.cs
+  - src_mcp/src/Server/ServerJsonContext.cs
+  - src_mcp/src/Server/Rounds/RoundEngine.cs
+  - src_mcp/core/Rounds/SessionState.cs
+  - src_mcp/tests/APictureRoundIsRecordedTests.cs
+dod:
+  - id: d1
+    item: "red first; the answer of a picture round has the field attachments: for each entry the label, the state (sent or skipped), the reason of a skip, the type, the size and the sha256; the field is absent in a round without pictures"
+  - id: d2
+    item: "the session record of the round keeps the same list; it never keeps the bytes, a staged path or a source path"
+  - id: d3
+    item: "the identity of a document session does not change: it is the document path or name; the pictures are not part of it"
+  - id: d4
+    item: "a later round of a document session whose round before had sent pictures must get the attachments again: a call without attachments is refused before a round is made, unless it passes noAttachments: true (a new optional argument: the explicit word that this round is text only on purpose); the refusal lists the labels of the round before and names the two ways on"
+  - id: d5
+    item: "noAttachments: true together with attachments is refused; in a session that never had a picture round the argument changes nothing; a round made with it records that the pictures were left out on purpose, and the reviewers sentence says so"
+  - id: d6
+    item: "when the attachments are sent again and the set of labels or a hash differs from the round before, the answer has one note that says what changed; it is not a refusal"
+  - id: d7
+    item: "a test walks one session: a picture round; a call without attachments (refused, and no round is made); the same with noAttachments: true (a text round); the pictures again with one changed file (a round with the note)"
+  - id: d8
+    item: "a session file that the new code wrote is still read by the old reader, by a named mechanism: a frozen copy of the session types as they are at the start commit of the epic (one file of the test project, named with that commit) deserialises a session file with a picture round in it; the new member is skipped and no other value is lost"

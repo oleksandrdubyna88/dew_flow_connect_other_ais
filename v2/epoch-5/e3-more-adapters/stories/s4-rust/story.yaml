@@ -1,0 +1,5 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s4-rust
+title: "The rust adapter: a Cargo.toml with a Cargo.lock is detected, fetched, built and tested, and a failure is read from the console"
+dependsOn:
+  - s3-boundary

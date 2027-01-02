@@ -1,0 +1,35 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-skip-with-note
+title: "A row that cannot read pictures is not asked, says why, and the providers answer shows the capability"
+kind: code
+complexity: 5
+dependsOn:
+  - t2-vendor-delivery
+parallel: false
+security: false
+files:
+  - src_mcp/src/Server/Rounds/RosterBuilder.cs
+  - src_mcp/src/Server/Rounds/RosterAssembly.cs
+  - src_mcp/src/Server/ServerJsonContext.cs
+  - src_mcp/src/Server/PanelService.cs
+  - src_mcp/tests/ARowThatCannotReadPicturesIsSkippedTests.cs
+  - src_mcp/tests/TheProvidersAnswerFixtureTests.cs
+  - shared/providers-answer-pictures.txt
+  - src_vs_code/src/test/providersAnswerPictures.test.ts
+dod:
+  - id: d1
+    item: "red first; in a picture round a row whose runtime is not measured (local, api, vibe, kimi, an unmeasured or failed vendor) and every Team server row is not launched; it is a SkippedRole with the reason, and the reviewers sentence of the answer says \"<provider>/<role> was not asked: it cannot read pictures (<status>)\""
+  - id: d2
+    item: "a measured vendor that cannot take the complete set is skipped in the same way, and its note names the first reason: the format with the label (\"it does not read webp: B-first\"), the size with the label and the limit, the count with the limit (\"3 pictures, verified for 2\"), or the total with the limit (\"30 MB together, verified for 20 MB\")"
+  - id: d3
+    item: "tests with a capability record of the test: a roster of mixed capability (one vendor reads webp and one does not; one vendor has maxPictures 2 against 3 pictures; one vendor has a lower maxBytes than one picture) launches or skips each vendor by its own row; with eight pictures a vendor verified for 8 is launched with all eight and a vendor verified for 4 is skipped with the count note"
+  - id: d4
+    item: "a skipped row is not a failed reviewer: it does not count as launched and it does not make the round red"
+  - id: d5
+    item: "when every row is skipped the round ends not_reviewed and the answer names the reason; it never ends proceed"
+  - id: d6
+    item: "the providers answer gets one optional field for each row, pictures, with the status of the shipped record; the tool description says that it is a shipped measurement and not a live probe"
+  - id: d7
+    item: "the extension still reads the providers answer with the new field, by a named mechanism: a test of src_mcp writes the providers answer of the built coai-mcp to the fixture shared/providers-answer-pictures.txt and fails when the file in the repository differs from it; a node test in src_vs_code/src/test runs parseProviders of src_vs_code/src/providers.ts, unchanged, on that file and finds every row; CI runs both; providers.ts and every other packaged file of the extension are unchanged (the package leaves out src and its tests), so the 2 s start is not touched"
+  - id: d8
+    item: "a round without pictures skips nobody for this reason: a test with a local row and a Team server row holds that"

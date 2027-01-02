@@ -1,0 +1,26 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-wait-loop
+title: "The wait loop of the deliver job: a read every 20 seconds, one deadline, one re-run of a job without a runner, and a state that survives a restart"
+kind: code
+complexity: 6
+dependsOn: []
+parallel: false
+security: false
+files:
+  - src_mcp/src/Server/Delivery/CiWait.cs
+  - src_mcp/src/Server/Delivery/DeliverRecord.cs
+  - src_mcp/src/Server/Delivery/DeliveryJsonContext.cs
+  - src_mcp/tests/TheCiWaitTests.cs
+dod:
+  - id: d1
+    item: "red first, with FakeGh and a clock of the test; the loop reads every 20 seconds and ends at the first verdict that is not wait, or at the deadline of the job with the outcome deadline and the checks that were still pending"
+  - id: d2
+    item: "a cancelled job with zero steps and no runner is re-run once (the rerun of failed jobs of that run); the record keeps that it was done; a second one of the same kind ends red with the words \"no runner twice\""
+  - id: d3
+    item: "the record is written BEFORE each step that has an effect (the intent) and after it (the result): queued, checking, pushing (with the scanned commit AND the remote baseline of the scan, a commit or the word absent), pushed with the commit, pr-creating, pr-open with the number, waiting, rerun-asking, rerun-asked; what a recovery does from each is task t3"
+  - id: d4
+    item: "a failed read (a timeout, a rate limit answer, no network) is repeated with a pause that grows to 2 minutes; 10 failed reads in a row end the job with the outcome bad read; nothing waits without an end"
+  - id: d5
+    item: "role_cancel stops the wait in 5 seconds and leaves the pull request and the branch as they are; the answer says so"
+  - id: d6
+    item: "growth: one record file of at most 64 KiB for each deliver job, kept and removed by the retention of role jobs; the log gets one line for each change of the verdict, not one for each read"

@@ -1,0 +1,26 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-fake-gh-and-remote
+title: "The test doubles: a fake gh that answers the recorded JSON by a script, and a bare repository on disk as the remote"
+kind: test
+complexity: 5
+dependsOn:
+  - t1-measure-delivery
+parallel: false
+security: false
+files:
+  - src_mcp/tests_fakegh/FakeGh.csproj
+  - src_mcp/tests_fakegh/Program.cs
+  - src_mcp/tests/BareRemote.cs
+  - src_mcp/tests/fixtures/gh/README.md
+  - src_mcp/tests/TheFakeGhTests.cs
+dod:
+  - id: d1
+    item: "FakeGh is a small program like FakeCli: a script file says which recorded answer and exit code follows which argv, in order; it writes every argv it got to a record folder; an argv that the script does not expect ends with exit 99 and its text"
+  - id: d2
+    item: "the fixture folder holds the recordings of t1, each with the argv that made it; a recording holds no login value and no private repository name"
+  - id: d3
+    item: "BareRemote makes a bare repository in the test folder of the run and a clone whose origin is that folder; it can make the remote reject a push and can move the remote branch (another commit), for the cases of s3 and s4"
+  - id: d4
+    item: "a test proves the doubles: a scripted sequence is answered in order, and a push to the bare remote arrives"
+  - id: d5
+    item: "nothing of the doubles is part of the shipped binary: a test of the publish list holds that"

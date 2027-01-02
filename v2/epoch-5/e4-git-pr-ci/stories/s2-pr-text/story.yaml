@@ -1,0 +1,4 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s2-pr-text
+title: "The title and the body of the pull request, built from the plan files and the coder envelopes by a pure function"
+dependsOn: []

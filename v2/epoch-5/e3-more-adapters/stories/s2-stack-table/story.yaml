@@ -1,0 +1,4 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s2-stack-table
+title: "One table of stacks in the place of the two-way switches; C# and Node behave byte for byte as before"
+dependsOn: []

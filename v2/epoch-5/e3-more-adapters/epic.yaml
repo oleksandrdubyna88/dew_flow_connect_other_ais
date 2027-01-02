@@ -1,7 +1,8 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: e3-more-adapters
-title: "php, rust, python, java adapters"
+title: "rust and python adapters (php and java stay refused by name)"
 half: server
 dependsOn: []
 doneWhen:
-  - "each stack's fixture repo goes green end to end"
+  - "the rust and the python fixture repo each go from red to green end to end in the real check unit; php and java manifests are still refused by name"
+spec: SPEC.md

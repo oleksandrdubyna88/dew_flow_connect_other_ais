@@ -1,7 +1,7 @@
 # coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
 id: epoch-5
-title: "Reach: studio and every listed language"
-proves: "video review through extracted frames, and C#/Node/PHP/Rust/Python/Java all work"
+title: "Reach: studio review through frames, Rust and Python, pull requests and CI"
+proves: "video review through extracted frames in the Studio; Rust and Python work beside C# and Node (PHP and Java stay refused by name); coai opens the pull request and waits for CI itself"
 dependsOn:
   - epoch-3
 epics:

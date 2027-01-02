@@ -1,0 +1,6 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s3-boundary
+title: "The check unit sees the Rust toolchain and uv, read-only and narrow, and gives each job its own cache folders"
+dependsOn:
+  - s1-measure
+  - s2-stack-table

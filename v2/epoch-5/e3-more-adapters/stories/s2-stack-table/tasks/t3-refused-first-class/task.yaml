@@ -1,0 +1,21 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-refused-first-class
+title: "A refused stack is a first-class case of the golden trees: php and java by name, and a tree that mixes a built stack with a refused one"
+kind: test
+complexity: 4
+dependsOn:
+  - t2-optional-build
+parallel: false
+security: false
+files:
+  - src_mcp/tests/TheRefusedStacksTests.cs
+  - src_mcp/tests/fixtures/toolchain/trees/README.md
+dod:
+  - id: d1
+    item: "golden trees for: a composer.json alone, a pom.xml alone, a build.gradle.kts alone, and a tree with a C# project and a composer.json; each has the expected answer stored"
+  - id: d2
+    item: "the refusal of php and of java names the stack, says \"known stack with no adapter yet\" and lists the built stacks; it is the same sentence before and after this epic, apart from the list of built stacks"
+  - id: d3
+    item: "a mixed tree is refused as a whole by default, like today; the test holds that no check of the built part is started"
+  - id: d4
+    item: "a Python manifest that the adapter does not take (requirements.txt alone, setup.py, a Pipfile, a pyproject.toml without uv.lock) has its own golden tree and its own sentence; the expectations of these trees are filled by s5"

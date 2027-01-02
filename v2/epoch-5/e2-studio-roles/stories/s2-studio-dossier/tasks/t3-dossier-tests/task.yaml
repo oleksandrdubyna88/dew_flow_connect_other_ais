@@ -1,0 +1,31 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-dossier-tests
+title: "Studio tests of the dossier on a scratch world"
+kind: test
+complexity: 4
+dependsOn:
+  - t2-seam-frames
+parallel: false
+security: false
+files: []
+dod:
+  - id: d1
+    item: "jinx_studio · tools/studio/Studio.Tests/ReviewDossierTests.cs, on a scratch world and a scratch database, never on the real data/studio.db: the tests are written first and seen red"
+  - id: d2
+    item: "the same inputs give the same folder name and the same bytes of dossier.md and bundle.json; a changed scene text gives another folder"
+  - id: d3
+    item: "a replaced clip (the same media id with other bytes, and a new current clip) gives another folder; a changed verdict of the seam check and a changed continuity row give another folder"
+  - id: d4
+    item: "a cut that fails once and then works (the fake frame tool fails the first call): the first run leaves the label missing with the reason, the second run adds the frame to the same folder with a new content sha, and a third run writes nothing"
+  - id: d5
+    item: "an interrupted run (the test stops the command after dossier.md and before bundle.json) is written again in full by the next run, and its bytes are those of a clean run"
+  - id: d6
+    item: "--only-episode with the episode of both scenes writes the bundle with that id in the identity block and in bundle.json; with a seam whose scene before is of another episode it is refused and no folder, no file and no frame is made"
+  - id: d7
+    item: "the pull request of this story is opened and gated when the story is done, and is NOT merged then: it waits for the live contract test of story 3 and merges at the end of story 3, under the merge rule (SPEC, section I; s3 t4); story 3 is built on this branch, and s4 takes the dossier command from it and names the commit"
+  - id: d8
+    item: "the dossier of a seam whose scene has an open issue in the log does not hold the text of that issue"
+  - id: d9
+    item: "the frame step runs against a fake frame tool in the tests (no ffmpeg, no container); one test that needs the container is skipped when it is not there and says so"
+  - id: d10
+    item: "dotnet build -m:4 and dotnet test --no-build are green in tools/studio, with the memory cap that the owner set for test runs"

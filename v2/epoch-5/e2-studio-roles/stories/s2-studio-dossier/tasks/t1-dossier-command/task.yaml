@@ -1,0 +1,34 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-dossier-command
+title: "The command studio review dossier --seam <scene>: one dossier.md and one bundle.json for the join of a scene with the scene before it"
+kind: code
+complexity: 6
+dependsOn: []
+parallel: false
+security: false
+files: []
+dod:
+  - id: d1
+    item: "jinx_studio · tools/studio/Studio.Cli/ReviewCommand.cs and Studio.Core/Review/SeamDossier.cs: the command takes a scene id, builds the seam with the code that the seam check uses (StoryboardService.SeamPlan), and writes output/studio/review/seam/<inputs sha>/dossier.md and bundle.json; exit codes 0, 1 refused with the reason, 2 usage, like studio issues"
+  - id: d2
+    item: "the dossier holds, for both scenes: the four text fields of the scene, the shot passport fields (place, state, anchors, light), the clip id and the frame number of each side, the verdict and the number of the seam check, and the continuity row; it is written in the language of the Studio data and is at most 200 KiB"
+  - id: d3
+    item: "the dossier does NOT hold the text of an issue of the log, an owner note or an answer sheet: a reviewer must find a defect, not read it"
+  - id: d4
+    item: "the inputs sha (the folder name) is a sha256 over everything the seam is made of, known before a frame is cut: both scene ids and their texts, the passport fields, for each side the media id, the content hash of the clip file and the frame number, the verdict and the number of the seam check, the continuity row, and the switch with or without frames; a role file is NOT part of it: the dossier is about the seam only, and the roles are named at the call and recorded by coai with the round"
+  - id: d5
+    item: "dossier.md starts with an identity block in a canonical form (a fixed order, one field a line): the inputs sha, the subject scene (the scene of --seam), the scene before it, and for each side the media id, the content hash of the clip and the frame number; the block is a part of the document, so the document hash that coai records with the round binds the DESTINATION of every later issue, not only the text"
+  - id: d6
+    item: "the content identity is in bundle.json: the sha256 of dossier.md, and for each label its state, cut with the sha256 and the size of the png, or missing with the reason; the content sha is a sha256 over these; it covers every field that is rendered and the bytes of each frame, and it is what a recorded round is compared with (s3)"
+  - id: d7
+    item: "a second run on the same inputs: a complete bundle is left alone (the command says so and writes nothing); a bundle with a missing label is NOT final: the run tries each missing label again, and on success writes the frame and a new bundle.json (a temp file and a rename) with the new content sha; no bundle stays degraded only because an earlier run failed; a folder without bundle.json is an interrupted run: the next run on the same inputs takes the lock of the bundle (below), removes what is there and writes the dossier again in full"
+  - id: d8
+    item: "the lock of a bundle is built in this task and lies OUTSIDE the folder: output/studio/review/seam/.locks/<inputs sha>.lock, an exclusive lock that the system frees when the process dies, never deleted; every command that writes, checks or removes a bundle folder takes it first (the dossier here; the claim, the ingest and the prune in story 3); so a rename of the folder needs no open file inside it (Windows), and a replaced folder cannot bring another lock (Linux)"
+  - id: d9
+    item: "bundle.json names the subject (the scene of --seam and the scene before it), the document path, the inputs sha, the content identity, and for each side (A-last, B-first) the media id, the content hash of the clip and the frame number: always, also for a label whose picture is missing and in a bundle without frames; it names no role"
+  - id: d10
+    item: "provenance: the identity block and bundle.json hold the episode id of each of the two scenes (an id of the Studio data, never a text of it); the switch --only-episode <id> refuses a seam whose two scenes are not BOTH of that episode, before a frame is cut and before a file is written, with exit 1 and the reason; the measure and the proof of this epic pass it always (s4, s5)"
+  - id: d11
+    item: "the command opens the Studio database for reading only and writes no row; a test runs it on a scratch world and compares the row counts of every table before and after"
+  - id: d12
+    item: "a scene with no scene before it in its splice group, and a scene with no current clip, are refused with the reason"

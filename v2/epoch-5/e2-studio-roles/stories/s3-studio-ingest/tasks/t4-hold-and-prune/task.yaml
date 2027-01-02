@@ -1,0 +1,27 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t4-hold-and-prune
+title: "studio review prune and hold --list / --release: never a folder that a round still claims; the merge gate of story 3"
+kind: code
+complexity: 4
+dependsOn:
+  - t3-ingest-tests
+parallel: false
+security: false
+files: []
+dod:
+  - id: d1
+    item: "jinx_studio · tools/studio/Studio.Cli/ReviewCommand.cs and Studio.Core/Review/ReviewRetention.cs, tests in Studio.Tests/ReviewRetentionTests.cs, red first: studio review prune [--dry-run] removes a dossier folder when holds/ has no claim (t5) and its bundle.json is older than 30 days; a folder with any claim is never pruned, whatever its age; it prints each folder it removes and each it keeps with the reason"
+  - id: d2
+    item: "studio review hold --list shows every claim with its age, and studio review hold --release <dir> --session <id> --round <n> removes one on purpose, through the release of t5"
+  - id: d3
+    item: "hold against prune is one protocol with one owner at a time, by the lock of the bundle, which lies OUTSIDE the folder (s2 t1: .locks/<inputs sha>.lock in the review root): under it the prune reads the claims and the age again, renames the folder to a tombstone name in one step and deletes the tombstone; no file of the folder is open then, so the rename works on Windows, and a folder that was replaced on Linux cannot bring a lock of its own; a hold or an ingest on a folder that the prune took fails with the words that the bundle is gone"
+  - id: d4
+    item: "an incomplete folder (no bundle.json) is removed by the prune when it is older than 24 hours, under the same lock; ownership is checked before any removal: the folder lies directly in the review root, is not a link, and holds the start marker that the dossier command wrote; everything else in the root is left alone and named, except .locks, the folder of the tool, whose files are never deleted"
+  - id: d5
+    item: "a run row does not keep a folder: the row holds the hashes, and the frames can be cut again; so the folders stay bounded"
+  - id: d6
+    item: "growth: a hold has no end date, so prune prints at each run the count and the bytes of the held folders; about 2 MB for each hold"
+  - id: d7
+    item: "tests with a clock of the test: a bundle of 31 days with a claim stays after a prune; without one it is removed, and its ingest is then refused with the words to make the dossier and the review again; two claims, one released: the folder stays; a prune that races a hold, in both orders (a hook of the test between the check and the rename): the claim is written and the folder stays, or the folder is gone and the hold fails, never a claim inside a removed folder; a prune that races an ingest: the ingest finishes on the whole bundle or is refused before any row; a folder that was renamed or replaced still meets the same lock, by its path outside the folder; an incomplete folder of 25 hours is removed and one of 1 hour stays; a foreign folder and a link in the root are not touched; --dry-run removes nothing"
+  - id: d8
+    item: "the merge gate of story 3 is here, in its last task: the pull request of story 2 (it waited for the live contract test, s2 t3) and then the pull request of this story are merged by the agent only under the merge rule of the SPEC (section I, the answer of the owner to question 5): the Studio tests, the live contract test among them, and the coai gate on the exact head, recorded in the body with the head and the base; a moved commit means a new run before the merge"

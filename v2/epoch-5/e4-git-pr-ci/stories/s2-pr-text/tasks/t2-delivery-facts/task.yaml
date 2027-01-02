@@ -1,0 +1,24 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-delivery-facts
+title: "DeliveryFacts: read what a finished work run merged, from its own files and the trailers of the integration branch"
+kind: code
+complexity: 5
+dependsOn:
+  - t1-pr-text-builder
+parallel: false
+security: false
+files:
+  - src_mcp/src/Server/Delivery/DeliveryFacts.cs
+  - src_mcp/src/Server/Work/WorkRunStore.cs
+  - src_mcp/tests/TheDeliveryFactsTests.cs
+dod:
+  - id: d1
+    item: "red first; for a work id the facts are: the integration branch and its head, the start commit, the merged tasks in merge order (from the Coai-Task trailers of the first-parent line, which the run wrote), the tasks that were not merged with their reason, and for each merged task the envelope of its job"
+  - id: d2
+    item: "the task texts are read from the plan files AT the start commit of the run, with the reader that start_work used; a plan file changed later does not change the text"
+  - id: d3
+    item: "a merge commit on the first-parent line whose other parent is a commit of the base branch needs no trailer: it is how a conflict with the base branch is resolved by hand; the facts list it as \"merged the base branch\", the body names it, and it is scanned like every commit; every other commit on the first-parent line that has no trailer of this run, or whose job is not a job of this run, makes the facts refuse: the branch holds something the run did not merge, and the refusal names the commit"
+  - id: d4
+    item: "a run that is still running, a run of another data folder and an unknown id are refused by name; a run that ended partial is accepted and its unmerged tasks are in the facts"
+  - id: d5
+    item: "the test builds a run with two merged tasks and one failed task with FakeCli and compares the facts and the built body with stored text"

@@ -1,0 +1,31 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-deliver-tool-and-switch
+title: "The tool deliver_work starts a detached job of the role deliver; the switch COAI_WORK_DELIVER is off by default and only this machine can set it"
+kind: code
+complexity: 6
+dependsOn:
+  - t2-guarded-push
+parallel: false
+security: true
+files:
+  - src_mcp/src/Tools.cs
+  - src_mcp/src/Server/Delivery/DeliverService.cs
+  - src_mcp/src/Server/Delivery/DeliverSettings.cs
+  - src_mcp/src/Server/RoleJobs/RoleDescriptors.cs
+  - src_mcp/src/Server/PanelSettings.cs
+  - src_mcp/tests/TheDeliverSwitchTests.cs
+dod:
+  - id: d1
+    item: "red first; the tool deliver_work(workId, timeoutMinutes) answers at once with the job id and the state, like start_work; the job is read with role_status and stopped with role_cancel; the tool description says what it does, that it never merges, and each refusal"
+  - id: d2
+    item: "the setting COAI_WORK_DELIVER has the values off and github; a machine without the setting is off; with off the tool refuses and the refusal names the setting, its values and that the person of this machine sets it"
+  - id: d3
+    item: "the setting is read only from the settings of this device (the file of the data folder and the environment of the server); no file of a repository, no plan file and no argument of a tool can set it or change it: a test puts the name into every repository file that coai reads and the tool still refuses"
+  - id: d4
+    item: "timeoutMinutes is 1 to 360, default 45 (COAI_WORK_DELIVER_MINUTES, the same range); a value outside is refused with the range"
+  - id: d5
+    item: "the start is refused before a job is made for: a run that is not ended, a run with no merged task, a second deliver job of the same run that is still alive, and a repository whose origin the rules of t2 do not take"
+  - id: d6
+    item: "the deliver job takes no heavy slot and starts no model; it is one more row of the role table, and the roles answer lists it as a role that needs no model"
+  - id: d7
+    item: "order: the pure rules of the push (DeliveryRules, task t2) are built first and this task depends on them: the start refusal for an origin that the rules do not take calls that code, it does not repeat it"

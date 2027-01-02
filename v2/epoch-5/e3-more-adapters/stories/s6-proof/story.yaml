@@ -1,0 +1,6 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s6-proof
+title: "Proof: each fixture repository goes from red to green in a real unit; php and java are still refused; the documents"
+dependsOn:
+  - s4-rust
+  - s5-python

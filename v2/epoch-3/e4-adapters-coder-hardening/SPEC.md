@@ -424,7 +424,7 @@ first, and a reset puts the worktree back.
 | The vendor seam, the release table, the coder preflight rows | E3 s7, s5, s6 | none: E4 does not edit `CoderVendors`, `CoderUnit`, `CoderBoundary`, `BoundaryPreflight` |
 | The caps, the no-progress stop, the flaky re-run, the format commit in the loop | **E4 s6**, after E3 | proved for claude and for every vendor the table of E3 ships |
 | A `review_code` started by coai; parallel tasks; slots; merges | E5 | none (section I) |
-| php, rust, python, java adapters | epoch 5 E3 | their manifests are known and refused by name |
+| php, rust, python, java adapters | epoch 5 E3: rust and python (PHP and Java after epoch 5; entry 3.4) | their manifests are known and refused by name |
 | lint, audit, coverage, PR and CI steps | epoch 5 E4 | their names stay legal in `skip` |
 | A status that coai writes into `task.yaml` | E5 / epoch 4 E5 | none |
 | A run of the checks on the base commit before turn 0 (risk 8) | a task of E5 (the owner's answer to question 5, 2026-11-25) | none |

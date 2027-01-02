@@ -1,0 +1,5 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s3-studio-ingest
+title: "Studio: studio review ingest writes the accepted findings of one recorded round into scene_issue as consultant, once"
+dependsOn:
+  - s2-studio-dossier

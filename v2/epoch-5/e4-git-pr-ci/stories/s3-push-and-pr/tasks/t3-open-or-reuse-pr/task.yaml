@@ -1,0 +1,33 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t3-open-or-reuse-pr
+title: "GitHubClient: find the open pull request of the branch or open one, through gh as an argv with timeouts; never merge"
+kind: code
+complexity: 6
+dependsOn:
+  - t1-deliver-tool-and-switch
+parallel: false
+security: true
+files:
+  - src_mcp/runners/Delivery/GitHubClient.cs
+  - src_mcp/runners/Delivery/GhAnswers.cs
+  - src_mcp/src/Server/Delivery/DeliverWork.cs
+  - src_mcp/tests/ThePullRequestIsOpenedOrReusedTests.cs
+dod:
+  - id: d1
+    item: "red first, with FakeGh; an open pull request is reused only when all of this holds: its head is exactly the pushed branch, its head repository is this repository (not a fork), and its base is the branch that a new pull request would get (the default branch of the remote); then only the coai section of its body is replaced (the merge of s2 t1) and its number is the result; a closed or merged one is never reopened, and a new one is opened"
+  - id: d2
+    item: "an open pull request of the branch that does not match (another base, a head in another repository) is not touched: the job ends pr-failed with the reason \"mismatch\", the number of that pull request, what differs and the two ways on (retarget or close it by hand, then deliver again)"
+  - id: d3
+    item: "on a reuse, when the body of the pull request has a broken pair of markers, the body is left as it is, a notice says so, and the delivery goes on to the wait for CI"
+  - id: d4
+    item: "a body that a person changes at the same time: the body is read once for the merge and once more right before the edit; when the text outside the markers differs between the two reads the edit is not made, a notice says that the body changed in that moment, and the delivery goes on to the wait; GitHub has no write that depends on the old text, so a change in the milliseconds between the second read and the edit can still be lost: the SPEC and the README say so"
+  - id: d5
+    item: "a new pull request gets the body through --body-file and the title as ONE item of the argv (--title=<text>: gh pr create has no file argument for a title); the launcher starts the program with an argv and no shell, so the title is never parsed by a shell; the base is the default branch of the remote read by gh, and the head is the branch; it is opened as a normal pull request, not as a draft, and with no reviewer, no label and no assignee"
+  - id: d6
+    item: "every gh call is an argv through the process launcher with a timeout of 60 seconds, the prompts switched off and an output limit of 4 MB; an answer that is not the expected JSON is a failed read, never a guess"
+  - id: d7
+    item: "the client can build only the calls of the table of s1: view, list, create, edit of the body, checks, and the one rerun of s4; it has no call that merges, closes, approves, deletes a branch or switches auto-merge on, and a test searches the built argv of every method"
+  - id: d8
+    item: "no login value is read, logged or passed by coai: gh uses its own stored login; a failure for a missing login ends the job pr-failed with the sentence to log gh in on this machine"
+  - id: d9
+    item: "the body text never passes through a shell and is never an argv item: it is written to a file of the job folder that is deleted with the job; the title never passes through a shell and is exactly one argv item: at most 120 characters, one line, control characters removed, made by the pure rules of s2 t1; a test gives a title with quotes, a dollar sign, a backtick, a line break and a leading dash and finds it as one unchanged item, on one line"

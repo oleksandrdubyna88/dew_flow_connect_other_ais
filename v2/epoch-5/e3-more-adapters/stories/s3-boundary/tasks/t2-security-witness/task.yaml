@@ -1,0 +1,24 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t2-security-witness
+title: "Witness tests in a real unit: a check of each stack cannot read a login file and cannot write outside its job folders"
+kind: test
+complexity: 5
+dependsOn:
+  - t1-binds-and-environment
+parallel: false
+security: true
+files:
+  - src_mcp/tests/TheStackBoundaryWitnessTests.cs
+dod:
+  - id: d1
+    item: "the tests run a real unit and are skipped with a named reason where systemd-run or the toolchain is missing (CI); the skip is counted in the test output"
+  - id: d2
+    item: "the witness builds its binds with the function that production uses, not with a copy of the list, over a synthetic home that has the same relative layout as the real one: the toolchain folders of the measure, and marker files at the places of the login files that are their neighbours (the cargo credentials file beside the bin and registry folders of the cargo home, the uv and pip configuration files, the netrc file, the ssh folder, the hosts file of gh); a step inside the unit that tries to read each marker fails"
+  - id: d3
+    item: "the witness can fail: a control case widens one bind by one level (the whole cargo home in the place of its toolchain folders) and the same test then reads a marker and is red; so a later change that widens a bind to the neighbour login files turns the witness red"
+  - id: d4
+    item: "a step that tries to write into the bound toolchain folder, into the checkout of another job and into the home fails; a write into its own job cache works"
+  - id: d5
+    item: "the test and build steps of each stack cannot open a network connection: a step that tries gets an error"
+  - id: d6
+    item: "the security judgement of the epic (SPEC section E) is the list these tests prove; each line of the list names its test"

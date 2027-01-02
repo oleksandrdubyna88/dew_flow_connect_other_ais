@@ -1,0 +1,5 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s6-ci-verdict
+title: "The verdict on CI as a pure function, built beside story 3 by the second agent; story 4 needs it"
+dependsOn:
+  - s1-measure

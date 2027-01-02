@@ -1,0 +1,21 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t5-claim-and-copy
+title: "The claim of one round on a bundle, with a pinned copy of the round: written, checked and released under the lock of the bundle"
+kind: code
+complexity: 4
+dependsOn:
+  - t1-review-run-table
+parallel: false
+security: false
+files: []
+dod:
+  - id: d1
+    item: "jinx_studio · tools/studio/Studio.Core/Review/ReviewClaims.cs, tests in Studio.Tests/ReviewClaimsTests.cs, red first; built before the ingest (t2), which calls it; every step runs under the lock of the bundle (s2 t1)"
+  - id: d2
+    item: "a hold is the retention claim of ONE round on a bundle: a file of its own in the folder holds/ of the bundle, named by the coai session and the round, with the content sha, the reason and the date; it is written only after the files of the bundle were checked under the lock (the dry run of t2 with --hold <reason> calls it); two rounds on one bundle have two claims"
+  - id: d3
+    item: "a hold PINS what it waits for: coai may remove an old round, so the claim keeps an immutable copy of the resolved round: the bytes of the --findings answer in holds/<session>-<round>.findings.json (a temp file and a rename, read-only), with its sha256 and size in the claim; a later ingest asks coai first: a round that is there must equal the copy in every finding, resolution and input, else the ingest is refused (the round changed after the hold); a round that coai no longer has (exit 69) is taken from the copy after its sha256 was checked against the claim, and the run row then has source hold_copy; a copy whose hash does not match is refused"
+  - id: d4
+    item: "the release is defined: a real ingest that committed, the retry of such an ingest (t2) and studio review hold --release (t4) each remove the claim AND the copy of that ONE round (the claim file first: a copy without a claim is removed by the next prune); the claims of other rounds stay, and so does the folder; nothing else removes a claim"
+  - id: d5
+    item: "tests: a claim and its copy are written with a temp file and a rename; a copy with one changed byte is refused; a live round that differs from the copy is refused; a round that the fake coai-mcp no longer knows (69) is read from the copy; a release removes the files of exactly one round and leaves the claim of another"

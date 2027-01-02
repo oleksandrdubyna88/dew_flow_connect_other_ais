@@ -1,0 +1,25 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: t1-measure-toolchains
+title: "Measure cargo and uv in the check unit: which folders they must read, which they must write, and if build and test run with the network off"
+kind: measure
+complexity: 5
+dependsOn: []
+parallel: false
+security: true
+files:
+  - v2/epoch-5/e3-more-adapters/RESULTS_s1_toolchains.md
+dod:
+  - id: d1
+    item: "the unit is the one a check runs in today (systemd-run --user, the home hidden, the environment built from the allow-list); the measure adds one read-only bind or one environment name at a time and records the smallest set with which each command works"
+  - id: d2
+    item: "M1 rust: cargo fetch --locked with the network; cargo build --locked --offline and cargo test --locked --offline without it; the file names each folder cargo and rustc read (the toolchain) and each folder they write (the registry cache, the target folder), and if this machine has a rustup folder or a plain toolchain"
+  - id: d3
+    item: "M2 python: uv sync --locked with the network into a job folder; uv run --no-sync pytest without it; the file names the uv binary, the interpreter folder that uv manages, the cache folder and the environment folder; and for a uv workspace of two members where the tests of one import the other: which sync installs every member, which runs the tests of one member and of all (--all-packages, --package), and what a sync without them leaves out"
+  - id: d4
+    item: "M3: the file says for each tool which files under its home folder hold a login (the cargo credentials file, the uv and pip configuration files) and proves with one command in the unit that the smallest set does not make any of them readable"
+  - id: d5
+    item: "M4: the same run twice: the second run writes nothing into the checkout and its time is recorded; the size of each cache folder after one fixture run is recorded (growth); M4 and M5 are mandatory: no cut of the budget removes them, because the storage bound of s3 t3 is built from M4"
+  - id: d6
+    item: "M5: which of the Python repositories of this machine the rule \"a pyproject.toml with a uv.lock beside it\" accepts today (the count; 0 was found at plan time) and which the Rust rule \"a Cargo.toml with a Cargo.lock\" accepts (4 were found)"
+  - id: d7
+    item: "the file ends with the table \"the product may rely on\": for each stack the binds, the environment names, the three commands and the versions as history only"

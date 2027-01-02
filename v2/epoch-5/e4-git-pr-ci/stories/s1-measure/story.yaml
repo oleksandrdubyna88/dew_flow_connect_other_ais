@@ -1,0 +1,4 @@
+# coai v2 work contract (draft schema; validated by validate_work from epoch 1 E3)
+id: s1-measure
+title: "Measure first: a push and the gh client from a detached job, and the JSON that gh answers, recorded as fixtures"
+dependsOn: []
