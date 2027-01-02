@@ -2,6 +2,14 @@
   "group": "hood",
   "place": 20,
   "oldIds": [],
-  "covers": {},
-  "pictures": {}
+  "covers": {
+    "setting:coai.codeWorkspace": "**What a reviewer gets**"
+  },
+  "pictures": {
+    "choice": {
+      "width": 710,
+      "height": 114,
+      "page": "b9b8059c2267d9a0"
+    }
+  }
 }

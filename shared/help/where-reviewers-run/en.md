@@ -1,21 +1,46 @@
-# Under the hood: where a reviewer actually runs
+<!-- words: fast, full, checkout, copy, folder, files, diff, workspace, read only, secrets, .env, temporary, what a reviewer sees, privacy -->
+# Under the hood: what a reviewer can see
 
 ## whatItIs
 
-By default a plan or code reviewer runs in an empty directory, the plan stage and the code stage alike. The code stage's switch — what a reviewer gets — has two positions: Fast hands it the composed prompt and nothing to explore; Full also gives a reviewer that reads files (a CLI) a read-only copy of the files committed on the branch. The copy has no git history, no .env files and none of the files that configure an AI tool (AGENTS.md, CLAUDE.md, .claude, .codex and the like), so the branch under review cannot configure its reviewer; the project's rules are in the prompt. At the design gate and the architecture gate the switch does not apply: such a reviewer gets the copy in either position, to check the drawings against the product. If the copy cannot be made, the round runs without it and says why.
+A reviewer normally gets a text and nothing else: the plan or the changes, and the rules of your project. It does not see your folder.
+
+For code you can choose more with **What a reviewer gets** in **Reviews › Stages**.
+
+![choice] The choice for code reviews.
 
 ## why
 
-Fast is the default because it was measured rather than preferred. On one commit, taking the checkout away made every hosted model find MORE useful defects — four to eight, six to ten, six to seven — at a half to a third of the input tokens, with no wrong finding from any of them, and three real defects surfaced that no run WITH a checkout had reached. A reviewer given a repository spends its attention deciding where to look; a reviewer given a diff reads the diff. On the plan stage the effect was cruder still: eight minutes and still running, for a fifteen-kilobyte document.
+In our test on one change, every hosted model found more with the text alone, and read only a half to a third of the tokens. With the whole project open, a model spends its effort on looking around.
+
+Sometimes a change can only be judged together with the code around it. Then the files help.
 
 ## setup
 
-Nothing to set up. Worktrees live under the server's data directory and are pruned when a session opens, so a killed round leaves nothing behind. Full costs a copy of the files per round; Fast costs none.
+- **Fast — diffs only**: the default. The reviewer gets the changes, the plan and the rules of the project.
+- **Full — with the code**: a reviewer that runs through a CLI, such as Claude Code or Codex, can also read a copy of the committed files of your branch. A model with an API key, a local model and a model on a Team server get the text only, always.
+
+The choice counts from the next round.
 
 ## usage
 
-What the prompt contains does not change between the two: the diff and this project's written rules are assembled by the server either way, so the only difference is whether there is a repository to wander into. Choose Full when the meaning of a change depends on callers the diff does not show — and know that on the commit measured, it found less. The plan stage has no switch, and its cost stated plainly: a plan reviewer cannot check that a `file.cs:line` reference in the plan is real.
+**What is in the copy.** Only files that are committed on the branch. What you have not committed is not in it. These are left out: the git history, `.env` and `.env.local`, and the files that give orders to an AI tool, such as `AGENTS.md`, `CLAUDE.md`, `.claude` and `.codex`. So a branch cannot give orders to its own reviewer. Links to other files, and large files that Git LFS has not fetched, are left out too.
+
+The copy is for reading. coai makes it in the folder for temporary files of your system and deletes it after the round. Your own files are never changed by a reviewer.
+
+**What each stage gets:**
+
+- Plan and documents: the text only.
+- Code and tests: what you chose here.
+- Feature: an outline of the code with the changed parts. If follow-up questions are switched on, the reviewer can ask for more of the committed code.
+- Design gate and architecture gate: a CLI reviewer gets the copy whatever you chose, so that it can compare the drawings with the product.
+
+**Choose Full** when a change depends on code that it does not show, for example on who calls a function.
 
 ## whatCanGoWrong
 
-The one retry a reviewer gets also runs in an empty directory, for the same reason: a repair asks for the answer in the schema, not for more exploration. Handing it the checkout again was what made one code round in three lose a reviewer.
+**A reviewer says that it cannot find a file or cannot check a line.** With **Fast** it has no files. Choose **Full** for such a review. In the plan stage there is no choice: a plan reviewer cannot check whether a file named in the plan exists.
+
+**The round says that the reviewers got no copy.** The round ran with the text only, and the reply gives the reason. For example, a project with more than 50,000 files or 512 MB is not copied. The disk for temporary files also needs 5 GB of free space.
+
+**A secret is committed in another file.** Then it may be in the changes or in the copy. coai does not look for secrets in your files. Do not commit secrets.

@@ -2,6 +2,26 @@
   "group": "start",
   "place": 10,
   "oldIds": [],
-  "covers": {},
-  "pictures": {}
+  "covers": {
+    "command:coai.installServer": "ConnectOtherAIs: Install the MCP server…",
+    "command:coai.copyConfigBlock": "ConnectOtherAIs: Copy the MCP config block",
+    "place:setup/mcp": "**Setup › MCP server**"
+  },
+  "pictures": {
+    "menu": {
+      "width": 370,
+      "height": 240,
+      "page": "97272f8c48ef1bfe"
+    },
+    "server": {
+      "width": 592,
+      "height": 117,
+      "page": "3f26e32435e269de"
+    },
+    "clients": {
+      "width": 728,
+      "height": 167,
+      "page": "e8ee659b59146f7e"
+    }
+  }
 }

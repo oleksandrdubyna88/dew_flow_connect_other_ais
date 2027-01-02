@@ -1,25 +1,44 @@
+<!-- words: limit, timeout, minutes, at once, parallel, concurrency, per vendor, round limit, cancelled, rate limit, slow, waves -->
 # Limits: how many at once, how long each may take
 
 ## whatItIs
 
-**Reviewers at once** caps the whole fan-out. **Per vendor** caps one vendor. **Reviewer timeout** is how long a single reviewer may run. **Round limit** is how long they all get between them.
+**Reviews › Limits** has four numbers. They say how many reviewers run at the same time, and how long they may take.
+
+![limits] The four limits with their default values.
 
 ## why
 
-A code round with two vendors is eight processes wanting to start in the same instant — the four code roles that ship, times two vendors. Unbounded, that is where local process limits, the CLIs' own lock files and the vendors' rate limits all arrive at once, each looking like a timeout unless it is handled by name.
+One round can start many reviewers: every model, times every review role. Four code roles and two models are eight. If all eight started at once, your machine would be slow, and the vendors would refuse some of them.
 
 ## setup
 
-Three at once and two per vendor are the defaults. The per-vendor cap exists because a rate limit is per vendor: a global cap alone would happily spend all of its slots on one of them.
+The default values are good for most people.
 
-The reviewer timeout is ten minutes. A code round on a large diff takes three to five.
+- **Reviewers at once**: 3. How many run at the same time, all vendors together.
+- **Per vendor**: 2. How many of them may belong to one vendor. So one slow vendor cannot take all the places.
+- **Reviewer timeout, minutes**: 10. After this time a reviewer is stopped, and the round goes on without it.
+- **Round limit, minutes**: 0. The limit for the whole round. 0 means that coai works it out. The line under the field shows about how much that is.
 
-The round limit bounds a whole round rather than one reviewer, and it is 0 by default — which means it is worked out rather than guessed. A round runs your vendors times its roles through the cap above, so it takes as many waves as that division needs, and each wave can honestly take a full reviewer timeout: three vendors, four code roles and a cap of three is four waves, forty minutes. Set a number and you override that. Set a small one and you are cutting into reviewers that have not finished — they are cancelled, their findings are lost, and the round is decided without them.
+coai counts in waves. Eight reviewers with three at once need three waves. Each wave may take as long as the reviewer timeout, so the limit is three times ten minutes. A low number in **Per vendor** can make it more waves. Most rounds are done much earlier.
+
+A change counts from the next round.
 
 ## usage
 
-Raise the global cap on a machine with cores to spare; lower it on a laptop you are also working on. The per-vendor cap is the one to lower if a vendor starts rate-limiting you.
+- **Raise Reviewers at once** on a strong machine, if rounds take too long.
+- **Lower it** if your machine becomes slow during a round.
+- **Lower Per vendor** if a vendor often answers that there are too many requests.
+- **Raise Reviewer timeout** if a good model is often stopped before it is done.
+
+A model may have its own time limit: **Give up on one answer after, minutes** on its card in **Models**. It is used instead of the reviewer timeout. A model with an API key has **max review time (minutes)**, which covers its whole work in a round. The round limit does not grow with these numbers, so raise **Round limit, minutes** too if you give one model much more time.
+
+Models on your own graphics card follow another rule: each engine, for example Ollama, gets one reviewer at a time. They do not take a place from the others. Kimi also gets one reviewer at a time.
 
 ## whatCanGoWrong
 
-A timeout kills the whole process tree, not just the CLI — a reviewer's own children do not outlive it.
+**The result says that a reviewer timed out.** The round still gives a verdict and names who was missing. Raise **Reviewer timeout, minutes**, or give the model less effort. If nobody answered in time, the verdict is `not_reviewed`. That is not a pass.
+
+**The line under Round limit says "shorter than one reviewer's … min — reviewers will be cut off".** Your number is too small. Reviewers that are not done are stopped, and what they found is lost. Set it to 0 again.
+
+**A round takes very long.** Open **Show review rounds** to see which model is slow. Switch it off, or give it a time limit of its own.

@@ -2,6 +2,15 @@
   "group": "reviewers",
   "place": 30,
   "oldIds": [],
-  "covers": {},
-  "pictures": {}
+  "covers": {
+    "place:setup/keys": "**Setup › Vendor keys**",
+    "setting:coai.credsKey": "**CredsForDevs config key**"
+  },
+  "pictures": {
+    "keys": {
+      "width": 732,
+      "height": 364,
+      "page": "c2362cef8da379aa"
+    }
+  }
 }

@@ -1,31 +1,53 @@
-# A model on your own machine as a reviewer
+<!-- words: local, ollama, vllm, lm studio, gpu, offline, private, own machine, free, endpoint, 11434, wsl, mirrored, context window -->
+# A model on your own machine
 
 ## whatItIs
 
-A reviewer called **local**, backed by an engine running on this machine — Ollama, or a vLLM, or anything speaking the same OpenAI-compatible shape. Its model dropdown is what YOU have installed, with each model's parameter size, quantisation and disk size, because what is installed is a fact about your machine rather than a list this extension could ship.
+A reviewer that runs on your own computer, in Ollama, vLLM, or another engine that speaks the OpenAI format. It needs no subscription and no key.
+
+![card] A local model on **Models**. coai found Ollama and lists what is installed there.
 
 ## why
 
-It costs nothing per round and nothing leaves the building. That makes it the reviewer you can afford to run on every push, and the only one you can use on a change you are not allowed to send anywhere. It is a different kind of reviewer from the hosted ones rather than a cheaper one: the panel exists so you can mix.
+It costs nothing per review, and what it reads stays on your machine. The other models in **Models** still send their part to their vendors. For code that must not leave your machine, switch all of those off. A local model is usually weaker than the large hosted models, so it is good beside them, not instead of them.
+
+It can review plans, code, documents and features, answer `cons`, answer those `consask` questions that need neither your files nor the web, and rank the findings of Bugz. It cannot answer a chat.
 
 ## setup
 
-Add it from **＋ Add a model** on **Models** — it runs on *this machine’s GPU* — and the card fills itself in: the engine is found on 11434 (Ollama) or 8000 (vLLM), and the dropdown lists what it has. Nothing found says where it looked and why — refused, timed out, or answered something odd — rather than showing an empty list.
+- Start your engine and download a model in it.
+- Open **Settings › Models** and press **＋ Add a model**.
+- Choose **Local model (Ollama / vLLM)** under **This machine's GPU**.
+- Choose the model on the card. The list is what your engine reports.
+- Tick under **Use for** what the model does.
 
-The endpoint box, under **Connection**, is for everything the probe cannot see: a vLLM on another port, a machine on your network, an engine behind a proxy. It wants the OpenAI-compatible base, ending in `/v1` — which is NOT the address you would open in a browser: Ollama serves its own API at the root and the compatible one under `/v1`, and a base without it fails at the first review with a 404 that reads like a model problem.
+The card looks for Ollama on port 11434 and for vLLM on port 8000 of this machine. Reviews without an address always go to port 11434. So for vLLM, or for an engine on another port, open **Connection** on the card and type the address, for example `http://127.0.0.1:8000/v1`.
 
-⟳ asks the engine again. A successful probe is cached for a minute so the panel is not listing models on every repaint, which means a model you have just pulled is not there yet; that is the button for it.
+Press **✓ Check** to ask the model one real question.
 
 ## usage
 
-**Give it room.** A review is the prompt, the plan or the diff, and the schema, all in one request. A model with a small context window refuses rather than answering badly — which is honest and still a wasted round — so prefer the larger-context build of a model where you have both.
+Nothing more to do: the model takes part in the next round like any other.
 
-There is no ▶ or ⤓ on this card, and its ⟳ is not an update, because those are a CLI's buttons: there is nothing to sign in, install or update. Here ⟳ asks the engine again what it has, and ⇄ beside it appears only in the WSL case below. Tokens ARE counted — the engine reports them and they appear in **What each AI has used** in **Show review rounds** — but money is a dash, because a model on your own hardware has no token bill. What it costs is electricity and the card being busy, and this panel can see neither.
+- `⟳` asks the engine again what it has. Press it after you downloaded a model or started the engine. Without it, coai keeps the last list for a minute.
+- **Give up on one answer after, minutes** gives a slow model more time than the others.
+
+Choose a model that can read a long text at once. The plan or the changes, the rules and the format of the answer are all sent in one request. If that does not fit, the engine refuses. **Largest prompt it reads, KiB** on the card leaves the model out of rounds that are too large for it.
+
+**What each AI has used** in the log counts its tokens. The cost stays empty, unless you type a price of your own under **Price**.
 
 ## whatCanGoWrong
 
-**An endpoint that is not on this machine is announced on the card, in red.** Every review sends the prompt — your plan, your diffs and the file contents around them — to whatever host is in that box. That is the whole point of a remote engine and it is also how source code leaves a building by accident, so the card says which host and what goes to it. Only use one you control.
+**The card says that no local engine answered.** It names the ports and the reason. Start the engine and press `⟳`, or type its address under **Connection**.
 
-**In a window attached to WSL, an engine on the Windows side needs two fixes, not one.** It is bound to `127.0.0.1`, so start it with `OLLAMA_HOST=0.0.0.0` — and this side's `127.0.0.1` is WSL's own loopback rather than the Windows host, so the endpoint must point at the Windows host address. When the engine answers from the Windows side and this distro cannot reach it, the card grows a ⇄ — **Switch WSL to mirrored networking** — which is the other way out: it shows you exactly what it will write, then writes `networkingMode=mirrored` into the Windows `.wslconfig`, after which WSL shares the host's interfaces and `127.0.0.1` is the right address with nothing else configured. It cannot restart WSL for you — that is `wsl --shutdown` from Windows, and it would end the distro this extension runs in. The setting is global to every distro, some VPN clients dislike it, and pressing ⇄ again puts it back.
+**Every review ends with the error 404.** The address has a wrong ending, or the engine does not have this model. The address ends in `/v1`, with nothing after it.
 
-**A model the engine no longer lists** stays in the dropdown marked *NOT on this engine any more*, rather than vanishing — which would silently switch your reviewer — or looking normal, which would send a round for a model that answers 404.
+**Reviews run out of time.** An engine gets one review at a time, and the others wait. Give the model more minutes, take a smaller model, or use it for fewer jobs.
+
+**The card warns that the endpoint is not on this machine.** Then every review sends your plan, your changes and parts of your files to that host. Use it only if you control that host.
+
+![away] The warning about an endpoint on another machine.
+
+**The engine runs in Windows, and VS Code is attached to WSL.** WSL cannot reach it at `127.0.0.1`. The card says so and shows the button `⇄`. It writes `networkingMode=mirrored` into the file `.wslconfig` in your Windows user folder, after showing you the result. Then run `wsl --shutdown` in Windows yourself; this ends all WSL sessions. The setting is for every WSL distribution, and some VPN programs do not work with it. To undo it later, delete that line from `.wslconfig` and run `wsl --shutdown` again.
+
+**A model is marked "NOT on this engine any more".** The engine does not list it: it was removed, or the card now talks to another engine. Choose another one, or download it again and press `⟳`.

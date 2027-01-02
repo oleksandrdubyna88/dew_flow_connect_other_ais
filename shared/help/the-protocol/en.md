@@ -1,21 +1,64 @@
-# Under the hood: the protocol your AI follows
+<!-- words: mcp, tools, prompts, protocol, open, resolve, verdict, proceed, revise, not_reviewed, good_enough, status, providers, help, order, gate, finding, accept, reject -->
+# Under the hood: how your AI talks to coai
 
 ## whatItIs
 
-Twelve tools, in a fixed order. `open` starts a session for a repo and branch. `review_plan` sends the plan to every reviewer. `resolve` records an accept or reject for EVERY finding. `review_code` does the same for the diff, with four roles per vendor. `review_document` is the other gate — a DOCUMENT rather than a diff, with no plan round before it and its own session per document. `review_feature` is the fourth gate, called once at the end of a plan of three or more epics, before the release: every earlier round saw one slice, and this one sends the whole feature to the reviewers you ticked for features — a plan of fewer epics is recorded as *skipped* and does not block. `providers` reports health, `status` re-orients a resumed conversation, `ask_human` brings the gate’s own questions to you, and sends the assistant’s own back to its chat — and `consask` comes before it: consask, every model row you configured answering the assistant’s question at once, so you are asked only what they could not settle (after the plan’s first two question batches, until the release; a production risk has them asked first, and their answers come with the question). `cons` and `cons_close` are the two that gate nothing: with `cons` a stuck assistant asks another vendor’s model about your working tree as it stands, and gets an answer back rather than a verdict; with `cons_close` it records how that consultation ended — *solved*, *not solved* or *abandoned* — once it has verified the advice.
+`coai-mcp` gives your AI a set of tools. The AI calls them in a fixed order, and coai answers with findings and verdicts. You call none of them yourself. This article helps you to read what your AI says it is doing.
+
+![talk] Drawing: an AI works through the plan gate.
 
 ## why
 
-Ordering is enforced by refusal rather than by good behaviour: `review_code` refuses until a plan round has reached *proceed*, so a skipped stage is impossible rather than discouraged.
+coai does not trust that an AI keeps the order. It refuses a wrong step. `review_code` refuses until the plan stage is passed. `review_tests` refuses until the code stage is passed. After every round the AI must call `resolve`, also when there are no findings. Before that nothing goes on.
 
 ## setup
 
-Nothing to set up — your AI drives this. The snippet you pasted into the repository is what tells it the order.
+Nothing to do. The coai snippet in your repository tells the AI the order.
 
 ## usage
 
-A rejection needs a reason, and the reason is kept: a finding you rejected is discounted in later rounds unless a reviewer raises it again with something new. That is what stops a loop from re-litigating a decision you already made.
+**The way of a change:**
+
+- `open` starts the session of one repository and one branch. A second `open` continues the same session.
+- `review_plan` sends the plan to the reviewers and brings back their findings.
+- `resolve` records an answer for every finding: accepted or rejected. A rejection needs a reason.
+- If the verdict asks for it, the AI corrects the plan and sends it again.
+- `review_code` does the same for the code, and `review_tests` for the tests. Both read only what is committed on the branch.
+
+**The verdicts:**
+
+- `proceed`: the findings are few or light enough. Go on.
+- `revise`: correct the work and ask again.
+- `good_enough`: the stage has no rounds left, and some findings are open. The work goes on, and the AI must tell you about them.
+- `not_reviewed`: the ordinary reviewers gave no answer. The work goes on, but it was not checked. This is not a pass.
+- `skipped`: this review did not run, and coai gives the reason.
+
+No verdict waits for a person. Only the design gate and the architecture gate may wait until you choose a variant. Read what your AI reports at the end.
+
+**A rejected finding** does not count again in later rounds, unless a reviewer brings a new argument.
+
+**Other reviews:** `review_document` is for a document that is the result of the task, for example a specification. `review_feature` is for a large plan as a whole, at the end. `review_variants`, `show_variants` and `variant_choice` belong to the design gate and the architecture gate, in this order.
+
+**Tools that change nothing:**
+
+- `providers` says which reviewers are ready, and why one is not.
+- `status` shows where a session stands. It also lists findings that wait for an answer. An AI that lost a reply finds them there.
+- `conventions` says where the copy of your shared rules is.
+- `roles` lists the models for the jobs that coai starts itself, and the limits for a work plan.
+- `help` is this help, in English. Ask your AI "how do I … in coai?" or show it an error message, and it can look here. `help` works without a network, and also when your settings are broken.
+
+**Advice:** `cons` asks another model when the AI is stuck, and `cons_close` records how that ended. `consask` asks several models before the AI asks you.
+
+**Work that coai starts itself:** `validate_work`, `start_work`, `work_status` and `work_cancel` check and run a whole work plan. `start_role`, `role_status` and `role_cancel` are for one helper, for example a coder.
+
+`ask_human` does nothing any more. It only tells the AI to ask you in your own conversation.
+
+**Prompts.** `cons` is also a command that you can type yourself. In Claude Code type `/mcp__coai__cons` and, if you like, your problem after it. `gate-draw` tells the AI how to draw the variants for a gate.
 
 ## whatCanGoWrong
 
-A round where NOBODY answered never passes. An empty result set is the absence of evidence, not evidence of absence — the gate calls for a person instead, which is the one case where "no findings" must not mean "approved".
+**The AI says that `review_code` was refused.** There are four common reasons: the plan stage is not passed, the last round has no `resolve`, a design or architecture gate waits for a choice, or the changes are not committed. Tell it to call `status` and to finish that first.
+
+**The AI accepts everything, and the rounds do not end.** Every change brings new text and new findings. Tell it to reject what is wrong, with a reason, in the first round.
+
+**The AI cannot see the tools.** The article about installing the server tells what to do.

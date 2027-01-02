@@ -3,5 +3,11 @@
   "place": 40,
   "oldIds": [],
   "covers": {},
-  "pictures": {}
+  "pictures": {
+    "file": {
+      "width": 520,
+      "height": 184,
+      "page": "5a92fdd529d1e971"
+    }
+  }
 }
