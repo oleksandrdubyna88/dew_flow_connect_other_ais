@@ -1,4 +1,4 @@
-<!-- en: cdfc8cde47ee -->
+<!-- en: d5d2c58a2bdc -->
 <!-- words: clave, clave de api, api key, secreto, token, contraseña, almacén, bóveda, vault, creds, CredsForDevs, entrada config, deepseek, openrouter, xai, grok, qwen, endpoint, dirección, cambiar la clave, no disponible -->
 # Claves de proveedores: para modelos sin inicio de sesión propio
 
@@ -12,7 +12,7 @@ Algunos modelos se usan con una clave de API. coai lee estas claves de una entra
 
 ## why
 
-La mayoría de los modelos no necesita clave: Codex, Claude Code, Antigravity, Mistral Vibe y Kimi Code inician sesión por sí mismos, y un modelo local no requiere iniciar sesión. Hace falta una clave para DeepSeek, OpenRouter, xAI, Alibaba Model Studio y cualquier otro servicio que usted añada con una dirección. Los modelos locales y los Team servers no necesitan ninguna.
+La mayoría de los modelos no necesita clave: Codex, Claude Code, Antigravity, Mistral Vibe y Kimi Code inician sesión por sí mismos, y un modelo local no requiere iniciar sesión. Hace falta una clave para DeepSeek, OpenRouter, xAI, Alibaba Model Studio y cualquier otro servicio que usted añada con una dirección. Los Team servers no necesitan ninguna.
 
 Los ajustes se copian de una máquina a otra y se ven en pantalla. Una clave guardada en ellos acabaría pronto a la vista de otros.
 

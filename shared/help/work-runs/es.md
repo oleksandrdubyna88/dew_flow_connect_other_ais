@@ -1,4 +1,4 @@
-<!-- en: 1f27603ca484 -->
+<!-- en: d9356e061611 -->
 <!-- words: start_work, work_status, work_cancel, ejecución, ejecutar, en paralelo, historias, de noche, solo, automático, planificador, rama, integración, fusionar, merge, reanudar, detener, good_enough, partial -->
 # Ejecuciones: un plan entero que se construye solo
 
@@ -29,7 +29,7 @@ Pídaselo a su IA con sus propias palabras.
 ![talk] Dibujo: cómo se inicia una ejecución en Claude Code y cómo se pregunta por ella.
 
 - **Iniciar**: «Construye la época 1 de este plan con `start_work` de coai». También puede ser una épica o una historia. La respuesta contiene el ID de la ejecución. Su IA lo necesita para preguntar por ella más tarde, así que guárdelo.
-- **Cuántas a la vez**: diga «como máximo dos al mismo tiempo». Pueden ser de una a tres; en WSL, hasta dos. Dos historias solo van juntas si el plan marca las dos como paralelas, ninguna necesita a la otra, cambian archivos distintos y el equipo tiene capacidad.
+- **Cuántas a la vez**: diga «como máximo dos al mismo tiempo». Puede pedir una, dos o tres; en WSL nunca se hacen más de dos. Si no dice nada, coai decide según la capacidad del equipo. Dos historias solo van juntas si el plan marca las dos como paralelas, ninguna necesita a la otra, cambian archivos distintos y al equipo le quedan recursos.
 - **Cuánto tiempo**: una ejecución puede durar 8 horas, salvo que usted diga otro tiempo, hasta 24 horas.
 - **Preguntar**: «¿Cómo va la ejecución?». La IA llama a `work_status`. Dice el estado de cada historia y por qué alguna no funcionó.
 - **Detener**: «Detén la ejecución». La IA llama a `work_cancel`. Lo que ya se fusionó se queda.
@@ -38,7 +38,7 @@ Pídaselo a su IA con sus propias palabras.
 
 **Lo que encuentran los revisores.** Su IA puede responder a los hallazgos mientras la ejecución continúa. Si nadie responde durante un minuto, decide en su lugar un modelo del rol **orchestrator** (coordinador). Después de tres intentos fallidos o diez minutos, la historia sigue con sus hallazgos abiertos, y coai se lo dice.
 
-**Continuar después de una parada.** Pídale a su IA que inicie otra vez la misma parte del plan. Las historias que ya están en la rama no se construyen por segunda vez. La ejecución nueva lee el plan y el código de su propia rama. Por eso, haga commit de una corrección en esa rama y después pase su carpeta a otra.
+**Continuar después de una parada.** Pídale a su IA que inicie otra vez la misma parte del plan. Las historias que ya están en la rama no se construyen por segunda vez. La ejecución nueva lee el plan y el código de su propia rama. Por eso, haga commit de una corrección en esa rama y después pase su carpeta a otra rama.
 
 ## whatCanGoWrong
 

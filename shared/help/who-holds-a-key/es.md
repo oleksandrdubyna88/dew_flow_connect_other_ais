@@ -28,7 +28,7 @@ Pulse **Who holds a key** (quién tiene una clave) en la sección **Bugz**.
 Cada fila muestra para qué es la clave, si está en vigor o revocada, el mes de su último uso, cuántos pares envió y cuántos de ellos no ha comprobado nadie todavía en el servidor (**Waiting**, en espera). Las claves de administración no están en la lista.
 
 - **Para crear una clave,** pulse **Issue a key** (emitir una clave) y escriba para qué es, por ejemplo «taller del martes». La nota se guarda en el servidor, así que no escriba el nombre ni la dirección de una persona. Pulse **Copy the key** (copiar la clave) y désela a la persona de una forma segura.
-- **Para anular una clave,** pulse **Revoke** (revocar) en su fila. Se le pregunta una vez más. Tiene efecto enseguida y no se puede deshacer. Los pares que se enviaron con la clave se conservan.
+- **Para anular una clave,** pulse **Revoke** (revocar) en su fila. coai se lo pregunta una vez más. Tiene efecto enseguida y no se puede deshacer. Los pares que se enviaron con la clave se conservan.
 - **Refresh** (actualizar) lee la lista de nuevo y va a las claves más nuevas. **Next** (siguiente) y **Back** (atrás) pasan de página.
 
 Una clave nueva se queda en la página hasta que la copie, incluso si cierra VS Code. Antes de eso no puede crear otra. Después de copiarla, nadie puede verla otra vez. Si al final no la necesita, pulse **Discard and revoke it** (descartarla y revocarla).
@@ -38,7 +38,7 @@ Una clave nueva se queda en la página hasta que la copie, incluso si cierra VS 
 **Claves de una versión antigua.** Cada clave pertenece a un servidor. Las versiones antiguas guardaban las claves sin la dirección de su servidor, tanto la de administración como la de contribuidor. Esas claves no se usan ni se envían. Un mensaje le avisa de ellas. Ejecute **ConnectOtherAIs: Settle old Bugz keys** y elija:
 
 - **Adopt them for** (asignarlas a) su servidor, si las emitió ese servidor y usted nunca usó otro.
-- **Discard them** (descartarlas), si no está seguro. Esto solo las borra en este PC. En el servidor siguen siendo válidas hasta que se anulen allí. Pida una clave de administración nueva a quien lleve el servidor.
+- **Discard them** (descartarlas), en caso de duda. Esto solo las borra en este PC. En el servidor siguen siendo válidas hasta que se anulen allí. Pida una clave de administración nueva a quien lleve el servidor.
 
 ## whatCanGoWrong
 

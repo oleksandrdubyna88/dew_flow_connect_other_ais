@@ -25,7 +25,7 @@ Hay dos listas:
 - **Prompts**: lo que coai envía a otros modelos. Aquí están también sus prompts de chat.
 - **Commands** (comandos): lo que coai da a su propia IA, como la descripción de cada herramienta. Son solo de lectura.
 
-**Encontrar un texto.** Escriba en el campo de búsqueda, o pulse uno de los botones encima de la lista, por ejemplo **gates** (controles) o **documents** (documentos). **overridden** (sustituidos) muestra solo los prompts que usted cambió. El texto más largo va primero. **Tokens (estimate)** es un número aproximado: cuatro bytes cuentan como un token.
+**Encontrar un texto.** Escriba en el campo de búsqueda, o pulse uno de los botones encima de la lista, por ejemplo **gates** (puertas) o **documents** (documentos). **overridden** (sustituidos) muestra solo los prompts que usted cambió. El texto más largo va primero. **Tokens (estimate)** es un número aproximado: cuatro bytes cuentan como un token.
 
 **Cambiar un prompt.**
 
@@ -36,7 +36,7 @@ Hay dos listas:
 
 Mientras se usa su propio texto, el original aparece debajo, en **Shipped text** (texto original). Las palabras entre llaves dobles, como `{{task}}`, las rellena coai. Déjelas como están.
 
-Su texto es un archivo en la carpeta `prompts` de la carpeta de datos. Se traslada con la carpeta de datos, y **Export config** se lo lleva. Solo el texto del coder de Codex no se exporta.
+Su texto es un archivo en la carpeta `prompts` de la carpeta de datos. Se traslada con la carpeta de datos, y **Export config** se lo lleva. Lo único que no se exporta es el texto del coder (el que escribe código) de Codex.
 
 **Algunos prompts son solo de lectura.** La página dice por qué. La mayoría son preguntas muy concretas que ninguna revisión usa por ahora. Para editar un prompt de chat, pulse **Open the setting** (abrir el ajuste).
 

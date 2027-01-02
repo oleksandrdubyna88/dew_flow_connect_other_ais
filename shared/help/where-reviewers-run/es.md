@@ -34,7 +34,7 @@ La copia es para leer. coai la crea en la carpeta de archivos temporales de su s
 - Plan y documentos: solo el texto.
 - Código y pruebas: lo que usted eligió aquí.
 - Funcionalidad: un esquema del código con las partes cambiadas. Si están activadas las preguntas de seguimiento, el revisor puede pedir más partes del código que está en los commits.
-- Control de diseño y control de arquitectura: un revisor con CLI recibe siempre la copia, elija usted lo que elija, para que pueda comparar los dibujos con el producto.
+- Puerta de diseño y puerta de arquitectura: un revisor con CLI recibe siempre la copia, elija usted lo que elija, para que pueda comparar los dibujos con el producto.
 
 **Elija Full** cuando un cambio dependa de código que no se ve en él, por ejemplo de quién llama a una función.
 

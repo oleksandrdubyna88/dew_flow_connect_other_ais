@@ -10,17 +10,17 @@ Los mensajes con los que coai avisa de que algo no funcionó. Para cada uno se e
 
 ## why
 
-Un mensaje es corto y llega cuando usted está ocupado con otra cosa. Aquí encuentra la respuesta buscando por las palabras del mensaje.
+Un mensaje es corto y llega cuando usted está con otra cosa. Aquí encuentra la respuesta buscando por las palabras del mensaje.
 
 ## setup
 
-Nada. El servidor lleva dentro esta lista y toda la ayuda en inglés, así que su herramienta `help` responde sin conexión.
+No hay que preparar nada. El servidor lleva dentro esta lista y toda la ayuda en inglés, así que su herramienta `help` responde sin conexión.
 
 ## usage
 
 **Deje que lo busque su IA.** Pegue el mensaje en su sesión y pregunte qué hacer. Antes quite las contraseñas, las claves y los nombres privados. Su IA llama a la herramienta `help` de coai con el mensaje y recibe la entrada que corresponde.
 
-**Búsquelo usted mismo.** Todas las entradas están debajo de este artículo. En la primera página de la ayuda, escriba unas palabras del mensaje en el campo de búsqueda. Dentro de este artículo, pulse `Ctrl+F` (`Cmd+F` en un Mac).
+**Búsquelo por su cuenta.** Todas las entradas están debajo de este artículo. En la primera página de la ayuda, escriba unas palabras del mensaje en el campo de búsqueda. Dentro de este artículo, pulse `Ctrl+F` (`Cmd+F` en un Mac).
 
 **Qué dice una entrada:**
 

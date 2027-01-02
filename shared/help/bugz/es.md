@@ -14,15 +14,15 @@ Un fallo junto con su corrección es un buen ejemplo. Puede aprender de él, pro
 
 ## setup
 
-La recopilación no empieza sin un modelo que funcione en este PC. Hoy solo se anota su nombre junto a la recopilación. El modelo todavía no lee nada.
+La recopilación no empieza sin un modelo que funcione en este PC. Por ahora solo se anota su nombre junto a la recopilación. El modelo todavía no lee nada.
 
-- Abra **Settings**, después **Models**, y marque **Bugz ranking** en la tarjeta de un modelo local.
+- Abra **Settings**, después **Models**, y marque **Bugz ranking** (ordenar los hallazgos de Bugz) en la tarjeta de un modelo local.
 - Abra la sección **Bugz** de la barra lateral. El modelo está en **Ranking model** (modelo que ordena). Si su programa local tiene más de un modelo, puede elegir otro.
 
 Enviar es un segundo paso, y puede prescindir de él. Necesita la dirección de un servidor y una clave:
 
 - Pulse **Set the ingest server…** (definir el servidor de recogida) y escriba la dirección. Hágalo antes que la clave. La dirección debe empezar por `https://`. Después el botón la muestra.
-- Pulse **Set the contributor key…** (definir la clave de contribuidor) y escriba la clave que le dio el administrador del servidor. En la paleta de comandos es **ConnectOtherAIs: Set the bugs contributor key**.
+- Pulse **Set the contributor key…** (definir la clave de contribuidor) y escriba la clave que le dio el administrador del servidor. En la paleta de comandos se llama **ConnectOtherAIs: Set the bugs contributor key**.
 
 La clave se guarda en el almacén de secretos de VS Code en este PC, no en los ajustes.
 

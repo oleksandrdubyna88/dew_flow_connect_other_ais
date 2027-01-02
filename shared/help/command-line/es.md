@@ -30,7 +30,7 @@ Si usted eligió una carpeta de datos, el bloque tiene también `COAI_DATA_DIR` 
 - `--log --paged` muestra las rondas de revisión más recientes.
 - `--findings --session <id> --stage <stage> --number <n>` muestra los hallazgos de una ronda.
 - `--round-counts` muestra cuántas rondas hubo en las últimas 5 horas, 24 horas y 7 días.
-- `--gates-json` muestra los controles de diseño y de arquitectura: los que esperan una elección y los últimos terminados.
+- `--gates-json` muestra las puertas de diseño y de arquitectura: las que esperan una elección y las últimas terminadas.
 - `--roles` muestra los modelos de cada rol.
 - `--prompts-json` muestra todos los prompts.
 - `--backup-status` muestra el estado de la copia de seguridad.

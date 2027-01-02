@@ -10,7 +10,7 @@ coai tiene dos mitades, y cada una tiene su propia versión: esta extensión y `
 
 ## why
 
-Una revisión dura minutos, inicia las herramientas de otros proveedores y no debe terminar cuando usted cierra la ventana. Por eso funciona en un programa propio.
+Una revisión dura varios minutos, inicia las herramientas de otros proveedores y no debe terminar cuando usted cierra la ventana. Por eso funciona en un programa propio.
 
 ## setup
 
@@ -22,7 +22,7 @@ La primera vez, coai pregunta dónde guardar sus datos. La carpeta predeterminad
 
 **Registrar.** coai registra `coai-mcp` por sí mismo en los clientes de IA que encuentra en este equipo. Lo hace una vez en cada ventana de VS Code, cuando usted abre por primera vez la barra lateral de coai o ejecuta un comando de coai, y de nuevo después de una instalación o una actualización.
 
-- Claude Code: la entrada `coai` en `~/.claude.json`, para todos sus proyectos. coai añade además un hook (un enganche automático), para que otros modelos puedan responder a una pregunta de Claude Code antes de que le llegue a usted. En Linux, WSL y macOS añade la franja de coai, una pequeña vista de estado dentro de Claude Code.
+- Claude Code: la entrada `coai` en `~/.claude.json`, para todos sus proyectos. coai añade además un hook (un paso que Claude Code ejecuta automáticamente), para que otros modelos puedan responder a una pregunta de Claude Code antes de que le llegue a usted. En Linux, WSL y macOS añade la franja de coai, una pequeña vista de estado dentro de Claude Code.
 - Codex: la entrada `coai` en `~/.codex/config.toml`.
 - En Antigravity y otros clientes no se escribe nada. Regístrelo allí a mano.
 

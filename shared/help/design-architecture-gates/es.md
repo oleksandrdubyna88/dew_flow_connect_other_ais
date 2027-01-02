@@ -1,12 +1,12 @@
 <!-- en: 5a970f27af11 -->
-<!-- words: variantes, maqueta, mockup, dibujo, captura de pantalla, cambio de interfaz, cambio de arquitectura, neither, ninguna, volver a dibujar, elegir, diagrama, archivo del control, nota, control de diseño, control de arquitectura -->
-# Controles de diseño y de arquitectura
+<!-- words: variantes, maqueta, mockup, dibujo, captura de pantalla, cambio de interfaz, cambio de arquitectura, neither, ninguna, volver a dibujar, elegir, diagrama, archivo de la puerta, gate, nota, puerta, puertas, puerta de diseño, puerta de arquitectura, control, control de diseño, control de arquitectura -->
+# Puertas de diseño y de arquitectura
 
 ## whatItIs
 
-En estos dos controles, su IA dibuja dos o tres variantes de un cambio antes de escribir el código, y usted elige una. El control de diseño muestra pantallas. El control de arquitectura muestra diagramas de las partes y de cómo están conectadas.
+En estas dos puertas («gates»), su IA dibuja dos o tres variantes de un cambio antes de escribir el código, y usted elige una. La puerta de diseño muestra pantallas. La puerta de arquitectura muestra diagramas de las partes y de cómo están conectadas.
 
-Los dos controles están entre el plan y el código. Si un cambio necesita los dos, la arquitectura va primero. No se revisa ningún código hasta que se elija una variante.
+Las dos puertas están entre el plan y el código. Si un cambio necesita las dos, la arquitectura va primero. No se revisa ningún código hasta que se elija una variante.
 
 ## why
 
@@ -14,22 +14,22 @@ Un plan escrito con palabras no muestra cómo será una pantalla. Si ve los dibu
 
 ## setup
 
-Los controles se abren solos. Cada plan debe decir en dos líneas si cambia lo que ven las personas y si cambia la estructura:
+Las puertas se abren solas. Cada plan debe decir en dos líneas si cambia lo que ven las personas y si cambia la estructura:
 
 - `UI change: yes` o `no`, y un motivo breve
 - `Architecture change: yes` o `no`, y un motivo breve
 
 Un plan sin estas líneas se rechaza. Las instrucciones que coai da a su IA le dicen que las escriba.
 
-Para cambiar cómo funcionan los controles, abra **Settings**, después **Reviews** y después **Stages** (etapas), y busque **Design and architecture gates** (controles de diseño y de arquitectura).
+Para cambiar cómo funcionan las puertas, abra **Settings**, después **Reviews** y después **Stages** (etapas), y busque **Design and architecture gates** (puertas de diseño y de arquitectura).
 
-![settings] Los ajustes de los dos controles
+![settings] Los ajustes de las dos puertas
 
-- **Design gate** (control de diseño) y **Architecture gate** (control de arquitectura): con **Wait for me** (esperarme) elige usted. Con **Let the models pick** (que elijan los modelos) eligen los modelos marcados para **reviews plans** (revisar planes). Para eso hacen falta al menos dos modelos, y todos deben elegir la misma variante. En cualquier otro caso elige usted.
-- **Language of the gate texts** (idioma de los textos del control): el idioma de los botones y de las explicaciones. Las palabras dentro de un dibujo quedan como están en su producto. Las explicaciones de un archivo ya dibujado conservan su idioma.
-- **Texts when a gate opens** (textos al abrirse un control): **Hidden** (ocultos) muestra solo el dibujo. **Narrow** (estrecho) y **Wide** (ancho) muestran las explicaciones a su lado.
-- **Screens of a drawing** (pantallas de un dibujo): **A list** (una lista) o **Buttons** (botones), para un dibujo con más de una pantalla. El engranaje de la página de un control cambia este ajuste y el anterior.
-- **Rounds** (rondas) y **Passes at or under** (se supera con este número o menos) son los dos números para la revisión de los dibujos.
+- **Design gate** (puerta de diseño) y **Architecture gate** (puerta de arquitectura): con **Wait for me** (esperarme) elige usted. Con **Let the models pick** (que elijan los modelos) eligen los modelos marcados para **reviews plans** (revisar planes). Para eso hacen falta al menos dos modelos, y todos deben elegir la misma variante. En cualquier otro caso elige usted.
+- **Language of the gate texts** (idioma de los textos de la puerta): el idioma de los botones y de las explicaciones. Las palabras dentro de un dibujo quedan como están en su producto. Las explicaciones de un archivo ya dibujado conservan su idioma.
+- **Texts when a gate opens** (textos al abrirse una puerta): **Hidden** (ocultos) muestra solo el dibujo. **Narrow** (estrecho) y **Wide** (ancho) muestran las explicaciones a su lado.
+- **Screens of a drawing** (pantallas de un dibujo): **A list** (una lista) o **Buttons** (botones), para un dibujo con más de una pantalla. El engranaje de la página de una puerta cambia este ajuste y el anterior.
+- **Rounds** (rondas) y **Passes at or under** (se supera si quedan como máximo estos hallazgos) son los dos números para la revisión de los dibujos.
 
 ## usage
 
@@ -64,7 +64,7 @@ En una nota caben hasta 5 imágenes, de 5 MB cada una como máximo y 12 MB en to
 
 **Para hablar antes sobre los dibujos,** pulse el botón que empieza por **Go to** (ir a). Copia el número del archivo y abre el terminal de la IA que pregunta. Pegue allí el número y escriba su pregunta.
 
-**Más tarde** encontrará los archivos decididos en **Show review rounds** (mostrar las rondas de revisión), en la pestaña **Gates** (controles). Dice qué se eligió, cuándo y quién lo eligió. Pulse un título para ver todas las variantes que se ofrecieron y su nota.
+**Más tarde** encontrará los archivos ya decididos en **Show review rounds** (mostrar las rondas de revisión), en la pestaña **Gates** (puertas). Allí se ve qué se eligió, cuándo y quién lo eligió. Pulse un título para ver todas las variantes que se ofrecieron y su nota.
 
 Su IA usa para esto tres herramientas del servidor: `review_variants` para la revisión de los dibujos, `show_variants` para mostrárselos a usted y `variant_choice` para esperar su respuesta.
 
@@ -73,8 +73,8 @@ Su IA usa para esto tres herramientas del servidor: `review_variants` para la re
 - **Se rechaza el plan.** Falta una de las dos líneas, aparece dos veces o su motivo tiene menos de tres palabras. Su IA tiene que corregirlo.
 - **Send sigue en gris.** Todavía no ha pulsado ninguna variante, o aún se está leyendo una imagen.
 - **«Neither» necesita una nota.** Escriba en la nota, o debajo de una imagen, qué tiene que cambiar.
-- **Su IA no sigue después de que usted eligió.** Puede que terminara su turno mientras esperaba. Escríbale que ya ha elegido.
+- **Usted ya eligió, pero su IA no sigue.** Puede que terminara su turno mientras esperaba. Escríbale que ya ha elegido.
 - **El botón dice «Terminal not known» (terminal desconocido).** La sesión se cerró o está en otro PC. La elección funciona igualmente.
-- **Update coai-mcp to see gate files** (actualice coai-mcp para ver los archivos de los controles). El servidor instalado es demasiado antiguo. Actualícelo en **Settings**, **Setup**, **MCP server**.
+- **Update coai-mcp to see gate files** (actualice coai-mcp para ver los archivos de las puertas). El servidor instalado es demasiado antiguo. Actualícelo en **Settings**, **Setup**, **MCP server**.
 - **No se puede añadir una imagen.** Los programas que copian a la vez un texto y una imagen solo pegan el texto. Haga en su lugar una captura de pantalla. Un coai-mcp antiguo, y un servidor al que solo se llega a través de CredsForDevs, aceptan palabras pero no imágenes.
 - **Cerró la página antes de pulsar Send.** La nota y las imágenes que no se enviaron se han perdido. Añádalas de nuevo.

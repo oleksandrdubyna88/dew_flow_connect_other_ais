@@ -1,4 +1,4 @@
-<!-- en: 6f2bdbf957d1 -->
+<!-- en: 9b4b79d382c1 -->
 <!-- words: rol, tarea, trabajo, job, start_role, role_status, role_cancel, roles, coder, scout, judge, ba, orchestrator, important, modelo, modelo de reserva, subagente, ayudante, COAI_ROLES_MODELS, segundo plano -->
 # Tareas de rol: otros modelos que hacen una parte del trabajo
 
@@ -25,7 +25,7 @@ Cada rol tiene una lista de modelos. Se pregunta al primero y, si se detiene, co
 
 ![table] La tabla de Settings › Setup › Role models, con un modelo de Codex marcado también. Cada línea es un rol y sus modelos, en el orden en que coai los prueba.
 
-- **orchestrator** (coordinador) responde a los hallazgos de los revisores en una ejecución cuando nadie más lo hace.
+- **orchestrator** (coordinador) responde a los hallazgos de los revisores durante la ejecución de un plan, cuando nadie más lo hace.
 - **important** (importante) es la lista para el judge, y para las historias que tratan de seguridad o son las más difíciles.
 - Para las demás historias, la línea **Coder by task complexity** (coder según la complejidad), debajo de la tabla, dice a qué modelo se pregunta primero.
 
@@ -56,13 +56,13 @@ El resultado de un coder es la rama `coder/<ID of the job>`, es decir, con el ID
 
 ## whatCanGoWrong
 
-**«the claude key pool of this device is empty» (la lista de claves de Claude de este equipo está vacía).** Añada una clave, vea «Toolchains».
+**«the claude key pool of this device is empty» (el conjunto de claves de Claude de este equipo está vacío).** Añada una clave, vea «Toolchains».
 
 **La tarea se rechaza porque hay demasiadas en marcha.** El mensaje dice cuáles son. Espere a que termine una, o pídale a su IA que detenga una.
 
 **Respondió otro modelo.** El primero había llegado a su límite, se negó o se detuvo. coai le avisa del cambio. `role_status` muestra todos los modelos a los que se preguntó.
 
-**Un coder termina con `not-green`.** Las pruebas siguen fallando después de los intentos de corrección, tres como máximo salvo que usted lo haya cambiado. Su trabajo está en su rama. Mírelo, o haga la historia más pequeña.
+**Un coder termina con `not-green`.** Las pruebas siguen fallando después de que el coder intentara corregir su trabajo, tres veces como máximo, salvo que usted haya cambiado ese número. Lo que hizo está en su rama. Mírelo, o haga la historia más pequeña.
 
 **Un coder termina con `not-configured`.** coai no sabe cómo probar su proyecto. Vea «Toolchains».
 

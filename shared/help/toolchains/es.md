@@ -1,4 +1,4 @@
-<!-- en: 5e8577e5bc1a -->
+<!-- en: afebf034404a -->
 <!-- words: toolchain.yaml, toolchain, cadena de herramientas, compilar, build, pruebas, test, comprobaciones, dotnet, node, npm, validate_work, plan, error, clave, token, setup-token, conjunto de claves, límite, inicio de sesión, COAI_ROLE_CLAUDE_PERSON_SIGN_IN -->
 # Toolchains: qué necesita coai antes de poder trabajar solo
 
@@ -16,7 +16,7 @@ Solo necesita esta página para las ejecuciones de un plan y las tareas de rol. 
 
 ## why
 
-Un modelo puede decir que su código funciona. coai no se fía: ejecuta la compilación y las pruebas de usted. Y con claves propias, las tareas largas no usan el inicio de sesión con el que usted trabaja.
+Un modelo puede decir que su código funciona. coai no se fía: ejecuta la compilación y las pruebas de su proyecto. Y con claves propias, las tareas largas no usan el inicio de sesión con el que usted trabaja.
 
 ## setup
 
@@ -38,7 +38,7 @@ Su IA puede escribir el archivo por usted. Cuando el archivo esté en un commit,
 - Ejecute `coai-mcp --keys add --label work`, pegue la clave y pulse Enter. Al pegarla no se ve. `work` es un nombre que puede elegir usted.
 - Haga lo mismo con otra cuenta, si la tiene. Las tareas usan las claves por turnos.
 
-Sin ninguna clave, puede permitir que las tareas usen su propio inicio de sesión: ponga la variable de entorno `COAI_ROLE_CLAUDE_PERSON_SIGN_IN` en `1`. Esto solo funciona mientras no haya ninguna clave, ni siquiera una desactivada.
+Sin ninguna clave, puede permitir que las tareas usen el inicio de sesión de usted: ponga la variable de entorno `COAI_ROLE_CLAUDE_PERSON_SIGN_IN` en `1`. Esto solo funciona mientras no haya ninguna clave, ni siquiera una desactivada.
 
 ## usage
 

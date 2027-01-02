@@ -1,4 +1,4 @@
-<!-- en: 591fec808891 -->
+<!-- en: 2d05c218c7bf -->
 <!-- words: fallos, errores, bugs, pares, conservar, keep, descartar, drop, antes, después, comentario, código real, checkout, quién lo llama -->
 # La página Review bugs
 
@@ -43,4 +43,4 @@ Para ver el código en su archivo:
 - **«Nothing has been collected yet.» (todavía no se ha recopilado nada).** Pulse **Collect** en la sección **Bugz**.
 - **No se pudieron leer los pares.** El motivo está al lado. Cierre la página y ábrala de nuevo. Si no ayuda, actualice coai-mcp en **Settings**, **Setup**, **MCP server**.
 - **Falta el botón Open at.** El commit, el archivo o el proyecto entero ya no está, o nunca se anotó. La fila dice por qué. Si aparece **Open CURRENT (may differ)**, pruébelo.
-- **No se puede cambiar el comentario.** El par ya se envió. La línea debajo del comentario dice cuándo, y si el comentario no se guardó en el servidor.
+- **No se puede cambiar el comentario.** El par ya se envió. La línea debajo del comentario dice cuándo se envió. También avisa si el servidor no guardó su comentario.

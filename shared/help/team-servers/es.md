@@ -1,10 +1,10 @@
-<!-- en: 6b42de6ced6b -->
+<!-- en: 7b4048e88ac9 -->
 <!-- words: team server, servidor de equipo, empresa, suscripción, compartido, iniciar sesión, cerrar sesión, cuenta, microsoft, operador, administrador, cuentas libres, límite alcanzado, precio del plan, remoto -->
 # Team servers: revisores con la suscripción de la empresa
 
 ## whatItIs
 
-Un Team server es un equipo de su empresa que ejecuta Codex, Claude Code y otras herramientas con una suscripción de la empresa. Sus revisiones van allí, y nadie necesita una suscripción propia.
+Un Team server es una máquina de su empresa que ejecuta Codex, Claude Code y otras herramientas con una suscripción de la empresa. Sus revisiones van allí, y nadie necesita una suscripción propia.
 
 **Setup › Team servers**, en Settings, muestra los servidores que usted usa.
 
@@ -12,7 +12,7 @@ Un Team server es un equipo de su empresa que ejecuta Codex, Claude Code y otras
 
 ## why
 
-Una suscripción sirve a todo el equipo de trabajo. Usted inicia sesión con su cuenta del trabajo. No tiene que instalar en su máquina ninguna herramienta de los proveedores.
+Una sola suscripción sirve para todos los compañeros de trabajo. Usted inicia sesión con su cuenta del trabajo. No tiene que instalar en su máquina ninguna herramienta de los proveedores.
 
 ## setup
 
@@ -49,4 +49,4 @@ Cada servidor muestra su cuenta, su estado y cuántas cuentas de cada proveedor 
 
 **Un modelo de un servidor que ya quitó sigue en Models.** Usted eligió **Remove the server only** (quitar solo el servidor). Ese modelo ya solo puede fallar: quite su tarjeta, o añada el servidor de nuevo.
 
-**Un modelo del servidor no lo hace todo.** Puede revisar planes, código y documentos. También puede usarse en un chat; eso se añade en **Settings › Chat**. No puede revisar las pruebas, una funcionalidad entera ni las variantes de los controles de diseño y de arquitectura, y no puede responder a `cons` ni a `consask`. Conserve otro modelo para eso.
+**Un modelo del servidor no lo hace todo.** Puede revisar planes, código y documentos. También puede usarse en un chat; para eso, marque **Chat** en su tarjeta, en **Models**. No puede revisar las pruebas, una funcionalidad entera ni las variantes de las puertas de diseño y de arquitectura, y no puede responder a `cons` ni a `consask`. Conserve otro modelo para eso.

@@ -25,7 +25,7 @@ Cuántas rondas hay y cuántos hallazgos pueden quedar se ajusta en **Settings**
 
 ## usage
 
-**Un documento.** Pídale a su IA que haga revisar el documento. Ella llama a la herramienta del servidor `review_document` con el archivo, o con el texto y un nombre, y dice para qué sirve el documento. El propósito es obligatorio, en 200 caracteres como mínimo. Sin él nadie puede decir si el documento cumple su función.
+**Un documento.** Pídale a su IA una revisión del documento. La IA llama a la herramienta del servidor `review_document` con el archivo, o con el texto y un nombre, y dice para qué sirve el documento. El propósito es obligatorio, en 200 caracteres como mínimo. Sin él nadie puede decir si el documento cumple su función.
 
 - No hace falta antes una revisión del plan, y después no viene ninguna revisión del código. Un plan para escribir código no va aquí. Va a la etapa normal del plan.
 - Los revisores responden con hallazgos y con un resumen corto en sus propias palabras.

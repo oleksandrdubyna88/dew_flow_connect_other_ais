@@ -8,7 +8,7 @@ Unas líneas de coai justo encima del cuadro donde escribe en Claude Code: sus f
 
 ![band] Dibujo: la franja encima del cuadro de escritura. La dibuja Claude Code en el terminal.
 
-- **Frases**: un botón muestra el principio de la frase. Al pulsarlo, el texto entero pasa al cuadro de escritura. No se envía nada: usted mismo pulsa Enter.
+- **Frases**: un botón muestra el principio de la frase. Al pulsarlo, el texto entero pasa al cuadro de escritura. No se envía nada: Enter lo pulsa usted.
 - **Fallos** del servidor de coai en las últimas 24 horas, en rojo.
 - **Consultas** con `cons` y `consask` que no han terminado. Una línea muestra la carpeta y la rama. En el caso de `cons` muestra también el modelo, y cada modelo tiene su línea.
 
@@ -44,7 +44,7 @@ Para tenerla siempre desactivada, añada `export COAI_BAND=0` al archivo de inic
 
 Cuando la franja no puede leer datos de coai, muestra una línea con el motivo y conserva lo que mostraba antes.
 
-- **«this coai-mcp is too old for the band»** (este coai-mcp es demasiado antiguo para la franja): elija **Install the MCP server…** en el menú **…** de la barra lateral de coai.
+- **«this coai-mcp is too old for the band»** (este coai-mcp es demasiado antiguo para la franja): elija **Install the MCP server…** (instalar el servidor MCP) en el menú **…** de la barra lateral de coai.
 - **«no coai-mcp path in the mod config»** (falta la ruta de coai-mcp en la configuración del mod): ejecute `coai-mcp --setup-clients` y empiece una sesión nueva.
 - **«setsid is missing»** (falta setsid): instale el paquete `util-linux`.
 - **«coai-mcp took longer than 3 s»** (coai-mcp tardó más de 3 s): el equipo está ocupado. La franja vuelve a intentarlo sola.

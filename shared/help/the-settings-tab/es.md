@@ -8,15 +8,15 @@ La barra lateral muestra lo que usted mira cada día. La página Settings contie
 
 ![sidebar] La barra lateral: cinco secciones. Al pulsar un título, se abre.
 
-La barra lateral tiene cinco secciones: **Notifications** (notificaciones), **Design gates** (controles de diseño), **Architecture gates** (controles de arquitectura), **Phrases** (frases) y **Bugz**. Debajo hay una segunda vista, **Saved sessions** (sesiones guardadas).
+La barra lateral tiene cinco secciones: **Notifications** (notificaciones), **Design gates** (puertas de diseño), **Architecture gates** (puertas de arquitectura), **Phrases** (frases) y **Bugz**. Debajo hay una segunda vista, **Saved sessions** (sesiones guardadas).
 
 La página Settings tiene siete pestañas:
 
 - **Models** (modelos): todos los modelos que coai puede usar, cada uno en su tarjeta.
-- **Reviews** (revisiones): los controles de revisión, en cuatro partes: **Stages** (etapas), **Roles & prompts** (roles y prompts), **The gate** (el control) y **Limits** (límites).
+- **Reviews** (revisiones): la puerta de revisión, en cuatro partes: **Stages** (etapas), **Roles & prompts** (roles y prompts), **The gate** (la puerta) y **Limits** (límites).
 - **Cons & consask**: quién da consejos, en dos partes: **Cons** y **Consask**.
 - **Chat**: el modelo y los prompts de un chat.
-- **Setup** (instalación): **Vendor keys** (claves de proveedores), **Team servers**, **MCP server** (servidor MCP), **This side** (este lado) y **Role models** (modelos por rol).
+- **Setup** (configuración): **Vendor keys** (claves de proveedores), **Team servers**, **MCP server** (servidor MCP), **This side** (este lado) y **Role models** (modelos por rol).
 - **Prompts & Commands** (prompts y comandos): todos los textos que coai envía a un modelo.
 - **Plans** (planes): los planes de trabajo de las carpetas abiertas.
 
