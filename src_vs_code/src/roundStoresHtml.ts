@@ -172,18 +172,27 @@ export const STORES_SCRIPT = `
   function cardsPushed(message) {
     if (isOfThis(message)) { document.getElementById('stores').innerHTML = message.stores; }
   }
-  /** The filters offer what the rows of this database have; a value that is not there any more is no filter. */
-  function facetsFit() {
+  /** The filters offer what the rows have. A value that the rows of ANOTHER database do not have is no filter there; of this one, a chosen value stays. A box in use is left alone until the focus leaves it, except when the database is another one: what it offers is gone. */
+  var facetHtml = {};
+  document.addEventListener('focusout', function (event) {
+    if (event.target && event.target.getAttribute('data-filter')) { setTimeout(function () { facetsFit(true); }, 0); }
+  });
+  function facetsFit(stays) {
     var boxes = document.querySelectorAll('[data-filter]');
     for (var i = 0; i < boxes.length; i++) {
-      var key = boxes[i].getAttribute('data-filter');
-      var names = {};
-      ROWS.forEach(function (r) { [].concat(key === 'vendor' ? r.vendors : r[key]).forEach(function (v) { if (v) { names[v] = key === 'repoPath' ? r.repoName : v; } }); });
-      var kept = Object.prototype.hasOwnProperty.call(names, state.filters[key]) ? state.filters[key] : '';
-      state.filters[key] = kept;
-      boxes[i].innerHTML = '<option value="">any</option>' + Object.keys(names).sort(function (a, b) { return a.localeCompare(b); }).map(function (v) { return '<option value="' + esc(v) + '">' + esc(names[v]) + '</option>'; }).join('');
-      boxes[i].value = kept;
+      if (!stays || boxes[i] !== document.activeElement) { facetFits(boxes[i], boxes[i].getAttribute('data-filter'), stays); }
     }
+  }
+  function facetFits(box, key, stays) {
+    var names = {};
+    var chosen = state.filters[key];
+    ROWS.forEach(function (r) { [].concat(key === 'vendor' ? r.vendors : r[key]).forEach(function (v) { if (v) { names[v] = key === 'repoPath' ? r.repoName : v; } }); });
+    if (stays && chosen && !Object.prototype.hasOwnProperty.call(names, chosen)) { names[chosen] = key === 'repoPath' ? chosen.split(/[\\\\/]/).pop() : chosen; }
+    var kept = Object.prototype.hasOwnProperty.call(names, chosen) ? chosen : '';
+    state.filters[key] = kept;
+    var html = '<option value="">any</option>' + Object.keys(names).sort(function (a, b) { return a.localeCompare(b); }).map(function (v) { return '<option value="' + esc(v) + '">' + esc(names[v]) + '</option>'; }).join('');
+    if (facetHtml[key] !== html) { facetHtml[key] = html; box.innerHTML = html; }
+    box.value = kept;
   }
   /** What a message says is of the database on the page: an answer that was on its way to another one, or to a page before this one, is not. */
   function isOfThis(message) { return message.store === undefined || message.store === STORE; }

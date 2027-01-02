@@ -94,6 +94,11 @@ export class SlowReads {
     await Promise.all(this.named(names).map((entry) => this.start(entry)));
   }
 
+  /** Ends when what runs of these now has answered or run out of time; starts nothing. */
+  async settled(...names: readonly string[]): Promise<void> {
+    await Promise.all(this.named(names).map((entry) => entry.flight?.done));
+  }
+
   /** The answer itself, for the few who cannot go on without it. Bounded by the read's own limit. */
   async value<T>(spec: SlowRead<T>, afresh = false): Promise<T | undefined> {
     this.look(spec, afresh);

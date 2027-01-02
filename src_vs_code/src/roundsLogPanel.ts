@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { LogRow, roundsLogHtml } from './roundsLog';
+import { LogRow, READING_HTML, roundsLogHtml } from './roundsLog';
 import { DbTotals, EMPTY_TOTALS } from './roundsDb';
 import { BusyHost } from './busyHost';
 import { Push, PushLedger, Region } from './pushLedger';
@@ -9,6 +9,7 @@ import { currentTextTone } from './textToneHost';
 import { currentUiScale } from './uiScaleHost';
 import { OWN } from './roundStores';
 import type { LogPlace } from './logPlace';
+import type { Filling } from './sessionFiles';
 import { webviewNonce } from './webviewNonce';
 import { NO_TEAM_PUSH, TeamPush } from './teamServerTab';
 
@@ -21,6 +22,25 @@ export interface StoresPush {
 }
 
 const NO_STORES: StoresPush = { token: OWN, version: -1, html: '' };
+
+/** Everything the page draws, region by region. One that is `undefined` is being read: its tab says so until it is there. */
+export interface LogRegions {
+  readonly rows: readonly LogRow[];
+  /** Whether the session files that the rows come from are all read. */
+  readonly filling: Filling;
+  readonly usage: string | undefined;
+  readonly spots: string | undefined;
+  readonly totals: DbTotals | undefined;
+  readonly consultations: string | undefined;
+  readonly qconsults: string | undefined;
+  readonly gates: string;
+  readonly team: TeamPush;
+  readonly stores: StoresPush;
+}
+
+const NOTHING: LogRegions = {
+  rows: [], filling: 'reading', usage: undefined, spots: undefined, totals: undefined, consultations: undefined, qconsults: undefined, gates: '', team: NO_TEAM_PUSH, stores: NO_STORES,
+};
 
 /** What the page can ask the extension to do. Everything else is page state and never comes back. */
 
@@ -61,17 +81,7 @@ export class RoundsLogPanel {
   private readonly ledger = new PushLedger();
 
   /** The newest of everything, so a page that says `ready` can be answered from here. */
-  private latest: {
-    rows: readonly LogRow[];
-    usage: string;
-    spots: string;
-    totals: DbTotals;
-    consultations: string;
-    qconsults: string;
-    gates: string;
-    team: TeamPush;
-    stores: StoresPush;
-  } = { rows: [], usage: '', spots: '', totals: EMPTY_TOTALS, consultations: '', qconsults: '', gates: '', team: NO_TEAM_PUSH, stores: NO_STORES };
+  private latest: LogRegions = NOTHING;
 
   /** Where the map of the gates wants the page to go: told once, after the rows, as soon as the page listens. */
   private place: LogPlace | undefined;
@@ -99,18 +109,10 @@ export class RoundsLogPanel {
     return this.panel !== undefined;
   }
 
-  show(
-    rows: readonly LogRow[],
-    usageHtml: string,
-    spotsHtml = '',
-    totals: DbTotals = EMPTY_TOTALS,
-    consultationsHtml = '',
-    qconsultsHtml = '',
-    stores: StoresPush = NO_STORES,
-  ): void {
+  show(regions: LogRegions): void {
     if (this.panel !== undefined) {
       this.panel.reveal();
-      this.update(rows, usageHtml, true, spotsHtml, totals, consultationsHtml, qconsultsHtml, undefined, undefined, stores);
+      this.update(regions, true);
       return;
     }
     const panel = vscode.window.createWebviewPanel(
@@ -128,10 +130,11 @@ export class RoundsLogPanel {
       },
     );
     this.panel = panel;
+    const { rows, filling, usage, spots, totals, consultations, qconsults, stores } = regions;
     panel.webview.html = roundsLogHtml(
-      rows, webviewNonce(), usageHtml, spotsHtml, totals,
-      { consultations: consultationsHtml, qconsults: qconsultsHtml, text: { size: currentUiScale(), tone: currentTextTone() }, store: stores.token });
-    this.latest = { rows, usage: usageHtml, spots: spotsHtml, totals, consultations: consultationsHtml, qconsults: qconsultsHtml, gates: '', team: this.latest.team, stores };
+      rows, webviewNonce(), usage, spots, totals,
+      { consultations, qconsults, text: { size: currentUiScale(), tone: currentTextTone() }, store: stores.token, filling });
+    this.latest = regions;
     this.rebuilt();
 
     const text = pushTextControlsTo(panel.webview);
@@ -186,23 +189,12 @@ export class RoundsLogPanel {
     return busy;
   }
 
-  /** Pushes what changed — the rows, the spending region, or both — and nothing when nothing did. */
-  update(
-    rows: readonly LogRow[],
-    usageHtml: string,
-    force = false,
-    spotsHtml = '',
-    totals: DbTotals = EMPTY_TOTALS,
-    consultationsHtml = '',
-    qconsultsHtml = '',
-    team: TeamPush = this.latest.team,
-    gatesHtml = this.latest.gates,
-    stores: StoresPush = this.latest.stores,
-  ): void {
+  /** Pushes what changed — the rows, a tab, or all of it — and nothing when nothing did. */
+  update(regions: LogRegions, force = false): void {
     if (this.panel === undefined) {
       return;
     }
-    this.latest = { rows, usage: usageHtml, spots: spotsHtml, totals, consultations: consultationsHtml, qconsults: qconsultsHtml, gates: gatesHtml, team, stores };
+    this.latest = regions;
     void this.pushAll(force);
   }
 
@@ -323,7 +315,9 @@ export class RoundsLogPanel {
   }
 
   private async pushEach(force: boolean): Promise<void> {
-    const { rows, usage, spots, totals, consultations, qconsults, gates, team, stores } = this.latest;
+    const { rows, filling, totals = EMPTY_TOTALS, gates, team, stores } = this.latest;
+    // A tab that is being read is told so, and never sent empty: an empty push would wipe the words off it.
+    const [usage, spots, consultations, qconsults] = [this.latest.usage, this.latest.spots, this.latest.consultations, this.latest.qconsults].map((html) => html ?? READING_HTML) as [string, string, string, string];
     // With the name of their database: the page empties a tab when another one is chosen, also when both say the same, and takes nothing of a database that it does not show.
     const ofStore = (type: Region, html: string): { readonly content: string; readonly message: () => unknown } => ({ content: `${stores.token}\n${html}`, message: () => ({ type, html, store: stores.token }) });
     // A RECORD over `Region` rather than a list: adding a region to the union without giving it a
@@ -332,8 +326,8 @@ export class RoundsLogPanel {
     const regions: Record<Region, { readonly content: string; readonly message: () => unknown }> = {
       rows: {
         // The databases travel WITH the rows: the name above the table and the rows in it can never be of two databases.
-        content: `${stores.token}\n${payloadOf(rows)}`,
-        message: () => ({ type: 'rows', rows, store: stores.token, stores: stores.html }),
+        content: `${stores.token}\n${filling}\n${payloadOf(rows)}`,
+        message: () => ({ type: 'rows', rows, filling, store: stores.token, stores: stores.html }),
       },
       cards: { content: `${stores.token}\n${stores.html}`, message: () => ({ type: 'cards', store: stores.token, stores: stores.html }) },
       usage: { content: usage, message: () => ({ type: 'usage', html: usage }) },

@@ -31,8 +31,6 @@ import { copySnippet, updateSnippet } from './snippetInWorkspace';
 import { mcpServerBlock } from './mcpBlock';
 import { knownServerVersion, serverExists, serverPath, thisSide } from './installer';
 import { onServerInstalled } from './serverInstalled';
-import { gateLogHtml } from './gateLog';
-import { qconsultLogHtml } from './qconsultLog';
 import { PanelProvider } from './panelProvider';
 import { gateMapStoreChanged, showGateMap } from './gateMapPanel';
 import { gateMapHost } from './gateMapHost';
@@ -40,18 +38,14 @@ import { showHelp } from './helpPanel';
 import { type LogPlace, logPlaceOf } from './logPlace';
 import { openSettings } from './settingsPanel';
 import { editorRedirects } from './editorRedirects';
-import { parseSession, SessionFile } from './rounds';
-import { blindSpotsHtml, chatRows, LogRow, mergedRows, rowsFrom } from './roundsLog';
 import { ASK_ABOVE, ExportOutcome, ExportPorts, oneAtATime, readAndExport } from './roundsExport';
 import { ExportableRow } from './roundsCsv';
 import { asText } from './asText';
 import { renameWithRetry, writeFileAtomically } from './atomicFile';
 import { makeDataDirectory, refusalError } from './dataDirMaker';
 import { notify, notifyAndAsk, notifyResolved, notifyThen } from './notify';
-import { DbLog } from './roundsDb';
 import { readLog, serverRun, serverRunAt } from './roundsDbRead';
-import { type FindingsReader, isOwnToken, type ShownStore, whileOwn } from './roundStores';
-import { storesHtml } from './roundStoresHtml';
+import { type FindingsReader, isOwnToken, whileOwn } from './roundStores';
 import { BACKUP_PLACE } from './backupProbe';
 import { FEATURES, FeaturesCache, hasFeature } from './binaryFeatures';
 import { FIRST_SEEN_KEY, NEW_CONTROLS, seenNow } from './newTags';
@@ -61,9 +55,8 @@ import { type RemoteSessionsTestDoor } from './remoteSessionHost';
 import { type SkipShellTestDoor } from './skipShellHost';
 import { backupOfferOf, StorageFingerprint } from './dataMove';
 import { flushChatUsage } from './chatUsageFile';
-import { RoundsLogPanel, type StoresPush } from './roundsLogPanel';
-import { NO_TEAM_PUSH, TeamPush } from './teamServerTab';
-import { regionOr } from './logRegions';
+import { RoundsLogPanel } from './roundsLogPanel';
+import { RoundsPage } from './roundsPage';
 import { PRICE_BOOK } from './priceBook';
 import { ExistingFile, ServerSettingsSync, SyncOutcome } from './serverSettingsSync';
 import { lockIsStale } from './settingsLock';
@@ -178,29 +171,29 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
     // fresh (1.1).
     onUsageWindow: async (window) => {
       panelRef.setUsageWindow(window);
-      await askTheTeamServers(roundsLog, panelRef);
+      await askTheTeamServers(roundsPage, panelRef);
     },
     // *What it keeps missing*'s period: the server counts it, so the log is read again over it.
     onSpotsPeriod: async (period) => {
       panelRef.setSpotsPeriod(period);
       await panelRef.roundStores.recount();
-      await refreshRoundsLog(roundsLog, panelRef, true);
+      await roundsPage.refresh('log');
     },
     // The Consultations tab: a server that counts them is asked again; with an older one the page itself hides the rows.
     onConsultPeriod: async (period) => {
       panelRef.consults.setPeriod(period);
-      await refreshRoundsLog(roundsLog, panelRef, true);
+      await roundsPage.refresh('consults');
     },
     onConsultChoice: async (choice, store) => {
       panelRef.consults.choose(choice, store);
-      await refreshRoundsLog(roundsLog, panelRef, true);
+      await roundsPage.refresh('consults');
     },
     // The three presses that WRITE change the database of this window only. A press brings the name of the database that
     // the page showed when it was made: another one, or a folder that this window left, and nothing is written.
     onForget: async (provider, store) => {
       if (panelRef.roundStores.isOwnNow(store)) {
         await panelRef.forgetUsage(provider);
-        await refreshRoundsLog(roundsLog, panelRef, true);
+        await roundsPage.refresh('usage');
       }
     },
     // The log is where every consultation is, including the ones that have lapsed out of the
@@ -208,7 +201,8 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
     onCloseConsultation: async (id, store) => {
       if (panelRef.roundStores.isOwnNow(store)) {
         await panelRef.closeConsultation(id);
-        await refreshRoundsLog(roundsLog, panelRef, true);
+        panelRef.forgetRoundsLog();
+        await roundsPage.refresh('log');
       }
     },
     // The databases above the table (issue #1256). What a press came to arrives through `landed`, like every look.
@@ -225,7 +219,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
     onForgetChat: async (provider, model, store) => {
       if (panelRef.roundStores.isOwnNow(store)) {
         await panelRef.forgetChatUsage(provider, model);
-        await refreshRoundsLog(roundsLog, panelRef, true);
+        await roundsPage.refresh('usage');
       }
     },
     // A row was opened. The list no longer carries findings — 3.78 MB of a 3.83 MB payload, for
@@ -299,14 +293,14 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
     // pushes the tab at once — "Asking <server>…" — and asks; the answer pushes it again when it lands.
     onTeamWindow: async (id) => {
       panelRef.setTeamWindow(id);
-      await askTheTeamServers(roundsLog, panelRef);
+      await askTheTeamServers(roundsPage, panelRef);
     },
     onTeamRefresh: async (server) => {
-      await askTheTeamServers(roundsLog, panelRef, server);
+      await askTheTeamServers(roundsPage, panelRef, server);
     },
     onTeamServer: async (server) => {
       panelRef.setTeamServer(server);
-      await askTheTeamServers(roundsLog, panelRef);
+      await askTheTeamServers(roundsPage, panelRef);
     },
     // In front again: whatever went stale while it was behind is asked now rather than on the next minute.
     onVisible: (visible) => {
@@ -315,12 +309,13 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
       panelRef.roundStoresVisible(visible);
       if (visible) {
         void panelRef.refreshTeamUsage();
+        roundsPage.seen();
       }
     },
     onTeamTab: async (shown) => {
       panelRef.setTeamTabShown(shown);
       if (shown) {
-        await askTheTeamServers(roundsLog, panelRef);
+        await askTheTeamServers(roundsPage, panelRef);
       }
     },
   });
@@ -350,24 +345,25 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
     }
   });
   measureMark('oldPanelBuilt');
+  const roundsPage = new RoundsPage(roundsLog, panel, () => dataDir().fsPath);
   // What coai-mcp said about its settings by kind reaches the path watch through the panel's probe (paths per side, E5.6).
   panel.onServerProblems = (problems) => { pathWatch.serverSaid(problems); };
   // Whatever a page is still waiting on is settled as not done when the window goes away (inFlight.ts).
-  context.subscriptions.push({ dispose: () => { panel.dispose(); } });
+  context.subscriptions.push({ dispose: () => { panel.dispose(); roundsPage.dispose(); } });
   // A Team-server answer landing repaints the rounds log too, not only the sidebar — the page is where the company
   // figures are, and it may be open with the sidebar closed (1.1).
   // A gate listing landed: only its own tab is drawn. The rest of the page is a read of the database, and one press of ⟳ lands a listing per side.
-  panel.onGatesChanged = () => { void showGates(roundsLog, panel); };
+  panel.onGatesChanged = () => { roundsPage.showGates(); };
   panel.onRoundStoresChanged = () => {
-    void storesLanded(roundsLog, panel);
+    roundsPage.storesLanded();
     if (roundsLog.isOpen) {
       gateMapStoreChanged(panel.roundStores.shown().token);
     }
   };
-  panel.onTeamUsageChanged = () => { void refreshRoundsLog(roundsLog, panel); };
+  panel.onTeamUsageChanged = () => { roundsPage.teamAnswered(); };
   // The Rounds page draws from the cached store reach and does not wait for the probe; when the probe changes the cache it repaints.
-  // `refreshRoundsLog` returns at once when the page is closed, so a probe landing late never paints a disposed webview.
-  panel.onStoreReachChanged = () => { void refreshRoundsLog(roundsLog, panel); };
+  // Nothing is drawn or read while the page is closed, so a probe landing late never paints a disposed webview.
+  panel.onStoreReachChanged = () => { void roundsPage.refresh('usage'); };
 
   // A Models card offers a dropped per-side CLI path back with Restore, and repaints when the keeper's list changes (E4.1).
   panel.cliPathKeep = cliPathKeep;
@@ -594,7 +590,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
     bridge.registerCommand('coai.updateClaudeSnippet', () => updateClaudeSnippet(context, panel)),
     ...registerConfigTransfer(context, () => panel.vaultKeyNames()),
     // The argument, when there is one, is a place of the page: the map of the gates gives it.
-    bridge.registerCommand('coai.showRounds', (place?: unknown) => showRoundsAt(roundsLog, panel, logPlaceOf(place))),
+    bridge.registerCommand('coai.showRounds', (place?: unknown) => showRoundsAt(roundsLog, panel, roundsPage, logPlaceOf(place))),
     bridge.registerCommand('coai.showGateMap', () => { showGateMap(gateMapHost(context, panel, () => readCoaiConfiguration(context))); }),
   );
 
@@ -1136,8 +1132,8 @@ async function updateClaudeSnippet(context: vscode.ExtensionContext, panel: { sn
 }
 
 /** The rounds log at a place: in the database that the map of the gates counted, and its tab and stage. */
-async function showRoundsAt(log: RoundsLogPanel, panel: PanelProvider, place: LogPlace | undefined): Promise<void> {
-  await showRoundsLog(log, panel);
+async function showRoundsAt(log: RoundsLogPanel, panel: PanelProvider, page: RoundsPage, place: LogPlace | undefined): Promise<void> {
+  showRoundsLog(log, panel, page);
   if (place === undefined) {
     return;
   }
@@ -1155,24 +1151,18 @@ async function showRoundsAt(log: RoundsLogPanel, panel: PanelProvider, place: Lo
  * tables nobody could sort, filter or search, and a rewrite that reloaded the editor on every tick.
  * The page keeps the same command and the same data; only the surface changed.</p>
  */
-async function showRoundsLog(log: RoundsLogPanel, panel: PanelProvider): Promise<void> {
-  // The page FIRST, from the session files alone — everything it has ever shown comes from those, so
-  // it is complete without the database. Reading the database spawns the server, and a person who
-  // opened a log should not wait on a process to see it: the findings arrive in the next push, a
-  // moment later. Raised by the gate as blocking the panel on an unannounced read.
-  const first = await firstPaint(panel);
-  log.show(first.rows, first.usage, undefined, undefined, undefined, undefined, first.stores);
+function showRoundsLog(log: RoundsLogPanel, panel: PanelProvider, page: RoundsPage): void {
+  // At once, from what is known: every read behind it lands in its own place (`roundsPage.ts`, issue #1291).
+  page.show();
   // The page's own clock for the Team-server figures: every minute while it is open, whether or not the sidebar is,
   // and stopped when it closes. Company figures only while the Team server tab is the one showing (teamTabSelection.ts).
   // The page's closing is what ends both — and tells the host the Team server tab is no longer showing, which no
   // message from a closing page ever could (teamTabHost.ts).
   // The gate files of the Gates tab are read on that same clock's terms: only while the page is open (issue #1228).
   log.whileOpen(() => {
-    panel.consults.reset();
     const stops = [panel.teamPageOpened(), panel.gatesPageOpened(), panel.roundStoresOpened(), () => { gateMapStoreChanged(''); }];
     return () => { stops.forEach((stop) => { stop(); }); };
   });
-  await refreshRoundsLog(log, panel, true);
 }
 
 /**
@@ -1180,127 +1170,17 @@ async function showRoundsLog(log: RoundsLogPanel, panel: PanelProvider): Promise
  * ask; the answer pushes again when it lands, through `onTeamUsageChanged`. `force` is a server whose figures are asked
  * again whatever is fresh: the Refresh button.
  */
-async function askTheTeamServers(log: RoundsLogPanel, panel: PanelProvider, force = ''): Promise<void> {
+async function askTheTeamServers(page: RoundsPage, panel: PanelProvider, force = ''): Promise<void> {
   const asking = panel.refreshTeamUsage(force);
-  await refreshRoundsLog(log, panel, true);
+  page.draw();
+  await page.refresh('usage');
   await asking;
 }
-
-/** What a page opens with, all of one database: built again when another one was chosen meanwhile. */
-async function firstPaint(panel: PanelProvider): Promise<{ readonly rows: readonly LogRow[]; readonly usage: string; readonly stores: StoresPush }> {
-  const shown = panel.roundStores.shown();
-  const rows = await logRows(panel, undefined, shown);
-  const usage = await regionOr('spending', () => panel.usageTab());
-
-  return isStillShown(panel, shown) ? { rows, usage, stores: storesPush(panel, panel.roundStores.shown()) } : firstPaint(panel);
-}
-
-/** The Gates tab of an OPEN log, from the listings the provider holds. */
-async function showGates(log: RoundsLogPanel, panel: PanelProvider): Promise<void> {
-  if (log.isOpen) {
-    log.showGates(await regionOr('gates', () => gateLogHtml(...panel.gateListings())));
-  }
-}
-
-/** Keeps an OPEN log current while a round runs. Nothing is read when nobody is looking. */
-async function refreshRoundsLog(log: RoundsLogPanel, panel: PanelProvider, force = false): Promise<void> {
-  if (!log.isOpen) {
-    return;
-  }
-  // Everything below is of ONE database: the one that is shown now. Another one may be chosen while this is built.
-  const shown = panel.roundStores.shown();
-  const fresh = await logOf(panel, shown);
-  // Each tab built on its own: one that throws becomes a sentence in its own place and the push still
-  // runs. Built inline as arguments, an unpriced consultation's TypeError skipped this whole call, and
-  // the date switch and *What it keeps missing* stopped answering with it (2026-09-23).
-  const usage = await regionOr('spending', () => panel.usageTab());
-  const spots = await regionOr('blind-spot', () => blindSpotsHtml(fresh, panel.spotsPeriod()));
-  const consultations = await regionOr('consultations', () => panel.consultationsTab(fresh, shown.token));
-  // The Questions tab: what `--log` carried of question_consults — none from an older server, which is an empty tab.
-  const qconsults = await regionOr('questions', async () => qconsultLogHtml(fresh.questions ?? []));
-  const team = teamRegion(panel);
-  const rows = await logRows(panel, fresh, shown);
-  // Last: a listing that landed while the rest was read has been pushed already, and must not be taken back.
-  const gates = await regionOr('gates', () => gateLogHtml(...panel.gateListings()));
-  if (!isStillShown(panel, shown)) {
-    return; // the press or the look that changed it draws the page itself, and this one must not land after it
-  }
-  log.update(
-    rows,
-    usage,
-    force,
-    spots,
-    fresh.totals,
-    consultations,
-    qconsults,
-    team,
-    gates,
-    storesPush(panel, panel.roundStores.shown()));
-}
-
-/** An answer about the databases: the cards alone, unless the rows are other ones now. A page with ten databases is not built ten times. */
-async function storesLanded(log: RoundsLogPanel, panel: PanelProvider): Promise<void> {
-  if (!log.isOpen) {
-    return;
-  }
-  const now = storesPush(panel, panel.roundStores.shown());
-  if (log.holds(now)) {
-    log.showStores(now);
-  } else {
-    await refreshRoundsLog(log, panel);
-  }
-}
-
-const isStillShown = (panel: PanelProvider, { token, version }: ShownStore): boolean => {
-  const now = panel.roundStores.shown();
-
-  return now.token === token && now.version === version;
-};
-
-const storesPush = ({ roundStores }: PanelProvider, { token, version, store }: ShownStore): StoresPush =>
-  ({ token, version, html: storesHtml({ stores: roundStores.cards(), shown: store, offer: roundStores.offer(), problem: roundStores.problem() }) });
-
-const logOf = async (panel: PanelProvider, { read }: ShownStore): Promise<DbLog> => (read === undefined ? panel.roundsLog() : read.log);
 
 /** The reads of a round go to the database that its row was drawn from. */
 const findingsOf = (panel: PanelProvider, store: string): FindingsReader => (isOwnToken(store)
   ? whileOwn(() => panel.roundStores.isOwnNow(store), { one: (key) => panel.roundFindings(key.sessionId, key.stage, key.number), many: (keys, stop) => panel.roundFindingsMany(keys, stop) })
   : { one: (key) => panel.roundStores.findings(store, key), many: (keys, stop) => panel.roundStores.findingsMany(store, keys, stop) });
-
-/** The Team server tab's push, or — when it cannot be built — no tab at all, said where errors are found. */
-function teamRegion(panel: PanelProvider): TeamPush {
-  try {
-    return panel.teamTabPush();
-  } catch (reason: unknown) {
-    console.error('ConnectOtherAIs: the rounds log could not build its Team server tab', reason);
-
-    return NO_TEAM_PUSH;
-  }
-}
-
-/**
- * Every row the log shows: the review rounds and the conversations, in one table, newest first.
- *
- * <p>One function because there are two call sites — the first paint and every tick after it — and
- * they must not drift. The first paint used to pass `undefined` for the database and the tick a real
- * one, and that difference is the whole of what varies between them; everything else being written
- * out twice is how a column ends up on one of the two.</p>
- *
- * <p><b>The same {@link PanelProvider.modelPrice} prices both halves.</b> A conversation and a review
- * round on one model are then worked out by one rule, which is the point of merging them into one
- * table at all: the answer to "what did today cost" is a sum, and a sum of two differently-derived
- * numbers is not one.</p>
- */
-async function logRows(panel: PanelProvider, database: DbLog | undefined, { read }: Pick<ShownStore, 'read'> = {}): Promise<LogRow[]> {
-  const priceOf = await panel.modelPrice();
-
-  return mergedRows(
-    rowsFrom(
-      // A database of another folder brings its rounds with it; the ledger here knows nothing of them.
-      read === undefined ? await readSessions() : read.sessions, Date.now(), priceOf, read === undefined ? await panel.usageLines() : [], database, panel.vendorIds()),
-    chatRows(await panel.chatLines(), priceOf),
-  );
-}
 
 /**
  * The three fields the rounds database keys a round by, checked rather than asserted.
@@ -1506,38 +1386,6 @@ async function countLines(file: vscode.Uri): Promise<number> {
   } catch {
     return 0;
   }
-}
-
-/**
- * The server's own session files, from the ONE place that knows where they are.
- *
- * <p>It used to resolve the directory here, for a third time in this product and differently from
- * both of the others: it read `COAI_DATA_DIR` raw, ignored `COAI_DATA_SIDE` entirely, and did not
- * trim. On a side-partitioned installation that read `<root>/sessions` while everything else wrote
- * `<root>/<side>/sessions`, so the rounds-log page listed somebody else's sessions or none.</p>
- *
- * <p>The settings layer made it worse rather than exposing it: a directory chosen in the panel lives
- * in a setting, which a `process.env` read cannot see at all — so this would have gone on reading
- * `%LOCALAPPDATA%` for every person who used the new feature. One rule, asked once.</p>
- */
-async function readSessions(): Promise<SessionFile[]> {
-  const sessionsDir = vscode.Uri.joinPath(dataDir(), 'sessions');
-  const sessions: SessionFile[] = [];
-  try {
-    for (const [name, kind] of await vscode.workspace.fs.readDirectory(sessionsDir)) {
-      if (kind !== vscode.FileType.File || !name.endsWith('.json')) {
-        continue;
-      }
-      const bytes = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(sessionsDir, name));
-      const session = parseSession(new TextDecoder().decode(bytes));
-      if (session !== undefined) {
-        sessions.push(session);
-      }
-    }
-  } catch {
-    // No data dir yet — an empty view says so honestly.
-  }
-  return sessions;
 }
 
 /**

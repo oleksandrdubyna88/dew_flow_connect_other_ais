@@ -26,6 +26,7 @@ import {
 import { PLAIN_TEXT, TEXT_CONTROLS_CSS, textControlsHtml, textControlsScript, textControlsStyle, type TextSettings } from './textControls';
 import { escapeHtml, jsonForScript } from './webviewHtml';
 import { BUTTONS_CSS } from './buttonsStyle';
+import type { Filling } from './sessionFiles';
 import { OWN } from './roundStores';
 import { STORES_CSS, STORES_SCRIPT } from './roundStoresHtml';
 import { CONSULT_STATS_CSS, CONSULT_STATS_SCRIPT } from './consultStatsPage';
@@ -734,13 +735,45 @@ export const USAGE_NOT_CAPTURED = 'usage not captured';
  */
 function linesOf(round: RoundRecord, usage: readonly UsageEntry[], nowMs: number): readonly UsageEntry[] {
   const from = round.startedUtc ?? '';
-  if (from.length === 0 || usage.length === 0) {
+  const lines = stagesOf(usage).get(round.stage.toLowerCase());
+  if (from.length === 0 || lines === undefined) {
     return [];
   }
   const to = round.completedUtc.length > 0 ? round.completedUtc : new Date(nowMs).toISOString();
 
-  return usage.filter(
-    (line) => line.utc >= from && line.utc <= to && line.stage.toLowerCase() === round.stage.toLowerCase());
+  return lines.slice(firstWhere(lines, (utc) => utc >= from), firstWhere(lines, (utc) => utc > to));
+}
+
+/** The ledger by stage and in time, once for each list: thousands of rounds look for their lines in tens of thousands. */
+const STAGES = new WeakMap<readonly UsageEntry[], ReadonlyMap<string, readonly UsageEntry[]>>();
+
+function stagesOf(usage: readonly UsageEntry[]): ReadonlyMap<string, readonly UsageEntry[]> {
+  const known = STAGES.get(usage);
+  if (known !== undefined) {
+    return known;
+  }
+  const stages = new Map<string, UsageEntry[]>();
+  for (const line of [...usage].sort(inTime)) {
+    const stage = line.stage.toLowerCase();
+    stages.set(stage, stages.get(stage) ?? []);
+    stages.get(stage)!.push(line);
+  }
+  STAGES.set(usage, stages);
+
+  return stages;
+}
+
+const inTime = (a: UsageEntry, b: UsageEntry): number => Number(a.utc > b.utc) - Number(a.utc < b.utc);
+
+/** Where the first line stands whose time is `late`; the lines are in time. */
+function firstWhere(lines: readonly UsageEntry[], late: (utc: string) => boolean): number {
+  let [low, high] = [0, lines.length];
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    [low, high] = late(lines[middle]!.utc) ? [low, middle] : [middle + 1, high];
+  }
+
+  return low;
 }
 
 /** Whether the priced lines add up to what the round said it used, within a fiftieth. */
@@ -1367,13 +1400,21 @@ function defendedHtml(defended: readonly DbFinding[]): string {
  * round, twice.) A section still reading this after `STILL_NOTHING_MS` replaces it with what went
  * wrong; see the page script.</p>
  */
-function waitingFor(): string {
-  return '<div class="empty">Reading the log…</div>';
-}
+export const READING_HTML = '<div class="empty">Reading the log…</div>';
 
 
 /** What `--log` answers at most: `RoundsQuery` bounds the consultations by the rounds' own limit. */
 export const CONSULTATIONS_SHOWN = PAGE_SIZE;
+
+/** What the empty table says: nothing is there only when everything was read. */
+const EMPTY_WORDS: Readonly<Record<Filling, string>> = {
+  '': 'No rounds yet. A session appears once an AI calls <code>open</code> for a repository and branch.',
+  reading: 'Reading the log…',
+  unread: 'The session files could not be read.',
+};
+
+/** The same beside the count, when there are rows. */
+const COUNT_WORDS: Readonly<Record<Filling, string>> = { '': '', reading: ' · reading…', unread: ' · some session files could not be read' };
 
 export function roundsLogHtml(
   rows: readonly LogRow[],
@@ -1381,7 +1422,7 @@ export function roundsLogHtml(
   usageHtml = '',
   spotsHtml = '',
   totals: DbTotals = EMPTY_TOTALS,
-  { consultations: consultationsHtmlText = '', qconsults: qconsultsHtmlText = '', text = PLAIN_TEXT, store = OWN }: { readonly consultations?: string; readonly qconsults?: string; readonly text?: TextSettings; readonly store?: string } = {},
+  { consultations: consultationsHtmlText = '', qconsults: qconsultsHtmlText = '', text = PLAIN_TEXT, store = OWN, filling = '' }: { readonly consultations?: string | undefined; readonly qconsults?: string | undefined; readonly text?: TextSettings; readonly store?: string; readonly filling?: Filling } = {},
 ): string {
   const headers = COLUMNS
     .map((c) => (c.sortable === false
@@ -1616,7 +1657,7 @@ ${BUSY_BAR}
   <tbody id="rows"></tbody>
 </table>
 </div>
-<div id="empty" class="empty"${rows.length === 0 ? '' : ' hidden'}>No rounds yet. A session appears once an AI calls <code>open</code> for a repository and branch.</div>
+<div id="empty" class="empty"${rows.length === 0 ? '' : ' hidden'}>${EMPTY_WORDS[filling]}</div>
 <div class="pager">
   <button type="button" class="secondary" id="prev">◀ Newer</button>
   <button type="button" class="secondary" id="next">Older ▶</button>
@@ -1625,12 +1666,12 @@ ${BUSY_BAR}
 <div id="recorded" class="hint"></div>
 <div class="hint">Opens on <b>today</b> — <b>All dates</b> clears the range, and the pickers take a time as well as a day. Cost is <b>in / out / total</b> — <code>~</code> means worked out from a public price list rather than billed, <code>+</code> means one reviewer's model had no listed price so the total is a floor. <b>Took</b> is how long the reviewers ran and, after a <code>&#183;</code>, how long the deciding took — from the round finishing to its last decision; one number alone means nobody has decided it yet. Click a column to sort, a row to see its reviewers. The table advances by itself while a round runs; your sort, filters and search stay.</div>
 </section>
-<section id="tab-consultations" data-section="consultations" hidden>${periodButtonsHtml('consultations', DEFAULT_PERIOD)}<div id="consultations-none" class="empty" hidden>No consultation in this period — All shows every one.</div><div id="consultations-body">${consultationsHtmlText || waitingFor()}</div></section>
-<section id="tab-questions" data-section="questions" hidden><div id="qconsults-body">${qconsultsHtmlText || waitingFor()}</div></section>
-<section id="tab-gates" data-section="gates" hidden><div id="gates-body">${waitingFor()}</div></section>
-<section id="tab-usage" data-section="usage" hidden><div id="usage-body">${usageHtml || waitingFor()}</div></section>
-<section id="tab-spots" data-section="spots" hidden><div id="spots-body">${spotsHtml || waitingFor()}</div></section>
-${teamSectionHtml(waitingFor())}
+<section id="tab-consultations" data-section="consultations" hidden>${periodButtonsHtml('consultations', DEFAULT_PERIOD)}<div id="consultations-none" class="empty" hidden>No consultation in this period — All shows every one.</div><div id="consultations-body">${consultationsHtmlText || READING_HTML}</div></section>
+<section id="tab-questions" data-section="questions" hidden><div id="qconsults-body">${qconsultsHtmlText || READING_HTML}</div></section>
+<section id="tab-gates" data-section="gates" hidden><div id="gates-body">${READING_HTML}</div></section>
+<section id="tab-usage" data-section="usage" hidden><div id="usage-body">${usageHtml || READING_HTML}</div></section>
+<section id="tab-spots" data-section="spots" hidden><div id="spots-body">${spotsHtml || READING_HTML}</div></section>
+${teamSectionHtml(READING_HTML)}
 <script nonce="${nonce}">
 (function () {
   // A page that fails must say so on the page. The first release of this page came up as a header
@@ -1662,6 +1703,10 @@ ${teamSectionHtml(waitingFor())}
   // The Team server tab is always waiting: its figures only ever arrive by push.
   var WAITING = ${jsonForScript({ usage: usageHtml === '', spots: spotsHtml === '', consultations: consultationsHtmlText === '', qconsults: qconsultsHtmlText === '', gates: true, team: true })};
   var ROWS = ${jsonForScript(rows)};
+  // Whether the session files are all read: 'reading', 'unread' (some could not be), or nothing.
+  var FILLING = ${jsonForScript(filling)};
+  var EMPTY_WORDS = ${jsonForScript(EMPTY_WORDS)};
+  var COUNT_WORDS = ${jsonForScript(COUNT_WORDS)};
   // Assigned, never declared: the extension ships BUNDLED and minified, and a minifier renames a
   // function that is not a top-level export — so the declaration this embedded read
   // "function m(a, b, c, d)" in the VSIX while the page called rowMatches(). It worked from the
@@ -1684,6 +1729,12 @@ ${teamSectionHtml(waitingFor())}
     // that hides a selected row does not unmake it — only the row leaving the loaded set does.
     selected: {},
   };
+  /** Conversations come from another file than rounds: they are no reason to leave the Rounds tab without a word. */
+  function emptyLine() {
+    var some = state.view === 'rounds' ? ROWS.some(function (r) { return inView(r, 'rounds'); }) : ROWS.length > 0;
+    document.getElementById('empty').hidden = some;
+    document.getElementById('empty').innerHTML = EMPTY_WORDS[FILLING];
+  }
   var PAGE_SIZE = ${PAGE_SIZE};
   // Derived from the column list rather than typed as a literal: an opened row's detail spans the
   // whole table, and a hand-written colspan is a number that silently stops matching the day a
@@ -1915,13 +1966,14 @@ ${teamSectionHtml(waitingFor())}
     var live = {};
     for (var l = 0; l < ROWS.length; l++) { live[ROWS[l].key] = true; }
     for (var gone in state.selected) {
-      if (!live[gone]) { delete state.selected[gone]; }
+      // While files are read a row may only not be there YET.
+      if (!live[gone] && !FILLING) { delete state.selected[gone]; }
     }
     document.getElementById('rows').innerHTML = html;
-    document.getElementById('empty').hidden = ROWS.length > 0;
-    document.getElementById('count').textContent = matched.length === ROWS.length
+    emptyLine();
+    document.getElementById('count').textContent = (matched.length === ROWS.length
       ? ROWS.length + ' round' + (ROWS.length === 1 ? '' : 's')
-      : matched.length + ' of ' + ROWS.length + ' rounds match';
+      : matched.length + ' of ' + ROWS.length + ' rounds match') + (state.view === 'rounds' ? COUNT_WORDS[FILLING] : '');
     // What the button SAYS is the count, and it says when part of the selection is out of sight:
     // exporting more than you can see is fine, being unaware of it is not.
     var picked = Object.keys(state.selected);
@@ -2406,6 +2458,7 @@ ${TEAM_TAB_SCRIPT}
     // outlived every push that knew better. (Code round, CodeRabbit.)
     // The rows of ANOTHER database carry nothing over: what was open, ticked or read was of the one before.
     var other = storePushed(message);
+    FILLING = message.filling || '';
     var held = {};
     for (var h = 0; h < ROWS.length && !other; h++) {
       var was = ROWS[h].foundState;
@@ -2417,7 +2470,7 @@ ${TEAM_TAB_SCRIPT}
         ? r
         : Object.assign({}, r, { found: was.found, foundState: was.foundState, orders: was.orders });
     });
-    try { if (other) { ownOnly(); datesFit(); facetsFit(); } render(); if (other) { arrived(); } } catch (e) { failed(String(e && e.message ? e.message : e)); }
+    try { if (other) { ownOnly(); datesFit(); } facetsFit(!other); render(); placeLine(); if (other) { arrived(); } } catch (e) { failed(String(e && e.message ? e.message : e)); }
   });
   // The listener is attached, so from this moment a push can actually be RECEIVED. Until this word
   // the panel sends nothing: postMessage answers true for a webview that merely exists, and one
