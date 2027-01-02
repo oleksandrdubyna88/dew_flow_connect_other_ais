@@ -73,8 +73,11 @@ internal sealed record RosterFrame(
     /// stage, every turn of it — the row's own minutes, else the environment's, else the module's calibrated default. A
     /// CLI reviewer and every other stage keep the derived cap — null — because the limit was measured on hosted models.
     /// </summary>
-    public TimeSpan? CapFor(IReviewerRuntime runtime, ApiRowView api) =>
-        Stage == Stage.FeatureReview && runtime is ApiRuntime ? TimeSpan.FromMinutes(api.Effective.ReviewMinutes) : null;
+    public TimeSpan? CapFor(IReviewerRuntime runtime, ApiRowView api) => CapOn(Stage, runtime, api);
+
+    /// <inheritdoc cref="CapFor"/>
+    public static TimeSpan? CapOn(Stage stage, IReviewerRuntime runtime, ApiRowView api) =>
+        stage == Stage.FeatureReview && runtime is ApiRuntime ? TimeSpan.FromMinutes(api.Effective.ReviewMinutes) : null;
 }
 
 /// <summary>

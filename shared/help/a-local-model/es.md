@@ -1,4 +1,4 @@
-<!-- en: 107965049060 -->
+<!-- en: 78efcaa29132 -->
 <!-- words: local, modelo local, ollama, vllm, lm studio, gpu, tarjeta gráfica, sin conexión, privado, equipo propio, gratis, endpoint, dirección, puerto, 11434, wsl, mirrored, ventana de contexto -->
 # Un modelo en su propio equipo
 
@@ -22,7 +22,7 @@ Puede revisar planes, código, documentos y funcionalidades, responder a `cons`,
 - Elija el modelo en la tarjeta. La lista es la que da su motor.
 - Marque en **Use for** (usar para) lo que hará el modelo.
 
-La tarjeta busca Ollama en el puerto 11434 y vLLM en el puerto 8000 de este equipo. Las revisiones sin dirección van siempre al puerto 11434. Por eso, con vLLM o con un motor en otro puerto, abra **Connection** (conexión) en la tarjeta y escriba la dirección, por ejemplo `http://127.0.0.1:8000/v1`.
+La tarjeta busca Ollama en el puerto 11434 y vLLM en el puerto 8000 de este equipo. Una revisión sin dirección va al puerto 11434. Si allí no funciona nada, va al puerto 8000, pero solo cuando el motor de ese puerto ofrece el modelo de la tarjeta. Si funcionan los dos motores, o con un motor en otro puerto, abra **Connection** (conexión) en la tarjeta y escriba la dirección, por ejemplo `http://127.0.0.1:8000/v1`.
 
 Pulse **✓ Check** (comprobar) para hacerle al modelo una pregunta real.
 
