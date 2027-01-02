@@ -45,14 +45,15 @@ internal sealed class CliUpdaterHost : IDisposable
     public CliMailbox Mailbox(TimeSpan? pickUp = null) => new(Clis, Requests, pickUp ?? TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(20));
 
     /// <summary>A server on this machine. Another call is the same machine after a restart.</summary>
-    public CliUpdates Server(TimeSpan? pickUp = null, Func<DateTimeOffset, bool>? reviewsRun = null)
+    public CliUpdates Server(TimeSpan? pickUp = null, TimeSpan? quick = null)
     {
         var files = new JsonFileStore();
 
         return new CliUpdates(
             Mailbox(pickUp),
             new CliTrial(new VendorCatalogHost(Data), new SlotRegistry(Data, files), new ProcessLauncher()),
-            new CliUpdatesHost(Data, files, _stop.Token) { SearchPath = SearchPath, ReviewsRunSinceBefore = reviewsRun ?? (_ => false) });
+            new CliUpdatesHost(Data, files, _stop.Token) { SearchPath = SearchPath, ReviewsRunSinceBefore = _ => false },
+            quick);
     }
 
     /// <summary>What the vendor publishes from now on. <paramref name="review"/> is what its program does when it is asked for a review.</summary>
@@ -78,6 +79,13 @@ internal sealed class CliUpdaterHost : IDisposable
             await Task.Delay(20);
         }
     });
+
+    /// <summary>An installation by hand, as the set-up does it: no server and no request.</summary>
+    public void Install(string version)
+    {
+        Publish(version);
+        Updater($"install_by_hand {Cli}");
+    }
 
     public void Updater(string call)
     {

@@ -26,9 +26,13 @@ public sealed class CliTrial(VendorCatalogHost catalog, SlotRegistry slots, IPro
             return $"The prepared program says it is version '{said}' and not {version}.";
         }
 
-        var vendors = catalog.Current.Vendors.Where(v => string.Equals(v.Runtime, runtime, StringComparison.OrdinalIgnoreCase)).ToList();
+        var known = catalog.Current;
+        var vendors = known.Vendors.Where(v => string.Equals(v.Runtime, runtime, StringComparison.OrdinalIgnoreCase)).ToList();
 
-        return vendors.Count == 0 ? string.Empty : await ReviewAsync(vendors, entry, by, ct);
+        // No vendor uses this CLI: nothing to try, and nothing to break. With a broken file that is not known, so it is not assumed.
+        return vendors.Count > 0 ? await ReviewAsync(vendors, entry, by, ct)
+            : known.Error.Length > 0 ? $"No trial review was possible: {known.Error}"
+            : string.Empty;
     }
 
     private async Task<string> SaysAsync(string runtime, string entry, CancellationToken ct)

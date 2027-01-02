@@ -25,14 +25,17 @@ TOOLS=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 LEAST_FREE_KB=$((2 * 1024 * 1024))
 INSTALL_LIMIT=900
 
-OP='' ACTION='' CLI='' VERSION='' PREVIOUS=''
+OP='' ACTION='' CLI='' VERSION=''
 
 # ── the answer ───────────────────────────────────────────────────────────────────────────
 # One reason CODE, and never a vendor's own text: what an installer prints is not ours to show on a page.
 # It is in `journalctl -u coai-cli-updater`.
 report() {
     local step=$1 reason=${2:-} file="$CLIS/status/$OP.$ACTION"
-    printf 'step=%s\nreason=%s\nversion=%s\nprevious=%s\n' "$step" "$reason" "$VERSION" "$PREVIOUS" >"$file.tmp" && mv -f "$file.tmp" "$file"
+    # A finished request is no longer a running one, and that is said BEFORE the answer: from the answer on the server works with
+    # the prepared version, and `--closed` must not take it away from under a trial review.
+    if [[ $step == done || $step == failed ]]; then rm -f "$CLIS/running"; fi
+    printf 'step=%s\nreason=%s\nversion=%s\n' "$step" "$reason" "$VERSION" >"$file.tmp" && mv -f "$file.tmp" "$file"
     printf 'cli-updater: %s %s %s: %s %s\n' "$OP" "$ACTION" "$CLI" "$step" "$reason" >&2
 }
 
@@ -93,7 +96,8 @@ prepare() {
     report checking
     rm -rf "$folder/.tmp"
     if ! make_entry "$folder"; then rm -rf "$folder"; report failed no_program; return; fi
-    chmod -R a+rX,u-s,g-s "$folder"
+    # Whatever an installer left: everybody may run it, nobody else may change it.
+    if ! chmod -R a+rX,go-w,u-s,g-s "$folder"; then rm -rf "$folder"; report failed not_written; return; fi
     VERSION=$(version_of "$release")
     if [ -z "$VERSION" ]; then rm -rf "$folder"; report failed does_not_start; return; fi
     printf '%s' "$VERSION" >"$folder/VERSION"
@@ -110,7 +114,6 @@ switch() {
         if [ -n "$old" ]; then point "$CLIS/previous/$CLI" "$old" || { report failed not_written; return; }; fi
         point "$CLIS/bin/$CLI" "$release" || { report failed not_written; return; }
     fi
-    PREVIOUS=$(known_version "$(release_of "$CLIS/previous/$CLI")")
     report done
 }
 
@@ -126,7 +129,7 @@ back() {
     [[ -n $now && -n $before && $now != "$before" && -x $CLIS/releases/$before/bin/$CLI ]] || { report failed no_previous; return; }
     # Killed between the two, the version before is both of them: nothing is broken, and the newer one is installed again.
     point "$CLIS/bin/$CLI" "$before" && point "$CLIS/previous/$CLI" "$now" || { report failed not_written; return; }
-    VERSION=$(known_version "$before") PREVIOUS=$(known_version "$now")
+    VERSION=$(known_version "$before")
     report done
 }
 
@@ -143,13 +146,16 @@ clean() {
 
 # ── the requests ─────────────────────────────────────────────────────────────────────────
 # Taking a request is a RENAME out of the watched folder, and the server withdraws one with a rename too, so exactly
-# one of them gets it. (`taken` is beside `new`, in one mount: across two mounts `mv` would copy.) It is read only after that, once, into a variable: in here the server cannot swap it.
+# one of them gets it. (`taken` is beside `new`, in one mount: across two mounts `mv` would copy.) It is read once, into a variable, and only
+# that is judged: the file itself can still be changed through a handle that the server kept.
 take() { # <file in new/>
     local mine line
+    # A folder is never a request. It goes here and now, or the run fails: taken away, it might be one that nobody can delete any more.
+    if [ -d "$1" ] && [ ! -L "$1" ]; then rm -rf "$1"; [ ! -e "$1" ]; return; fi
     mine="$REQUESTS/taken/$(date +%s%N)"
     # Withdrawn a moment ago is fine; one that stays and cannot be moved is not, and is not tried for ever.
     mv -T "$1" "$mine" 2>/dev/null || { [ ! -e "$1" ] && [ ! -L "$1" ]; return; }
-    OP='' ACTION='' CLI='' VERSION='' PREVIOUS=''
+    OP='' ACTION='' CLI='' VERSION=''
     if [ -f "$mine" ] && [ ! -L "$mine" ]; then line=$(head -c 200 "$mine" | tr -d '\0'); fi
     rm -rf "$mine"
     if [[ ${line:-} =~ ^([0-9a-f]{32})\ (prepare|switch|discard|back|clean)\ (claude|codex|agy)$ ]]; then
@@ -157,7 +163,6 @@ take() { # <file in new/>
         printf '%s %s %s' "$OP" "$ACTION" "$CLI" >"$CLIS/running"
         report started
         "$ACTION"
-        rm -f "$CLIS/running"
     else
         printf 'cli-updater: refused a request that is not one\n' >&2
     fi
@@ -180,7 +185,6 @@ closed() {
     if { read -r OP ACTION CLI <"$CLIS/running"; } 2>/dev/null || [ -n "$OP" ]; then
         if [ "$ACTION" = prepare ]; then rm -rf "${CLIS:?}/releases/$CLI-$OP"; fi
         report failed killed
-        rm -f "$CLIS/running"
     fi
 }
 

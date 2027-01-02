@@ -32,26 +32,24 @@ public sealed class CliUpdates
     /// <summary>The installer's fifteen minutes and what surrounds them. The unit itself ends after twenty.</summary>
     private static readonly TimeSpan Preparing = TimeSpan.FromMinutes(21);
 
-    private static readonly TimeSpan Quick = TimeSpan.FromMinutes(3);
-
     private static readonly Dictionary<string, string> Clis = new(StringComparer.Ordinal) { ["claude"] = "claude", ["codex"] = "codex", ["antigravity"] = "agy" };
 
     private readonly Lock _gate = new();
     private readonly CliMailbox _mailbox;
     private readonly CliTrial _trial;
     private readonly CliUpdatesHost _host;
+    private readonly TimeSpan _quick;
     private CliOperationDto? _operation;
     private DateTimeOffset _switchedUtc = DateTimeOffset.MinValue;
 
-    public CliUpdates(CliMailbox mailbox, CliTrial trial, CliUpdatesHost host)
+    public CliUpdates(CliMailbox mailbox, CliTrial trial, CliUpdatesHost host, TimeSpan? quick = null)
     {
-        (_mailbox, _trial, _host) = (mailbox, trial, host);
+        (_mailbox, _trial, _host, _quick) = (mailbox, trial, host, quick ?? TimeSpan.FromMinutes(3));
         _operation = host.Load();
         NotSetUp = mailbox.NotSetUp(host.SearchPath);
         if (_operation is { EndedUtc: null } left)
         {
-            // With the updater taken away meanwhile there is nobody to ask, and the version in use is what the PATH leads to.
-            Running = Task.Run(() => GuardedAsync(left, NotSetUp.Length == 0 ? CloseAsync : (_, _) => Task.FromResult(CliReasons.Sentence(CliReasons.Interrupted))));
+            Running = Task.Run(() => GuardedAsync(left, CloseAsync));
         }
     }
 
@@ -77,7 +75,7 @@ public sealed class CliUpdates
     public IReadOnlyDictionary<string, string> Previous() =>
         NotSetUp.Length > 0
             ? new Dictionary<string, string>()
-            : Clis.Select(c => (Runtime: c.Key, Version: _mailbox.PreviousVersion(c.Value)))
+            : Clis.Select(c => (Runtime: c.Key, Version: _mailbox.VersionOf(_mailbox.Previous(c.Value))))
                 .Where(c => c.Version.Length > 0)
                 .ToDictionary(c => c.Runtime, c => c.Version, StringComparer.Ordinal);
 
@@ -89,12 +87,6 @@ public sealed class CliUpdates
         }
 
         var cli = Clis[runtime];
-        var to = kind == Back ? _mailbox.PreviousVersion(cli) : string.Empty;
-        if (kind == Back && to.Length == 0)
-        {
-            return new CliStart.Impossible(CliReasons.Sentence("no_previous"));
-        }
-
         lock (_gate)
         {
             if (_operation is { EndedUtc: null } running)
@@ -102,7 +94,16 @@ public sealed class CliUpdates
                 return new CliStart.Busy(running);
             }
 
-            var begun = new CliOperationDto(Guid.NewGuid().ToString("N"), runtime, kind, by, DateTimeOffset.UtcNow, "waiting", _mailbox.VersionInUse(cli), to);
+            var id = Guid.NewGuid().ToString("N");
+            // Looked up in here: the operation that ended a moment ago may have changed what "the one before" is.
+            var release = kind == Back ? _mailbox.Previous(cli) : CliMailbox.ReleaseOf(id, cli);
+            if (release.Length == 0)
+            {
+                return new CliStart.Impossible(CliReasons.Sentence("no_previous"));
+            }
+
+            var begun = new CliOperationDto(
+                id, runtime, kind, by, DateTimeOffset.UtcNow, "waiting", _mailbox.VersionInUse(cli), _mailbox.VersionOf(release), Release: release);
             // On disk before anybody is told, and before the updater is asked: a server that stops now finds it again.
             _host.Save(begun);
             _operation = begun;
@@ -137,7 +138,7 @@ public sealed class CliUpdates
         {
             return prepared.Reason == CliReasons.NobodyAnswers
                 ? CliReasons.Sentence(prepared.Reason)
-                : await ThrownAwayAsync(operation, cli, CliReasons.Sentence(prepared.Reason));
+                : await ThrownAwayAsync(operation, cli, CliReasons.Sentence(prepared.Reason), after: prepared);
         }
 
         Move(o => o with { Step = "trying", To = prepared.Version });
@@ -150,21 +151,23 @@ public sealed class CliUpdates
 
         return await _trial.RunAsync(operation.Runtime, _mailbox.EntryOf(operation.Id, cli), prepared.Version, operation.By, _host.Stopping) is { Length: > 0 } why
             ? await ThrownAwayAsync(operation, cli, why)
-            : await SwitchAsync(operation, cli);
+            : await SwitchAsync(operation, cli, "switch");
     }
 
-    private async Task<string> SwitchAsync(CliOperationDto operation, string cli)
+    private Task<string> BackAsync(CliOperationDto operation, string cli) => SwitchAsync(operation, cli, "back");
+
+    private async Task<string> SwitchAsync(CliOperationDto operation, string cli, string action)
     {
         Move(o => o with { Step = "switching" });
-        var answer = await _mailbox.AskAsync(operation.Id, "switch", cli, Quick, null, _host.Stopping);
+        var answer = await _mailbox.AskAsync(operation.Id, action, cli, _quick, null, _host.Stopping);
         if (!answer.Done)
         {
             // Not "it failed": a lost answer may hide a switch that was made. Throwing away is done after it, and never touches a version
             // in use, so when this returns the link has its last word.
-            await DiscardAsync(operation, cli);
+            await DiscardAsync(operation, cli, answer);
         }
 
-        if (_mailbox.InUse(cli) != CliMailbox.ReleaseOf(operation.Id, cli))
+        if (!Happened(operation, cli))
         {
             return CliReasons.Sentence(answer.Reason);
         }
@@ -175,42 +178,38 @@ public sealed class CliUpdates
         return string.Empty;
     }
 
-    private async Task<string> BackAsync(CliOperationDto operation, string cli)
-    {
-        Move(o => o with { Step = "switching" });
-        var answer = await _mailbox.AskAsync(operation.Id, "back", cli, Quick, null, _host.Stopping);
-        if (_mailbox.VersionInUse(cli) != operation.To)
-        {
-            return CliReasons.Sentence(answer.Reason);
-        }
-
-        Switched(operation.Runtime);
-
-        return string.Empty;
-    }
+    private bool Happened(CliOperationDto operation, string cli) => _mailbox.InUse(cli) == operation.Release;
 
     /// <summary>An operation of the server before this one: nothing is tried again, it is only brought to a true end.</summary>
     private async Task<string> CloseAsync(CliOperationDto operation, string cli)
     {
+        // Whatever the set-up looks like now: what nobody took yet must not run later.
         _mailbox.WithdrawAll();
-        // The updater does one thing after another, so once this is done nothing of that operation is at work any more.
-        await _mailbox.AskAsync(operation.Id, "discard", cli, Preparing, null, _host.Stopping, wait: Preparing);
-        var finished = operation.Kind == Back
-            ? _mailbox.VersionInUse(cli) == operation.To
-            : _mailbox.InUse(cli) == CliMailbox.ReleaseOf(operation.Id, cli);
+        if (NotSetUp.Length > 0)
+        {
+            // The set-up was taken away meanwhile: there is nobody to ask, and no version from there is what runs here.
+            return CliReasons.Sentence(CliReasons.Interrupted);
+        }
 
-        return finished ? string.Empty : CliReasons.Sentence(CliReasons.Interrupted);
+        await DiscardAsync(operation, cli, CliAnswer.Not(CliReasons.TookTooLong));
+
+        return Happened(operation, cli) ? string.Empty : CliReasons.Sentence(CliReasons.Interrupted);
     }
 
-    private async Task<string> ThrownAwayAsync(CliOperationDto operation, string cli, string why)
+    private async Task<string> ThrownAwayAsync(CliOperationDto operation, string cli, string why, CliAnswer? after = null)
     {
-        await DiscardAsync(operation, cli);
+        await DiscardAsync(operation, cli, after);
 
         return why;
     }
 
-    private Task<CliAnswer> DiscardAsync(CliOperationDto operation, string cli) =>
-        _mailbox.AskAsync(operation.Id, "discard", cli, Quick, null, _host.Stopping);
+    /// <summary>Throws the prepared version away, unless it is in use, and is the last thing the updater does for this operation.</summary>
+    /// <param name="after">
+    /// The answer before this one. When that request was taken and never answered it may still be at work: the updater does one thing after
+    /// another, so this waits behind it for as long as systemd lets it run. Ending sooner would say "failed" of a switch that is still coming.
+    /// </param>
+    private Task<CliAnswer> DiscardAsync(CliOperationDto operation, string cli, CliAnswer? after = null) =>
+        _mailbox.AskAsync(operation.Id, "discard", cli, _quick, null, _host.Stopping, after?.Reason == CliReasons.TookTooLong ? Preparing : null);
 
     /// <summary>
     /// Removes what is neither in use nor one press away. Not while a review runs that began before the switch BEFORE this one: it may use
@@ -220,7 +219,7 @@ public sealed class CliUpdates
     {
         if (!_host.ReviewsRunSinceBefore(_switchedUtc))
         {
-            await _mailbox.AskAsync(operation.Id, "clean", cli, Quick, null, _host.Stopping);
+            await _mailbox.AskAsync(operation.Id, "clean", cli, _quick, null, _host.Stopping);
         }
     }
 

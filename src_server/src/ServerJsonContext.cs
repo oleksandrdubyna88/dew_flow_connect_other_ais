@@ -135,6 +135,7 @@ public sealed record ManageDto(
 /// <param name="Kind"><c>update</c> or <c>back</c>.</param>
 /// <param name="Step"><c>waiting</c>, <c>downloading</c>, <c>checking</c>, <c>trying</c> (one review), <c>switching</c>, then <c>done</c> or <c>failed</c>.</param>
 /// <param name="Reason">Why it failed, as a sentence. The version that was in use still is.</param>
+/// <param name="Release">The folder of the version it brings into use. Two of them can hold the same version number, so this decides what happened.</param>
 public sealed record CliOperationDto(
     string Id,
     string Runtime,
@@ -145,7 +146,8 @@ public sealed record CliOperationDto(
     string From = "",
     string To = "",
     string Reason = "",
-    DateTimeOffset? EndedUtc = null);
+    DateTimeOffset? EndedUtc = null,
+    string Release = "");
 
 /// <summary>A CLI change that was not begun. <paramref name="Running"/> is the one in its way, if that is the reason.</summary>
 public sealed record CliConflictDto(

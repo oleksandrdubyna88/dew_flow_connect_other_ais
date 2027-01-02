@@ -55,6 +55,7 @@ public sealed class TheModelListIsChangedFromOutsideTests
     [Theory]
     [InlineData("""[{ "id": "codex", "runtime": "codex", "models": ["gpt-6.3-mini"], "slots": ["a"] }]""", "stale_revision")]
     [InlineData("""[{ "id": "codex", "runtime": "codex", "models": [""", "file_invalid")]
+    [InlineData("""[{ "id": "codex", "runtime": "codex", "models": ["gpt-6.3-mini"], "slots": ["a"] }, null]""", "file_invalid")]
     public async Task AnEditMadeOnTheMachineMeanwhileIsNeverOverwritten(string edited, string reason)
     {
         using var server = Server();

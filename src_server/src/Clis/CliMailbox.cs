@@ -4,9 +4,9 @@ namespace CoaiServer;
 
 /// <summary>What the updater answered to one request.</summary>
 /// <param name="Reason">One of the updater's own codes (<see cref="CliReasons"/>), never a text of a vendor.</param>
-public sealed record CliAnswer(bool Done, string Reason, string Version, string Previous)
+public sealed record CliAnswer(bool Done, string Reason, string Version)
 {
-    public static CliAnswer Not(string reason) => new(false, reason, string.Empty, string.Empty);
+    public static CliAnswer Not(string reason) => new(false, reason, string.Empty);
 }
 
 /// <summary>The folders that this server and <c>deploy/cli-updater/coai-cli-updater.sh</c> share (issue #1292).</summary>
@@ -51,9 +51,9 @@ public sealed partial class CliMailbox(string clis, string requests, TimeSpan? p
 
     public string VersionInUse(string cli) => VersionOf(InUse(cli));
 
-    /// <summary>The version one press away, or empty when there is none to go back to.</summary>
-    public string PreviousVersion(string cli) =>
-        Target(Path.Combine(clis, "previous", cli)) is { } previous && previous != InUse(cli) ? VersionOf(previous) : string.Empty;
+    /// <summary>The release one press away, or empty when there is none to go back to.</summary>
+    public string Previous(string cli) =>
+        Target(Path.Combine(clis, "previous", cli)) is var previous && previous != InUse(cli) && VersionOf(previous).Length > 0 ? previous : string.Empty;
 
     /// <summary>Asks for one thing and waits until the updater has done it, has failed, or has not answered in time.</summary>
     /// <param name="wait">How long it may stay untaken. Longer than usual only where an earlier request may still be at work.</param>
@@ -85,7 +85,7 @@ public sealed partial class CliMailbox(string clis, string requests, TimeSpan? p
     /// <summary>Takes back everything the updater has not taken yet. For a server that starts and finds work of the one before it.</summary>
     public void WithdrawAll()
     {
-        foreach (var waiting in Directory.EnumerateFiles(Watched).ToList())
+        foreach (var waiting in Directory.Exists(Watched) ? Directory.GetFiles(Watched) : [])
         {
             Withdrawn(Path.GetFileName(waiting));
         }
@@ -141,7 +141,7 @@ public sealed partial class CliMailbox(string clis, string requests, TimeSpan? p
         var step = said.GetValueOrDefault("step", "started");
 
         return (step, step is "done" or "failed"
-            ? new CliAnswer(step == "done", said.GetValueOrDefault("reason", string.Empty), Clean(said.GetValueOrDefault("version")), Clean(said.GetValueOrDefault("previous")))
+            ? new CliAnswer(step == "done", said.GetValueOrDefault("reason", string.Empty), Clean(said.GetValueOrDefault("version")))
             : null);
     }
 
@@ -161,7 +161,7 @@ public sealed partial class CliMailbox(string clis, string requests, TimeSpan? p
         }
     }
 
-    private string VersionOf(string release)
+    public string VersionOf(string release)
     {
         try
         {

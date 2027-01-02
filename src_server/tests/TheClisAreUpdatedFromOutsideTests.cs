@@ -124,7 +124,7 @@ public sealed class TheClisAreUpdatedFromOutsideTests : IDisposable
     {
         await WithOneInstalled();
         _host.Publish("1.1.0");
-        var open = new CliOperationDto(new string('b', 32), "claude", CliUpdates.Update, Mia, DateTimeOffset.UtcNow, "switching", "1.0.0", "1.1.0");
+        var open = new CliOperationDto(new string('b', 32), "claude", CliUpdates.Update, Mia, DateTimeOffset.UtcNow, "switching", "1.0.0", "1.1.0", Release: $"claude-{new string('b', 32)}");
         new JsonFileStore().Write(Path.Combine(_host.Data, "cli-operation.json"), open, ServerJsonContext.Default.CliOperationDto);
         foreach (var action in switched ? (string[])["prepare", "switch"] : ["prepare"])
         {
@@ -136,6 +136,72 @@ public sealed class TheClisAreUpdatedFromOutsideTests : IDisposable
 
         (restarted.Operation!.Step, InUse).Should().Be((step, inUse));
         (await Change(restarted, "1.2.0")).Step.Should().Be("done", "a restart must not leave something behind that forbids every later update");
+    }
+
+    [Fact]
+    public async Task ASwitchThatNobodyTookBeforeARestartNeverHappensAfterIt()
+    {
+        var id = new string('c', 32);
+        _host.Install("1.0.0");
+        _host.Publish("1.1.0");
+        _host.Updater($"OP={id} ACTION=prepare CLI=claude; prepare");
+        var open = new CliOperationDto(id, "claude", CliUpdates.Update, Mia, DateTimeOffset.UtcNow, "switching", "1.0.0", "1.1.0", Release: $"claude-{id}");
+        new JsonFileStore().Write(Path.Combine(_host.Data, "cli-operation.json"), open, ServerJsonContext.Default.CliOperationDto);
+        var left = Path.Combine(_host.Requests, "new", $"{id}.switch");
+        File.WriteAllText(left, $"{id} switch claude\n");
+
+        var restarted = _host.Server();
+        SpinWait.SpinUntil(() => !File.Exists(left), TimeSpan.FromSeconds(3));
+        _host.SystemdStarts();
+        await restarted.Running.WaitAsync(TimeSpan.FromSeconds(60));
+
+        (restarted.Operation!.Step, InUse).Should().Be(("failed", "1.0.0"));
+    }
+
+    [Fact]
+    public async Task ASwitchThatComesLateIsWaitedForAndNotCalledFailed()
+    {
+        _host.Install("1.0.0");
+        _host.Install("1.1.0");
+        var server = _host.Server(quick: TimeSpan.FromMilliseconds(100));
+        var begun = ((CliStart.Begun)server.Start("claude", CliUpdates.Back, Mia)).Operation;
+        var asked = Path.Combine(_host.Requests, "new", $"{begun.Id}.back");
+
+        // The updater takes it, and is slow.
+        SpinWait.SpinUntil(() => File.Exists(asked), TimeSpan.FromSeconds(20)).Should().BeTrue();
+        File.Delete(asked);
+        await Task.Delay(1000);
+        server.Operation!.EndedUtc.Should().BeNull("the version can still change, so nobody may be told that it did not");
+        _host.Updater($"OP={begun.Id} ACTION=back CLI=claude; back");
+        _host.SystemdStarts();
+        await server.Running.WaitAsync(TimeSpan.FromSeconds(60));
+
+        (server.Operation!.Step, InUse).Should().Be(("done", "1.0.0"));
+    }
+
+    [Fact]
+    public async Task GoingBackToAReleaseOfTheSameVersionNumberIsNotDoneUntilItHappened()
+    {
+        _host.Install("1.0.0");
+        _host.Install("1.0.0");
+        var server = _host.Server(pickUp: TimeSpan.FromMilliseconds(100));
+
+        (await Change(server, "1.0.0", kind: CliUpdates.Back)).Step.Should().Be("failed", "nobody took the request");
+    }
+
+    /// <summary>systemd runs <c>--closed</c> after every run of the updater, also after one that it had to kill.</summary>
+    [Theory]
+    [InlineData("prepare", 1, "step=done")]
+    [InlineData("install_into() { kill -9 $BASHPID; }; (prepare)", 0, "reason=killed")]
+    public void AKilledRunLeavesNoHalfAVersion_AndAPreparedOneIsNotTakenAway(string run, int releases, string said)
+    {
+        var id = new string('d', 32);
+        _host.Publish("1.0.0");
+
+        _host.Updater($"echo '{id} prepare claude' > \"$CLIS/running\"; OP={id} ACTION=prepare CLI=claude; {run}; OP=''; closed");
+
+        _host.Releases().Should().HaveCount(releases);
+        File.ReadAllText(Path.Combine(_host.Clis, "status", $"{id}.prepare")).Should().Contain(said);
     }
 
     [Fact]

@@ -98,8 +98,8 @@ public sealed partial class VendorCatalogHost
         var (token, bytes, failure) = ReadOnce();
         if (token != _token)
         {
-            _token = token;
             _current = failure.Length > 0 ? Refuse(_current, failure) : Parse(bytes, _current);
+            _token = token;
         }
 
         return (_current, bytes);
@@ -176,6 +176,12 @@ public sealed partial class VendorCatalogHost
 
     private static string FirstRefusal(VendorConfig[] entries)
     {
+        // `[…, null]` is valid JSON. Left to the lines below it would throw.
+        if (entries.Contains(null))
+        {
+            return "one of its entries is null instead of a vendor";
+        }
+
         var duplicate = entries
             .GroupBy(v => v.Id ?? string.Empty, StringComparer.OrdinalIgnoreCase)
             .FirstOrDefault(g => g.Count() > 1);

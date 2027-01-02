@@ -184,7 +184,8 @@ A Team server (`src_server`) is changed over HTTP in two ways: an admin replaces
 - **The server cannot write a program it runs.** The CLIs belong to another system user, `coai-updater`, and a fixed script of `root` is run as
   that user by systemd. The server can only put a request into a folder: an id, one of five words and one of three CLIs; everything else is
   thrown away unread. No root is involved after the set-up. A review that got out of its CLI's confinement could still ask for an update or
-  for the version before, as an admin could; it cannot choose what is installed.
+  for the version before, as an admin could; it cannot choose what is installed. It could also bring a version into use without
+  the trial review, which the server itself runs, and it could stop further updates by filling the request folder.
 - **An installer does not see the accounts.** The updater's unit has no access to the data folder, the server's settings or any home folder.
   The installers of `claude` and `codex` come over HTTPS from the vendor and their content is not checked against anything; `agy` is
   checked against the SHA-512 of its vendor's manifest. That is the same trust as installing them by hand.

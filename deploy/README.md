@@ -391,7 +391,7 @@ Once, as root, at a quiet time, because the last step restarts the server:
 useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin coai-updater
 install -d -o root -g root -m 755 /opt/coai/cli-updater /opt/coai/cli-requests
 install -d -o coai-updater -g coai-updater -m 755 /opt/coai/clis /opt/coai/clis/{bin,previous,releases,status}
-install -d -o coai         -g coai-updater -m 2770 /opt/coai/cli-requests/new
+install -d -o coai-updater -g coai         -m 1770 /opt/coai/cli-requests/new
 install -d -o coai         -g coai         -m 700  /opt/coai/cli-requests/mine
 install -d -o coai-updater -g coai-updater -m 700  /opt/coai/cli-requests/taken
 cd /opt/coai/src
@@ -424,7 +424,8 @@ journalctl -u coai-cli-updater        # what an installer said; the page shows o
 - **Sign in with the same programs:** put `/opt/coai/clis/bin` first on the PATH of the shell in which you run `coai-server login`.
 - **Back to the CLIs as they were:** delete `30-clis.conf`, `systemctl daemon-reload`, restart. Nothing else has changed.
 - **"The updater on the server does not answer"** on the page: `systemctl status coai-cli-updater.path`. systemd stops a path unit that
-  was started too often in a row; `systemctl reset-failed` and `systemctl restart coai-cli-updater.path` start it again.
+  was started too often in a row, for example because `/opt/coai/cli-requests/new` holds something that the updater cannot remove. Empty that
+  folder, then `systemctl reset-failed` and `systemctl restart coai-cli-updater.path`.
 - **A new release of this repository does not replace the script.** When `deploy/cli-updater` or an installer changed, run the two
   `install` lines again.
 - **Disk:** two versions of all three CLIs take about 2.5 GB. With less than 2 GB free an update is refused.
