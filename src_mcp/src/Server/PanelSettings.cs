@@ -588,7 +588,7 @@ public sealed record PanelSettings
     public bool ConsultEnabled { get; init; } = true;
 
     /// <summary>
-    /// Whether a session owes a consultation before and after its plan and before each drawing is shown (issue #1266):
+    /// Whether a session owes a consultation before and after its plan, before each drawing is shown and before each round of manual tests (issue #1266):
     /// <c>COAI_CONS_MANDATORY</c>, on unless somebody switched it off.
     /// </summary>
     /// <remarks>

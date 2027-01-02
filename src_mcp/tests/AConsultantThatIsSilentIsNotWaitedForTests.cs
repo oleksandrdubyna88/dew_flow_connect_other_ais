@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using CoaiMcp.Core.Consultation;
 using CoaiMcp.Runners.Consultation;
+using CoaiMcp.Runners.Files;
 using CoaiMcp.Runners.Processes;
 using CoaiMcp.Server;
 using CoaiMcp.Store;
@@ -98,9 +99,8 @@ public sealed class AConsultantThatIsSilentIsNotWaitedForTests : MandatoryConsSc
     {
         using var _ = CallingAs("CLAUDE_CODE_SESSION_ID");
         Script(new Dictionary<string, Says> { ["a"] = new("late") { SleepMs = 60_000 } });
-        var service = Owing(Consultants("a"), hello: Every);
+        var service = Owing(Consultants("a"), hello: Every, silence: TimeSpan.FromSeconds(1));
         var desk = service.ConsultationsService.Hello;
-        desk.Limit = TimeSpan.FromSeconds(1);
         var seat = service.ConsultationsService.HelloSeats().Single();
 
         var first = await desk.AskAsync(seat, TestContext.Current.CancellationToken);
@@ -135,6 +135,11 @@ public sealed class AConsultantThatIsSilentIsNotWaitedForTests : MandatoryConsSc
 
         (await one.LookAsync(ct)).Should().Be(0, "nobody has worked with coai yet");
         service.ConsultationsService.Hello.Store.Touch();
+        using (HeldFile.TryHold(service.ConsultationsService.Hello.Store.LockFor(service.ConsultationsService.HelloSeats().Single())))
+        {
+            (await one.LookAsync(ct)).Should().Be(0, "the server of another kind of caller is asking the same program, account and model");
+        }
+
         (await one.LookAsync(ct)).Should().Be(1);
         (await one.LookAsync(ct)).Should().Be(0, "the result is fresh");
 

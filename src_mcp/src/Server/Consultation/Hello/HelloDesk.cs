@@ -20,8 +20,8 @@ internal sealed class HelloDesk(
 
     public HelloStore Store { get; } = new(settings.DataDir, problem => log.Warning("{Problem}", problem));
 
-    /// <summary>How long a hello may take. A seam for a test that has a hanging program.</summary>
-    internal TimeSpan Limit { get; set; } = HelloPace.Limit;
+    /// <summary>How long a hello may take: never longer than the silence a person allows a consultant.</summary>
+    private TimeSpan Limit => settings.ConsultIdle > TimeSpan.Zero && settings.ConsultIdle < HelloPace.Limit ? settings.ConsultIdle : HelloPace.Limit;
 
     public TimeSpan Every => settings.ConsultHelloEvery;
 

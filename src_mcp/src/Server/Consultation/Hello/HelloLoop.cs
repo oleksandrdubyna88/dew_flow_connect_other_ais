@@ -13,7 +13,7 @@ namespace CoaiMcp.Server;
 /// </remarks>
 internal sealed class HelloLoop(Func<CancellationToken, ValueTask<PanelService>> service, Serilog.ILogger log, TimeProvider clock) : IDisposable
 {
-    /// <summary>How often the loop looks whether a hello is due. A look reads small local files and launches nothing.</summary>
+    /// <summary>How often the loop looks whether a hello is due. A look reads small local files and asks only the consultants whose hello is due.</summary>
     public static readonly TimeSpan LookEvery = TimeSpan.FromSeconds(30);
 
     private FileStream? _held;
@@ -71,9 +71,24 @@ internal sealed class HelloLoop(Func<CancellationToken, ValueTask<PanelService>>
         }
 
         var due = consultations.HelloSeats().Where(seat => desk.Due(seat) && !consultations.IsAsking(seat.Row.Provider)).ToList();
-        await Task.WhenAll(due.Select(seat => desk.AskAsync(seat, ct)));
 
-        return due.Count;
+        return (await Task.WhenAll(due.Select(seat => AskedAloneAsync(desk, seat, ct)))).Count(asked => asked);
+    }
+
+    /// <summary>
+    /// Says the hello unless another server is saying it: the consultants of two kinds of caller can be the same program, account and model, and one paid word is enough for both.
+    /// </summary>
+    private static async Task<bool> AskedAloneAsync(HelloDesk desk, HelloSeat seat, CancellationToken ct)
+    {
+        using var held = HeldFile.TryHold(desk.Store.LockFor(seat));
+        if (held is null || !desk.Due(seat))
+        {
+            return false;
+        }
+
+        await desk.AskAsync(seat, ct);
+
+        return true;
     }
 
     private bool Holds(HelloStore store, string callerKind)

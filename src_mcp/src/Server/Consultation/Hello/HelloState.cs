@@ -110,12 +110,18 @@ internal static class HelloPace
 /// </summary>
 internal sealed class HelloStore(string dataDir, Action<string> warn)
 {
+    /// <summary>The hello in the background and the one before a call end in one process, and the later one must win.</summary>
+    private static readonly Lock OneAtATime = new();
+
     /// <summary>A lock does not cross the border between Windows and WSL, and two machines share a folder: every name here carries both.</summary>
     public static string Here { get; } = FileName.Safe($"{ConsultHealth.Side()}-{Environment.MachineName}").ToLowerInvariant();
 
     public string Folder => Path.Combine(ConsultHealthPaths.HealthDirectory(dataDir), "hello");
 
     public string LockFor(string callerKind) => Path.Combine(Folder, $"{Here}.{FileName.Safe(callerKind)}.lock");
+
+    /// <summary>Held while one server says hello to this consultant.</summary>
+    public string LockFor(HelloSeat seat) => Path.Combine(Folder, $"{Here}.{seat.Key}.lock");
 
     private string ActivePath => Path.Combine(Folder, $"{Here}.active");
 
@@ -137,6 +143,14 @@ internal sealed class HelloStore(string dataDir, Action<string> warn)
 
     /// <summary>Keeps <paramref name="state"/> unless a hello sent later is already there, and answers what is kept.</summary>
     public HelloState Keep(HelloSeat seat, HelloState state)
+    {
+        lock (OneAtATime)
+        {
+            return Kept(seat, state);
+        }
+    }
+
+    private HelloState Kept(HelloSeat seat, HelloState state)
     {
         var before = Read(seat);
         if (before is not null && string.CompareOrdinal(before.StartedUtc, state.StartedUtc) > 0)

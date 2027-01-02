@@ -66,7 +66,6 @@ internal static class ConsultantsFile
         Moved(dataDir, Text(root), warn);
     }
 
-    /// <summary>The file as an object with a <c>consultants</c> array — or null when it is absent or will not read as one.</summary>
     private static readonly Lock OneAtATime = new();
 
     /// <summary>The same for a hello (issue #1266): every row of this consultant and model, whichever kind of caller it is set for. Several hellos end at once, so they take turns here.</summary>
@@ -88,6 +87,7 @@ internal static class ConsultantsFile
         }
     }
 
+    /// <summary>The file as an object with a <c>consultants</c> array — or null when it is absent or will not read as one.</summary>
     private static JsonObject? Read(string path)
     {
         try

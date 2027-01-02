@@ -20,7 +20,7 @@ public abstract class MandatoryConsScenarioBase : ConsultGroupScenarioBase
     protected static string Ask(string about) => $"{about}: the parser counts the separator as a field, and I do not know whether to fix the count or the writer of the files. What would you do?";
 
     protected PanelService Owing(
-        IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> consultants, IProcessLauncher? launcher = null, bool mandatory = true, TimeSpan? hello = null, TimeProvider? clock = null) => new(
+        IReadOnlyDictionary<string, IReadOnlyList<ConsultantChoice>> consultants, IProcessLauncher? launcher = null, bool mandatory = true, TimeSpan? hello = null, TimeProvider? clock = null, TimeSpan? silence = null) => new(
         new PanelSettings
         {
             ConsultantHomesRoot = string.Empty,
@@ -33,6 +33,7 @@ public abstract class MandatoryConsScenarioBase : ConsultGroupScenarioBase
             Consultants = consultants,
             ConsultMandatory = mandatory,
             ConsultHelloEvery = hello ?? TimeSpan.Zero,
+            ConsultIdle = silence ?? TimeSpan.FromMinutes(15),
         },
         VaultKeys.None("no vault in tests"), default, launcher ?? _launcher, Logger.None, Noticing.None, clock: clock);
 
