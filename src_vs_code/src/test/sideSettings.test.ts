@@ -1,7 +1,8 @@
 import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { KeyValueStore, readOverlay, seedIfEmpty, writeOverlay } from '../sideSettings';
+import { keptPerSide } from '../settingsShape';
+import { KeyValueStore, readOverlay, seedIfEmpty, sideConfigReader, writeOverlay } from '../sideSettings';
 import { Side } from '../coaiInstall';
 
 /**
@@ -42,4 +43,23 @@ test('turning it off and on again does not discard what this side had configured
   await seedIfEmpty(kept, WSL_A, () => 'shared');
 
   assert.equal(readOverlay(kept, WSL_A)['credsKey'], 'company-a', 'the seed overwrote a real setting');
+});
+
+test('what is saved into a side is what that side reads, whether its settings are separate or not', async () => {
+  for (const perSide of [false, true]) {
+    for (const key of ['backupDirectory', 'dataDirectory', 'credsKey']) {
+      const kept = store();
+      const user: Record<string, unknown> = {};
+      await (keptPerSide(perSide, key) ? writeOverlay(kept, WSL_A, key, '/mnt/backup') : Promise.resolve(void (user[key] = '/mnt/backup')));
+
+      assert.equal(sideConfigReader((section) => user[section], perSide, kept, WSL_A)(key), '/mnt/backup', `${key}, separate settings: ${perSide}`);
+    }
+  }
+});
+
+test('with separate settings off, a side still reads the shared value of a key it once kept for itself', async () => {
+  const kept = store();
+  await writeOverlay(kept, WSL_A, 'credsKey', 'company-a');
+
+  assert.equal(sideConfigReader(() => 'shared', false, kept, WSL_A)('credsKey'), 'shared');
 });

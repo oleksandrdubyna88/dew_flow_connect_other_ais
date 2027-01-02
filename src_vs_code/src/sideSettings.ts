@@ -1,4 +1,4 @@
-import { ConfigReader, overlaidReader, seedOverlay, SettingsOverlay } from './settingsShape';
+import { ALWAYS_PER_SIDE, ConfigReader, overlaidReader, seedOverlay, SettingsOverlay } from './settingsShape';
 import { overlayKey, Side } from './coaiInstall';
 
 /**
@@ -40,7 +40,8 @@ export async function writeOverlay(
 }
 
 /**
- * How ANY caller reads a `coai.*` setting: this side's own value first, the shared one otherwise.
+ * How ANY caller reads a `coai.*` setting: this side's own value first, the shared one otherwise. With the switch off only the keys that are always
+ * per side have a value of their own.
  *
  * <p>This decision is not new — the panel has computed it correctly since the switch shipped, and its
  * own doc already said why there must be only one of it: <i>"a read that goes around it is a setting
@@ -69,7 +70,17 @@ export function sideConfigReader(
   store: KeyValueStore,
   side: Side,
 ): ConfigReader {
-  return perSide ? overlaidReader(shared, readOverlay(store, side)) : shared;
+  const overlay = readOverlay(store, side);
+
+  return overlaidReader(shared, perSide ? overlay : alwaysOwn(overlay));
+}
+
+/**
+ * What a side keeps for itself with the switch off too: `saveSetting` writes {@link ALWAYS_PER_SIDE} here whatever the switch says, so a reader that
+ * skipped the overlay lost the folder of the backup the moment it was chosen.
+ */
+function alwaysOwn(overlay: SettingsOverlay): SettingsOverlay {
+  return Object.fromEntries(Object.entries(overlay).filter(([key]) => ALWAYS_PER_SIDE.includes(key)));
 }
 
 /**

@@ -49,12 +49,27 @@ export function userLayer(config: vscode.WorkspaceConfiguration): ConfigReader {
   return userLayerReader((section) => config.get(section), (section) => config.inspect(section));
 }
 
+/** The two keys that are saved one after the other and say where the settings file itself is: who saves them brings it along. */
+const MOVES_THE_DATA: readonly string[] = ['dataDirectory', 'dataSide'];
+
+let overlayWritten = (): void => undefined;
+
+/** What runs after a setting was saved into this side's own settings; the activation writes the server's settings file again. */
+export function onOverlayWritten(run: () => void): vscode.Disposable {
+  overlayWritten = run;
+
+  return { dispose: () => { overlayWritten = (): void => undefined; } };
+}
+
 /**
  * An overlay write raises no configuration event, so a definition saved into this side's own settings is handed
  * to the catalog migration here (the "one model catalog" plan E1.3); a user-layer write is heard by the activation's
  * listener instead.
  */
 function afterOverlayWrite(context: vscode.ExtensionContext, key: string): void {
+  if (!MOVES_THE_DATA.includes(key)) {
+    overlayWritten();
+  }
   if (MIGRATION_TRIGGERS.includes(key)) {
     void scheduleCatalogMigration(context);
   }
