@@ -60,11 +60,14 @@ public sealed class AWaitingGatePageHasTheLookOfThisVersionTests : FakeCliRoundT
         return (data, GateFiles.FolderOf(data, file.FileId)!);
     }
 
-    private AskHookOutcome Draw(string data, string fileId, string sha, bool consultations = true)
+    private AskHookOutcome Draw(string data, string fileId, string sha, bool consultations = true) =>
+        Run(data, ["--gate-draw", "--file", fileId, "--sha256", sha], consultations);
+
+    private AskHookOutcome Run(string data, string[] args, bool consultations = true)
     {
         var start = AskHookProcess.StartInfo(data, _root.At("home"), _root.Path);
         start.ArgumentList.Clear();
-        foreach (var arg in new[] { "--gate-draw", "--file", fileId, "--sha256", sha })
+        foreach (var arg in args)
         {
             start.ArgumentList.Add(arg);
         }
@@ -102,6 +105,8 @@ public sealed class AWaitingGatePageHasTheLookOfThisVersionTests : FakeCliRoundT
 
             Everything(data).Should().BeEquivalentTo(before, "the process that waits for the choice goes on with the same files, and no database is made");
         }
+
+        JsonNode.Parse(Run(_root.At(GateStates.Waiting), ["--gates-json"]).Out)!["drawsPages"]!.GetValue<bool>().Should().BeTrue("the extension asks only a server that says so");
     }
 
     [Fact]

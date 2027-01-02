@@ -88,7 +88,8 @@ test('the stored page is shown under its own hashes when the server gives none, 
   }
 
   let waits = 0;
-  await ownPage(installed('').row, (_args, ms) => { waits = ms; return Promise.reject(new Error('it hangs')); });
+  const late = await ownPage(installed('').row, (_args, ms) => { waits = ms; return Promise.reject(new Error('it hangs')); });
+  assert.deepEqual(late, OLD);
   assert.ok(waits > 0 && waits <= 3000, 'a server that hangs does not hold the page for long');
 });
 
