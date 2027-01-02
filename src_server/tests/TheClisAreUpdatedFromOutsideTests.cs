@@ -150,10 +150,10 @@ public sealed class TheClisAreUpdatedFromOutsideTests : IDisposable
         var left = Path.Combine(_host.Requests, "new", $"{id}.switch");
         File.WriteAllText(left, $"{id} switch claude\n");
 
-        var restarted = _host.Server();
-        SpinWait.SpinUntil(() => !File.Exists(left), TimeSpan.FromSeconds(3));
-        _host.SystemdStarts();
+        // The worst case: nobody can be asked any more, because this start finds the set-up incomplete.
+        var restarted = _host.Server(searchPath: "/usr/bin:/bin");
         await restarted.Running.WaitAsync(TimeSpan.FromSeconds(60));
+        _host.Updater("serve");
 
         (restarted.Operation!.Step, InUse).Should().Be(("failed", "1.0.0"));
     }
@@ -163,14 +163,14 @@ public sealed class TheClisAreUpdatedFromOutsideTests : IDisposable
     {
         _host.Install("1.0.0");
         _host.Install("1.1.0");
-        var server = _host.Server(quick: TimeSpan.FromMilliseconds(100));
+        var server = _host.Server(pickUp: TimeSpan.FromSeconds(1), quick: TimeSpan.FromMilliseconds(100));
         var begun = ((CliStart.Begun)server.Start("claude", CliUpdates.Back, Mia)).Operation;
         var asked = Path.Combine(_host.Requests, "new", $"{begun.Id}.back");
 
         // The updater takes it, and is slow.
         SpinWait.SpinUntil(() => File.Exists(asked), TimeSpan.FromSeconds(20)).Should().BeTrue();
         File.Delete(asked);
-        await Task.Delay(1000);
+        await Task.Delay(2500);
         server.Operation!.EndedUtc.Should().BeNull("the version can still change, so nobody may be told that it did not");
         _host.Updater($"OP={begun.Id} ACTION=back CLI=claude; back");
         _host.SystemdStarts();

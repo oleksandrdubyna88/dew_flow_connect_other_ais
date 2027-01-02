@@ -45,14 +45,14 @@ internal sealed class CliUpdaterHost : IDisposable
     public CliMailbox Mailbox(TimeSpan? pickUp = null) => new(Clis, Requests, pickUp ?? TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(20));
 
     /// <summary>A server on this machine. Another call is the same machine after a restart.</summary>
-    public CliUpdates Server(TimeSpan? pickUp = null, TimeSpan? quick = null)
+    public CliUpdates Server(TimeSpan? pickUp = null, TimeSpan? quick = null, string? searchPath = null)
     {
         var files = new JsonFileStore();
 
         return new CliUpdates(
             Mailbox(pickUp),
             new CliTrial(new VendorCatalogHost(Data), new SlotRegistry(Data, files), new ProcessLauncher()),
-            new CliUpdatesHost(Data, files, _stop.Token) { SearchPath = SearchPath, ReviewsRunSinceBefore = _ => false },
+            new CliUpdatesHost(Data, files, _stop.Token) { SearchPath = searchPath ?? SearchPath, ReviewsRunSinceBefore = _ => false },
             quick);
     }
 
