@@ -12,10 +12,10 @@ const after = `function m0(p0, p1) {
 }`;
 
 const pairs = (kit) => [
-  { findingId: 1, symbolName: 'cartTotal', severity: 'Major', category: 'correctness', title: 'The delivery price is added twice', file: 'src/cart/total.ts', line: 42, keep: -1, why: 'The total already holds the delivery price when the cart has one. It is added again at the end.', fix: 'Add the delivery price in one place.', comment: 'Happens only with a voucher.' },
-  { findingId: 2, symbolName: 'sortOrders', severity: 'Minor', category: 'correctness', title: 'Two orders of one second change their places', file: 'src/orders/list.ts', line: 30, keep: 1 },
-  { findingId: 3, symbolName: 'readCity', severity: 'Major', category: 'error-handling', title: 'An empty address stops the page', file: 'src/address/city.ts', line: 11, keep: -1 },
-  { findingId: 4, symbolName: 'label', severity: 'Minor', category: 'readability', title: 'The name says too little', file: 'src/cart/line.ts', line: 18, keep: 0 },
+  { findingId: 1, symbolName: 'cartTotal', severity: 'Major', category: 'Reliability', title: 'The delivery price is added twice', file: 'src/cart/total.ts', line: 42, keep: -1, why: 'The total already holds the delivery price when the cart has one. It is added again at the end.', fix: 'Add the delivery price in one place.', comment: 'A good example of a sum that is counted twice.' },
+  { findingId: 2, symbolName: 'sortOrders', severity: 'Major', category: 'Reliability', title: 'Two orders of one second change their places', file: 'src/orders/list.ts', line: 30, keep: 1 },
+  { findingId: 3, symbolName: 'readCity', severity: 'Major', category: 'Reliability', title: 'An empty address stops the page', file: 'src/address/city.ts', line: 11, keep: -1 },
+  { findingId: 4, symbolName: 'label', severity: 'Major', category: 'Performance', title: 'The name is read again for every line', file: 'src/cart/line.ts', line: 18, keep: 0 },
 ].map((one) => ({
   language: 'typescript', skeletonBefore: before, skeletonAfter: after, repoPath: kit.data.REPOS.shop, headSha: '4f1c9a27', fixSha: 'b83e60d5', why: '', fix: '', comment: '', sentUtc: '', commentLost: '', ...one,
 }));
