@@ -10,7 +10,7 @@ public static class CatalogEndpoints
 {
     public static void MapCatalogEndpoints(
         this WebApplication app, VendorCatalogHost catalog, SlotRegistry slots, VendorHealthCache health,
-        CallerFilter gate, AcceptedRoles roles)
+        CallerFilter gate, AcceptedRoles roles, RemoteManagement management)
     {
         // The CancellationToken is not decoration: a lambda whose ONLY parameter is HttpContext is
         // treated by the framework as a RequestDelegate, and a RequestDelegate returns Task, so the
@@ -47,10 +47,14 @@ public static class CatalogEndpoints
             return Results.Json(
                 new CatalogDto(
                     Startup.Version, caller.IsAdmin, vendors, ErrorFor(current, catalog),
-                    roles.Names, roles.AllowAny),
+                    roles.Names, roles.AllowAny, current.Revision, Platform, management.For(caller)),
                 ServerJsonContext.Default.CatalogDto);
         }).RequireCaller(gate);
     }
+
+    private static string Platform { get; } =
+        $"{(OperatingSystem.IsLinux() ? "linux" : OperatingSystem.IsMacOS() ? "osx" : "win")}-{System.Runtime.InteropServices.RuntimeInformation.OSArchitecture}"
+            .ToLowerInvariant();
 
     /// <summary>
     /// The account counts, which are the ONLY place this endpoint speaks about authentication.

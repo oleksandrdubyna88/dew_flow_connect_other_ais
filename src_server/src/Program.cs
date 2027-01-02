@@ -323,7 +323,9 @@ app.MapGet("/api/client-config", () => Results.Json(
 // handler. A route that is not registered with it cannot ask who is calling — see CallerFilter.
 var gate = new CallerFilter(allowedDomains, allowAnyDomain, admins);
 app.MapSessionEndpoints(sessions, gate);
-app.MapCatalogEndpoints(catalog, slotRegistry, vendorHealth, gate, acceptedRoles);
+var management = new RemoteManagement(config.GetValue("Coai:RemoteManagement", false), catalog);
+app.MapCatalogEndpoints(catalog, slotRegistry, vendorHealth, gate, acceptedRoles, management);
+app.MapModelListEndpoints(catalog, management, gate, message => log.LogInformation("{Message}", message));
 app.MapUsageEndpoints(new UsageReader(dataDir), gate);
 app.MapPeopleEndpoints(sessions, gate);
 app.MapReviewEndpoints(

@@ -17,7 +17,11 @@ namespace CoaiServer;
 /// already looking at; a log line on a box they would have to SSH into is not the same thing.
 /// (Plan round, two reviewers.)
 /// </remarks>
-public sealed record VendorCatalog(IReadOnlyList<VendorConfig> Vendors, string Error)
+/// <param name="Revision">
+/// The hash of the very bytes the vendors above were read from, or empty when none were. It travels WITH the list and is never
+/// computed from the file again: a hash of the file beside an older list would let a save pass over an edit nobody was shown (issue #1292).
+/// </param>
+public sealed record VendorCatalog(IReadOnlyList<VendorConfig> Vendors, string Error, string Revision = "")
 {
     public static VendorCatalog Empty { get; } = new([], string.Empty);
 
@@ -28,6 +32,10 @@ public sealed record VendorCatalog(IReadOnlyList<VendorConfig> Vendors, string E
     public bool Allows(string vendorId, string model) =>
         Find(vendorId) is { } vendor
         && vendor.Models.Any(m => string.Equals(m, model, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The list's own spelling of a model it allows, so that one model is one name in a job, its fingerprint and the ledger.</summary>
+    public string Spelling(string vendorId, string model) =>
+        Find(vendorId)?.Models.FirstOrDefault(m => string.Equals(m, model, StringComparison.OrdinalIgnoreCase)) ?? model;
 }
 
 /// <summary>
@@ -45,7 +53,7 @@ public sealed record VendorCatalog(IReadOnlyList<VendorConfig> Vendors, string E
 /// that they hit a resolution edge. The file is a few hundred bytes; hashing it costs less than the
 /// two stat calls a metadata stamp would need.</para>
 /// </remarks>
-public sealed class VendorCatalogHost
+public sealed partial class VendorCatalogHost
 {
     private readonly string _path;
     private readonly Action<string> _log;
@@ -60,6 +68,7 @@ public sealed class VendorCatalogHost
         var (token, bytes, failure) = ReadOnce();
         _token = token;
         _current = failure.Length > 0 ? Refuse(VendorCatalog.Empty, failure) : Parse(bytes, VendorCatalog.Empty);
+        _unwritable = ProbeFolder();
     }
 
     /// <summary>The file this host reads, so a message can name the thing to create.</summary>
@@ -78,18 +87,22 @@ public sealed class VendorCatalogHost
         {
             lock (_gate)
             {
-                var (token, bytes, failure) = ReadOnce();
-                if (token == _token)
-                {
-                    return _current;
-                }
-
-                _token = token;
-                _current = failure.Length > 0 ? Refuse(_current, failure) : Parse(bytes, _current);
-
-                return _current;
+                return Refreshed().Catalog;
             }
         }
+    }
+
+    /// <summary>The list as the file says NOW, and the bytes it was asked of. Called under the lock only.</summary>
+    private (VendorCatalog Catalog, byte[] Bytes) Refreshed()
+    {
+        var (token, bytes, failure) = ReadOnce();
+        if (token != _token)
+        {
+            _token = token;
+            _current = failure.Length > 0 ? Refuse(_current, failure) : Parse(bytes, _current);
+        }
+
+        return (_current, bytes);
     }
 
     /// <summary>The file's bytes and their identity, or the reason it could not be read.</summary>
@@ -106,13 +119,15 @@ public sealed class VendorCatalogHost
 
             var bytes = File.ReadAllBytes(_path);
 
-            return (Convert.ToHexString(SHA256.HashData(bytes)), bytes, string.Empty);
+            return (Identity(bytes), bytes, string.Empty);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return (Unrepeatable(), [], $"{Path.GetFileName(_path)} could not be read: {e.Message}");
         }
     }
+
+    private static string Identity(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
     private VendorCatalog Parse(byte[] bytes, VendorCatalog previous)
     {
@@ -125,7 +140,7 @@ public sealed class VendorCatalogHost
         {
             var entries = JsonSerializer.Deserialize(WithoutBom(bytes), ServerJsonContext.Default.VendorConfigArray) ?? [];
 
-            return Validate(entries, previous);
+            return Validate(entries, previous, Identity(bytes));
         }
         catch (JsonException e)
         {
@@ -152,11 +167,11 @@ public sealed class VendorCatalogHost
     /// steady state.
     /// </remarks>
     private static string Unrepeatable() => "unreadable:" + Guid.NewGuid().ToString("N");
-    private VendorCatalog Validate(VendorConfig[] entries, VendorCatalog previous)
+    private VendorCatalog Validate(VendorConfig[] entries, VendorCatalog previous, string revision)
     {
         var refusal = FirstRefusal(entries);
 
-        return refusal.Length > 0 ? Refuse(previous, refusal) : Accept(entries);
+        return refusal.Length > 0 ? Refuse(previous, refusal) : Accept(entries, revision);
     }
 
     private static string FirstRefusal(VendorConfig[] entries)
@@ -171,11 +186,11 @@ public sealed class VendorCatalogHost
             : entries.Select(e => e.Refusal()).FirstOrDefault(r => r.Length > 0) ?? string.Empty;
     }
 
-    private VendorCatalog Accept(VendorConfig[] entries)
+    private VendorCatalog Accept(VendorConfig[] entries, string revision)
     {
         _log($"vendors.json loaded — {entries.Length} vendor(s): {string.Join(", ", entries.Select(v => v.Id))}");
 
-        return new VendorCatalog(entries, string.Empty);
+        return new VendorCatalog(entries, string.Empty, revision);
     }
 
     private VendorCatalog Refuse(VendorCatalog previous, string reason)

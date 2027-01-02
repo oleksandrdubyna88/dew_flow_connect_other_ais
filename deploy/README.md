@@ -339,6 +339,31 @@ its roles page — which is correct behaviour and not a fault to chase.
 
 ---
 
+### Changing the server from the page
+
+An admin (`Coai:Admins`) can choose which models a vendor offers without signing in to this machine. It is off until the host
+says so, so that installing a release never hands anybody a new right:
+
+```ini
+# /etc/systemd/system/coai-server.service.d/20-remote-management.conf
+[Service]
+Environment=Coai__RemoteManagement=true
+```
+
+Then `systemctl daemon-reload` and one restart. **From that moment `Coai:Admins` is more than a right to look:** each of them may change
+what this server runs on the company's accounts. Read the list again before you switch it on.
+
+A change is written into `vendors.json` itself: only the `models` of one vendor, and everything else in the file stays as it was. The
+layout is rewritten, two spaces deep. Each change is in the log with the person, the old list and the new one:
+`journalctl -u coai-server | grep 'models of'`.
+
+**Editing the file by hand still works.** A save from the page is refused when the file changed after the person opened the page, and while
+the file is broken. What it cannot see is an editor that writes in the same moment, so put the new file in place with one `mv`, and do not
+leave it open in an editor while others use the page.
+
+The file must be replaceable, not only writable: a container that mounts `vendors.json` alone, instead of its folder, cannot do it, and
+the page then says so.
+
 ## One-time: the Entra app registration
 
 An administrator, once, in portal.azure.com:

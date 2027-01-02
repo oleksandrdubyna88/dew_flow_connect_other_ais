@@ -76,6 +76,10 @@ public static class ReviewEndpoints
                     statusCode: StatusCodes.Status400BadRequest);
             }
 
+            // The list allows a model whatever its case, and a page may rewrite the list now (#1292): one model is one name from
+            // here on, in the job, in the fingerprint of a repeated request and in the ledger.
+            request = request with { Model = current.Spelling(request.Vendor!, request.Model) };
+
             // `Refusal` found the vendor; what it runs on decides which effort it can take (E2.5).
             var taken = ClientOptions.Take(request, current.Find(request.Vendor!)!.Runtime, options ?? new ClientOptionsPolicy());
             // The counting fields (story 4.2): read by hand, a malformed one dropped with a note — never a refusal. Not

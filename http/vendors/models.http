@@ -1,0 +1,119 @@
+# Which models a vendor offers, changed by an admin. Nothing here is `@prod`: every request that succeeds changes the server.
+# The list is put back at the end, because `catalog/catalog.http` and the reviews suite read it by value.
+
+# @name the_list_as_it_stands
+GET {{baseUrl}}/api/catalog
+Authorization: Bearer {{adminToken}}
+
+?? status == 200
+
+{{
+  const assert = require('node:assert');
+  test('the catalog names the lists it shows, the platform, and that this admin may change them', () => {
+    assert.match(response.parsedBody.modelsRevision, /^[0-9A-F]{64}$/);
+    assert.match(response.parsedBody.platform, /^(linux|osx|win)-/);
+    assert.deepStrictEqual(response.parsedBody.manage, { models: true, modelsNote: '' });
+  });
+  exports.seenRevision = response.parsedBody.modelsRevision;
+}}
+
+###
+
+# @name an_admin_offers_one_model_more
+PUT {{baseUrl}}/api/vendors/codex/models
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "models": ["gpt-5.6-luna", "gpt-5.6-terra"], "revision": "{{seenRevision}}" }
+
+?? status == 200
+
+{{
+  const assert = require('node:assert');
+  test('the answer is the new list and the revision of the next save', () => {
+    assert.deepStrictEqual(response.parsedBody.models, ['gpt-5.6-luna', 'gpt-5.6-terra']);
+    assert.notStrictEqual(response.parsedBody.modelsRevision, seenRevision);
+  });
+  exports.newRevision = response.parsedBody.modelsRevision;
+}}
+
+###
+
+# @name a_save_over_a_list_that_has_moved_is_refused_and_shows_the_list
+PUT {{baseUrl}}/api/vendors/codex/models
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "models": ["gpt-5.6-luna"], "revision": "{{seenRevision}}" }
+
+?? status == 409
+
+{{
+  const assert = require('node:assert');
+  test('it says why, and carries what the page needs to show the difference', () => {
+    assert.strictEqual(response.parsedBody.reason, 'stale_revision');
+    assert.deepStrictEqual(response.parsedBody.models, ['gpt-5.6-luna', 'gpt-5.6-terra']);
+    assert.strictEqual(response.parsedBody.modelsRevision, newRevision);
+  });
+}}
+
+###
+
+# @name a_name_that_looks_like_an_option_is_refused
+PUT {{baseUrl}}/api/vendors/codex/models
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "models": ["--config"], "revision": "{{newRevision}}" }
+
+?? status == 400
+
+###
+
+# @name a_vendor_that_is_not_here_is_not_found
+PUT {{baseUrl}}/api/vendors/nobody/models
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "models": ["gpt-5.6-luna"], "revision": "{{newRevision}}" }
+
+?? status == 404
+
+###
+
+# @name a_person_who_is_no_admin_changes_nothing
+PUT {{baseUrl}}/api/vendors/codex/models
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "models": ["gpt-5.6-luna"], "revision": "{{newRevision}}" }
+
+?? status == 403
+
+{{
+  const assert = require('node:assert');
+  test('it names Coai:Admins', () => {
+    assert.match(response.parsedBody.error, /Coai:Admins/);
+  });
+}}
+
+###
+
+# @name changing_models_without_a_token_is_unauthorized
+PUT {{baseUrl}}/api/vendors/codex/models
+Content-Type: application/json
+
+{ "models": ["gpt-5.6-luna"], "revision": "{{newRevision}}" }
+
+?? status == 401
+
+###
+
+# @name the_list_is_put_back
+PUT {{baseUrl}}/api/vendors/codex/models
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "models": ["gpt-5.6-luna"], "revision": "{{newRevision}}" }
+
+?? status == 200

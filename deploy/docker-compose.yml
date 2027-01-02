@@ -68,6 +68,8 @@ services:
       Coai__DataDir: /data
       Coai__AllowedDomains: ${ALLOWED_DOMAINS:?set ALLOWED_DOMAINS in .env}
       Coai__Admins: ${ADMINS:-}
+      # Whether those admins may change this server from the settings page (README, "Changing the server from the page").
+      Coai__RemoteManagement: ${REMOTE_MANAGEMENT:-false}
       # ONE at a time on a small machine. Double underscore, not a colon: a colon is not a
       # valid shell or .env variable name, and ASP.NET Core's environment provider wants `__`
       # for hierarchy — so `Coai:MaxConcurrency` would have been dropped in silence and the

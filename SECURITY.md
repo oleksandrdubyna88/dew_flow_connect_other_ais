@@ -168,6 +168,19 @@ fails for a new one. The ones that remain, each with its reason:
   `dew_flow_mcp`; this resolver does not walk after a missing name and refuses long input first.
 - A Windows reparse point with no link target (a cloud-file placeholder) is read as a plain entry; it redirects no path.
 
+## Changing a Team server from outside its machine
+
+A Team server (`src_server`) is changed over HTTP in one way: an admin replaces the list of models that one vendor offers
+(`PUT /api/vendors/{id}/models`).
+
+- **Off unless the host says so** (`Coai:RemoteManagement`), and then for everyone in `Coai:Admins`. One class decides it, `RemoteManagement`,
+  and the catalog tells a page the same answer.
+- **What a stolen admin session could do with it:** point reviews at another model of the same vendor, which costs money or quality, or leave
+  one bad model in the list. It cannot name a program, a path, an account or a new vendor.
+- **A model name ends on a command line**, as the value after `--model`. It is passed as one argument, never through a shell, and a name may not
+  begin with a dash or hold a space or a control character. A model of another vendor's family is refused (the vendor-routing rule).
+- **Every change is logged** with the person, the list before and the list after.
+
 ## The extension's outward ssh calls
 
 The ConnectOtherAIs extension (`src_vs_code`) makes **two kinds of ssh call**, both to a host that is the alias in the name of an open terminal called `Creds: <host> / <session>` (call 2 also to the host of an open saved session, once the person allowed that; see below), both through the local `ssh`, both read-only. Call 2 also counts the hosts of open saved sessions, after the person allowed that by a question that names them: a tab `Creds SSH: [<folder> / ]<entry> [<session>]` only when `<entry>` is, letter for letter, a literal `Host` name of the user's own ssh configuration (never `wsl`; a title does not say where a folder ends, so an entry whose own name holds ` / ` is read by its last part), and in a Windows window a tab `coai local: WSL: <distro> [<session>]`, which stands for the scope `wsl`. That answer belongs to the one permission it was given for and ends with it (`accountsScope.ts`). (A third kind, the install of `jq` on a VM, is a candidate of the accounts plan and is not in the code.)
