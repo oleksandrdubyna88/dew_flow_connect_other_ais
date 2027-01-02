@@ -1,5 +1,5 @@
-<!-- en: 46613ba3a26c -->
-<!-- words: mcp, herramientas, tools, prompts, protocolo, open, resolve, veredicto, proceed, revise, not_reviewed, good_enough, status, providers, help, orden, puerta, control, gate, hallazgo, aceptar, rechazar -->
+<!-- en: 3c88d5b8f704 -->
+<!-- words: mcp, herramientas, tools, prompts, protocolo, open, resolve, veredicto, proceed, revise, not_reviewed, good_enough, status, providers, help, orden, puerta, control, gate, hallazgo, aceptar, rechazar, pruebas manuales, consulta obligatoria -->
 # Cómo funciona por dentro: cómo habla su IA con coai
 
 ## whatItIs
@@ -25,6 +25,9 @@ No hay que hacer nada. El fragmento de coai que está en su repositorio le dice 
 - `resolve` anota una respuesta para cada hallazgo: aceptado o rechazado. Un rechazo necesita un motivo.
 - Si el veredicto lo pide, la IA corrige el plan y lo envía otra vez.
 - `review_code` hace lo mismo con el código, y `review_tests` con las pruebas. Las dos leen solo lo que está en un commit de la rama.
+- Si algo solo puede comprobarlo usted, `show_manual_tests` se lo trae, y `manual_test_result` lee sus respuestas.
+
+**Preguntas por el camino.** En momentos fijos la IA tiene que preguntar antes a otro modelo con `cons`: antes de un plan, cuando el plan está escrito, antes de mostrar dibujos y antes de una ronda de pruebas manuales. Las respuestas de `open`, `status` y `resolve` nombran la pregunta que toca ahora. Sin ella se rechaza el paso siguiente. Basta con preguntar: un modelo que no responde no para nada. Puede desactivarlo en **Settings › Cons & consask › Cons**.
 
 **Los veredictos:**
 
@@ -34,11 +37,13 @@ No hay que hacer nada. El fragmento de coai que está en su repositorio le dice 
 - `not_reviewed`: los revisores habituales no dieron respuesta. El trabajo sigue, pero nadie lo comprobó. Esto no es un aprobado.
 - `skipped`: esta revisión no se hizo, y coai da el motivo.
 
-Ningún veredicto espera a una persona. Solo la puerta de diseño y la de arquitectura pueden esperar a que usted elija una variante. Lea el informe que le da su IA al final.
+Ningún veredicto espera a una persona. La puerta de diseño y la de arquitectura pueden esperar a que usted elija una variante. Las pruebas manuales anteriores a una publicación esperan sus respuestas. Lea el informe que le da su IA al final.
 
 **Un hallazgo rechazado** no vuelve a contar en rondas posteriores, salvo que un revisor traiga un argumento nuevo.
 
 **Otras revisiones:** `review_document` es para un documento que es el resultado del trabajo, por ejemplo una especificación. `review_feature` es para un plan grande en su conjunto, al final. `review_variants`, `show_variants` y `variant_choice` pertenecen a la puerta de diseño y a la de arquitectura, en este orden.
+
+**Pruebas manuales:** `record_manual_skip` anota que el motivo de usted para omitir una prueba está en el issue. `close_manual_tests` cierra las pruebas de un trabajo que se abandona.
 
 **Herramientas que no cambian nada:**
 
@@ -48,7 +53,7 @@ Ningún veredicto espera a una persona. Solo la puerta de diseño y la de arquit
 - `roles` muestra los modelos para las tareas que inicia el propio coai, y los límites de un plan de trabajo.
 - `help` es esta ayuda, en inglés. Pregunte a su IA «¿cómo hago … en coai?» o enséñele un mensaje de error, y ella puede buscar aquí. `help` funciona sin conexión, y también cuando sus ajustes están dañados.
 
-**Consejos:** `cons` pregunta a otro modelo cuando la IA está atascada, y `cons_close` anota cómo terminó. `consask` pregunta a varios modelos antes de que la IA le pregunte a usted.
+**Consejos:** `cons` pregunta a otro modelo, en los momentos fijos y cuando la IA está atascada, y `cons_close` anota cómo terminó. `consask` pregunta a varios modelos antes de que la IA le pregunte a usted.
 
 **Trabajo que inicia el propio coai:** `validate_work`, `start_work`, `work_status` y `work_cancel` comprueban y ejecutan un plan de trabajo entero. `start_role`, `role_status` y `role_cancel` son para un solo ayudante, por ejemplo un coder (el que escribe código).
 
@@ -59,6 +64,8 @@ Ningún veredicto espera a una persona. Solo la puerta de diseño y la de arquit
 ## whatCanGoWrong
 
 **La IA dice que `review_code` se rechazó.** Hay cuatro motivos habituales: la etapa del plan no está superada, a la última ronda le falta `resolve`, una puerta de diseño o de arquitectura espera una elección, o los cambios no están en un commit. Dígale que llame a `status` y que termine eso primero.
+
+**La IA dice que falta una consulta.** Olvidó preguntar a otro modelo en un momento fijo. Dígale que llame a `status`, que nombra la pregunta, y que la haga con `cons`.
 
 **La IA lo acepta todo, y las rondas no se acaban.** Cada cambio trae texto nuevo y hallazgos nuevos. Dígale que rechace lo que sea incorrecto, con un motivo, en la primera ronda.
 

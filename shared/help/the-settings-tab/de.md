@@ -1,4 +1,4 @@
-<!-- en: f42dd70e5d23 -->
+<!-- en: dac23033c066 -->
 <!-- words: Zahnrad, Seitenleiste, Panel, Menü, Tabs, Abschnitte, Schriftgröße, Zoom, größere Schrift, Kontrast, Helligkeit, Einstellungen, Einstellungsseite, Settings, sidebar, gear -->
 # Die Seitenleiste und die Settings-Seite
 
@@ -6,9 +6,9 @@
 
 Die Seitenleiste zeigt, was Sie jeden Tag ansehen. Auf der Settings-Seite (den Einstellungen) steht alles, was Sie einmal einrichten.
 
-![sidebar] Die Seitenleiste: fünf Abschnitte. Ein Klick auf eine Überschrift öffnet den Abschnitt.
+![sidebar] Die Seitenleiste: sechs Abschnitte. Ein Klick auf eine Überschrift öffnet den Abschnitt.
 
-Die Seitenleiste hat fünf Abschnitte: **Notifications** (Meldungen), **Design gates**, **Architecture gates**, **Phrases** (Textbausteine) und **Bugz**. Darunter steht eine zweite Ansicht, **Saved sessions** (gespeicherte Sitzungen).
+Die Seitenleiste hat sechs Abschnitte: **Notifications** (Meldungen), **Design gates**, **Architecture gates**, **Manual tests** (manuelle Tests), **Phrases** (Textbausteine) und **Bugz**. Darunter steht eine zweite Ansicht, **Saved sessions** (gespeicherte Sitzungen).
 
 Die Settings-Seite hat sieben Tabs:
 

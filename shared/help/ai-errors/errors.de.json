@@ -270,6 +270,90 @@
       "do": "Lösen Sie das Problem selbst, oder fragen Sie die Person in Ihrem eigenen Gespräch.",
       "askPersonWhen": "Sie kommen nicht weiter. Ändern Sie die Einstellung nicht selbst."
     },
+    "consultation-owed": {
+      "means": "Ein Schritt der Arbeit verlangt zuerst eine Frage an ein anderes Modell, und sie wurde nicht gestellt. Die Meldung nennt den Schritt: before_plan, after_plan, gate_architecture, gate_design oder gate_manual.",
+      "check": "Rufen Sie `status` auf. Sein `nextStep` nennt denselben Schritt und sagt, was zu schicken ist.",
+      "do": "Rufen Sie `cons` mit diesem Schritt auf, warten Sie, bis der Aufruf zu Ende ist, und lesen Sie die Antworten. Wiederholen Sie dann den abgelehnten Aufruf. Es genügt, dass der Aufruf zu Ende ist: Ein Modell, das nicht antwortet, hält Sie nicht auf.",
+      "askPersonWhen": "Wegen dieser Meldung nie. Sind der Person diese Fragen zu viel, steht der Schalter unter Settings › Cons & consask › Cons."
+    },
+    "consultation-manual-owed": {
+      "means": "Sie wollen eine Runde manueller Tests zeigen, und die Beratung `gate_manual` für diese Runde fehlt. Jede neue Runde braucht ihre eigene.",
+      "check": "Lesen Sie Ihre Prüfungen noch einmal so, wie die Person sie lesen wird: die Schritte, was sie sehen muss und warum es einen Menschen braucht.",
+      "do": "Rufen Sie `cons` mit dem Schritt `gate_manual` auf. Schreiben Sie in `problem` die Schritte, und sagen Sie, welchen Sie bezweifeln. Verbessern Sie den Text, und rufen Sie dann `show_manual_tests` auf.",
+      "askPersonWhen": "Wegen dieser Meldung nie."
+    },
+    "consultation-problem-short": {
+      "means": "Die Frage für diesen Schritt ist zu kurz für einen guten Rat.",
+      "check": "Zählen Sie die Zeichen von `problem`. Nötig sind mindestens 100.",
+      "do": "Nennen Sie die Aufgabe, was Sie gewählt und was Sie verworfen haben und was Sie wissen wollen. Rufen Sie dann `cons` noch einmal auf. Der abgelehnte Aufruf hat nichts gekostet.",
+      "askPersonWhen": "Sie wissen selbst nicht, wofür die Aufgabe da ist."
+    },
+    "consultation-same-question": {
+      "means": "Sie haben dieselben Worte für zwei verschiedene Schritte geschickt. Jeder Schritt braucht eine eigene Frage.",
+      "check": "Sehen Sie nach, was seit der früheren Frage neu ist: der geschriebene Plan oder die Zeichnung.",
+      "do": "Fragen Sie nach dem, was dieser Schritt hinzufügt, zum Beispiel, wo der geschriebene Plan am schwächsten ist.",
+      "askPersonWhen": "Wegen dieser Meldung nie."
+    },
+    "consultation-not-this-step": {
+      "means": "Der Schritt, den Sie genannt haben, gehört zu einem früheren Zeitpunkt der Arbeit.",
+      "check": "Rufen Sie `status` auf, und lesen Sie `nextStep`. Dort steht nur dann eine Frage, wenn eine fällig ist.",
+      "do": "Kommen Sie nicht weiter, rufen Sie `cons` ohne Schritt auf. Sonst setzen Sie die Arbeit fort.",
+      "askPersonWhen": "Wegen dieser Meldung nie."
+    },
+    "consultant-does-not-answer": {
+      "means": "coai fragt jedes Modell ab und zu, ob es antworten kann. Dieses hat nicht geantwortet, darum wurde ihm Ihre Frage nicht gestellt.",
+      "check": "Lesen Sie in der Meldung den Grund, etwa das Kontingent oder die Anmeldung, und seit wann.",
+      "do": "Machen Sie mit den Antworten der anderen weiter oder ohne Rat. Fragen Sie nicht sofort noch einmal: coai fragt das Modell von Zeit zu Zeit selbst.",
+      "askPersonWhen": "Der Grund ist die Anmeldung. Bitten Sie die Person, sich im Programm dieses Modells neu anzumelden."
+    },
+    "manual-uncommitted": {
+      "means": "Manuelle Tests werden nur für den Commit gezeigt, der geprüft wurde. Diese Arbeitskopie hat Änderungen, die nicht committet sind.",
+      "check": "Führen Sie `git status` und `git diff` in der Arbeitskopie aus, die Sie genannt haben.",
+      "do": "Gehören die Änderungen zur Arbeit, committen Sie sie und lassen Sie Code und Tests noch einmal prüfen. Sind es nicht Ihre, löschen Sie sie nicht. Nehmen Sie eine andere Arbeitskopie desselben Branches.",
+      "askPersonWhen": "Die Änderungen sind nicht Ihre, und Sie wissen nicht, von wem sie sind."
+    },
+    "manual-not-reviewed": {
+      "means": "Der Branch hat einen neueren Commit als den, den die letzte Testrunde gelesen hat.",
+      "check": "Vergleichen Sie die beiden Commits aus der Meldung mit `git log`.",
+      "do": "Rufen Sie `review_code` mit `again: true` auf, beantworten Sie die Befunde mit `resolve`, und tun Sie dasselbe mit `review_tests`. Zeigen Sie dann die manuellen Tests.",
+      "askPersonWhen": "Jemand anders hat den neueren Commit gemacht, und Sie wissen nicht, warum."
+    },
+    "manual-round-waits": {
+      "means": "Bei der Person ist schon eine Runde manueller Tests offen. Eine neue würde ihren Platz einnehmen, und nicht gesendete Antworten wären für die Arbeit verloren.",
+      "check": "Rufen Sie `manual_test_result` auf, und sehen Sie nach, ob die Antworten da sind.",
+      "do": "Warten Sie auf die Antworten, und erledigen Sie solange andere Arbeit. Nur wenn die Runde keinen Sinn mehr hat, zeigen Sie eine neue mit `replaceReason`.",
+      "askPersonWhen": "Sie wollen die Runde ersetzen. Fragen Sie zuerst, ob die Person schon damit begonnen hat."
+    },
+    "manual-nothing-to-show": {
+      "means": "Für diese Arbeit gibt es keinen manuellen Test. Die Tests kommen aus `acceptance` von `review_tests`, mit `\"by\": \"person\"`.",
+      "check": "Rufen Sie `status` auf, und sehen Sie nach, ob die letzte Testrunde mit `resolve` abgeschlossen ist. Prüfen Sie, ob Pfad und Branch stimmen.",
+      "do": "Kann nur ein Mensch etwas prüfen, schicken Sie es in `acceptance` von `review_tests`, und beantworten Sie die Befunde. Braucht nichts einen Menschen, machen Sie ohne manuelle Tests weiter.",
+      "askPersonWhen": "Wegen dieser Meldung nie. Die meiste Arbeit braucht keinen manuellen Test."
+    },
+    "manual-failed-same-commit": {
+      "means": "Die Person hat gesagt, dass dieser Test nicht bestanden ist, und der Code ist noch derselbe.",
+      "check": "Lesen Sie mit `manual_test_result`, was die Person geschrieben hat, und sehen Sie sich ihre Bilder an.",
+      "do": "Beheben Sie es, und committen Sie. Dann `review_code` mit `again: true`, `resolve`, `review_tests`, `resolve`, und zeigen Sie die nächste Runde.",
+      "askPersonWhen": "Sie können den Fehler nicht herbeiführen. Fragen Sie, was die Person davor getan hat."
+    },
+    "manual-every-check": {
+      "means": "Eine Runde enthält alle Tests, die noch offen sind, und Ihre Liste hat mehr oder weniger.",
+      "check": "Vergleichen Sie die beiden Listen der ids in der Meldung.",
+      "do": "Schicken Sie genau die Tests, die die Meldung nennt, und dazu den richtigen `build`.",
+      "askPersonWhen": "Wegen dieser Meldung nie."
+    },
+    "manual-too-many": {
+      "means": "Sie haben mehr Tests für die Person geschickt, als erlaubt sind: 5 vor der Veröffentlichung und 2 danach.",
+      "check": "Fragen Sie sich bei jedem Test: Kann das ein Programm oder ich selbst prüfen?",
+      "do": "Tun Sie selbst, was Sie können, und fassen Sie zusammen, was an einer Stelle zu sehen ist. Sind alle nötig, sagen Sie in `overLimitReason`, warum. Die Person liest es.",
+      "askPersonWhen": "Wegen dieser Meldung nie."
+    },
+    "manual-check-left-out": {
+      "means": "Ein Test für die Person ist offen, und in Ihrem neuen `acceptance` fehlt er. Er kann nicht einfach verschwinden.",
+      "check": "Lesen Sie in der Meldung die id des Tests und wie weit er ist.",
+      "do": "Nehmen Sie den Test mit derselben id wieder in `acceptance` auf. Ein Test nach der Veröffentlichung, nach dem noch niemand gefragt wurde, darf mit einem Grund wegfallen.",
+      "askPersonWhen": "Der Test hat keinen Sinn mehr. Die Person kann ihn auf der Seite überspringen."
+    },
     "jobs-at-cap": {
       "means": "Es laufen so viele Aufträge, wie die Einstellungen erlauben.",
       "check": "Lesen Sie in der Meldung die Nummern der laufenden Aufträge.",

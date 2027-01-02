@@ -270,6 +270,90 @@
       "do": "Resuelva el problema usted, o pregunte a la persona en su propia conversación.",
       "askPersonWhen": "Usted no consigue avanzar. No cambie el ajuste por su cuenta."
     },
+    "consultation-owed": {
+      "means": "Un paso del trabajo necesita antes una pregunta a otro modelo, y no se hizo. El mensaje nombra el paso: before_plan, after_plan, gate_architecture, gate_design o gate_manual.",
+      "check": "Llame a `status`. Su `nextStep` nombra el mismo paso y dice qué enviar.",
+      "do": "Llame a `cons` con este paso, espere a que termine la llamada y lea las respuestas. Después repita la llamada rechazada. Basta con que la llamada haya terminado: un modelo que no responde no le detiene.",
+      "askPersonWhen": "Por este mensaje, nunca. Si a la persona le parecen demasiadas preguntas, el interruptor está en Settings › Cons & consask › Cons."
+    },
+    "consultation-manual-owed": {
+      "means": "Quiere mostrar una ronda de pruebas manuales, y falta la consulta `gate_manual` de esta ronda. Cada ronda nueva necesita la suya.",
+      "check": "Lea otra vez sus pruebas como las leerá la persona: los pasos, qué debe ver y por qué hace falta una persona.",
+      "do": "Llame a `cons` con el paso `gate_manual`. Ponga en `problem` los pasos y diga de cuál duda. Corrija el texto y llame después a `show_manual_tests`.",
+      "askPersonWhen": "Por este mensaje, nunca."
+    },
+    "consultation-problem-short": {
+      "means": "La pregunta para este paso es demasiado corta para recibir un buen consejo.",
+      "check": "Cuente los caracteres de `problem`. Hacen falta al menos 100.",
+      "do": "Diga la tarea, qué eligió, qué descartó y qué quiere saber. Después llame otra vez a `cons`. La llamada rechazada no costó nada.",
+      "askPersonWhen": "Usted mismo no sabe para qué es la tarea."
+    },
+    "consultation-same-question": {
+      "means": "Envió las mismas palabras para dos pasos distintos. Cada paso necesita su propia pregunta.",
+      "check": "Mire qué hay de nuevo desde la pregunta anterior: el plan escrito o el dibujo.",
+      "do": "Pregunte por lo que añade este paso, por ejemplo dónde es más débil el plan escrito.",
+      "askPersonWhen": "Por este mensaje, nunca."
+    },
+    "consultation-not-this-step": {
+      "means": "El paso que nombró pertenece a un momento anterior del trabajo.",
+      "check": "Llame a `status` y lea `nextStep`. Solo nombra una pregunta cuando toca alguna.",
+      "do": "Si está atascado, llame a `cons` sin paso. Si no, siga con el trabajo.",
+      "askPersonWhen": "Por este mensaje, nunca."
+    },
+    "consultant-does-not-answer": {
+      "means": "coai pregunta de vez en cuando a cada modelo si puede responder. Este no respondió, así que no se le hizo su pregunta.",
+      "check": "Lea en el mensaje el motivo, como la cuota o el inicio de sesión, y desde cuándo.",
+      "do": "Siga con las respuestas de los demás, o sin consejo. No pregunte otra vez enseguida: coai mismo pregunta al modelo de vez en cuando.",
+      "askPersonWhen": "El motivo es el inicio de sesión. Pida a la persona que inicie sesión de nuevo en la herramienta de ese modelo."
+    },
+    "manual-uncommitted": {
+      "means": "Las pruebas manuales se muestran solo para el commit que se revisó. Esta copia de trabajo tiene cambios que no están en un commit.",
+      "check": "Ejecute `git status` y `git diff` en la copia de trabajo que indicó.",
+      "do": "Si los cambios son del trabajo, haga un commit y haga revisar otra vez el código y las pruebas. Si no son suyos, no los borre. Use otra copia de trabajo de la misma rama.",
+      "askPersonWhen": "Los cambios no son suyos, y no sabe de quién son."
+    },
+    "manual-not-reviewed": {
+      "means": "La rama tiene un commit más nuevo que el que leyó la última ronda de pruebas.",
+      "check": "Compare los dos commits del mensaje con `git log`.",
+      "do": "Llame a `review_code` con `again: true`, responda a los hallazgos con `resolve`, y haga lo mismo con `review_tests`. Después muestre las pruebas manuales.",
+      "askPersonWhen": "Otra persona hizo el commit más nuevo, y usted no sabe por qué."
+    },
+    "manual-round-waits": {
+      "means": "La persona ya tiene abierta una ronda de pruebas manuales. Una nueva ocuparía su lugar, y las respuestas sin enviar se perderían para el trabajo.",
+      "check": "Llame a `manual_test_result` y mire si llegaron las respuestas.",
+      "do": "Espere las respuestas y haga otro trabajo mientras tanto. Solo si la ronda ya no tiene sentido, muestre una nueva con `replaceReason`.",
+      "askPersonWhen": "Quiere sustituir la ronda. Pregunte antes si la persona ya la empezó."
+    },
+    "manual-nothing-to-show": {
+      "means": "No hay ninguna prueba manual para este trabajo. Las pruebas vienen de `acceptance` de `review_tests`, con `\"by\": \"person\"`.",
+      "check": "Llame a `status` y mire si la última ronda de pruebas está cerrada con `resolve`. Compruebe que la ruta y la rama son correctas.",
+      "do": "Si solo una persona puede comprobar algo, envíelo en `acceptance` de `review_tests` y responda a los hallazgos. Si nada necesita a una persona, siga sin pruebas manuales.",
+      "askPersonWhen": "Por este mensaje, nunca. La mayor parte del trabajo no necesita pruebas manuales."
+    },
+    "manual-failed-same-commit": {
+      "means": "La persona dijo que esta prueba falló, y el código sigue siendo el mismo.",
+      "check": "Lea con `manual_test_result` lo que escribió la persona y mire sus imágenes.",
+      "do": "Arréglelo y haga un commit. Después `review_code` con `again: true`, `resolve`, `review_tests`, `resolve`, y muestre la ronda siguiente.",
+      "askPersonWhen": "No consigue que se repita el fallo. Pregunte qué hizo la persona antes."
+    },
+    "manual-every-check": {
+      "means": "Una ronda tiene todas las pruebas que siguen abiertas, y su lista tiene más o menos.",
+      "check": "Compare las dos listas de id del mensaje.",
+      "do": "Envíe exactamente las pruebas que nombra el mensaje, y con ellas el `build` correcto.",
+      "askPersonWhen": "Por este mensaje, nunca."
+    },
+    "manual-too-many": {
+      "means": "Envió más pruebas para la persona de las que se permiten: 5 antes de publicar y 2 después.",
+      "check": "Pregúntese en cada prueba: ¿puede comprobar esto un programa o usted mismo?",
+      "do": "Haga usted lo que pueda, y una lo que se ve en un mismo sitio. Si hacen falta todas, diga por qué en `overLimitReason`. La persona lo lee.",
+      "askPersonWhen": "Por este mensaje, nunca."
+    },
+    "manual-check-left-out": {
+      "means": "Una prueba para la persona sigue abierta, y su nuevo `acceptance` no la tiene. No puede desaparecer sin más.",
+      "check": "Lea en el mensaje el id de la prueba y en qué punto está.",
+      "do": "Ponga la prueba otra vez en `acceptance` con el mismo id. Una prueba posterior a la publicación, por la que aún no se ha preguntado a nadie, se puede quitar con un motivo.",
+      "askPersonWhen": "La prueba ya no tiene sentido. La persona puede omitirla en la página."
+    },
     "jobs-at-cap": {
       "means": "Hay tantas tareas en marcha como permiten los ajustes.",
       "check": "Lea en el mensaje los números de las tareas en marcha.",

@@ -1,5 +1,5 @@
-<!-- en: 46613ba3a26c -->
-<!-- words: mcp, Werkzeuge, Tools, Prompts, Protokoll, Ablauf, Reihenfolge, open, resolve, Urteil, verdict, proceed, revise, not_reviewed, good_enough, status, providers, help, Gate, Befund, annehmen, ablehnen -->
+<!-- en: 3c88d5b8f704 -->
+<!-- words: mcp, Werkzeuge, Tools, Prompts, Protokoll, Ablauf, Reihenfolge, open, resolve, Urteil, verdict, proceed, revise, not_reviewed, good_enough, status, providers, help, Gate, Befund, annehmen, ablehnen, manuelle Tests, verpflichtende Beratung -->
 # Unter der Haube: wie Ihre KI mit coai spricht
 
 ## whatItIs
@@ -25,6 +25,9 @@ Nichts zu tun. Das coai-Snippet in Ihrem Repository sagt der KI die Reihenfolge.
 - `resolve` hält zu jedem Befund eine Antwort fest: angenommen oder abgelehnt. Eine Ablehnung braucht einen Grund.
 - Verlangt das Urteil es, verbessert die KI den Plan und schickt ihn noch einmal.
 - `review_code` tut dasselbe für den Code und `review_tests` für die Tests. Beide lesen nur, was auf dem Branch committet ist.
+- Können nur Sie etwas prüfen, zeigt `show_manual_tests` es Ihnen, und `manual_test_result` liest Ihre Antworten.
+
+**Fragen unterwegs.** An festen Stellen muss die KI zuerst mit `cons` ein anderes Modell fragen: vor einem Plan, wenn der Plan geschrieben ist, bevor Zeichnungen gezeigt werden und vor einer Runde manueller Tests. Die Antworten von `open`, `status` und `resolve` nennen die Frage, die jetzt fällig ist. Ohne sie wird der nächste Schritt abgelehnt. Es genügt zu fragen: Ein Modell, das nicht antwortet, hält nichts auf. Ausschalten können Sie das unter **Settings › Cons & consask › Cons**.
 
 **Die Urteile:**
 
@@ -34,11 +37,13 @@ Nichts zu tun. Das coai-Snippet in Ihrem Repository sagt der KI die Reihenfolge.
 - `not_reviewed` (nicht geprüft): Die normalen Prüfer haben nicht geantwortet. Die Arbeit geht weiter, aber sie wurde nicht geprüft. Das heißt nicht, dass sie bestanden hat.
 - `skipped` (übersprungen): Diese Prüfung lief nicht, und coai nennt den Grund.
 
-Kein Urteil wartet auf einen Menschen. Nur das Design-Gate und das Architektur-Gate können warten, bis Sie eine Variante wählen. Lesen Sie, was Ihre KI am Ende berichtet.
+Kein Urteil wartet auf einen Menschen. Das Design-Gate und das Architektur-Gate können warten, bis Sie eine Variante wählen. Die manuellen Tests vor einer Veröffentlichung warten auf Ihre Antworten. Lesen Sie, was Ihre KI am Ende berichtet.
 
 **Ein abgelehnter Befund** zählt in späteren Runden nicht wieder, außer ein Prüfer bringt ein neues Argument.
 
 **Andere Prüfungen:** `review_document` ist für ein Dokument, das das Ergebnis der Aufgabe ist, zum Beispiel eine Spezifikation. `review_feature` ist für einen großen Plan als Ganzes, am Ende. `review_variants`, `show_variants` und `variant_choice` gehören zum Design-Gate und zum Architektur-Gate, in dieser Reihenfolge.
+
+**Manuelle Tests:** `record_manual_skip` hält fest, dass Ihr Grund für einen übersprungenen Test im Issue steht. `close_manual_tests` beendet die Tests einer Arbeit, die aufgegeben wird.
 
 **Werkzeuge, die nichts ändern:**
 
@@ -48,7 +53,7 @@ Kein Urteil wartet auf einen Menschen. Nur das Design-Gate und das Architektur-G
 - `roles` nennt die Modelle für die Aufträge, die coai selbst startet, und die Grenzen für einen Arbeitsplan.
 - `help` ist diese Hilfe, auf Englisch. Fragen Sie Ihre KI „Wie mache ich … in coai?“, oder zeigen Sie ihr eine Fehlermeldung, dann kann sie hier nachsehen. `help` funktioniert ohne Netz und auch dann, wenn Ihre Einstellungen kaputt sind.
 
-**Rat:** `cons` fragt ein anderes Modell, wenn die KI nicht weiterkommt, und `cons_close` hält fest, wie das ausging. `consask` fragt mehrere Modelle, bevor die KI Sie fragt.
+**Rat:** `cons` fragt ein anderes Modell, an den festen Stellen und wenn die KI nicht weiterkommt, und `cons_close` hält fest, wie das ausging. `consask` fragt mehrere Modelle, bevor die KI Sie fragt.
 
 **Arbeit, die coai selbst startet:** `validate_work`, `start_work`, `work_status` und `work_cancel` prüfen einen ganzen Arbeitsplan und führen ihn aus. `start_role`, `role_status` und `role_cancel` sind für einen einzelnen Helfer, zum Beispiel einen Coder.
 
@@ -59,6 +64,8 @@ Kein Urteil wartet auf einen Menschen. Nur das Design-Gate und das Architektur-G
 ## whatCanGoWrong
 
 **Die KI sagt, dass `review_code` abgelehnt wurde.** Dafür gibt es vier häufige Gründe: Die Planstufe ist nicht bestanden, für die letzte Runde fehlt `resolve`, ein Design- oder Architektur-Gate wartet auf eine Auswahl, oder die Änderungen sind nicht committet. Sagen Sie ihr, dass sie `status` aufrufen und das zuerst erledigen soll.
+
+**Die KI sagt, dass eine Beratung fehlt.** Sie hat vergessen, an einer festen Stelle ein anderes Modell zu fragen. Sagen Sie ihr, dass sie `status` aufrufen soll, das die Frage nennt, und sie dann mit `cons` stellen soll.
 
 **Die KI nimmt alles an, und die Runden hören nicht auf.** Jede Änderung bringt neuen Text und neue Befunde. Sagen Sie ihr, dass sie schon in der ersten Runde ablehnen soll, was falsch ist, und zwar mit Begründung.
 

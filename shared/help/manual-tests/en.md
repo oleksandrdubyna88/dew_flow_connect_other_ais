@@ -36,7 +36,7 @@ These things happen before you see a test:
 
 **To do the tests,** press **Open**. The page shows one step at a time.
 
-- The first step is **Open the build**, or **Find the version number** after a release. It says which version to check and how you see that it is the right one. If there is a command, **Copy** puts it on the clipboard. Paste it into a terminal.
+- The first step is **Open the build**, or **Find the version number** after a release. A build is your product with the change in it. The step says which version to check and how you see that it is the right one. If there is a command, **Copy** puts it on the clipboard. Paste it into a terminal.
 - Then each test is a step. Do what stands under **Steps** and compare with **You must see** and **It is broken if**.
 - Press your answer, and go on with **Next**.
 - At the end press **Send**, at the top of the page.

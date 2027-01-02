@@ -1,5 +1,5 @@
-<!-- en: e97ec27ae231 -->
-<!-- words: Protokoll, Verlauf, Runden, Prüfrunden, Filter, Suche, Export, csv, Gespräche, Beratungen, Fragen, übersehen, blinde Flecken, Team-Server, Administrator, Datenbank, letzte Runden, show review rounds, log -->
+<!-- en: b0259d14c5e1 -->
+<!-- words: Protokoll, Verlauf, Runden, Prüfrunden, Filter, Suche, Export, csv, Gespräche, Beratungen, Fragen, übersehen, blinde Flecken, Team-Server, Administrator, Datenbank, letzte Runden, Statistik, manuelle Tests, show review rounds, log -->
 # Das Protokoll: Show review rounds
 
 ## whatItIs
@@ -35,11 +35,11 @@ Einzurichten ist nichts. Um das Protokoll zu öffnen, klicken Sie oben in der Co
 
 **Conversations** (Gespräche) zeigt Ihre Chats mit anderen Modellen, eine Zeile für jede Frage mit ihrer Antwort.
 
-**Consultations** (Beratungen) zeigt jedes Mal, wenn Ihre KI nicht weiterkam und um Rat gefragt hat: wer wen gefragt hat, das Problem, den Rat und die Kosten. Mit **record…** (eintragen) halten Sie fest, wie es ausging, falls Ihre KI das nicht getan hat.
+**Consultations** (Beratungen) zeigt jedes Mal, wenn Ihre KI ein anderes Modell um Rat gefragt hat: weil sie nicht weiterkam oder weil ein Schritt ihrer Arbeit es verlangt. Eine Tabelle nach Arbeit sagt, welcher Schritt seinen Rat hat und wo niemand geantwortet hat. Die Liste darunter zeigt, wer wen gefragt hat, das Problem, den Rat und die Kosten. Mit **record…** (eintragen) halten Sie fest, wie es ausging, falls Ihre KI das nicht getan hat. Jedes Wort der Tabelle erklärt der Artikel über cons.
 
 **Questions** (Fragen) zeigt die Fragen Ihrer KI, die zuerst anderen Modellen gestellt wurden, und was danach geschah. Klicken Sie in einer Zeile auf die Zahl der Modelle, um jede Antwort zu sehen.
 
-**Gates** zeigt die Zeichnungen der Design- und Architektur-Gates, bei denen eine Wahl getroffen wurde: welche Variante, wann und von wem.
+**Gates** zeigt die Zeichnungen der Design- und Architektur-Gates, bei denen eine Wahl getroffen wurde: welche Variante, wann und von wem. Dort stehen auch die manuellen Tests, die Sie beantwortet haben, eine Zeile für jede Arbeit. Klicken Sie auf den Titel einer Zeile, um mehr zu sehen.
 
 **What each AI has used** (was jede KI verbraucht hat) zeigt Token, Geld und Zeit. Dazu gibt es einen eigenen Artikel.
 

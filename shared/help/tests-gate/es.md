@@ -1,5 +1,5 @@
-<!-- en: bb78f4113960 -->
-<!-- words: puerta, control, puerta de pruebas, control de pruebas, tests gate, pruebas, tests, pruebas críticas, pruebas adicionales, critical, additional, definition of done, criterios de terminado, aceptación, review_tests, revisión de pruebas -->
+<!-- en: e29fdcb86568 -->
+<!-- words: puerta, control, puerta de pruebas, control de pruebas, tests gate, pruebas, tests, pruebas críticas, pruebas adicionales, critical, additional, definition of done, criterios de terminado, aceptación, pruebas manuales, manual tests, review_tests, revisión de pruebas -->
 # La puerta de pruebas: ¿son estas las pruebas correctas?
 
 ## whatItIs
@@ -31,7 +31,7 @@ Su IA pasa por esta puerta con la herramienta `review_tests` cuando las pruebas 
 
 - **Las pruebas**: el nombre de cada prueba, su grupo y el archivo en el que está, si lo hay.
 - **La definición de terminado**: qué debe cumplirse cuando el trabajo esté acabado, en 200 caracteres o más.
-- **Las comprobaciones de aceptación**: qué más se comprueba al final y quién lo hace, su IA o usted. Si una comprobación le toca a usted, hay que explicar por qué no puede hacerla una IA. La lista puede estar vacía.
+- **Las comprobaciones de aceptación**: qué más se comprueba al final y quién lo hace, su IA o usted. La lista puede estar vacía. Si una comprobación le toca a usted, hay que explicar por qué no pueden hacerla ni un programa ni una IA. También dice qué hacer y qué debe ver usted. Antes de publicar una versión puede haber como mucho 5 de estas comprobaciones, y después como mucho 2. Para más, su IA da un motivo.
 
 El servidor cuenta las pruebas antes de preguntar a ningún modelo:
 
@@ -42,11 +42,14 @@ Si los números no cuadran, la llamada se rechaza con el motivo. No se gasta nin
 
 Su IA responde a cada hallazgo. El artículo sobre la puerta explica los veredictos. Con `revise`, cambia las pruebas, hace commit y pasa por la puerta una vez más.
 
+Las comprobaciones para usted vienen después de esta puerta. Su IA las muestra en la sección **Manual tests** (pruebas manuales) de la barra lateral. El artículo sobre las pruebas manuales dice cómo se responden.
+
 ![round] Una ronda de la puerta de pruebas en el registro, con un hallazgo aceptado (took) y otro rechazado (declined)
 
 ## whatCanGoWrong
 
 - **La llamada se rechaza porque la etapa del código está abierta.** Primero hay que terminar la revisión del código: que su último veredicto ya no sea `revise` y que todos sus hallazgos tengan respuesta.
+- **La llamada se rechaza por una comprobación para usted.** Le falta una parte, por ejemplo los pasos o el motivo. Su IA tiene que completarla. Una comprobación que ya le espera a usted no se puede quitar sin más de la lista.
 - **La llamada se rechaza por el número de pruebas.** Su IA tiene que borrar o unir pruebas Additional, en los archivos y en la lista. Si una prueba está en el grupo equivocado, corrige la lista.
 - **El código cambió mientras se corregían las pruebas.** La ronda del código no vio ese cambio. Su IA responde a los hallazgos sobre las pruebas y después llama a `review_code` con `again: true`.
 - **El veredicto es `not_reviewed`.** No respondió ningún modelo. Nadie comprobó las pruebas. La ronda en el registro dice por qué. Corrija la causa y pida a su IA que llame otra vez a `review_tests`.

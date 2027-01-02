@@ -1,4 +1,4 @@
-<!-- en: f42dd70e5d23 -->
+<!-- en: dac23033c066 -->
 <!-- words: engranaje, barra lateral, panel, menú, pestañas, secciones, ajustes, settings, tamaño del texto, zoom, tono, contraste, letra, fuente, texto más grande, página de ajustes, lugar -->
 # La barra lateral y la página Settings
 
@@ -6,9 +6,9 @@
 
 La barra lateral muestra lo que usted mira cada día. La página Settings contiene todo lo que se configura una sola vez.
 
-![sidebar] La barra lateral: cinco secciones. Al pulsar un título, se abre.
+![sidebar] La barra lateral: seis secciones. Al pulsar un título, se abre.
 
-La barra lateral tiene cinco secciones: **Notifications** (notificaciones), **Design gates** (puertas de diseño), **Architecture gates** (puertas de arquitectura), **Phrases** (frases) y **Bugz**. Debajo hay una segunda vista, **Saved sessions** (sesiones guardadas).
+La barra lateral tiene seis secciones: **Notifications** (notificaciones), **Design gates** (puertas de diseño), **Architecture gates** (puertas de arquitectura), **Manual tests** (pruebas manuales), **Phrases** (frases) y **Bugz**. Debajo hay una segunda vista, **Saved sessions** (sesiones guardadas).
 
 La página Settings tiene siete pestañas:
 

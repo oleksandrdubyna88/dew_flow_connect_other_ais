@@ -545,7 +545,7 @@
       "seen": "no check for a person is known for this repo+branch",
       "where": "src_mcp/src/Server/ManualTests/ManualGate.cs",
       "means": "There is no manual test for this work. The tests come from `acceptance` of `review_tests`, with `\"by\": \"person\"`.",
-      "check": "Call `status` and look whether the last tests round is resolved. Check that the path and the branch are right.",
+      "check": "Call `status` and look whether the last tests round is closed with `resolve`. Check that the path and the branch are right.",
       "do": "If only a person can check something, send it in `acceptance` of `review_tests` and answer the findings. If nothing needs a person, go on without manual tests.",
       "askPersonWhen": "Never for this message. Most work needs no manual test.",
       "article": "manual-tests"

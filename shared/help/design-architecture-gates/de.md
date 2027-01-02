@@ -1,4 +1,4 @@
-<!-- en: 5a970f27af11 -->
+<!-- en: 63e290a3f21f -->
 <!-- words: Varianten, Entwurf, Mockup, Zeichnung, Screenshot, Änderung der Oberfläche, Änderung der Architektur, keine davon, neu zeichnen, auswählen, Diagramm, Gate-Datei, Notiz, design gate, architecture gate, neither -->
 # Design-Gate und Architektur-Gate
 
@@ -33,7 +33,7 @@ Um zu ändern, wie die Gates arbeiten, öffnen Sie **Settings** (die Einstellung
 
 ## usage
 
-Ihre KI zeichnet die Varianten, und die Modelle mit dem Häkchen **reviews plans** prüfen die Zeichnungen. Dann erscheint die Datei in der Seitenleiste, im Abschnitt **Design gates** oder **Architecture gates**. Darüber steht der Name der Terminal-Sitzung, die fragt. Ist keine Datei da, klicken Sie auf ⟳, um noch einmal nachzusehen.
+Ihre KI zeichnet die Varianten, und die Modelle mit dem Häkchen **reviews plans** prüfen die Zeichnungen. Danach holt sie mit `cons` noch einmal Rat. Dann erscheint die Datei in der Seitenleiste, im Abschnitt **Design gates** oder **Architecture gates**. Ihre Zeile nennt das Repository und den Branch. Darüber steht der Name der Terminal-Sitzung, die fragt. Ist keine Datei da, klicken Sie auf ⟳, um noch einmal nachzusehen.
 
 ![sidebar] Zwei Dateien warten auf eine Auswahl, jede aus einer eigenen Sitzung
 
@@ -48,7 +48,7 @@ Ihre KI zeichnet die Varianten, und die Modelle mit dem Häkchen **reviews plans
 
 Gefällt Ihnen keine, klicken Sie auf **Neither** (keine davon) und schreiben in die Notiz, was anders sein muss. Ihre KI zeichnet dann eine neue Datei.
 
-**Was die Seite zeigt.** **Marks** (Markierungen) färbt ein, was neu, geändert und entfernt ist. **Narrow** und **Wide** öffnen die Texte: das Problem, jede Variante mit ihren guten und schlechten Seiten, den Aufwand und das Risiko. Eine Variante ist dort als **Recommended** (empfohlen) gekennzeichnet. Mit **Interact** (bedienen) können Sie die Knöpfe in einer Zeichnung anklicken. Mit **Move** (verschieben) bewegen Sie die Zeichnung. Der Zoom ändert alle Zeichnungen zusammen. Die beiden kleinen Knöpfe ganz rechts speichern eine Kopie der Seite und zeigen sie auf dem ganzen Bildschirm.
+**Was die Seite zeigt.** **Marks** (Markierungen) färbt ein, was neu, geändert und entfernt ist. **Narrow** und **Wide** öffnen die Texte: das Problem, jede Variante mit ihren guten und schlechten Seiten, den Aufwand und das Risiko. Eine Variante ist dort als **Recommended** (empfohlen) gekennzeichnet. Mit **Interact** (bedienen) können Sie die Knöpfe in einer Zeichnung anklicken. Mit **Move** (verschieben) bewegen Sie die Zeichnung. Der Zoom ändert alle Zeichnungen zusammen. Die beiden kleinen Knöpfe ganz rechts speichern eine Kopie der Seite und zeigen sie auf dem ganzen Bildschirm. Hat ein Modell, das Rat gibt, nicht geantwortet, sagt die Seite, welches und warum.
 
 ![texts] Die Zeichnung mit ihren Erklärungen rechts
 
@@ -64,7 +64,7 @@ Eine Notiz fasst bis zu 5 Bilder, jedes bis 5 MB und zusammen bis 12 MB. Erlaubt
 
 **Um erst über die Zeichnungen zu sprechen,** klicken Sie auf den Knopf, der mit **Go to** (gehe zu) beginnt. Er kopiert die Nummer der Datei und öffnet das Terminal der KI, die fragt. Fügen Sie dort die Nummer ein, und schreiben Sie Ihre Frage.
 
-**Später** finden Sie entschiedene Dateien in **Show review rounds** (Prüfrunden anzeigen) im Tab **Gates**. Dort steht, was gewählt wurde, wann und von wem. Klicken Sie auf einen Titel, um alle Varianten, die zur Wahl standen, und Ihre Notiz zu sehen.
+**Später** finden Sie entschiedene Dateien in **Show review rounds** (Prüfrunden anzeigen) im Tab **Gates**. Dort steht, was gewählt wurde, wann und von wem. Klicken Sie auf einen Titel, um alle Varianten, die zur Wahl standen, und Ihre Notiz zu sehen. Im selben Tab stehen die manuellen Tests, die Sie gesendet haben.
 
 Ihre KI benutzt dafür drei Werkzeuge des Servers: `review_variants` für die Prüfung der Zeichnungen, `show_variants`, um sie Ihnen zu zeigen, und `variant_choice`, um auf Ihre Antwort zu warten.
 

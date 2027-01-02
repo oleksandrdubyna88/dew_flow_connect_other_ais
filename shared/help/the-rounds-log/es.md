@@ -1,5 +1,5 @@
-<!-- en: e97ec27ae231 -->
-<!-- words: registro, log, historial, rondas, filtro, buscar, exportar, csv, conversaciones, consultas, preguntas, lo que pasa por alto, puntos ciegos, team server, administrador, base de datos, rondas recientes, show review rounds -->
+<!-- en: b0259d14c5e1 -->
+<!-- words: registro, log, historial, rondas, filtro, buscar, exportar, csv, conversaciones, consultas, preguntas, lo que pasa por alto, puntos ciegos, team server, administrador, base de datos, rondas recientes, estadísticas, pruebas manuales, show review rounds -->
 # El registro: Show review rounds
 
 ## whatItIs
@@ -35,11 +35,11 @@ No hay nada que configurar. Para abrir el registro, pulse el botón de la lista 
 
 **Conversations** (conversaciones) muestra sus chats con otros modelos, una fila por cada turno.
 
-**Consultations** (consultas) muestra cada vez que su IA se atascó y pidió consejo: quién preguntó a quién, el problema, el consejo y el coste. Pulse **record…** (anotar) para escribir cómo terminó, si su IA no lo hizo.
+**Consultations** (consultas) muestra cada vez que su IA pidió consejo a otro modelo: porque estaba atascada o porque un paso de su trabajo lo necesita. Una tabla por trabajo dice qué paso tiene ya su consejo y dónde no respondió nadie. La lista de debajo muestra quién preguntó a quién, el problema, el consejo y el coste. Pulse **record…** (anotar) para escribir cómo terminó, si su IA no lo hizo. El artículo sobre cons explica cada palabra de la tabla.
 
 **Questions** (preguntas) muestra las preguntas de su IA que se hicieron antes a otros modelos, y qué pasó después. Pulse el número de modelos en una fila para ver cada respuesta.
 
-**Gates** (puertas) muestra los dibujos de diseño y de arquitectura sobre los que se eligió: qué variante, cuándo y quién.
+**Gates** (puertas) muestra los dibujos de diseño y de arquitectura sobre los que se eligió: qué variante, cuándo y quién. También están allí las pruebas manuales que usted respondió, una fila para cada trabajo. Pulse el título de una fila para ver más.
 
 **What each AI has used** (lo que ha usado cada IA) muestra tokens, dinero y tiempo. Tiene su propio artículo.
 

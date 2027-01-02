@@ -1,5 +1,5 @@
-<!-- en: bb78f4113960 -->
-<!-- words: Tests, kritische Tests, zusätzliche Tests, Definition of done, fertig, Abnahme, review_tests, Testprüfung, tests gate, critical, additional -->
+<!-- en: e29fdcb86568 -->
+<!-- words: Tests, kritische Tests, zusätzliche Tests, Definition of done, fertig, Abnahme, review_tests, Testprüfung, manuelle Tests, manual tests, tests gate, critical, additional -->
 # Das Test-Gate: Sind das die richtigen Tests?
 
 ## whatItIs
@@ -31,7 +31,7 @@ Ihre KI ruft das Gate mit dem Werkzeug `review_tests` auf, wenn die Tests geschr
 
 - **Die Tests**: von jedem Test den Namen, die Gruppe und die Datei, in der er steht, wenn es eine gibt.
 - **Die Definition of done**: was erfüllt sein muss, wenn die Arbeit fertig ist, mit 200 Zeichen oder mehr.
-- **Die Abnahmeprüfungen**: was am Ende sonst noch geprüft wird und von wem, Ihrer KI oder Ihnen. Eine Prüfung für Sie braucht einen Grund, warum eine KI sie nicht machen kann. Die Liste darf leer sein.
+- **Die Abnahmeprüfungen**: was am Ende sonst noch geprüft wird und von wem, Ihrer KI oder Ihnen. Die Liste darf leer sein. Eine Prüfung für Sie braucht einen Grund, warum kein Programm und keine KI sie machen kann. Sie sagt auch, was zu tun ist und was Sie sehen müssen. Vor einer Veröffentlichung sind höchstens 5 solche Prüfungen erlaubt, danach höchstens 2. Für mehr nennt Ihre KI einen Grund.
 
 Der Server zählt die Tests, bevor ein Modell gefragt wird:
 
@@ -42,11 +42,14 @@ Stimmt die Zahl nicht, wird der Aufruf mit dem Grund abgelehnt. Eine Runde verbr
 
 Ihre KI beantwortet jeden Befund. Die Urteile erklärt der Artikel über das Gate. Bei `revise` (überarbeiten) ändert sie die Tests, committet sie und ruft das Gate noch einmal auf.
 
+Die Prüfungen für Sie kommen nach diesem Gate. Ihre KI zeigt sie im Abschnitt **Manual tests** (manuelle Tests) der Seitenleiste. Wie Sie sie beantworten, sagt der Artikel über manuelle Tests.
+
 ![round] Eine Runde des Test-Gates im Protokoll, mit einem angenommenen Befund (took) und einem abgelehnten (declined)
 
 ## whatCanGoWrong
 
 - **Der Aufruf wird abgelehnt, weil die Code-Stufe offen ist.** Zuerst muss die Code-Prüfung beendet sein: Ihr letztes Urteil ist nicht mehr `revise`, und alle Befunde sind beantwortet.
+- **Der Aufruf wird wegen einer Prüfung für Sie abgelehnt.** Ein Teil davon fehlt, zum Beispiel die Schritte oder der Grund. Ihre KI muss ihn ergänzen. Eine Prüfung, die schon auf Sie wartet, lässt sich nicht einfach aus der Liste weglassen.
 - **Der Aufruf wird wegen der Zahl abgelehnt.** Ihre KI muss Additional-Tests löschen oder zusammenlegen, in den Dateien und in der Liste. Steht ein Test in der falschen Gruppe, korrigiert sie die Liste.
 - **Beim Reparieren der Tests hat sich Code geändert.** Diese Änderung hat die Code-Runde nicht gesehen. Ihre KI beantwortet die Befunde zu den Tests und ruft dann `review_code` mit `again: true` auf.
 - **Das Urteil ist `not_reviewed` (nicht geprüft).** Kein Modell hat geantwortet. Die Tests wurden nicht geprüft. Warum, steht bei der Runde im Protokoll. Beheben Sie die Ursache, und bitten Sie Ihre KI, `review_tests` noch einmal aufzurufen.

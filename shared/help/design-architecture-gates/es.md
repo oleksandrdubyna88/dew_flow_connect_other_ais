@@ -1,4 +1,4 @@
-<!-- en: 5a970f27af11 -->
+<!-- en: 63e290a3f21f -->
 <!-- words: variantes, maqueta, mockup, dibujo, captura de pantalla, cambio de interfaz, cambio de arquitectura, neither, ninguna, volver a dibujar, elegir, diagrama, archivo de la puerta, gate, nota, puerta, puertas, puerta de diseño, puerta de arquitectura, control, control de diseño, control de arquitectura -->
 # Puertas de diseño y de arquitectura
 
@@ -33,7 +33,7 @@ Para cambiar cómo funcionan las puertas, abra **Settings**, después **Reviews*
 
 ## usage
 
-Su IA dibuja las variantes, y los modelos marcados para **reviews plans** revisan los dibujos. Después el archivo aparece en la barra lateral, en la sección **Design gates** o **Architecture gates**. Encima está el nombre de la sesión de terminal que pregunta. Si no hay ningún archivo, pulse ⟳ para mirar de nuevo.
+Su IA dibuja las variantes, y los modelos marcados para **reviews plans** revisan los dibujos. Luego pide consejo una vez más con `cons`. Después el archivo aparece en la barra lateral, en la sección **Design gates** o **Architecture gates**. Su fila nombra el repositorio y la rama. Encima está el nombre de la sesión de terminal que pregunta. Si no hay ningún archivo, pulse ⟳ para mirar de nuevo.
 
 ![sidebar] Dos archivos esperan una elección, cada uno de su propia sesión
 
@@ -48,7 +48,7 @@ Su IA dibuja las variantes, y los modelos marcados para **reviews plans** revisa
 
 Si no le gusta ninguna, pulse **Neither** (ninguna) y escriba en la nota qué tiene que ser distinto. Su IA dibuja entonces un archivo nuevo.
 
-**Lo que muestra la página.** **Marks** (marcas) colorea lo que se añade, se cambia y se quita. **Narrow** y **Wide** abren los textos: el problema, cada variante con sus ventajas e inconvenientes, el esfuerzo y el riesgo. Allí una variante está marcada como **Recommended** (recomendada). Con **Interact** (interactuar) puede pulsar los botones que hay dentro de un dibujo. Con **Move** (mover) arrastra el dibujo. El zoom cambia todos los dibujos a la vez. Los dos botones pequeños del extremo derecho guardan una copia de la página y la muestran a pantalla completa.
+**Lo que muestra la página.** **Marks** (marcas) colorea lo que se añade, se cambia y se quita. **Narrow** y **Wide** abren los textos: el problema, cada variante con sus ventajas e inconvenientes, el esfuerzo y el riesgo. Allí una variante está marcada como **Recommended** (recomendada). Con **Interact** (interactuar) puede pulsar los botones que hay dentro de un dibujo. Con **Move** (mover) arrastra el dibujo. El zoom cambia todos los dibujos a la vez. Los dos botones pequeños del extremo derecho guardan una copia de la página y la muestran a pantalla completa. Si un modelo que da consejo no respondió, la página dice cuál y por qué.
 
 ![texts] El dibujo con sus explicaciones a la derecha
 
@@ -64,7 +64,7 @@ En una nota caben hasta 5 imágenes, de 5 MB cada una como máximo y 12 MB en to
 
 **Para hablar antes sobre los dibujos,** pulse el botón que empieza por **Go to** (ir a). Copia el número del archivo y abre el terminal de la IA que pregunta. Pegue allí el número y escriba su pregunta.
 
-**Más tarde** encontrará los archivos ya decididos en **Show review rounds** (mostrar las rondas de revisión), en la pestaña **Gates** (puertas). Allí se ve qué se eligió, cuándo y quién lo eligió. Pulse un título para ver todas las variantes que se ofrecieron y su nota.
+**Más tarde** encontrará los archivos ya decididos en **Show review rounds** (mostrar las rondas de revisión), en la pestaña **Gates** (puertas). Allí se ve qué se eligió, cuándo y quién lo eligió. Pulse un título para ver todas las variantes que se ofrecieron y su nota. En la misma pestaña están las pruebas manuales que usted envió.
 
 Su IA usa para esto tres herramientas del servidor: `review_variants` para la revisión de los dibujos, `show_variants` para mostrárselos a usted y `variant_choice` para esperar su respuesta.
 
