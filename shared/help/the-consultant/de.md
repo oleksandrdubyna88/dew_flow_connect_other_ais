@@ -1,4 +1,4 @@
-<!-- en: 28c72d106952 -->
+<!-- en: b68631011dff -->
 <!-- words: cons, verpflichtende Beratung, vor dem Plan, Statistik, wer geantwortet hat, antwortet jetzt, Kontingent, mandatory, answers now, hello, steckt fest, kommt nicht weiter, Rat, zweite Meinung, derselbe Fehler, Beratung, Berater, Funktionsprobe, vibe, kimi, Nachfragen, consultant -->
 # Cons: Rat von einem anderen Modell
 
@@ -68,7 +68,7 @@ Ohne diese Frage beginnt keine Prüfung des Plans, und es öffnet sich keine Sei
 
 **Ein Berater, der nicht antwortet, hält die Arbeit nie auf.** Die Frage wurde gestellt, und das genügt. Im Protokoll steht, wer nicht geantwortet hat, warum und seit wann. Auch die Runde der Planprüfung und die Seite mit den Zeichnungen sagen es. Hat niemand geantwortet, geht die Arbeit trotzdem weiter.
 
-**Wer jetzt antworten kann.** Während Ihre KI mit coai arbeitet, schickt coai jedem Berater ab und zu eine sehr kurze Frage, eine Art „Hallo“. So weiß es schon vor einer echten Frage, ob das Modell antwortet. **Answers now** unter jedem Modell in den Einstellungen zeigt das letzte Ergebnis, zum Beispiel dass das Kontingent aufgebraucht ist und bis wann. Ein Modell, das nicht geantwortet hat, bekommt keine echten Fragen, bis es wieder auf ein Hallo antwortet. Jedes Hallo ist ein kleiner echter Aufruf und verbraucht ein wenig von Ihrem Kontingent. Hat 30 Minuten lang keine KI mit coai gearbeitet, ruhen diese Prüfungen.
+**Wer jetzt antworten kann.** Während Ihre KI mit coai arbeitet, schickt coai jedem Berater ab und zu eine sehr kurze Frage, eine Art „Hallo“. So weiß es schon vor einer echten Frage, ob das Modell antwortet. **Answers now** unter jedem Modell in den Einstellungen zeigt das letzte Ergebnis, zum Beispiel dass das Kontingent aufgebraucht ist und bis wann. Ein Modell, das nicht geantwortet hat, bekommt keine echten Fragen, bis es sich wieder meldet. Jede dieser kurzen Fragen ist ein kleiner echter Aufruf und verbraucht ein wenig von Ihrem Kontingent. Hat 30 Minuten lang keine KI mit coai gearbeitet, ruhen diese Prüfungen.
 
 **Das Protokoll.** Jede Beratung ist eine Zeile in **Show review rounds** (Prüfrunden anzeigen), im Tab **Consultations** (Beratungen). Der Tab öffnet sich mit dem heutigen Tag, und die Knöpfe darüber wählen einen längeren Zeitraum. Es gibt drei Tabellen.
 
@@ -85,13 +85,13 @@ Ohne diese Frage beginnt keine Prüfung des Plans, und es öffnet sich keine Sei
 - **consask 2**: zwei kurze Fragen an andere Modelle. Sie sind nie Pflicht.
 - **–**: In diesem Schritt wurde nichts gefragt.
 
-In der ersten Zeile zählt **mandatory** (Pflicht) die Fragen der festen Stellen, **with nobody** (mit niemandem) die ganz ohne Antwort und **stopped** (gestoppt) die abgebrochenen.
+In der ersten Zeile zählt **mandatory** (Pflicht) die Fragen der festen Stellen, **with nobody** (mit niemandem) die Fragen, auf die niemand geantwortet hat, und **stopped** (gestoppt) die abgebrochenen.
 
 Klicken Sie auf eine Arbeit oder eine Zelle, und die Liste darunter zeigt nur deren Fragen. **Show all** (alle zeigen) holt den Rest zurück.
 
 **Consultations, newest first** (Beratungen, neueste zuerst) ist die Liste. Sie sehen den Schritt, wer wen gefragt hat, wie es ausging, die Kosten, das Problem und den Rat. Bei einem Berater, der nicht geantwortet hat, steht der Grund, etwa das Kontingent. Hat Ihre KI den Ausgang nicht festgehalten, klicken Sie in dieser Zeile auf **record…** (eintragen) und tun es selbst.
 
-**Who answered** (wer geantwortet hat) hat eine Zeile für jeden Berater: wie oft er gefragt wurde, geantwortet hat, abgelehnt hat oder gescheitert ist, und warum. Die letzte Spalte, **Checks by coai** (Prüfungen durch coai), zählt die Hallos. Ein Strich dort heißt, dass keine Zahl bekannt ist, zum Beispiel weil diese Prüfungen aus sind.
+**Who answered** (wer geantwortet hat) hat eine Zeile für jeden Berater: wie oft er gefragt wurde, geantwortet hat, abgelehnt hat oder gescheitert ist, und warum. Die letzte Spalte, **Checks by coai** (Prüfungen durch coai), zählt diese kurzen Fragen von coai. Ein Strich dort heißt, dass keine Zahl bekannt ist, zum Beispiel weil diese Prüfungen aus sind.
 
 ## whatCanGoWrong
 

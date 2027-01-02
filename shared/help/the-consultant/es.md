@@ -1,4 +1,4 @@
-<!-- en: 28c72d106952 -->
+<!-- en: b68631011dff -->
 <!-- words: cons, consulta obligatoria, antes del plan, estadísticas, quién respondió, responde ahora, cuota, mandatory, answers now, hello, atascado, atascada, consejo, segunda opinión, el mismo fallo, consulta, consultor, comprobación, check, vibe, kimi, turnos -->
 # Cons: consejo de otro modelo
 
@@ -68,7 +68,7 @@ Sin esta pregunta no empieza la revisión del plan, y no se abre ninguna página
 
 **Un consultor que no responde nunca para el trabajo.** La pregunta se hizo, y eso basta. El registro dice quién no respondió, por qué y desde cuándo. También lo dicen la ronda de la revisión del plan y la página con los dibujos. Si no respondió nadie, el trabajo sigue de todos modos.
 
-**Quién puede responder ahora.** Mientras su IA trabaja con coai, coai envía de vez en cuando a cada consultor una pregunta muy corta, una especie de «hola». Así sabe, antes de una pregunta de verdad, si el modelo responde. **Answers now**, debajo de cada modelo en los ajustes, muestra el último resultado: por ejemplo, que la cuota está agotada y hasta cuándo. A un modelo que no respondió no se le hacen preguntas de verdad hasta que vuelva a responder a un hola. Cada hola es una pequeña llamada real y gasta un poco de su cuota. Si ninguna IA ha trabajado con coai en 30 minutos, estas comprobaciones descansan.
+**Quién puede responder ahora.** Mientras su IA trabaja con coai, coai envía de vez en cuando a cada consultor una pregunta muy corta, una especie de «hola». Así sabe, antes de una pregunta de verdad, si el modelo responde. **Answers now**, debajo de cada modelo en los ajustes, muestra el último resultado: por ejemplo, que la cuota está agotada y hasta cuándo. A un modelo que no respondió no se le hacen preguntas de verdad hasta que vuelva a dar señales. Cada una de estas preguntas cortas es una pequeña llamada real y gasta un poco de su cuota. Si ninguna IA ha trabajado con coai en 30 minutos, estas comprobaciones descansan.
 
 **El registro.** Cada consulta es una fila en **Show review rounds** (mostrar las rondas de revisión), en la pestaña **Consultations** (consultas). La pestaña se abre en el día de hoy, y los botones de arriba eligen un periodo más largo. Hay tres tablas.
 
@@ -85,13 +85,13 @@ Sin esta pregunta no empieza la revisión del plan, y no se abre ninguna página
 - **consask 2**: dos preguntas cortas a otros modelos. Nunca son obligatorias.
 - **–**: en este paso no se preguntó nada.
 
-En la primera fila, **mandatory** (obligatorias) cuenta las preguntas de los momentos fijos, **with nobody** (con nadie) las que no tuvieron ninguna respuesta, y **stopped** (detenidas) las que se interrumpieron.
+En la primera fila, **mandatory** (obligatorias) cuenta las preguntas de los momentos fijos, **with nobody** (con nadie) las preguntas que nadie respondió, y **stopped** (detenidas) las que se interrumpieron.
 
 Pulse un trabajo o una celda, y la lista de abajo muestra solo sus preguntas. **Show all** (mostrar todo) devuelve el resto.
 
 **Consultations, newest first** (consultas, primero las nuevas) es la lista. Ve el paso, quién preguntó a quién, cómo terminó, el coste, el problema y el consejo. Si un consultor no respondió, allí está el motivo, como la cuota. Si su IA no anotó el final, pulse **record…** (anotar) en esa fila y hágalo usted.
 
-**Who answered** (quién respondió) tiene una fila para cada consultor: cuántas veces se le preguntó, cuántas respondió, se negó o falló, y por qué. La última columna, **Checks by coai** (comprobaciones de coai), cuenta los holas. Una raya allí significa que no se conoce ningún número, por ejemplo porque estas comprobaciones están desactivadas.
+**Who answered** (quién respondió) tiene una fila para cada consultor: cuántas veces se le preguntó, cuántas respondió, se negó o falló, y por qué. La última columna, **Checks by coai** (comprobaciones de coai), cuenta estas preguntas cortas de coai. Una raya allí significa que no se conoce ningún número, por ejemplo porque estas comprobaciones están desactivadas.
 
 ## whatCanGoWrong
 

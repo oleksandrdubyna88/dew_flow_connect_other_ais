@@ -84,7 +84,7 @@ A plan review, a page with drawings and a page with manual tests do not open wit
 - **consask 2**: two short questions to other models. They are never mandatory.
 - **–**: nothing was asked in this step.
 
-In the first row **mandatory** counts the questions of the fixed moments, **with nobody** the ones without any answer, and **stopped** the ones that were broken off.
+In the first row **mandatory** counts the questions of the fixed moments, **with nobody** counts the questions that nobody answered, and **stopped** the ones that were broken off.
 
 Press a work or a cell, and the list below shows only its questions. **Show all** brings back the rest.
 

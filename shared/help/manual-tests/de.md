@@ -1,4 +1,4 @@
-<!-- en: d147a8e9be81 -->
+<!-- en: a8cac3eca9dc -->
 <!-- words: manuelle Tests, von Hand testen, selbst prüfen, Abnahme, Screenshot, Runde, vor der Veröffentlichung, nach der Veröffentlichung, Release, bestanden, nicht bestanden, überspringen, Build, Merge, manual tests, acceptance, passed, failed, skip -->
 # Manuelle Tests: was nur Sie prüfen können
 
@@ -20,7 +20,7 @@ Außerdem hält es eine schlechte Version auf: Ihre KI hat die Anweisung, nichts
 
 Einzuschalten ist nichts, und eigene Einstellungen haben die manuellen Tests nicht. Ihre KI muss die Regel kennen. Sie steht im coai-Snippet für Ihr Repository: Ist Ihres älter als Version 24, kopieren Sie das neue.
 
-Ihre KI schreibt die Tests in Ihrer Sprache, und die Knöpfe der Seite richten sich danach. Die Seite kann Englisch, Russisch, Ukrainisch, Deutsch und Spanisch.
+Ihre KI schreibt die Tests in Ihrer Sprache, und die Knöpfe der Seite richten sich danach. Die Seite gibt es auf Englisch, Russisch, Ukrainisch, Deutsch und Spanisch.
 
 Das geschieht, bevor Sie einen Test sehen:
 

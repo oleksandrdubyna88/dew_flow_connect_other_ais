@@ -19,7 +19,7 @@ It also keeps a bad version from going out: your AI is told not to merge and not
 
 There is nothing to switch on, and the manual tests have no settings of their own. Your AI must know the rule. It stands in the coai snippet for your repository: copy the new one if yours is older than version 24.
 
-Your AI writes the tests in your language, and the buttons of the page follow it. The page knows English, Russian, Ukrainian, German and Spanish.
+Your AI writes the tests in your language, and the buttons of the page follow it. The page exists in English, Russian, Ukrainian, German and Spanish.
 
 These things happen before you see a test:
 

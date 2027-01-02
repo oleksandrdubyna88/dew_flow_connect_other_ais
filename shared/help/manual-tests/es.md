@@ -1,4 +1,4 @@
-<!-- en: d147a8e9be81 -->
+<!-- en: a8cac3eca9dc -->
 <!-- words: pruebas manuales, probar a mano, comprobar usted mismo, aceptación, captura de pantalla, ronda, antes de publicar, después de publicar, versión, correcto, falla, omitir, compilación, merge, manual tests, acceptance, passed, failed, skip, build -->
 # Pruebas manuales: lo que solo usted puede comprobar
 
@@ -8,7 +8,7 @@ Hay cosas que ningún programa puede comprobar: cómo se ve una página, cómo s
 
 La lista está en la sección **Manual tests** (pruebas manuales) de la barra lateral de coai. Usted responde a cada prueba en una página propia, y su IA lee las respuestas.
 
-Hay las menos pruebas posibles. Lo que su IA puede comprobar sola no debe llegarle a usted.
+Las pruebas son tan pocas como es posible. Lo que su IA puede comprobar sola no debe llegarle a usted.
 
 ## why
 
@@ -20,7 +20,7 @@ También evita que salga una versión mala: su IA tiene la instrucción de no fu
 
 No hay nada que activar, y las pruebas manuales no tienen ajustes propios. Su IA tiene que conocer la regla. Está en el fragmento de coai para su repositorio: si el suyo es anterior a la versión 24, copie el nuevo.
 
-Su IA escribe las pruebas en el idioma de usted, y los botones de la página lo siguen. La página conoce inglés, ruso, ucraniano, alemán y español.
+Su IA escribe las pruebas en el idioma de usted, y los botones de la página lo siguen. La página existe en inglés, ruso, ucraniano, alemán y español.
 
 Esto ocurre antes de que usted vea una prueba:
 
