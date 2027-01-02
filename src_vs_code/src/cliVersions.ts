@@ -294,8 +294,12 @@ export interface CliStatus {
 export const UNKNOWN_CLI: CliStatus = { installed: '', latest: '' };
 
 /** What the tooltip says while one of the two numbers is still being asked. */
-function cliReadingNote(id: string, { installed }: CliStatus): string {
-  return installed.length === 0 ? `Reading which ${id} version is installed…` : `${id} ${installed} is installed. Reading which version is published…`;
+function cliReadingNote(id: string, { installed, reading }: CliStatus): string {
+  if (reading === 'installed') {
+    return `Reading which ${id} version is installed…`;
+  }
+
+  return `${installed.length === 0 ? `The installed version of the ${id} CLI could not be read on this machine.` : `${id} ${installed} is installed.`} Reading which version is published…`;
 }
 
 /** The tooltip, which is where the two numbers actually reach a person. */

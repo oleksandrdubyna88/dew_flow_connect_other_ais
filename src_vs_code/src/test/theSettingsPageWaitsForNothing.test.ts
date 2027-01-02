@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { afterEach, mock, test } from 'node:test';
 import { askedSoFar, NEVER, panel, type Page, type Rig, turn, until, words } from './panelRig';
+import { runPanel } from './panelPageHarness';
 import { DISCOVERY_KEY } from '../chatDiscovery';
+import type { PanelState } from '../panelView';
 
 /**
  * The Settings page is there at once (issue #1291). It used to wait for about twenty reads, one after another: CLIs, the network, files on a slow disk. These run
@@ -13,6 +15,9 @@ const VENDORS = [row('codex', 'codex', { model: 'my-codex-model' }), row('anti',
 
 let rig: Rig | undefined;
 afterEach(() => { rig?.provider.dispose(); });
+
+/** The newest document, run: its own script over the controls it drew. */
+const run = (page: Page): ReturnType<typeof runPanel> => runPanel({} as PanelState, { html: page.documents.at(-1)! });
 
 const last = (page: Page): string => words(page.documents.at(-1) ?? '');
 
@@ -65,7 +70,7 @@ test('CRITICAL: a changed setting is shown and settled while every read hangs, a
   page.say({ type: 'setting', key: 'consultTurns', value: 7, seq: 1, doc: 'd' });
   await until('settled', () => page.posted.some((one) => one['type'] === 'settled' && one['seq'] === 1 && one['ok'] === true));
 
-  assert.ok(page.documents.at(-1)!.match(/<input[^>]*data-setting="consultTurns"[^>]*>/)?.[0].includes('value="7"'));
+  assert.equal(run(page).controls.find((one) => one.dataset['setting'] === 'consultTurns')?.value, '7');
   assert.deepEqual(askedSoFar().slice(before).filter((what) => !/notif|notices|health/.test(what)), []);
 });
 
@@ -97,8 +102,8 @@ test('CRITICAL: a prompt file that cannot be read is said, and is never an empty
   assert.equal(has(page, 'consultPrompt'), false);
 });
 
-test('CRITICAL: the models the chat was given before stay while their lists are not read, also after the time limit', async () => {
-  rig = panel(() => NEVER, { vendors: VENDORS });
+test('CRITICAL: the models the chat was given before stay while one list cannot be read and the other never answers, also after the time limit', async () => {
+  rig = panel((what) => (what.includes('models_cache') ? new Error('EIO') : NEVER), { vendors: VENDORS });
   await rig.memory.update(DISCOVERY_KEY, { codex: [{ id: 'c-1', label: 'C 1' }], agy: [{ id: 'a-1', label: 'A 1' }], catalogs: {} });
   const page = rig.openSettings();
   await until('the first page', () => page.documents.length > 0);

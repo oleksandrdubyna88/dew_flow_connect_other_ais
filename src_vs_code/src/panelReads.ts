@@ -4,7 +4,7 @@ import { type BinaryFeatures, FEATURES, type FeaturesCache, hasFeature, settledF
 import { type ServerStatus, serverStatus } from './coaiInstall';
 import { latestCliVersion, type CliStatus, unquoted, versionProbeCandidates, versionSourceFor } from './cliVersions';
 import { rememberCliStatus } from './cliVersionMemory';
-import type { ConsultPromptFile } from './consultPromptFile';
+import { type ConsultPromptFile, isNotThere } from './consultPromptFile';
 import { alsoWatchDataDirectories } from './alsoWatch';
 import { chosenRoot, coaiDataDir } from './dataDir';
 import { hostExecutableSide, hostKind, type HostKind, hostPlatform } from './hostSide';
@@ -78,7 +78,7 @@ const whenSaid = (ms: number) => (answer: string): number => (answer.length > 0 
 
 /** A small local file, or a few of them. */
 const FILE_MS = 10 * SECOND;
-/** A process or a request that has a limit of its own, a little shorter than this. */
+/** A process or a request. Most have a shorter limit of their own; the price lists have a longer one and may land late, which is taken. */
 const ASK_MS = 20 * SECOND;
 
 /** Which moment of the cold-start measurement the first answer of a read is. The names stay those of the render's old steps, so that two builds can be compared. */
@@ -149,9 +149,9 @@ export class PanelReads {
     return Object.fromEntries(rows.filter((one): one is readonly [string, LocalEngine] => one[1] !== undefined));
   }
 
-  /** What is known of each row's CLI, without asking anything. */
-  cliStatus(vendors: readonly Vendor[], afresh = false): Record<string, CliStatus> {
-    return Object.fromEntries(vendors.map((vendor) => [vendor.id, this.cliStatusOf(vendor, afresh)]));
+  /** What is known of each row's CLI. Starts what nobody has asked yet, and waits for none of it; what is published is asked only for a page that compares the two. */
+  cliStatus(vendors: readonly Vendor[], afresh = false, compared = true): Record<string, CliStatus> {
+    return Object.fromEntries(vendors.map((vendor) => [vendor.id, this.cliStatusOf(vendor, afresh, compared)]));
   }
 
   dispose(): void {
@@ -159,11 +159,11 @@ export class PanelReads {
     this.reads.dispose();
   }
 
-  private forBoth({ vendors, afresh }: Asked, note: Note): Pick<PanelState, ForBoth> {
-    const published = orEmpty(note('published', this.reads.look(PUBLISHED, afresh)));
+  private forBoth({ vendors, afresh, settingsOpen }: Asked, note: Note): Pick<PanelState, ForBoth> {
+    const published = orEmpty(note('published', this.lookIf(settingsOpen ? PUBLISHED : undefined, afresh)));
     const bugz = this.bugzKnown(afresh, note);
     note('prices', this.reads.look(this.pricesRead(), afresh));
-    const cliStatus = this.cliStatus(vendors, afresh);
+    const cliStatus = this.cliStatus(vendors, afresh, settingsOpen);
     // What the chat ledger names as the version a turn ran under, remembered, so a turn never spawns one.
     rememberCliStatus(cliStatus);
 
@@ -173,7 +173,7 @@ export class PanelReads {
       ...this.taken(afresh, note),
       hostKind: this.reads.look(HOST_KIND).value,
       latestServerVersion: published,
-      latestTeamServerVersion: orEmpty(this.reads.look(PUBLISHED_TEAM, afresh).value),
+      latestTeamServerVersion: orEmpty(this.lookIf(settingsOpen ? PUBLISHED_TEAM : undefined, afresh).value),
       cliStatus,
       cardPrices: cardPrices(vendors, (model, baseUrl) => PRICE_BOOK.priceOf(model, baseUrl)),
       localEngines: this.enginesKnown(vendors, afresh, note),
@@ -217,17 +217,11 @@ export class PanelReads {
       : { serverFeatures: settledFeatures(features), rankByRuntime: hasFeature(features, FEATURES.bugzRuntime) };
   }
 
-  /** The list of what the binary takes. An answer that did not settle is asked again at the next look, as the cache itself expects. */
+  /** The list of what the binary takes. An answer that did not settle is asked again when a page is looked at again, like every other one. */
   private features(afresh: boolean, note: Note): BinaryFeatures | undefined {
     const cache = this.ports.features();
 
-    return cache === undefined ? undefined : note('features', this.settledOrAgain(this.featuresRead(cache), afresh));
-  }
-
-  private settledOrAgain(read: SlowRead<BinaryFeatures>, afresh: boolean): Known<BinaryFeatures> {
-    const known = this.reads.look(read, afresh);
-
-    return known.value?.settled === false ? this.reads.look(read, true) : known;
+    return cache === undefined ? undefined : note('features', this.reads.look(this.featuresRead(cache), afresh));
   }
 
   private featuresRead(cache: FeaturesCache): SlowRead<BinaryFeatures> {
@@ -239,9 +233,9 @@ export class PanelReads {
   private server(afresh: boolean, published: string): ServerStatus {
     const { storage, memory } = this.ports;
     const key = orEmpty(serverPath(storage)?.fsPath);
-    const facts = this.reads.look({ name: 'server', key, limitMs: FILE_MS, ttlMs: 0, read: () => serverOnDisk(storage) }, afresh).value;
+    const { value: facts, reading } = this.reads.look({ name: 'server', key, limitMs: FILE_MS, ttlMs: 0, read: () => serverOnDisk(storage) }, afresh);
 
-    return facts === undefined ? SERVER_NOT_KNOWN_YET : serverStatus({ ...facts, remembered: orEmpty(installedVersion(memory, storage)), published });
+    return facts === undefined ? { kind: reading ? 'reading' : 'silent', version: '', remembered: false, updateOffered: false } : serverStatus({ ...facts, remembered: orEmpty(installedVersion(memory, storage)), published });
   }
 
   private bugzKnown(afresh: boolean, note: Note): BugCorpus | undefined {
@@ -250,9 +244,9 @@ export class PanelReads {
     return read === undefined ? EMPTY_CORPUS : note('bugz', this.reads.look(read, afresh));
   }
 
-  private cliStatusOf(vendor: Vendor, afresh: boolean): CliStatus {
+  private cliStatusOf(vendor: Vendor, afresh: boolean, compared: boolean): CliStatus {
     const installed = this.lookIf(cliRead(executableFor(vendor)), afresh);
-    const latest = this.lookIf(publishedCliRead(vendor.runtime), afresh);
+    const latest = this.lookIf(compared ? publishedCliRead(vendor.runtime) : undefined, afresh);
     const reading = [...(installed.reading ? ['installed' as const] : []), ...(latest.reading ? ['latest' as const] : [])][0];
 
     return { installed: orEmpty(installed.value), latest: orEmpty(latest.value), reading };
@@ -365,7 +359,6 @@ const unknownPart = (part: string, known: Known<unknown>): Parts => (isAnswered(
 
 const isLocal = (row: Vendor): boolean => row.runtime === 'local';
 
-const SERVER_NOT_KNOWN_YET: ServerStatus = { kind: 'reading', version: '', remembered: false, updateOffered: false };
 const NO_SNIPPET_YET: PanelState['snippetStatus'] = { kind: 'absent', current: 0 };
 
 /** The prompt bodies with one of them written, or without it when it was removed: no file means the shipped words. */
@@ -381,16 +374,19 @@ const HOST_KIND: SlowRead<HostKind> = { name: 'hostKind', key: '', limitMs: FILE
 const PUBLISHED: SlowRead<string> = { name: 'published', key: '', limitMs: ASK_MS, ttlMs: whenSaid(HALF_AN_HOUR), read: async () => await latestServerVersion() ?? '' };
 const PUBLISHED_TEAM: SlowRead<string> = { name: 'publishedTeam', key: '', limitMs: ASK_MS, ttlMs: whenSaid(HALF_AN_HOUR), read: async () => await latestTeamServerVersion() ?? '' };
 
-/** Codex's own cache file. None, or one that cannot be read, is an empty list: codex has never run here, or keeps its cache elsewhere. */
+/** Codex's own cache file. No file is an empty list: codex has never run here, or keeps its cache elsewhere. One that is there and cannot be read is a failed read. */
 const CODEX_MODELS: SlowRead<ModelChoice[]> = { name: 'codex', key: '', limitMs: FILE_MS, ttlMs: 0, read: readCodexModels };
 
+const codexHome = (): string => process.env['CODEX_HOME'] ?? `${process.env['USERPROFILE'] ?? process.env['HOME']}/.codex`;
+
 async function readCodexModels(): Promise<ModelChoice[]> {
-  const home = process.env['USERPROFILE'] ?? process.env['HOME'];
-  const codexHome = process.env['CODEX_HOME'] ?? `${home}/.codex`;
   try {
-    return parseCodexModels(new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.file(`${codexHome}/models_cache.json`))));
-  } catch {
-    return [];
+    return parseCodexModels(new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.file(`${codexHome()}/models_cache.json`))));
+  } catch (error) {
+    if (isNotThere(error)) {
+      return [];
+    }
+    throw error;
   }
 }
 

@@ -277,11 +277,6 @@ const MINT_BACKOFF_MS = 10 * 60 * 1000;
  */
 const SETTLE_GRACE_MS = 250;
 
-/**
- * Why a render was asked for, when it is more than "draw what is known": `afresh` — a page is looked at again, so what is old is read again behind it;
- * `fill` — an answer landed, and a page somebody is in can wait for it.
- */
-type RenderReason = 'afresh' | 'fill';
 
 /** What the panel answers before `extension.ts` has handed it the window's feature cache: no claim about the binary. */
 const NO_CACHE_YET: BinaryFeatures = { features: [], why: 'the window has not handed the panel its feature cache', settled: false };
@@ -541,8 +536,11 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    */
   private readonly renders = new RenderTracker((number) => this.renderNow(number), SETTLE_GRACE_MS);
 
-  /** Why a render was asked for, when it is more than "draw what is known", by its number. */
-  private readonly askedFor = new Map<number, RenderReason>();
+  /** A page was opened or looked at again: the next attempt reads what is old behind what it paints. Kept until an attempt has taken it. */
+  private afreshOwed = false;
+
+  /** Somebody other than a landed answer asked for a render since the last paint: that paint goes to every page, also to one somebody is in. */
+  private fullPaintOwed = false;
 
   /** All that is slow to know, each read on its own (issue #1291). No render waits for one of them. */
   private readonly reads: PanelReads;
@@ -576,13 +574,13 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       features: () => this.features,
       pricesRefreshed: () => { this.pricesRefreshed?.(); },
       mark: measureMark,
-      repaint: () => { void this.renderFor('fill'); },
+      repaint: () => { void this.fill(); },
     });
     this.roundsLog_ = new RoundsLogCache(context);
     this.roundCounts = this.roundCountsOf(dataDir);
     this.claudeProbes = new ClaudeProbeCache({
       dataDir,
-      render: () => this.renderFor('fill'),
+      render: () => this.fill(),
       watched: () => anyHeld(this.slots),
     });
     this.consultantHealth = this.healthPanel(dataDir);
@@ -1157,7 +1155,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   }
 
   private gatesLanded(): void {
-    void this.renderFor('fill');
+    void this.fill();
     this.onGatesChanged();
   }
 
@@ -1799,18 +1797,21 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * carried it. Renders still run side by side: one stalled on a slow fetch must not hold up the next paint.
    */
   render(): Promise<void> {
+    this.fullPaintOwed = true;
+
     return this.renders.run();
   }
 
   /** The same for a page that was opened or shown again, and when something outside changed: what is old is read again behind what is known. */
   renderAfresh(): Promise<void> {
-    return this.renderFor('afresh');
-  }
-
-  private renderFor(why: RenderReason): Promise<void> {
-    this.askedFor.set(this.renders.mark() + 1, why);
+    this.afreshOwed = true;
 
     return this.render();
+  }
+
+  /** A render that only fills in an answer. */
+  private fill(): Promise<void> {
+    return this.renders.run();
   }
 
   /** An answer nobody waits for has come. Those that come together are one repaint, and none of them lands under a control somebody is in. */
@@ -1845,8 +1846,6 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * leave it to a later render when the retries are spent (`freshRender.ts`).
    */
   private async renderNow(number: number): Promise<void> {
-    const why = this.askedFor.get(number);
-    this.askedFor.delete(number);
     if (!anyHeld(this.slots)) {
       return;
     }
@@ -1854,8 +1853,15 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     step('renderStart');
     await renderFresh(this.writeCount, {
       waits: [() => this.writes.settled(), () => this.settleEdits()],
-      attempt: (noted, left) => this.renderAttempt(number, step, noted, left, why),
+      attempt: (noted, left) => this.renderAttempt(number, step, noted, left),
     }, this.laterRender);
+  }
+
+  private takeAfresh(): boolean {
+    const owed = this.afreshOwed;
+    this.afreshOwed = false;
+
+    return owed;
   }
 
   /** The render deferred when steady writes made every read old: ONE timer, kept while pending, dropped with the panel. */
@@ -1867,7 +1873,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
    * <p>It waits for NOTHING (issue #1291). Whatever is slow — a process, the network, a file — is read by `panelReads.ts` on its own, drawn as "Reading…" until
    * it is there, and asks for one more render when it lands. So the page is there at once, and a saved setting is shown without reading any of it again.</p>
    */
-  private async renderAttempt(number: number, step: (name: OldMark) => void, noted: number, retries: number, why: RenderReason | undefined): Promise<PaintDecision> {
+  private async renderAttempt(number: number, step: (name: OldMark) => void, noted: number, retries: number): Promise<PaintDecision> {
     // Never render from a configuration this panel has not finished writing. Blur fires `change`
     // and then `focusout`, and the render the release asks for would otherwise overtake the write
     // it followed and re-stamp the box with the value being replaced — the symptom, reintroduced by
@@ -1887,7 +1893,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     const settings = settingsFrom(this.read(config));
     const vendors = vendorsFrom(this.read(config)('vendors'));
     const settingsOpen = this.newPageCanShow();
-    const known = this.reads.known({ vendors, settings, settingsOpen, afresh: why === 'afresh' });
+    const known = this.reads.known({ vendors, settings, settingsOpen, afresh: this.takeAfresh() });
     // Never awaited here — the cards draw the cached count, and a read that lands repaints (story 2.4, never a spawn per render).
     // Only while the Settings page is open: its Models cards are the one surface here that draws the count, and the
     // Review rounds page refreshes on its own tick — a sidebar-only render need not spawn anything (CodeRabbit, #750).
@@ -2014,16 +2020,19 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       this.paintSlots(this.slots.filter((slot) => !slot.hasPainted()), state, live);
       return decision;
     }
+    const waiting = this.fullPaintOwed ? [] : this.slots.filter((slot) => slot.focus() !== undefined);
+    this.fullPaintOwed = false;
+    this.paintSlots(this.slots.filter((slot) => !waiting.includes(slot)), state, live);
     // A repaint that only fills in an answer never lands under a control somebody is in, not even when the hold of the focus has run out: an open
-    // dropdown would close. Leaving the control renders (`focusSaid`), and that render draws the answer.
-    this.paintSlots(why === 'fill' ? this.slots.filter((slot) => slot.focus() === undefined) : this.slots, state, live);
+    // dropdown would close. Its live regions are patched in place as ever, and leaving the control renders (`focusSaid`), which draws the rest.
+    waiting.forEach((slot) => { slot.post(live); });
 
     // What this panel DISCOVERED, left where the chat command can read it. Three of the four model
     // sources are fetched — the codex and agy CLIs' own lists and a Team server's allowlist — and
     // every fetch happens here. The command cannot repeat them to open a tab, so without this it
     // builds its catalog empty and a model chosen in the section above resolves to nothing, opening
     // the conversation on the row's own model instead. Asked at every render, written when it changed, and never waited for.
-    void this.rememberDiscovery(state);
+    this.discoveryKept = this.discoveryKept.then(() => this.rememberDiscovery(state));
 
     // Never awaited: the section draws from what is already known, and this repaints when it
     // lands. A render that waited on a Team server would be a panel that hangs when one is slow.
@@ -2039,13 +2048,16 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     if (first && this.sidebar.hasPainted()) {
       measureMark('firstPaint');
     }
-    if (!this.dataShown && this.sidebar.hasPainted() && sidebarFilled(state)) {
+    if (!this.dataShown && slots.includes(this.sidebar) && this.sidebar.hasPainted() && sidebarFilled(state)) {
       this.dataShown = true;
       measureMark('firstData');
     }
   }
 
   private dataShown = false;
+
+  /** The writes of the discovered models, one after another: an older one that ends last would put its shorter list back. */
+  private discoveryKept: Promise<void> = Promise.resolve();
 
   /** Whether any document this render would paint has been painted before — somebody may have typed in it. */
   private anyPainted(): boolean {
@@ -2412,11 +2424,10 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     if (written === this.discoveryWritten) {
       return;
     }
-    this.discoveryWritten = written;
     try {
       await this.context.globalState.update(DISCOVERY_KEY, discovered);
+      this.discoveryWritten = written;
     } catch (error) {
-      this.discoveryWritten = '';
       // SAID once, not swallowed and not repeated. Nobody can act on the write itself, but the
       // consequence is worth a sentence: the section goes on offering models the chat command will
       // not find, so a conversation can open on a different model from the one on screen. Once per
@@ -2932,7 +2943,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
         }
         break;
       case 'checkForUpdate':
-        await this.reads.refresh('published', 'publishedTeam');
+        await this.reads.refresh('server', 'published', 'publishedTeam');
         break;
       case 'restoreConsultPrompt':
         await this.consultPrompt.saveConsultPrompt('');

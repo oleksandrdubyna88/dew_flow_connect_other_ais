@@ -1732,6 +1732,9 @@ export function serverSentence(server: ServerStatus, side: string): string {
   if (server.kind === 'reading') {
     return `Reading which coai-mcp is installed${here}…`;
   }
+  if (server.kind === 'silent') {
+    return `The place of coai-mcp${here} did not answer, so nobody can say which one is installed. Check again asks it again.`;
+  }
   if (server.kind === 'absent') {
     return `coai-mcp is not installed${here.length === 0 ? ' yet' : here}.`;
   }
@@ -1754,7 +1757,7 @@ function publishedLine(state: PanelState): string {
     return `<div class="hint">${isReading(state, 'published') ? 'Reading which version is published…' : 'The published version could not be read from GitHub just now.'}</div>`;
   }
 
-  return state.server.kind === 'reading' ? `<div class="hint">${version} is published.</div>` : publishedBeside(state.server, version);
+  return ['reading', 'silent'].includes(state.server.kind) ? `<div class="hint">${version} is published.</div>` : publishedBeside(state.server, version);
 }
 
 function publishedBeside(server: ServerStatus, version: string): string {

@@ -149,7 +149,7 @@ export class SlowReads {
     return entry;
   }
 
-  /** A read that has not ended is not started a second time, however long it hangs: on a dead disk each one holds one of Node's four file threads. */
+  /** A read that has not ended is not started a second time while its key and its `also` stay the same, however long it hangs: on a dead disk each one holds one of Node's four file threads. */
   private isDue(entry: Entry, afresh: boolean, changed: boolean): boolean {
     return isRunning(entry) ? changed : changed || this.isWanted(entry, afresh);
   }

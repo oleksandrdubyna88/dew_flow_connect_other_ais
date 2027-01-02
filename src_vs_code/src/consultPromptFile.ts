@@ -133,4 +133,4 @@ export class ConsultPromptFile {
 /** VS Code's name for a missing file, and Node's. */
 const NOT_THERE: ReadonlySet<unknown> = new Set(['FileNotFound', 'ENOENT']);
 
-const isNotThere = (error: unknown): boolean => NOT_THERE.has((error as { readonly code?: unknown } | undefined)?.code);
+export const isNotThere = (error: unknown): boolean => NOT_THERE.has((error as { readonly code?: unknown } | undefined)?.code);
