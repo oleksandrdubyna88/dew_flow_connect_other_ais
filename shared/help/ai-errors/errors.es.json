@@ -7,7 +7,7 @@
       "askPersonWhen": "Sigue igual después de diez minutos. Pregunte qué ventanas de VS Code y qué sesiones de IA están abiertas. No termine usted ningún proceso."
     },
     "data-folder-missing": {
-      "means": "La carpeta de datos que eligió la persona no se encuentra, así que el servidor rechaza sus herramientas. Lo más habitual es que una unidad no esté conectada.",
+      "means": "La carpeta de datos que eligió la persona no se encuentra, así que las herramientas del servidor no funcionan. Lo más habitual es que una unidad no esté conectada.",
       "check": "Mire el contenido de la carpeta que indica el mensaje y de la que la contiene.",
       "do": "Nada hasta que la carpeta vuelva a estar disponible. No la cree: una carpeta vacía parecería un historial perdido. Cuando esté disponible, hay que reiniciar el servidor MCP.",
       "askPersonWhen": "Siempre. Pídale a la persona que conecte la unidad o que elija otra vez la carpeta, y que después reinicie el cliente de IA."
@@ -130,7 +130,7 @@
       "means": "Al modelo que da consejos no le queda uso en este periodo.",
       "check": "Lea la hora en el mensaje.",
       "do": "Resuelva el problema usted, o pregunte otra vez después de esa hora.",
-      "askPersonWhen": "No consigue avanzar. La persona puede elegir un consultor de otro proveedor en Cons & consask."
+      "askPersonWhen": "Usted no consigue avanzar. La persona puede elegir un consultor de otro proveedor en Cons & consask."
     },
     "server-not-restarted": {
       "means": "El cliente de IA sigue usando el servidor MCP tal como era antes de una actualización, o nunca lo inició. Por eso no conoce una herramienta nueva.",
@@ -196,7 +196,7 @@
       "means": "No queda ningún modelo para esta ronda. Están desactivados para ella, les falta una clave o un programa, o no pueden asumir estos roles.",
       "check": "Lea primero los motivos del mensaje. Después llame a `providers`: muestra el programa y el inicio de sesión de cada modelo.",
       "do": "Diga qué motivo tiene cada modelo. Lo más rápido de arreglar es un modelo al que solo le falta un programa o un inicio de sesión.",
-      "askPersonWhen": "Siempre: activar un modelo, una clave y un inicio de sesión le corresponden a la persona."
+      "askPersonWhen": "Siempre: activar un modelo, añadir una clave e iniciar sesión le corresponde a la persona."
     },
     "roles-switched-off": {
       "means": "Todas las preguntas de este tipo de revisión están desactivadas en los ajustes.",
@@ -262,13 +262,13 @@
       "means": "Esta sesión pidió consejo tantas veces como permiten los ajustes.",
       "check": "El mensaje dice cuántas llamadas se hicieron y después de cuántas horas la cuenta vuelve a empezar de cero.",
       "do": "Siga sin consejo.",
-      "askPersonWhen": "No consigue avanzar. La persona puede subir el límite en Cons & consask."
+      "askPersonWhen": "Usted no consigue avanzar. La persona puede subir el límite en Cons & consask."
     },
     "cons-switched-off": {
       "means": "La persona desactivó los consejos. No se envió nada a otro modelo.",
       "check": "No hay que comprobar nada.",
       "do": "Resuelva el problema usted, o pregunte a la persona en su propia conversación.",
-      "askPersonWhen": "No consigue avanzar. No cambie usted el ajuste."
+      "askPersonWhen": "Usted no consigue avanzar. No cambie el ajuste por su cuenta."
     },
     "jobs-at-cap": {
       "means": "Hay tantas tareas en marcha como permiten los ajustes.",

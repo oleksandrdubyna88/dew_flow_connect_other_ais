@@ -16,7 +16,7 @@ La página Settings tiene siete pestañas:
 - **Reviews** (revisiones): la puerta de revisión, en cuatro partes: **Stages** (etapas), **Roles & prompts** (roles y prompts), **The gate** (la puerta) y **Limits** (límites).
 - **Cons & consask**: quién da consejos, en dos partes: **Cons** y **Consask**.
 - **Chat**: el modelo y los prompts de un chat.
-- **Setup** (instalación): **Vendor keys** (claves de proveedores), **Team servers**, **MCP server** (servidor MCP), **This side** (este lado) y **Role models** (modelos por rol).
+- **Setup** (configuración): **Vendor keys** (claves de proveedores), **Team servers**, **MCP server** (servidor MCP), **This side** (este lado) y **Role models** (modelos por rol).
 - **Prompts & Commands** (prompts y comandos): todos los textos que coai envía a un modelo.
 - **Plans** (planes): los planes de trabajo de las carpetas abiertas.
 

@@ -54,7 +54,7 @@ Ningún veredicto espera a una persona. Solo la puerta de diseño y la de arquit
 
 `ask_human` ya no hace nada. Solo le dice a la IA que le pregunte a usted en su propia conversación.
 
-**Prompts.** `cons` es también un comando que puede escribir usted mismo. En Claude Code escriba `/mcp__coai__cons` y, si quiere, su problema a continuación. `gate-draw` le dice a la IA cómo dibujar las variantes para una puerta.
+**Prompts.** `cons` es además un comando que puede escribir usted. En Claude Code escriba `/mcp__coai__cons` y, si quiere, su problema a continuación. `gate-draw` le dice a la IA cómo dibujar las variantes para una puerta.
 
 ## whatCanGoWrong
 

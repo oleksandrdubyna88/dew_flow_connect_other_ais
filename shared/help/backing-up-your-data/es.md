@@ -43,7 +43,7 @@ No se copia nada hasta que elija una carpeta. Lo que elige se guarda en los ajus
 
 **«The folder … is saved, but the server has not read it yet.» (la carpeta está guardada, pero el servidor aún no la ha leído).** El servidor tarda unos segundos en reconocer una carpeta nueva. Espere un momento y pulse **Start a new series here** (empezar una serie nueva aquí). Si la página sigue diciendo que no hay carpeta elegida, pulse otra vez **Choose…**. Las versiones de la extensión hasta la 3.6.0 perdían la carpeta en este paso, así que actualice también la extensión.
 
-**La carpeta está en la misma unidad que los datos.** coai le avisa porque esa copia no sobrevive si el disco se rompe. Elija otra unidad, o pulse **Use it anyway** (usarla de todos modos).
+**La carpeta está en la misma unidad que los datos.** coai le avisa porque, si el disco se rompe, también se pierde la copia. Elija otra unidad, o pulse **Use it anyway** (usarla de todos modos).
 
 **La carpeta se rechaza.** No puede ser la carpeta de datos, ni una carpeta dentro de ella, ni una que la contenga.
 

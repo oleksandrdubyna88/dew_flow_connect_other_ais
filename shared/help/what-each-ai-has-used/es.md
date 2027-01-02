@@ -51,5 +51,5 @@ Para quitar una tarjeta del gráfico, pulse ✕ en ella. Los registros se quedan
 - **Una tarjeta muestra un guion en lugar de dinero.** Ninguna lista pública conoce el precio, o las ejecuciones terminaron sin contar los tokens. En el primer caso, escriba el precio en la tarjeta del modelo, en **Models**.
 - **Claude muestra una cantidad sin `~`, y Codex no.** Claude comunica lo que costó una ejecución. Codex solo comunica tokens, así que su dinero es una estimación.
 - **La estimación es más alta que su factura.** Usted tiene una suscripción o un contrato más barato. Si paga por tokens, escriba su propio precio.
-- **«count unavailable» (cuenta no disponible) en el bloque Rounds.** El servidor instalado es demasiado antiguo, o la base de datos no respondió. Actualice coai-mcp en **Settings**, **Setup**, **MCP server**.
+- **«count unavailable» (recuento no disponible) en el bloque Rounds.** El servidor instalado es demasiado antiguo, o la base de datos no respondió. Actualice coai-mcp en **Settings**, **Setup**, **MCP server**.
 - **Faltan los números del equipo.** Esta pestaña trata de usted. Lo que usó todo el equipo está en la pestaña **Team server** del registro, y solo la ve un administrador del servidor.

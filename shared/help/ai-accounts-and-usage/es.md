@@ -18,7 +18,7 @@ Con varias máquinas y varias cuentas es difícil recordar qué cuenta se usa en
 
 No hay que instalar nada. Pulse el icono de la cuenta en la barra de título del panel de terminales, o ejecute **AI accounts and usage** desde la paleta de comandos.
 
-La primera vez, coai hace una pregunta: ¿puede leer estos hosts por ssh, con su configuración y sus claves de ssh? No se lee nada hasta que elija **Allow reading** (permitir la lectura). Después lee cada 10 minutos mientras haya abierto un terminal de esos. Windows, cada distribución de WSL y cada máquina remota preguntan por separado. Los hosts que abra más tarde también se leen.
+La primera vez, coai hace una pregunta: ¿puede leer estos hosts por ssh, con su configuración y sus claves de ssh? No se lee nada hasta que elija **Allow reading** (permitir la lectura). Después lee cada 10 minutos mientras haya abierto un terminal de esos. El permiso se pide por separado en Windows, en cada distribución de WSL y en cada máquina remota. Los hosts que abra más tarde también se leen.
 
 Una sesión guardada en un servidor solo cuenta si su nombre en creds es exactamente el nombre de un `Host` de su configuración de ssh. Un nombre con `*` o `?` no cuenta.
 

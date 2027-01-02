@@ -32,7 +32,7 @@ En la misma página:
 - **Also ask** (preguntar también a) añade un segundo y un tercer modelo. Se pregunta a todos a la vez, y cada uno responde por su cuenta. Su IA espera al más lento. Juntos cuentan como una sola llamada. **Ask first** (preguntar primero) pone un modelo al principio de la lista, **Remove** (quitar) quita uno.
 - **Turns per consultation** (turnos por consulta): cuántas veces puede preguntar su IA en una consulta. El valor predeterminado es 5.
 - **Calls per session** (llamadas por sesión): cuántas llamadas puede hacer una sesión de su IA en 24 horas. El valor predeterminado es 100, y cada pregunta posterior de una consulta también cuenta.
-- **Close an idle consultation after, minutes** (cerrar una consulta inactiva después de, minutos): una consulta que nadie continúa se cierra. El valor predeterminado es 15 minutos.
+- **Close an idle consultation after, minutes** (minutos hasta cerrar una consulta inactiva): una consulta que nadie continúa se cierra. El valor predeterminado es 15 minutos.
 - **What the consultant is asked to do** (qué se le pide al consultor): sus propias instrucciones para el otro modelo. Déjelo vacío para usar el texto incorporado. **Restore default** (restaurar el valor predeterminado) vacía el cuadro.
 - **Vibe and Kimi homes folder** (carpeta de Vibe y Kimi): solo para Mistral Vibe y Kimi Code. coai guarda allí sus archivos de trabajo. Déjelo vacío, o indique una carpeta de este PC que ya exista y tenga una ruta corta.
 

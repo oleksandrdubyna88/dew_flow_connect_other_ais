@@ -55,7 +55,7 @@ Después marque en **Use for** (usar para) lo que hará el modelo: **reviews pla
 
 **Price** (precio) se indica en dólares por millón de tokens. Si lo deja vacío, se usa el precio de lista publicado, si lo hay. coai solo lo usa para calcular costes, y marca esas cantidades con `~`. Si el propio proveedor informa del coste, se muestra ese número. Un Team server no tiene precio aquí.
 
-**Sus ajustes de antes del catálogo.** Las versiones antiguas guardaban los revisores, los consultores y los modelos de chat en listas separadas. coai los pasó a **Models** por sí mismo. Para deshacerlo, ejecute **ConnectOtherAIs: Restore settings from before the catalog**. Muestra los ajustes que va a cambiar y pregunta una vez.
+**Sus ajustes de antes del catálogo.** Las versiones antiguas guardaban los revisores, los consultores y los modelos de chat en listas separadas. coai los pasó a **Models** por sí mismo. Para deshacerlo, ejecute **ConnectOtherAIs: Restore settings from before the catalog**. Muestra los ajustes que va a cambiar y pide confirmación una sola vez.
 
 ## whatCanGoWrong
 
@@ -73,6 +73,6 @@ Después marque en **Use for** (usar para) lo que hará el modelo: **reviews pla
 
 **Vibe dice en Windows que la ruta de su carpeta es demasiado larga.** Vibe y Kimi guardan los archivos de sus sesiones en una carpeta propia. Cree una carpeta con una ruta corta en un disco local, por ejemplo `C:\vh`, y escríbala en **Vibe and Kimi homes folder**, en **Cons & consask › Cons**.
 
-**Kimi no quiere iniciarse porque la carpeta de su inicio de sesión está en un almacenamiento de red.** Otra máquina podría cerrarle la sesión. Mueva la carpeta a un disco local. Si nunca usa Kimi en otra máquina, marque **Allow a Kimi sign-in on network storage** (permitir que el inicio de sesión de Kimi se guarde en un almacenamiento de red) en **Connection**, en la tarjeta.
+**Kimi se niega a iniciarse porque la carpeta de su inicio de sesión está en un almacenamiento de red.** Otra máquina podría cerrarle la sesión. Mueva la carpeta a un disco local. Si nunca usa Kimi en otra máquina, marque **Allow a Kimi sign-in on network storage** (permitir que el inicio de sesión de Kimi se guarde en un almacenamiento de red) en **Connection**, en la tarjeta.
 
 **No se pueden añadir más modelos.** En la lista caben 64 como máximo.

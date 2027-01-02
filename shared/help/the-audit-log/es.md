@@ -34,7 +34,7 @@ Abra el archivo más reciente en cualquier editor y busque `FAILED`. Encontrará
 
 Con `debug`, el archivo muestra además qué programa inició coai para cada revisor, y con qué argumentos. Las tareas y las copias de seguridad escriben sus propios archivos en las mismas carpetas.
 
-No tiene que leer un registro usted solo: dele a su IA la ruta del archivo y pregúntele qué salió mal.
+No tiene que leer un registro sin ayuda: dele a su IA la ruta del archivo y pregúntele qué salió mal.
 
 ## whatCanGoWrong
 

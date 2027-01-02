@@ -36,7 +36,7 @@ Hay dos listas:
 
 Mientras se usa su propio texto, el original aparece debajo, en **Shipped text** (texto original). Las palabras entre llaves dobles, como `{{task}}`, las rellena coai. Déjelas como están.
 
-Su texto es un archivo en la carpeta `prompts` de la carpeta de datos. Se traslada con la carpeta de datos, y **Export config** se lo lleva. Solo el texto del coder de Codex no se exporta.
+Su texto es un archivo en la carpeta `prompts` de la carpeta de datos. Se traslada con la carpeta de datos, y **Export config** se lo lleva. Lo único que no se exporta es el texto del coder (el que escribe código) de Codex.
 
 **Algunos prompts son solo de lectura.** La página dice por qué. La mayoría son preguntas muy concretas que ninguna revisión usa por ahora. Para editar un prompt de chat, pulse **Open the setting** (abrir el ajuste).
 

@@ -10,7 +10,7 @@ Cada comprobación es una ronda. En una ronda, todos los revisores elegidos leen
 
 Cada ronda termina con un veredicto:
 
-- `proceed`: quedan pocos hallazgos importantes. La etapa está superada.
+- `proceed`: los hallazgos importantes que quedan no pasan del límite. La etapa está superada.
 - `revise`: quedan demasiados hallazgos importantes. Su IA corrige los aceptados y repite la ronda.
 - `good_enough`: las rondas se agotaron y todavía quedan hallazgos. El trabajo sigue. Su IA aprovecha los hallazgos correctos, rechaza los demás y debería decirle cuáles y por qué.
 - `not_reviewed`: no respondió ningún revisor. El trabajo sigue, pero nadie lo comprobó. Esto nunca es un aprobado.
@@ -30,7 +30,7 @@ La puerta funciona sin ningún ajuste en cuanto hay un modelo marcado para revis
 ![stages] La etapa del código en la pestaña Stages. Cada rol tiene sus dos números
 
 - **Rounds** (rondas): cuántas rondas tiene este rol, de 1 a 6. Si no cambia nada es 1, y 2 para la revisión de una funcionalidad.
-- **Passes at or under** (se supera con este número o menos): cuántos hallazgos importantes de este rol pueden quedar. Si no cambia nada es 6 para el plan y 5 para todos los demás roles. Con 0, el rol solo se supera cuando no queda nada importante.
+- **Passes at or under** (se supera si quedan como máximo estos hallazgos): cuántos hallazgos importantes de este rol pueden quedar. Si no cambia nada es 6 para el plan y 5 para todos los demás roles. Con 0, el rol solo se supera cuando no queda nada importante.
 - **What a reviewer gets** (qué recibe un revisor) es para las rondas sobre código y pruebas: **Fast — diffs only** (rápido, solo los cambios) envía el cambio, el plan y las reglas del proyecto. **Full — with the code** (completo, con el código) da además, a un revisor que funciona como herramienta de línea de comandos, una copia de solo lectura de los archivos que están en un commit.
 
 Para desactivar un rol, abra **Reviews**, después **Roles & prompts**, y quite su marca **Active** (activo). A un rol desactivado no se le pregunta, y no cuenta. Sus números se conservan. El último rol activo de una etapa no se puede desactivar, porque la etapa no tendría ningún revisor.
@@ -51,7 +51,7 @@ Usted no pulsa nada. Su IA pasa por la puerta ella sola cuando se lo indican las
 
 Cómo se cuentan los hallazgos:
 
-- Solo cuentan los hallazgos marcados como blocking (bloqueante) o major (importante). Los menores y los detalles nunca detienen una etapa.
+- Solo cuentan los hallazgos marcados como blocking (bloqueante) o major (importante). Los menores y los pequeños detalles nunca detienen una etapa.
 - Un mismo problema señalado por dos revisores cuenta una vez.
 - Un hallazgo cuenta para el rol que lo encontró. Una etapa se supera cuando cada rol está en su propio número o por debajo.
 - Un hallazgo que se rechazó con un motivo no vuelve a contar, salvo que un revisor traiga un argumento nuevo.

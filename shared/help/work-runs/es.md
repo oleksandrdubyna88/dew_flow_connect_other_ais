@@ -38,7 +38,7 @@ Pídaselo a su IA con sus propias palabras.
 
 **Lo que encuentran los revisores.** Su IA puede responder a los hallazgos mientras la ejecución continúa. Si nadie responde durante un minuto, decide en su lugar un modelo del rol **orchestrator** (coordinador). Después de tres intentos fallidos o diez minutos, la historia sigue con sus hallazgos abiertos, y coai se lo dice.
 
-**Continuar después de una parada.** Pídale a su IA que inicie otra vez la misma parte del plan. Las historias que ya están en la rama no se construyen por segunda vez. La ejecución nueva lee el plan y el código de su propia rama. Por eso, haga commit de una corrección en esa rama y después pase su carpeta a otra.
+**Continuar después de una parada.** Pídale a su IA que inicie otra vez la misma parte del plan. Las historias que ya están en la rama no se construyen por segunda vez. La ejecución nueva lee el plan y el código de su propia rama. Por eso, haga commit de una corrección en esa rama y después pase su carpeta a otra rama.
 
 ## whatCanGoWrong
 

@@ -21,7 +21,7 @@ Abra **Settings**, después **Reviews** y después **Stages** (etapas), y busque
 ![stage] La Tests stage con su único rol, The tests
 
 - **Rounds** (rondas): cuántas rondas tiene la puerta. Es 1 mientras no lo cambie.
-- **Passes at or under** (se supera con este número o menos): cuántos hallazgos importantes pueden quedar. Es 5 mientras no lo cambie.
+- **Passes at or under** (se supera si quedan como máximo estos hallazgos): cuántos hallazgos importantes pueden quedar. Es 5 mientras no lo cambie.
 
 La marca **Active** (activo) de este rol no se puede quitar mientras sea el único rol de su etapa. Si no quiere esta puerta, dígale a su IA que no la use. Ningún otro paso depende de ella.
 
@@ -31,14 +31,14 @@ Su IA pasa por esta puerta con la herramienta `review_tests` cuando las pruebas 
 
 - **Las pruebas**: el nombre de cada prueba, su grupo y el archivo en el que está, si lo hay.
 - **La definición de terminado**: qué debe cumplirse cuando el trabajo esté acabado, en 200 caracteres o más.
-- **Las comprobaciones de aceptación**: qué más se comprueba al final y quién lo hace, su IA o usted. Si la comprobación le toca a usted, hace falta un motivo de por qué no puede hacerla una IA. La lista puede estar vacía.
+- **Las comprobaciones de aceptación**: qué más se comprueba al final y quién lo hace, su IA o usted. Si una comprobación le toca a usted, hay que explicar por qué no puede hacerla una IA. La lista puede estar vacía.
 
 El servidor cuenta las pruebas antes de preguntar a ningún modelo:
 
 - Nunca hay más pruebas Additional que Critical.
 - Con seis o más pruebas Critical, las Additional son la mitad como máximo. Siete pruebas Critical permiten tres Additional.
 
-Si la cuenta no sale, la llamada se rechaza con el motivo. No se gasta ninguna ronda. Si sale, los revisores miran las tres cosas y el cambio que está en el commit. Dicen qué prueba Critical no es crítica, qué falta y qué comprobación no aporta nada.
+Si los números no cuadran, la llamada se rechaza con el motivo. No se gasta ninguna ronda. Si cuadran, los revisores miran las tres cosas y el cambio que está en el commit. Dicen qué prueba Critical no es crítica, qué falta y qué comprobación no aporta nada.
 
 Su IA responde a cada hallazgo. El artículo sobre la puerta explica los veredictos. Con `revise`, cambia las pruebas, hace commit y pasa por la puerta una vez más.
 
@@ -47,6 +47,6 @@ Su IA responde a cada hallazgo. El artículo sobre la puerta explica los veredic
 ## whatCanGoWrong
 
 - **La llamada se rechaza porque la etapa del código está abierta.** Primero hay que terminar la revisión del código: que no quede ningún `revise` y que sus hallazgos tengan respuesta.
-- **La llamada se rechaza por la cuenta.** Su IA tiene que borrar o unir pruebas Additional, en los archivos y en la lista. Si una prueba está en el grupo equivocado, corrige la lista.
+- **La llamada se rechaza por el número de pruebas.** Su IA tiene que borrar o unir pruebas Additional, en los archivos y en la lista. Si una prueba está en el grupo equivocado, corrige la lista.
 - **El código cambió mientras se corregían las pruebas.** La ronda del código no vio ese cambio. Su IA responde a los hallazgos sobre las pruebas y después llama a `review_code` con `again: true`.
 - **El veredicto es `not_reviewed`.** No respondió ningún modelo. Nadie comprobó las pruebas. La ronda en el registro dice por qué.

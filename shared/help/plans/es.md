@@ -51,7 +51,7 @@ Mientras mira la pestaña, esta vuelve a leer el plan cada 30 segundos. Nunca ca
 
 **«No plan was found in the open folders.» (no se encontró ningún plan en las carpetas abiertas).** coai busca `feature.yaml` hasta tres carpetas de profundidad, y muestra 20 planes como máximo. Omite las carpetas que git ignora. Si el plan está en otro sitio, pulse **Open a plan by path**.
 
-**«The server is too old for the Plans page» (el servidor es demasiado antiguo para la página Plans).** Elija **Install the MCP server…** en el menú **…** de la barra lateral de coai y después abra la pestaña de nuevo.
+**«The server is too old for the Plans page» (el servidor es demasiado antiguo para la página Plans).** Elija **Install the MCP server…** (instalar el servidor MCP) en el menú **…** de la barra lateral de coai y después abra la pestaña de nuevo.
 
 **Una historia está terminada en su archivo, pero no aquí.** El informe muestra las dos cosas, con la palabra **declared** (declarado). coai se guía por el trabajo y las revisiones que registró, y el informe dice por qué.
 

@@ -4,7 +4,7 @@
 
 ## whatItIs
 
-Un Team server es un equipo de su empresa que ejecuta Codex, Claude Code y otras herramientas con una suscripción de la empresa. Sus revisiones van allí, y nadie necesita una suscripción propia.
+Un Team server es una máquina de su empresa que ejecuta Codex, Claude Code y otras herramientas con una suscripción de la empresa. Sus revisiones van allí, y nadie necesita una suscripción propia.
 
 **Setup › Team servers**, en Settings, muestra los servidores que usted usa.
 
@@ -12,7 +12,7 @@ Un Team server es un equipo de su empresa que ejecuta Codex, Claude Code y otras
 
 ## why
 
-Una suscripción sirve a todo el equipo de trabajo. Usted inicia sesión con su cuenta del trabajo. No tiene que instalar en su máquina ninguna herramienta de los proveedores.
+Una sola suscripción sirve para todos los compañeros de trabajo. Usted inicia sesión con su cuenta del trabajo. No tiene que instalar en su máquina ninguna herramienta de los proveedores.
 
 ## setup
 

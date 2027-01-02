@@ -29,7 +29,7 @@ Para cambiar cómo funcionan las puertas, abra **Settings**, después **Reviews*
 - **Language of the gate texts** (idioma de los textos de la puerta): el idioma de los botones y de las explicaciones. Las palabras dentro de un dibujo quedan como están en su producto. Las explicaciones de un archivo ya dibujado conservan su idioma.
 - **Texts when a gate opens** (textos al abrirse una puerta): **Hidden** (ocultos) muestra solo el dibujo. **Narrow** (estrecho) y **Wide** (ancho) muestran las explicaciones a su lado.
 - **Screens of a drawing** (pantallas de un dibujo): **A list** (una lista) o **Buttons** (botones), para un dibujo con más de una pantalla. El engranaje de la página de una puerta cambia este ajuste y el anterior.
-- **Rounds** (rondas) y **Passes at or under** (se supera con este número o menos) son los dos números para la revisión de los dibujos.
+- **Rounds** (rondas) y **Passes at or under** (se supera si quedan como máximo estos hallazgos) son los dos números para la revisión de los dibujos.
 
 ## usage
 
@@ -64,7 +64,7 @@ En una nota caben hasta 5 imágenes, de 5 MB cada una como máximo y 12 MB en to
 
 **Para hablar antes sobre los dibujos,** pulse el botón que empieza por **Go to** (ir a). Copia el número del archivo y abre el terminal de la IA que pregunta. Pegue allí el número y escriba su pregunta.
 
-**Más tarde** encontrará los archivos decididos en **Show review rounds** (mostrar las rondas de revisión), en la pestaña **Gates** (puertas). Allí se ve qué se eligió, cuándo y quién lo eligió. Pulse un título para ver todas las variantes que se ofrecieron y su nota.
+**Más tarde** encontrará los archivos ya decididos en **Show review rounds** (mostrar las rondas de revisión), en la pestaña **Gates** (puertas). Allí se ve qué se eligió, cuándo y quién lo eligió. Pulse un título para ver todas las variantes que se ofrecieron y su nota.
 
 Su IA usa para esto tres herramientas del servidor: `review_variants` para la revisión de los dibujos, `show_variants` para mostrárselos a usted y `variant_choice` para esperar su respuesta.
 
@@ -73,7 +73,7 @@ Su IA usa para esto tres herramientas del servidor: `review_variants` para la re
 - **Se rechaza el plan.** Falta una de las dos líneas, aparece dos veces o su motivo tiene menos de tres palabras. Su IA tiene que corregirlo.
 - **Send sigue en gris.** Todavía no ha pulsado ninguna variante, o aún se está leyendo una imagen.
 - **«Neither» necesita una nota.** Escriba en la nota, o debajo de una imagen, qué tiene que cambiar.
-- **Su IA no sigue después de que usted eligió.** Puede que terminara su turno mientras esperaba. Escríbale que ya ha elegido.
+- **Usted ya eligió, pero su IA no sigue.** Puede que terminara su turno mientras esperaba. Escríbale que ya ha elegido.
 - **El botón dice «Terminal not known» (terminal desconocido).** La sesión se cerró o está en otro PC. La elección funciona igualmente.
 - **Update coai-mcp to see gate files** (actualice coai-mcp para ver los archivos de las puertas). El servidor instalado es demasiado antiguo. Actualícelo en **Settings**, **Setup**, **MCP server**.
 - **No se puede añadir una imagen.** Los programas que copian a la vez un texto y una imagen solo pegan el texto. Haga en su lugar una captura de pantalla. Un coai-mcp antiguo, y un servidor al que solo se llega a través de CredsForDevs, aceptan palabras pero no imágenes.
