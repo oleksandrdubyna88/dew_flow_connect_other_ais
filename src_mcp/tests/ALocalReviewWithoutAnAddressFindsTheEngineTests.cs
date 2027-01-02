@@ -16,6 +16,7 @@ public sealed class ALocalReviewWithoutAnAddressFindsTheEngineTests : IDisposabl
     private readonly string _dir = TempDir.For("coai-localfind-").Path;
     private readonly (string, string) _places = LocalEngineAddress.Places;
     private readonly string _leases = EngineLease.Directory;
+    private readonly IWebProxy _proxy = HttpClient.DefaultProxy;
     private readonly ApiEndpointStub _second = ApiEndpointStub.Start();
 
     public ALocalReviewWithoutAnAddressFindsTheEngineTests() => EngineLease.Directory = Path.Combine(_dir, "leases");
@@ -24,7 +25,18 @@ public sealed class ALocalReviewWithoutAnAddressFindsTheEngineTests : IDisposabl
     {
         LocalEngineAddress.Places = _places;
         EngineLease.Directory = _leases;
+        HttpClient.DefaultProxy = _proxy;
         _second.Dispose();
+    }
+
+    /// <summary>A company's proxy, for this test's engine only: other tests run beside it in the same process.</summary>
+    private sealed class ProxyFor(string engine, string proxy) : IWebProxy
+    {
+        public ICredentials? Credentials { get; set; }
+
+        public Uri GetProxy(Uri destination) => new(proxy);
+
+        public bool IsBypassed(Uri host) => host.Port != new Uri(engine).Port;
     }
 
     private static string ClosedPort()
@@ -67,6 +79,8 @@ public sealed class ALocalReviewWithoutAnAddressFindsTheEngineTests : IDisposabl
     [Fact]
     public async Task NothingOnTheFirstPlace_TheSecondListsTheModel_AndIsAsked()
     {
+        using var proxy = ApiEndpointStub.Start();
+        HttpClient.DefaultProxy = new ProxyFor(_second.Origin, proxy.Origin);
         LocalEngineAddress.Places = (ClosedPort(), _second.Endpoint);
         _second.Answers = seen => seen.Method == "GET" ? Models("gemma4") : new(200, ApiEndpointStub.Completion("{}"));
 
@@ -74,6 +88,7 @@ public sealed class ALocalReviewWithoutAnAddressFindsTheEngineTests : IDisposabl
 
         code.Should().Be(0, err);
         Sent().Should().ContainSingle();
+        proxy.Requests.Should().BeEmpty("a change for an engine of this machine does not leave it through a proxy");
         WordsOf("http://127.0.0.1:9/v1", "s").Should().Contain("http://127.0.0.1:9/v1", "an address that was typed is used as it is");
     }
 

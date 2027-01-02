@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace CoaiMcp.Runners.Reviewers;
 
@@ -96,15 +97,9 @@ public sealed record LocalEngineAddress(string Endpoint, string Looked = "", boo
         }
     }
 
-    private static bool Lists(byte[] body, string model)
-    {
-        using var document = JsonDocument.Parse(body);
+    private static bool Lists(byte[] body, string model) =>
+        JsonNode.Parse(body) is JsonObject root && root["data"] is JsonArray data && data.Any(one => Names(one, model));
 
-        return document.RootElement is { ValueKind: JsonValueKind.Object } root
-            && root.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array
-            && data.EnumerateArray().Any(one => IdOf(one) == model);
-    }
-
-    private static string? IdOf(JsonElement one) =>
-        one.ValueKind == JsonValueKind.Object && one.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String ? id.GetString() : null;
+    private static bool Names(JsonNode? one, string model) =>
+        one is JsonObject entry && entry["id"] is JsonValue id && id.TryGetValue<string>(out var name) && name == model;
 }
