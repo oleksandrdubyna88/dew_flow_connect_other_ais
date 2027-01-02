@@ -5,6 +5,7 @@ import { agyBlocksInMemory } from '../remoteAccountsAgyBlocks';
 import { AccountsDriver } from '../remoteAccountsDriver';
 import type { DriverWorld } from '../remoteAccountsDriver';
 import { STATE_KEY } from '../remoteAccountsRound';
+import { runAccountsCommand, type RunSeams } from '../remoteAccountsRun';
 import type { AccountsRead } from '../remoteAccountsReply';
 import type { HostStanding } from '../remoteHosts';
 import type { DoorAnswer } from '../remotePermission';
@@ -114,6 +115,24 @@ test('E2S4-T1: no permission, no call, no door question and no timer — by 100 
   assert.deepEqual(r.mays, [], 'the door was asked with no permission');
   assert.deepEqual(live(r), [], 'a timer was armed with no permission');
   assert.equal(await r.driver.armedNow(), false);
+});
+
+test('Refresh now in the first minute after a read reads nothing and says so; after it, it reads', async () => {
+  const r = rig({ hosts: ['a'], permitted: true });
+  const said: string[] = [];
+  const press = (): Promise<void> => runAccountsCommand({ kind: 'refresh' }, { refresh: () => r.driver.refresh(), tooSoon: () => said.push('too soon') } as unknown as RunSeams);
+  await r.driver.changed();
+
+  await press();
+  await until(() => r.landed.length > 0 && r.calls.length === 1);
+  await until(() => live(r).length > 0);
+  assert.deepEqual(said, [], 'the first press reads');
+  await press();
+  assert.deepEqual([r.calls.length, said], [1, ['too soon']]);
+  r.control.now += 61_000;
+  await press();
+  await until(() => r.calls.length === 2);
+  assert.equal(said.length, 1);
 });
 
 test('E2S4-T3: a withdrawal during a round abandons it, publishes nothing, empties the memory and clears the timer; the next tick calls nothing', async () => {

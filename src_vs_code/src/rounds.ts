@@ -450,7 +450,7 @@ function repeatsOf(value: unknown): number {
 
 /**
  * What each stage is called when a person says it — the server's own phrases (`Stages.cs`: "plan
- * review", "code review", "document review", "feature review").
+ * review", "code review", "tests review", "design gate").
  *
  * <p>A table, not a chain of comparisons: the chain knew two stages, so a document round sat in the log
  * as the raw enum `DocumentReview` beside rows reading "plan review" (§9.5 of the feature-review plan).</p>
@@ -460,6 +460,9 @@ const STAGE_NAMES: ReadonlyMap<string, string> = new Map([
   ['CodeReview', 'code review'],
   ['DocumentReview', 'document review'],
   ['FeatureReview', 'feature review'],
+  ['TestsReview', 'tests review'],
+  ['ArchitectureGate', 'architecture gate'],
+  ['DesignGate', 'design gate'],
 ]);
 
 /**

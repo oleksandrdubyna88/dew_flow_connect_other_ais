@@ -1,4 +1,4 @@
-<!-- en: e9afc0538d42 -->
+<!-- en: f92ccb367714 -->
 <!-- words: Limit, Kontingent, Verbrauch, Nutzung, Prozent, zurücksetzen, Konto, E-Mail, Abo, welches Konto, wie viel übrig, claude, codex, antigravity, agy, ssh, Hosts, AI accounts and usage, quota -->
 # AI accounts and usage: wer wo angemeldet ist und wie viel übrig ist
 
@@ -30,7 +30,7 @@ Gelesen werden die Version, das Konto, das Abo und der Verbrauch jedes Programms
 - Halten Sie die Maus über ein Alter oder über eine Zeit, zu der ein Limit zurückgesetzt wird. Dann sehen Sie das genaue Datum und die Uhrzeit.
 - **Group by** (gruppieren nach) zeigt dieselben Zahlen nach **Server**, nach **Claude account** (Claude-Konto) oder nach **User** (Benutzer).
 - **Sort by** (sortieren nach) oder ein Klick auf den Titel einer Spalte ändert die Reihenfolge.
-- **Refresh now** (jetzt aktualisieren) liest sofort. In der ersten Minute nach dem Lesen bewirkt es nichts.
+- **Refresh now** (jetzt aktualisieren) liest sofort. In der ersten Minute nach dem Lesen liest es nicht noch einmal, und coai sagt Ihnen das.
 - **Stop the round** (Durchgang anhalten) löscht die Zahlen und hört auf zu lesen, bis Sie auf **Start the round** (Durchgang starten) klicken. „Round“ meint hier einen Durchgang durch alle Ihre Server, keine Prüfrunde.
 - **Not this host** (diesen Host nicht) beendet das Lesen eines Servers. **Read this host again** (diesen Host wieder lesen) schaltet es wieder ein.
 - **Withdraw the permission** (Erlaubnis zurücknehmen) beendet alles Lesen auf diesem PC.

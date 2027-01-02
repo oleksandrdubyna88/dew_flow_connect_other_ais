@@ -31,14 +31,14 @@
       "source": "unmeasured",
       "levels": [],
       "measuredWith": "",
-      "note": "codex-cli 0.160.0 reads model_reasoning_effort from its config, but no command short of a model turn names the legal values, and its binary carries several look-alike variant lists - so none is written here until one is observed taking effect (E2.2)."
+      "note": "Codex has an effort setting of its own, but it does not tell which levels are legal. coai sends none until one was seen to work."
     },
     {
       "runtime": "gemini",
       "source": "none",
       "levels": [],
       "measuredWith": "",
-      "note": "The retired Gemini CLI runtime; a row saved on it is moved to antigravity on read (vendors.ts migrateRetired)."
+      "note": "The retired Gemini CLI runtime; a row saved on it is moved to Antigravity when it is read."
     },
     {
       "runtime": "claude",
@@ -52,7 +52,7 @@
       "source": "none",
       "levels": [],
       "measuredWith": "",
-      "note": "The operator's ruling, 2026-10-04: no effort for Antigravity; the model id carries its level (gemini-4-neon-high)."
+      "note": "The name of an Antigravity model carries its level (gemini-4-neon-high), so there is none to choose."
     },
     {
       "runtime": "local",
@@ -87,7 +87,7 @@
       "source": "unmeasured",
       "levels": [],
       "measuredWith": "",
-      "note": "Kimi Code 2.1.1's k3 models carry thinking levels (low, high, max) in the session's own model list (M-K7), but nothing has been shown taking effect, so no level is sent."
+      "note": "Kimi Code 2.1.1 names thinking levels for its k3 models (low, high, max), but none was seen to work, so no level is sent."
     }
   ],
   "thinking": [
@@ -119,7 +119,7 @@
     {
       "runtime": "remote",
       "source": "unmeasured",
-      "note": "A Team server row carries no thinking switch: contract 2 carries effort and a system prompt only."
+      "note": "A Team server takes an effort and a system prompt, and no thinking switch."
     },
     {
       "runtime": "api",
@@ -134,7 +134,7 @@
     {
       "runtime": "kimi",
       "source": "unmeasured",
-      "note": "Kimi’s k3 models announce thinking levels (low, high, max) in the session, but nothing was shown setting one per launch (M-K7)."
+      "note": "Kimi’s k3 models announce thinking levels (low, high, max) in the session, but nothing was shown setting one per launch."
     }
   ],
   "fastMode": [

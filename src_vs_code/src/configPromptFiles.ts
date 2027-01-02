@@ -1,6 +1,7 @@
 import type { Dirent } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { byName, isPromptName } from './configTransfer';
+import { overridePath } from './rolesPrompts';
 
 /**
  * The prompt files Export config reads and Import config touches — issue #467, the code round.
@@ -21,6 +22,16 @@ export async function promptNames(dir: string): Promise<string[]> {
     .map((entry) => entry.name.slice(0, -'.md'.length))
     .filter(isPromptName)
     .sort(byName);
+}
+
+/** Where an import reads and writes the prompt of an id. `importedConfig` already refused a bad one; a caller that skipped it must not turn it into a path. */
+export function promptPath(dataDir: string, id: string): string {
+  const file = overridePath(dataDir, id);
+  if (file === undefined) {
+    throw new Error(`"${id}" is not a valid prompt name`);
+  }
+
+  return file;
 }
 
 /**

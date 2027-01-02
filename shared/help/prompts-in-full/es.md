@@ -1,4 +1,4 @@
-<!-- en: 2b6b6eef5e15 -->
+<!-- en: 83e3b0a57d62 -->
 <!-- words: prompt, prompts, comandos, commands, texto, instrucciones, system prompt, sustituir, texto propio, restaurar, tokens, tamaño, qué se envía, pregunta a un modelo, lente -->
 # Prompts & Commands: todos los textos que envía coai
 
@@ -36,7 +36,7 @@ Hay dos listas:
 
 Mientras se usa su propio texto, el original aparece debajo, en **Shipped text** (texto original). Las palabras entre llaves dobles, como `{{task}}`, las rellena coai. Déjelas como están.
 
-Su texto es un archivo en la carpeta `prompts` de la carpeta de datos. Se traslada con la carpeta de datos, y **Export config** se lo lleva. Lo único que no se exporta es el texto del coder (el que escribe código) de Codex.
+Su texto es un archivo en la carpeta `prompts` de la carpeta de datos. Se traslada con la carpeta de datos, y **Export config** se lo lleva.
 
 **Algunos prompts son solo de lectura.** La página dice por qué. La mayoría son preguntas muy concretas que ninguna revisión usa por ahora. Para editar un prompt de chat, pulse **Open the setting** (abrir el ajuste).
 

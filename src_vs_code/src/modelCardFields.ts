@@ -83,7 +83,7 @@ const EFFORT_FIELDS: Readonly<Record<EffortRow['source'] | 'remote', EffortDraw>
   list: (vendor, id, row) => effortSelect(vendor, id, row?.levels ?? [], 'Default — the vendor decides'),
   probe: (vendor, id, _row, probed) => (probed.length > 0
     ? effortSelect(vendor, id, probed, 'Default — the engine decides')
-    : '<div class="hint">Its levels come from probing the engine — ⟳ look again, then choose one.</div>'),
+    : '<div class="hint">Nothing says which levels this model takes, so there is none to choose.</div>'),
   unmeasured: (vendor, _id, row) => `<div class="hint">${escapeHtml(stored(vendor))}${escapeHtml(row?.note ?? '')}</div>`,
   none: (_vendor, _id, row) => `<div class="hint">${escapeHtml(row?.note ?? '')}</div>`,
   remote: (vendor, id) => effortSelect(vendor, id, LISTED_LEVELS, 'Default — the server decides')

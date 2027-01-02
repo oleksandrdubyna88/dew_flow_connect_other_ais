@@ -5,14 +5,14 @@ import { basename, join } from 'node:path';
 import * as vscode from 'vscode';
 import { writeFileAtomically } from './atomicFile';
 import { applyImport, failureSentence, type Applied, type ApplyIo } from './configApply';
-import { promptNames, promptTexts, readPromptOrAbsent } from './configPromptFiles';
+import { promptNames, promptPath, promptTexts, readPromptOrAbsent } from './configPromptFiles';
 import { backupFileName, backupSettings, configFile, declaredSettings, exportedSettings, importQuestion, importedConfig, modelsSentence, staleBackups, type Imported } from './configTransfer';
 import { userLayer } from './sideConfig';
 import { vendorsFrom } from './vendors';
 import { coaiDataDir } from './dataDir';
 import { notify, notifyAndAsk } from './notify';
 import { oneAtATime } from './oneAtATime';
-import { promptFile, promptsDir } from './rolesPrompts';
+import { promptsDir } from './rolesPrompts';
 import { askPerson } from './personWait';
 import { makeDataDirectory } from './dataDirMaker';
 import { refuseUnderMissingRootOnceSettled } from './findingsBoard';
@@ -201,21 +201,10 @@ function hostIo(): ApplyIo {
   return {
     baseValue: (key) => config.inspect(key)?.globalValue,
     writeSetting: async (key, value) => config.update(key, value, vscode.ConfigurationTarget.Global),
-    readPrompt: (id) => readPromptOrAbsent(pathOf(id)),
-    writePrompt: (id, text) => writeFileAtomically(pathOf(id), text),
-    removePrompt: (id) => rm(pathOf(id), { force: true }),
+    readPrompt: (id) => readPromptOrAbsent(promptPath(coaiDataDir(), id)),
+    writePrompt: (id, text) => writeFileAtomically(promptPath(coaiDataDir(), id), text),
+    removePrompt: (id) => rm(promptPath(coaiDataDir(), id), { force: true }),
   };
-}
-
-function pathOf(id: string): string {
-  const file = promptFile(coaiDataDir(), id);
-  if (file === undefined) {
-    // `importedConfig` already refused it; reaching here is a caller that skipped that, and must not
-    // turn into a path.
-    throw new Error(`"${id}" is not a valid prompt name`);
-  }
-
-  return file;
 }
 
 function messageOf(error: unknown): string {

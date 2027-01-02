@@ -704,7 +704,7 @@ export async function deleteTheOldDataFolder(
       + 'still configured for this folder will recreate it and write there, and you will be reading '
       + 'one history while it writes another.\n\nWhat is checked is that nothing has been ADDED to '
       + 'or removed from the old folder since the copy. A file edited in place is not something '
-      + 'this can see.\n\nThis cannot be undone, and it is the last copy of anything the move did '
+      + 'this can see.\n\nThe folder goes to the trash where this system has one. It is the last copy of anything the move did '
       + 'not take — the sign-in tokens and the scratch worktrees are deliberately not copied.',
     action: go,
   });

@@ -203,6 +203,7 @@ export function usersPageHtml(users: Users, nonce: string, text: TextSettings = 
   .note { font-weight: 600; }
   .state { font-size: calc(11em / 13); opacity: .6; }
   .revoked { opacity: .55; }
+  .revoked .state, .revoked td.id { opacity: 1; }
   .said { padding: 8px 10px; margin: 0 0 10px; border-left: 2px solid var(--vscode-textLink-foreground); }
   .trouble { border-left-color: var(--vscode-inputValidation-errorBorder); }
   .pending {
