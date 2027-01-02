@@ -2,6 +2,7 @@ import { embeddedScript } from './embeddedPageScript';
 import { rolesEmbeddedScript } from './rolesEmbed';
 import { chatTabEmbeddedScript } from './chatTabEmbed';
 import { tabKeysScript } from './tabKeys';
+import { teamManageScript } from './teamManageScript';
 import { textControlsScript } from './textControls';
 import { jsonForScript } from './webviewHtml';
 
@@ -33,6 +34,7 @@ ${tabKeysScript()}
 ${textControlsScript()}
 ${rolesEmbeddedScript()}
 ${chatTabEmbeddedScript()}
+${teamManageScript()}
   window.addEventListener('message', (event) => {
     if (event.data && event.data.type === 'uiScale') { document.documentElement.style.fontSize = event.data.px + 'px'; }
   });`;

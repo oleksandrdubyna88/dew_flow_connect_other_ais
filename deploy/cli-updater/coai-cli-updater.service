@@ -1,0 +1,32 @@
+# Runs as its own user, never as root and never as `coai`: a vendor's installer is a program from the internet, and it must
+# not reach the signed-in accounts; and a review must not be able to change the programs of the next one.
+[Unit]
+Description=Update a vendor CLI of the ConnectOtherAIs Team server
+# Every request is a start, and one press is up to three of them. With systemd's own limit (5 in 10 seconds) three quick presses stopped the
+# path unit until somebody reset it (tried 2027-01-02). This one still ends a run that fails again and again.
+StartLimitIntervalSec=60
+StartLimitBurst=60
+
+[Service]
+Type=oneshot
+User=coai-updater
+Group=coai-updater
+ExecStart=/opt/coai/cli-updater/coai-cli-updater.sh
+ExecStopPost=/opt/coai/cli-updater/coai-cli-updater.sh --closed
+# The installation itself is stopped after 15 minutes; this is for everything together, and it stops the whole process tree.
+TimeoutStartSec=20min
+KillMode=control-group
+# Measured: the installer of claude takes 975 MB, most of it file cache.
+MemoryMax=1500M
+Nice=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/opt/coai/clis /opt/coai/cli-requests
+# A path that is not there on this host is skipped.
+InaccessiblePaths=-/opt/coai/data -/opt/coai/logs -/etc/coai-server.env -/var/lib/coai
+# Not RestrictSUIDSGID: it answers openat2 with "not implemented", and a tar that uses it cannot unpack codex (tried 2027-01-02).
+# The script takes those bits off what was installed instead.
+ProtectKernelTunables=yes
+ProtectControlGroups=yes

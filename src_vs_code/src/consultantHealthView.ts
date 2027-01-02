@@ -21,7 +21,7 @@ import type { CheckLine, FailureLine, HelloLine, LimitationLine, RowHealth, Side
  */
 
 /** The copy commands the page's `copied` acknowledgement may relabel — and no other command's buttons. */
-export const COPY_COMMANDS: readonly string[] = ['copyPhrase', 'copyConsultantSnippet'];
+export const COPY_COMMANDS: readonly string[] = ['copyPhrase', 'copyConsultantSnippet', 'copyTeamCliCommand'];
 
 /** The row's whole block: this side, then every other side named. Empty when the row was handed no health. */
 export function healthBlock(health: RowHealth | undefined): string {

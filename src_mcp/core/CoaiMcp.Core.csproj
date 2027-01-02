@@ -81,6 +81,8 @@
          growing a second answer to it. Named here instead of making the rule public, so it stays an
          implementation detail with one more reader. -->
     <InternalsVisibleTo Include="coai-mcp" />
+    <!-- The Team server judges a model list by the same vendor-routing rule (issue #1292). -->
+    <InternalsVisibleTo Include="coai-server" />
   </ItemGroup>
 
 </Project>

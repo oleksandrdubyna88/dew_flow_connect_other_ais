@@ -1,0 +1,71 @@
+# Updating a vendor CLI of the server. This suite's server has no updater beside it, as a container has none: what is asserted here
+# is who may ask, for what, and what a server without an updater says. The update itself is driven, with the real updater script, by
+# TheClisAreUpdatedFromOutsideTests.
+
+# @name the_catalog_says_why_no_cli_can_be_updated_here
+GET {{baseUrl}}/api/catalog
+Authorization: Bearer {{adminToken}}
+
+?? status == 200
+
+{{
+  const assert = require('node:assert');
+  test('no button may be drawn, and an admin reads why', () => {
+    assert.strictEqual(response.parsedBody.manage.clis, false);
+    assert.match(response.parsedBody.manage.clisNote, /deploy\/README\.md/);
+  });
+}}
+
+###
+
+# @name an_update_without_an_updater_is_refused_with_the_same_reason
+POST {{baseUrl}}/api/clis/codex/update
+Authorization: Bearer {{adminToken}}
+
+?? status == 409
+
+{{
+  const assert = require('node:assert');
+  test('a sentence, and no running operation', () => {
+    assert.match(response.parsedBody.error, /deploy\/README\.md/);
+    assert.ok(!('running' in response.parsedBody));
+  });
+}}
+
+###
+
+# @name going_back_without_an_updater_is_refused
+POST {{baseUrl}}/api/clis/codex/back
+Authorization: Bearer {{adminToken}}
+
+?? status == 409
+
+###
+
+# @name a_cli_that_a_team_server_never_runs_is_not_found
+POST {{baseUrl}}/api/clis/grok/update
+Authorization: Bearer {{adminToken}}
+
+?? status == 404
+
+###
+
+# @name a_person_who_is_no_admin_updates_nothing
+POST {{baseUrl}}/api/clis/codex/update
+Authorization: Bearer {{token}}
+
+?? status == 403
+
+{{
+  const assert = require('node:assert');
+  test('it names Coai:Admins', () => {
+    assert.match(response.parsedBody.error, /Coai:Admins/);
+  });
+}}
+
+###
+
+# @name updating_without_a_token_is_unauthorized
+POST {{baseUrl}}/api/clis/codex/update
+
+?? status == 401

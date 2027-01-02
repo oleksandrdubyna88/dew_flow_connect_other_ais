@@ -1,0 +1,9 @@
+# Starts the updater when the Team server has put a request into the watched folder. deploy/README.md says how to set it up.
+[Unit]
+Description=Requests of the ConnectOtherAIs Team server to update a vendor CLI
+
+[Path]
+PathExistsGlob=/opt/coai/cli-requests/new/*
+
+[Install]
+WantedBy=multi-user.target

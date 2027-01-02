@@ -10,8 +10,18 @@
   "pictures": {
     "servers": {
       "width": 792,
-      "height": 484,
-      "page": "d29b8e7768465fde"
+      "height": 534,
+      "page": "d2507baa6699a5fe"
+    },
+    "clis": {
+      "width": 772,
+      "height": 480,
+      "page": "c764c76d6294063b"
+    },
+    "models": {
+      "width": 742,
+      "height": 224,
+      "page": "217710fee3a367ba"
     }
   }
 }

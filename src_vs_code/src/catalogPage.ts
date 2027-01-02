@@ -5,10 +5,12 @@ import { CATALOG_TABS, type CatalogTab } from './catalogPlaces';
 import { placeBody } from './catalogSections';
 import { CONFIRM_DIALOG } from './catalogShell';
 import { modelsTabHtml } from './modelsTab';
-import { pageDocument, type PanelState } from './panelView';
+import { liveRegions, pageDocument, type PanelState } from './panelView';
+import { BLANK_REGIONS, liveRegion } from './panelSurface';
 import { type PathFinding, missingAt } from './pathFindings';
 import { settingsTextCss } from './settingsPage';
 import { type TabMark, tabStrip } from './tabStrip';
+import { TEAM_MANAGE_CSS } from './teamManageView';
 import { textControlsHtml, textOf } from './textControls';
 
 /**
@@ -89,6 +91,9 @@ export interface EmbeddedSource {
   readonly cspSource: string;
 }
 
+/** The key leaves the live region of this page blank; the document is drawn with what the region holds now. */
+const filled = (body: string, state: PanelState): string => body.replace(liveRegion('teamServers', BLANK_REGIONS), () => liveRegion('teamServers', liveRegions(state)));
+
 /** What the slot paints on. */
 export function catalogKey(state: PanelState): string {
   return catalogBody(state);
@@ -111,8 +116,8 @@ function catalogHead(state: PanelState): string {
 export function catalogHtml(state: PanelState, nonce: string, place: string, body = catalogBody(state), embedded?: EmbeddedSource): string {
   const { size, tone } = textOf(state);
 
-  return pageDocument(`${catalogHead(state)}\n${body}\n${CONFIRM_DIALOG}`, nonce, state.focus, {
-    css: CATALOG_CSS + settingsTextCss(size, tone),
+  return pageDocument(`${catalogHead(state)}\n${filled(body, state)}\n${CONFIRM_DIALOG}`, nonce, state.focus, {
+    css: CATALOG_CSS + TEAM_MANAGE_CSS + settingsTextCss(size, tone),
     script: catalogScript(place, baseOf(embedded)),
     ...policyOf(embedded),
   }, state.busy ?? IDLE);

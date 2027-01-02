@@ -104,13 +104,65 @@ public sealed record CatalogVendorDto(
 /// silently inverted by the one line anybody would write. A boolean cannot be read wrongly by
 /// accident. (gemini and codex, plan 3's plan round, both Blocking.)</para>
 /// </param>
+/// <param name="ModelsRevision">
+/// Names the model lists above, for a save that must not undo somebody else's: see <see cref="ModelListRequestDto"/>. Empty when no list was read.
+/// </param>
+/// <param name="Platform">The machine the CLIs run on, such as <c>linux-x64</c>: which newest version of a CLI applies depends on it, not on the caller's PC.</param>
+/// <param name="Manage">What THIS caller may change here. Absent is an older server, and means nothing.</param>
 public sealed record CatalogDto(
     string ServerVersion,
     bool IsAdmin,
     IReadOnlyList<CatalogVendorDto> Vendors,
     string Error,
     IReadOnlyList<string> Roles,
-    bool AllowAnyRole);
+    bool AllowAnyRole,
+    string ModelsRevision = "",
+    string Platform = "",
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ManageDto? Manage = null);
+
+/// <summary>What a caller may change on this server, and why not, for an admin who could do something about it.</summary>
+/// <param name="Previous">The version that going back leads to, by runtime. Without an entry there is none.</param>
+/// <param name="Operation">The CLI change that runs, or the last one. For admins only: it names a person.</param>
+public sealed record ManageDto(
+    bool Models,
+    string ModelsNote,
+    bool Clis,
+    string ClisNote,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? Previous = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CliOperationDto? Operation = null);
+
+/// <summary>One change of a CLI's version, from the request to its end. Kept on disk in this shape too.</summary>
+/// <param name="Kind"><c>update</c> or <c>back</c>.</param>
+/// <param name="Step"><c>waiting</c>, <c>downloading</c>, <c>checking</c>, <c>trying</c> (one review), <c>switching</c>, then <c>done</c> or <c>failed</c>.</param>
+/// <param name="Reason">Why it failed, as a sentence. The version that was in use still is.</param>
+/// <param name="Release">The folder of the version it brings into use. Two of them can hold the same version number, so this decides what happened.</param>
+public sealed record CliOperationDto(
+    string Id,
+    string Runtime,
+    string Kind,
+    string By,
+    DateTimeOffset StartedUtc,
+    string Step,
+    string From = "",
+    string To = "",
+    string Reason = "",
+    DateTimeOffset? EndedUtc = null,
+    string Release = "");
+
+/// <summary>A CLI change that was not begun. <paramref name="Running"/> is the one in its way, if that is the reason.</summary>
+public sealed record CliConflictDto(
+    string Error, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CliOperationDto? Running = null);
+
+/// <summary>The models one vendor shall offer, in order: the first is the default.</summary>
+/// <param name="Revision">The <see cref="CatalogDto.ModelsRevision"/> the person was looking at. Another one by now refuses the save.</param>
+public sealed record ModelListRequestDto(IReadOnlyList<string>? Models, string? Revision);
+
+/// <summary>A vendor's list as it stands, with the revision the next save of this server must carry.</summary>
+public sealed record ModelListDto(IReadOnlyList<string> Models, string ModelsRevision);
+
+/// <summary>A save that was not made, because the file is not the one the person saw.</summary>
+/// <param name="Reason"><c>stale_revision</c>: look at the list and save again. <c>file_invalid</c>: the file needs repairing on the machine first.</param>
+public sealed record ModelListConflictDto(string Error, string Reason, IReadOnlyList<string> Models, string ModelsRevision);
 
 /// <summary>What a client asks this server to run.</summary>
 /// <param name="TimeoutSeconds">
@@ -364,6 +416,12 @@ public sealed record SlotStateDto(
 [JsonSerializable(typeof(SlotSummaryDto))]
 [JsonSerializable(typeof(CatalogVendorDto))]
 [JsonSerializable(typeof(CatalogDto))]
+[JsonSerializable(typeof(ManageDto))]
+[JsonSerializable(typeof(CliOperationDto))]
+[JsonSerializable(typeof(CliConflictDto))]
+[JsonSerializable(typeof(ModelListRequestDto))]
+[JsonSerializable(typeof(ModelListDto))]
+[JsonSerializable(typeof(ModelListConflictDto))]
 [JsonSerializable(typeof(SlotStateDto))]
 [JsonSerializable(typeof(ReaderMarkerDto))]
 [JsonSerializable(typeof(CoaiMcp.Runners.Processes.ProcessIdentity))]

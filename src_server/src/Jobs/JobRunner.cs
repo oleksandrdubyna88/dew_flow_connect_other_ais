@@ -196,6 +196,7 @@ public sealed class JobRunner(
     private JobRecord? Ended(VendorConfig vendor, AccountSlot slot, JobRecord job, ReviewAttempt attempt)
     {
         var now = DateTimeOffset.UtcNow;
+        SignedOut(slot, attempt);
 
         // The success arm is FIRST, and it is a shape of its own rather than a `_` fallthrough. As a
         // fallthrough it was unreachable for the whole life of this server — the launcher could not
@@ -254,6 +255,15 @@ public sealed class JobRunner(
         slots.MarkSucceeded(slot);
 
         return JobTransitions.Succeed(job, answered.Raw, answered.Usage, now);
+    }
+
+    /// <summary>An account whose CLI found no sign-in is not chosen again until a person signs in; otherwise it fails one review after another.</summary>
+    private void SignedOut(AccountSlot slot, ReviewAttempt attempt)
+    {
+        if (attempt is ReviewAttempt.Failed { Outcome: ReviewerOutcome.NonZeroExit exit } && VendorDiagnosis.SaysNotSignedIn(exit.StdErrTail))
+        {
+            slots.MarkNeedsSignIn(slot, "the CLI found no sign-in of this account; sign in again on the server");
+        }
     }
 
     /// <summary>The runner's own sentence for a launch the token killed when no store transition said why.</summary>

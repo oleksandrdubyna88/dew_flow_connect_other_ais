@@ -81,7 +81,14 @@ function contractOf(response: Response): number | undefined {
  */
 export type ServerResult<T> =
   | { readonly ok: true; readonly status: number; readonly contract: number | undefined; readonly value: T }
-  | { readonly ok: false; readonly status: number; readonly contract: number | undefined; readonly message: string };
+  | {
+    readonly ok: false;
+    readonly status: number;
+    readonly contract: number | undefined;
+    readonly message: string;
+    /** What the refusal carried beside its sentence, when it was JSON: a `409` of `teamManageApi.ts` says what the server holds now. */
+    readonly body?: unknown;
+  };
 
 export interface ClientConfig {
   readonly microsoftScope: string;
@@ -135,6 +142,17 @@ export interface CatalogVendor {
   readonly runtime: string;
   readonly models: readonly string[];
   readonly slots: SlotSummary;
+  /** What the server found out about the CLI of this vendor. */
+  readonly health?: CliHealth;
+}
+
+/** The CLI a vendor runs on, as the server last asked it. */
+export interface CliHealth {
+  readonly cliFound: boolean;
+  /** What the CLI printed for its version — not a bare number. */
+  readonly version: string;
+  /** Why it was not found or did not say. */
+  readonly note: string;
 }
 
 export interface Catalog {
@@ -158,6 +176,43 @@ export interface Catalog {
 
   /** Whether it said it will run any well-formed role id at all, however it was named. */
   readonly allowAnyRole?: boolean;
+
+  /** Which state of the model lists this is. A save carries it, so that a list changed in between is not overwritten. Absent: an older server. */
+  readonly modelsRevision?: string;
+
+  /** What the server runs on, in .NET's words (`linux-x64`). Absent: an older server. */
+  readonly platform?: string;
+
+  /** What this caller may change on the server (issue #1292). Absent is a server that cannot be changed from outside its machine at all. */
+  readonly manage?: Manage;
+}
+
+/** What may be changed, and the server's own reason where it may not. The reasons are empty for somebody who is no admin. */
+export interface Manage {
+  readonly models: boolean;
+  readonly modelsNote: string;
+  readonly clis: boolean;
+  readonly clisNote: string;
+  /** The version that going back leads to, by runtime. */
+  readonly previous?: Readonly<Record<string, string>>;
+  /** The CLI change that runs, or the last one. */
+  readonly operation?: CliOperation;
+}
+
+export type CliChange = 'update' | 'back';
+
+export interface CliOperation {
+  readonly id: string;
+  readonly runtime: string;
+  readonly kind: CliChange;
+  readonly by: string;
+  readonly startedUtc: string;
+  /** `waiting`, `downloading`, `checking`, `trying`, `switching`, then `done` or `failed`. */
+  readonly step: string;
+  readonly from: string;
+  readonly to: string;
+  readonly reason: string;
+  readonly endedUtc?: string | null;
 }
 
 export interface Session {
@@ -345,7 +400,7 @@ export async function ask<T>(
     spoken = contractOf(response);
     const text = await response.text();
     if (!response.ok) {
-      return { ok: false, status: response.status, contract: spoken, message: said(text, response.status) };
+      return { ok: false, status: response.status, contract: spoken, message: said(text, response.status), body: jsonOf(text) };
     }
 
     return {
@@ -365,17 +420,24 @@ export async function ask<T>(
 
 /** The server's own sentence when it sent one, else something short and true. */
 function said(text: string, status: number): string {
-  try {
-    const parsed = JSON.parse(text) as { error?: unknown };
-    if (typeof parsed.error === 'string' && parsed.error.length > 0) {
-      return parsed.error;
-    }
-  } catch {
-    // Not JSON: something in front of the server can answer with an HTML error page.
+  const error = textOf(recordOf(jsonOf(text))['error']);
+  if (error.length > 0) {
+    return error;
   }
 
   return text.trim().length > 0 ? cut(text.trim(), 200) : `the server answered ${status}`;
 }
+
+/** The body as JSON, or undefined: something in front of the server can answer with an HTML error page. */
+function jsonOf(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+const recordOf = (value: unknown): Record<string, unknown> => (isRecord(value) ? value : {});
 
 function reason(e: unknown): string {
   if (e instanceof Error && e.name === 'AbortError') {

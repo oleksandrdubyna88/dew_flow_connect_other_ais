@@ -226,6 +226,8 @@ const childEnv = {
   Coai__DataDir: dataDir,
   Coai__AllowedDomains: DOMAIN,
   Coai__Admins: ADMIN,
+  // Off unless a host says so; without it `vendors/models.http` would only ever see the refusal.
+  Coai__RemoteManagement: 'true',
   // The proxy that would set X-Forwarded-Proto is not in front of anything here.
   Coai__RequireForwardedHttps: 'false',
   Auth__Local__SigningKey: SIGNING_KEY,
