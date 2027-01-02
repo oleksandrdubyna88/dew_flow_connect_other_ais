@@ -42,4 +42,4 @@ To see the code in its file:
 - **“Nothing has been collected yet.”** Press **Collect** in the section **Bugz**.
 - **The pairs could not be read.** The reason stands beside it. Close the page and open it again. If this does not help, update coai-mcp in **Settings**, **Setup**, **MCP server**.
 - **Open at is missing.** The commit, the file or the whole project is not there any more, or it was never noted. The row says why. If **Open CURRENT (may differ)** is there, try it.
-- **The comment cannot be changed.** The pair was sent already. The line under the comment says when, and if the comment was not stored on the server.
+- **The comment cannot be changed.** The pair was sent already. The line under the comment says when it was sent. It also says so if the server did not store your comment.

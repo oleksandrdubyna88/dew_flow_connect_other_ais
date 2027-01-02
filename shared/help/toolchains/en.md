@@ -41,7 +41,7 @@ Without any key you can let the jobs use your own sign-in: set the environment v
 
 ## usage
 
-**Check a plan.** Ask your AI: “Check the work plan of the new checkout with coai `validate_work`.” It changes nothing. You get every mistake with the file it is in, and the list of the stories that need your strongest model.
+**Check a plan.** Ask your AI: “Check the work plan of the new payment page with coai `validate_work`.” It changes nothing. You get every mistake with the file it is in, and the list of the stories that need your strongest model.
 
 **Look after the keys.** These commands run in a terminal:
 

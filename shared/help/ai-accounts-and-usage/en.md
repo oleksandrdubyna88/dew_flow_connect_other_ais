@@ -30,7 +30,7 @@ What is read: the version, the account, the plan and the usage of each program. 
 - **Group by** shows the same numbers by **Server**, by **Claude account** or by **User**.
 - **Sort by**, or a click on the title of a column, changes the order.
 - **Refresh now** reads at once. In the first minute after a read it does nothing.
-- **Stop the round** clears the numbers and stops reading until you press **Start the round**.
+- **Stop the round** clears the numbers and stops reading until you press **Start the round**. A round here is one pass over all your servers, not a review round.
 - **Not this host** stops reading one server. **Read this host again** turns it back on.
 - **Withdraw the permission** stops all reading on this PC.
 

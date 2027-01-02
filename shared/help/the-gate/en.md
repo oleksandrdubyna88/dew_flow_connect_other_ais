@@ -60,7 +60,7 @@ You can read each round, its findings and the answers in **Show review rounds**.
 ## whatCanGoWrong
 
 - **`review_code` is refused.** The answer says why. Most often the findings of the last round are not answered, a variant is not chosen yet, the change is not committed, or the text about the purpose is too short.
-- **The verdict is `not_reviewed`.** No model answered. Look at the round in the log: it names each reviewer and why it failed. A common reason is a sign-in that ran out. Repair it. The next round uses the model again. To have the same work checked once more, ask your AI to open a new review session.
+- **The verdict is `not_reviewed`.** No model answered. Look at the round in the log: it names each reviewer and why it failed. A common reason is a sign-in that ran out. Repair it. The next round uses the model again. To have the same code checked once more, ask your AI to call `review_code` with `again: true`. For a plan, ask it to open a new session on a new branch.
 - **Every review ends with `good_enough`.** With one round there is no second try. Give the role one more round, or a higher number in **Passes at or under**. Also ask your AI to reject wrong findings in the first round. If it accepts everything, the plan or the code changes each time and new findings appear.
 - **Code that came after the last round was not read.** After the stage is finished your AI can commit the new code and call `review_code` with `again: true`.
 - **The Conventions role did not run.** It is skipped when the repository has no written rules and the shared rules of your team cannot be read either.

@@ -11,7 +11,7 @@ Some models are reached with an API key. coai reads these keys from one entry in
 
 ## why
 
-Most models need no key: Codex, Claude Code, Antigravity, Mistral Vibe and Kimi Code sign in by themselves, and a local model has nothing to sign in to. A key is needed for DeepSeek, OpenRouter, xAI, Alibaba Model Studio, and for every other service that you add with an address. Local models and Team servers need none.
+Most models need no key: Codex, Claude Code, Antigravity, Mistral Vibe and Kimi Code sign in by themselves, and a local model has nothing to sign in to. A key is needed for DeepSeek, OpenRouter, xAI, Alibaba Model Studio, and for every other service that you add with an address. Team servers need none.
 
 Settings are copied between machines and shown on screens. A key in them would soon be seen by others.
 

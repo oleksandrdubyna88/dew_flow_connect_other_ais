@@ -61,7 +61,7 @@ The result of a coder is the branch `coder/<ID of the job>`. Nothing is merged o
 
 **Another model answered.** The first one had reached its limit, refused, or stopped. coai tells you about the change. `role_status` names every model that was asked.
 
-**A coder ends with `not-green`.** The tests still fail after the repairs, three at most unless you changed that. Its work is on its branch. Look at it, or make the story smaller.
+**A coder ends with `not-green`.** The tests still fail after the coder tried to repair its work, three times at most unless you changed that. Its work is on its branch. Look at it, or make the story smaller.
 
 **A coder ends with `not-configured`.** coai does not know how to test your project. See “Toolchains”.
 

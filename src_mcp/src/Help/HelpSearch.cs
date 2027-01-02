@@ -14,16 +14,19 @@ internal static class HelpSearch
         ?? book.Errors.Where(error => IsRetold(error, WordsOf(query))).MaxBy(error => Shared(WordsOf(error.Seen), WordsOf(query)));
 
     /// <summary>
-    /// A message told in other words: half of its own words are in the question, most of the question is about it, and no number differs. Whole words
+    /// A message told in other words: all its own words are in the question, or half of them and most of the question is about it; and no number differs. Whole words
     /// only: a wrong entry tells an AI to do the wrong thing, and no entry only makes it read an article.
     /// </summary>
     private static bool IsRetold(HelpError error, HashSet<string> asked)
     {
         var seen = WordsOf(error.Seen);
         HashSet<string> all = [.. seen, .. WordsOf(error.Means)];
+        var said = Shared(seen, asked);
 
-        return Shared(seen, asked) >= 2 && Shared(seen, asked) * 2 >= seen.Count && Shared(all, asked) * 10 >= asked.Count * 6 && asked.Where(IsNumber).All(all.Contains);
+        return said >= 2 && asked.Where(IsNumber).All(all.Contains) && (said == seen.Count || IsMostlyAbout(seen.Count, said, asked.Count, Shared(all, asked)));
     }
+
+    private static bool IsMostlyAbout(int seen, int said, int asked, int shared) => said * 2 >= seen && shared * 10 >= asked * 6;
 
     private static int Shared(HashSet<string> one, HashSet<string> other) => one.Count(other.Contains);
 
