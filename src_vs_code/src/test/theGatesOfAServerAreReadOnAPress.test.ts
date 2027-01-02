@@ -175,6 +175,7 @@ test('a server that the SSH configuration does not name for certain goes through
   assert.deepEqual(await sides.page(row!), { html: PAGE });
   const long = await sides.choose(row!, 'neither', 'x'.repeat(8000), []);
   assert.equal(long.done, false);
+  assert.match(long.sentence, /shorten it by \d+ characters/);
   assert.deepEqual(await sides.choose(row!, 'neither', NOTE, []), { type: 'result', done: true, sentence: 'Recorded.', recorded: true });
   assert.equal(servers['t']!.note(), NOTE);
   assert.match(gateLogHtml(own, sides.state()), /tulips · garden · feat\/plants[\s\S]*Redraw asked/);

@@ -320,9 +320,6 @@ async function send(open: OpenPanel): Promise<void> {
   open.sending = true;
   try {
     const run = await host.run(row, manualAnswerArgs(page), PICTURES_MS, toSend(open));
-    if (run.code === 0) {
-      await host.drafts.drop(draftKey(row, page)).catch(() => undefined);
-    }
     await afterSend(open, run);
   } finally {
     open.sending = false;
