@@ -3,6 +3,16 @@
 > The next release of the extension is 2.0.0, requested by hand with a `Release-As: 2.0.0` footer: the v1 data migration runs only from major version 2 (v2 epoch 1, E5).
 > What changes for a person is in `RELEASE_NOTES_2.0.md` at the repository root.
 
+## [3.6.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/extension-v3.5.0...extension-v3.6.0) (2027-01-01)
+
+
+### Features
+
+* **gates:** larger texts, a wide view, and a gear that keeps how a gate page opens ([#1267](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1267)) ([81b64e8](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/81b64e84c6aca0a784593ef7915c06add3f3a13b))
+* **gates:** paste screenshots into the note of a gate, each with its own words ([#1268](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1268)) ([cd19e51](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/cd19e51c1ced91d4bb072b9c55456f7fe2a101a4))
+* **rounds:** the Review rounds page says whose rounds it shows, and Setup names every data folder ([#1270](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1270)) ([eb2f264](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/eb2f264c3b39e67a6de69de33153adc32873c7b9))
+* **sessions:** the chosen workspace comes back when VS Code starts ([#1269](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1269)) ([7b5c339](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/7b5c339395b60dcacd4d99b3d31dade6785516e8))
+
 ## [3.5.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/extension-v3.4.0...extension-v3.5.0) (2027-01-01)
 
 

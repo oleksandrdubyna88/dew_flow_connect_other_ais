@@ -11,7 +11,7 @@
  */
 import { createHash } from 'node:crypto';
 import { isPlace, type OpenServer } from './gateRoadServers';
-import type { GateRoad, GateSide, SideCall } from './gateSides';
+import type { GateRoad, GateSide, SideCall, SideRun } from './gateSides';
 import type { SessionFile } from './rounds';
 import { type DbLog } from './roundsDb';
 import { type Found, type FoundRound, MAX_LIMIT, readFindings, readManyFindings, type RoundKey, type Run } from './roundsDbRead';
@@ -476,6 +476,41 @@ export class RoundStores {
     this.failed = undefined;
     this.groups.forEach((stores, group) => { this.groups.set(group, stores.map((one) => (one.key === shown.store.key ? { ...one, ...shown.store } : one))); });
     this.landed();
+  }
+
+  // ---- the map of the gates
+
+  /**
+   * One question to the database that the map of the gates counts (issue #1274): the one whose rounds are shown while the page is open, else the one
+   * that the page would open with. Never a server: that one is asked at a press only, so the window's own database answers in its place.
+   */
+  async askForTheMap(args: readonly string[], call: SideCall): Promise<{ readonly store: RoundStore; readonly run: SideRun }> {
+    if (!this.pageOpen) {
+      await this.look();
+    }
+    const first = await this.countedBy(args, call);
+    if (first.run.code !== CHANGED) {
+      return first;
+    }
+    await this.look(); // another folder by now: the page gets its rounds, and the map its numbers
+
+    return this.countedBy(args, call);
+  }
+
+  /** The rows that are shown are of one folder, and only that one is counted: its id goes along. */
+  private async countedBy(args: readonly string[], call: SideCall): Promise<{ readonly store: RoundStore; readonly run: SideRun }> {
+    const store = this.ofTheMap();
+    const { token } = this.current;
+    const bind = this.pageOpen && token.startsWith(`${store.key}#`) ? ['--store', token.slice(store.key.length + 1)] : [];
+
+    return { store: plain(store), run: await store.run!([...args, store.flag!, ...bind], call).catch((error: unknown): SideRun => ({ code: -1, output: '', why: String(error) })) };
+  }
+
+  private ofTheMap(): Known {
+    const asked = this.all().filter((one) => one.run !== undefined && !one.key.startsWith(SERVER));
+    const key = this.pageOpen ? this.current.store.key : newestStore(asked)?.key;
+
+    return asked.find((one) => one.key === key) ?? asked.find((one) => one.key === OWN)!; // the window's own is always there
   }
 
   /** The road to a server is looked for at the press, and only then. The press has its turn from the start: a later press, or the end of the page, wins over it. */

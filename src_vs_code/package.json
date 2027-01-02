@@ -2,7 +2,7 @@
   "name": "connect-other-ais",
   "displayName": "ConnectOtherAIs",
   "description": "Your AI writes the code; other vendors' models review it — the plan before it is built, the diff after. A gate that holds until they agree, or until you decide.",
-  "version": "3.5.0",
+  "version": "3.6.0",
   "publisher": "remsoftdev",
   "license": "MIT",
   "repository": {
@@ -271,6 +271,12 @@
         "command": "coai.showRounds",
         "title": "Show review rounds",
         "icon": "$(list-unordered)",
+        "category": "ConnectOtherAIs"
+      },
+      {
+        "command": "coai.showGateMap",
+        "title": "Map of the gates",
+        "icon": "$(type-hierarchy)",
         "category": "ConnectOtherAIs"
       },
       {
@@ -1341,6 +1347,11 @@
           "command": "coai.showRounds",
           "when": "view == coai.panel",
           "group": "navigation@2"
+        },
+        {
+          "command": "coai.showGateMap",
+          "when": "view == coai.panel",
+          "group": "navigation@3"
         },
         {
           "command": "coai.installServer",
