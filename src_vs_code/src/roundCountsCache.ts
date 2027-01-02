@@ -1,11 +1,5 @@
 import { RoundCountsRead } from './roundCounts';
-import { isRunning, SessionFile } from './rounds';
 import { UsageEntry } from './usage';
-
-/** How many rounds the session files hold that have stopped running — what {@link RoundCountsCache.noteFinishedRounds} watches. */
-export function finishedRounds(sessions: readonly SessionFile[]): number {
-  return sessions.flatMap((session) => session.rounds).filter((round) => !isRunning(round)).length;
-}
 
 /**
  * The rounds a card line and the Rounds block draw from — read at most once a minute, and sooner when something ended.
@@ -69,8 +63,6 @@ export class RoundCountsCache {
 
   private inFlight: Promise<boolean> | undefined = undefined;
 
-  private finishedSeen = -1;
-
   constructor(
     private readonly load: RoundsLoad,
     private readonly clock: () => number = Date.now,
@@ -85,17 +77,6 @@ export class RoundCountsCache {
   /** Something it counts has ended — a round, a consultation, a question — so the next {@link refresh} reads again. */
   forget(): void {
     this.stale = true;
-  }
-
-  /**
-   * How many rounds the session files hold that are no longer running. When it rises a round ended, and the count is
-   * read again; the first sighting only remembers it.
-   */
-  noteFinishedRounds(finished: number): void {
-    if (this.finishedSeen >= 0 && finished > this.finishedSeen) {
-      this.forget();
-    }
-    this.finishedSeen = finished;
   }
 
   /** Read again when due, one read at a time; true when this call's read produced a new snapshot. */

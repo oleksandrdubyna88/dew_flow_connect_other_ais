@@ -17,6 +17,8 @@ export interface RolesEmbedState {
   readonly rows: readonly RoleRow[];
   readonly texts: Readonly<Record<string, string>>;
   readonly serverVersion: string;
+  /** The installed server has not answered yet (issue #1291): nothing is said about what it can or cannot read. */
+  readonly serverReading?: boolean;
   readonly perSide: boolean;
   readonly stranded: readonly Tombstone[];
 }
@@ -71,7 +73,7 @@ export function rolesEmbedded(state: RolesEmbedState, roleEnabled: Readonly<Reco
     '<div class="roles-embed">',
     `<p class="lead">The question each reviewer asks, and one switch for each. Everything here is saved as you type${state.perSide ? ', for this side of the machine' : ''}.</p>`,
     strandedHtml(state.stranded),
-    `${tooOldFor(state.serverVersion, state.rows)}${unknownServerNote(state.serverVersion, state.rows)}`,
+    `${tooOldFor(state.serverVersion, state.rows)}${state.serverReading === true ? '' : unknownServerNote(state.serverVersion, state.rows)}`,
     ...stages(all, state.texts, options),
     '</div>',
   ].join('\n');

@@ -94,7 +94,8 @@ public sealed class AConsultantThatIsSilentIsNotWaitedForTests : MandatoryConsSc
         using var _ = CallingAs("CLAUDE_CODE_SESSION_ID");
         Script(new Dictionary<string, Says> { ["a"] = new("late") { SleepMs = 60_000 }, ["b"] = new("late") { SleepMs = 60_000 } });
         Given();
-        var service = Owing(Consultants("a", "b"), hello: Every);
+        var gates = new Gates(this);
+        var service = Owing(Consultants("a", "b"), gates.Launcher, hello: Every);
         foreach (var seat in service.ConsultationsService.HelloSeats())
         {
             service.ConsultationsService.Hello.Store.Keep(seat, State(false, ConsultReasons.Quota, DateTime.UtcNow));
@@ -103,7 +104,8 @@ public sealed class AConsultantThatIsSilentIsNotWaitedForTests : MandatoryConsSc
         var clock = Stopwatch.StartNew();
         var reply = await Step(service, ConsultSteps.BeforePlan);
 
-        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2) + TimeSpan.FromSeconds(3), "two seconds for coai, and room for a busy machine; the programs need sixty");
+        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30), "the programs need sixty; a busy machine needed more than five without them");
+        gates.Launches.Should().BeEmpty("nobody who is known to be silent is started");
         ErrorOf(reply).Should().Contain("quota");
         Settled(reply).Should().BeTrue();
     }

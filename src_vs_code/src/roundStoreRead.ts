@@ -116,6 +116,24 @@ function tokensOf(row: Readonly<Record<string, unknown>>): Pick<RoundRecord, 'to
 const extras = (round: Readonly<Record<string, unknown>>): Partial<RoundRecord> =>
   Object.fromEntries(['caller', 'planSource', 'size'].filter((name) => round[name] !== undefined && round[name] !== null).map((name) => [name, round[name]]));
 
+/**
+ * The rounds of the database that stand in for session files nobody has read yet (issue #1291), as those files would have them.
+ *
+ * <p>The database keeps an instant with all seven digits of its fraction, and the writer of the session files leaves the zeros at its end out. A row is known by the
+ * instant its round started, so what was opened or ticked on a row stays when the round of the file takes its place.</p>
+ */
+export function standIns(log: DbLog | undefined, read: readonly SessionFile[]): readonly SessionFile[] {
+  const known = new Set(read.flatMap(namesOf));
+
+  return (log?.sessions ?? []).filter((one) => one.state.sessionId !== '' && !namesOf(one).some((name) => known.has(name)))
+    .map((one) => ({ ...one, rounds: one.rounds.map((round) => ({ ...round, startedUtc: asInAFile(round.startedUtc ?? ''), completedUtc: asInAFile(round.completedUtc) })) }));
+}
+
+/** A round of a session by its stage and number, which is how the database knows one too. */
+const namesOf = ({ state, rounds }: SessionFile): readonly string[] => rounds.map((round) => `${state.sessionId} ${round.stage} ${round.number}`);
+
+const asInAFile = (instant: string): string => instant.replace(/(\.\d*?)0+Z$/, '$1Z').replace('.Z', 'Z');
+
 type Reviewer = NonNullable<RoundRecord['reviewerStates']>[number];
 
 function reviewerOf(value: unknown): Reviewer {

@@ -242,8 +242,10 @@ export interface DomPage {
  * The shipped page, run on a real tree of its own markup. Its timers are held, not run — a test turns them by hand —
  * and nothing else is in reach: the document, the window's listener, the VS Code bridge and the two timer functions.
  */
-export function runningDomPage(module_: BundledLog = bundledLogModule(), sessions: unknown[] = [SESSION]): DomPage {
-  const html = module_.roundsLogHtml(module_.rowsFrom(sessions, NOW, PRICES, [USED], LOG), 'n0nce');
+export function runningDomPage(
+  module_: BundledLog = bundledLogModule(), sessions: unknown[] = [SESSION],
+  html: string = module_.roundsLogHtml(module_.rowsFrom(sessions, NOW, PRICES, [USED], LOG), 'n0nce'),
+): DomPage {
   const document_ = new DomDocument(html);
   const sent: Array<Record<string, unknown>> = [];
   const heard: Array<(event: { data: unknown }) => void> = [];

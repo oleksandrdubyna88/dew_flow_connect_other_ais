@@ -97,10 +97,11 @@ const REPORT = `
 
 const FOCUS = `
   // ---- Focus in and out of the boxes nothing else wires: presets, roles and every other text box ----
-  // A setting and a search box report focus on their own listeners; the rest are heard here, once, at the document.
+  // A setting and a search box report focus on their own listeners; the rest are heard here, once, at the document. A list of its own (a filter) too: a repaint
+  // under it would close it while it is open.
   const wired = (el) => !!el.dataset && (el.dataset.setting !== undefined || el.dataset.searchFor !== undefined);
   const roleOwned = (el) => !!el.dataset && el.dataset.field !== undefined && !!closestOf(el, '[data-id]');
-  const tracked = (el) => !!el && !!el.dataset && !wired(el) && (isTyped(el) || roleOwned(el) || el.dataset.chpField !== undefined || el.dataset.chpMain !== undefined);
+  const tracked = (el) => !!el && !!el.dataset && !wired(el) && (isTyped(el) || roleOwned(el) || el.dataset.chpField !== undefined || el.dataset.chpMain !== undefined || el.tagName === 'SELECT');
   document.addEventListener('focusin', (event) => { if (tracked(event.target)) { sendFocus(event.target, true); } });
   document.addEventListener('focusout', (event) => {
     const next = event.relatedTarget;

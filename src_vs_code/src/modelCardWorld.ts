@@ -146,7 +146,11 @@ export function cliBadge(vendor: Vendor, cli: CliStatus): string {
 }
 
 function cliSaid(runtime: string, cli: CliStatus): string {
-  return cli.installed.length > 0 ? `${runtime} ${cli.installed}${newerOf(cli)}` : `${runtime} CLI: version not read`;
+  if (cli.installed.length > 0) {
+    return `${runtime} ${cli.installed}${newerOf(cli)}`;
+  }
+
+  return cli.reading === 'installed' ? `${runtime} CLI: reading the version…` : `${runtime} CLI: version not read`;
 }
 
 function newerOf(cli: CliStatus): string {

@@ -1,3 +1,5 @@
+import { LARGE_ANSWER_MS } from './fetchLimit';
+
 /**
  * What a model costs per million tokens, looked up rather than typed.
  *
@@ -261,7 +263,7 @@ export async function fetchTable(
   parse: (body: unknown) => PriceTable,
 ): Promise<PriceTable> {
   try {
-    const response = await fetch(url, { headers: { accept: 'application/json' } });
+    const response = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(LARGE_ANSWER_MS) });
 
     return response.ok ? parse(await response.json()) : {};
   } catch {

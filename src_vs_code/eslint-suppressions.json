@@ -484,10 +484,10 @@
   },
   "src/dataCommands.ts": {
     "complexity": {
-      "count": 3
+      "count": 2
     },
     "max-lines-per-function": {
-      "count": 3
+      "count": 2
     }
   },
   "src/dataDir.ts": {
@@ -505,7 +505,7 @@
   },
   "src/extension.ts": {
     "complexity": {
-      "count": 6
+      "count": 5
     },
     "max-lines-per-function": {
       "count": 2
@@ -635,7 +635,7 @@
   },
   "src/panelProvider.ts": {
     "complexity": {
-      "count": 25
+      "count": 21
     },
     "max-lines-per-function": {
       "count": 10
@@ -805,11 +805,6 @@
     }
   },
   "src/roundsLogMessages.ts": {
-    "complexity": {
-      "count": 2
-    }
-  },
-  "src/roundsLogPanel.ts": {
     "complexity": {
       "count": 2
     }

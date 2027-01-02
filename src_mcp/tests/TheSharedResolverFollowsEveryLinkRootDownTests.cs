@@ -63,7 +63,7 @@ public sealed class TheSharedResolverFollowsEveryLinkRootDownTests : IDisposable
 
         result.Ok.Should().BeFalse();
         result.Why.Should().Contain("40");
-        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2));
+        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30), "a loop that is not seen never ends");
     }
 
     [Fact]

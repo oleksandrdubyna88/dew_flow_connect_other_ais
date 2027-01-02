@@ -7,6 +7,7 @@ import { coaiDataDir } from './dataDir';
 import { notify, notifyAndAsk } from './notify';
 import { composed, isBuiltIn, promptIdsInUse, rolesFrom, type RoleRow } from './roles';
 import { promptBelongsTo, rowsAfter } from './rolesEdit';
+import { sayPromptFileChange } from './promptFilesChanged';
 import { rolesFieldOf, type RolesCommand } from './rolesMessages';
 import { promptFile } from './rolesPrompts';
 import { settledWrites } from './settledWrites';
@@ -341,7 +342,7 @@ async function forget(promptIds: readonly string[]): Promise<void> {
   for (const promptId of promptIds) {
     const file = promptFile(coaiDataDir(), promptId);
     if (file !== undefined) {
-      await rm(file, { force: true }).catch((error: unknown) => {
+      await rm(file, { force: true }).then(() => { sayPromptFileChange({ id: promptId, text: '' }); }, (error: unknown) => {
         reportRolesFailure('ConnectOtherAIs removed the role but could not delete one of its saved prompts.', error);
       });
     }
@@ -360,7 +361,8 @@ async function writeText(roleId: string, promptId: string, text: string): Promis
 
     return;
   }
-  await (text.trim().length === 0 ? rm(file, { force: true }) : writeFileAtomically(file, text)).catch((error: unknown) => {
+  const kept = text.trim().length === 0 ? '' : text;
+  await (kept.length === 0 ? rm(file, { force: true }) : writeFileAtomically(file, text)).then(() => { sayPromptFileChange({ id: promptId, text: kept }); }, (error: unknown) => {
     reportRolesFailure('ConnectOtherAIs could not save that prompt. Your text is still on the page — copy it somewhere before closing the tab.', error);
   });
 }
@@ -393,16 +395,22 @@ export function reportRolesFailure(message: string, error: unknown): void {
   });
 }
 
+/** What the roles are drawn from that lies on the disk: the prompt bodies and the deletions that cannot clear. */
+export type RolesOnDisk = Pick<RolesEmbedState, 'texts' | 'stranded'>;
+
+export async function rolesOnDisk(): Promise<RolesOnDisk> {
+  const [texts, stranded] = await Promise.all([roleTexts(), roleDeletions(rolesSide()).stranded()]);
+
+  return { texts, stranded };
+}
+
+/** Which prompts there are, as one word: when it changes, {@link rolesOnDisk} has another file to read. */
+export const promptIdsHere = (): string => [...promptIdsInUse(roleRows())].join('|');
+
 /**
- * The roles as the Settings page's Roles & prompts draws them (E4.3): the rows, the prompt bodies and the deletions
- * that cannot clear — the same reads the Review roles tab is drawn from.
+ * The roles as the Settings page's Roles & prompts draws them (E4.3): the rows as they are set now, and the prompt bodies and the deletions as
+ * they were last read (issue #1291: a paint reads no file).
  */
-export async function rolesEmbedState(serverVersion: string): Promise<RolesEmbedState> {
-  return {
-    rows: roleRows(),
-    texts: await roleTexts(),
-    serverVersion,
-    perSide: config().get('perSideSettings') === true,
-    stranded: await roleDeletions(rolesSide()).stranded(),
-  };
+export function rolesEmbedState(disk: RolesOnDisk, server: Pick<RolesEmbedState, 'serverVersion' | 'serverReading'>): RolesEmbedState {
+  return { rows: roleRows(), ...disk, ...server, perSide: config().get('perSideSettings') === true };
 }

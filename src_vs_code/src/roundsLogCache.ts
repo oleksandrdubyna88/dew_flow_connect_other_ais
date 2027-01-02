@@ -11,7 +11,9 @@ import {
   RoundKey,
   serverRun,
 } from './roundsDbRead';
+import { coaiDataDir } from './dataDir';
 import { serverPath } from './installer';
+import { readStore, type StoreRead } from './roundStoreRead';
 import { DEFAULT_PERIOD, LogPeriod, sinceOf } from './logPeriod';
 
 /**
@@ -36,6 +38,12 @@ export class RoundsLogCache {
   private roundsLogCache: DbLog = EMPTY_LOG;
 
   private roundsLogAt = 0;
+
+  /** What the cached log is of: the folder, and whether its rounds have their whole rows. */
+  private cachedOf = '';
+
+  /** The number of the newest read: an older one that ends later is not what is kept. */
+  private newestRead = 0;
 
   /** The period *What it keeps missing* is counted over — Today by default, like the spending tab. */
   private spots: LogPeriod = DEFAULT_PERIOD;
@@ -71,24 +79,31 @@ export class RoundsLogCache {
     this.forgetRoundsLog();
   }
 
-  async roundsLog(): Promise<DbLog> {
-    if (this.stillFresh()) {
+  /** The log; with `withRows` each round also as the session file it came from ({@link DbLog.sessions}), from a server that can say it. */
+  async roundsLog(withRows = false): Promise<DbLog> {
+    if (this.stillFresh(withRows)) {
       return this.roundsLogCache;
     }
-    const period = this.spots;
-    this.roundsLogAt = Date.now();
-    const read = await this.readOver(period);
+    const [period, folder, number, begun]: readonly [LogPeriod, string, number, number] = [this.spots, coaiDataDir(), this.newestRead + 1, Date.now()];
+    this.newestRead = number;
+    const read = await this.readOver(period, withRows);
     // A press can land while a tick's read is still running. That read was counted over the OLD period,
     // and written into the cache it would be drawn under the new mark with a real echo — Today's counts
     // labelled Week, and nothing on screen to say so. It is dropped and the new period read instead.
     // (Our own code reviewer, the code round.)
     if (period !== this.spots) {
-      return this.roundsLog();
+      return this.roundsLog(withRows);
     }
-    this.cachedPeriod = period;
-    this.roundsLogCache = read;
+    this.keep(number, { cachedPeriod: period, cachedOf: cachedAs(folder, withRows), roundsLogCache: read, roundsLogAt: begun });
 
     return read;
+  }
+
+  /** Kept unless a newer read has begun meanwhile. */
+  private keep(number: number, read: { readonly cachedPeriod: LogPeriod; readonly cachedOf: string; readonly roundsLogCache: DbLog; readonly roundsLogAt: number }): void {
+    if (number === this.newestRead) {
+      Object.assign(this, read);
+    }
   }
 
   /**
@@ -97,18 +112,39 @@ export class RoundsLogCache {
    * hot path is not where a child process belongs. A few seconds is shorter than any round and longer
    * than any burst of ticks — and a log counted over ANOTHER period is never fresh.
    */
-  private stillFresh(): boolean {
+  private stillFresh(withRows: boolean): boolean {
     const AGE_MS = 10_000;
 
-    return Date.now() - this.roundsLogAt < AGE_MS && this.cachedPeriod === this.spots;
+    return Date.now() - this.roundsLogAt < AGE_MS && this.cachedPeriod === this.spots && this.holds(withRows);
+  }
+
+  /** A log with the whole rows serves who did not ask for them, never the other way round. */
+  private holds(withRows: boolean): boolean {
+    const [folder, whole] = [coaiDataDir(), this.cachedOf];
+
+    return whole === cachedAs(folder, true) || (!withRows && whole === cachedAs(folder, false));
   }
 
   /** One read of the log, its blind spots counted over `period`. */
-  private async readOver(period: LogPeriod): Promise<DbLog> {
+  private async readOver(period: LogPeriod, withRows: boolean): Promise<DbLog> {
     // The whole window rather than one page: this list is what gives every row its decision
     // counts, and the page paginates the rows it already holds. See MAX_LIMIT for the arithmetic.
     // The instant is worked out HERE, at read time, so Today moves at midnight with nobody pressing.
-    return this.readOnce(MAX_LIMIT, sinceOf(period, new Date()));
+    const since = sinceOf(period, new Date());
+
+    return (withRows ? await this.withRows(since) : undefined) ?? this.readOnce(MAX_LIMIT, since);
+  }
+
+  /** The log with the rows, or nothing from a server that is too old to say them. One that did not answer is not started a second time. */
+  private async withRows(since: string): Promise<DbLog | undefined> {
+    const path = serverPath(this.context.globalStorageUri)?.fsPath;
+    if (path === undefined) {
+      return undefined;
+    }
+    const run = serverRun(path);
+    const read = await readStore((args, { ms }) => run(args, ms), '--given-folder', MAX_LIMIT, since);
+
+    return read.kind === 'old' ? undefined : logWith(read);
   }
 
   /** The consultations alone, counted over another period or for one work (issue #1266), or why not. */
@@ -170,3 +206,7 @@ export class RoundsLogCache {
       stop);
   }
 }
+
+const cachedAs = (folder: string, withRows: boolean): string => `${withRows ? 'rows' : 'log'}:${folder}`;
+
+const logWith = (read: StoreRead): DbLog => (read.kind === 'read' ? { ...read.log, sessions: read.sessions } : EMPTY_LOG);
