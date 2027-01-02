@@ -1,4 +1,4 @@
-<!-- en: 107965049060 -->
+<!-- en: 78efcaa29132 -->
 <!-- words: lokal, lokales Modell, ollama, vllm, lm studio, Grafikkarte, GPU, offline, privat, eigener Rechner, kostenlos, Endpunkt, Adresse, 11434, wsl, mirrored, Kontextfenster, local, endpoint -->
 # Ein Modell auf Ihrem eigenen Rechner
 
@@ -22,7 +22,7 @@ Es kann Pläne, Code, Dokumente und Features prüfen, bei `cons` antworten, solc
 - Wählen Sie auf der Karte das Modell. Die Liste zeigt, was Ihre Engine meldet.
 - Setzen Sie unter **Use for** (verwenden für) die Häkchen für das, was das Modell tun soll.
 
-Die Karte sucht auf diesem Rechner Ollama auf Port 11434 und vLLM auf Port 8000. Prüfungen ohne eingetragene Adresse gehen immer an Port 11434. Für vLLM oder für eine Engine auf einem anderen Port öffnen Sie also auf der Karte **Connection** (Verbindung) und geben die Adresse ein, zum Beispiel `http://127.0.0.1:8000/v1`.
+Die Karte sucht auf diesem Rechner Ollama auf Port 11434 und vLLM auf Port 8000. Eine Prüfung ohne eingetragene Adresse geht an Port 11434. Läuft dort nichts, geht sie an Port 8000, aber nur, wenn die Engine dort das Modell der Karte anbietet. Laufen beide Engines oder läuft eine Engine auf einem anderen Port, öffnen Sie auf der Karte **Connection** (Verbindung) und geben die Adresse ein, zum Beispiel `http://127.0.0.1:8000/v1`.
 
 Mit **✓ Check** (prüfen) stellen Sie dem Modell zur Probe eine echte Frage.
 

@@ -1,4 +1,4 @@
-<!-- en: 2ffcde0cc882 -->
+<!-- en: 7055f37df0b4 -->
 <!-- words: Limit, Grenze, Zeitlimit, Zeitüberschreitung, timeout, Minuten, gleichzeitig, parallel, pro Anbieter, Rundenlimit, abgebrochen, rate limit, zu viele Anfragen, langsam, Wellen, Reviewers at once, Per vendor -->
 # Limits: wie viele Prüfer gleichzeitig laufen und wie lange jeder brauchen darf
 
@@ -32,7 +32,7 @@ Eine Änderung gilt ab der nächsten Runde.
 - **Senken Sie Per vendor**, wenn ein Anbieter oft zu viele Anfragen meldet.
 - **Erhöhen Sie Reviewer timeout**, wenn ein gutes Modell oft beendet wird, bevor es fertig ist.
 
-Ein Modell kann ein eigenes Zeitlimit haben: **Give up on one answer after, minutes** (nach so vielen Minuten nicht mehr auf eine Antwort warten) auf seiner Karte unter **Models**. Es gilt dann anstelle von Reviewer timeout. Ein Modell mit API-Schlüssel hat **max review time (minutes)** (längste Prüfzeit in Minuten); diese Zeit umfasst seine ganze Arbeit in einer Runde. Das Limit der Runde steigt dadurch nicht von selbst. Erhöhen Sie also auch **Round limit, minutes**, wenn Sie einem Modell viel mehr Zeit geben.
+Ein Modell kann ein eigenes Zeitlimit haben: **Give up on one answer after, minutes** (nach so vielen Minuten nicht mehr auf eine Antwort warten) auf seiner Karte unter **Models**. Es gilt dann anstelle von Reviewer timeout. Ein Modell mit API-Schlüssel hat **max review time (minutes)** (längste Prüfzeit in Minuten); diese Zeit umfasst seine ganze Arbeit in einer Runde. Steht in **Round limit, minutes** eine 0, wächst das Limit der Runde mit der längsten Zeit, die ein Modell der Runde hat. Haben Sie selbst ein Limit eingetragen, erhöhen Sie es ebenfalls.
 
 Für Modelle auf Ihrer eigenen Grafikkarte gilt eine andere Regel: Jede Engine, zum Beispiel Ollama, bekommt immer nur einen Prüfer auf einmal. Den anderen nehmen diese Modelle keinen Platz weg. Auch Kimi bekommt nur einen Prüfer auf einmal.
 

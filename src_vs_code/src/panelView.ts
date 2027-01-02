@@ -1606,7 +1606,7 @@ ${onExhaustedNotes(state)}
  * `aria-describedby` — visual proximity is what tied it to the input while it sat inside the row,
  * and a screen reader never had that. Raised on the code round of the move.</p>
  */
-function limitsBody(s: CoaiSettings, enabledVendors: number): string {
+function limitsBody(s: CoaiSettings, vendors: readonly Vendor[]): string {
   return `<div class="field inline">
   ${labelled('maxConcurrency', 'Reviewers at once', 'maxConcurrency')}
   <input type="number" id="maxConcurrency" min="1" data-setting="maxConcurrency" value="${s.maxConcurrency}">
@@ -1624,7 +1624,7 @@ function limitsBody(s: CoaiSettings, enabledVendors: number): string {
   <input type="number" id="roundTimeoutMinutes" min="0" data-setting="roundTimeoutMinutes" value="${s.roundTimeoutMinutes}"
          aria-describedby="roundTimeoutNote">
 </div>
-<div class="hint" id="roundTimeoutNote">${escapeHtml(roundLimitNote(s, enabledVendors))}</div>`;
+<div class="hint" id="roundTimeoutNote">${escapeHtml(roundLimitNote(s, vendors))}</div>`;
 }
 
 /**
@@ -1632,7 +1632,7 @@ function limitsBody(s: CoaiSettings, enabledVendors: number): string {
  * One function rather than the expression written into each page's table, which would be the second copy that drifts.
  */
 export function limitsSection(state: PanelState): string {
-  return limitsBody(state.settings, state.vendors.filter((v) => v.enabled && v.code).length);
+  return limitsBody(state.settings, state.vendors.filter((v) => v.enabled && v.code));
 }
 
 /**
@@ -2002,7 +2002,7 @@ export
  * Conventions reviewers and the round is one wave narrower — the same "up to" the fan-out sentence
  * carries, and for the same reason.</p>
  */
-function roundLimitNote(s: CoaiSettings, enabledVendors: number): string {
+function roundLimitNote(s: CoaiSettings, vendors: readonly Vendor[]): string {
   if (s.roundTimeoutMinutes > 0) {
     return s.roundTimeoutMinutes < s.reviewerTimeoutMinutes
       ? `shorter than one reviewer's ${s.reviewerTimeoutMinutes} min — reviewers will be cut off`
@@ -2010,15 +2010,21 @@ function roundLimitNote(s: CoaiSettings, enabledVendors: number): string {
   }
 
   const codeRoles = enabledCodeRoles(s).length;
-  const reviewers = Math.max(1, enabledVendors) * codeRoles;
+  const reviewers = Math.max(1, vendors.length) * codeRoles;
   const waves = Math.max(1, Math.ceil(reviewers / Math.max(1, s.maxConcurrency)));
 
   // "AT MOST", because the server derives from the reviewers a round ACTUALLY schedules, and it
   // schedules fewer than this in two cases the panel cannot see from here: a repository that wrote
   // no rules down loses its Conventions reviewers, and a plan round runs one role rather than four.
   // The fan-out sentence above carries the same hedge for the same reason.
-  return `worked out: at most ${waves} wave${waves === 1 ? '' : 's'} × ${s.reviewerTimeoutMinutes} min `
-    + `= ${waves * s.reviewerTimeoutMinutes} min`;
+  const longest = longestReviewer(s, vendors);
+
+  return `worked out: at most ${waves} wave${waves === 1 ? '' : 's'} × ${longest} min = ${waves * longest} min`;
+}
+
+/** The longest time one reviewer of the round may take: a card's own limit where it is longer. An API card's own limit is for the feature review only. */
+function longestReviewer(s: CoaiSettings, vendors: readonly Vendor[]): number {
+  return Math.max(s.reviewerTimeoutMinutes, ...vendors.map((v) => (v.runtime === 'api' ? 0 : v.timeoutMinutes ?? 0)));
 }
 
 /**

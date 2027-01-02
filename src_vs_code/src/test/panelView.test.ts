@@ -2,7 +2,7 @@ import '../../scripts/inRunFolder.cjs';
 import { SNIPPET_VERSION } from '../claudeSnippet';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { escapeHtml, PanelState } from '../panelView';
+import { escapeHtml, limitsSection, PanelState } from '../panelView';
 import { everyPageHtml } from './panelPages';
 import { DEFAULTS } from '../settingsShape';
 import { DEFAULT_VENDORS } from '../vendors';
@@ -40,6 +40,14 @@ test('the script runs only under the given nonce', () => {
 
 test('escapeHtml handles the four characters that matter', () => {
   assert.equal(escapeHtml('<a href="x">&</a>'), '&lt;a href=&quot;x&quot;&gt;&amp;&lt;/a&gt;');
+});
+
+test('the round limit shown counts the longest limit of a card, as the server does (issue #1281)', () => {
+  const vendors = DEFAULT_VENDORS.map((v, i) => ({ ...v, enabled: i === 0, code: i === 0, timeoutMinutes: 45 }));
+  const shown = limitsSection(state({ vendors }));
+  const waves = Number(/at most (\d+) wave/.exec(shown)?.[1]);
+
+  assert.match(shown, new RegExp(`× 45 min = ${waves * 45} min`));
 });
 
 // ---------- where this window keeps its data (issue #115) ----------

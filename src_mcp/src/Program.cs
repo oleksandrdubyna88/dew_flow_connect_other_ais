@@ -2179,8 +2179,6 @@ internal static class Program
     internal static async Task<int> AskLocalAsync(string[] args)
     {
         var flags = Flags(args);
-        var endpoint = Runners.Reviewers.LocalRuntime.OpenAiBaseOf(
-            flags.GetValueOrDefault("--endpoint", Runners.Reviewers.LocalRuntime.DefaultEndpoint));
         var model = flags.GetValueOrDefault("--model", string.Empty);
         var promptFile = flags.GetValueOrDefault("--prompt-file", string.Empty);
         var schemaFile = flags.GetValueOrDefault("--schema-file", string.Empty);
@@ -2207,6 +2205,10 @@ internal static class Program
             ? TimeSpan.FromSeconds(seconds)
             : TimeSpan.FromMinutes(10);
         var waited = System.Diagnostics.Stopwatch.StartNew();
+        var untilUtc = DateTime.UtcNow + deadline;
+        var typed = flags.GetValueOrDefault("--endpoint", string.Empty);
+        // Inside the deadline: looking for the engine is part of this reviewer's time.
+        var (endpoint, looked) = await Runners.Reviewers.LocalEngineAddress.OfAsync(typed, model);
 
         try
         {
@@ -2254,7 +2256,6 @@ internal static class Program
             // The wait is bounded by the SAME deadline the work has, so a queue cannot quietly eat a
             // reviewer's budget and then be reported as a slow engine. They are different problems
             // with different cures, and the messages say which one happened.
-            var untilUtc = DateTime.UtcNow + deadline;
             var engineKey = Runners.Reviewers.LocalRuntime.EngineKey(endpoint);
             using var lease = await Runners.Reviewers.EngineLease.AcquireAsync(
                 engineKey,
@@ -2286,7 +2287,8 @@ internal static class Program
             }
 
             var thinking = System.Diagnostics.Stopwatch.StartNew();
-            using var http = new HttpClient { Timeout = remaining };
+            // A place that was only found may not send the change under review on to another one.
+            using var http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = typed.Length > 0 }) { Timeout = remaining };
             using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
             using var response = await http.PostAsync($"{endpoint.TrimEnd('/')}/chat/completions", content);
             var text = await response.Content.ReadAsStringAsync();
@@ -2340,7 +2342,7 @@ internal static class Program
                     $"this reviewer was cancelled after {waited.Elapsed.TotalSeconds:F0}s of the "
                         + $"{deadline.TotalSeconds:F0}s it was given — the round ended, or the client "
                         + "went away. The engine at " + endpoint + " was not asked to stop by us.",
-                _ => Runners.Reviewers.LocalAsk.UnreachableMessage(endpoint, ex.Message),
+                _ => Runners.Reviewers.LocalAsk.UnreachableMessage(endpoint, looked.Length > 0 ? $"{ex.Message}; {looked}" : ex.Message),
             });
 
             return 69; // EX_UNAVAILABLE
