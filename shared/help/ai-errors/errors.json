@@ -524,7 +524,7 @@
       "id": "exit-64",
       "seen": "exit code 64",
       "where": "outside: the exit code of coai-mcp, shown by the shell or the program that started it",
-      "means": "This version of coai-mcp does not know the argument at all. It is too old.",
+      "means": "This version of coai-mcp does not know the argument at all: it is too old, or the argument is misspelt.",
       "check": "Run `coai-mcp --version` and `coai-mcp --help`.",
       "do": "Do without this argument until the program is updated.",
       "askPersonWhen": "The person updates the MCP server under Setup, MCP server.",

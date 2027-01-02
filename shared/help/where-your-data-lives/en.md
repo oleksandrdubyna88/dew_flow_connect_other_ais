@@ -35,7 +35,7 @@ The folder is kept for each side of your PC in `coai.dataDirectory`, because Win
 - It compares the new folder with the old one. Only when both are the same does the window change to the new one.
 - Paste the new entry into your AI client, restart it, and reload your VS Code windows.
 
-Nothing is deleted by a move. Sign-ins to Team servers and the Claude keys for jobs stay behind: they belong to the PC that made them. Jobs that are not finished stay behind too, and with a side name also the log files.
+Nothing is deleted by a move. Sign-ins to Team servers and the Claude keys for jobs stay behind: they belong to the PC that made them. Jobs that are not finished stay behind too.
 
 **Delete the old folder.** Restart every AI client first, so that nobody writes into it. Look whether your history is in the new one. Then press **Delete the old folder…** on the same page, or run **ConnectOtherAIs: Delete the old data folder**. coai asks once more. It refuses if the copy was not checked, if something was written into the old folder after the copy, or if your backup is inside it.
 

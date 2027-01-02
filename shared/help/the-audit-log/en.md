@@ -17,9 +17,9 @@ Nothing. The files are in the folder `logs` of the data folder, sorted into one 
 
 - `logs/2027-01-14/coai-mcp-09-42-07-4127.log`
 
-The name has the time of the start in UTC and the number of the process. If you gave this side a name in the data folder, `logs` is in the folder above it.
+The name has the time of the start and the number of the process. The times in the name and in the file are in UTC. If you chose no data folder, it is `%LOCALAPPDATA%\coai-mcp` on Windows and `~/.local/share/coai-mcp` elsewhere. If this side has a name in the data folder, `logs` is inside the folder of that side.
 
-To write more or less, put `COAI_LOG_LEVEL` into the `coai` entry of your AI client and restart the client. The words are `verbose`, `debug`, `information`, `warning` and `error`. `information` is used if you choose nothing.
+To write more or less, put `COAI_LOG_LEVEL` into the `coai` entry of your AI client and restart the client. The words are `verbose`, `debug`, `information`, `warning` and `error`. `information` is used if you choose nothing. With `error` you do not see why a reviewer failed: that line is a warning.
 
 ## usage
 
@@ -29,10 +29,9 @@ Open the newest file in any editor and search for `FAILED`. These lines are ther
 - **left out**: a reviewer that is switched on but could not be asked, and why.
 - **started** and **answered**: for each reviewer, with the time, the number of findings, the tokens and the cost.
 - **FAILED**: with the whole reason.
-- **stood down**: a reviewer that was not needed any more.
-- The last line of a round: its verdict and its sums.
+- The verdict of the round with its sums, and then one line for each finding.
 
-With `debug`, the file also holds the exact command line of each reviewer. You can run it in a terminal and see what the program says by itself.
+With `debug`, the file also shows which program coai started for each reviewer, and with which arguments. Jobs and backups write files of their own into the same folders.
 
 You do not have to read a log alone: give your AI the path of the file and ask what went wrong.
 
@@ -40,6 +39,6 @@ You do not have to read a log alone: give your AI the path of the file and ask w
 
 **The folder grows.** coai never removes old log files. You may delete the folders of old days yourself.
 
-**There is no file of today.** Your AI client has not started the server today, or it writes into another data folder. Look at **Setup**, **MCP server**.
+**There is no file for today.** Your AI client has not started the server today, or it writes into another data folder. Look at **Setup**, **MCP server**.
 
 **You want to send a log to somebody.** Read it first. It has the names of your folders and repositories, and with `debug` it has more.
