@@ -588,6 +588,25 @@ public sealed record PanelSettings
     public bool ConsultEnabled { get; init; } = true;
 
     /// <summary>
+    /// Whether a session owes a consultation before and after its plan, before each drawing is shown and before each round of manual tests (issue #1266):
+    /// <c>COAI_CONS_MANDATORY</c>, on unless somebody switched it off.
+    /// </summary>
+    /// <remarks>
+    /// Off in a record made by hand and ON in what <see cref="FromEnvironment"/> reads, which is every server: this member is a demand
+    /// on a caller, so a place that builds settings for a part of the product does not make one by leaving it out.
+    /// </remarks>
+    public bool ConsultMandatory { get; init; }
+
+    /// <summary>Whether this installation asks for the owed consultations at all: nobody is asked to do what <c>cons</c> would refuse.</summary>
+    public bool OwesConsultations => ConsultMandatory && ConsultEnabled && !ConsultantsUnreadable;
+
+    /// <summary>How often coai asks each consultant whether it answers (<c>COAI_CONS_HELLO_MINUTES</c>, 5 by default); zero is never. Off in a record made by hand.</summary>
+    public TimeSpan ConsultHelloEvery { get; init; }
+
+    /// <summary>The longest interval the setting takes, in minutes.</summary>
+    public const int LongestHelloMinutes = 120;
+
+    /// <summary>
     /// Whether a Kimi sign-in folder on network storage (nfs, cifs, sshfs …) may be used — default OFF (Q7). The extension's <c>coai.kimiAllowNetworkSignIn</c> writes
     /// <c>COAI_KIMI_ALLOW_NETWORK_SIGNIN</c> into the data directory's settings file, which this reads like every other <c>COAI_*</c> setting; a variable in the client's config wins over the file. Read through <see cref="Flag"/>:
     /// an unreadable value stays OFF, which is the safe side of a rotating sign-in.
@@ -940,6 +959,8 @@ public sealed record PanelSettings
             ConsultantHomesRoot = HomesRootOf(env),
             Pace = ServerPace.From(env),
             ConsultEnabled = NotSwitchedOff(env, "COAI_CONS_ENABLED"),
+            ConsultMandatory = NotSwitchedOff(env, "COAI_CONS_MANDATORY"),
+            ConsultHelloEvery = TimeSpan.FromMinutes(Math.Min(CountVar(env, "COAI_CONS_HELLO_MINUTES", 5), LongestHelloMinutes)),
             KimiAllowNetworkSignIn = Flag(env, "COAI_KIMI_ALLOW_NETWORK_SIGNIN"),
             ConsultantsUnreadable = consultants.Unreadable,
             GlobalConcurrency = IntVar(env, "COAI_MAX_CONCURRENCY", 3),

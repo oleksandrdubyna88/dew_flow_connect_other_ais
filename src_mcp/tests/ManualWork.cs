@@ -76,7 +76,7 @@ internal sealed class ManualWork : IDisposable
 
     public Task<(ShowManualTestsAnswer? Answer, string Refusal)> Show(ManualRelease? release, string replace, string again, params ManualAskTest[] tests) => Gate.ShowAsync(
         Place, new ManualShow(new ManualAsk("ru", "Сумма", "Суммы не было", Issue, null, new ManualAskBuild("окно магазина", "версия 1.2.3"), tests), release, replace, again),
-        new GateAsker("shop agent", null), CancellationToken.None);
+        new GateAsker("shop agent", null), _ => string.Empty, CancellationToken.None);
 
     public ChoiceAnswer Send(string fileId, params ManualSentAnswer[] answers)
     {

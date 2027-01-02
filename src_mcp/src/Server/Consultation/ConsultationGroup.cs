@@ -1,3 +1,4 @@
+using CoaiMcp.Core.Findings;
 using CoaiMcp.Runners.Consultation;
 
 namespace CoaiMcp.Server;
@@ -63,6 +64,21 @@ internal sealed record GroupMember(string Consultant, string Id, string Vendor, 
     /// <summary>Whether a consultant was started for it: a member that was refused before its launch is not part of what the refund waits for.</summary>
     public bool Launched { get; init; } = true;
 
+    /// <summary>Why it did not answer, in one word of <see cref="ConsultReasons"/>, for the log.</summary>
+    public string Why { get; init; } = string.Empty;
+
+    /// <summary>Since when it is known not to answer: set only where a hello had said so and the call was not made.</summary>
+    public string SinceUtc { get; init; } = string.Empty;
+
+    /// <summary>When the vendor said the limit ends; empty when it named no time.</summary>
+    public string ResetUtc { get; init; } = string.Empty;
+
+    /// <summary>What it answered to THIS call, without the fence.</summary>
+    public string Advice { get; init; } = string.Empty;
+
+    /// <summary>What this call spent on it.</summary>
+    public Usage Spent { get; init; } = Usage.None;
+
     /// <summary>Whether its failure is one that hands the caller's call back (<see cref="ConsultFailure.GivesTheCallBack"/>).</summary>
     public bool GivesTheCallBack { get; init; }
 
@@ -108,6 +124,8 @@ internal static class ConsultationGroup
             Turn = answered.Turn,
             Fence = answered.Fence,
             CostUsd = answered.CostUsd,
+            Advice = answered.Advice,
+            Spent = answered.Spent,
         },
         TurnOutcome.Failed failed => new GroupMember(name, failed.Failure.Next.Id, vendor, failed.Failure.Next.Model, StatusOf(failed.Failure.Failure))
         {
@@ -115,6 +133,9 @@ internal static class ConsultationGroup
             Reason = failed.Failure.Failure.What(vendor),
             Cure = failed.Failure.Failure.Cure,
             CostUsd = failed.Failure.Share.CostUsd,
+            Why = ConsultReasons.Of(failed.Failure.Failure),
+            ResetUtc = failed.Failure.ResetsUtc,
+            Spent = failed.Failure.Share,
             GivesTheCallBack = failed.Failure.Failure.GivesTheCallBack,
         },
         _ => throw new InvalidOperationException("the union is closed"),

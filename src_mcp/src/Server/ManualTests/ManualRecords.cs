@@ -32,8 +32,15 @@ internal sealed class ManualRecords(string dataDir, TimeProvider clock)
     /// The newest record of the session, as long as its work goes on or its later checks are open. A sealed one is still the answer until a later tests round is settled: work that needs no
     /// person has no record, and the one before it is named apart. A pure read.
     /// </summary>
-    public ManualHistory? Present(PersistedSession session) =>
-        Of(session.State.SessionId).LastOrDefault() is { } last && !(last.Sealed && session.Manual is { Settled: true } round && round.Round > last.Record.TestsRound) ? last : null;
+    public ManualHistory? Present(PersistedSession session) => Present(dataDir, session);
+
+    /// <summary>The same for a reader that only has the data folder.</summary>
+    internal static ManualHistory? Present(string dataDir, PersistedSession session) =>
+        ManualFiles.OfSession(dataDir, session.State.SessionId).LastOrDefault() is { } last && !(last.Sealed && session.Manual is { Settled: true } round && round.Round > last.Record.TestsRound) ? last : null;
+
+    /// <summary>How many rounds the other records of its session have.</summary>
+    internal static int RoundsBefore(string dataDir, ManualHistory own) =>
+        ManualFiles.OfSession(dataDir, own.Record.SessionId).Where(one => one.Record.Id != own.Record.Id).Sum(one => one.Rounds.Count);
 
     /// <summary>Whether the last settled tests round is not in a record yet.</summary>
     public bool IsBehind(PersistedSession session) => session.Manual is { Settled: true } round && !Taken(session.State.SessionId, round);

@@ -28,6 +28,7 @@ import { escapeHtml, jsonForScript } from './webviewHtml';
 import { BUTTONS_CSS } from './buttonsStyle';
 import { OWN } from './roundStores';
 import { STORES_CSS, STORES_SCRIPT } from './roundStoresHtml';
+import { CONSULT_STATS_CSS, CONSULT_STATS_SCRIPT } from './consultStatsPage';
 import { GATE_TAB_CSS, GATE_TAB_SCRIPT } from './gateLog';
 import { PLACE_SCRIPT } from './roundsLogPlace';
 import { BUSY_BAR, BUSY_CSS, busyMarkScript } from './busyMark';
@@ -1582,6 +1583,7 @@ ${BUTTONS_CSS}
   .view-conversations #recorded { display: none; }
 ${STORES_CSS}
 ${GATE_TAB_CSS}
+${CONSULT_STATS_CSS}
 ${TEAM_TAB_CSS}
 ${BUSY_CSS}
 </style>
@@ -2038,11 +2040,11 @@ ${teamSectionHtml(waitingFor())}
       return;
     }
     // A PERIOD button on Conversations or Consultations: filtered here, because their rows are on the
-    // page. What it keeps missing sends a command instead (data-command), because the server counts it.
+    // page (a server that counts the consultations is asked too). What it keeps missing sends a command instead (data-command), because the server counts it.
     var periodButton = target.closest('[data-period]');
     if (periodButton) {
       var group = periodButton.closest('[data-periods]');
-      if (group) { choosePeriod(group.getAttribute('data-periods'), periodButton.getAttribute('data-period')); }
+      if (group) { choosePeriod(group.getAttribute('data-periods'), periodButton.getAttribute('data-period'), periodButton); }
       return;
     }
     var unfold = target.closest('[data-unfold]');
@@ -2277,6 +2279,7 @@ ${teamSectionHtml(waitingFor())}
   // Rows older than the period are hidden — a row whose start cannot be read shows under All alone —
   // and when rows exist but none is inside the period one line says so, rather than an empty table.
   function filterConsultations() {
+    if (consultCounted()) { return; } // the server counted over the period, and its tables stand whatever is in them
     var start = periodStartMs(consultationsPeriod, new Date());
     var rows = document.getElementById('consultations-body').querySelectorAll('tr[data-started]');
     var shown = 0;
@@ -2292,11 +2295,14 @@ ${teamSectionHtml(waitingFor())}
     var tables = document.getElementById('consultations-body').querySelectorAll('table');
     for (var t = 0; t < tables.length; t++) { tables[t].hidden = none; }
   }
-  function choosePeriod(tab, period) {
+  function choosePeriod(tab, period, button) {
     markPeriod(tab, period);
     if (tab === 'consultations') {
       consultationsPeriod = period;
       filterConsultations();
+      // A server that counts the consultations counts them over the new period; the host knows whether this one does.
+      markPeriod(tab, period);
+      send({ type: 'command', command: 'consultPeriod', id: period }, button);
       return;
     }
     if (tab !== 'conversations') { return; }
@@ -2322,6 +2328,7 @@ ${teamSectionHtml(waitingFor())}
     });
   }
 ${STORES_SCRIPT}
+${CONSULT_STATS_SCRIPT}
 ${GATE_TAB_SCRIPT}
 ${PLACE_SCRIPT}
 ${TEAM_TAB_SCRIPT}
@@ -2335,7 +2342,8 @@ ${TEAM_TAB_SCRIPT}
     if (message.type === 'consultations' && typeof message.html === 'string') {
       if (!isOfThis(message)) { return; }
       told.consultations = true;
-      replaceKeepingFolds(document.getElementById('consultations-body'), message.html);
+      var consults = document.getElementById('consultations-body');
+      keepingPlace(consults, function () { replaceKeepingFolds(consults, message.html); });
       filterConsultations();
       ownOnly();
       return;

@@ -19,7 +19,7 @@ const en: MapWords = {
   codeAgain: 'new commit: the code again', manualAgain: 'a test failed: fix it, the code again', noArchitecture: 'architecture stays', noDesign: 'screens stay', noFeature: 'a small plan', noManual: 'no check for you',
   who: 'Who is asked', whatTheySee: 'What they see', steps: 'Step by step', next: 'What comes next', limits: 'Limits', use: 'Use',
   nobody: 'Nobody is switched on for this.', leftOut: 'Switched on, but never asked here:', off: 'This check is switched off in the settings.', settings: 'Settings', log: 'Show in the log',
-  roundsNow: 'In the settings now: up to {0} rounds, and each role passes with up to {1} open findings.', turnsNow: 'In the settings now: up to {0} answers in one consultation.',
+  roundsNow: 'In the settings now: rounds – {0} at most; open findings with which a role still passes – {1} at most.', turnsNow: 'In the settings now: up to {0} answers in one consultation.',
   questionsNow: 'In the settings now: up to {0} questions per session.',
   times: '{0} in 30 days', noRecord: 'no record in 30 days', notTracked: 'not tracked in this database', last: 'last {0}', skipped: 'skipped {0}', noCounts: 'no numbers', counting: 'Counting…',
   counted: 'Numbers of 30 days, from: {0} · {1}', recount: 'Count again', noServer: 'No numbers: coai-mcp is not installed on this side. The map itself works.',
@@ -95,7 +95,7 @@ const en: MapWords = {
       rule: 'A way of its own: no plan and no code here.',
     },
     cons: {
-      name: 'cons', when: 'When the agent is stuck or in doubt.', sees: 'The question of the agent, and the code of the branch, to read only.', steps: ['the agent asks', 'the models answer', 'the agent checks the advice'],
+      name: 'cons', when: 'Before a plan is written, after it is written, and before drawings are shown to you. Also when the agent is stuck or in doubt.', sees: 'The question of the agent, and the code of the branch, to read only.', steps: ['the agent asks', 'the models answer', 'the agent checks the advice'],
       next: { answered: 'An answer came: the agent checks it and decides.', silent: 'No answer: the reason is in the log and work goes on.' },
       rule: 'It is advice, not an order.',
     },
@@ -192,7 +192,7 @@ const ru: MapWords = {
       rule: 'Своя дорога: плана и кода здесь нет.',
     },
     cons: {
-      name: 'cons', when: 'Когда агент застрял или сомневается.', sees: 'Вопрос агента и код ветки, только для чтения.', steps: ['агент спрашивает', 'модели отвечают', 'агент проверяет совет'],
+      name: 'cons', when: 'До составления плана, после него и перед тем, как показать вам чертежи. А ещё когда агент застрял или сомневается.', sees: 'Вопрос агента и код ветки, только для чтения.', steps: ['агент спрашивает', 'модели отвечают', 'агент проверяет совет'],
       next: { answered: 'Ответ есть: агент проверяет его и решает сам.', silent: 'Ответа нет: причина в журнале, работа идёт дальше.' },
       rule: 'Это совет, а не приказ.',
     },

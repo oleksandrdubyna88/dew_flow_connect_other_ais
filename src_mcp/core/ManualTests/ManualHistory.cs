@@ -26,6 +26,9 @@ public sealed class ManualHistory(ManualRecord record, IReadOnlyList<ManualRound
     /// <summary>Every round, the oldest first.</summary>
     public IReadOnlyList<ManualRound> Rounds { get; } = [.. rounds.OrderBy(round => round.Meta.Round)];
 
+    /// <summary>The number the next round gets.</summary>
+    public int NextRound => Rounds.Select(round => round.Meta.Round).DefaultIfEmpty(0).Max() + 1;
+
     /// <summary>A round after the release was shown, or the work was closed: later work of the same session gets a record of its own.</summary>
     public bool Sealed => Record.Closed is not null || Rounds.Any(round => round.File.Kind == PersonCheck.After);
 

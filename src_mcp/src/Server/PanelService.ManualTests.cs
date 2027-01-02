@@ -35,7 +35,7 @@ public sealed partial class PanelService
 
         var asker = await GateAsker.OfAsync(_launcher, _environment, _settings.TranscriptHome, ct);
 
-        return await OrTheDiskAsync(() => _manual.ShowAsync(place.Inner, new ManualShow(ask, released, replaceReason.Trim(), again.Trim()), asker, ct), ServerJsonContext.Default.ShowManualTestsAnswer);
+        return await OrTheDiskAsync(() => _manual.ShowAsync(place.Inner, new ManualShow(ask, released, replaceReason.Trim(), again.Trim()), asker, history => ManualRefusal(place.Inner, history), ct), ServerJsonContext.Default.ShowManualTestsAnswer);
     }
 
     /// <summary>Where the manual tests of some work stand — a pure read that may wait for the person.</summary>
@@ -149,7 +149,7 @@ public sealed partial class PanelService
 
         try
         {
-            return _manual.Line(settled) is { Length: > 0 } line ? " " + line : string.Empty;
+            return _manual.Line(settled) is { Length: > 0 } line ? $" {line} {OwedStep(settled)}".TrimEnd() : string.Empty;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

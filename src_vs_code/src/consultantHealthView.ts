@@ -1,5 +1,5 @@
 import { escapeHtml } from './escapeHtml';
-import type { CheckLine, FailureLine, LimitationLine, RowHealth, SideBlock, SnippetBlock } from './consultantHealthState';
+import type { CheckLine, FailureLine, HelloLine, LimitationLine, RowHealth, SideBlock, SnippetBlock } from './consultantHealthState';
 
 /**
  * Each Consultant row's health block, as markup — E5.2 of the "consultant works on every vendor" plan.
@@ -53,6 +53,7 @@ function facts(block: SideBlock): string {
   return [
     fact('CLI', block.cli.length > 0 ? escapeHtml(block.cli) : ''),
     fact('Confinement', limitation(block.limitation)),
+    fact('Answers now', hello(block.hello)),
     fact('Last failure', failure(block.failure)),
     fact('Check', check(block)),
   ].filter((one) => one.length > 0).join('\n');
@@ -69,6 +70,10 @@ function limitation(line: LimitationLine | undefined): string {
 
   return `<span class="standing standing-${escapeHtml(line.standing)}">${escapeHtml(line.standingLabel)}</span> ${escapeHtml(line.text)}`
     + ` <span class="hint">${escapeHtml(line.backing)}</span>`;
+}
+
+function hello(line: HelloLine | undefined): string {
+  return line === undefined ? '' : `<span class="hello hello-${escapeHtml(line.state)}" aria-hidden="true">●</span> ${escapeHtml(line.text)}`;
 }
 
 function failure(line: FailureLine | undefined): string {
@@ -143,6 +148,9 @@ export const CONSULTANT_HEALTH_CSS = `
   .consultant-health .health-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   .consultant-health .standing { font-weight: 600; }
   .consultant-health .standing-unconfined { color: var(--vscode-errorForeground); }
+  .consultant-health .hello { opacity: .6; }
+  .consultant-health .hello-answers { opacity: 1; color: var(--vscode-charts-green); }
+  .consultant-health .hello-refuses { opacity: 1; color: var(--vscode-errorForeground); }
   .consultant-health .standing-confined { color: var(--vscode-charts-green); }
   .consultant-health pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 2px 0; padding: 4px 6px; background: var(--vscode-textCodeBlock-background); }
   .consultant-health p { margin: 2px 0; }

@@ -15,7 +15,7 @@ internal static class ManualTestTools
                     Place(repoPath, branch, record), testsPath ?? string.Empty, testsText ?? string.Empty, release ?? string.Empty, replaceReason ?? string.Empty, again ?? string.Empty),
             Options("show_manual_tests", "Show the person the checks that only a person can do", """
                 Puts a round of manual tests into the coai sidebar (Manual tests), instead of a list in the chat. Only for checks that `acceptance` of review_tests gave to a person; with none
-                there is nothing to show. Call it after that round was resolved. Point at the work with `branch`, or later, from any checkout of the repository, with its `record` id.
+                there is nothing to show. Call it after that round was resolved and `cons` was called with step `gate_manual` (a new round is refused without it). Point at the work with `branch`, or later, from any checkout of the repository, with its `record` id.
 
                 Give the file ONE way, `testsPath` (inside the repository; keep it out of your commits) or `testsText`: {"language", "title", "problem": what was wrong or wanted, in the person's
                 own terms, "issue": its URL (or "noIssue": why there is none), "build": {"where": which window, device or server, "prepare"?: a command that opens the build apart from the

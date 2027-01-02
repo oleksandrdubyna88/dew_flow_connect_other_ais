@@ -61,7 +61,7 @@ internal sealed class ConsultationTurnRunner(
         // Prepared before it is built: the adapter learns what the INSTALLED CLI accepts (claude: --restricted or
         // not), every turn, so Build stays pure — and may REFUSE when it could not learn it (IConsultantRuntime.PrepareAsync).
         // A place that was refused is that refusal, before anything is asked of the CLI.
-        var prepared = await PreparedAsync(consultant, place, new PromptParts(record, problem, files, nonce, repo, start.Tree), ct);
+        var prepared = await PreparedAsync(consultant, place, new PromptParts(record, problem, files, nonce, repo, start.Tree, consultant.Caller.Trace.Ask), ct);
         if (prepared is ConsultantPreparation.Refused refused)
         {
             return failedTurns.RefusedBeforeTheLaunch(record, consultant, refused.Failure);
@@ -166,7 +166,7 @@ internal sealed class ConsultationTurnRunner(
 
         return ConsultantPrompt.Compose(new ConsultantPromptInput(
             // The consultant is told what it is for: being stuck, a group of epics, or a risky piece.
-            prompts.For(ConsultKinds.PromptId(record.Kind)),
+            parts.Ask is { } ask ? ask.Instruction : prompts.For(ConsultKinds.PromptId(record.Kind)),
             record.Budget,
             parts.Nonce,
             parts.Problem,
@@ -188,14 +188,18 @@ internal sealed class ConsultationTurnRunner(
             RowInstruction: record.RowInstruction,
             // By its path: an antigravity consultant does not run from the checkout,
             // and a Vibe one reads the conversation's snapshot, never the checkout it cannot reach (M-V11).
-            Checkout: shows.Checkout));
+            Checkout: shows.Checkout)
+        {
+            MaterialName = parts.Ask?.MaterialName ?? string.Empty,
+            Material = parts.Ask?.Material ?? string.Empty,
+        });
     }
 
     /// <summary>What a turn's prompt says the consultant has: its tools, and the path it reads.</summary>
     private sealed record PromptShows(string Toolbox, string Checkout);
 
     /// <summary>What a turn's prompt is composed from, beside the consultant and its place — the shaped tree is the caller's (<see cref="TurnStart"/>).</summary>
-    private sealed record PromptParts(ConsultationRecord Record, string Problem, IReadOnlyList<string> Files, string Nonce, string Repo, string Tree);
+    private sealed record PromptParts(ConsultationRecord Record, string Problem, IReadOnlyList<string> Files, string Nonce, string Repo, string Tree, StepAsk? Ask);
 
     /// <summary>
     /// The turn's launch, prepared by its adapter — or the refusal of its place: a consultant that must not stand in the
@@ -252,6 +256,8 @@ internal sealed class ConsultationTurnRunner(
             consultant.ReplyCost(record, turned))
         {
             Model = consultant.Model,
+            Advice = advised,
+            Spent = spent,
         };
     }
 

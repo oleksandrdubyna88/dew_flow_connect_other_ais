@@ -280,7 +280,7 @@ public sealed class QuestionConsultService(
         }
 
         var (sha, branch) = await context.HeadAsync(repo, ct);
-        var consulted = await InTheRepositoryAsync(NewRecord(repo, branch, sha, question.Trim(), contextText.Trim(), sessionId), ct);
+        var consulted = await InTheRepositoryAsync(NewRecord(repo, branch, sha, question.Trim(), contextText.Trim(), sessionId), ct, helloFirst: false);
 
         return consulted.Record.Outcome switch
         {
@@ -353,7 +353,37 @@ public sealed class QuestionConsultService(
                 : string.Empty;
     }
 
-    private async Task<Consulted> InTheRepositoryAsync(QuestionConsultRecord record, CancellationToken ct)
+    private HelloDesk Hello => field ??= new(settings, launcher, executor, ledger, keys, log);
+
+    /// <summary>At which step of the work a question was put, and which model the caller said it is: only the service that holds the sessions knows (issue #1266).</summary>
+    internal Func<QuestionConsultRecord, (string Step, string CallerModel)> PlaceOf { get; init; } = _ => (Core.Consultation.ConsultSteps.Other, string.Empty);
+
+    /// <summary>The question asked, and its call written to the log however it ended.</summary>
+    /// <param name="helloFirst">False for the hook: Claude waits for it with a short limit of its own, so it skips whoever is known to be silent and says no hello.</param>
+    private async Task<Consulted> InTheRepositoryAsync(QuestionConsultRecord record, CancellationToken ct, bool helloFirst = true)
+    {
+        // Taken before anybody is asked: the work may be a step further when the answers come.
+        var at = PlaceOf(record);
+        try
+        {
+            var consulted = await AskedAsync(record, helloFirst, ct);
+            Log(consulted.Record, at, cancelled: false);
+
+            return consulted;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            Log(_store.Read(record.Id) ?? record, at, cancelled: true);
+
+            throw;
+        }
+    }
+
+    private void Log(QuestionConsultRecord record, (string Step, string CallerModel) at, bool cancelled) =>
+        new CoaiMcp.Store.Projection(settings.DataDir, log).Write(
+            db => CoaiMcp.Store.ConsultCallsTable.Record(db, QuestionConsultRows.Call(record, at.Step, at.CallerModel, cancelled)), "the question's call");
+
+    private async Task<Consulted> AskedAsync(QuestionConsultRecord record, bool helloFirst, CancellationToken ct)
     {
         var options = settings.QuestionConsult;
         var caller = record.Caller;
@@ -374,13 +404,18 @@ public sealed class QuestionConsultService(
                 + (settings.SettingsSource.Sentence() is { Length: > 0 } file ? $"; {file}" : string.Empty));
         }
 
-        return await FannedOutAsync(record, Math.Max(0, options.QuestionsPerSession - counted.Used), counted.Note, ct);
+        return await FannedOutAsync(record, Math.Max(0, options.QuestionsPerSession - counted.Used), counted.Note, helloFirst, ct);
     }
 
-    private async Task<Consulted> FannedOutAsync(QuestionConsultRecord record, int left, string counterNote, CancellationToken ct)
+    private async Task<Consulted> FannedOutAsync(QuestionConsultRecord record, int left, string counterNote, bool helloFirst, CancellationToken ct)
     {
         var nonce = Guid.NewGuid().ToString("N")[..8];
-        var fanOut = new QuestionFanOut(launcher, executor, _store, prompts, ledger, keys, settings, new Normalizer.TreeSitterOutliner(), AnswerSchema.Path, env, log);
+        var fanOut = new QuestionFanOut(launcher, executor, _store, prompts, ledger, keys, settings, new Normalizer.TreeSitterOutliner(), AnswerSchema.Path, env, log)
+        {
+            Hello = Hello,
+            HelloFirst = helloFirst,
+            Kin = settings.ConsultantsUnreadable ? [] : HelloDesk.Seats(settings, record.CallerKind),
+        };
         log.Information("question {Id}: {Rows} row(s) configured, asked in {Repo}", record.Id, settings.QuestionConsult.Rows.Count, record.RepoPath);
         var settled = await fanOut.RunAsync(record, new FanOutInput(
             settings.QuestionConsult, settings.Providers, settings.ApiOverrides, record.Question, record.Context,

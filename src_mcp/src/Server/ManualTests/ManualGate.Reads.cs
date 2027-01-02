@@ -66,6 +66,22 @@ internal sealed partial class ManualGate
     public string Line(PersistedSession session) =>
         _records.OfSession(session) is { Record.Closed: null } own ? ManualSentences.Next(own, (own.StateOf(PersonCheck.Before), own.StateOf(PersonCheck.After))) : string.Empty;
 
+    /// <summary>The session with the round that would be shown next, for the consultation that comes before it (issue #1266). A pure read.</summary>
+    public Core.Consultation.ConsultPlace PlaceOf(PersistedSession session) => PlaceOf(dataDir, session);
+
+    /// <remarks>The rounds are counted over every record of the session: a later record begins at 1 again, and must not inherit the consultation of an earlier one.</remarks>
+    internal static Core.Consultation.ConsultPlace PlaceOf(string dataDir, PersistedSession session) =>
+        ManualRecords.Present(dataDir, session) is { Record.Closed: null } own && Kinds.Any(kind => own.Due(kind).Count > 0)
+            ? new Core.Consultation.ConsultPlace(session.State, ManualRecords.RoundsBefore(dataDir, own) + own.NextRound, Kinds.Any(kind => own.WaitingRound(kind) is not null))
+            : new Core.Consultation.ConsultPlace(session.State);
+
+    private static readonly IReadOnlyList<string> Kinds = [PersonCheck.Before, PersonCheck.After];
+
+    /// <summary>The open checks as a consultant reads them: what coai knows before the agent sends the steps.</summary>
+    public string ChecksOf(PersistedSession session) => _records.Present(session) is { } own
+        ? string.Join("\n\n", Kinds.SelectMany(own.Due).Select(check => System.Text.Json.JsonSerializer.Serialize(check, ServerJsonContext.Default.PersonCheck)))
+        : string.Empty;
+
     /// <summary>The line about the manual tests of this session; null when its work needs no person.</summary>
     public async Task<ManualStatus?> StatusAsync(PersistedSession session) =>
         session.State is { IsDocumentSession: false, IsFeatureSession: false } && _records.OfSession(session) is { Record.Closed: null } own ? await StatusOfAsync(own) : null;

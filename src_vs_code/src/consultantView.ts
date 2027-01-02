@@ -39,6 +39,7 @@ export function consultantBody(consult: ConsultSettings, state: ConsultantViewSt
   <div class="check-row"><label for="consultEnabled"><input type="checkbox" id="consultEnabled" data-setting="consultEnabled"${consult.enabled ? ' checked' : ''}> Let an AI use cons</label>${help('consultEnabled')}</div>
   <div class="hint">The AI calls <code>cons</code> itself when it is stuck. Another model reads this checkout READ-ONLY, with the uncommitted change, and answers advice the AI must verify.</div>
 </div>
+${mandatoryFields(consult)}
 ${callerRows}
 <div class="field inline">
   <label for="consultTurns">${help('consultTurns')}Turns per consultation</label>
@@ -55,6 +56,21 @@ ${callerRows}
 ${vibeHomesField(state.vibeHomes ?? '', state.vibeHomesFinding)}
 ${promptField(state.consultPrompt ?? '')}
 <div class="hint">A consultation leaves a thread in the vendor's own store holding this repository's uncommitted change — that is what makes a follow-up possible, and it is not ours to delete.</div>`;
+}
+
+/** When an AI has to ask, and how coai knows before that whether anybody can answer (issue #1266). */
+function mandatoryFields({ mandatory, helloMinutes }: ConsultSettings): string {
+  return `<div class="field">
+  <div class="check-row"><label for="consMandatory"><input type="checkbox" id="consMandatory" data-setting="consMandatory"${mandatory ? ' checked' : ''}> cons is mandatory before a plan, after it, and before every gate page</label>${help('consMandatory')}</div>
+  <div class="hint">When nobody answers, the log says so and the work goes on.</div>
+</div>
+<div class="field">
+  <div class="field inline">
+    <label for="consHelloMinutes">${help('consHelloMinutes')}Check that the consultants answer, every so many minutes</label>
+    <input type="number" id="consHelloMinutes" min="0" max="120" data-setting="consHelloMinutes" value="${helloMinutes}">
+  </div>
+  <div class="hint">Only while agents work with coai; after 30 quiet minutes the checks rest. 0 switches them off. Each check is a small real call and uses a little quota.</div>
+</div>`;
 }
 
 /**

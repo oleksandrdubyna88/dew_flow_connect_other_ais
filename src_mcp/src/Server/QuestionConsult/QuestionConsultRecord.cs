@@ -89,6 +89,13 @@ public sealed record QuestionRowRecord(
 
     public string EndedUtc { get => field ?? string.Empty; init; } = string.Empty;
 
+    /// <summary>The hello that said this row's model does not answer, so it was not called (issue #1266): why, since when and, where the vendor named it, until when.</summary>
+    public string Silent { get => field ?? string.Empty; init; } = string.Empty;
+
+    public string SilentSinceUtc { get => field ?? string.Empty; init; } = string.Empty;
+
+    public string SilentUntilUtc { get => field ?? string.Empty; init; } = string.Empty;
+
     [JsonIgnore]
     public bool Answered => Status == RowOutcomes.Answered;
 

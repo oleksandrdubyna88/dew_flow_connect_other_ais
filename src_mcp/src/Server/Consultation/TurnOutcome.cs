@@ -1,3 +1,4 @@
+using CoaiMcp.Core.Findings;
 using CoaiMcp.Core.Consultation;
 
 namespace CoaiMcp.Server;
@@ -24,6 +25,12 @@ internal abstract record TurnOutcome
     {
         /// <summary>The model that ran (<see cref="ModelRan.Of"/>) — what a group's row of this consultant says; empty on a value built without it.</summary>
         public string Model { get; init; } = string.Empty;
+
+        /// <summary>The advice as it was said, for the log: the fence around it belongs to the reply.</summary>
+        public string Advice { get; init; } = string.Empty;
+
+        /// <summary>What the turn spent.</summary>
+        public Usage Spent { get; init; } = Usage.None;
     }
 
     /// <summary>The turn ended without advice: the record is written and the give-back, the ledger row and the health file are APPLIED.</summary>

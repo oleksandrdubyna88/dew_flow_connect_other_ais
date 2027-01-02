@@ -87,7 +87,7 @@ export const uk: MapWords = {
       rule: 'Своя дорога: плану і коду тут немає.',
     },
     cons: {
-      name: 'cons', when: 'Коли агент застряг або сумнівається.', sees: 'Запитання агента і код гілки, лише для читання.', steps: ['агент питає', 'моделі відповідають', 'агент перевіряє пораду'],
+      name: 'cons', when: 'До складання плану, після нього і перед тим, як показати вам креслення. А ще коли агент застряг або сумнівається.', sees: 'Запитання агента і код гілки, лише для читання.', steps: ['агент питає', 'моделі відповідають', 'агент перевіряє пораду'],
       next: { answered: 'Відповідь є: агент перевіряє її і вирішує сам.', silent: 'Відповіді немає: причина в журналі, робота йде далі.' },
       rule: 'Це порада, а не наказ.',
     },
@@ -186,7 +186,7 @@ export const de: MapWords = {
       rule: 'Ein eigener Weg: kein Plan und kein Code.',
     },
     cons: {
-      name: 'cons', when: 'Wenn der Agent festhängt oder zweifelt.', sees: 'Die Frage des Agenten und den Code des Branches, nur zum Lesen.', steps: ['der Agent fragt', 'die Modelle antworten', 'der Agent prüft den Rat'],
+      name: 'cons', when: 'Bevor ein Plan geschrieben wird, danach, und bevor Ihnen Zeichnungen gezeigt werden. Auch wenn der Agent festhängt oder zweifelt.', sees: 'Die Frage des Agenten und den Code des Branches, nur zum Lesen.', steps: ['der Agent fragt', 'die Modelle antworten', 'der Agent prüft den Rat'],
       next: { answered: 'Es gibt eine Antwort: Der Agent prüft sie und entscheidet.', silent: 'Keine Antwort: Der Grund steht im Protokoll, und die Arbeit geht weiter.' },
       rule: 'Es ist ein Rat, kein Befehl.',
     },
@@ -284,7 +284,7 @@ export const es: MapWords = {
       rule: 'Un camino propio: aquí no hay plan ni código.',
     },
     cons: {
-      name: 'cons', when: 'Cuando el agente está atascado o duda.', sees: 'La pregunta del agente y el código de la rama, solo para leer.', steps: ['el agente pregunta', 'los modelos responden', 'el agente comprueba el consejo'],
+      name: 'cons', when: 'Antes de escribir un plan, después de escribirlo y antes de mostrarle los dibujos. También cuando el agente está atascado o duda.', sees: 'La pregunta del agente y el código de la rama, solo para leer.', steps: ['el agente pregunta', 'los modelos responden', 'el agente comprueba el consejo'],
       next: { answered: 'Hay respuesta: el agente la comprueba y decide.', silent: 'No hay respuesta: el motivo está en el registro y el trabajo sigue.' },
       rule: 'Es un consejo, no una orden.',
     },

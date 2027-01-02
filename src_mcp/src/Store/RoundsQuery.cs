@@ -237,6 +237,10 @@ public sealed record LoggedLog(
 
     /// <summary>The folder this was read from: there only with <c>--paged</c> and <c>--claude-folder</c> or <c>--given-folder</c> (issue #1256).</summary>
     public LoggedStore? Store { get; init; }
+
+    /// <summary>At which step other models were asked, and who answered (issue #1266), for the period; absent where the file cannot say.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ConsultStats? ConsultStats { get; init; }
 }
 
 /// <summary>
@@ -433,7 +437,7 @@ public static class RoundsQuery
     /// otherwise show a log with every findings list silently empty.
     /// </param>
     public static LoggedLog Read(
-        string dataDir, int limit = DefaultLimit, string before = "", bool withFindings = false, string since = "", LoggedStore? store = null)
+        string dataDir, int limit = DefaultLimit, string before = "", bool withFindings = false, string since = "", LoggedStore? store = null, ConsultAsked? consult = null)
     {
         var file = Path.Combine(dataDir, RoundsDb.FileName);
         if (!File.Exists(file))
@@ -462,6 +466,7 @@ public static class RoundsQuery
             // ignore it and answer all time with exit 0, so nothing else could tell the two apart.
             Since = since,
             Store = named,
+            ConsultStats = consult is null ? null : ConsultStatsQuery.Read(db, since, consult),
         };
     }
 

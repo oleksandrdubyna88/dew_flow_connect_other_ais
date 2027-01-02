@@ -68,6 +68,12 @@ internal sealed record RowTurn(IReadOnlyList<ReviewerLaunch> Launches, IReadOnly
     public bool FollowedUp => Launches.Count > 1;
 }
 
+/// <summary>The ledger's three words for a launch of this kind.</summary>
+internal sealed record RowBooks(string Role, string Kind, string Stage)
+{
+    public static RowBooks Question { get; } = new(ConsultantRoles.Question, UsageKinds.Question, "Question");
+}
+
 /// <summary>
 /// One row of a question, launched: the planned confinement composed by the row's own adapter, one shot — continued
 /// ONCE when it exited cleanly and said nothing in a way its adapter can cure, through <see cref="ConsultantTurn"/>, the
@@ -99,6 +105,15 @@ public sealed class QuestionRowLaunch(ReviewerExecutor executor, UsageLedger led
 
     /// <summary>Makes a row's scratch folder; a test's seam for a folder that cannot be made.</summary>
     internal Func<string> MakeScratch { get; init; } = static () => Directory.CreateTempSubdirectory(ScratchPrefix).FullName;
+
+    /// <summary>Told of every turn's last launch: a hello reads the failure's kind and the named reset off it, which the record keeps only as a sentence.</summary>
+    internal Action<ReviewerLaunch>? Landed { get; init; }
+
+    /// <summary>A last word on the launch before it starts; nothing for a question row.</summary>
+    internal Func<ReviewerInvocation, IConsultantRuntime, ReviewerInvocation>? AsSent { get; init; }
+
+    /// <summary>How the ledger names these launches.</summary>
+    internal RowBooks Books { get; init; } = RowBooks.Question;
 
     /// <summary>The empty folder every scratch-cwd row stands in, beside its home when it keeps one, inside the row's folder.</summary>
     private const string EmptyName = "cwd";
@@ -330,6 +345,7 @@ public sealed class QuestionRowLaunch(ReviewerExecutor executor, UsageLedger led
         var invocation = ready ?? (RowLaunchOptions.Answering(consultant.Build(launch), input.Row.Provider, launch.Settings)
             with
         { Redact = ConsultantTurnInputs.Redacted(input.Row.Provider.SystemPrompt) });
+        invocation = AsSent?.Invoke(invocation, consultant) ?? invocation;
         var clock = Stopwatch.StartNew();
         var landed = new List<ReviewerLaunch>();
         var ended = false;
@@ -347,6 +363,7 @@ public sealed class QuestionRowLaunch(ReviewerExecutor executor, UsageLedger led
         {
             if (landed.Count > 0)
             {
+                Landed?.Invoke(landed[^1]);
                 // A turn that THREW has only the launches that landed before it, and the last of those may have exited
                 // cleanly — its own outcome would read "ok" for a turn that never answered (code round, codex).
                 Record(input, invocation.Model, invocation.RanWith.VersionedBy(landed[^1].CliVersion), ended ? Outcome(landed[^1]) : Interrupted,
@@ -465,8 +482,8 @@ public sealed class QuestionRowLaunch(ReviewerExecutor executor, UsageLedger led
     /// the "every round is counted" plan) — empty for an answer, an interrupted turn, and a refusal that named no time.</remarks>
     private void Record(RowLaunchInput input, string ranOn, LaunchOptions ranWith, string outcome, Usage usage, TimeSpan elapsed, string resetsUtc) =>
         ledger.RecordJob(
-            string.Empty, input.Row.Provider.Provider, ModelRan.Of(ranOn, input.Settings.Model), ConsultantRoles.Question,
-            outcome, elapsed, usage, UsageKinds.Question, "Question", ranWith, resetsUtc: resetsUtc);
+            string.Empty, input.Row.Provider.Provider, ModelRan.Of(ranOn, input.Settings.Model), Books.Role,
+            outcome, elapsed, usage, Books.Kind, Books.Stage, ranWith, resetsUtc: resetsUtc);
 
     private void Remove(string scratch) => RemoveScratch(scratch, log);
 

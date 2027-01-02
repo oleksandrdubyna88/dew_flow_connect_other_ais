@@ -59,7 +59,8 @@ internal sealed partial class ManualGate(
     }
 
     /// <summary>Shows a round, or answers the one that waits when the same is sent again.</summary>
-    public async Task<(ShowManualTestsAnswer? Answer, string Refusal)> ShowAsync(ManualPlace place, ManualShow show, GateAsker asker, CancellationToken ct)
+    /// <param name="owes">Why a NEW round may not be shown yet: the consultation that comes before it (issue #1266). Asked when all else is right and nothing is written.</param>
+    public async Task<(ShowManualTestsAnswer? Answer, string Refusal)> ShowAsync(ManualPlace place, ManualShow show, GateAsker asker, Func<ManualHistory, string> owes, CancellationToken ct)
     {
         var (found, missing) = Find(place);
         if (found is null)
@@ -73,7 +74,7 @@ internal sealed partial class ManualGate(
             return (null, outside);
         }
 
-        var (answer, refusal) = ShownUnderTheLock(found.Record, show, asker);
+        var (answer, refusal) = ShownUnderTheLock(found.Record, show, asker, owes);
         if (answer is not null)
         {
             project(answer.Record);
@@ -82,7 +83,7 @@ internal sealed partial class ManualGate(
         return (answer, refusal);
     }
 
-    private (ShowManualTestsAnswer? Answer, string Refusal) ShownUnderTheLock(ManualRecord found, ManualShow show, GateAsker asker)
+    private (ShowManualTestsAnswer? Answer, string Refusal) ShownUnderTheLock(ManualRecord found, ManualShow show, GateAsker asker, Func<ManualHistory, string> owes)
     {
         using var held = ManualFiles.Lock(dataDir);
         if (held is null || ManualFiles.Read(dataDir, found.Id) is not { } history)
@@ -90,7 +91,7 @@ internal sealed partial class ManualGate(
             return (null, Busy);
         }
 
-        return history.Record.Commit == found.Commit ? Shown(history, show, asker) : (null, "a tests round was settled meanwhile; call again");
+        return history.Record.Commit == found.Commit ? Shown(history, show, asker, owes) : (null, "a tests round was settled meanwhile; call again");
     }
 
     /// <summary>What git has to say: the checkout before a release, the released commit after it.</summary>
@@ -140,7 +141,7 @@ internal sealed partial class ManualGate(
         return said is { ExitCode: 0, TimedOut: false } ? said.StdOut.Trim() : null;
     }
 
-    private (ShowManualTestsAnswer? Answer, string Refusal) Shown(ManualHistory history, ManualShow show, GateAsker asker)
+    private (ShowManualTestsAnswer? Answer, string Refusal) Shown(ManualHistory history, ManualShow show, GateAsker asker, Func<ManualHistory, string> owes)
     {
         var waiting = history.WaitingRound(show.Kind);
         if (waiting is not null && IsAgain(history, waiting, show))
@@ -158,8 +159,7 @@ internal sealed partial class ManualGate(
             return (null, refusal);
         }
 
-        // The duty of a consultation before a gate is shown to the person (issue #1266) is checked here: everything else about this round is right, and nothing is written yet.
-        return (AnswerOf(Written(history, show, asker, waiting)), string.Empty);
+        return owes(history) is { Length: > 0 } owed ? (null, owed) : (AnswerOf(Written(history, show, asker, waiting)), string.Empty);
     }
 
     /// <summary>Whether this is the call that made the waiting round, sent once more. With a reason to replace, only the very text that was shown for that reason is.</summary>
@@ -174,7 +174,7 @@ internal sealed partial class ManualGate(
 
     private ManualMeta Written(ManualHistory history, ManualShow show, GateAsker asker, ManualRound? waiting)
     {
-        var number = history.Rounds.Select(round => round.Meta.Round).DefaultIfEmpty(0).Max() + 1;
+        var number = history.NextRound;
         var file = ManualPageText.Build(history, show, number);
         var text = ManualFiles.TextOf(file);
         var meta = new ManualMeta(

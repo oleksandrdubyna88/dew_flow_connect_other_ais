@@ -61,7 +61,7 @@ public sealed class AGroupOfConsultantsIsAskedAtOnceTests : ConsultGroupScenario
     public async Task TwoRowsOnOneRuntimeAtOnce_NeitherOverwritesTheOthersFiles()
     {
         using var calling = CallingAs("CLAUDE_CODE_SESSION_ID");
-        Script(new Dictionary<string, Says> { ["codex-a"] = new("Advice written by A.") { SleepMs = 300 }, ["codex-b"] = new("Advice written by B.") { SleepMs = 300 } });
+        Script(new Dictionary<string, Says> { ["codex-a"] = new("Advice written by A.") { SleepMs = 300 }, ["codex-b"] = new("Advice written by B.") { SleepMs = 1500 } });
         var gates = new Gates(this);
         var service = Service(providers: [], consultants: Consultants("codex-a", "codex-b"), launcher: gates.Launcher);
 
@@ -70,6 +70,7 @@ public sealed class AGroupOfConsultantsIsAskedAtOnceTests : ConsultGroupScenario
         NoError(reply);
         var outputs = gates.Launches.Select(argv => argv[Array.IndexOf(argv, "-o") + 1]).ToList();
         outputs.Should().HaveCount(2).And.OnlyHaveUniqueItems("every launch writes its own file");
+        // The second answers a second later: the first answer is not the end of the call.
         RecordsOf(reply.GetProperty("consultationId").GetString()!).Select(r => r.Turns.Single().Advice)
             .Should().Equal("Advice written by A.", "Advice written by B.");
     }

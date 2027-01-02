@@ -88,6 +88,9 @@ public sealed record ConsultantRowReport
 
     /// <summary>The last check, settled by its lock (<see cref="ConsultCheckState.Settled"/>) — null when none was ever run.</summary>
     public ConsultCheckRecord? Check { get; init; }
+
+    /// <summary>Whether it answers now, as the last background hello found it (issue #1266).</summary>
+    public HelloReport? Hello { get; init; }
 }
 
 /// <param name="Probed">The CLI was asked — false for a row that is not available, where nothing was run.</param>

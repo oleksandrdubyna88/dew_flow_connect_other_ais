@@ -60,6 +60,8 @@ cd src_vs_code && npm ci && npm test
   folder that is another one by then is **75** before anything is read. 74 is a folder that cannot be known or is not there.
   For the three round modes `--given-folder` in place of it gives the same answer for the folder of the caller's own environment; the gate
   modes do not know it.
+  `--log --paged` also takes `--calls-work <key>` and `--calls-step <step>` (issue #1266): they choose the calls its `consultStats` lists, never the counts;
+  a flag without its value is **65**, a key the period does not have is an empty list.
   **Adding a one-shot mode means adding it here — in THIS file.** Inside `ServeAsync`
   the rule is unchanged and absolute.
 

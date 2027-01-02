@@ -29,6 +29,7 @@ internal static class StdioServer
             UseShellExecute = false,
         };
         info.Environment["COAI_DATA_DIR"] = dataDir;
+        info.Environment["COAI_CONS_HELLO_MINUTES"] = "0"; // a hello in the background would launch whatever CLI this machine has
         foreach (var (name, value) in alsoInTheEnvironment)
         {
             info.Environment[name] = value;

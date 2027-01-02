@@ -316,6 +316,13 @@ public sealed record PersistedSession(SessionState State, List<RoundRecord> Roun
     /// </remarks>
     public DateTime OpenedUtc { get; init; }
 
+    /// <summary>
+    /// The consultations this session owed and had (issue #1266). ABSENT is a session an older version opened: it owes none, and the
+    /// statistics say of it that coai does not know — so this is never normalised to an empty list.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<Core.Consultation.ConsultDuty>? Duties { get; init; }
+
     /// <summary>The last round's merged findings — what `resolve`'s indices point into.</summary>
     /// <remarks>Normalised on the way in, for the reason spelled out on <see cref="UsedPrompts"/>.</remarks>
     public List<Finding> Pending
@@ -741,6 +748,18 @@ public sealed class SessionStore(string dataDir, RoleCatalog? catalog = null)
 
         return swept;
     }
+
+    /// <summary>The sessions written since then, the newest first and at most <paramref name="most"/>. A read: nothing is converted or repaired on disk.</summary>
+    internal IReadOnlyList<(PersistedSession Session, DateTime TouchedUtc)> TouchedSince(DateTime sinceUtc, int most) =>
+        Directory.Exists(SessionsDir)
+            ? [.. new DirectoryInfo(SessionsDir).EnumerateFiles("session-*.json")
+                .Where(file => file.LastWriteTimeUtc >= sinceUtc)
+                .OrderByDescending(file => file.LastWriteTimeUtc)
+                .Take(most)
+                .Select(file => (TryRead(file.FullName), file.LastWriteTimeUtc))
+                .Where(one => one.Item1 is not null)
+                .Select(one => (one.Item1!, one.LastWriteTimeUtc))]
+            : [];
 
     /// <summary>One session file, or nothing — torn, busy or not a session is nothing, and a sweep walks on.</summary>
     private PersistedSession? TryRead(string file)

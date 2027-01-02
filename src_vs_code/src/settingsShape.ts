@@ -502,6 +502,13 @@ export function envBlock(
   if (!settings.consult.enabled) {
     env['COAI_CONS_ENABLED'] = 'false';
   }
+  // The same rule for the two of issue #1266: an older server does not know the keys and asks nobody by itself.
+  if (!settings.consult.mandatory) {
+    env['COAI_CONS_MANDATORY'] = '0';
+  }
+  if (settings.consult.helloMinutes !== DEFAULT_CONSULT.helloMinutes) {
+    env['COAI_CONS_HELLO_MINUTES'] = String(settings.consult.helloMinutes);
+  }
   // The question consultant's eight, each only when it differs — and none for a server known to be too old to
   // read them (`QCONSULT_SINCE`), which the section then says in a banner.
   Object.assign(env, qconsultEnv(settings.qconsult, installedServerVersion, catalogRowOnTheWire(vendors, installedServerVersion, priceOf, features)));

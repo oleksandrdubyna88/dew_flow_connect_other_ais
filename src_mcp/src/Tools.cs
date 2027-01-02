@@ -11,6 +11,17 @@ namespace CoaiMcp;
 /// </summary>
 internal static class Tools
 {
+    private static Server.ConsultCallInput CallOf(
+        string repoPath, string problem, string? suspectedFiles, string? consultationId, string? workItem,
+        string? step, string? branch, string? planText, string? committedPlan, string? featureFolder) =>
+        new(repoPath, problem, suspectedFiles ?? "[]", consultationId ?? string.Empty)
+        {
+            WorkItem = workItem ?? string.Empty,
+            Step = step ?? string.Empty,
+            Branch = branch ?? string.Empty,
+            Plan = new Server.PlanInput(planText ?? string.Empty, committedPlan ?? string.Empty, string.Empty) { FeatureFolder = featureFolder ?? string.Empty },
+        };
+
     /// <summary>
     /// The sentence every tool that takes <c>workItem</c> ends its description with (coai v2 E3.S8): the argument is optional, and a caller that never sends
     /// it is the old caller, unchanged.
@@ -69,6 +80,9 @@ internal static class Tools
                     worktree a killed session left behind. `repoPath` is the git checkout on THIS
                     machine; `branch` is the branch under review.
 
+                    The reply's `nextStep` names the consultation the session owes now: before you write a plan it is
+                    `cons` with step `before_plan`. Do it before anything else; `review_plan` refuses without it.
+
                     `callerModel` is YOUR OWN model id — `claude-opus-5`, `codex-astra`,
                     `gemini-3-pro`. Send it: the MCP handshake tells this server which CLIENT is
                     calling and there is no field anywhere in the protocol that carries the model,
@@ -95,6 +109,8 @@ internal static class Tools
                 Name = "review_plan",
                 Title = "Send the plan to every enabled provider for independent critique",
                 Description = """
+                    The FIRST plan round refuses until `cons` was called with step `before_plan` and then with `after_plan` over the written plan.
+
                     The plan gate. One reviewer per enabled provider reads the plan and nothing else (no checkout), and
                     answers findings. Give the plan ONE way: `planText` (the plan document, verbatim), `committedPlan`
                     (the repo-relative path of a plan file that is COMMITTED — the server reads it from git at the
@@ -268,7 +284,7 @@ internal static class Tools
                 Name = "show_variants",
                 Title = "Show the final variants to the person, or let the models pick",
                 Description = """
-                    After the gate's review round was resolved: builds the final page from the variants file (same arguments as
+                    After the gate's review round was resolved and `cons` was called with step `gate_architecture` or `gate_design` (a new page is refused without it): builds the final page from the variants file (same arguments as
                     review_variants), stores it in coai's data folder and records its SHA-256. Then, by the gate's setting, the person
                     chooses in the coai sidebar (Design gates / Architecture gates), or the gate's models pick — this call then waits
                     for them; when they agree the choice is recorded, otherwise the person decides. Answers
@@ -572,6 +588,15 @@ internal static class Tools
             Name = "cons",
             Title = "Ask another vendor's model when you are stuck, in this working tree",
             Description = """
+                    Your work OWES this call at fixed points, and `open`, `status` and `resolve` name the one that is due in `nextStep`: with `step`
+                    `before_plan` before you write a plan, `after_plan` over the written plan before the first `review_plan`, `gate_architecture`
+                    or `gate_design` after the review round of a gate's file and before `show_variants`, and `gate_manual` before each new round of
+                    `show_manual_tests`. Without it `review_plan`, `show_variants` and `show_manual_tests` refuse. With a `step`, `problem` is at least 100 characters about THAT step (the same text is refused for a second step);
+                    `after_plan` takes the plan as `review_plan` does (`planText`, `committedPlan` or `featureFolder`); at a gate coai sends the
+                    variants file itself, and for `gate_manual` the checks it knows. `branch` is the session's branch, the checkout's own when left out. The reply then has `step`: whether it is settled and what
+                    to do next. A consultant that does not answer does not stop you: coai knows who answers, and the call only has to end.
+                    Leave `step` out when you are stuck.
+
                     `cons` hands your problem to an independent model — chosen by the person for YOUR kind of caller
                     and usually a different vendor's. It reads this checkout READ-ONLY together with its uncommitted diff, which the
                     server collects itself, and answers your `problem` in prose. Call it when the same
@@ -618,12 +643,14 @@ internal static class Tools
             // Both optional arguments carry a C# default — the `resolve` lesson above: without one
             // the SDK publishes the argument as REQUIRED, and the ordinary first call, which has no
             // consultationId yet, fails as "An error occurred invoking 'cons'".
-            async (string repoPath, string problem, string? suspectedFiles = null, string? consultationId = null, string? workItem = null) =>
-                await (await host.CurrentAsync()).ConsultAsync(repoPath, problem, suspectedFiles ?? "[]", consultationId ?? string.Empty, workItem ?? string.Empty),
+            async (string repoPath, string problem, string? suspectedFiles = null, string? consultationId = null, string? workItem = null,
+                string? step = null, string? branch = null, string? planText = null, string? committedPlan = null, string? featureFolder = null) =>
+                await (await host.CurrentAsync()).ConsultAsync(CallOf(repoPath, problem, suspectedFiles, consultationId, workItem, step, branch, planText, committedPlan, featureFolder)),
             cons);
         yield return McpServerTool.Create(
-            async (string repoPath, string problem, string? suspectedFiles = null, string? consultationId = null, string? workItem = null) =>
-                RenamedTools.WithNote(await (await host.CurrentAsync()).ConsultAsync(repoPath, problem, suspectedFiles ?? "[]", consultationId ?? string.Empty, workItem ?? string.Empty), "cons"),
+            async (string repoPath, string problem, string? suspectedFiles = null, string? consultationId = null, string? workItem = null,
+                string? step = null, string? branch = null, string? planText = null, string? committedPlan = null, string? featureFolder = null) =>
+                RenamedTools.WithNote(await (await host.CurrentAsync()).ConsultAsync(CallOf(repoPath, problem, suspectedFiles, consultationId, workItem, step, branch, planText, committedPlan, featureFolder)), "cons"),
             RenamedTools.Alias(cons, RenamedTools.OldConsult));
 
         var consask = new McpServerToolCreateOptions

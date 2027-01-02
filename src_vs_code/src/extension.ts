@@ -185,6 +185,15 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
       await panelRef.roundStores.recount();
       await refreshRoundsLog(roundsLog, panelRef, true);
     },
+    // The Consultations tab: a server that counts them is asked again; with an older one the page itself hides the rows.
+    onConsultPeriod: async (period) => {
+      panelRef.consults.setPeriod(period);
+      await refreshRoundsLog(roundsLog, panelRef, true);
+    },
+    onConsultChoice: async (choice, store) => {
+      panelRef.consults.choose(choice, store);
+      await refreshRoundsLog(roundsLog, panelRef, true);
+    },
     // The three presses that WRITE change the database of this window only. A press brings the name of the database that
     // the page showed when it was made: another one, or a folder that this window left, and nothing is written.
     onForget: async (provider, store) => {
@@ -1157,6 +1166,7 @@ async function showRoundsLog(log: RoundsLogPanel, panel: PanelProvider): Promise
   // message from a closing page ever could (teamTabHost.ts).
   // The gate files of the Gates tab are read on that same clock's terms: only while the page is open (issue #1228).
   log.whileOpen(() => {
+    panel.consults.reset();
     const stops = [panel.teamPageOpened(), panel.gatesPageOpened(), panel.roundStoresOpened(), () => { gateMapStoreChanged(''); }];
     return () => { stops.forEach((stop) => { stop(); }); };
   });
@@ -1203,7 +1213,7 @@ async function refreshRoundsLog(log: RoundsLogPanel, panel: PanelProvider, force
   // the date switch and *What it keeps missing* stopped answering with it (2026-09-23).
   const usage = await regionOr('spending', () => panel.usageTab());
   const spots = await regionOr('blind-spot', () => blindSpotsHtml(fresh, panel.spotsPeriod()));
-  const consultations = await regionOr('consultations', () => panel.consultationsTab(fresh));
+  const consultations = await regionOr('consultations', () => panel.consultationsTab(fresh, shown.token));
   // The Questions tab: what `--log` carried of question_consults — none from an older server, which is an empty tab.
   const qconsults = await regionOr('questions', async () => qconsultLogHtml(fresh.questions ?? []));
   const team = teamRegion(panel);

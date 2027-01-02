@@ -172,11 +172,16 @@ public sealed partial class PanelService
                 }
                 else
                 {
+                    if (ShowRefusal(session) is { Length: > 0 } notConsulted)
+                    {
+                        return new(Error(notConsulted));
+                    }
+
                     var picker = _settings.PickerOf(gate);
                     var page = GatePage.Build(file, new GatePageInfo(
                         Path.GetFileName(repoPath.TrimEnd('/', '\\')), branch,
                         session.State.Declarations?.ReasonFor(gate) ?? string.Empty,
-                        ReviewLines(session, _settings.GateLanguage))
+                        ReviewLines(session, gate))
                     { Language = _settings.GateLanguage }, GateKit.Embedded);
                     GateFiles.WriteText(folder, "variants.final.json", json);
                     GateFiles.WriteText(folder, "gate.html", page.Html);

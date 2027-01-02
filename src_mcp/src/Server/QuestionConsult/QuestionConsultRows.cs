@@ -1,3 +1,5 @@
+using CoaiMcp.Core.QuestionConsult;
+using CoaiMcp.Runners.Consultation;
 using CoaiMcp.Store;
 
 namespace CoaiMcp.Server;
@@ -45,4 +47,35 @@ public static class QuestionConsultRows
         [.. record.Rows.Select(r => new QuestionConsultRowEntry(
             record.Id, r.RowId, r.Vendor, r.Model, r.Runtime, r.PromptId, r.PromptTitle, r.Capability, r.Flag,
             r.Status, r.Reason, r.Seconds, r.TokensIn, r.TokensOut, r.CostUsd, r.Advice, r.Note))];
+
+    /// <summary>The question as one call of the log (issue #1266): every row that was to be asked, with the word for how it ended. A row switched off was not.</summary>
+    internal static ConsultCallRow Call(QuestionConsultRecord record, string step, string callerModel, bool cancelled) => new(
+        record.Id, ConsultCallRow.ConsAsk, step, Mandatory: false, record.SessionId, record.RepoPath, record.Branch, record.CallerKind, callerModel,
+        record.StartedUtc, record.EndedUtc.Length > 0 ? record.EndedUtc : QuestionConsultStore.Stamp(DateTime.UtcNow), record.Question)
+    {
+        Turn = 1,
+        Models = [.. record.Rows.Where(row => row.Status != RowOutcomes.Disabled).Select(row => ModelOf(row, cancelled))],
+    };
+
+    private static ConsultCallModelRow ModelOf(QuestionRowRecord row, bool cancelled)
+    {
+        var outcome = OutcomeOf(row, cancelled);
+
+        return new ConsultCallModelRow(
+            row.Vendor, row.Model, outcome, outcome is CallOutcomes.Answered or CallOutcomes.Cancelled ? string.Empty : ReasonOf(row),
+            row.SilentSinceUtc, row.SilentUntilUtc, row.TokensIn, row.TokensOut, row.CostUsd, row.Advice);
+    }
+
+    private static string OutcomeOf(QuestionRowRecord row, bool cancelled) => row switch
+    {
+        { Silent.Length: > 0 } => CallOutcomes.NotCalled,
+        { Status: RowOutcomes.Answered } => CallOutcomes.Answered,
+        _ when cancelled => CallOutcomes.Cancelled,
+        { Status: RowOutcomes.TimedOut } => CallOutcomes.TimedOut,
+        { Status: RowOutcomes.Refused or RowOutcomes.Blocked } => CallOutcomes.Refused,
+        _ => CallOutcomes.Failed,
+    };
+
+    private static string ReasonOf(QuestionRowRecord row) =>
+        row.Silent.Length > 0 ? row.Silent : row.Status == RowOutcomes.TimedOut ? ConsultReasons.TimeLimit : ConsultReasons.OfWords(row.Reason);
 }
