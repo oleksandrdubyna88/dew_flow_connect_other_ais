@@ -1,4 +1,4 @@
-<!-- en: 6e59cad20e3f -->
+<!-- en: 441de09ab97c -->
 <!-- words: límite, cuota, uso, consumo, porcentaje, cuánto queda, reinicio, cuenta, correo, plan, suscripción, qué cuenta, AI accounts and usage, claude, codex, antigravity, agy, ssh, hosts -->
 # AI accounts and usage: qué cuenta se usa en cada máquina y cuánto queda
 
@@ -31,7 +31,7 @@ Qué se lee: la versión, la cuenta, el plan y el uso de cada programa. Para obt
 - **Group by** (agrupar por) muestra los mismos números por **Server** (servidor), por **Claude account** (cuenta de Claude) o por **User** (usuario).
 - **Sort by** (ordenar por), o un clic en el título de una columna, cambia el orden.
 - **Refresh now** (actualizar ahora) lee de inmediato. Durante el primer minuto después de una lectura no hace nada.
-- **Stop the round** (detener las lecturas) borra los números y deja de leer hasta que pulse **Start the round**.
+- **Stop the round** (detener las lecturas) borra los números y deja de leer hasta que pulse **Start the round** (reanudar las lecturas). Aquí, «round» es una pasada por todos sus servidores, no una ronda de revisión.
 - **Not this host** (este host no) deja de leer un servidor. **Read this host again** vuelve a activarlo.
 - **Withdraw the permission** (retirar el permiso) detiene toda la lectura en este PC.
 

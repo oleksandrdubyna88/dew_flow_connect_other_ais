@@ -1,4 +1,4 @@
-<!-- en: 6f2bdbf957d1 -->
+<!-- en: 9b4b79d382c1 -->
 <!-- words: rol, tarea, trabajo, job, start_role, role_status, role_cancel, roles, coder, scout, judge, ba, orchestrator, important, modelo, modelo de reserva, subagente, ayudante, COAI_ROLES_MODELS, segundo plano -->
 # Tareas de rol: otros modelos que hacen una parte del trabajo
 
@@ -62,7 +62,7 @@ El resultado de un coder es la rama `coder/<ID of the job>`, es decir, con el ID
 
 **Respondió otro modelo.** El primero había llegado a su límite, se negó o se detuvo. coai le avisa del cambio. `role_status` muestra todos los modelos a los que se preguntó.
 
-**Un coder termina con `not-green`.** Las pruebas siguen fallando después de los intentos de corrección, tres como máximo salvo que usted lo haya cambiado. Su trabajo está en su rama. Mírelo, o haga la historia más pequeña.
+**Un coder termina con `not-green`.** Las pruebas siguen fallando después de que el coder intentara corregir su trabajo, tres veces como máximo, salvo que usted haya cambiado ese número. Lo que hizo está en su rama. Mírelo, o haga la historia más pequeña.
 
 **Un coder termina con `not-configured`.** coai no sabe cómo probar su proyecto. Vea «Toolchains».
 

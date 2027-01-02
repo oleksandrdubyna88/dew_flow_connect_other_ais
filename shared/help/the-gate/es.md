@@ -1,4 +1,4 @@
-<!-- en: 5f2569b90db8 -->
+<!-- en: e19b6f2b80bf -->
 <!-- words: control, puerta, gate, veredicto, ronda, rondas, umbral, límite de hallazgos, hallazgos, proceed, revise, good enough, not reviewed, revisión del plan, revisión del código, rechazar -->
 # El control: rondas, veredictos y umbrales
 
@@ -61,7 +61,7 @@ Puede leer cada ronda, sus hallazgos y las respuestas en **Show review rounds** 
 ## whatCanGoWrong
 
 - **Se rechaza `review_code`.** La respuesta dice por qué. Lo más habitual es que falte responder a los hallazgos de la última ronda, que todavía no se haya elegido una variante, que el cambio no esté en un commit o que el texto sobre el propósito sea demasiado corto.
-- **El veredicto es `not_reviewed`.** No respondió ningún modelo. Mire la ronda en el registro: muestra cada revisor y por qué falló. Una causa habitual es un inicio de sesión caducado. Corríjalo. La ronda siguiente vuelve a usar el modelo. Para que se compruebe otra vez el mismo trabajo, pídale a su IA que abra una sesión de revisión nueva.
+- **El veredicto es `not_reviewed`.** No respondió ningún modelo. Mire la ronda en el registro: muestra cada revisor y por qué falló. Una causa habitual es un inicio de sesión caducado. Soluciónelo. La ronda siguiente vuelve a usar el modelo. Para que se compruebe otra vez el mismo código, pídale a su IA que llame a `review_code` con `again: true`. Si se trata de un plan, pídale que abra una sesión nueva en una rama nueva.
 - **Todas las revisiones terminan con `good_enough`.** Con una sola ronda no hay segundo intento. Dele al rol una ronda más, o un número mayor en **Passes at or under**. Pídale también a su IA que rechace los hallazgos incorrectos en la primera ronda. Si lo acepta todo, el plan o el código cambia cada vez y aparecen hallazgos nuevos.
 - **No se leyó el código que llegó después de la última ronda.** Cuando la etapa está terminada, su IA puede hacer commit del código nuevo y llamar a `review_code` con `again: true`.
 - **No se ejecutó el rol Conventions (convenciones).** Se omite cuando el repositorio no tiene reglas escritas y tampoco se pueden leer las reglas compartidas de su equipo.

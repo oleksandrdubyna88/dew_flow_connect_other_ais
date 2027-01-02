@@ -1,4 +1,4 @@
-<!-- en: 5e8577e5bc1a -->
+<!-- en: afebf034404a -->
 <!-- words: toolchain.yaml, toolchain, cadena de herramientas, compilar, build, pruebas, test, comprobaciones, dotnet, node, npm, validate_work, plan, error, clave, token, setup-token, conjunto de claves, límite, inicio de sesión, COAI_ROLE_CLAUDE_PERSON_SIGN_IN -->
 # Toolchains: qué necesita coai antes de poder trabajar solo
 
