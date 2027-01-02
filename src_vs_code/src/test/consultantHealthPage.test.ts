@@ -93,7 +93,7 @@ onBothPages('each consultant says whether it answers now, and a server that does
   const hello = (over: Record<string, string>): string => {
     const page = run(on, { probe: answered(ALL.map((kind) => row(kind, kind === 'claude' ? { hello: { reason: '', sinceUtc: '', checkedUtc: '2026-10-03T09:40:00Z', resetUtc: '', ...over } } : {}))) });
 
-    return [...page.html.matchAll(/<dt>Answers now<\/dt><dd>(.*?)<\/dd>/gu)].map((one) => one[1]!.replace(/<[^>]*>/gu, '')).join('|');
+    return [...page.html.matchAll(/<dt>Answers now<\/dt><dd>(.*?)<\/dd>/gu)].map((one) => one[1]!.split(/<[^>]*>/u).join('')).join('|');
   };
 
   assert.equal(hello({ state: 'answers' }), '● answers · checked at 2026-10-03 09:40 UTC');
