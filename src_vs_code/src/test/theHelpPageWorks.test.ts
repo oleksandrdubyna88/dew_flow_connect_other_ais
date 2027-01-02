@@ -24,7 +24,7 @@ const CATALOG: HelpCatalog = {
   errors: [{ id: 'locked', seen: 'database is locked', means: 'Busy.', check: 'Look.', do: 'Wait.', askPersonWhen: 'Later.', article: 'phrases' }],
   articles: [
     article('phrases', 'chat', { oldIds: ['old-phrases'], pictures: { list: { width: 300, height: 200 }, press: { width: 300, height: 200, moving: true } }, text: { whatItIs: 'A <b>list</b>. **No `a*b` tool.** It is `**`.\n\n![list] The **list**.\n\n![press] A press.' } }),
-    article('ai-errors', 'ai'),
+    article('ai-errors', 'ai', { fallback: true }),
   ],
 };
 
@@ -76,6 +76,11 @@ class RunningHelp {
 
   shown(id: string): boolean { return !this.of(this.tree.one((node) => node.id === id, `#${id}`)).classes.has('hidden'); }
 
+  /** What the page drew itself for the article that is open. */
+  drawn(what: string, has: (node: PageNode) => boolean): PageNode {
+    return this.of(this.tree.one((node) => node.id === 'article', '#article')).tree!.one(has, what);
+  }
+
   html(id: string): string { return this.of(this.tree.one((node) => node.id === id, `#${id}`)).inner; }
 
   /** A press on what `selector` of the page's own table matches. */
@@ -98,8 +103,9 @@ test('a press opens the article with its pictures; Escape closes the large pictu
   assert.match(drawn, /<source media="\(prefers-reduced-motion: no-preference\)" srcset="https:\/\/media\/phrases\/press\.moving\.webp"><img src="https:\/\/media\/phrases\/press\.webp"/, 'a moving picture has a still for who wants no motion');
 
   let focused = 0;
-  page.press('[data-picture]', { innerHTML: '<img>', focus: () => { focused++; } });
-  assert.equal(page.shown('large'), true);
+  const button = page.drawn('the first picture to press', (node) => node.tagName === 'BUTTON' && 'picture' in node.dataset && /list/.test(node.find((one) => one.tagName === 'IMG')[0]?.attrs['src'] ?? ''));
+  page.press('[data-picture]', { innerHTML: '<img src="list">', dataset: button.dataset, focus: () => { focused++; } });
+  assert.deepEqual([page.shown('large'), page.html('large')], [true, '<img src="list">']);
   page.fire('keydown', { key: 'Escape' });
   assert.deepEqual([page.shown('large'), page.shown('article'), focused], [false, true, 1], 'the keyboard is back on the picture');
   page.fire('keydown', { key: 'Escape' });
@@ -112,6 +118,7 @@ test('a link to an old id opens the article that took its place, and the errors 
   assert.match(page.html('article'), /data-article="phrases"/);
   page.press('[data-article-link]', { dataset: { articleLink: 'ai-errors' } });
   assert.match(page.html('article'), /<code>database is locked<\/code>/);
+  assert.match(page.html('article'), /class="fallback">[^<]+</, 'a text without a translation says that it is English');
 });
 
 test('a text that cannot be read is said on the page with its cure', () => {

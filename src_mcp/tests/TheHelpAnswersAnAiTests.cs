@@ -45,7 +45,10 @@ public sealed class TheHelpAnswersAnAiTests
         Book.Errors.Should().NotBeEmpty();
         foreach (var error in Book.Errors)
         {
-            Ask(query: $"coai said: {error.Seen} — what do I do?").GetProperty("error").GetProperty("id").GetString().Should().Be(error.Id);
+            var found = Ask(query: $"coai said: {error.Seen} — what do I do?").GetProperty("error");
+            found.GetProperty("id").GetString().Should().Be(error.Id);
+            found.GetProperty("do").GetString().Should().Be(error.Do);
+            Ask(id: error.Id).GetProperty("error").GetRawText().Should().Be(found.GetRawText(), "by its id it is the same entry");
             Book.Articles.Should().Contain(article => article.AnswersTo(error.Article), $"{error.Id} sends the reader there");
         }
     }

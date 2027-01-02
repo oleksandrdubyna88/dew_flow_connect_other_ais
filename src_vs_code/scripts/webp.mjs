@@ -22,6 +22,14 @@ export function blocksOf(file) {
 
 const container = (blocks) => { const body = Buffer.concat([Buffer.from('WEBP', 'latin1'), ...blocks]); return Buffer.concat([chunk('RIFF', body).subarray(0, 8), body]); };
 
+/** A still with its image alone: the browser adds a colour profile, and a picture says nothing about where it was made. Without one it is sRGB, which the page draws in. */
+export function bare(file) {
+  const image = blocksOf(file).filter(({ name }) => ['VP8 ', 'VP8L'].includes(name)).map(({ name, body }) => chunk(name, body));
+  if (image.length !== 1) { throw new Error('not one still picture'); }
+
+  return container(image);
+}
+
 /** One moving picture of `frames` ({ file, ms }), all of one size, that starts again at its end. */
 export function moving(frames, width, height) {
   const anmf = frames.map(({ file, ms }) => {

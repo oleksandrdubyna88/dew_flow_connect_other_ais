@@ -26,7 +26,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { browserOrExit } from './browserLayout.mjs';
 import { leaksIn, namesOfThisPc } from './help-leaks.mjs';
 import { startOwnedRun } from './ownedRun.mjs';
-import { moving } from './webp.mjs';
+import { bare, moving } from './webp.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../..');
@@ -95,7 +95,7 @@ function still(browser, run, page, name, names) {
     const made = browse(browser, run, cutter(fs.readFileSync(shot), box.map((n) => n * SCALE), quality), ['--dump-dom'], { width: 800, height: 600 }).said;
     const data = /data:image\/webp;base64,([A-Za-z0-9+/=]+)/.exec(made)?.[1];
     if (data === undefined) { throw new Error(`${name}: the browser made no WebP`); }
-    const file = Buffer.from(data, 'base64');
+    const file = bare(Buffer.from(data, 'base64'));
     if (file.length <= LIMITS.still || quality === 0.6) { return { file, width: box[2], height: box[3] }; }
   }
 }
