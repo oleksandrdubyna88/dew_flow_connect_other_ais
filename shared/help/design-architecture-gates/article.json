@@ -2,6 +2,47 @@
   "group": "gates",
   "place": 20,
   "oldIds": [],
-  "covers": {},
-  "pictures": {}
+  "covers": {
+    "section:designGates": "in the section **Design gates**",
+    "section:architectureGates": "**Architecture gates**",
+    "place:reviews/stages": "then **Stages**, and find **Design and architecture gates**",
+    "setting:coai.designGatePicker": "**Design gate** and **Architecture gate**: with **Wait for me**",
+    "setting:coai.architectureGatePicker": "**Design gate** and **Architecture gate**: with **Wait for me**",
+    "setting:coai.gateLanguage": "**Language of the gate texts**",
+    "setting:coai.gateTexts": "**Texts when a gate opens**",
+    "setting:coai.gateScreens": "**Screens of a drawing**",
+    "log:gates": "on the tab **Gates**",
+    "tool:review_variants": "`review_variants`",
+    "tool:show_variants": "`show_variants`",
+    "tool:variant_choice": "`variant_choice`"
+  },
+  "pictures": {
+    "settings": {
+      "width": 772,
+      "height": 567,
+      "page": "55745a3c53414b8c"
+    },
+    "sidebar": {
+      "width": 350,
+      "height": 307,
+      "page": "41dc8818cf47f14f"
+    },
+    "choose": {
+      "width": 1000,
+      "height": 421,
+      "moving": true,
+      "page": "edb3fb06cfd2c75d"
+    },
+    "texts": {
+      "width": 1000,
+      "height": 847,
+      "page": "52814ba5e967b575"
+    },
+    "screenshot": {
+      "width": 1000,
+      "height": 421,
+      "moving": true,
+      "page": "80eed03ed35f87ef"
+    }
+  }
 }

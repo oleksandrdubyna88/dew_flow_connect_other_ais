@@ -1,31 +1,44 @@
-# Notifications: every message this extension has shown you
+<!-- words: messages, toast, warning, error, missed message, secret, secret findings, unread, notices -->
+# Notifications: messages to read later
 
 ## whatItIs
 
-A page with every message ConnectOtherAIs has put on your screen, kept after the toast has gone: what it said, when, from where, what to do about it, and how many times it has happened. **Notifications** in the panel says how many are new and opens it.
+VS Code shows a message for some seconds, and then it is gone. The notifications page keeps the messages of ConnectOtherAIs: what happened, when, and what to do about it.
+
+Messages of the server are there too, also those that never appeared on the screen.
 
 ## why
 
-A message you were not looking at is a message that never happened. On 2026-09-16 a role deleted at 19:05 went on being reviewed against for eleven rounds, because the settings mirror had stood down at 18:27 and said so exactly once, in a toast nobody saw. Ninety minutes of a person's day went into finding that out. Every message now goes into a file first and onto the screen second, so the answer to "what did it say?" is somewhere other than in somebody's memory.
+A message that you missed can explain why something does not work. Here you can read it later.
 
 ## setup
 
-Nothing to set up. This extension writes into `notifications.jsonl`, in the same data folder as everything else. The page also reads `server-notices.jsonl` beside it, which is where the MCP server will write its own — that half is not built yet, so on a working installation today the file is simply absent. Moving the folder moves them with it.
+There is nothing to set up. The messages are kept in two files in the data folder of coai: `notifications.jsonl` for the extension and `server-notices.jsonl` for the server.
 
 ## usage
 
-The panel's **Notifications** section says how many are new since you last looked and opens the page. On it, a tab per KIND — a failure, a refusal, a stand-down, a storm, a question you answered — and one row per thing that happened, however many times it happened.
+The section **Notifications** in the sidebar says how many messages are new. Press **Read them**, or **Open notifications** when nothing is new. You can also run **ConnectOtherAIs: Show notifications** from the command palette.
 
-**A row is a fault, not an occurrence.** If one thing went wrong four hundred times, that is one row saying four hundred, with how fast they arrived beside it. Sort on any column; blanks sort last in both directions, so a rate that could not be measured never floats to the top. Search finds any word on the row, including the message itself. **Source** narrows to what one part of the extension said, **From** and **To** to a stretch of time, and **Clear** takes all of them off at once. **Previous** and **Next** step through the rows a page at a time.
+![section] Three new messages in the sidebar
 
-Opening the page marks the records it loaded as read. **While a filter is on it marks nothing** — three rows on screen must not claim three thousand were read — and the line above the table says which of the two is happening. **Mark everything read** is the button for a history you do not intend to walk back through.
+The page has a tab for each kind of message, such as failure, refusal, confirmation or outcome. One row is one problem. If it happened many times, the column **Repeats** says how often. **Where** names the model or the thing it is about.
+
+![page] The notifications page with the tab of failures open
+
+- **What to do** tells you how to repair it.
+- Search for a word, pick a **Source**, or set **From** and **To**. **Clear** removes the filters.
+- Press the name of a column to sort. **Previous** and **Next** turn the page.
+
+When the page opens, all messages that it has loaded count as read, also those on the other tabs. New ones have a coloured line at the left. **Mark everything read** also marks the old messages that the page does not show.
+
+**Secret findings** is a tab for one special case. A project can have commands that run before a model starts to write code. When such a command prints something that looks like a password or a key, there is a row here. It names the kind of secret and, when it is known, its line and the words before it. The value itself is left out.
+
+![secrets] Secret findings: the kind and the line, with the secret itself left out
 
 ## whatCanGoWrong
 
-**A repeating fault is bounded, and says so rather than pretending.** One thing can be recorded a thousand times in one run of the window; past that the file stops and the row reads *1000+*, never a number nobody can know. Three windows that each hit that shows as *1000+ in each of 3 runs*, because three windows in trouble is not one incident three times the size.
-
-**The page shows the newest few thousand, not the file.** When there are older ones it says so, and they stay unread until you go to them or press **Mark everything read**.
-
-**A count that could not be read says so instead of showing zero.** *Nothing has been written down yet*, *the notifications could not be read* and *nothing new* are three different sentences on purpose: a broken read rendering as a clean zero is how a person learns to stop trusting a counter — and this one exists because somebody missed one message.
-
-**Secrets are taken out on the way in.** A password, a token or a key in a URL or in an error message is replaced before the line reaches the file, and the file keeps everything else. Two data folders can exist on one machine, one for Windows and one for WSL; the page names the one it is reading, because *it is empty* and *you are looking at the other one* are different problems.
+- **The page is empty, but you saw a message.** There can be two data folders on one PC, one for Windows and one for WSL. The page says at the top which folder it reads. If you work in both, open the page in a Windows window and in a WSL window.
+- **A row says `1000+`.** After 1000 times in one window the same message is not written down any more. Repair its cause first.
+- **Older messages are missing.** The page loads only the newest ones and says so. The older ones are still in the file.
+- **The sidebar says that the notifications could not be read.** The data folder cannot be reached, or it answers too slowly. Check that its drive is connected and that you may read it.
+- **There is a secret finding.** The job did not stop, and the models have seen what the command printed. It is also kept in the folder of the job. If the secret is real, change the password or the key. Then change the command so that it does not print it any more.

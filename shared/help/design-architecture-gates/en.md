@@ -1,39 +1,79 @@
+<!-- words: variants, mockup, drawing, screenshot, UI change, architecture change, neither, redraw, choose, diagram, gate file, note -->
 # Design and architecture gates
 
 ## whatItIs
 
-Two gates between the plan and the code, for a change you want to see before it is built. At a gate Claude draws 2–3 variants of the change beside *Today* — screens for design, diagrams for architecture — and you, or the models, pick one. The sidebar lists their files in **Design gates** and **Architecture gates**.
+At these two gates your AI draws two or three variants of a change before it writes the code, and you pick one. The design gate shows screens. The architecture gate shows diagrams of the parts and how they are connected.
+
+Both gates are between the plan and the code. If a change needs both, the architecture comes first. No code is reviewed until a variant is chosen.
 
 ## why
 
-A plan in words does not show what a screen will look like or how the parts will connect. Choosing between drawings before the code is written is cheaper than changing the code afterwards.
+A plan in words does not show what a screen will look like. When you see the drawings side by side you can choose in a minute. To change finished code takes much longer.
 
 ## setup
 
-A plan sent to `review_plan` must carry two lines, `UI change: yes|no — <reason>` and `Architecture change: yes|no — <reason>`. A plan without them is refused before any round.
+The gates open by themselves. Each plan must say in two lines if it changes what people see and if it changes the structure:
 
-In Settings, **Reviews › Stages** has two selectors, **Design gate** and **Architecture gate**. **Wait for me**, the default, makes the agent wait for you. **Let the models pick** has each of the gate's reviewers pick with a reason: the pick is recorded only when every one answers and all agree, otherwise you get a notification and choose.
+- `UI change: yes` or `no`, and a short reason
+- `Architecture change: yes` or `no`, and a short reason
 
-**Language of the gate texts** (`coai.gateLanguage`), below them, is English, Russian, Ukrainian, German or Spanish: the buttons, the headings and the explanations that the agent writes. Words inside a drawing stay as they are in the product. It counts from the next file that Claude draws, with no restart. A file that is already drawn keeps its language, but the buttons around it change when you open it again.
+A plan without these lines is refused. The instructions that coai gives your AI tell it to write them.
+
+To change how the gates work, open **Settings**, then **Reviews**, then **Stages**, and find **Design and architecture gates**.
+
+![settings] The settings of both gates
+
+- **Design gate** and **Architecture gate**: with **Wait for me** you choose. With **Let the models pick** the models that are ticked for **reviews plans** choose. This needs at least two models, and all of them must pick the same variant. In every other case you choose.
+- **Language of the gate texts**: the language of the buttons and of the explanations. Words inside a drawing stay as they are in your product. The explanations of a file that is drawn already keep their language.
+- **Texts when a gate opens**: **Hidden** shows only the drawing. **Narrow** and **Wide** show the explanations beside it.
+- **Screens of a drawing**: **A list** or **Buttons**, for a drawing with more than one screen. The gear on the page of a gate changes this setting and the one before it.
+- **Rounds** and **Passes at or under** are the two numbers for the review of the drawings.
 
 ## usage
 
-When the plan says yes, after the plan stage the session goes to the architecture gate (if architecture is yes), then to the design gate (if UI is yes), and only then to code review. At a gate Claude draws the variants, coai checks the file, other vendors' models review it once (`review_variants`), the agent fixes it and shows it (`show_variants`), and then you choose or the models pick.
+Your AI draws the variants, and the models that are ticked for **reviews plans** review the drawings. Then the file appears in the sidebar, in the section **Design gates** or **Architecture gates**. The name of the terminal session that asks stands above it. If no file is there, press ⟳ to look again.
 
-Each sidebar section lists only the files that wait for you, under the name of the terminal session whose agent asks, newest first. The others, those decided last, are on the **Gates** tab of **Show review rounds**: when, title, what was chosen and by whom — you or the models — or *Redraw asked* or *Models picking*. Press a title there to see every variant that was offered, with its effort and risk, and your note. ⟳ on the tab looks again on every side, also on the servers that are open in your terminals. **Open** shows the file in a VS Code panel.
+![sidebar] Two files wait for a choice, each from a session of its own
 
-Both pages look the same. The row over the drawing has a tab for each variant (**1**, **2**, **3**), **Compare** for any two side by side and **All**, and **Today** when the thing exists already. A design opens on variant 1, an architecture on **All**, and a decided file on the chosen variant. Beside the tabs are the list of screens, **Interact** and **Move**, the change marks (added, changed, removed) and the zoom, which moves every drawing together. **Narrow** and **Wide** open the explanations at the right: the problem, what changes, the variants with good and bad, effort and risk, the comparison and the review. **Recommended** marks one variant, and its card says why. **Wide** puts the variants and the comparison in a column of their own; a narrow panel has one column. Press the width that is on to hide the texts. The gear beside them keeps how the texts are when a gate opens, and whether the screens of a drawing are a list or buttons in a row of their own. The same two are in Settings on **Reviews › Stages**. A file drawn by an older coai keeps its look. Every block of a diagram has a hover text.
+**To choose a variant:**
 
-The row on top of the panel has the title, one button per variant, **Neither** (it needs a note: what the new drawings must do differently), **Add a note** and **Send**; at its right are the number of the file, **Go to …** and the icons for a saved copy and for full screen. A press on the number copies it. **Go to …** copies it too and shows the terminal of the agent that asks, or attaches its saved session: paste the number there to talk about the file before you choose, or after. When coai does not know the terminal, the button is off. A long name is cut, and its tooltip has all of it. Nothing is preselected. After the choice the buttons stay, all off, the chosen one marked, with who chose and, when the server knows it, when; **Note** opens the note. The code reviewers then read the chosen variant and your note with the scope.
+- Press **Open**. The drawing opens in a page of VS Code.
+- Look at the variants with the tabs **1**, **2** and, if there is a third one, **3**. **Today** shows how it is now, unless the thing is new. **Compare** puts two side by side, **All** shows every one.
+- Press the button of the variant that you want, in the row at the top. Nothing is chosen before you press it.
+- Press **Send**. Your AI goes on with that variant.
 
-**Screenshots in the note.** Press **Add a note**: it opens as a column at the right. **Ctrl+V** there adds a screenshot, and a field under it is for what you mean on it. A note takes up to 5 pictures (PNG, JPEG, GIF or WebP), 5 MB each and 12 MB together. A press on a picture shows it large, ✕ takes it away and moves its words up to the note. The agent gets your words and the pictures as files; the reviewers get the words and how many pictures there are. Until you press **Send** the pictures are only in this panel: closing it drops them.
+![choose] Variant 1, then variant 2, then the press on variant 1, and the page after Send
+
+If you like none of them, press **Neither** and write in the note what has to be different. Your AI then draws a new file.
+
+**What the page shows.** **Marks** colours what is added, changed and removed. **Narrow** and **Wide** open the texts: the problem, each variant with its good and bad sides, the effort and the risk. There one variant is marked **Recommended**. With **Interact** you can press the buttons inside a drawing. With **Move** you drag the drawing. The zoom changes all drawings together. The two small buttons at the right end save a copy of the page and show it on the full screen.
+
+![texts] The drawing with its explanations at the right
+
+**To say more with your choice,** press **Add a note**. The note opens at the right. You can also show what you mean:
+
+- Copy a screenshot, and press **Ctrl+V** on the page.
+- The picture appears in the note. Write under it what is meant.
+- Press the picture to see it large. Press ✕ to take it away. Its words then move up into the note.
+
+![screenshot] A note, the pasted screenshot, the words under it, and the screenshot shown large
+
+A note takes up to 5 pictures, each up to 5 MB, and 12 MB together. They can be PNG, JPEG, GIF or WebP. Your AI gets the words and the pictures. The reviewers of the code get your note too, but not the pictures.
+
+**To talk about the drawings first,** press the button that begins with **Go to**. It copies the number of the file and opens the terminal of the AI that asks. Paste the number there and write your question.
+
+**Later** you find decided files in **Show review rounds**, on the tab **Gates**. It says what was chosen, when and by whom. Press a title to see all variants that were offered and your note.
+
+Your AI uses three server tools for this: `review_variants` for the review of the drawings, `show_variants` to show them to you, and `variant_choice` to wait for your answer.
 
 ## whatCanGoWrong
 
-**This file is no longer current** — a choice for a file that has been replaced is refused.
-
-**Update coai-mcp to see gate files** in both sections means the installed `coai-mcp` is too old.
-
-Nothing in a drawing can run: coai rebuilds it from an allow-list and shows it in sandboxed frames.
-
-**Update coai-mcp on … to send pictures** means that the `coai-mcp` of that side is too old for them; a note in words still goes. A server that coai reaches only through CredsForDevs takes no pictures at all.
+- **The plan is refused.** One of the two lines is missing, stands there twice, or has a reason of fewer than three words. Your AI has to repair it.
+- **Send stays grey.** No variant is pressed yet, or a picture is still being read.
+- **“Neither” needs a note.** Write in the note, or under a picture, what has to change.
+- **Your AI does not go on after you chose.** It may have ended its turn while it waited. Write to it that you have chosen.
+- **The button says “Terminal not known”.** The session was closed or is on another PC. The choice still works.
+- **Update coai-mcp to see gate files.** The installed server is too old. Update it in **Settings**, **Setup**, **MCP server**.
+- **A picture cannot be added.** Programs that copy text and a picture together paste only the text. Take a screenshot instead. An old coai-mcp, and a server that is reached only through CredsForDevs, take words and no pictures.
+- **You closed the page before Send.** The note and the pictures that were not sent are lost. Add them again.

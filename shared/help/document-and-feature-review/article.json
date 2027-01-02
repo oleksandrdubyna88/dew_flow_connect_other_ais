@@ -1,0 +1,22 @@
+{
+  "group": "gates",
+  "place": 40,
+  "oldIds": [],
+  "covers": {
+    "place:reviews/stages": "under **Document stage** and **Feature stage**",
+    "tool:review_document": "the server tool `review_document`",
+    "tool:review_feature": "your AI calls `review_feature`"
+  },
+  "pictures": {
+    "stages": {
+      "width": 872,
+      "height": 522,
+      "page": "c0cd017020ee1e61"
+    },
+    "feature-round": {
+      "width": 748,
+      "height": 178,
+      "page": "2d5cbe1db0c30676"
+    }
+  }
+}

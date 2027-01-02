@@ -1,7 +1,45 @@
 {
   "group": "log",
   "place": 20,
-  "oldIds": [],
-  "covers": {},
-  "pictures": {}
+  "oldIds": [
+    "recent-rounds"
+  ],
+  "covers": {
+    "command:coai.showRounds": "**ConnectOtherAIs: Show review rounds**",
+    "log:rounds": "**Rounds** shows one row for each review",
+    "log:conversations": "**Conversations** shows your chats",
+    "log:consultations": "**Consultations** shows each time",
+    "log:questions": "**Questions** shows the questions",
+    "log:gates": "**Gates** shows the design and architecture drawings",
+    "log:usage": "**What each AI has used** shows tokens",
+    "log:spots": "**What it keeps missing** counts",
+    "log:team": "**Team server** is for an administrator"
+  },
+  "pictures": {
+    "rounds": {
+      "width": 1080,
+      "height": 450,
+      "page": "a40b75c3665ff6ec"
+    },
+    "opened": {
+      "width": 943,
+      "height": 402,
+      "page": "288c824893a7cb9b"
+    },
+    "missing": {
+      "width": 760,
+      "height": 615,
+      "page": "4c1dcaa085fdaaf9"
+    },
+    "databases": {
+      "width": 876,
+      "height": 168,
+      "page": "2078dd0db0d273cb"
+    },
+    "team": {
+      "width": 900,
+      "height": 712,
+      "page": "0cda9a982e6bccc1"
+    }
+  }
 }

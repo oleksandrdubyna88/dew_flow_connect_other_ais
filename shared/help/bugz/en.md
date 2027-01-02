@@ -1,51 +1,50 @@
-# Bugz: the defects your gate already found
+<!-- words: bugs, corpus, collect, send, pairs, before and after, ranking model, ingest server, contributor key, anonymised -->
+# Bugz: collect the bugs that reviews found
 
 ## whatItIs
 
-Every finding you ACCEPTED is a defect a human confirmed. **Bugz** reads them back as material rather than as a log: it finds the method each one was about, finds the commit that fixed it, and keeps the pair. **Collect** does the finding; **Review bugs** is where you decide what to keep.
+Bugz makes a collection of real bugs from your reviews. It takes the important findings of code reviews that your AI accepted. They must be about reliability, performance or security. For each one it looks for the code before and after the repair, and keeps both as a pair.
+
+You decide which pairs are good. Only then can you send them to a server that collects them for your team.
 
 ## why
 
-A review gate produces something most tools throw away: pairs of code that were wrong and then right, each one confirmed by a person rather than guessed at. Measured on one real database on 2026-09-15 — 8 687 findings narrowing to 462 usable ones across 115 stories and 15 repositories.
-
-**It reads only what is already on your machine.** The findings came from your own rounds and the code comes out of your own git history. Nothing is sent anywhere by collecting.
+A bug with its repair is a good example. You can learn from it, test a model with it or train one. Your reviews already found such bugs, so nobody has to write the examples by hand.
 
 ## setup
 
-Choose a **ranking model** — only engines running on this machine are offered, and that is deliberate rather than cautious: a finding's title and description are the reviewers' own words about your code, and they are NOT anonymised. The anonymiser runs later and only on source. So that step reads them here or not at all.
+Collecting does not start without a model that runs on this PC. Today its name is only noted with the run. The model does not read anything yet.
 
-Then press **Collect**. The section shows the run as it goes and what it made of each candidate when it ends.
+- Open **Settings**, then **Models**, and tick **Bugz ranking** on the card of a local model.
+- Open the section **Bugz** in the sidebar. The model stands under **Ranking model**. If your local program has more than one model, you can pick another one.
+
+Sending is a second step, and you can leave it out. It needs the address of a server and a key:
+
+- Press **Set the ingest server…** and enter the address. Do this before the key. The address must begin with `https://`. Later the button shows it.
+- Press **Set the contributor key…** and enter the key that the administrator of the server gave you. In the command palette it is **ConnectOtherAIs: Set the bugs contributor key**.
+
+The key is kept in the secret storage of VS Code on this PC, not in the settings.
+
+![section] The section Bugz after one run. Six pairs are kept and wait to be sent
 
 ## usage
 
-A run decides every unprocessed finding and writes down what it decided: **collected** with the commit that fixed it, **skipped** with a reason, or **failed**. Skipped is ordinary — a language nobody parses here, a commit no branch reaches any more, a fix that is not in this repository — and the reason is kept so the rate is a measurement rather than a shrug.
+- Press **Collect**. The button shows how far it is. One run takes up to 200 findings. Every pair is stored as soon as it is ready.
+- Press **Review bugs**. Read the pairs, and keep or drop each one. The page has an article of its own.
+- Press **Send**. The button says how many pairs wait. Only the pairs that you kept are sent, up to 200 at once.
 
-The run is remembered, so closing the window or pressing F5 changes what you SEE and never what happened. Press Collect again later and it takes the ones nobody has looked at yet.
+In a pair that is sent, the code is anonymised: names, texts and numbers are replaced. On the page **Review bugs** you can write a comment on a pair. The comment is not anonymised. It is sent as you typed it, and others can read it.
 
-**Who holds a key** is the other half: the contributor keys your ingest server has issued, what each has sent, and the button that ends one. Run **Set the bugs admin key** first — it is kept in the editor's secret storage on this machine, never in settings, because settings sync and an admin credential that follows you to another machine is one nobody can account for.
+After new reviews press **Collect again**. It takes only what was not looked at before.
 
-A key is shown ONCE, when it is issued. If you close the window before copying it, the tab offers it again on the next open and can revoke it for you — the server will not show it a second time. Revoking asks first and names the key's note and the month it was last used, because the ids are hex and look alike.
-
-**Send** is the last step, and the one this section could not do at all until now: it uploads the pairs you kept, through the same one-shot somebody used to run by hand in a terminal. Run **Set the bugs contributor key** first — a different key from the admin one, kept in the same place and for the same reason.
-
-Each key is filed under the ingest server it belongs to, so a side that names another server has no key until you set one for it there. Keys saved before keys were filed per server are kept aside and sent nowhere: **Settle old Bugz keys** adopts them for this side's server — only if that server issued them — or discards them.
-
-**Where the pairs go** is the last button of the section. **Set the ingest server…** asks for the address of the bug ingest server; once one is set the button reads **Ingest server: <address>**, so the destination is on screen every time you press Send, and pressing it changes it. An empty address sends nowhere.
-
-A pair is marked as sent only when the server says it holds it, so an interrupted send loses nothing: press Send again and the ones that arrived are recognised rather than stored twice. While a send runs the button says so, and it still says so after a reload, because the run is written down where both halves can see it.
-
-**Review checkouts on this machine** is a command in the palette, and the other half of the *Check out <sha> in a new window* button on a row. It lists every checkout that button has made here — which repository, which commit, when, and whether it is still usable — opens any of them, and gives one back.
-
-A removal is REFUSED, by name, if the checkout holds anything of yours: a file you changed, a file you never committed, or either of those inside a submodule, which a plain status sees but never names. Ignored files are the case nobody expects — a `.env`, a local config — so they are counted, some are shown, and they go only if you ask a second time.
-
-**CoAI: choose** on every row puts that pair into a chat — Where, Why, Fix, Complexity, Before, After and your comment, the words you are still typing included — and sends nothing: you choose the model and the question in the chat, as the right-click *CoAI: choose* leaves them. Each bug gets a conversation of its own, named after its method; pressing it again brings that conversation back without touching what you had started writing there.
-
-**Every line of a Before and After is numbered.** A skeleton counts from its method's first line, because only the method was kept; the real code counts as its file does at that commit. The number and the +, − or ~ beside it are drawn, not written into the code, so a copy of the code carries the code alone.
+**Who holds a key** is for the administrator of the server. It has an article of its own.
 
 ## whatCanGoWrong
 
-**A run that was interrupted says so.** Close the window mid-run and the row stops saying it is alive; the next time anything asks, it is marked interrupted rather than left looking like it is still going. What it had already decided is kept, because each candidate was written as it was decided.
-
-**More than half of the commits are unreachable, and that is normal.** Squash-merge deletes the branch a round ran on — 55.7 % of measured candidates — but the objects survive, so the method can still be read and the search can still be bounded by the next round in the same session.
-
-**A model that is not local is refused, wherever it came from.** The panel will not offer one, and the collector refuses one anyway before it reads a single finding — a picker is not a guarantee.
+- **No model can be picked.** No model is ticked for **Bugz ranking**. Only a model that runs on this PC can be ticked.
+- **Many findings are skipped.** This is normal. Only C#, TypeScript and JavaScript are read. Often the repair cannot be found, or the finding is not about one method.
+- **The last run was interrupted.** The window was closed or the PC went to sleep. Press **Collect again**.
+- **Send is grey.** There is no kept pair that was not sent yet. Press **Review bugs** and keep some.
+- **The send stopped without finishing.** Press **Send** again. Pairs that arrived are not stored twice.
+- **The send says that the server answered 401.** The server does not take your key. Each server has its own key. Ask its administrator for one and enter it again.
+- **Your key is gone after an update.** Older versions kept the key without its server. Run **ConnectOtherAIs: Settle old Bugz keys**.
