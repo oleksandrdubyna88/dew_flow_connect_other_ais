@@ -1,4 +1,4 @@
-<!-- en: cdfc8cde47ee -->
+<!-- en: d5d2c58a2bdc -->
 <!-- words: ключ, ключ API, секрет, токен, пароль, хранилище, запись, сменить ключ, недоступно, key, api key, secret, token, password, vault, creds, CredsForDevs, config entry, deepseek, openrouter, xai, grok, qwen, endpoint, rotate, unavailable -->
 # Ключи поставщиков: для моделей без собственного входа
 
@@ -12,7 +12,7 @@
 
 ## why
 
-Большинству моделей ключ не нужен: Codex, Claude Code, Antigravity, Mistral Vibe и Kimi Code входят сами, а локальной модели входить некуда. Ключ нужен для DeepSeek, OpenRouter, xAI, Alibaba Model Studio и для любого другого сервиса, который вы добавляете по адресу. Локальным моделям и командным серверам (Team servers) он не нужен.
+Большинству моделей ключ не нужен: Codex, Claude Code, Antigravity, Mistral Vibe и Kimi Code входят сами, а локальной модели входить некуда. Ключ нужен для DeepSeek, OpenRouter, xAI, Alibaba Model Studio и для любого другого сервиса, который вы добавляете по адресу. Командным серверам (Team servers) он не нужен.
 
 Настройки копируются между компьютерами, их видно на экране. Если бы ключ лежал в них, его скоро увидели бы другие.
 
