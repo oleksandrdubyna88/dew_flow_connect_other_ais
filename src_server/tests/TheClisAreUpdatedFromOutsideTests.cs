@@ -96,6 +96,8 @@ public sealed class TheClisAreUpdatedFromOutsideTests : IDisposable
     {
         File.WriteAllText(Path.Combine(_host.Data, "vendors.json"), """[{ "id": "claude", "runtime": "claude", "models": ["claude-haiku-5-5"], "slots": ["a", "b"] }]""");
         var slots = new SlotRegistry(_host.Data, new JsonFileStore());
+        Directory.CreateDirectory(slots.DirectoryFor("claude", "b"));
+        File.WriteAllText(Path.Combine(slots.DirectoryFor("claude", "b"), "claude.token"), "not-a-real-token");
         using var reviewed = ((Acquisition.Taken)await slots.AcquireAsync(slots.Read("claude", "a"), TimeSpan.Zero, ct: TestContext.Current.CancellationToken)).Lease;
 
         await WithOneInstalled();
