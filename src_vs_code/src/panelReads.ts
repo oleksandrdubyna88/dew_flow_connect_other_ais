@@ -2,7 +2,7 @@ import { homedir } from 'node:os';
 import * as vscode from 'vscode';
 import { type BinaryFeatures, FEATURES, type FeaturesCache, hasFeature, settledFeatures } from './binaryFeatures';
 import { type ServerStatus, serverStatus } from './coaiInstall';
-import { latestCliVersion, type CliStatus, unquoted, versionProbeCandidates, versionSourceFor } from './cliVersions';
+import { latestCliVersion, type CliStatus, registryUrlFor, unquoted, type VersionSource, versionProbeCandidates, versionSourceFor, versionSourceOn } from './cliVersions';
 import { rememberCliStatus } from './cliVersionMemory';
 import { type ConsultPromptFile, isNotThere } from './consultPromptFile';
 import { alsoWatchDataDirectories } from './alsoWatch';
@@ -147,6 +147,14 @@ export class PanelReads {
     const rows = await Promise.all(vendors.filter(isLocal).map(async (row) => [row.id, await this.reads.value(this.engineRead(row))] as const));
 
     return Object.fromEntries(rows.filter((one): one is readonly [string, LocalEngine] => one[1] !== undefined));
+  }
+
+  /** The newest version of a CLI that runs on a Team server. Empty when nobody can say: the server is too old to name its platform, and the file to read depends on it. */
+  newestOn(platform: string | undefined, runtime: string): { readonly version: string; readonly reading: boolean } {
+    const source = versionSourceOn(platform ?? '', runtime);
+    const known = this.lookIf(source === undefined ? undefined : publishedRead(`latest:${registryUrlFor(source)}`, source), false);
+
+    return { version: orEmpty(known.value), reading: known.reading };
   }
 
   /** What is known of each row's CLI. Starts what nobody has asked yet, and waits for none of it; what is published is asked only for a page that compares the two. */
@@ -414,8 +422,10 @@ function agyRead(row: Vendor): SlowRead<ModelChoice[]> {
 function publishedCliRead(runtime: Vendor['runtime']): SlowRead<string> | undefined {
   const source = versionSourceFor(runtime, hostPlatform(), process.arch === 'arm64' ? 'arm64' : 'x64');
 
-  return source === undefined ? undefined : { name: `latest:${runtime}`, key: '', limitMs: ASK_MS, ttlMs: whenSaid(HALF_AN_HOUR), read: () => latestCliVersion(source) };
+  return source === undefined ? undefined : publishedRead(`latest:${runtime}`, source);
 }
+
+const publishedRead = (name: string, source: VersionSource): SlowRead<string> => ({ name, key: '', limitMs: ASK_MS, ttlMs: whenSaid(HALF_AN_HOUR), read: () => latestCliVersion(source) });
 
 /**
  * What a CLI on this machine says its version is. Named by the CLI and not by the row, so ten rows on one CLI are one process. On Windows the answer is usually

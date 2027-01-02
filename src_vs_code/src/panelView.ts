@@ -2,6 +2,7 @@
    The limit is a boundary, not a rewrite mandate: splitting this file is a change with its own
    review. `reportUnusedDisableDirectives` turns this line into an error the day that happens. */
 import { LedgerGlance, NOT_LOOKED, countSentence, openLabel } from './notificationsCount';
+import { TEAM_MANAGE_COMMANDS } from './teamServerManage';
 import {
   TeamServerState,
   teamServersBody,
@@ -19,7 +20,7 @@ import { TYPING_QUIET_MS } from './typingHold';
 import { focusRestoreScript, typingScript } from './typingScript';
 import { activeQuestionsBody } from './activeQuestions';
 import type { QuestionConsult } from './questionConsults';
-import { LIVE_REGION_IDS, liveRegion, type SectionSpec, sidebarBody, sidebarKey } from './panelSurface';
+import { BLANK_REGIONS, LIVE_REGION_IDS, liveRegion, type Regions, type SectionSpec, sidebarBody, sidebarKey } from './panelSurface';
 
 
 import { SELECT_SEARCH_CSS, selectSearchScript } from './selectSearch';
@@ -844,8 +845,11 @@ ${focusRestoreScript(focusLiteral(focus))}
       const html = message[id];
       if (region !== null && typeof html === 'string' && html !== lastLive[id]) {
         lastLive = { ...lastLive, [id]: html };
+        // What a person is typing in this region, and where the focus is, outlive the patch where the page has boxes in one (teamManageScript.ts).
+        const putBack = typeof keepIn === 'function' ? keepIn(region) : () => undefined;
         region.innerHTML = html;
         bindCommands(region);
+        putBack();
       }
     }
   });
@@ -1521,12 +1525,17 @@ export function featureBox(vendor: Vendor, id: string, stageOn: boolean, note: s
   return note.length === 0 ? box : `${box} <span class="hint feature-off">${escapeHtml(note)}</span>`;
 }
 
+/** What that tab holds now. */
+function teamServersRegion({ teamServers = [], latestTeamServerVersion = '' }: PanelState): string {
+  return teamServersBody(teamServers, latestTeamServerVersion);
+}
+
 /**
  * The Team servers tab: the servers this side knows (`teamServerView.ts`), against the newest one published. Both
  * Settings pages draw it through this — the new one at Setup › Team servers.
  */
-export function teamServersSection(state: PanelState): string {
-  return teamServersBody(state.teamServers ?? [], state.latestTeamServerVersion ?? '');
+export function teamServersSection(): string {
+  return liveRegion('teamServers', BLANK_REGIONS);
 }
 
 /**
@@ -2787,13 +2796,14 @@ const STATUS_MARKS: Readonly<Record<string, string>> = {
 export function liveRegions(
   state: PanelState,
   nowMs: number = Date.now(),
-): { qconsults: string; designGates: string; architectureGates: string; manualTests: string; notifications: string } {
+): Regions {
   return {
     qconsults: activeQuestionsBody(state.qconsults ?? [], nowMs),
     designGates: gatesBody(state.gates, 'design', state.otherGates, state.gateAsker),
     architectureGates: gatesBody(state.gates, 'architecture', state.otherGates, state.gateAsker),
     manualTests: gatesBody(state.gates, 'manual', state.otherGates, state.gateAsker),
     notifications: notificationsBody(state),
+    teamServers: teamServersRegion(state),
   };
 }
 
@@ -3194,6 +3204,9 @@ export const PANEL_COMMANDS = [
   'signInTeamServer',
   'signOutTeamServer',
   'removeTeamServer',
+  // What a Team server runs, changed by its admins (issue #1292); the command for its own machine, onto the clipboard.
+  ...TEAM_MANAGE_COMMANDS,
+  'copyTeamCliCommand',
   // Save price on Setup › Team servers: the id is `<server>/<vendor>|<typed>`,
   // posted by the page's own handler (it reads the box beside the button); the host validates and refuses at the card.
   'savePlanPrice',

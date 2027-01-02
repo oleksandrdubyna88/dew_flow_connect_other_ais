@@ -10,6 +10,8 @@ import { SERVER_CONTRACT_REQUIRED } from './teamServerApi';
 import { escapeHtml as escape } from './escapeHtml';
 // A leaf, so the Team servers view does not pull the ledger's import graph in (importCycles.test.mjs).
 import { untilWords } from './resetWords';
+import { manageHtml, WHAT_RUNS_HERE } from './teamManageView';
+import type { ManageShown } from './teamServerManage';
 
 /**
  * The *Team servers* section, as markup.
@@ -64,6 +66,8 @@ export interface TeamServerState {
    * from one that did nothing — and pressed it again. Caught on the code round.</p>
    */
   readonly busy?: string | undefined;
+  /** What the card draws of the server's CLIs and model lists (issue #1292). Absent where nobody looks at the card: the sidebar, the chat. */
+  readonly manage?: ManageShown | undefined;
 }
 
 /** Whether anybody signed in here is an admin — the only people shown the Team server tab. */
@@ -287,10 +291,8 @@ function notSignedInHere(state: TeamServerState): string {
 /**
  * What the release line has, for the person who could act on it.
  *
- * <p><b>Admins only, and read-only on purpose.</b> A Team server is DEPLOYED, not downloaded —
- * there is no Update button here and there could not be one, because updating it means touching a
- * machine this panel has no business touching. The request was to SHOW it, and that is all this
- * does.</p>
+ * <p><b>Admins only, and read-only on purpose.</b> The Team server itself is DEPLOYED, not downloaded: there is no Update button for IT. What an
+ * admin can change from here is what it runs, its vendor CLIs and model lists (`teamManageView.ts`), and only when its operator allows that.</p>
  *
  * <p>Silent in three states, each of which would otherwise be a sentence that teaches nothing: the
  * caller is not an admin; the server has not said its version yet; or no `server-v*` release has
@@ -334,7 +336,7 @@ export function contractNote(state: TeamServerState): string {
 }
 
 /** One server's rows. */
-export function teamServerRow(state: TeamServerState, published = ''): string {
+export function teamServerRow(state: TeamServerState, published = '', place = 0): string {
   const signedIn = state.email.length > 0;
   const id = escape(state.server.id);
   // A button that cannot help while something is already in flight is disabled rather than left
@@ -354,6 +356,7 @@ export function teamServerRow(state: TeamServerState, published = ''): string {
   ${contract.length > 0 ? `<div class="hint ts-warn">${escape(contract)}</div>` : ''}
   ${release.length > 0 ? `<div class="hint ts-release">${escape(release)}</div>` : ''}
   ${slots.length > 0 ? `<div class="ts-slots">${slots}</div>` : ''}
+  ${signedIn ? manageHtml(state.server.id, state.catalog, state.manage, place) : ''}
   <div class="hint ts-warn">${escape(disclosure(state.server.url))}</div>
   <div class="ts-buttons">
     ${signedIn
@@ -374,6 +377,7 @@ export function teamServersBody(states: readonly TeamServerState[], published = 
 ${add}`;
   }
 
-  return `${states.map((s) => teamServerRow(s, published)).join('\n')}
+  return `${states.map((s, place) => teamServerRow(s, published, place)).join('\n')}
+<div class="hint">${escape(WHAT_RUNS_HERE)}</div>
 ${add}`;
 }

@@ -22,13 +22,15 @@ import { escapeHtml } from './escapeHtml';
  * <p>`qconsults` is **Active questions** (S4): it REPLACED the `questions` region
  * that drew "A review is waiting on you", so a question waiting on the person is drawn once — beside whatever the
  * consultants answered — and stays where that region stood, first and never collapsible.</p>
+ *
+ * <p>`teamServers` is the one on the Settings page: a CLI that is being updated moves its card every few seconds, and the page around it must stay usable.</p>
  */
-export const LIVE_REGION_IDS = ['qconsults', 'designGates', 'architectureGates', 'manualTests', 'notifications'] as const;
+export const LIVE_REGION_IDS = ['qconsults', 'designGates', 'architectureGates', 'manualTests', 'notifications', 'teamServers'] as const;
 export type LiveRegionId = (typeof LIVE_REGION_IDS)[number];
 export type Regions = Readonly<Record<LiveRegionId, string>>;
 
 /** Every region empty — what a paint key is built with, so a live change can never move the key. */
-export const BLANK_REGIONS: Regions = { qconsults: '', designGates: '', architectureGates: '', manualTests: '', notifications: '' };
+export const BLANK_REGIONS: Regions = { qconsults: '', designGates: '', architectureGates: '', manualTests: '', notifications: '', teamServers: '' };
 
 /**
  * The webviews a section can be drawn on — the list every page-wide test iterates.

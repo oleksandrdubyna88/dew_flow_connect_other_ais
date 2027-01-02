@@ -400,6 +400,21 @@ export class DomElement {
 
   get parentElement(): DomElement | undefined { return this.parent; }
 
+  get parentNode(): DomElement | undefined { return this.parent; }
+
+  /** Puts a node before one of this element's children, from wherever it was. */
+  insertBefore(node: DomElement, before: DomElement): DomElement {
+    node.remove();
+    const at = this.childNodes.indexOf(before);
+    if (at < 0) {
+      throw new Error('insertBefore was given a node that is not a child of this element');
+    }
+    node.parent = this;
+    this.childNodes.splice(at, 0, node);
+
+    return node;
+  }
+
   setPointerCapture(pointerId: number): void { this.captured.push(pointerId); }
 
   /** This element's own listeners for an event — the document runs them on the way up. */
@@ -408,6 +423,36 @@ export class DomElement {
   }
 
   focus(): void { this.document.activeElement = this; }
+
+  /** Whether that element is this one or inside it. */
+  contains(other: DomElement): boolean {
+    return other === this || (other.parent !== undefined && this.contains(other.parent));
+  }
+
+  /** The `data-*` attributes under the names a browser gives them, read and written through to the attributes. */
+  get dataset(): Record<string, string | undefined> {
+    const attribute = (name: string | symbol): string => `data-${String(name).replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
+
+    return new Proxy<Record<string, string | undefined>>({}, {
+      get: (_, name) => this.getAttribute(attribute(name)) ?? undefined,
+      set: (_, name, value) => { this.setAttribute(attribute(name), String(value)); return true; },
+      deleteProperty: (_, name) => { this.removeAttribute(attribute(name)); return true; },
+    });
+  }
+
+  /** Where the caret was put. */
+  caret: readonly [number, number] = [0, 0];
+
+  get selectionStart(): number { return this.caret[0]; }
+
+  get selectionEnd(): number { return this.caret[1]; }
+
+  setSelectionRange(start: number, end: number): void { this.caret = [start, end]; }
+
+  get type(): string { return this.getAttribute('type') ?? ''; }
+
+  /** A select's options. */
+  get options(): DomElement[] { return this.querySelectorAll('option'); }
 
   /** A press, as a browser delivers it: here, every ancestor, then the document. */
   click(): void { this.document.dispatch('click', this); }

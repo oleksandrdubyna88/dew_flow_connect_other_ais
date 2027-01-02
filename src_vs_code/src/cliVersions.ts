@@ -95,6 +95,25 @@ export function versionSourceFor(runtime: string, platform: Platform, arch: Arch
   return npmPackage === undefined ? undefined : { kind: 'npm', package: npmPackage };
 }
 
+/** .NET's words for a platform, whose middle part (`musl`) says nothing about where a version is published. */
+const DOTNET_PLATFORM = /^(linux|osx|win)-(?:.*-)?(x64|arm64)$/;
+const SYSTEMS: Readonly<Record<string, Platform>> = { linux: 'linux', osx: 'darwin', win: 'win32' };
+
+/**
+ * The same for a CLI on a Team server, whose platform is named in .NET's words: `linux-x64`, `linux-musl-arm64`.
+ *
+ * <p>Claude and codex publish one number for every platform, so an older server, which does not name its own, still gets an answer for those.</p>
+ */
+export function versionSourceOn(platform: string, runtime: string): VersionSource | undefined {
+  const named = DOTNET_PLATFORM.exec(platform);
+  if (named !== null) {
+    return versionSourceFor(runtime, SYSTEMS[named[1]!]!, named[2] as Arch);
+  }
+  const source = versionSourceFor(runtime, 'linux', 'x64');
+
+  return source?.kind === 'manifest' ? undefined : source;
+}
+
 /**
  * The version out of whatever a CLI prints for `--version`.
  *

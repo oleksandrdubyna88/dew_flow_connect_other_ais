@@ -67,6 +67,8 @@ import { ClaudeProbeCache } from './claudeProbeCache';
 import { ConsultPromptFile } from './consultPromptFile';
 import { QconsultHost, isQconsultCallerKey, type QconsultWriteHooks } from './qconsultHost';
 import { isQconsultCommand } from './qconsultWrite';
+import { commandOf } from './teamManageView';
+import { type KnownModels, NO_MODELS, teamServerManage } from './teamServerManageHost';
 import { RoundsLogCache } from './roundsLogCache';
 import { RoundCountsCache } from './roundCountsCache';
 import { PLAN_PRICES_SETTING, type PlanPriceRefusal, planPricesFrom, savePlanPrice } from './planPrice';
@@ -495,6 +497,26 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     stale: boolean;
     contract?: number | undefined;
   }> = {};
+
+  /** What an admin changes on a Team server from its card: the presses, the ticks not saved yet, and the watch over a running update (issue #1292). */
+  private readonly teamManage = teamServerManage({
+    server: (id) => this.serverNamed(id),
+    catalog: (id) => this.catalogs[id]?.catalog,
+    amend: (id, change) => {
+      const held = this.catalogs[id];
+      if (held?.catalog !== undefined) {
+        this.catalogs[id] = { ...held, catalog: change(held.catalog) };
+      }
+    },
+    refresh: (id) => this.refreshCatalogAnew(id),
+    newest: (runtime, platform) => this.reads.newestOn(platform, runtime),
+    models: () => this.knownModels,
+    showing: () => this.settingsTab.view?.visible === true,
+    repaint: () => { void this.fill(); },
+  });
+
+  private knownModels: KnownModels = NO_MODELS;
+
   /**
    * What this window runs on — Windows, WSL2, WSL1, a native Linux host or a Mac — asked of the kernel ONCE, when the panel is
    * made, and never rejecting (`hostKind`). The Models cards read it through the state (a Vibe card on a native Linux host
@@ -1783,6 +1805,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   dispose(): void {
     settleEverything(this.inFlight);
     this.reads.dispose();
+    this.teamManage.dispose();
     this.consultantHealth.dispose();
     this.backup.dispose();
     this.rolesRedraw.dispose();
@@ -1904,6 +1927,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // write reads the rows afresh, so a hidden row is never dropped by one. The Models cards are priced per ROW from every
     // row (`cardPrices`), so this list no longer decides prices.
     const shown = vendors.filter(isReviewerRow);
+    this.knownModels = { codex: known.codexModels, agy: known.agyModels, claude: this.claudeProbes.answer(vendors, settings.consult) };
     const state = {
       settings,
       vendors: shown,
@@ -1967,7 +1991,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       // than cached — so awaiting this would put that whole cost on every repaint. It repaints when
       // it lands. (codex and gemini UxDxPerformance, this round.)
       enginesByEndpoint: this.consultEnginesAnswer(settings.consult),
-      teamServers: this.teamServerStates(config),
+      teamServers: this.teamServerCards(config, settingsOpen),
       providers: this.providerHealth(),
       // From the person's own settings, exactly as the COMMAND reads it — not through the per-side
       // reader beside it. These are person-level by design (`chatSettings.ts` says so, and none of
@@ -3120,6 +3144,19 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
           await this.removeTeamServer(id);
         }
         break;
+      case 'updateTeamCli':
+      case 'backTeamCli':
+      case 'foldTeamModels':
+      case 'tickTeamModel':
+      case 'defaultTeamModel':
+      case 'addTeamModel':
+      case 'saveTeamModels':
+        // Not awaited: the server may take seconds, and the card says meanwhile what it was asked.
+        void this.teamManage.press(command, id);
+        break;
+      case 'copyTeamCliCommand':
+        await this.copyTeamCliCommand(id ?? '', from);
+        break;
       case 'savePlanPrice':
         // `<server>/<vendor>|<what was typed>` from Setup › Team servers (story 6.2); the render below draws the refusal, if any.
         await this.savePlanPrice(id ?? '');
@@ -3429,6 +3466,13 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     });
   }
 
+  /** The same with what the cards on the Settings page draw beside it. */
+  private teamServerCards(config: vscode.WorkspaceConfiguration, settingsOpen: boolean): TeamServerState[] {
+    const states = this.teamServerStates(config);
+
+    return settingsOpen ? states.map((state) => ({ ...state, manage: this.teamManage.shown(state.server.id) })) : states;
+  }
+
   /** This side of the machine, as a key component. Always this side's own — see `TokenFact`. */
   private sideKeyHere(): string {
     return sideKey(thisSide(this.context.globalStorageUri));
@@ -3537,6 +3581,16 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     // messages, and the button would then never confirm with nothing anywhere saying why.
     // To the page that asked: the button that was pressed is on it.
     from.post({ type: 'copied', id }, 'the panel could not be told that a phrase was copied');
+  }
+
+  /** The command that updates a CLI on the server's own machine. Its id is `["<server>","<cli>"]`; the words are this extension's, never the page's. */
+  private async copyTeamCliCommand(id: string, from: SurfaceSlot): Promise<void> {
+    const command = commandOf(/"([a-z]+)"\]$/.exec(id)?.[1] ?? '');
+    if (command.length === 0) {
+      return;
+    }
+    await vscode.env.clipboard.writeText(command);
+    from.post({ type: 'copied', command: 'copyTeamCliCommand', id }, 'the panel could not be told that a command was copied');
   }
 
   /**
@@ -4479,6 +4533,17 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
     return asking;
   }
 
+  /** The catalog as the server gives it from now on: one that was asked for before this call may be from before a change. Draws it. */
+  private async refreshCatalogAnew(serverId: string): Promise<void> {
+    const server = this.serverNamed(serverId);
+    if (server === undefined) {
+      return;
+    }
+    await this.catalogFlight.get(serverId);
+    await this.catalogFor(server, false, true);
+    await this.fill();
+  }
+
   /** What the last catalog refresh learned about a server, while it is still fresh. */
   private freshPrepared(serverId: string): Prepared | undefined {
     const held = this.prepared[serverId];
@@ -4497,6 +4562,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
   /** Everything this side remembers about one server, gone: signed out of, or removed. */
   private forgetTeamServer(serverId: string): void {
     delete this.catalogs[serverId];
+    this.teamManage.forget(serverId);
     this.prepared = PanelProvider.without(this.prepared, serverId);
     this.teamUsage.evictServer(serverId);
   }
