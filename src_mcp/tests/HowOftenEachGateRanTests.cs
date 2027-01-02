@@ -73,6 +73,17 @@ public sealed class HowOftenEachGateRanTests : IDisposable
         Stops()["consask"].Count.Should().BeNull("a nought would say that nobody asked");
     }
 
+    [Fact]
+    public void A_database_that_will_not_read_is_74_and_no_numbers()
+    {
+        File.WriteAllText(_dir.At(RoundsDb.FileName), new string('x', 4096));
+
+        var (code, output, _) = OneShotProcess.Run(_dir, "--gate-counts");
+
+        code.Should().Be(74);
+        output.Trim().Should().BeEmpty("a nought would say that nothing ran");
+    }
+
     [Theory]
     [InlineData(65, "--now", "yesterday")]
     [InlineData(65, "--now")]
