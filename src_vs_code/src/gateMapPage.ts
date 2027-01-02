@@ -7,7 +7,7 @@ import { escapeHtml } from './escapeHtml';
 import type { CountedStore, GateCounts, StopCount } from './gateCounts';
 import { type Asked, factsOf, type MapSettings, type Stop, type StopFacts, STOPS } from './gateMapModel';
 import { type Ending, ENDINGS, filled, mapWords, type MapWords, type StopKey } from './gateMapWords';
-import { HELP_LANGUAGE_LABELS, HELP_LANGUAGES, type HelpLanguage } from './helpContent';
+import { HELP_LANGUAGE_LABELS, HELP_LANGUAGES, type HelpLanguage } from './helpSource';
 import { TEXT_CONTROLS_CSS, textControlsHtml, textControlsScript, textControlsStyle, type TextSettings } from './textControls';
 
 export interface MapView extends MapSettings {
