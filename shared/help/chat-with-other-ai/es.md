@@ -69,7 +69,7 @@ El chat muestra lo que ha costado la conversación hasta ahora. Un `~` indica qu
 
 **`Ctrl+Alt+A` no hace nada en un terminal.** Su propio ajuste `terminal.integrated.commandsToSkipShell` impide que el atajo funcione. Añada `coai.askFromTerminal` a esa lista. Si es uno de sus ajustes de usuario, coai se ofrece a hacerlo.
 
-**No se tomó la pregunta.** Ya está respondida, o dos sesiones de esta carpeta esperan una respuesta. El mensaje dice cuál es el caso.
+**No se tomó la pregunta.** Ya está respondida, o dos sesiones de esta carpeta esperan una respuesta. El mensaje indica el motivo.
 
 **Ningún modelo puede responder.** Marque **chat** en un modelo de la pestaña **Models**, y compruebe que su propio programa tiene la sesión iniciada.
 

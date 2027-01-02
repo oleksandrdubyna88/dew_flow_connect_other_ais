@@ -1,6 +1,6 @@
 <!-- en: 5a9b3d243035 -->
 <!-- words: fragmento, snippet, AGENTS.md, CLAUDE.md, GEMINI.md, instrucciones, reglas, convenciones, git url, enseñar, decir, pegar, desactualizado, puertas, controles, gates -->
-# A continuación: diga a su IA que use las puertas
+# A continuación: diga a su IA que use los controles
 
 ## whatItIs
 
@@ -10,9 +10,9 @@ El fragmento de coai («coai snippet») es un texto corto para el archivo `AGENT
 
 Dice lo siguiente:
 
-- El trabajo pasa por las puertas («gates») en este orden: plan, código, pruebas y después el pull request. La revisión de coai se suma a la que hace la propia IA.
+- El trabajo pasa por los controles («gates») en este orden: plan, código, pruebas y después el pull request. La revisión de coai se suma a la que hace la propia IA.
 - Si el resultado de un trabajo es un documento, la IA envía ese documento a `review_document`. Un plan grande, de tres épicas o más, recibe al final una revisión del conjunto, con `review_feature`.
-- Cada plan dice si cambia la interfaz de usuario o la arquitectura. Un sí abre la puerta de diseño o la de arquitectura: la IA dibuja dos o tres variantes, y se elige una antes de escribir el código.
+- Cada plan dice si cambia la interfaz de usuario o la arquitectura. Un sí abre el control de diseño o el de arquitectura: la IA dibuja dos o tres variantes, y se elige una antes de escribir el código.
 - En momentos fijos la IA pide consejo a otro modelo con `cons`: antes de un plan, cuando está escrito, antes de los dibujos y antes de las pruebas manuales.
 - Lo que ningún programa puede comprobar, la IA se lo trae a usted como pruebas manuales. Mientras espera una prueba así anterior a la publicación, no fusiona nada (merge).
 - Antes de hacerle una pregunta a usted, la IA pregunta a otros modelos, con `cons` o `consask`. A menudo ellos pueden responderla.
@@ -48,7 +48,7 @@ Pulse **Update the snippet** (actualizar el fragmento), o ejecute **ConnectOther
 
 ## whatCanGoWrong
 
-**La IA no usa las puertas.** Nada puede obligarla. Mire si el fragmento está en el repositorio, si `CLAUDE.md` tiene la línea `@AGENTS.md` y si la IA muestra las herramientas de coai. Después empiece una conversación nueva.
+**La IA no usa los controles.** Nada puede obligarla. Mire si el fragmento está en el repositorio, si `CLAUDE.md` tiene la línea `@AGENTS.md` y si la IA muestra las herramientas de coai. Después empiece una conversación nueva.
 
 **El fragmento es antiguo, pero no hay botón.** Un fragmento anterior a la versión 21 no tiene marca de cierre. Copie el nuevo y sustituya a mano todo el bloque antiguo.
 
