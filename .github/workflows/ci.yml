@@ -461,6 +461,7 @@ jobs:
         working-directory: src_vs_code
         run: |
           npm run bundle
+          node scripts/help-in-package.mjs
           ./node_modules/.bin/vsce package --no-dependencies
 
   # The one job that runs a REAL VS Code. the tests module notes carried twelve rows ending

@@ -64,8 +64,8 @@ public sealed class McpContractTests : IDisposable
             names.Should().BeEquivalentTo(
                 ["providers", "open", "review_plan", "review_code", "review_tests", "review_document", "review_feature", "resolve",
                  "status", "ask_human", "cons", "cons_close", "consask", "roles", "conventions", "validate_work", "start_role", "role_status", "role_cancel", "start_work", "work_status", "work_cancel", "review_variants", "show_variants", "variant_choice",
-                 "show_manual_tests", "manual_test_result", "record_manual_skip", "close_manual_tests"],
-                "the twenty-nine tools (the gates' three since issue #1174, the manual tests' four since issue #1264), unprefixed — the client's `coai` namespace is the only one — with the renamed three under their v2 names and the v1 names not listed");
+                 "show_manual_tests", "manual_test_result", "record_manual_skip", "close_manual_tests", "help"],
+                "the thirty tools (the gates' three since issue #1174, the manual tests' four since issue #1264, `help` since #1275), unprefixed — the client's `coai` namespace is the only one — with the renamed three under their v2 names and the v1 names not listed");
         }
         finally
         {

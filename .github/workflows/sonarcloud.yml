@@ -247,24 +247,7 @@ jobs:
       #     boundary it holds is proven by planting a violation and seeing it refused. So a new rule
       #     arrives at the gate as 0 % of the new code (PR #1148). Analysis stays ON.
       #
-      #   sonar.cpd.exclusions    + src_vs_code/src/help{Content,Ru,Uk,De,Es}.ts
-      #     The help catalogue is five files holding the SAME 23 article ids, each with the same six
-      #     fields, because a translation pass has to be a file reviewable on its own —
-      #     `helpContent.ts` says so where `TRANSLATIONS` is declared, and the alternative it rejects
-      #     is one literal nobody can edit without breaking a quote. To the copy-paste detector that
-      #     parallel shape IS duplication: measured on main, `helpContent.ts` is 69.8 % duplicated
-      #     and each translation carries ~185 duplicated lines.
-      #     The whole project sits at 2.6 % and passes the overall gate, so this was invisible until
-      #     somebody edited a translation: then those lines are NEW code, the duplicated block around
-      #     them is counted with them, and the new-code gate reads 64 % against a limit of 3 %. It
-      #     would fire on every future translation change and on no real defect — a number about the
-      #     file layout rather than about the change, exactly like the coverage entry above.
-      #     This stops CPD only; every rule, hotspot and coverage measure still applies to these
-      #     files. Take it out the day the catalogue stops being one file per language.
-      #     What guards the thing CPD cannot see here — a translation that has silently gone stale —
-      #     is `helpCoverage.test.ts`, and only partly: it proves every article exists in every
-      #     language, not that it still says what the English says. the "a stale translation is invisible" plan
-      #     is the open plan for that half.
+      #   sonar.cpd.exclusions
       #   securityLane.generated.ts is emitted entirely from shared/security-lane.json during
       #     prepare:gate. Its repeated data rows are the catalog, not copied application logic.
       #     Exclude only this generated artifact from CPD; normal analysis still applies.
@@ -290,7 +273,7 @@ jobs:
             /d:sonar.host.url="https://sonarcloud.io" \
             /d:sonar.cs.vscoveragexml.reportsPaths="coverage/*.xml"             /d:sonar.javascript.lcov.reportPaths="coverage/extension.lcov"             /d:sonar.typescript.lcov.reportPaths="coverage/extension.lcov" \
             /d:sonar.exclusions="**/bin/**,**/obj/**,artifacts/**,**/node_modules/**,src_mcp/tests_fakecli/**,src_vs_code/scripts/**,.claude/hooks/**" \
-            /d:sonar.cpd.exclusions="src_vs_code/src/helpContent.ts,src_vs_code/src/helpRu.ts,src_vs_code/src/helpUk.ts,src_vs_code/src/helpDe.ts,src_vs_code/src/helpEs.ts,src_vs_code/src/securityLane.generated.ts,src_vs_code/src/runtimeCapabilities.generated.ts" \
+            /d:sonar.cpd.exclusions="src_vs_code/src/securityLane.generated.ts,src_vs_code/src/runtimeCapabilities.generated.ts" \
             /d:sonar.issue.ignore.multicriteria="e1,e2,e3" \
             /d:sonar.issue.ignore.multicriteria.e1.ruleKey="typescript:S1523" \
             /d:sonar.issue.ignore.multicriteria.e1.resourceKey="src_vs_code/src/test/**" \

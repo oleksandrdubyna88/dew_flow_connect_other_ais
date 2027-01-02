@@ -7,7 +7,7 @@ import { GATE_MAP } from '../gateMap.generated';
 import { STOPS } from '../gateMapModel';
 import type { GateMapHost } from '../gateMapPanel';
 import { mapWords, type StopKey } from '../gateMapWords';
-import { HELP_LANGUAGES, type HelpLanguage } from '../helpContent';
+import { HELP_LANGUAGES, type HelpLanguage } from '../helpSource';
 import { logPlaceOf } from '../logPlace';
 import { type CoaiSettings, settingsFrom } from '../settingsShape';
 import { type Vendor, vendorsFrom } from '../vendors';
