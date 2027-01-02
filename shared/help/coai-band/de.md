@@ -49,6 +49,6 @@ Wenn die Leiste nichts von coai lesen kann, zeigt sie eine Zeile mit dem Grund u
 - **„setsid is missing“** (setsid fehlt): Installieren Sie das Paket `util-linux`.
 - **„coai-mcp took longer than 3 s“** (coai-mcp brauchte länger als 3 Sekunden): Der Computer ist beschäftigt. Die Leiste versucht es von selbst noch einmal.
 
-**Es ist gar keine Leiste da.** Vielleicht gibt es nichts zu zeigen. Fügen Sie einen Textbaustein hinzu, dann erscheint sie. Prüfen Sie auch, ob `COAI_BAND` auf `0` steht und ob die Sitzung schon vor dem Einrichten begonnen hat.
+**Es ist gar keine Leiste da.** Vielleicht gibt es nichts zu zeigen. Fügen Sie einen Textbaustein hinzu, dann erscheint sie. Steht `COAI_BAND` auf `0`, nehmen Sie diese Einstellung heraus. Hat die Sitzung schon vor dem Einrichten begonnen, starten Sie eine neue.
 
 **Ein Fehler bleibt stehen, obwohl Sie ihn behoben haben.** Er verschwindet 24 Stunden, nachdem er passiert ist. Die Leiste hat keinen Knopf, um ihn zu schließen.
