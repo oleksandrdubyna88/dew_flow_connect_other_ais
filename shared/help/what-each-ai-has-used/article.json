@@ -2,6 +2,20 @@
   "group": "log",
   "place": 30,
   "oldIds": [],
-  "covers": {},
-  "pictures": {}
+  "covers": {
+    "log:usage": "the tab **What each AI has used**",
+    "setting:coai.planPrices": "**Subscription prices**"
+  },
+  "pictures": {
+    "usage": {
+      "width": 1000,
+      "height": 621,
+      "page": "054ffac631627e09"
+    },
+    "rounds": {
+      "width": 1076,
+      "height": 268,
+      "page": "11a0f9616dfd66dd"
+    }
+  }
 }

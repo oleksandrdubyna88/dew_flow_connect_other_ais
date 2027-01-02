@@ -1,35 +1,67 @@
+<!-- words: log, history, rounds, filter, search, export, csv, conversations, consultations, questions, missing, blind spots, team server, administrator, database, recent rounds -->
 # The log: Show review rounds
 
 ## whatItIs
 
-**Show review rounds** is the page that holds everything that has already happened. It opens from the list icon in the ConnectOtherAIs sidebar's title bar and from the command palette. It has seven tabs: **Rounds**, **Conversations**, **Consultations**, **Questions** — every question put to consask, its models on expand — **Gates** — the design and architecture files that do not wait for you, with what was chosen — **What each AI has used** and **What it keeps missing** — and, for an administrator of a Team server, an eighth, **Team server**.
+Show review rounds is the page with everything that other models did for you: reviews, chats, advice, answers and costs. What runs now is there too.
 
-**Team server** appears only for an administrator of a Team server this side is signed in to: the server's own admin list decides, and it refuses the company view to anyone else. It shows who on the team spent what on that server — the launches, the tokens and the people, a card per person that opens on a per-vendor table, and a card per vendor. The window chips choose **Today**, **Week**, **Month** or **Year** — the server's own windows, trailing and in UTC — and **Refresh** asks again at once; otherwise it asks every minute while the tab is open. Search and sort stay as you left them when the figures move. It counts launches, not rounds: one round launches several reviewers. From Team server 0.11.0 each card shows the person's name and when they were **last seen** — to the hour, as the server records it — and the search matches names as well as emails; a collapsed **Signed in, no recorded runs in this window** list names who is signed in and spent nothing. **~$** is worked out per model at its public list price, a vendor's own reported cost used where it gave one; a model no list prices is a dash and makes its total a floor, marked **≥**, and since the server reports no cached tokens yet, cache-heavy input is overstated. A chart draws **launches per day** for the last 30 UTC calendar days — not the Month window — with a legend and the numbers under **The numbers**. An older server shows none of these: the summary, the vendors, the chart and the signed-in list each say *needs Team server ≥ 0.11.0* in its place, and a card leaves out **last seen** and shows ~$ as a dash unless the vendor reported its own cost — never a zero. Under the vendors, **Rounds** are counted by the server itself, per vendor, by the round id each client sends: over the last **5 h**, **24 h** and **7 d**, whatever window is chosen. Beside them, over 7 d: the **runs without a round** (launches whose client sent no round id — a coai-mcp older than 0.49.0, or another caller of the server's API, or a line the server wrote before it read the round id — counted apart and never guessed into a round), the retries, repairs and follow-ups the client asked for, the cancelled launches and the **budget refusals** (a review the server ended at its start because the caller could no longer wait). A server older than round counting shows *count unavailable* there, never 0.
-
-Under the rounds, **Vendor gauges**: for each vendor whose account the server reads after each job (codex today), the vendor's own numbers, one line per window it reports — `codex (weekly): 37 % used · resets Thu 07:00 · seen 12 min ago`. A window the vendor does not report is not drawn; *stale* means a later read failed and the numbers are the last it said; once a reset time passes with no newer reading the line says *reset time passed; availability unverified* — the quota coming back is never assumed from the clock or the percentage. Beside each window, **rounds per 1 %**: the rounds the server counted while the window's percentage climbed, over how far it climbed (counted from one rise to the next, so readings where the percentage stayed the same keep their rounds), pooled over the last ten such climbs (all their rounds over all their rise) — or *unavailable* with the reason (the window reset, a reading is missing or stale, there are fewer than two readings, the percentage has not risen yet, no round ran between the readings, or a launch sent no round id), or *hidden*: for codex it is hidden while the account can also be used directly outside coai, which no ledger counts, and the gauge itself is still shown. A model card whose row runs on a Team server shows the same reading, naming the server; a local codex card says this machine does not read the gauge.
+It has seven tabs. The administrator of a Team server sees one more.
 
 ## why
 
-The sidebar shows only what waits on you now — the gate files. "What happened" is a different question — a log, which wants filters, sorting, search and more than one page — and it is five questions rather than one: what the gate decided, what the chats cost, whether consulting helped, what it all cost, and what the AI keeps failing to see for itself.
+A review takes minutes, and your AI tells you only the result. In the log you see who checked the work, what was found, what your AI accepted and what it cost.
 
 ## setup
 
-Nothing to set up. The page reads what the server has recorded, and advances by itself while a round runs without losing your sort, your filters or your search.
+There is nothing to set up. To open the log, press the list button at the top of the ConnectOtherAIs sidebar. You can also run **ConnectOtherAIs: Show review rounds** from the command palette.
 
 ## usage
 
-**Rounds** opens on today. The toolbar has a search box — subject, branch, repository, reviewers, models — **From** and **To**, which take a time as well as a day, **Today**, **All dates** to drop the range, a filter each for repository, branch, stage, status, verdict and vendor, and **Clear**, which takes the search, the dates and every filter off at once. **Export selected…** and **Clear selection** are for the rows you tick. Two hundred rows are shown at a time, and **◀ Newer** and **Older ▶** move a page. Click a column to sort, a row to see its reviewers.
+**Rounds** shows one row for each review. It opens on the reviews of today.
 
-**Conversations** is the same table for your chats: its **Round** column is **Turn** and its **Reviewers** column is **Who answered**, and what a conversation has no answer for — repository, branch, stage, verdict, findings, the tick-boxes and the export — is hidden rather than shown empty. **Today**, **Week**, **Month**, **Year** and **All** choose the period.
+![rounds] The tab Rounds with four reviews. The newest one still runs. More columns are at the right
 
-**Consultations** has the same period buttons and a row per consultation: when it started, its kind and what it was for, who asked whom, where, how many turns, how it ended and the outcome, what it cost, what was asked and what was advised. A row nobody has decided yet — no outcome, or one that lapsed — has **record…**, which asks *Solved*, *Not solved* or *Abandoned* and then an optional sentence for the log; Escape at either step leaves it open. A failed consultation has none, because it produced no advice to have a verdict about. The newest two hundred are shown, and the page says so when there are more.
+- **All dates** shows the older ones too. **From** and **To** take a day and a time.
+- Search, or pick a repository, a branch, a stage, a status, a verdict or a vendor. **Clear** removes all of it.
+- Scroll the table to the right to see the time, the tokens, the cost and the reviewers.
+- Press the name of a column to sort. Press a row to see its reviewers and what they found.
+- **took** under a finding means that your AI accepted it. **declined** means that it was rejected, and the reason stands beside it.
+- **Took** in the table has two times: how long the reviewers needed, and how long the answers to the findings took.
 
-**What each AI has used** is the spending, and has an article of its own. **What it keeps missing** counts, over the period you choose, the findings the AI took — by category, by reviewer role and by vendor, in the columns *taken*, *of* and *%* — because an accepted finding is something it had not seen and then agreed was worth having. Under the counts, *Rejected, and raised again anyway* lists the disagreements it is still defending: rejected with a reason, and raised again by another reviewer.
+![opened] A review that is opened: two reviewers, one finding accepted and one rejected
+
+**Conversations** shows your chats with other models in the same table, one row for each turn.
+
+**Consultations** shows each time your AI was stuck and asked for advice: who asked whom, the problem, the advice and the cost. Press **record…** to write down how it ended, if your AI did not.
+
+**Questions** shows each question that other models answered before you were asked. Open a row to see the answer of each model.
+
+**Gates** shows the drawings that were decided: what was chosen, when and by whom.
+
+**What each AI has used** shows tokens, money and time. It has an article of its own.
+
+**What it keeps missing** counts the findings that your AI accepted, by kind, by role and by model. An accepted finding is something your AI did not see itself. Under it are the findings that were rejected and then raised again. Use this to improve the instructions of your project.
+
+![missing] What the AI keeps missing, counted over a month
+
+On four tabs you choose a period, such as **Today**, **Week** or **Month**.
+
+**To export rounds,** press **Export** at the end of a row. For more rows, tick them and press **Export selected…**. The box in the head of the table ticks every row that the filters match. You get a CSV file with one line for each finding, for a program such as Excel.
+
+**The databases.** Above the table there is a card for each database of rounds: this window, the other side of this PC (Windows or WSL), and the servers that are open in your terminals. Press a card to see its rounds. A server is asked only when you press **Ask now**. Only the database of this window can be changed. The others are marked **read only**.
+
+![databases] Three databases. The one with the tick is shown
+
+**Team server** is for an administrator of a Team server. It shows who in the team used how much: a card for each person, a card for each vendor, and the runs of the last 30 days. Choose **Today**, **Week**, **Month** or **Year**, search for a person, and press **Refresh** to ask again. Other people do not see this tab.
+
+![team] The tab Team server, as an administrator sees it
 
 ## whatCanGoWrong
 
-**A tab says it is reading until it has something**, and then says what went wrong if nothing arrives, rather than staying blank — a blank tab is also what a push that never arrived looks like.
-
-**What it keeps missing is counted by the server.** A `coai-mcp` older than 0.37.0 cannot split it by period, and the tab says so and shows all time rather than passing all time off as today. *Nothing decided in this period* and *Nothing decided yet* are different sentences: the first means a wider period, or All, would show something.
-
-A date typed into From or To is your own range, so no period button is marked on Conversations while it is on.
+- **The table is empty.** It opens on today. Press **All dates**.
+- **Your AI says it reviews, but no round runs here.** It may write to another database. Look at the cards above the table and press the other one.
+- **“Claude Code does not use this folder.”** This window reads an old folder. Press **Where the data is…** and choose the folder of Claude Code there.
+- **A round says interrupted.** The server was stopped while the round ran. Ask your AI to run the review again.
+- **A round says “skipped — did not block”.** No review was run, and the work went on. Open the row to read why.
+- **A card cannot be pressed.** The other side does not run, or its server is too old. The card says which, and its tooltip says what to do.
+- **The export wrote nothing.** The findings of a round could not be read. The message names the rounds. Open them and try again.

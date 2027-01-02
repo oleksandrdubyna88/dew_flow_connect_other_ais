@@ -1,35 +1,52 @@
-# What each AI has used: tokens, money and time
+<!-- words: cost, money, tokens, price, spending, subscription, plan, usage, dollars, budget, time -->
+# What each AI has used
 
 ## whatItIs
 
-The **What each AI has used** tab of **Show review rounds**. A bar per vendor over a day, a week, a month or a year — **Today**, **Week**, **Month** and **Year** above the bars choose which, Today by default: tokens in and out, **money**, how many runs, how many failed, total and average time — and one line at the bottom totalling every vendor. Chat turns are counted too, and they have a section of this tab to themselves: **Reviewers** above, a rule, then **Chat** — a card per vendor AND model, in the shape of the **Reviewers** cards above it, since a conversation switches model and a rate belongs to a model. Each chat card carries both rates, what it cost in the window, what it has cost **all time** whatever window is chosen above, and two counts: **Asked**, how often *take the question* and *add the question* were used, and **Opened**, how often a chat was opened at all by any of its six doors. Each section totals itself, because the two ledgers are written by different programs and must not be added up by eye. Under both sections a second rule and one more line add the two ledgers together, because *what has this cost me* is one question whichever half of the product spent it. Chat turns also appear, turn by turn, in the **Conversations** tab of the same page.
+This tab of the log shows how many tokens, how much money and how much time each model used. It counts reviews, consultations, questions and chats.
 
 ## why
 
-A review panel spends real money on every round, and the question "what has this cost me this month" cannot be answered from a session file — sessions are rewritten as rounds advance and hold one branch each.
+Every review costs something. Here you see which model is expensive, which one fails often, and whether a second reviewer is worth its price.
 
 ## setup
 
-Nothing to set up for the tokens: the server appends one line per reviewer to `usage.jsonl` in its data directory, and this tab reads it.
+You do not have to set anything. Tokens are counted by themselves. For money, coai uses the public price list of each model.
 
-For MONEY there is nothing to set up either: every model the extension knows is priced at its **public list price** — OpenRouter's model list first, LiteLLM's public price file for what OpenRouter has not listed — per million tokens in, cached and out, with a long-context tier where the list states one. That is what the tokens would have cost through an API, not what you were billed, which is why the figure keeps its tilde. A rate YOU type under **Price** on that model's card on **Models**, in Settings (**$ / 1M in**, **$ / 1M out**) wins over the list for that row's own lines — for a negotiated price, or a list that is behind. A model no list knows and no rate prices makes its money a floor, **≥**; a dash is only ever *nothing priced at all*.
+You can enter your own numbers:
+
+- **The price of a model.** Open **Settings**, then **Models**, and open **Price** on the card of the model. Your price is used instead of the public one.
+- **The price of a subscription on a Team server.** Open **Settings**, **Setup**, **Team servers**, and find **Subscription prices**. Enter what the plan costs in a month and press **Save price**. It is only used to show what share of the plan one round takes. `0` removes the price.
 
 ## usage
 
-**Rounds** comes first. Above the window buttons, a block of its own: per vendor row, how many review ROUNDS ran in the last **5 h**, **24 h** and **7 d** — trailing from now, not since midnight — the 7 d rounds by stage (plan, code, document, feature), the consultations, questions and chat turns that spent the same vendor beside them, reviewers per round, the median output per launch (per recorded turn where a line can hold more than one launch), tokens in / cached / out / reasoning and the money over 7 d, and `~$` per round. Consultation money is divided by consultations, not by ledger lines: a consultation can take several turns and each turn is a line, so the figure reads *per consultation*. A line with no consultation id counts one each — a line written before the consultation field existed, a consultant **Check**, and a consultation refused before its launch — and the label then reads *per consultation (some lines per turn)*; the tooltip names which of the three are in the window. Under each row a line per model — a model changed inside the window is two lines, so the day it changed is visible — and a line per kind beside the rounds. A **probe** is `coai-mcp --probe-api --model` run from a terminal: each paid completion of its request matrix is a line of that kind, beside the rounds and never one of them. **Every paid launch is its own ledger line** for a row run on this machine: a repair, a follow-up in the same conversation and a retry after a rate limit each write one, sharing the `turn` id of their turn — so the runs below count them. A Team-server row's line here is its job's total — the server's own ledger has a line per launch, including an attempt moved to another account. An antigravity follow-up in the same conversation has its own line, but its usage may include the first launch's — not yet measured; a line written before coai-mcp 0.48.0 holds a repair or a follow-up summed into one. The counts come from `coai-mcp --round-counts-merged`, which counts both stores (this side's rounds database and the snapshot of the other side); a `coai-mcp` too old to know it, or a call that timed out, falls back to `coai-mcp --round-counts`, which counts this side only. They are read at most once a minute and sooner when a round, a consultation or a question ends; the tokens and money from the last seven days of the ledger. A count nobody has says *count unavailable* — an older `coai-mcp`, a database that would not open, a read that timed out — and never a zero. A ledger that exists and would not read is the same: *Tokens and money: unavailable*, with the reason, in every cell drawn from it, while the counts still show. Windows and WSL are *counted together*: the other side's coai-mcp writes a small snapshot of its last 7 days of rounds, `round-counts-snapshot.json`, after every round, and this side reads that file — never the other side's database, which is not opened across the boundary. The block names each store it counted — *Windows (this machine) and WSL (Ubuntu, as of 3 min ago)* — and each row's counts are the rounds of both stores; a count's tooltip and the *store* lines under a row show each store's part (a store is a place, not an account). A side with no snapshot yet (an older coai-mcp there), one that could not be read, or one written by a newer coai-mcp is *not included* with the reason — never a 0 — and a side that has been quiet for a week is 0 rounds *as of* its last write. Rounds the two stores hold with different contents are said, not reconciled. Tokens and money are both sides' usage ledgers. *launches per round* is the launch lines that carry a round key divided by the rounds those lines name; a keyed round with no such line is said apart, not averaged in, and with no such line at all the figure is a dash. A Team server's row is its own line, *ran on* that server. The same count sits on each model's card on **Models**: `7 days: 214 rounds · 31 consult turns · 5 h: 12`.
+Open **Show review rounds** and press the tab **What each AI has used**.
 
-**A failed reviewer is counted too.** A run that burned ninety seconds and answered nothing is exactly what a spending record must not hide, so every row carries its outcome and the failed count sits beside the tokens.
+![usage] The cards of two reviewers and one chat model, for one week
 
-**The tilde is load-bearing.** `$0.42` is what a vendor billed; `~$0.42` is what your own rate works out to. Claude reports its cost, Codex and Antigravity report tokens only — so those two are a tilde or a dash, never a bare figure. The total keeps the halves apart for the same reason: it reads `$0.18 + ~$0.31` rather than adding a fact to a calculation and presenting the sum as either.
+- **Today**, **Week**, **Month** and **Year** choose the time.
+- **Reviewers** has a card for each model that reviewed for you: tokens in and out, money, runs, failed runs and time.
+- **Chat** has a card for each model you talked to.
+- The last line adds both together.
 
-**Each line is priced at the model that answered it.** The money is worked out line by line: the rate you typed on a model’s card wins for that vendor’s lines; otherwise it is the public list price of the model that ANSWERED the line, so a model you have since switched away from keeps its own price. Cached input is priced at the model’s cached rate where the list states one, and a long-context rate applies only to the one request that crossed it. A line the vendor billed is never re-estimated, so a vendor that billed some lines and not others reads `$0.18 + ~$0.31`. A line no rate prices, or one whose usage was not captured, adds nothing and makes the money a floor, marked **≥**: `≥ ~$2.40` is at least that much, never the whole of it.
+Read the money like this:
 
-Below a dollar, money is shown to four decimals. A round that cost eight hundredths of a cent is a real number, and rounding it to `$0.00` says the panel is not counting.
+- `$0.42` is what the company charged.
+- `~$0.42` is an estimate from the price list. With a subscription you do not pay this sum.
+- `$0.18 + ~$0.31` is both: a part that was charged, and a part that is estimated.
+- `≥` means at least this much. For a part of the runs no price is known.
+- A dash means that nothing could be priced.
 
-**The ✕ on a card clears it from this chart**, after asking — a vendor's card in *Reviewers*, a vendor-and-model pair in *Chat*. Nothing is deleted from the ledger on disk: the card stops counting what is already recorded and comes back the next time that vendor runs, or that model answers. The *nothing chosen* chat row has no ✕, because there is no pair to forget.
+Above the cards there is the block **Rounds**. It shows for each model how many rounds it took part in during the last **5 h**, **24 h** and **7 d**, the tokens, the money and the cost of one round. Both sides of a PC, Windows and WSL, are counted together when both are known.
 
-**A Team server you are signed in to adds a block of its own**, under its name: its vendors' tokens, runs and failures as the SERVER counted them — it keeps the ledger, so nothing here recomputes it — and, when it has served both, how much went on reviews and how much on conversations. This tab is your own spending. An administrator of a Team server reads the whole company — who spent what — on the **Team server** tab of this page, which only an administrator is shown.
+![rounds] The block Rounds, with one line for each model. Scroll it to the right for the money
+
+To take a card out of the chart, press ✕ on it. The records stay on the disk. The card comes back when this model runs again.
 
 ## whatCanGoWrong
 
-Token counting is per vendor because one rule would be wrong for at least one of them: Codex folds cached tokens INTO its input count, Claude reports them BESIDE it, and Antigravity's thinking tokens sit inside its output count. Claude also reports the same run twice with different numbers; the aggregate one is used.
+- **A model shows a dash instead of money.** No public list knows its price. Enter the price on its card on **Models**.
+- **Claude shows a sum without `~`, and Codex does not.** Claude reports what a run cost. Other tools report only tokens, so their money is an estimate.
+- **The estimate is higher than your bill.** You have a subscription, or a cheaper contract. Enter your own price.
+- **“count unavailable” in the block Rounds.** The installed server is too old, or the database did not answer. Update coai-mcp in **Settings**, **Setup**.
+- **The numbers of the team are missing.** This tab is about you. What the whole team used is on the tab **Team server** of the log, and only an administrator of the server sees it.
