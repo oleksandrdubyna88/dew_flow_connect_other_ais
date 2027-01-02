@@ -51,7 +51,6 @@ export function gatePage(first = 'v1') {
     .replace('The sidebar shows gate files.', 'The cart names the price of the delivery.')
     .replace('Two lists replace two old ones.', 'The cart asks for the price as soon as the address is known.')
     .replace('The coai sidebar.', 'The cart page. The order page stays as it is.')
-    .replace('It is the clearest.', 'It is the clearest.')
     .replace('Two lists or one.', 'A line in the list, or a note under the total.').replace('Two lists are clearer.', 'The line is hard to miss.').replace('One list is shorter.', 'The list gets longer.')
     .replace('Space against clarity.', 'Room against clarity.').replace('The owner reads per gate.', 'A surprise at the end costs orders.');
   for (const [i, card] of CARDS.entries()) {

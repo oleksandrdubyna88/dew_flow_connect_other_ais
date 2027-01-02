@@ -37,7 +37,7 @@ export function namesOfThisPc(env = process.env) {
 
 /** Every real-looking thing in `text`, by its rule and place and never by its words: what was found may be a secret. An empty list lets the picture through. */
 export function leaksIn(text, names) {
-  const plain = text.replaceAll('&amp;', '&').replaceAll('&#39;', "'").replaceAll('&quot;', '"');
+  const plain = text.replaceAll('&#39;', "'").replaceAll('&quot;', '"').replaceAll('&amp;', '&');
   const said = names.filter((name) => plain.toLowerCase().includes(name.toLowerCase())).map((name) => `a name of this PC (${name.length} letters)`);
   for (const [what, pattern, isReal] of RULES) {
     for (const found of plain.matchAll(pattern)) { if (isReal(found)) { said.push(`${what}, ${found[0].length} letters at ${found.index}`); } }
