@@ -7,7 +7,7 @@ function pageOf(kit, tab) {
   const records = [
     ...[12, 14, 19, 25].map((m) => row(m, { code: 'reviewer-did-not-start', title: 'The reviewer Antigravity could not start.', detail: 'agy is not signed in.', cure: 'Run agy in a terminal and sign in.', subject: 'antigravity' })),
     row(95, { source: 'update', code: 'update-failed', title: 'The update of coai-mcp could not be downloaded.', detail: 'The network did not answer.', cure: 'Check the network and press Update again.' }),
-    row(300, { source: 'speech', code: 'model-missing', title: 'The speech model is not on this PC.', cure: 'Open Settings, Speech and Phrases, and download it.' }),
+    row(300, { source: 'pathWatch', code: 'missing', title: 'The backup folder was not found on this PC.', cure: 'Connect the drive, or choose another folder.' }),
     row(40, { class: 'confirmation', source: 'rounds', code: 'remove-vendor', title: 'Remove the model Kimi from the list?' }),
     row(61, { class: 'outcome', source: 'export', code: 'export-done', title: 'Two rounds were written to coai-rounds.csv.' }),
     row(200, { class: 'refusal', source: 'bugsKeys', code: 'bugz-key-needs-a-server', title: 'Set the Bugz server for this side first.' }),
