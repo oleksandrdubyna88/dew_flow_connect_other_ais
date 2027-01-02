@@ -39,7 +39,7 @@ cd src_vs_code && npm ci && npm test
   one stray stdout line while serving stdio is a protocol corruption that looks like a protocol bug.
   What is sanctioned is not a fixed list of two flags but a shape: a **one-shot CLI mode**, selected
   by `args[0]` before any transport is opened, that answers and exits and never speaks JSON-RPC at
-  all. Those are `--help`, `--version`, `--log`, `--round-counts`, `--round-counts-merged`, `--round-authors`, `--backfill-authors`, `--backup`, `--backup-status`, `--backup-restore`, `--findings`, `--findings-many`, `--ask-local`,
+  all. Those are `--help`, `--version`, `--log`, `--round-counts`, `--round-counts-merged`, `--gate-counts`, `--round-authors`, `--backfill-authors`, `--backup`, `--backup-status`, `--backup-restore`, `--findings`, `--findings-many`, `--ask-local`,
   `--ask-remote`, `--ask-api`, `--probe-api`, `--providers`, `--bugs-json`, `--normalize`, `--outline`, `--collect-bugs`, `--pairs-json`,
   `--pairs-keep`, `--pairs-decide`, `--real-method`, `--file-at`, `--tree-at`, `--trees`, `--tree-remove`, `--upload-pairs`, `--requeue-refused`, `--close-consult`, `--consultants`, `--check-consultant`, `--features`, `--check-model`, `--ask-acp`, `--kimi-clear-marker`, `--host-facts`, `--band-json`, `--prompts-json`, `--commands-json`, `--plan-report`, `--plan-tree`, `--roles`, `--conventions-path`, `--validate-work`, `--role-run`, `--role-delta`, `--keys`, `--validate-toolchain`, `--setup-clients`, `--install`, `--agy-hook`, `--ask-hook`, `--migrate-v2`, `--gates-json`, `--gate-choose`, `--gate-choose-images`, `--gate-page`, `--manual-tests-json`, `--manual-tests-answer` and `--manual-tests-image`,
   and their stdout is their entire interface — `--log` has been read from stdout by
@@ -69,6 +69,11 @@ cd src_vs_code && npm ci && npm test
   non-zero codes, and as binding only `coai-mcp`; neither is what it says. It binds **every**
   binary here — that round found `coai-bugs` answering 64 for a missing `--id`, which is the
   defect the rule exists to prevent.
+
+- **Who adds a stage or a tool that a person should see adds its stop to `shared/gate-map.json`** (issue #1274): its tools, its place in Settings and in
+  the log, and how `--gate-counts` counts it. Then write the ways by running the tests of `TheMapOfTheGatesIsTheMachineTests` with
+  `COAI_WRITE_GATE_MAP=1`, and run `node src_vs_code/scripts/generate-gate-map.mjs`. Give the stop its words in `gateMapWords.ts` and its height in
+  `gateMapPage.ts` (neither compiles without), and draw its box and its ways there: `theMapOfTheGates.test.ts` fails on a stop or a way that is not drawn.
 
 - **`coai-bugs` one-shot modes**, same shape, chosen before Kestrel is built: `--issue-key`
   (prints the key once, stores only its hash), `--revoke --id`, `--promote --entry`,

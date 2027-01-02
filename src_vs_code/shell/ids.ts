@@ -168,6 +168,7 @@ export const COMMANDS: readonly string[] = [
   'coai.exportConfig',
   'coai.importConfig',
   'coai.showRounds',
+  'coai.showGateMap',
   'coai.chatWithOtherAi',
   'coai.askFromTerminal',
   'coai.takeTheQuestion',

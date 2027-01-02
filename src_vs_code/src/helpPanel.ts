@@ -43,7 +43,7 @@ async function onHelpMessage(message: HelpMessage): Promise<void> {
 }
 
 /** Writes the setting only for a language the catalog knows — the value comes off a select. */
-async function setHelpLanguage(language: string): Promise<void> {
+export async function setHelpLanguage(language: string): Promise<void> {
   if (!(HELP_LANGUAGES as readonly string[]).includes(language)) {
     return;
   }
