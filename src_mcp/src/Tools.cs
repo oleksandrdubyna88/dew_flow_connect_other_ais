@@ -864,7 +864,7 @@ internal static class Tools
                 Description = """
                     Read-only, offline: coai's own help for people, in English. Call it when the person asks how
                     something in coai works, where a button or a setting is, or what a message of coai means, before
-                    you answer from memory; answer in the person's language. `query`: their question, or the message
+                    you answer from memory; answer in the person's language. `query`: their question in English, or the message
                     word for word — answers the error entry that fits (what it means, a check that changes nothing,
                     what to do, when to ask the person) and up to three articles. `id`: one article or entry whole;
                     a long one comes in parts, and `next` says how to get the rest with `part`. `id` wins over
