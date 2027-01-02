@@ -49,4 +49,4 @@ A program path that you already have on this PC is kept when you import.
 
 **The import stopped in the middle.** Everything that it had changed is put back. If something could not be put back, the message names it.
 
-**A model fails after the import.** Its key, its sign-in or its program is not on this PC. Add the key in CredsForDevs, or sign in with the program of that model.
+**A model fails after the import.** Its key, its sign-in or its program is not on this PC. Add the key in CredsForDevs and restart your AI client, or sign in with the program of that model.
