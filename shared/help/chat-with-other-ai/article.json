@@ -17,7 +17,8 @@
     "setting:coai.chatLanguage": "Answer in",
     "setting:coai.chatAutoSend": "Who presses send",
     "setting:coai.chatModel": "Which model a chat opens on",
-    "setting:coai.chatPromptChoice": "What to ask about the selection"
+    "setting:coai.chatPromptChoice": "What to ask about the selection",
+    "setting:coai.chatModelName": "Which model a chat opens on"
   },
   "pictures": {
     "chat": {

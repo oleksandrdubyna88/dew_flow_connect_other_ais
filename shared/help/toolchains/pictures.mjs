@@ -1,7 +1,7 @@
 /** The toolchain file as it stands in the editor: VS Code draws that, so this is a drawing. The keys and their shape are those of `shared/toolchain.schema.json`. */
 const FILE = [
-  ['version', ' 1'], ['projects', ''], ['  - path', ' api'], ['    adapter', ' python'], ['    build', ''], ['      -', ' python'], ['      -', ' -m'], ['      -', ' compileall'], ['      -', ' src'],
-  ['    test', ''], ['      -', ' python'], ['      -', ' -m'], ['      -', ' pytest'],
+  ['version', ' 1'], ['projects', ''], ['  - path', ' api'], ['    adapter', ' python'], ['    build', ''], ['      -', ' python'], ['      -', ' -m'], ['      -', ' compileall'], ['      -', ' api/src'],
+  ['    test', ''], ['      -', ' python'], ['      -', ' -m'], ['      -', ' pytest'], ['      -', ' api/tests'],
 ];
 const CSS = `
   .win { width: 560px; border: 1px solid #3c3c3c; background: var(--vscode-editor-background); } .tab { background: #181818; border-bottom: 1px solid #2b2b2b; } .tab span { display: inline-block; padding: 8px 16px; color: #fff; background: #1f1f1f; border-top: 2px solid #0078d4; }
@@ -15,5 +15,5 @@ export async function pictures(kit) {
     return `<div><span class="no">${at + 1}</span>${dash ? key : `${lead}<span class="key">${name}</span>:`}<span class="value">${kit.escaped(value)}</span></div>`;
   };
 
-  return { file: { html: kit.drawing(`<div class="win"><div class="tab"><span>toolchain.yaml</span></div><div class="path">shop › .coai › toolchain.yaml</div><div class="code">${FILE.map(line).join('')}</div></div>`, CSS), width: 600, height: 460, cut: '.win' } };
+  return { file: { html: kit.drawing(`<div class="win"><div class="tab"><span>toolchain.yaml</span></div><div class="path">shop › .coai › toolchain.yaml</div><div class="code">${FILE.map(line).join('')}</div></div>`, CSS), width: 600, height: 490, cut: '.win' } };
 }

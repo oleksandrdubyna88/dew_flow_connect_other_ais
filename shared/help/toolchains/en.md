@@ -3,13 +3,13 @@
 
 ## whatItIs
 
-When coai writes code by itself, it needs three things: how to build and test your project, a plan without mistakes, and a Claude key for its jobs.
+When coai writes code by itself, it needs three things: how to build and test your project, a plan without mistakes, and a Claude key if a job runs on Claude.
 
 - A **toolchain** is the list of commands that build and test your project.
 - `validate_work` is a tool that checks a work plan for mistakes.
 - The **key pool** is a list of Claude keys that only the jobs of coai use.
 
-![file] Drawing: a toolchain file in the editor. VS Code draws the editor.
+![file] Drawing: an example of a toolchain file.
 
 You need this page only for work runs and role jobs. Reviews, consultations and the chat do not use any of it.
 
@@ -25,38 +25,40 @@ For every other project, write the file `.coai/toolchain.yaml` in the top folder
 
 - `version` is always `1`.
 - `projects` is a list. Each project has its folder in `path`, and its kind in `adapter`: `dotnet`, `node`, `php`, `rust`, `python` or `java`.
-- `build` and `test` are the two commands, with one word of the command on each line.
+- `build` and `test` are the two commands, written as a list with one word on each line. They run from the top folder, not from `path`, and signs such as `&&` or `|` do not work.
 
-Your AI can write the file for you. To see what coai would run, without running it: `coai-mcp --validate-toolchain <folder of the project>`.
+Your AI can write the file for you. When the file is committed, this shows what coai would run, without running it: `coai-mcp --validate-toolchain <top folder>`.
 
 **The Claude keys.** They are needed when a job runs on Claude.
+
+`coai-mcp` is the coai server. It is not in the `PATH` of your terminal. Write its full path: it is the `command` of the entry `coai` in the settings of your AI.
 
 - Run `claude setup-token` in a terminal and sign in. It prints a key.
 - Run `coai-mcp --keys add --label work`, paste the key and press Enter. You do not see it while you paste. `work` is a name of your choice.
 - Do the same with another account if you have one. The jobs take the keys in turn.
 
-Without any key you can let the jobs use your own sign-in: set the environment variable `COAI_ROLE_CLAUDE_PERSON_SIGN_IN` to `1`. This works only while the pool is empty.
+Without any key you can let the jobs use your own sign-in: set the environment variable `COAI_ROLE_CLAUDE_PERSON_SIGN_IN` to `1`. This works only while there is no key at all, not even a disabled one.
 
 ## usage
 
-**Check a plan.** Ask your AI: “Check the plan in the folder plan with coai `validate_work`.” It changes nothing. You get every mistake with the file it is in, and the list of the stories that need your strongest model.
+**Check a plan.** Ask your AI: “Check the work plan of the new checkout with coai `validate_work`.” It changes nothing. You get every mistake with the file it is in, and the list of the stories that need your strongest model.
 
 **Look after the keys.** These commands run in a terminal:
 
-- `coai-mcp --keys list` shows the names of the keys and whether each can be used. It never shows a key.
+- `coai-mcp --keys list` shows the ID and the name of each key, and whether it can be used. It never shows a key.
 - `coai-mcp --keys disable --id <id>` stops the use of a key, and `enable` allows it again.
-- `coai-mcp --keys remove --id <id>` deletes it from this computer. To make it worthless everywhere, revoke it at Claude too.
+- `coai-mcp --keys remove --id <id>` deletes it from this computer. To stop it everywhere, revoke it in your Claude account too.
 
-When a key reaches its limit, the job goes on with the next one.
+When a key reaches its limit, the job goes on with the next one, up to three times.
 
 ## whatCanGoWrong
 
 **A job ends with `not-configured`.** coai found no project that it can test. Write `.coai/toolchain.yaml`.
 
-**A job ends with `toolchain-refused`.** The file has a mistake, or coai found a project that it cannot test without the file: for example PHP, Python, Rust or Java, or Node with pnpm or yarn. The message names the folder. Write the commands into `.coai/toolchain.yaml`.
+**A job ends with `toolchain-refused`.** The file has a mistake, or coai found a project that it cannot test without the file: for example PHP, Python, Rust or Java, or Node with pnpm, yarn or bun, or without a lock file. The message names the folder. Write the commands into `.coai/toolchain.yaml`.
 
-**The checks of a job have no network.** When coai found the commands by itself, it downloads the packages first, and then builds and tests without the internet. A test that needs the internet fails there.
+**A test fails only in a job.** Tests run without the internet there. A test that needs it fails.
 
 **The plan is right on one computer and wrong on another.** The limits, such as the number of stories in an epic, can be changed for each computer. The answer names the limits that were used.
 
-**A key is `dead`.** Claude refused it, or it was seen in the output of a model. Make a new one and add it. Revoke a key that was seen.
+**A key is `dead`.** Its text was seen in the answer of a model or in a changed file. It cannot be used again. Revoke it in your Claude account, remove it, and add a new one.

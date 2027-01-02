@@ -25,9 +25,7 @@ The band is a mod, a small add-on of Claude Code. It works on Linux and in WSL. 
 
 The phrases are the ones of the section **Phrases** in the coai side bar. Press **Edit phrases…** there to change them. Phrases in the settings of one project only are not shown. The band shows up to 30 phrases, and a phrase longer than 2000 characters is left out.
 
-Without the extension, this command does the same:
-
-`coai-mcp --setup-clients`
+Without the extension, the command `coai-mcp --setup-clients` does the same. `coai-mcp` is the coai server. It is not in the `PATH` of your terminal: write its full path, which is the `command` of the entry `coai` in the settings of your AI.
 
 ## usage
 
