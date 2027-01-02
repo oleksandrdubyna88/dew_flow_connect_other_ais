@@ -145,6 +145,15 @@ test('the read, the comparison and the write happen inside the section, not arou
   assert.deepEqual(order, ['lock', 'read', 'write', 'unlock']);
 });
 
+/** Waits for a write to begin, and says which one never did. */
+async function until(begun: () => boolean, what: string): Promise<void> {
+  const ends = Date.now() + 5_000;
+  while (!begun()) {
+    assert.ok(Date.now() < ends, `${what} never began`);
+    await new Promise((resolve) => { setImmediate(resolve); });
+  }
+}
+
 test('after the data folder changed, the same settings are written again, also when a write into the old folder was still running', async () => {
   let written = 0;
   let finish = (): void => undefined;
@@ -158,12 +167,12 @@ test('after the data folder changed, the same settings are written again, also w
   );
 
   const old = it.sync();
-  while (written === 0) { await Promise.resolve(); }
+  await until(() => written === 1, 'the first write');
   it.forget();
   finish();
   await old;
   const now = it.sync();
-  for (let turn = 0; turn < 50 && written < 2; turn += 1) { await Promise.resolve(); }
+  await until(() => written === 2, 'the second write');
   finish();
 
   assert.deepEqual([await now, written], ['written', 2]);

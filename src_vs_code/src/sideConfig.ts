@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { ConfigReader, keptPerSide } from './settingsShape';
 import { declaresSetting, refusalNotice, settingRefusal, type RefusalSentences, type SettingRefusal } from './settingRefused';
-import { readOverlay, sideConfigReader, writeOverlay } from './sideSettings';
+import { readOverlay, sideConfigReader, writeOverlay, writeOverlayValues } from './sideSettings';
 import { asText } from './asText';
 import { storageChoiceFrom, useStorageSettings } from './dataDir';
 import { sideKey } from './coaiInstall';
@@ -49,9 +49,6 @@ export function userLayer(config: vscode.WorkspaceConfiguration): ConfigReader {
   return userLayerReader((section) => config.get(section), (section) => config.inspect(section));
 }
 
-/** The two keys that are saved one after the other and say where the settings file itself is: announced by {@link dataFolderChosen}, once both are in effect. */
-const MOVES_THE_DATA: readonly string[] = ['dataDirectory', 'dataSide'];
-
 type OverlayWrite = 'setting' | 'data-folder';
 const listeners = new Set<(what: OverlayWrite) => void>();
 const overlayWritten = (what: OverlayWrite): void => { listeners.forEach((run) => { run(what); }); };
@@ -63,8 +60,12 @@ export function onOverlayWritten(run: (what: OverlayWrite) => void): vscode.Disp
   return { dispose: () => { listeners.delete(run); } };
 }
 
-/** Both halves of the data folder are saved: this window reads it from now on, and the server's settings file goes into it. */
-export function dataFolderChosen(context: vscode.ExtensionContext): void {
+/**
+ * Saves the data folder of this side and the name of its part in it, as one write: half of the pair would name a folder nobody chose. Both are always per side
+ * (`ALWAYS_PER_SIDE`). Once they are kept, this window reads the new folder, and the server's settings file goes into it. A refusal throws, and nothing has changed.
+ */
+export async function saveDataFolder(context: vscode.ExtensionContext, directory: string, side: string): Promise<void> {
+  await writeOverlayValues(context.globalState, thisSide(context.globalStorageUri), { dataDirectory: directory, dataSide: side });
   storageReadsThisSide(context);
   overlayWritten('data-folder');
 }
@@ -75,9 +76,7 @@ export function dataFolderChosen(context: vscode.ExtensionContext): void {
  * listener instead.
  */
 function afterOverlayWrite(context: vscode.ExtensionContext, key: string): void {
-  if (!MOVES_THE_DATA.includes(key)) {
-    overlayWritten('setting');
-  }
+  overlayWritten('setting');
   if (MIGRATION_TRIGGERS.includes(key)) {
     void scheduleCatalogMigration(context);
   }

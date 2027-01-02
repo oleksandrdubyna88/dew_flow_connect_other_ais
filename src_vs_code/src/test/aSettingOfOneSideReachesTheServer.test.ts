@@ -65,32 +65,30 @@ test('the backup folder a person chooses is in the file the server reads, with t
   }
 });
 
-test('a chosen data folder is announced once, when both its halves are kept; a refused one is not', async () => {
+test('a chosen data folder is kept whole and announced once; a refused one changes nothing', async () => {
   const dir = ownedTemp('data-folder-announced');
-  await writeProbe(dir, 'probe', "export { saveChoice } from '../src/dataCommands'; export { onOverlayWritten } from '../src/sideConfig';");
+  await writeProbe(dir, 'probe', "export { saveChoice } from '../src/dataCommands'; export { onOverlayWritten } from '../src/sideConfig'; export { coaiDataDir } from '../src/dataDir';");
   const editor = recordingEditor();
   const restore = installEditor(editor);
   try {
-    const probe = createRequire(__filename)(join(dir, 'modules', 'probe.js')) as Pick<typeof import('../dataCommands'), 'saveChoice'> & Pick<typeof import('../sideConfig'), 'onOverlayWritten'>;
+    const probe = createRequire(__filename)(join(dir, 'modules', 'probe.js')) as Pick<typeof import('../dataCommands'), 'saveChoice'>
+      & Pick<typeof import('../sideConfig'), 'onOverlayWritten'> & Pick<typeof import('../dataDir'), 'coaiDataDir'>;
     const context = extensionContext(dir, 3) as unknown as { globalState: { update: (key: string, value: unknown) => Promise<void> } };
     const keep = context.globalState.update;
-    const kept: unknown[] = [];
-    let refusesAfter = Infinity;
+    let left = 1;
     context.globalState.update = (key, value) => {
-      if (kept.length >= refusesAfter) { return Promise.reject(new Error('refused')); }
-      kept.push(value);
+      left -= 1;
 
-      return keep(key, value);
+      return left < 0 ? Promise.reject(new Error('refused')) : keep(key, value);
     };
-    const heard: [string, number][] = [];
-    probe.onOverlayWritten((what) => { heard.push([what, kept.length]); });
+    const heard: [string, string][] = [];
+    probe.onOverlayWritten((what) => { heard.push([what, probe.coaiDataDir()]); });
 
     assert.equal(await probe.saveChoice(context as never, '/mnt/new', 'wsl'), 'saved');
-    assert.deepEqual(heard, [['data-folder', 2]]);
+    assert.deepEqual(heard, [['data-folder', '/mnt/new/wsl']], 'one write for both, and who hears of it reads the new folder already');
 
-    refusesAfter = 3;
-    assert.equal(await probe.saveChoice(context as never, '/mnt/other', 'wsl'), 'refused');
-    assert.equal(heard.length, 1);
+    assert.equal(await probe.saveChoice(context as never, '/mnt/other', 'pc'), 'refused');
+    assert.deepEqual([heard.length, probe.coaiDataDir()], [1, '/mnt/new/wsl']);
   } finally {
     restore();
   }

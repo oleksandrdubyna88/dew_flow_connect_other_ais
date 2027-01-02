@@ -36,7 +36,12 @@ export async function writeOverlay(
   section: string,
   value: unknown,
 ): Promise<void> {
-  await store.update(overlayKey(side), { ...readOverlay(store, side), [section]: value });
+  await writeOverlayValues(store, side, { [section]: value });
+}
+
+/** Writes several settings into this side's overlay at once: all of them are kept, or none is. */
+export async function writeOverlayValues(store: KeyValueStore, side: Side, values: SettingsOverlay): Promise<void> {
+  await store.update(overlayKey(side), { ...readOverlay(store, side), ...values });
 }
 
 /**
