@@ -212,12 +212,12 @@ public sealed class CliUpdates
         _mailbox.AskAsync(operation.Id, "discard", cli, _quick, null, _host.Stopping, after?.Reason == CliReasons.TookTooLong ? Preparing : null);
 
     /// <summary>
-    /// Removes what is neither in use nor one press away. Not while a review runs that began before the switch BEFORE this one: it may use
+    /// Removes what is neither in use nor one press away. Going back leaves nothing of that kind. Not while a review runs that began before the switch BEFORE this one: it may use
     /// a version from back then. Nothing is lost by leaving it, the next update cleans up after both.
     /// </summary>
     private async Task CleanAsync(CliOperationDto operation, string cli)
     {
-        if (!_host.ReviewsRunSinceBefore(_switchedUtc))
+        if (operation.Kind == Update && !_host.ReviewsRunSinceBefore(_switchedUtc))
         {
             await _mailbox.AskAsync(operation.Id, "clean", cli, _quick, null, _host.Stopping);
         }

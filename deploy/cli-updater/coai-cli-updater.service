@@ -2,6 +2,10 @@
 # not reach the signed-in accounts; and a review must not be able to change the programs of the next one.
 [Unit]
 Description=Update a vendor CLI of the ConnectOtherAIs Team server
+# Every request is a start, and one press is up to three of them. With systemd's own limit (5 in 10 seconds) three quick presses stopped the
+# path unit until somebody reset it (tried 2027-01-02). This one still ends a run that fails again and again.
+StartLimitIntervalSec=60
+StartLimitBurst=60
 
 [Service]
 Type=oneshot
