@@ -18,7 +18,7 @@ export async function pictures(kit) {
 
   return {
     menu: {
-      html: kit.drawing(`<div class="bar"><b>CONNECTOTHERAIS</b><span>?</span><span>⚙</span><span>☰</span><span class="on">⋯</span></div><div class="menu">${menu}</div>`,
+      html: kit.drawing(`<div class="bar"><b>CONNECTOTHERAIS</b><span>?</span><span>⚙</span><span>☰</span><span><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#ccc"><path d="M6 1.5h4v4H6zM1.5 10.5h4v4h-4zM10.5 10.5h4v4h-4zM8 5.5V8M3.5 10.5V8h9v2.5"/></svg></span><span class="on">⋯</span></div><div class="menu">${menu}</div>`,
         `.bar { display: flex; gap: 12px; align-items: center; width: 330px; font-size: 11px; } .bar b { flex: 1; font-weight: 400; } .bar span { font-size: 15px; } .bar .on { background: #37373d; border-radius: 4px; padding: 0 5px; }
          .menu { margin: 6px 0 0 70px; width: 270px; background: #1f1f1f; border: 1px solid #454545; border-radius: 6px; padding: 4px 0; } .menu div { padding: 4px 22px; } .menu hr { border: 0; border-top: 1px solid #454545; margin: 4px 0; }`),
       width: 370, height: 320,
