@@ -3,7 +3,7 @@
   "place": 20,
   "oldIds": [],
   "covers": {
-    "command:coai.openPromptsPage": "CoAI: Prompts and Commands",
+    "command:coai.openPromptsPage": "Prompts and Commands",
     "place:promptsCommands": "**Prompts & Commands**",
     "setting:coai.conventionsSource": "`coai.conventionsSource`"
   },
@@ -11,7 +11,7 @@
     "page": {
       "width": 900,
       "height": 800,
-      "page": "3f084c9f96e26e79"
+      "page": "af4dea6d1c56050d"
     }
   }
 }

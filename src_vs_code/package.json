@@ -433,12 +433,12 @@
       },
       {
         "command": "coai.openPromptsPage",
-        "title": "CoAI: Prompts and Commands",
+        "title": "Prompts and Commands",
         "category": "ConnectOtherAIs"
       },
       {
         "command": "coai.showPlans",
-        "title": "CoAI: show the plans",
+        "title": "Show the plans",
         "category": "ConnectOtherAIs"
       }
     ],
@@ -486,12 +486,12 @@
           "type": "integer",
           "default": 0,
           "minimum": 0,
-          "markdownDescription": "How long a **whole round** may take before the reviewers still running are cancelled and the round is gated on whatever answered. `0` works it out from the round itself — vendors × roles reviewers through the concurrency cap, each wave allowed one reviewer timeout. At the defaults that is four waves: forty minutes. Lowering it cuts into reviewers that have not finished; their findings are lost."
+          "markdownDescription": "How long a **whole round** may take before the reviewers still running are cancelled and the round is gated on whatever answered. `0` works it out from the round itself — vendors × roles reviewers through the concurrency cap, each wave allowed one reviewer timeout, or a model's own limit when that is longer. At the defaults that is four waves: forty minutes. Lowering it cuts into reviewers that have not finished; their findings are lost."
         },
         "coai.bugzModel": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Which local model ranks the collected defect corpus, as `vendor/model`. Only local engines are offered: a finding's title, why and fix are the reviewers' own words about your code and are not anonymised, so the ranking pass reads them on this machine or not at all."
+          "markdownDescription": "The ranking model of Bugz, as `vendor/model`. Collecting needs one, but nothing is ranked yet: its name is only noted with the run. Only local engines are offered: a finding's title, why and fix are the reviewers' own words about your code and are not anonymised, so only a model on this machine may read them."
         },
         "coai.bugzServer": {
           "type": "string",
@@ -1056,7 +1056,7 @@
               },
               "programmingTask": {
                 "type": "boolean",
-                "description": "A role that reviews a diff. A role that does not is stored and takes part in no round yet."
+                "description": "True: the role reads code. False: it reads documents and runs only in the document stage, which is stage `result`."
               },
               "active": {
                 "type": "boolean",
@@ -1064,7 +1064,7 @@
               },
               "prompts": {
                 "type": "array",
-                "description": "Its prompts, the first being its general one.",
+                "description": "Its prompts. A role asks the first one; the others are only stored.",
                 "items": {
                   "type": "object",
                   "required": [
@@ -1077,11 +1077,11 @@
                     },
                     "label": {
                       "type": "string",
-                      "description": "What the picker shows."
+                      "description": "The name of the prompt."
                     },
                     "purpose": {
                       "type": "string",
-                      "description": "The picker’s tooltip."
+                      "description": "What the prompt is for."
                     }
                   }
                 }
@@ -1221,7 +1221,7 @@
           "type": "integer",
           "default": 100,
           "minimum": 1,
-          "description": "How many consultations one AI session may open. The cap is what keeps a loop from spending an afternoon's tokens on the same question."
+          "description": "How many calls one AI session may make to the consultants in 24 hours, first questions and follow-ups alike. The cap is what keeps a loop from spending an afternoon's tokens on the same question."
         },
         "coai.consultIdleMinutes": {
           "type": "integer",

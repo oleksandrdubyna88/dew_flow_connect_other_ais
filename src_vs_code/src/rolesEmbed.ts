@@ -48,11 +48,11 @@ function stages(all: readonly RoleRow[], texts: Readonly<Record<string, string>>
     stageGroup('Document stage', 'Roles that read a document rather than a diff — what <code>review_document</code> runs.', blocksOf(all, [RESULT_DOCUMENT], texts, options)),
     stageGroup('Feature stage', 'Roles that read a whole feature once every epic has landed — what <code>review_feature</code> runs.',
       blocksOf(all, [FEATURE_CODE, FEATURE_DOCUMENT], texts, options)),
-    stageGroup('Tests stage', 'Roles that read the tests a change adds, after its code stage — what <code>review_tests</code> runs.',
+    stageGroup('Tests stage', 'Roles that read the tests a change adds, after its code stage — what <code>review_tests</code> runs. Only a role that is a programming task runs here.',
       blocksOf(all, [TESTS_CODE, TESTS_DOCUMENT], texts, options)),
-    stageGroup('Architecture gate', 'Roles that read the architecture variants drawn for a plan, before the person chooses — what <code>review_variants</code> runs for gate "architecture".',
+    stageGroup('Architecture gate', 'Roles that read the architecture variants drawn for a plan, before the person chooses — what <code>review_variants</code> runs for gate "architecture". Only a role that is a programming task runs here.',
       blocksOf(all, [ARCHITECTURE_GATE_CODE, ARCHITECTURE_GATE_DOCUMENT], texts, options)),
-    stageGroup('Design gate', 'Roles that read the UI variants drawn for a plan, before the person chooses — what <code>review_variants</code> runs for gate "design".',
+    stageGroup('Design gate', 'Roles that read the UI variants drawn for a plan, before the person chooses — what <code>review_variants</code> runs for gate "design". Only a role that is a programming task runs here.',
       blocksOf(all, [DESIGN_GATE_CODE, DESIGN_GATE_DOCUMENT], texts, options)),
   ];
 }

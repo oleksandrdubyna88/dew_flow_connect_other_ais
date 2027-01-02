@@ -2,19 +2,19 @@
   "group": "work",
   "place": 10,
   "covers": {
-    "command:coai.showPlans": "CoAI: show the plans",
+    "command:coai.showPlans": "Show the plans",
     "place:plans": "Plans"
   },
   "pictures": {
     "tree": {
       "width": 876,
       "height": 450,
-      "page": "805ddea30b6957f5"
+      "page": "7e89be295bd20755"
     },
     "report": {
       "width": 872,
       "height": 424,
-      "page": "88fb793358056fe3"
+      "page": "edafaabf7a94db8d"
     }
   }
 }

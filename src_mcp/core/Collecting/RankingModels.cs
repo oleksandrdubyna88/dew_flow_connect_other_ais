@@ -75,6 +75,6 @@ public static class RankingModels
     /// <summary>Why a model was refused, in the words the person needs to fix it — its runtime named.</summary>
     public static string Refusal(string model, string runtime) =>
         $"'{model}' is not a local model: it runs on '{RuntimeOf(model, runtime)}'. A finding's title, why and fix "
-        + "are not anonymised — the normaliser runs later and only on source — so the ranking pass reads them on this "
-        + $"machine or not at all. Allowed runtimes: {string.Join(", ", Local)}.";
+        + "are not anonymised — the normaliser runs later and only on source — so only a model on this "
+        + $"machine may be chosen for them. Allowed runtimes: {string.Join(", ", Local)}.";
 }

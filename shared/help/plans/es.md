@@ -1,4 +1,4 @@
-<!-- en: 6a780669f5a9 -->
+<!-- en: 5d7dc3c786b3 -->
 <!-- words: plan de trabajo, plans, feature.yaml, funcionalidad, época, épica, historia, árbol, progreso, avance, estado, terminado, tokens, coste, tiempo, informe, validador, definition of done, criterios de terminado -->
 # Planes de trabajo: vea cuánto se ha avanzado
 
@@ -25,7 +25,7 @@ La pestaña necesita el servidor de coai (`coai-mcp`) en este equipo.
 
 ## usage
 
-Abra Settings y elija la pestaña **Plans**, o ejecute **CoAI: show the plans** desde la paleta de comandos.
+Abra Settings y elija la pestaña **Plans**, o ejecute **ConnectOtherAIs: Show the plans** desde la paleta de comandos.
 
 - coai busca planes en las carpetas que están abiertas en VS Code. **Open a plan by path** (abrir un plan por su ruta) abre cualquier otro. Si hay más de un plan, cada uno tiene un botón en la parte superior.
 - La flecha pequeña junto a un nombre pliega y despliega lo que hay debajo.

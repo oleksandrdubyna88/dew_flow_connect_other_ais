@@ -47,7 +47,7 @@ export const HELP = {
   consultPrompt:
     'The instructions the consultant receives ahead of the problem. Empty is the prompt this build ships with; what you type is written to the server’s prompt override and used from the next consultation. Restore default takes the override away.',
   qconsultEnabled:
-    'Lets an AI put a question to the question consultant — ask_consultants — before it asks you. Every row that is on answers it at once, each with its one prompt, and the answers go back to the AI separately, fenced as advice. Off: the tool answers that it is off.',
+    'Lets an AI put a question to other models — the tool consask — before it asks you. Every row that is on answers it at once, each with its one prompt, and the answers go back to the AI separately, fenced as advice. Off: the tool answers that it is off.',
   qconsultRows:
     'Each row is one model with exactly ONE base prompt, switched on or off — at most six on, and every row that is on runs, always, in parallel. The same prompt may sit on several rows. A pair whose runtime cannot do what the prompt needs is disabled with the measured reason; a pair that can do it but cannot be confined (every Codex pair, Antigravity on disk, Kimi on none and on disk) says it can read this machine, and that mark stays on the row and beside every answer it gives.',
   qconsultRowPrompt:
@@ -61,7 +61,7 @@ export const HELP = {
   qconsultRowMinutes:
     'How long one row may take on one question — five minutes unless you change it. A row past it is timed out and the others still answer; the AI gets what came back.',
   qconsultQuestionsPerSession:
-    'How many questions one assistant session may put to the consultants — ten unless you change it. Past it ask_consultants answers that the quota is spent and the next question goes to you directly.',
+    'How many questions one assistant session may put to the consultants — ten unless you change it. Past it consask answers that the quota is spent and the next question goes to you directly.',
   chatPrompt:
     'Which of your saved prompts the selected passage is sent with — empty is the one marked main. The '
     + 'words are edited in Prompt presets on this tab, and a prompt is often more than one word: "explain '
