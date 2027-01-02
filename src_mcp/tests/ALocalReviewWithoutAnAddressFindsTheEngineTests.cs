@@ -37,18 +37,18 @@ public sealed class ALocalReviewWithoutAnAddressFindsTheEngineTests : IDisposabl
 
     private static ApiEndpointStub.Answer Models(string id) => new(200, "{\"object\":\"list\",\"data\":[{\"id\":\"" + id + "\"}]}");
 
+    /// <summary>The shim, run with the words the product itself gives it for a card whose address is empty.</summary>
     private async Task<(int Code, string Err)> AskAsync()
     {
-        var (prompt, schema) = (Path.Combine(_dir, "prompt.txt"), Path.Combine(_dir, "schema.json"));
-        await File.WriteAllTextAsync(prompt, Prompt, TestContext.Current.CancellationToken);
+        var schema = Path.Combine(_dir, "schema.json");
         await File.WriteAllTextAsync(schema, """{"type":"object"}""", TestContext.Current.CancellationToken);
+        var words = WordsOf(string.Empty, schema);
         var (said, was) = (new StringWriter(), Console.Error);
         try
         {
             Console.SetError(said);
 
-            return (await Program.AskLocalAsync(
-                ["--ask-local", "--model", "gemma4", "--prompt-file", prompt, "--schema-file", schema, "--out", Path.Combine(_dir, "answer.json"), "--timeout-seconds", "20"]), said.ToString());
+            return (await Program.AskLocalAsync([.. words]), said.ToString());
         }
         finally
         {
@@ -56,7 +56,13 @@ public sealed class ALocalReviewWithoutAnAddressFindsTheEngineTests : IDisposabl
         }
     }
 
-    private IEnumerable<ApiEndpointStub.Seen> Sent(ApiEndpointStub to) => to.Requests.Where(one => one.Body.Contains(Prompt, StringComparison.Ordinal));
+    private IEnumerable<string> WordsOf(string typed, string schema) =>
+        new LocalRuntime("local", typed).Build("Architecture", Prompt, _dir, schema, _dir, new ReviewerSettings("local") { Model = "gemma4", Timeout = TimeSpan.FromMinutes(1) })
+            .Request.Arguments.SkipWhile(word => word != "--ask-local");
+
+    private IEnumerable<ApiEndpointStub.Seen> Sent() => _second.Requests.Where(one => one.Body.Contains(Prompt, StringComparison.Ordinal));
+
+    private static ApiEndpointStub.Answer MovedTo(string url) => new(307, string.Empty, new Dictionary<string, string> { ["Location"] = url });
 
     [Fact]
     public async Task NothingOnTheFirstPlace_TheSecondListsTheModel_AndIsAsked()
@@ -67,7 +73,8 @@ public sealed class ALocalReviewWithoutAnAddressFindsTheEngineTests : IDisposabl
         var (code, err) = await AskAsync();
 
         code.Should().Be(0, err);
-        Sent(_second).Should().ContainSingle();
+        Sent().Should().ContainSingle();
+        WordsOf("http://127.0.0.1:9/v1", "s").Should().Contain("http://127.0.0.1:9/v1", "an address that was typed is used as it is");
     }
 
     [Fact]
@@ -77,17 +84,26 @@ public sealed class ALocalReviewWithoutAnAddressFindsTheEngineTests : IDisposabl
         elsewhere.Answers = _ => Models("gemma4");
         LocalEngineAddress.Places = (ClosedPort(), _second.Endpoint);
 
-        _second.Answers = _ => Models("another");
-        var (_, unlisted) = await AskAsync();
-        _second.Answers = seen => new(307, string.Empty, new Dictionary<string, string> { ["Location"] = elsewhere.Endpoint + "/models" });
-        await AskAsync();
-        _second.Answers = seen => seen.Method == "GET" ? Models("gemma4")
-            : new(307, string.Empty, new Dictionary<string, string> { ["Location"] = elsewhere.Endpoint + "/chat/completions" });
-        await AskAsync();
+        async Task<string> RefusedAsync(Func<int, ApiEndpointStub.Answer> list, int looks = 1)
+        {
+            var (before, look) = (_second.Requests.Count, 0);
+            _second.Answers = seen => seen.Method == "GET" ? list(++look) : new(200, ApiEndpointStub.Completion("{}"));
+            var (code, err) = await AskAsync();
+            code.Should().Be(69, err);
+            (_second.Requests.Count - before).Should().Be(looks, "it was asked for its models");
+            Sent().Should().BeEmpty();
 
-        unlisted.Should().Contain("does not list the model 'gemma4'");
-        Sent(_second).Should().ContainSingle("only the third time did it name the model");
-        elsewhere.Requests.Should().BeEmpty();
+            return err;
+        }
+
+        (await RefusedAsync(_ => Models("another"))).Should().Contain("does not list the model 'gemma4'");
+        await RefusedAsync(_ => Models("gemma4") with { Status = 203 });
+        await RefusedAsync(_ => MovedTo(elsewhere.Endpoint + "/models"));
+        await RefusedAsync(look => Models(look == 1 ? "gemma4" : "another"), looks: 2);
+
+        _second.Answers = seen => seen.Method == "GET" ? Models("gemma4") : MovedTo(elsewhere.Endpoint + "/chat/completions");
+        (await AskAsync()).Code.Should().NotBe(0);
+        elsewhere.Requests.Should().BeEmpty("neither the look nor the change follows a redirect");
     }
 
     [Fact]

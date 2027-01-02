@@ -52,7 +52,10 @@ public sealed class RoundDeadlineTests
 
         Of(Stage.CodeReview, 0, patient, new("claude")).Should().Be(TimeSpan.FromMinutes(15));
         Of(Stage.FeatureReview, 2, patient).Should().Be(TimeSpan.FromMinutes(45), "each of its three turns may take its own fifteen minutes");
-        Of(Stage.FeatureReview, 0, api).Should().Be(TimeSpan.FromMinutes(60), "an api row's feature review is bounded as a whole");
+        Of(Stage.FeatureReview, 2, api).Should().Be(TimeSpan.FromMinutes(60), "an api row's feature review is bounded as a whole, its turns included");
+        Of(Stage.CodeReview, 2, api).Should().Be(TimeSpan.FromMinutes(30), "that bound is the feature review's only");
         Of(Stage.CodeReview, 0, patient with { Enabled = false }, new("claude")).Should().Be(TimeSpan.FromMinutes(10), "a row that is off takes no time");
+        Of(Stage.CodeReview, 0, patient with { Code = false }, new("claude")).Should().Be(TimeSpan.FromMinutes(10), "nor does one that reviews no code");
+        Of(Stage.CodeReview, 0, patient with { TimeoutMinutes = 5 }).Should().Be(TimeSpan.FromMinutes(10), "no round becomes shorter");
     }
 }
