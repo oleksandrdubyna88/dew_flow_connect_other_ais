@@ -100,9 +100,10 @@ internal static class FeatureChangeSet
         await git.RunAsync(["read-tree", merged], ct, index: index);
 
         var entries = new List<string>();
+        var (atNow, atAfter, atBefore) = (await EntriesAsync(git, now, paths, ct), await EntriesAsync(git, after, paths, ct), await EntriesAsync(git, before, paths, ct));
         foreach (var path in paths)
         {
-            var (today, left, was) = (await EntryAsync(git, now, path, ct), await EntryAsync(git, after, path, ct), await EntryAsync(git, before, path, ct));
+            var (today, left, was) = (atNow.GetValueOrDefault(path), atAfter.GetValueOrDefault(path), atBefore.GetValueOrDefault(path));
             var settled = left is null && was is null && !touched.Contains(path) ? today : Without(today, left, was);
             entries.Add(settled is null ? $"0 {new string('0', after.Length)}\t{path}\0" : $"{settled.Mode} {settled.Oid}\t{path}\0");
         }
@@ -121,11 +122,10 @@ internal static class FeatureChangeSet
     /// </summary>
     private static async Task<IReadOnlyList<string>> SecondCopiesAsync(FeatureGit git, string merged, string now, IReadOnlyList<string> paths, CancellationToken ct)
     {
-        string[] patterns = [.. paths.Select(path => path[..(path.LastIndexOf('/') + 1)]).Distinct().Select(folder => folder.Length == 0 ? "." : folder)];
-        var names = (await git.RunAsync(["ls-tree", "-z", "--name-only", merged, "--", .. patterns], ct)).Out.Split('\0');
-        var today = (await git.RunAsync(["ls-tree", "-z", "--name-only", now, "--", .. patterns], ct)).Out.Split('\0').ToHashSet(StringComparer.Ordinal);
+        string[] folders = [.. paths.Select(path => path[..(path.LastIndexOf('/') + 1)]).Distinct().Select(folder => folder.Length == 0 ? "." : Literal(folder))];
+        var (asked, today) = (paths.ToHashSet(StringComparer.Ordinal), await ListedAsync(git, now, folders, ct));
 
-        return [.. names.Where(name => name.LastIndexOf('~') is > 0 and var at && paths.Contains(name[..at]) && !today.Contains(name))];
+        return [.. (await ListedAsync(git, merged, folders, ct)).Keys.Where(name => name.LastIndexOf('~') is > 0 and var at && asked.Contains(name[..at]) && !today.ContainsKey(name))];
     }
 
     /// <summary>What a file was without the change: gone when it is gone today, today's when the change removed it and another stands there, else the one before.</summary>
@@ -134,11 +134,42 @@ internal static class FeatureChangeSet
         : after is null && before is not null ? now
         : before;
 
-    private static async Task<Entry?> EntryAsync(FeatureGit git, string tree, string path, CancellationToken ct)
-    {
-        var line = (await git.RunAsync(["ls-tree", "-z", tree, "--", $":(top,literal){path}"], ct)).Out.TrimEnd('\0').Split('\t')[0].Split(' ');
+    /// <summary>The files among these paths that stand in a tree. A folder under one of the names is no file, and is left out.</summary>
+    private static async Task<Dictionary<string, Entry>> EntriesAsync(FeatureGit git, string tree, IReadOnlyList<string> paths, CancellationToken ct) =>
+        (await ListedAsync(git, tree, [.. paths.Select(Literal)], ct)).Where(found => found.Value.Mode != FolderMode).ToDictionary(StringComparer.Ordinal);
 
-        return line is [var mode, "blob" or "commit", var oid] ? new Entry(mode, oid) : null;
+    /// <summary>Windows holds a command line to 32 767 characters. A path is far below the 1 000 that this leaves for the last one.</summary>
+    private const int MostArgumentChars = 24_000;
+
+    private const string FolderMode = "040000";
+
+    /// <summary>A path as git is to read it: a name that starts with a colon is a name too.</summary>
+    private static string Literal(string path) => $":(top,literal){path}";
+
+    /// <summary>What a tree holds under these names, in as few git calls as the length of a command line allows.</summary>
+    private static async Task<Dictionary<string, Entry>> ListedAsync(FeatureGit git, string tree, IReadOnlyList<string> names, CancellationToken ct)
+    {
+        var found = new Dictionary<string, Entry>(StringComparer.Ordinal);
+        for (var at = 0; at < names.Count;)
+        {
+            var some = names.Skip(at).Take(Fits(names, at)).ToArray();
+            at += some.Length;
+            foreach (var line in (await git.RunAsync(["ls-tree", "-z", tree, "--", .. some], ct)).Out.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var (head, path) = (line[..line.IndexOf('\t')].Split(' '), line[(line.IndexOf('\t') + 1)..]);
+                found[path] = new Entry(head[0], head[2]);
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>How many names from here go into one command line; always one at least.</summary>
+    private static int Fits(IReadOnlyList<string> names, int at)
+    {
+        var chars = 0;
+
+        return Math.Max(1, names.Skip(at).TakeWhile(name => (chars += name.Length + 3) <= MostArgumentChars).Count());
     }
 
     private static async Task<IReadOnlyList<LandedCommit>> HistoryAsync(FeatureGit git, FeatureCommits commits, CancellationToken ct)

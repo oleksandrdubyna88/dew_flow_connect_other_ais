@@ -1,4 +1,4 @@
-<!-- en: f35f21478518 -->
+<!-- en: 70c14e52b89e -->
 <!-- words: Dokument prüfen, Dokumentprüfung, Feature-Prüfung, ganzes Feature, Epic, Spezifikation, Richtlinie, Angebot, Konzept, review_document, review_feature, Lehren, Stufe, document review, feature review -->
 # Ein Dokument oder ein ganzes Feature prüfen lassen
 
@@ -32,7 +32,7 @@ Wie viele Runden es gibt und wie viele Befunde übrig bleiben dürfen, stellen S
 - Ihre KI nimmt jeden Befund an oder lehnt ihn ab, wie in jeder anderen Stufe.
 - Ein Dokument, dessen Prüfung beendet ist, kann noch einmal von vorn geprüft werden. Ihre KI verlangt das mit `newReview: true`.
 
-**Ein ganzes Feature.** Ein Feature ist ein Plan, und ein Plan ist ein Issue. Ist der letzte Pull Request gemergt, ruft Ihre KI vor dem Release `review_feature` auf. Sie schickt die Nummer des Issues, den Text des Plans, die gemergten Pull Requests mit ihren Storys und die Erfahrungen aus der Arbeit: was schiefging, was die Arbeit aufhielt und was die Prüfungen gefunden haben. Die Prüfer bekommen eine Übersicht des Codes, den diese Pull Requests geändert haben, und nichts von anderer Arbeit, die dazwischen gemergt wurde. Den vollen Text der Teile, die sie brauchen, können sie anfordern.
+**Ein ganzes Feature.** Ein Feature ist ein Plan, und ein Plan ist ein Issue. Ist der letzte Pull Request gemergt, ruft Ihre KI vor dem Release `review_feature` auf. Sie schickt die Nummer des Issues, den Text des Plans, die gemergten Pull Requests mit ihren Storys und die Erfahrungen aus der Arbeit: was schiefging, was die Arbeit aufhielt und was die Prüfungen gefunden haben. Die Prüfer bekommen eine Übersicht des Codes, den diese Pull Requests geändert haben, in der heutigen Fassung. Dateien, die nur andere Arbeit geändert hat, fehlen darin. Hat andere Arbeit dieselbe Datei später geändert, sagt die Übersicht das, denn eine Zeile darin kann aus dieser Arbeit stammen. Den vollen Text der Teile, die sie brauchen, können sie anfordern.
 
 - Welche Features geprüft werden, wählen Sie unter **Feature stage**. Am Anfang sind es die großen: drei Pull Requests oder drei Storys. Eines von beiden genügt. Beide Zahlen ändern Sie dort, und eine Zahl ohne Häkchen wird nicht gezählt. Die Beispiele unter den Zahlen zeigen das Ergebnis. **Every feature** (jedes Feature) prüft auch einen kleinen Pull Request. **Off** (aus) beginnt keine neue Prüfung. Ein Feature, das nicht dazugehört, wird als `skipped` (übersprungen) eingetragen, und die Arbeit geht weiter. Dann genügt die Code-Prüfung.
 - Ihre KI schreibt eine Zeile über das Ergebnis in das Issue. Darin stehen das Urteil und die gelesenen Pull Requests, aber nichts aus dem Plan.

@@ -75,7 +75,7 @@ internal sealed class FeatureGit : IDisposable
         ct.ThrowIfCancellationRequested();
 
         return result.TimedOut ? throw new ContextException(Verb(args), "git did not finish in time; its process tree was killed")
-            : result.Truncated ? throw new ContextException(Verb(args), "git answered more than can be read here")
+            : result.Truncated ? throw new ContextException(Verb(args), "git answered more than the 8 MB that are read here: the feature began too long ago, or too much changed since")
             : !(expected ?? [0]).Contains(result.ExitCode) ? throw new ContextException(Verb(args), result.StdErr.Trim())
             : (result.ExitCode, result.StdOut);
     }

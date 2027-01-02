@@ -77,6 +77,35 @@ public sealed class OneFeatureIsTakenOutOfTheMainLineTests : IAsyncLifetime
         outline.BaseNote.Should().Contain("nothing of that is left at head").And.Contain("`src/Gone.cs`").And.Contain("`src/Again.cs`");
     }
 
+    /// <summary>A clean-up of a whole folder that others filled again: more names than one command line of Windows holds, and every one of them is read.</summary>
+    [Fact]
+    public async Task HundredsOfUnsettledFiles_AreAllSettled_InAFewGitCalls()
+    {
+        string[] names = [.. Enumerable.Range(0, 300).Select(i => $"src/{new string('n', 80)}{i}.cs")];
+        await Commit("base", [.. names.Select(name => (name, (string?)Class("Old", 1)))]);
+        var one = await Commit("feature", [.. names.Select(name => (name, (string?)null)), ("src/Mine.cs", Class("Mine", 1))]);
+        await Commit("other makes them again", [.. names.Select(name => (name, (string?)Class("SomethingElse", 1)))]);
+        var counted = new CountingLauncher(_launcher);
+
+        var outline = await new FeatureOutlineBuilder(counted, new TreeSitterOutliner()).BuildForFeatureAsync(
+            _repo, ((FeatureInput<FeatureCommits>.Accepted)await FindAsync(_repo, [one])).Value, ct: TestContext.Current.CancellationToken);
+
+        outline.Files.Select(f => f.Path).Should().Equal("src/Mine.cs");
+        counted.ListedTrees.Should().BeInRange(4, 12, "one call for each file took minutes");
+    }
+
+    private sealed class CountingLauncher(IProcessLauncher inner) : IProcessLauncher
+    {
+        public int ListedTrees { get; private set; }
+
+        public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken cancellationToken = default)
+        {
+            ListedTrees += request.Arguments.Contains("ls-tree") ? 1 : 0;
+
+            return inner.RunAsync(request, cancellationToken);
+        }
+    }
+
     /// <summary>Git pairs a removed file with a like one that comes later and calls it a rename; the commits say who made it.</summary>
     [Fact]
     public async Task ALikeFileOfOtherWork_IsNotTheFeatures_ButARenameOfTheFeaturesOwnFileIs()
@@ -132,7 +161,7 @@ public sealed class OneFeatureIsTakenOutOfTheMainLineTests : IAsyncLifetime
         await Git("merge", "-q", "--no-ff", "-m", "merge", "side");
         var merge = await Head();
 
-        (await RefusalAsync(side)).Should().Contain("is not one commit of the main line");
+        (await RefusalAsync(side)).Should().Contain("is not a commit of the main line");
         (await RefusalAsync(b, b)).Should().Contain("name the same commit");
         (await RefusalAsync($"{b}..{a}")).Should().Contain("holds no commit");
         (await RefusalAsync($"{a}..{a}")).Should().Contain("holds no commit");

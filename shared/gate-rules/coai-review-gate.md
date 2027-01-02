@@ -18,7 +18,8 @@ descriptions say how.
   it is done, the constraints), the plan round's scope when there was one. A document
   that is itself the deliverable goes to `review_document`.
 - **The whole feature.** When the last pull request of an issue is merged, and before the release, call `review_feature` with
-  `issue`, `planText` and all its pull requests; coai decides whether it is large enough. Put the reply's `issueComment` on the issue.
+  `issue`, `planText` and all its pull requests; coai decides whether it is large enough. After `resolve`, put
+  the reply's `issueComment` on the issue, when it has one.
 - **Design and architecture gates.** Every plan sent to `review_plan` carries two lines, `UI change: yes|no — <reason>`
   and `Architecture change: yes|no — <reason>`. A `yes` opens that gate after the plan stage: draw the variants,
   `review_variants`, `resolve`, `show_variants`, then wait with `variant_choice`; the code round follows the choice.

@@ -1,6 +1,7 @@
 using CoaiMcp.Core.Feature;
 using CoaiMcp.Runners.Context;
 using CoaiMcp.Runners.Processes;
+using CoaiMcp.Runners.Worktrees;
 
 namespace CoaiMcp.Runners.Feature;
 
@@ -48,10 +49,15 @@ public static class FeatureMainLine
     public static async Task<FeatureInput<FeatureCommits>> FindAsync(IProcessLauncher launcher, string repoPath, string head, IReadOnlyList<FeatureEpic> pulls, CancellationToken ct)
     {
         var listed = await launcher.RunAsync(
-            new ProcessRequest("git", ["rev-list", "--first-parent", "--parents", $"--max-count={MostCommits}", head], repoPath) { Timeout = FeatureOutlineBuilder.GitDeadline, MaxOutputChars = 8 * 1024 * 1024 }, ct);
-        if (listed.ExitCode != 0 || listed.TimedOut)
+            new ProcessRequest("git", CoderGit.Argv(["--no-replace-objects", "rev-list", "--first-parent", "--parents", $"--max-count={MostCommits}", head]), repoPath)
+            {
+                Timeout = FeatureOutlineBuilder.GitDeadline,
+                MaxOutputChars = 8 * 1024 * 1024,
+                Environment = CoderGit.Environment,
+            }, ct);
+        if (listed.ExitCode != 0 || listed.TimedOut || listed.Truncated)
         {
-            throw new ContextException("rev-list --first-parent", listed.TimedOut ? "git did not finish in time" : listed.StdErr.Trim());
+            throw new ContextException("rev-list --first-parent", listed.TimedOut ? "git did not finish in time" : listed.Truncated ? "git answered more than can be read here" : listed.StdErr.Trim());
         }
 
         var line = listed.StdOut.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim().Split(' ')).Select(ids => new Line(ids[0], ids[1..])).ToList();
@@ -93,7 +99,7 @@ public static class FeatureMainLine
         var at = ends.Select(end => Position(line, end)).ToList();
         var lost = at.FindIndex(position => position < 0);
 
-        return lost >= 0 ? NotThere(pull.Pr, ends[lost])
+        return lost >= 0 ? NotThere(pull.Pr, ends[lost], at[lost], line.Count)
             : at.Count == 1 ? One(line, pull.Pr, at[0])
             : Range(line, pull, at[0], at[1]);
     }
@@ -115,19 +121,25 @@ public static class FeatureMainLine
             : new FeatureInput<Placed>.Accepted(new Placed(after, pull.Pr, new FeatureChange(line[before].Commit, line[after].Commit, [.. covered.Select(c => c.Commit)])));
     }
 
-    /// <summary>The place of a full or abbreviated id; -1 when no commit of the main line has it, or more than one.</summary>
+    /// <summary>What <see cref="Position"/> answers for a short id that more than one commit has.</summary>
+    private const int Ambiguous = -2;
+
+    /// <summary>The place of a full or abbreviated id; -1 when no commit of the main line has it, <see cref="Ambiguous"/> when more than one has.</summary>
     private static int Position(List<Line> line, string id)
     {
         var first = line.FindIndex(l => l.Commit.StartsWith(id, StringComparison.Ordinal));
 
-        return first >= 0 && line.FindIndex(first + 1, l => l.Commit.StartsWith(id, StringComparison.Ordinal)) < 0 ? first : -1;
+        return first >= 0 && line.FindIndex(first + 1, l => l.Commit.StartsWith(id, StringComparison.Ordinal)) >= 0 ? Ambiguous : first;
     }
 
     private static string Parent(Line commit) => commit.Parents.Count > 0 ? commit.Parents[0] : string.Empty;
 
-    private static FeatureInput<Placed> NotThere(string pr, string id) =>
-        RefusedPull($"commit {id} of pull request {pr} is not one commit of the main line (the first-parent history) of this checkout's HEAD — merge the pull request first, "
-            + "give the squash or merge commit it made there, and run the review from a checkout that has it");
+    private static FeatureInput<Placed> NotThere(string pr, string id, int why, int read) =>
+        RefusedPull(why == Ambiguous
+            ? $"commit {id} of pull request {pr} is short for more than one commit of the main line — give its full id"
+            : $"commit {id} of pull request {pr} is not a commit of the main line (the first-parent history) of this checkout's HEAD — merge the pull request first, "
+              + "give the squash or merge commit it made there, and run the review from a checkout that has it"
+              + (read == MostCommits ? $". Only the newest {MostCommits} commits were looked through" : string.Empty));
 
     private static FeatureInput<Placed> RefusedPull(string sentence) => new FeatureInput<Placed>.Refused(sentence);
 

@@ -1,4 +1,4 @@
-<!-- en: f35f21478518 -->
+<!-- en: 70c14e52b89e -->
 <!-- words: revisión de un documento, revisión de una funcionalidad, feature, épica, especificación, política, normativa, propuesta, review_document, review_feature, lecciones, funcionalidad entera -->
 # Revisiones de un documento y de una funcionalidad entera
 
@@ -32,7 +32,7 @@ El número de rondas y el de hallazgos que pueden quedar se ajustan en **Setting
 - Su IA acepta o rechaza cada hallazgo, como en todas las demás etapas.
 - Un documento terminado se puede revisar otra vez desde el principio. Su IA lo pide con `newReview: true`.
 
-**Una funcionalidad entera.** Una funcionalidad es un plan, y un plan es un issue. Cuando su último pull request está fusionado, y antes de la publicación, su IA llama a `review_feature`. Envía el número del issue, el texto del plan, los pull requests fusionados con sus historias y las lecciones: qué salió mal, qué bloqueó el trabajo y qué encontraron las revisiones. Los revisores reciben un esquema del código que cambiaron esos pull requests, y nada de otros trabajos que se fusionaron entre ellos. Pueden pedir el texto completo de las partes que necesiten.
+**Una funcionalidad entera.** Una funcionalidad es un plan, y un plan es un issue. Cuando su último pull request está fusionado, y antes de la publicación, su IA llama a `review_feature`. Envía el número del issue, el texto del plan, los pull requests fusionados con sus historias y las lecciones: qué salió mal, qué bloqueó el trabajo y qué encontraron las revisiones. Los revisores reciben un esquema del código que cambiaron esos pull requests, con el texto de hoy. Los archivos que solo cambió otro trabajo quedan fuera. Si otro trabajo cambió después el mismo archivo, el esquema lo dice, porque una línea de ese archivo puede venir de ese trabajo. Pueden pedir el texto completo de las partes que necesiten.
 
 - En **Feature stage** usted elige qué funcionalidades se revisan. Al principio son las grandes: tres pull requests o tres historias. Basta con una de las dos cosas. Allí se cambian los dos números, y un número sin su casilla marcada no se cuenta. Los ejemplos debajo de los números muestran el resultado. **Every feature** (todas) revisa también un pull request pequeño. **Off** (desactivado) no inicia revisiones nuevas. Una funcionalidad que queda fuera se registra como `skipped` (omitida) y el trabajo sigue. En ese caso basta la revisión del código.
 - Su IA escribe en el issue una línea sobre el resultado. Dice el veredicto y los pull requests leídos, y nada del plan.

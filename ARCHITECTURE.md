@@ -42,10 +42,11 @@ and `consult` with `close_consult`, the pair that gates nothing: a stuck assista
 vendor's model about the LIVE working tree, uncommitted edits included, getting an answer rather than
 a verdict, and recording afterwards whether it helped. `review_feature` is the fourth gate, called
 once for each finished feature before its release; it needs no `open`. A feature is one issue (`issue`, `planText` and its merged
-pull requests, issue #1295), or a plan file with everything since `baseRef`. By issue, the reviewers see that feature's changes alone:
+pull requests, issue #1295), or a plan file with everything since `baseRef`. By issue, the reviewers see that feature's changes in the lines of today
+(a file that other work changed later is named, because a line there may be that work's):
 `FeatureChangeSet` takes the named commits back out of HEAD, newest first, with `git merge-tree`, and the outline runs from that tree
 to HEAD. The objects go to a temporary folder (`FeatureGit`), so the repository gets none. It runs from three pull requests or three
-stories (`FeatureSize`, two settings). `.github/scripts/feature-reviews.mjs` warns on the way to a release, and never blocks it.
+stories (`FeatureSize`; the person's choice on the page becomes its two numbers in `featureSize.ts`). `.github/scripts/feature-reviews.mjs` warns on the way to a release, and never blocks it.
 `review_tests` is the tests gate (issue #1136): after the code stage, in the same session, it checks that the
 Critical tests are really critical and enough, that the definition of done and the acceptance checks guarantee the
 requirement, and — by counting, before any reviewer — that Additional tests never outnumber Critical ones (at most half

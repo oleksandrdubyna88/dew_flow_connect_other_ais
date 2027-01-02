@@ -18,11 +18,16 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { resolved } from './lib/resolved.mjs';
 
-/** The server's own default of COAI_FEATURE_MIN_PRS. A person's other numbers stand in the line that the server wrote with them. */
+/**
+ * The server's own default of COAI_FEATURE_MIN_PRS. Nothing here can read the numbers a person chose; the server says in its line when
+ * those numbers leave the feature out.
+ */
 const LARGE = 3;
 const BY_SETTINGS = 'skipped by the settings';
 const GIT_TIMEOUT_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 20_000;
+/** Below the four minutes of the workflow's step: what was not read by then is said, and what was read is not lost. */
+const ALL_TIME = AbortSignal.timeout(180_000);
 const AT_ONCE = 6;
 /** Whose comment counts: a stranger can write on an issue of a public repository too. */
 const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
@@ -73,7 +78,7 @@ async function ask(url) {
   const token = process.env.GITHUB_TOKEN;
   const answer = await fetch(url, {
     headers: { accept: 'application/vnd.github+json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.any([ALL_TIME, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
   });
   if (!answer.ok) {
     throw new Error(`GitHub answered ${answer.status}`);
@@ -96,14 +101,15 @@ async function all(route) {
   return items;
 }
 
-/** Runs a few at a time and keeps what failed beside what answered. */
+/** Runs a few at a time, the next as soon as one ends, and keeps what failed beside what answered. */
 async function each(items, work) {
   const done = [];
-  for (let at = 0; at < items.length; at += AT_ONCE) {
-    const some = items.slice(at, at + AT_ONCE);
-    const settled = await Promise.allSettled(some.map(work));
-    done.push(...settled.map((result, i) => ({ item: some[i], value: result.value, failed: result.reason })));
-  }
+  const left = items.entries();
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+    for (const [at, item] of left) {
+      done[at] = await work(item).then((value) => ({ item, value }), (failed) => ({ item, failed }));
+    }
+  }));
 
   return done;
 }
@@ -143,10 +149,16 @@ async function feature(issue, waiting) {
 
 const list = (pulls) => pulls.map((pull) => `#${pull}`).join(' ');
 
+/** What a line says about the whole feature, by its verdict. */
+const SAID = {
+  [BY_SETTINGS]: 'not reviewed as a whole, because your settings leave it out.',
+  not_reviewed: 'a review of the whole feature ran and no reviewer answered. That is on record, and the review can be asked for again.',
+};
+
 function verdictOn({ issue, pulls, seen, verdict }) {
   const said = `Feature #${issue} (${list(pulls)})`;
   if (verdict) {
-    return { said: `${said}: ${verdict === BY_SETTINGS ? 'not reviewed as a whole, because your settings leave it out.' : 'reviewed as a whole.'}` };
+    return { said: `${said}: ${SAID[verdict] ?? 'reviewed as a whole.'}` };
   }
   if (pulls.length < LARGE) {
     return { said: `${said}: no review of the whole feature. That is normal below ${LARGE} pull requests, unless it has ${LARGE} stories or your settings ask for less.` };
@@ -181,7 +193,11 @@ function say(lines) {
   }
   if (process.env.GITHUB_STEP_SUMMARY) {
     const text = lines.map(({ warns, said }) => `- ${warns ? '**Warning.** ' : ''}${said}\n`).join('');
-    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Feature reviews\n${text || '- No feature waits for this release.\n'}`);
+    try {
+      fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Feature reviews\n${text || '- No feature waits for this release.\n'}`);
+    } catch (error) {
+      console.log(`The summary could not be written: ${error.message}`);
+    }
   }
 }
 

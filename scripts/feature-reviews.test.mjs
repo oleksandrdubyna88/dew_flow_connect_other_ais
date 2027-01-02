@@ -87,7 +87,7 @@ const CASES = [
   ['a line on the second page that names all three',
     github({ comments: [comment('hello'), comment(LINE('proceed', '#10 #11 #12'))] }), /^Feature #7 \(#10 #11 #12\): reviewed as a whole\.$/],
   ['a round nobody answered is recorded, and that is enough',
-    github({ comments: [comment(LINE('not_reviewed', '#10 #11 #12'))] }), /reviewed as a whole/],
+    github({ comments: [comment(LINE('not_reviewed', '#10 #11 #12'))] }), /^Feature #7 \(#10 #11 #12\): a review of the whole feature ran and no reviewer answered/],
   ['a line from before the last pull request', github({ comments: [comment(LINE('proceed', '#10 #11'))] }), /^::warning .*did not read all.*again: true/],
   ['a line that says skipped', github({ comments: [comment(LINE('skipped', '#10 #11 #12'))] }), WARNS],
   ['a line that says the settings leave it out',

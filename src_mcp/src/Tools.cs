@@ -409,8 +409,8 @@ internal static class Tools
                     - `issue` and `planText` — the usual way, for a plan that stands in an issue. `issue` is its number
                       (`1275`, `#1275`) or a key (`ABC-12`), and it is the review's identity: pass the same value to
                       `resolve` and `status` as `feature`. `planText` is the plan as it stands there. The reviewers see
-                      ONLY the pull requests you name in `epics`; other work that was merged between or after them is
-                      left out. Name all of them: the server has no access to the issue and cannot find one you forgot.
+                      ONLY the files that the pull requests you name in `epics` changed, in the text of today; where other
+                      work changed the same file later, they are told so. Name all of them: the server has no access to the issue and cannot find one you forgot.
                     - `planPath` and `baseRef` — for a plan FILE inside the repository (`todo/PLAN_x.md`), whose path is
                       then the identity. `baseRef` is the commit BEFORE the first epic, and everything from there to HEAD
                       is read. Refused unless it is an ancestor of HEAD and something reviewable changed since.

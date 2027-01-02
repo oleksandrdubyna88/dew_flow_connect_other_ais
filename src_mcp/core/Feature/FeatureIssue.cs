@@ -6,8 +6,8 @@ namespace CoaiMcp.Core.Feature;
 /// The issue a feature review belongs to (issue #1295): a feature is one plan, and a plan is one issue.
 /// </summary>
 /// <remarks>
-/// <para><b>One spelling is stored.</b> A caller writes <c>1275</c>, <c>#1275</c> or <c>abc-12</c>, and every one of them has to find the same
-/// session, so the session holds <see cref="IdentityOf"/> and nothing else. The prefix keeps an issue and a plan file apart: <c>issue:#1275</c> is
+/// <para><b>One spelling is stored.</b> <c>1275</c> and <c>#1275</c> are one issue, and so are <c>abc-12</c> and <c>ABC-12</c>. Each
+/// pair has to find one session, so the session holds <see cref="IdentityOf"/> and nothing else. The prefix keeps an issue and a plan file apart: <c>issue:#1275</c> is
 /// never put through path resolution, and no path the gate accepts can spell it.</para>
 /// </remarks>
 public static partial class FeatureIssue
