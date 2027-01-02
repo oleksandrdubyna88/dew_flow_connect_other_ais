@@ -96,7 +96,7 @@ const CASES = [
   ['a mere mention, another repository and an open pull request are not parts of it',
     github({ timeline: [merged(10, 'See #7'), merged(11, 'Refs #7', { repository: { full_name: 'x/y' } }), merged(15, 'Refs #7', { pull_request: { merged_at: null } })] }),
     /^Feature #7 \(#12\): no review of the whole feature\. That is normal/],
-  ['a pull request that belongs to no issue', github({ pull: 'Small repair, see #7.' }), /^$/],
+  ['a pull request that belongs to no issue', github({ pull: '<!-- Refs #7 -->\nSmall repair, see #7.' }), /^$/],
   ['the other words that make a pull request a part of it', github({ pull: 'Fixes #7', timeline: [merged(10, 'Closes #7'), merged(11, 'Resolves #7')] }), WARNS],
   ['a second page of the timeline that cannot be read does not make the feature small',
     github({ brokenAfter: 1 }), /^::warning title=Feature review::Issue #7 could not be read whole/],

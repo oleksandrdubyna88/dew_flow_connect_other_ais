@@ -41,12 +41,11 @@ function git(repo, args) {
 
 const numbers = (text) => [...text.matchAll(/#(\d+)/g)].map((m) => Number(m[1]));
 
-/** The issues a pull request says it belongs to. */
+/** The issues a pull request says it belongs to. A comment of the template is matched first and names none. */
 function belongsTo(body) {
-  const said = (body ?? '').replaceAll(/<!--[\s\S]*?-->/g, '');
-  const member = /\b(?:refs?|fix(?:es|ed)?|closes?|closed|resolves?|resolved|part of):?\s+(#\d+(?:(?:\s*,\s*|\s+and\s+)#\d+)*)/gi;
+  const member = /<!--[\s\S]*?-->|\b(?:refs?|fix(?:es|ed)?|closes?|closed|resolves?|resolved|part of):?\s+(#\d+(?:(?:\s*,\s*|\s+and\s+)#\d+)*)/gi;
 
-  return new Set([...said.matchAll(member)].flatMap((m) => numbers(m[1])));
+  return new Set([...(body ?? '').matchAll(member)].flatMap((m) => numbers(m[1] ?? '')));
 }
 
 /** release-please's own pull request repeats the texts of others. */
