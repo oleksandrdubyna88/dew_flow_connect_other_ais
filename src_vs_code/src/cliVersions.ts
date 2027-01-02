@@ -1,3 +1,4 @@
+import { SMALL_ANSWER_MS } from './fetchLimit';
 import { Platform } from './hostSide';
 
 /**
@@ -181,7 +182,7 @@ function fieldOf(value: unknown, name: string): unknown {
 export async function latestCliVersion(source: VersionSource): Promise<string> {
   const url = registryUrlFor(source);
   try {
-    const response = await fetch(url, { headers: { accept: 'application/json' } });
+    const response = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(SMALL_ANSWER_MS) });
     if (!response.ok) {
       return '';
     }
@@ -286,12 +287,23 @@ export function expandedByTheShell(text: string): boolean {
 export interface CliStatus {
   readonly installed: string;
   readonly latest: string;
+  /** What is still being asked (issue #1291): an empty version is then "not known yet", never "could not be read". */
+  readonly reading?: 'installed' | 'latest' | undefined;
 }
 
 export const UNKNOWN_CLI: CliStatus = { installed: '', latest: '' };
 
+/** What the tooltip says while one of the two numbers is still being asked. */
+function cliReadingNote(id: string, { installed }: CliStatus): string {
+  return installed.length === 0 ? `Reading which ${id} version is installed…` : `${id} ${installed} is installed. Reading which version is published…`;
+}
+
 /** The tooltip, which is where the two numbers actually reach a person. */
 export function cliStatusNote(id: string, status: CliStatus): string {
+  return status.reading === undefined ? cliReadNote(id, status) : cliReadingNote(id, status);
+}
+
+function cliReadNote(id: string, status: CliStatus): string {
   if (status.installed.length === 0) {
     return `Update the ${id} CLI. Its installed version could not be read on this machine — the button runs the vendor's own installer, which is also how every one of them updates.`;
   }

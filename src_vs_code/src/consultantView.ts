@@ -19,6 +19,8 @@ import { markAttributes, markClass, markNote } from './pathMark';
 export interface ConsultantViewState {
   /** The prompt override as it is ON DISK, or empty for "the one this build ships with". */
   readonly consultPrompt?: string | undefined;
+  /** The line that stands in the place of the prompt's box while its file is not read; '' or absent when it is. */
+  readonly promptNotKnown?: string;
   /** `coai.vibeHomesDirectory` as saved — the folder Mistral Vibe's homes live under; empty is the server's default. */
   readonly vibeHomes?: string | undefined;
   /** What the server said about that folder (`COAI_CONSULTANT_HOMES` in its `settingProblems`) — missing, or could not be checked. */
@@ -54,7 +56,7 @@ ${callerRows}
   <input type="number" id="consultIdleMinutes" min="1" max="240" data-setting="consultIdleMinutes" value="${consult.idleMinutes}">
 </div>
 ${vibeHomesField(state.vibeHomes ?? '', state.vibeHomesFinding)}
-${promptField(state.consultPrompt ?? '')}
+${promptField(state)}
 <div class="hint">A consultation leaves a thread in the vendor's own store holding this repository's uncommitted change — that is what makes a follow-up possible, and it is not ours to delete.</div>`;
 }
 
@@ -98,7 +100,11 @@ function vibeHomesField(value: string, finding: PathFinding | undefined): string
  * something a person did on purpose. Emptying the box does the same thing — there is no such thing
  * as a prompt that says nothing — but nobody has to discover that to get back.</p>
  */
-function promptField(prompt: string): string {
+function promptField({ consultPrompt: prompt = '', promptNotKnown: notKnown = '' }: ConsultantViewState): string {
+  if (notKnown.length > 0) {
+    return `<div class="field"><b>What the consultant is asked to do</b>${notKnown}</div>`;
+  }
+
   return `<div class="field">
   <label for="consultPrompt">${help('consultPrompt')}What the consultant is asked to do</label>
   <textarea id="consultPrompt" rows="6" data-setting="consultPrompt" data-file="consult.md" placeholder="The prompt this build ships with.">${escapeHtml(prompt)}</textarea>

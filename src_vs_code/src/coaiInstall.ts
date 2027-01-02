@@ -411,7 +411,9 @@ export type ServerStatusKind =
   /** A file, and a version for it. */
   | 'known'
   /** A file that cannot state its version — every release up to 0.12.2 exits 64 on `--version`. */
-  | 'unknown';
+  | 'unknown'
+  /** The disk and the binary have not answered yet (issue #1291): nothing may be said about them, neither "not installed" nor "old". */
+  | 'reading';
 
 export interface ServerStatus {
   readonly kind: ServerStatusKind;

@@ -11,9 +11,9 @@
  * The moments the old code names, in the order the old activation and the first sidebar paint reach them (v2 E2 S2, step marks).
  *
  * <p>`oldActivate*` are the main phases of `src/extension.ts` `activate()`; `sidebarResolve` is the sidebar's `resolveWebviewView`; `render*` are the phases
- * of the FIRST sidebar render (`PanelProvider.renderNow`: each awaited read of the state). `firstPaint` is the sidebar's first html, handed to the webview from what is
- * known, before the slow reads (`src/firstPaint.ts`); `firstData` is the first state with its data, which ends M3; `ready` is the page's
- * acknowledgement. The names are the rows of the per-step table the measurement prints, so a name is a stable word, not a sentence.</p>
+ * of the FIRST render of a page; those from `renderCliModels` to `renderBugz` are the first answer of a read that no render waits for (`panelReads.ts`), so they
+ * come in the order they land. `firstPaint` is the sidebar's first html, handed to the webview from what is known; `firstData` is the first page with every slow
+ * card of the sidebar in it, which ends M3; `ready` is the page's acknowledgement. The names are the rows of the per-step table the measurement prints, so a name is a stable word, not a sentence.</p>
  */
 export const OLD_MARKS = [
   'oldActivateStart',
@@ -35,11 +35,9 @@ export const OLD_MARKS = [
   'firstPaint',
   'renderCliModels',
   'renderPublished',
-  'renderSessions',
   'renderFeatures',
   'renderNewPageReads',
   'renderHostKind',
-  'renderUsage',
   'renderStorage',
   'renderCliStatus',
   'renderCardPrices',
@@ -48,7 +46,6 @@ export const OLD_MARKS = [
   'renderPlaces',
   'renderLocalEngines',
   'renderBugz',
-  'renderDiscovery',
   'firstData',
   'ready',
   'menuReady',

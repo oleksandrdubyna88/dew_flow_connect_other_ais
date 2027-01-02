@@ -5,6 +5,7 @@ import {
   COAI_RIDS,
   CoaiRid,
   RELEASES_REPO,
+  type ServerFacts,
   ServerStatus,
   Side,
   assetNameFor,
@@ -21,6 +22,7 @@ import {
   versionFromTag,
 } from './coaiInstall';
 import { notify } from './notify';
+import { SMALL_ANSWER_MS } from './fetchLimit';
 import { runTool } from './installTool';
 import { askVersion } from './versionProbe';
 
@@ -106,30 +108,18 @@ function firstNonEmpty(...answers: readonly (string | undefined)[]): string {
  * caching only successes would re-spawn a doomed process on every five-second watcher tick for
  * exactly the binaries that need updating. Raised by Gemini in this plan's round.</p>
  */
-export async function serverOnThisSide(
-  storage: vscode.Uri,
-  state: vscode.Memento,
-  published: string,
-): Promise<ServerStatus> {
-  const remembered = installedVersion(state, storage) ?? '';
+export async function serverOnThisSide(storage: vscode.Uri, state: vscode.Memento, published: string): Promise<ServerStatus> {
+  return serverStatus({ ...await serverOnDisk(storage), remembered: installedVersion(state, storage) ?? '', published });
+}
+
+/** The half of {@link serverOnThisSide} that asks the disk and the binary. What is published is another question, with its own answer (issue #1291). */
+export async function serverOnDisk(storage: vscode.Uri): Promise<Pick<ServerFacts, 'fileExists' | 'reported'>> {
   const target = serverPath(storage);
-  if (target === undefined) {
-    return serverStatus({ fileExists: false, reported: '', remembered, published });
-  }
+  const stat = target === undefined ? undefined : await Promise.resolve(vscode.workspace.fs.stat(target)).catch(() => undefined);
 
-  let stat: vscode.FileStat;
-  try {
-    stat = await vscode.workspace.fs.stat(target);
-  } catch {
-    return serverStatus({ fileExists: false, reported: '', remembered, published });
-  }
-
-  return serverStatus({
-    fileExists: true,
-    reported: await reportedVersion(target, stat),
-    remembered,
-    published,
-  });
+  return target === undefined || stat === undefined
+    ? { fileExists: false, reported: '' }
+    : { fileExists: true, reported: await reportedVersion(target, stat) };
 }
 
 /**
@@ -170,7 +160,7 @@ async function reportedVersion(target: vscode.Uri, stat: vscode.FileStat): Promi
 /**
  * Whether this side has the binary at all — the disk, and nothing else.
  *
- * <p>Separate from {@link serverOnThisSide} because the config block only needs to know whether the
+ * <p>Separate from {@link serverOnDisk} because the config block only needs to know whether the
  * path it hands out exists, and going through the full status would launch a `--version` process to
  * answer a question `stat` had already answered. (gemini, this change's gate.)</p>
  */
@@ -276,6 +266,7 @@ export async function latestTeamServerVersion(): Promise<string | undefined> {
 async function latestTag(prefix: string = TAG_PREFIX): Promise<string> {
   const response = await fetch(`https://api.github.com/repos/${RELEASES_REPO}/releases?per_page=30`, {
     headers: { accept: 'application/vnd.github+json' },
+    signal: AbortSignal.timeout(SMALL_ANSWER_MS),
   });
   if (!response.ok) {
     throw new Error(`GitHub answered ${response.status} for the release list`);
