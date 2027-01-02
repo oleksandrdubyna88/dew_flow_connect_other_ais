@@ -3,15 +3,15 @@
 
 ## whatItIs
 
-A list of your Claude Code sessions that run in `tmux`, on this PC, in WSL or on a server. One press opens a session in a terminal again, also after a restart of VS Code or of the PC.
+A list of your Claude Code sessions that run in `tmux`, on this PC, in WSL or on a server. One press opens a session in a terminal again, even after you restart VS Code or the PC.
 
-The list is the view **Saved sessions** in the ConnectOtherAIs side bar. It groups the sessions by machine, then by the user of that machine.
+The list is the view **Saved sessions** in the ConnectOtherAIs side bar. The view is closed at first: click its title to open it. It groups the sessions by machine, then by the user of that machine.
 
-![tree] Drawing: the view Saved sessions. The first row is the workspace that opens by itself. An excluded session is grey.
+![tree] Drawing: the view Saved sessions. The first row is the workspace that opens by itself. An excluded session has a grey icon.
 
 Two words that this page uses:
 
-- A **tmux session** is a terminal that lives on the machine itself. It goes on when your window is closed or the connection is lost.
+- A **tmux session** is a terminal that lives on the machine itself. It keeps running even if you close VS Code or lose the connection.
 - **CredsForDevs** is a separate VS Code extension that keeps your servers and their passwords. coai asks it to open the connection, and never sees the password.
 
 ## why
@@ -21,13 +21,13 @@ You work with several Claude sessions, some of them on servers. After a restart 
 ## setup
 
 - **A session in WSL or on this PC** needs `tmux` and Claude Code there, and nothing else.
-- **A session on a server** needs the CredsForDevs extension. Open its vault, and open the entry of the host to agents there. The server needs `tmux` and Claude Code.
+- **A session on a server** needs the CredsForDevs extension. Run **Install the MCP Server…** there once, unlock the vault, and allow agents to use the entry of that host. The server needs `tmux` and Claude Code.
 
 **A new session.** Press **+** in the title of the view, or run **New saved session...** from the command palette.
 
 - Choose where it runs: a local target, or a host from creds.
 - For a local target, choose **New tmux session…**, or a session that runs already, to add it to the list. Adding starts nothing.
-- Give the session a name: letters, digits, `_` and `-`.
+- Give the session a name: letters, digits, `_` and `-`, at most 64, and the first one a letter or a digit.
 - Paste the id of an earlier Claude session, or leave the box empty for a new one.
 
 creds may ask you to allow the connection. A new session gets its row after its terminal has stayed open for 15 seconds.
@@ -41,14 +41,16 @@ Move the mouse over a row to see its buttons.
 ![resume] Drawing: resuming a session. Press Resume on its row, a terminal opens, and the conversation goes on.
 
 - **Attach to the saved session** opens its terminal. If the `tmux` session no longer runs, a new one is made under the same name.
-- **Resume the Claude session** does the same, and a new `tmux` session goes on with the earlier Claude conversation, when coai knows its id. If `tmux` still runs, you are only attached to what is there.
-- **Resume the sessions under this row** stands on a machine and on a user. It resumes them one after another, and you can cancel it. It skips the ones that are open here or excluded.
-- **Exclude from resume all** takes a session out of that. **Include in resume all** puts it back. Resume on its own row always works.
+- **Resume the Claude session** opens the terminal too. If the `tmux` session still runs, you are only attached to it. If not, a new one goes on with your earlier Claude conversation. When coai does not know which conversation that was, it says so.
+- **Resume the sessions under this row** is on the row of each machine and each user. It resumes them one after another, and you can cancel it. It skips the ones that are open here or excluded.
+- **Exclude from resume all** makes that button skip the session. **Include in resume all** puts it back. Resume on its own row always works.
 
 Press the right mouse button on a session for two more:
 
 - **End the tmux session** stops every program in it, Claude Code too. Unsaved work is lost. The row stays.
-- **Remove the session** ends the `tmux` session and removes the row. Both ask you first. An entry of creds is never deleted by coai: remove it in creds.
+- **Remove the session** ends the `tmux` session and removes the row.
+
+Both ask you first. coai never deletes an entry of creds: a session that creds keeps stays in the list and goes on running until you remove it in creds. When coai cannot reach the machine, it offers **Remove from coai only**: the row goes, and the `tmux` session goes on.
 
 **Refresh the saved sessions**, in the title of the view, reads the list from creds again. When a row says that it waits for your answer in creds, answer the dialog there, or press **Cancel the wait for creds** on that row.
 
@@ -62,10 +64,10 @@ Press the right mouse button on a session for two more:
 
 **“The creds MCP was not found”.** Install the CredsForDevs extension, run **Install the MCP Server…** there, then refresh the view. Local sessions work without it.
 
-**“host not found on this machine”.** The list travels with the settings sync of VS Code, so it can show a host that this PC does not have. Open that host in creds, or remove the row.
+**“host not found on this machine”.** The list travels with the settings sync of VS Code, so it can show a host that this PC does not have. Open that host in creds, or remove the row. A WSL session shows this in a window of another distribution: open it from a window on Windows.
 
 **Resume says that no Claude session id was found.** coai does not know which conversation ran there, so it opened the session without one. Close Claude if it runs there, run `claude --resume` in the terminal and choose the conversation.
 
-**The session ended with an exit code.** coai does not attach it again by itself. The message names the cause, for example that `claude` or `tmux` is not installed there.
+**The session ended with an exit code.** That was an error, not a lost connection, so coai does not attach it again by itself. The message names the cause, for example that `claude` or `tmux` is not installed there.
 
 **The workspace was not opened.** The drive is not connected, or the folder was moved. Your choice stays: press **Choose another**. A workspace on a server or in a container cannot be chosen. If VS Code opened a window with a folder by itself, coai opens nothing.

@@ -3,7 +3,7 @@
  * (`sessionsTree.ts`, `sessionsView.ts`, `startWorkspace.ts`), read from a made-up answer of creds and made-up records.
  */
 const LINES = {
-  rocket: '<path d="M3 13l2-5 6-5 2 2-5 6z"/><path d="M5 8l3 3"/>', info: '<circle cx="8" cy="8" r="6"/><path d="M8 7v4M8 5v.5"/>',
+  rocket: '<path d="M6 10.5c0-4 2-7 7.5-8 0 5.5-3 7.5-7 8zM6 8H3.5L5 5.5h2.5M8 10.5V13l2.5-1.5V9M5.5 11l-2.5 2.5"/><circle cx="10" cy="6" r="1"/>', info: '<circle cx="8" cy="8" r="6"/><path d="M8 7v4M8 5v.5"/>',
   server: '<rect x="2.5" y="3" width="11" height="4"/><rect x="2.5" y="9" width="11" height="4"/>', account: '<circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c0-6 10-6 10 0"/>',
   terminal: '<rect x="2" y="3" width="12" height="10"/><path d="M4.5 6l2 2-2 2M8 10h3"/>', 'circle-outline': '<circle cx="8" cy="8" r="5"/>',
   'circle-slash': '<circle cx="8" cy="8" r="5"/><path d="M4.5 11.5l7-7"/>', watch: '<circle cx="8" cy="8" r="5"/><path d="M8 5v3l2 1.5"/>',
@@ -19,7 +19,7 @@ export const CSS = `
   .head i { flex: 1; }
   .row { display: flex; align-items: center; gap: 6px; height: 24px; padding-right: 8px; white-space: nowrap; overflow: hidden; }
   .row small { color: var(--vscode-descriptionForeground); font-size: 12px; overflow: hidden; text-overflow: ellipsis; flex: 1; }
-  .row.on { background: #2a2d2e; } .row.grey { color: #8c8c8c; }
+  .row.on { background: #2a2d2e; } .row.grey svg:nth-of-type(1) { color: #8c8c8c; }
   .twist { width: 10px; color: #9d9d9d; } .press { display: inline-flex; padding: 2px; border-radius: 4px; } .press.now { background: #0078d4; }
   .term { font: 12.5px/1.55 var(--vscode-editor-font-family); white-space: pre-wrap; } .dim { color: #8c8c8c; } .ok { color: #89d185; } .blue { color: #4daafc; }
   .tabs { display: flex; align-items: center; gap: 14px; border-bottom: 1px solid #2b2b2b; padding: 7px 12px; color: #9d9d9d; }

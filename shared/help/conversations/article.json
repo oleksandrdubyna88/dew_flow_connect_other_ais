@@ -1,0 +1,25 @@
+{
+  "group": "chat",
+  "place": 30,
+  "covers": {
+    "command:coai.switchConversations": "CoAI: switch conversations…",
+    "command:coai.goToConversation": "CoAI: go to conversation",
+    "command:coai.goToFromTerminal": "CoAI: go to this terminal's conversation",
+    "command:coai.backToSource": "CoAI: back to where this chat came from",
+    "command:coai.forgetPickedConversation": "CoAI: forget the picked conversation",
+    "command:coai.terminalHosts": "CoAI: hosts read over ssh"
+  },
+  "pictures": {
+    "there-and-back": {
+      "width": 718,
+      "height": 274,
+      "moving": true,
+      "page": "7d73cb6eb9326a40"
+    },
+    "list": {
+      "width": 638,
+      "height": 319,
+      "page": "7f0c7e46e901bf14"
+    }
+  }
+}
