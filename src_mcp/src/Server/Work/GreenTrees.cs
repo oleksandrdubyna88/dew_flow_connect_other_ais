@@ -198,7 +198,7 @@ internal sealed partial class GreenTrees(string dataDir, TimeProvider clock)
         }
     }
 
-    /// <summary>Removes one record, unless another run wrote it again since the listing. A write between the look and the deletion can still be lost; that costs one more check.</summary>
+    /// <summary>Removes one record, unless its time has changed since the listing (another run wrote it again). A write after that look can still be lost; that costs one more check.</summary>
     private static bool Removed(string path, DateTime listed)
     {
         try

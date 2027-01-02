@@ -84,11 +84,17 @@ public sealed class AWorkRunTests
         var young = RecordOf(rig, IntegratorRig.RepositoryId, 'b', days: 29);
         var another = RecordOf(rig, "fedcba9876543210", 'a', days: 31);
 
+        var atTheCheck = Array.Empty<string>();
+        rig.Integration.Checker.OnRun = _ =>
+        {
+            atTheCheck = [.. new[] { old, young, another }.Where(File.Exists)];
+
+            return Task.CompletedTask;
+        };
+
         (await rig.RunAsync(TestContext.Current.CancellationToken)).Should().BeOfType<RoleWorkOutcome.Failed>().Which.Stop.Should().Be("base-red");
 
-        File.Exists(old).Should().BeFalse("it is older than 30 days, and a red base does not keep it");
-        File.Exists(young).Should().BeTrue();
-        File.Exists(another).Should().BeTrue("it is of another repository");
+        atTheCheck.Should().Equal([young, another], "the record older than 30 days is gone when the base check starts, and the old one of another repository stays");
     }
 
     private static string RecordOf(WorkRunRig rig, string repository, char letter, int days)
