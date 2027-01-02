@@ -29,24 +29,24 @@ Nothing. Both are there when the extension is installed.
 
 ## usage
 
-**Open the Settings page.** Move the mouse over the sidebar and press the gear in its title bar. Or run **ConnectOtherAIs: Settings** from the command palette. There is one Settings page per window: a second press shows the same page again, at the place where you left it.
+**Open the Settings page.** Move the mouse over the sidebar and press the gear in its title bar. Or run **ConnectOtherAIs: Settings** from the command palette. There is one Settings page per window: a second press shows the same page again, at the place where you left it. This is also so after you closed it.
 
 ![settings-page] The Settings page at Reviews, Limits. The tabs are on top, the parts of a tab below them, the buttons for the text beside the title.
 
-**Change something.** There is no Save button for a setting: it is saved as you change it. Two things are different: a prompt text has its own **Save**, and a button that deletes something asks first.
+**Change something.** Most settings are saved as you change them. Two places have a button: **Save** for a text on **Prompts & Commands**, and **Save price** for the price of a subscription. Take care with a button that removes something: not every one asks first.
 
-**Find out what a setting does.** Hold the mouse over the small **?** beside it. To find a word on the place you see, press `Ctrl+F`.
+**Find out what a setting does.** Hold the mouse over the small **?** beside it. To find a word on the page that you see, press `Ctrl+F` (`Cmd+F` on a Mac).
 
 **Use the keyboard.** In a row of tabs, the left and right arrows move to the next tab, and Home and End go to the first and the last.
 
-**Change the text.** Beside the title are two pairs of buttons, **−** and **+**. The pair with the magnifier changes the size, the pair with the sun changes the tone: brighter, or dimmer and warmer. Each goes five steps in both directions. They change every page of coai at once. The values are the settings `coai.uiScale` and `coai.textTone`; zero is the look of your theme.
+**Change the text.** Beside the title are two pairs of buttons, **−** and **+**. The pair with the magnifier changes the size, the pair with the sun changes how strong the text stands out. Each goes five steps in both directions. They change every page of coai at once, but not the sidebar. The values are the settings `coai.uiScale` and `coai.textTone`; zero is the normal look.
 
 ## whatCanGoWrong
 
 **The gear is not there.** VS Code hides the buttons of a view until the mouse is over it. The command works always.
 
-**A tab has a red mark with a number.** A folder or a path in it was not found. Open the tab: the same mark stands at the line that has the problem.
+**A tab has a red mark with a number.** A folder or a path in it was not found. Open the tab: the line with the problem is red too, and says what is missing.
 
 **The page is gone after a window reload.** Press the gear again. It opens on **Models**, because the place is remembered only while the window lives.
 
-**A change does nothing.** A round that is already running keeps the old value; the next one takes the new one. If it still has no effect, look whether the same value stands in the `coai` entry of your AI client: that one wins over the page.
+**A change does nothing.** A round that is already running keeps the old value; the next one takes the new one. If it still has no effect, look at the `coai` entry in the settings of your AI client: a value that stands there wins over the page.

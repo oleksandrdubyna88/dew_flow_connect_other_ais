@@ -2,6 +2,24 @@
   "group": "settings",
   "place": 40,
   "oldIds": [],
-  "covers": {},
-  "pictures": {}
+  "covers": {
+    "command:coai.changeDataDirectory": "**Change where your data lives…**",
+    "command:coai.moveDataDirectory": "**Move your data to another folder**",
+    "command:coai.useOneFolder": "**Use one data folder with Claude Code**",
+    "command:coai.deleteOldDataFolder": "ConnectOtherAIs: Delete the old data folder",
+    "setting:coai.dataDirectory": "`coai.dataDirectory`",
+    "setting:coai.dataSide": "`coai.dataSide`"
+  },
+  "pictures": {
+    "places": {
+      "width": 772,
+      "height": 345,
+      "page": "49162d2b1186b74e"
+    },
+    "missing": {
+      "width": 860,
+      "height": 410,
+      "page": "5cdf63b799631205"
+    }
+  }
 }
