@@ -1,0 +1,20 @@
+{
+  "group": "gates",
+  "place": 15,
+  "oldIds": [],
+  "covers": {
+    "command:coai.showGateMap": "ConnectOtherAIs: Map of the gates"
+  },
+  "pictures": {
+    "map": {
+      "width": 752,
+      "height": 862,
+      "page": "d3d017de6595ae18"
+    },
+    "card": {
+      "width": 508,
+      "height": 713,
+      "page": "80571055afe4871c"
+    }
+  }
+}
