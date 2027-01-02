@@ -317,6 +317,7 @@ test('the log shows the stage over all dates, and once more when the rows of the
   assert.equal(rows(), 0);
   assert.match(page.element('place').textContent, /among the 1 newest rows/);
   assert.equal(page.element('search').value, '');
+  assert.equal(page.element('from').value, '', 'the page opens on today');
 
   page.message({ type: 'rows', store: 'wsl:Ubuntu#a1', stores: '', rows: old });
   assert.equal(stage.value, place.stage);
