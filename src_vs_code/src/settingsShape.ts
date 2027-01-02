@@ -27,7 +27,7 @@ import {
 import { DEFAULT_QCONSULT, QCONSULT_SETTINGS, QconsultSettings, qconsultEnv, qconsultSettingsFrom } from './qconsultSettings';
 import { ON_EXHAUSTED_CHOICES, type OnExhausted } from './onExhaustedPanel';
 import { onExhaustedEnv } from './onExhaustedWire';
-import { asFeatureReview, type FeatureReviewWhen, featureSizeOf } from './featureSize';
+import { asFeatureReview, type FeatureReviewWhen, featureSizeOf, MOST } from './featureSize';
 import { GATE_LANGUAGE_KEY, type GateLanguage, gateLanguageOf } from './gateLanguage';
 import { GATE_PICKER_KEYS, type GatePicker, gatePickerOf } from './gatePicker';
 
@@ -406,8 +406,8 @@ export function settingsFrom(read: ConfigReader): CoaiSettings {
     featureReview: asFeatureReview(read('featureReview')),
     featureCountPullRequests: read('featureCountPullRequests') !== false,
     featureCountStories: read('featureCountStories') !== false,
-    featureMinPullRequests: asPositive(read('featureMinPullRequests'), DEFAULTS.featureMinPullRequests),
-    featureMinStories: asPositive(read('featureMinStories'), DEFAULTS.featureMinStories),
+    featureMinPullRequests: Math.min(MOST, asPositive(read('featureMinPullRequests'), DEFAULTS.featureMinPullRequests)),
+    featureMinStories: Math.min(MOST, asPositive(read('featureMinStories'), DEFAULTS.featureMinStories)),
     reviewerTimeoutMinutes: asPositive(read('reviewerTimeoutMinutes'), DEFAULTS.reviewerTimeoutMinutes),
     // `asCount`, not `asPositive`: zero is the meaningful value here — it means "derive it".
     roundTimeoutMinutes: asCount(read('roundTimeoutMinutes'), DEFAULTS.roundTimeoutMinutes),

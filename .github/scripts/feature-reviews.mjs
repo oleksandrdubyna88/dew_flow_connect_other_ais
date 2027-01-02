@@ -51,12 +51,18 @@ function belongsTo(body) {
 /** release-please's own pull request repeats the texts of others. */
 const isRelease = (title) => /^chore\(main\): release\b/.test(title ?? '');
 
-/** The pull requests since the newest tag of each line that STANDS on main; the manifest may name one that is not cut yet. */
+/**
+ * The pull requests since the newest tag of each line that STANDS on main; the manifest may name one that is not cut yet. A line that
+ * was never released has no such tag, and is named: where its first release begins cannot be known here.
+ */
 function pullsWaiting(repo) {
   const config = JSON.parse(fs.readFileSync(path.join(repo, 'release-please-config.json'), 'utf8'));
-  const found = new Set();
+  const [found, unreleased] = [new Set(), []];
   for (const [folder, { component }] of Object.entries(config.packages ?? {})) {
     const [tag] = git(repo, ['tag', '--list', `${component}-v[0-9]*`, '--merged', 'HEAD', '--sort=-v:refname']).split('\n');
+    if (!tag) {
+      unreleased.push(component);
+    }
     const subjects = tag ? git(repo, ['log', '--first-parent', '--format=%s', `refs/tags/${tag}..HEAD`, '--', `${folder}/`]).split('\n') : [];
     for (const subject of subjects) {
       const number = /\(#(\d+)\)$/.exec(subject)?.[1];
@@ -66,7 +72,7 @@ function pullsWaiting(repo) {
     }
   }
 
-  return [...found];
+  return { waiting: [...found], unreleased };
 }
 
 /** One answer of GitHub and the address of its next page. The token goes to the API's own origin only. */
@@ -171,7 +177,8 @@ function verdictOn({ issue, pulls, seen, verdict }) {
 const unread = (what, error) => ({ warns: true, said: `${what} could not be read whole (${error.message}), so a missing feature review may not be named here.` });
 
 async function look(repo) {
-  const pulls = await each(pullsWaiting(repo), (number) => one(`pulls/${number}`));
+  const { waiting, unreleased } = pullsWaiting(repo);
+  const pulls = await each(waiting, (number) => one(`pulls/${number}`));
   const issues = new Map();
   for (const { item, value } of pulls) {
     for (const issue of belongsTo(value?.body)) {
@@ -181,6 +188,7 @@ async function look(repo) {
   const features = await each([...issues.keys()].sort((a, b) => a - b), (issue) => feature(issue, issues.get(issue)));
 
   return [
+    ...unreleased.map((component) => ({ said: `${component} has no release tag yet, so nobody looked for its features. Check before its first release that each large one was reviewed.` })),
     ...pulls.filter((pull) => pull.failed).map((pull) => unread(`Pull request #${pull.item}`, pull.failed)),
     ...features.filter((one) => one.failed || one.value).map((one) => (one.failed ? unread(`Issue #${one.item}`, one.failed) : verdictOn(one.value))),
   ];

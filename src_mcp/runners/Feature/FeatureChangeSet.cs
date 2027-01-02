@@ -22,24 +22,38 @@ internal sealed record FeatureTree(string Tree, IReadOnlyList<string> ChangedLat
 /// </remarks>
 internal static class FeatureChangeSet
 {
-    private sealed record Entry(string Mode, string Oid);
+    /// <summary>A file as a tree holds it; <see cref="Absent"/> when the tree has none of that name.</summary>
+    private sealed record Entry(string Mode, string Oid)
+    {
+        public static readonly Entry Absent = new(string.Empty, string.Empty);
+
+        public bool IsThere => Mode.Length > 0;
+    }
 
     public static async Task<FeatureTree> BuildAsync(FeatureGit git, FeatureCommits commits, CancellationToken ct)
     {
-        var empty = (await git.RunAsync(["hash-object", "-t", "tree", "--stdin"], ct)).Out.Trim();
-        var tree = commits.Head;
-        empty = await CommitOfAsync(git, empty, ct);
+        await git.RefuseDriversAsync(ct);
+        var empty = await CommitOfAsync(git, (await git.RunAsync(["hash-object", "-t", "tree", "--stdin"], ct)).Out.Trim(), ct);
         var walk = FeatureFiles.Follow(await HistoryAsync(git, commits, ct), commits.All.ToHashSet(StringComparer.Ordinal));
         var touched = walk.Touched.ToHashSet(StringComparer.Ordinal);
+        var reused = await EntriesAsync(git, commits.Head, walk.Reused, ct);
+        var tree = await StartAsync(git, commits.Head, reused, ct);
         foreach (var change in commits.NewestFirst)
         {
             tree = await WithoutAsync(git, tree, change, empty, touched, ct);
         }
 
-        tree = (await git.RunAsync(["rev-parse", "--verify", $"{tree}^{{tree}}"], ct)).Out.Trim();
+        tree = await PutAsync(git, tree, reused, ct);
 
         return new FeatureTree(tree, walk.ChangedLater, walk.Touched);
     }
+
+    /// <summary>
+    /// HEAD, without the files that other work put under a name the feature's file had before it was moved. Git looks for the moved file only when the old name
+    /// is free, and would else take the feature out of the stranger that stands there. They are put back at the end, as they are at HEAD.
+    /// </summary>
+    private static async Task<string> StartAsync(FeatureGit git, string head, Dictionary<string, Entry> reused, CancellationToken ct) =>
+        reused.Count == 0 ? head : await CommitOfAsync(git, await PutAsync(git, head, reused.ToDictionary(file => file.Key, _ => Entry.Absent), ct), ct);
 
     /// <summary>A temporary commit over a tree: until git 2.45 <c>merge-tree</c> takes only commits for its two sides.</summary>
     private static async Task<string> CommitOfAsync(FeatureGit git, string tree, CancellationToken ct) =>
@@ -95,26 +109,34 @@ internal static class FeatureChangeSet
     private static async Task<string> SettledAsync(
         FeatureGit git, string merged, IReadOnlyList<string> paths, HashSet<string> touched, string now, string after, string before, CancellationToken ct)
     {
-        var index = git.Scratch("index");
-        File.Delete(index);
-        await git.RunAsync(["read-tree", merged], ct, index: index);
-
-        var entries = new List<string>();
         var (atNow, atAfter, atBefore) = (await EntriesAsync(git, now, paths, ct), await EntriesAsync(git, after, paths, ct), await EntriesAsync(git, before, paths, ct));
-        foreach (var path in paths)
+        var entries = paths.ToDictionary(path => path, path => Settled(touched.Contains(path), At(atNow, path), At(atAfter, path), At(atBefore, path)), StringComparer.Ordinal);
+        foreach (var copy in await SecondCopiesAsync(git, merged, now, paths, ct))
         {
-            var (today, left, was) = (atNow.GetValueOrDefault(path), atAfter.GetValueOrDefault(path), atBefore.GetValueOrDefault(path));
-            var settled = left is null && was is null && !touched.Contains(path) ? today : Without(today, left, was);
-            entries.Add(settled is null ? $"0 {new string('0', after.Length)}\t{path}\0" : $"{settled.Mode} {settled.Oid}\t{path}\0");
+            entries[copy] = Entry.Absent;
         }
 
-        entries.AddRange((await SecondCopiesAsync(git, merged, now, paths, ct)).Select(copy => $"0 {new string('0', after.Length)}\t{copy}\0"));
+        return await PutAsync(git, merged, entries, ct);
+    }
+
+    private static Entry At(Dictionary<string, Entry> entries, string path) => entries.GetValueOrDefault(path, Entry.Absent);
+
+    /// <summary>A tree with these files put to what is given, an absent one removed, in an index of their own.</summary>
+    private static async Task<string> PutAsync(FeatureGit git, string tree, Dictionary<string, Entry> entries, CancellationToken ct)
+    {
+        var index = git.Scratch("index");
+        File.Delete(index);
+        await git.RunAsync(["read-tree", tree], ct, index: index);
 
         // The removals first: a folder's file has to be gone before a file may take the folder's name.
-        await git.RunAsync(["update-index", "--replace", "-z", "--index-info"], ct, stdin: string.Concat(entries.OrderBy(e => e[0] != '0')), index: index);
+        var lines = entries.OrderBy(entry => entry.Value.IsThere).Select(entry => IndexLine(entry.Key, entry.Value, tree.Length));
+        await git.RunAsync(["update-index", "--replace", "-z", "--index-info"], ct, stdin: string.Concat(lines), index: index);
 
         return (await git.RunAsync(["write-tree"], ct, index: index)).Out.Trim();
     }
+
+    /// <summary>A line of <c>--index-info</c>. Mode 0 removes the name; the id beside it has to be as long as this repository's ids are.</summary>
+    private static string IndexLine(string path, Entry entry, int idLength) => entry.IsThere ? $"{entry.Mode} {entry.Oid}\t{path}\0" : $"0 {new string('0', idLength)}\t{path}\0";
 
     /// <summary>
     /// The copies git wrote beside a folder of the same name: a tree cannot hold a file and a folder under one name, so the file is put at
@@ -128,11 +150,18 @@ internal static class FeatureChangeSet
         return [.. (await ListedAsync(git, merged, folders, ct)).Keys.Where(name => name.LastIndexOf('~') is > 0 and var at && asked.Contains(name[..at]) && !today.ContainsKey(name))];
     }
 
-    /// <summary>What a file was without the change: gone when it is gone today, today's when the change removed it and another stands there, else the one before.</summary>
-    private static Entry? Without(Entry? now, Entry? after, Entry? before) =>
-        now is null ? null
-        : after is null && before is not null ? now
-        : before;
+    /// <summary>
+    /// What a file was without the change: gone when it is gone today, today's when the change removed it and another stands there, else the one before.
+    /// A name that neither the change nor the feature ever had stays as it is.
+    /// </summary>
+    private static Entry Settled(bool isTheFeatures, Entry now, Entry after, Entry before) =>
+        (now.IsThere, after.IsThere, before.IsThere) switch
+        {
+            (false, _, _) => Entry.Absent,
+            (_, false, true) => now,
+            (_, false, false) when !isTheFeatures => now,
+            _ => before,
+        };
 
     /// <summary>The files among these paths that stand in a tree. A folder under one of the names is no file, and is left out.</summary>
     private static async Task<Dictionary<string, Entry>> EntriesAsync(FeatureGit git, string tree, IReadOnlyList<string> paths, CancellationToken ct) =>

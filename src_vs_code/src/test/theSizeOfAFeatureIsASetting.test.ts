@@ -42,6 +42,7 @@ test('every control of the Feature stage is saved under its own setting', () => 
     return run.posted.filter((one) => one['type'] === 'setting').map(({ key, value }) => [key, value]).at(-1);
   };
 
+  assert.deepEqual(['featureCountPullRequests', 'featureCountStories'].map((id) => tree.one((node) => node.id === id, id).attrs['aria-label']), ['count pull requests', 'count stories']);
   assert.deepEqual(press('featureMinPullRequests', (field) => { field.value = '5'; }), ['featureMinPullRequests', 5]);
   assert.deepEqual(press('featureMinStories', (field) => { field.value = '8'; }), ['featureMinStories', 8]);
   assert.deepEqual(press('featureCountPullRequests', (field) => { field.checked = false; }), ['featureCountPullRequests', false]);
@@ -74,5 +75,8 @@ test('the examples on the page and the two numbers of the server say the same', 
 test('a value nobody can mean is read as the default, not as off', () => {
   const read = settingsFrom((key) => ({ featureReview: 'sometimes', featureMinPullRequests: 0, featureMinStories: -1 } as Record<string, unknown>)[key]);
 
+  const huge = settingsFrom((key) => (key === 'featureMinPullRequests' ? 2_147_483_648 : undefined));
+
+  assert.equal(huge.featureMinPullRequests, 2_147_483_647, 'the server reads no larger number, and would take its own 3');
   assert.deepEqual([read.featureReview, read.featureMinPullRequests, read.featureMinStories], ['large', 3, 3]);
 });

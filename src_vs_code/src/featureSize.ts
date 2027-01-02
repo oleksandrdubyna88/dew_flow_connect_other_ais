@@ -23,6 +23,9 @@ export interface FeatureSize {
 
 export const FEATURE_REVIEW_WHEN: readonly (readonly [FeatureReviewWhen, string])[] = [['large', 'Large features'], ['every', 'Every feature'], ['off', 'Off']];
 
+/** The largest number the server can read; it takes a larger one for no answer and uses its own 3. */
+export const MOST = 2_147_483_647;
+
 export function asFeatureReview(value: unknown): FeatureReviewWhen {
   return FEATURE_REVIEW_WHEN.find(([id]) => id === value)?.[0] ?? 'large';
 }

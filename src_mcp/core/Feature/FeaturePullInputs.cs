@@ -72,7 +72,10 @@ public static partial class FeatureInputs
 
     private static string StoriesProblem(JsonElement entry, int number) =>
         !entry.TryGetProperty("stories", out var stories) || stories.ValueKind != JsonValueKind.Array ? $"entry {number} has no stories array"
-        : stories.GetArrayLength() > MaxStories ? $"entry {number} names {stories.GetArrayLength()} stories, over the {MaxStories} allowed"
+        : StoryListProblem(stories, number);
+
+    private static string StoryListProblem(JsonElement stories, int number) =>
+        stories.GetArrayLength() > MaxStories ? $"entry {number} names {stories.GetArrayLength()} stories, over the {MaxStories} allowed"
         : stories.EnumerateArray().Any(story => Story(story).Length == 0) ? $"entry {number} has a story that is not a title or a number"
         : string.Empty;
 

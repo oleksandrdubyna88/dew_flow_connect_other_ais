@@ -49,8 +49,7 @@ but have not confirmed against the source is a request for that source, not a fi
 findings beat twelve padded ones, and an empty findings list is a valid answer.
 
 Severity also decides how many times this feature is read. A feature review has at most two rounds,
-and the second runs only when round 1 had a reviewer failure, a `blocking` finding came back, or the
-person asks for one; otherwise the implementer decides every finding, lands the accepted fixes, and no
+and the second runs only when a `blocking` finding came back in round 1; otherwise the implementer decides every finding, lands the accepted fixes, and no
 second review reads them. So `blocking` is the one severity that buys a second look at the fix —
 reserve it for what must not ship — and a `major` is acted on without one.
 

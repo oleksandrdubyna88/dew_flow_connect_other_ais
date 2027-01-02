@@ -97,15 +97,27 @@ public sealed class GateHistoryQueryTests : IAsyncLifetime
         SeedRound("like#plan", "feat/foreign", "PlanReview", 1, _t0.AddMinutes(-8), Unreachable('7'),
             "PLAN — the widget grows a handle, and the handle turns", "# PLAN — the widget grows a handle, and the handle turns blue", ("Foreign plan", "about the other feature's plan"));
 
+        SeedRound("whole#title", "feat/foreign", "PlanReview", 1, _t0.AddMinutes(-7), Unreachable('8'), "PLAN — the widget", "# " + LongHeading, ("Long title", "on the plan of this feature, whose title is long"));
+        SeedRound("early#again", "feat/early", "CodeReview", 1, _t0.AddMinutes(8), Unreachable('9'), ("Early again", "about the other feature, on a branch used again between two parts"));
+        SeedRound("early#mine", "feat/early", "CodeReview", 1, _t0.AddMinutes(-6), Unreachable('a'), ("Early", "about this feature's first part"));
+
         var history = await GateHistoryQuery.ReadAsync(Ask(foreign, ["feat/mine"]) with { Commits = [mine] }, _launcher);
+        var two = await GateHistoryQuery.ReadAsync(
+            Ask(foreign, ["feat/early", "feat/mine"]) with { Commits = [foreign, mine], Landed = [("feat/mine", foreign), ("feat/early", _base)], PlanText = "# " + LongHeading }, _launcher);
+        var endless = await GateHistoryQuery.ReadAsync(Ask(foreign, ["feat/mine"]) with { Commits = [Unreachable('b'), mine] }, _launcher);
         var root = await GateHistoryQuery.ReadAsync(Ask(foreign, []) with { BaseSha = string.Empty, Commits = [mine, _base] }, _launcher);
 
         history.Rounds.Select(r => r.SessionId).Should().BeEquivalentTo(["mine#x", "mine#branch"]);
+        two.Rounds.Select(r => r.SessionId).Should().Contain(["early#mine", "whole#title"]).And.NotContain("early#again", "its own pull request had landed");
+        endless.Unavailable.Should().NotBeEmpty("without the end of the work, later rounds of other work would pass for its own");
         root.Unavailable.Should().BeEmpty("a feature that begins with the repository has a history too");
         GateHistoryText.Render(history).Should().NotContain("about the other feature");
     }
 
     // ----------------------------------------------------------------------------------------------
+
+    /// <summary>Longer than what was once read of a plan.</summary>
+    private static readonly string LongHeading = "PLAN — " + string.Concat(Enumerable.Repeat("the widget grows a handle ", 18)).Trim();
 
     private async Task<string> CommitOnMainAsync(string message)
     {

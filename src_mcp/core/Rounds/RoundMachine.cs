@@ -418,7 +418,7 @@ public static partial class RoundMachine
                 gate.Passed ? new RoundVerdict.Proceed(gate, reviewers) : new RoundVerdict.GoodEnough(gate, reviewers));
         }
 
-        if (ground == SecondRoundGround.BlockingFinding && roundsRun < Math.Min(FeatureRoundCap, FeatureBudgetFor(s)))
+        if (BuysTheSecondRound(s, ground, roundsRun))
         {
             return new Transition.Ok(next with { SecondRound = ground }, new RoundVerdict.Revise(gate, reviewers, 1));
         }
@@ -426,6 +426,10 @@ public static partial class RoundMachine
         // At its cap with a blocking finding, or nobody answered: nobody is waited for — the round ends as good_enough or not_reviewed, saying why.
         return AutoVerdicts.FeatureAtItsCap(next, gate, reviewers, ground, roundsRun, awaiting);
     }
+
+    /// <summary>Only a blocking finding does, and only inside the budget.</summary>
+    private static bool BuysTheSecondRound(SessionState s, SecondRoundGround ground, int roundsRun) =>
+        ground == SecondRoundGround.BlockingFinding && roundsRun < Math.Min(FeatureRoundCap, FeatureBudgetFor(s));
 
     /// <summary>The feature budget a second round is measured against: the stage's own — the roles' widest.</summary>
     private static int FeatureBudgetFor(SessionState s) => s.Config.For(s.Stage).MaxRounds;

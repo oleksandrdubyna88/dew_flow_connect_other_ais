@@ -46,7 +46,8 @@ pull requests, issue #1295), or a plan file with everything since `baseRef`. By 
 (a file that other work changed later is named, because a line there may be that work's):
 `FeatureChangeSet` takes the named commits back out of HEAD, newest first, with `git merge-tree`, and the outline runs from that tree
 to HEAD. The objects go to a temporary folder (`FeatureGit`), so the repository gets none. It runs from three pull requests or three
-stories (`FeatureSize`; the person's choice on the page becomes its two numbers in `featureSize.ts`). `.github/scripts/feature-reviews.mjs` warns on the way to a release, and never blocks it.
+stories (`FeatureSize`; the person's choice on the page becomes its two numbers in `featureSize.ts`); a plan file is measured by its epics
+(`COAI_FEATURE_MIN_EPICS`), and "every" and "off" hold for it too. `.github/scripts/feature-reviews.mjs` warns on the way to a release, and never blocks it.
 `review_tests` is the tests gate (issue #1136): after the code stage, in the same session, it checks that the
 Critical tests are really critical and enough, that the definition of done and the acceptance checks guarantee the
 requirement, and — by counting, before any reviewer — that Additional tests never outnumber Critical ones (at most half

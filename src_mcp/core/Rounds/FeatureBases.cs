@@ -27,7 +27,10 @@ public static class FeatureBases
     public static FeatureMeaning Means(string recorded, string asked, SecondRoundGround owed, bool nothingWasReviewed) =>
         asked.Length == 0 || recorded.Length == 0 ? FeatureMeaning.TheSame
         : nothingWasReviewed ? FeatureMeaning.AFirstReview
-        : !IsAnother(recorded, asked) ? FeatureMeaning.TheSame
+        : Compared(recorded, asked, owed);
+
+    private static FeatureMeaning Compared(string recorded, string asked, SecondRoundGround owed) =>
+        !IsAnother(recorded, asked) ? FeatureMeaning.TheSame
         : owed == SecondRoundGround.BlockingFinding && FeatureCommitSet.Grew(recorded, asked) ? FeatureMeaning.TheFix
         : FeatureMeaning.Another;
 

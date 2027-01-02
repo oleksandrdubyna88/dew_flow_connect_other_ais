@@ -9,7 +9,11 @@ namespace CoaiMcp.Runners.Feature;
 /// <param name="Before">The commit the pull request landed on; empty when its commit is the first of the repository.</param>
 /// <param name="After">The commit it left at the top of the main line.</param>
 /// <param name="Commits">Its commits on the main line, newest first — one for a squash or a merge.</param>
-public sealed record FeatureChange(string Before, string After, IReadOnlyList<string> Commits);
+public sealed record FeatureChange(string Before, string After, IReadOnlyList<string> Commits)
+{
+    /// <summary>The branch it was written on, when the caller named one.</summary>
+    public string Branch { get; init; } = string.Empty;
+}
 
 /// <summary>The commits of ONE feature on the main line of HEAD, newest first (issue #1295).</summary>
 public sealed record FeatureCommits(string Head, IReadOnlyList<FeatureChange> NewestFirst)
@@ -22,6 +26,9 @@ public sealed record FeatureCommits(string Head, IReadOnlyList<FeatureChange> Ne
 
     /// <summary>Every commit of the feature, full ids.</summary>
     public IReadOnlyList<string> All { get; } = [.. NewestFirst.SelectMany(change => change.Commits)];
+
+    /// <summary>Each named branch and the commit it landed with.</summary>
+    public IReadOnlyList<(string Branch, string Commit)> Landed => [.. NewestFirst.Where(change => change.Branch.Length > 0).Select(change => (change.Branch, change.After))];
 
     /// <summary>The commit before the first pull request — what a round records as its base. Empty for the first commit of a repository.</summary>
     public string Before => Any ? NewestFirst[^1].Before : string.Empty;
@@ -55,9 +62,9 @@ public static class FeatureMainLine
                 MaxOutputChars = 8 * 1024 * 1024,
                 Environment = CoderGit.Environment,
             }, ct);
-        if (listed.ExitCode != 0 || listed.TimedOut || listed.Truncated)
+        if (Trouble(listed) is { Length: > 0 } trouble)
         {
-            throw new ContextException("rev-list --first-parent", listed.TimedOut ? "git did not finish in time" : listed.Truncated ? "git answered more than can be read here" : listed.StdErr.Trim());
+            throw new ContextException("rev-list --first-parent", trouble);
         }
 
         var line = listed.StdOut.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim().Split(' ')).Select(ids => new Line(ids[0], ids[1..])).ToList();
@@ -69,6 +76,12 @@ public static class FeatureMainLine
             var answer => answer,
         };
     }
+
+    private static string Trouble(ProcessResult listed) =>
+        listed.TimedOut ? "git did not finish in time"
+        : listed.Truncated ? "git answered more than can be read here"
+        : listed.ExitCode != 0 ? $"git answered {listed.ExitCode}: {listed.StdErr.Trim()}"
+        : string.Empty;
 
     /// <summary>In a shallow clone the oldest commit that is there looks like the first of the repository.</summary>
     private static async Task<bool> IsShallowAsync(IProcessLauncher launcher, string repoPath, CancellationToken ct) =>
@@ -100,12 +113,12 @@ public static class FeatureMainLine
         var lost = at.FindIndex(position => position < 0);
 
         return lost >= 0 ? NotThere(pull.Pr, ends[lost], at[lost], line.Count)
-            : at.Count == 1 ? One(line, pull.Pr, at[0])
+            : at.Count == 1 ? One(line, pull, at[0])
             : Range(line, pull, at[0], at[1]);
     }
 
-    private static FeatureInput<Placed> One(List<Line> line, string pr, int at) =>
-        new FeatureInput<Placed>.Accepted(new Placed(at, pr, new FeatureChange(Parent(line[at]), line[at].Commit, [line[at].Commit])));
+    private static FeatureInput<Placed> One(List<Line> line, FeatureEpic pull, int at) =>
+        new FeatureInput<Placed>.Accepted(new Placed(at, pull.Pr, new FeatureChange(Parent(line[at]), line[at].Commit, [line[at].Commit]) { Branch = pull.Branch }));
 
     private static FeatureInput<Placed> Range(List<Line> line, FeatureEpic pull, int before, int after)
     {
@@ -118,7 +131,7 @@ public static class FeatureMainLine
 
         return covered.FirstOrDefault(c => c.Parents.Count > 1) is { } merge
             ? RefusedPull($"{pull.Commit} of pull request {pull.Pr} holds the merge commit {merge.Commit}, which brings other work in — a..b is for a pull request merged by rebase; for a merge, give the merge commit alone")
-            : new FeatureInput<Placed>.Accepted(new Placed(after, pull.Pr, new FeatureChange(line[before].Commit, line[after].Commit, [.. covered.Select(c => c.Commit)])));
+            : new FeatureInput<Placed>.Accepted(new Placed(after, pull.Pr, new FeatureChange(line[before].Commit, line[after].Commit, [.. covered.Select(c => c.Commit)]) { Branch = pull.Branch }));
     }
 
     /// <summary>What <see cref="Position"/> answers for a short id that more than one commit has.</summary>

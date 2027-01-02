@@ -34,6 +34,9 @@ public sealed record WorkRange(
     /// <summary>When the last commit of the work was made, for work known by its commits; no end for a range, or when git could not say.</summary>
     public DateTimeOffset Until { get; init; } = DateTimeOffset.MaxValue;
 
+    /// <summary>When the pull request of a branch landed, where the work names it: the same name used after that is other work.</summary>
+    public IReadOnlyDictionary<string, DateTimeOffset> BranchUntil { get; init; } = new Dictionary<string, DateTimeOffset>();
+
     /// <summary>Nothing could be read; <paramref name="why"/> says what went wrong.</summary>
     public static WorkRange Unreadable(string why) =>
         new(false, DateTimeOffset.MinValue, false, new HashSet<string>(), why);
@@ -75,6 +78,19 @@ public sealed class WorkRangeReader(IProcessLauncher launcher)
             commits.Known,
             commits.Shas,
             string.Join(" ", new[] { time.Trouble, commits.Trouble }.Where(t => t.Length > 0)));
+    }
+
+    /// <summary>When each of these commits was made, by its full id; empty when git could not say.</summary>
+    public async Task<IReadOnlyDictionary<string, DateTimeOffset>> TimesAsync(string repoPath, IReadOnlyList<string> commits, CancellationToken ct = default)
+    {
+        var answer = commits.Count > 0 && commits.All(GitHistory.IsCommitish)
+            ? await RunAsync(repoPath, ["log", "--no-walk=unsorted", "--format=%H %ct", .. commits], ct)
+            : GitAnswer.Broken;
+
+        return answer.Ok
+            ? answer.Lines.Select(line => line.Split(' ')).ToDictionary(
+                parts => parts[0], parts => DateTimeOffset.FromUnixTimeSeconds(long.Parse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture)), StringComparer.Ordinal)
+            : new Dictionary<string, DateTimeOffset>();
     }
 
     private async Task<(bool Known, DateTimeOffset When, string Trouble)> BaseTimeAsync(

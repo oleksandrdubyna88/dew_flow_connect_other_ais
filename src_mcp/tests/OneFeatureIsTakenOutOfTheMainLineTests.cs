@@ -1,5 +1,6 @@
 using CoaiMcp.Core.Feature;
 using CoaiMcp.Normalizer;
+using CoaiMcp.Runners.Context;
 using CoaiMcp.Runners.Feature;
 using CoaiMcp.Runners.Processes;
 using FluentAssertions;
@@ -22,7 +23,8 @@ public sealed class OneFeatureIsTakenOutOfTheMainLineTests : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _repo = Path.Combine(_root, "main");
+        // A colon separates the folders of the list in which git is told where the repository's objects are.
+        _repo = Path.Combine(_root, OperatingSystem.IsWindows() ? "main" : "ma:in");
         Directory.CreateDirectory(_repo);
         await Git("init", "-q", "-b", "main");
     }
@@ -121,6 +123,41 @@ public sealed class OneFeatureIsTakenOutOfTheMainLineTests : IAsyncLifetime
 
         outline.Files.Select(f => f.Path).Should().Equal("src/Here.cs");
         outline.Section.Should().NotContain("Foreign");
+    }
+
+    /// <summary>The old name of a moved file is free again, and somebody uses it: git would take the feature out of the stranger.</summary>
+    [Fact]
+    public async Task AMovedFileOfTheFeature_IsFound_AlthoughOtherWorkUsesItsOldName()
+    {
+        await Commit("base", ("src/A.cs", Lines()));
+        var one = await Commit("feature", ("src/A.cs", Lines(second: "feature")));
+        await Git("mv", "src/A.cs", "src/B.cs");
+        await Commit("other moves it");
+        await Commit("other uses the old name", ("src/A.cs", Class("Stranger", 1)));
+
+        var outline = await OutlineAsync(_repo, one);
+
+        outline.Files.Select(f => (f.Path, f.Added, f.Deleted)).Should().Equal(("src/B.cs", 1, 1));
+        outline.Section.Should().NotContain("Stranger");
+    }
+
+    /// <summary>The review says that it only reads; a merge driver is a program of the person's that git would start.</summary>
+    [Theory]
+    [InlineData("merge.text.driver", "")]
+    [InlineData("merge.local.driver", "* merge=local\n")]
+    public async Task AMergeDriverOfTheConfiguration_IsNeverStarted(string driver, string attributes)
+    {
+        await Commit("base", ("a.txt", "1\n2\n3\n"));
+        var one = await Commit("feature", ("a.txt", "1\nfeature\n3\n"));
+        await Commit("other", ("a.txt", "1\nother\n3\n"));
+        var mark = Path.Combine(_root, "started");
+        await Git("config", driver, $"touch '{mark}'");
+        await File.WriteAllTextAsync(Path.Combine(_repo, ".git", "info", "attributes"), attributes);
+
+        var review = async () => await OutlineAsync(_repo, one);
+
+        (await review.Should().ThrowAsync<ContextException>()).Which.Message.Should().Contain(driver);
+        File.Exists(mark).Should().BeFalse();
     }
 
     /// <summary>A clone that fetched no old files reads them when it needs them, as it does for every other review.</summary>

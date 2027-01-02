@@ -84,7 +84,7 @@ internal static partial class GateHistoryRules
 
     /// <summary>Rule (b): an epic's branch — the caller's own claim, and the strongest one there is.</summary>
     private static Admission ByBranch(string branch, string startedUtc, GateHistoryWork work) =>
-        work.EpicBranches.Contains(branch.Trim()) && BeforeItLanded(startedUtc, work) ? Admission.EpicBranch : Admission.None;
+        work.EpicBranches.Contains(branch.Trim()) && string.CompareOrdinal(startedUtc, work.LandedAt(branch.Trim())) <= 0 ? Admission.EpicBranch : Admission.None;
 
     /// <summary>Rule (a): the commit it read is in <c>base..head</c>, and it ran after the base existed.</summary>
     private static Admission ByCommit(string headSha, string startedUtc, GateHistoryWork work) =>
@@ -157,7 +157,11 @@ internal sealed record GateHistoryWork(
     PlanHeading Heading,
     string Since,
     string WideSince,
-    string Until);
+    string Until)
+{
+    /// <summary>Where rule (b) stops for one branch, as stored text: the landing of its own pull request, or the end of the work when that is not known.</summary>
+    public string LandedAt(string branch) => Range.BranchUntil.TryGetValue(branch, out var at) ? GateHistoryQuery.Stamp(at) : Until;
+}
 
 /// <summary>A round in the window, as read — before any rule has looked at it.</summary>
 internal sealed record CandidateRound(

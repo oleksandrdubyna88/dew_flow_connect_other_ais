@@ -54,7 +54,7 @@ before(async () => {
     git('commit', '-q', '-m', subject);
   };
   git('init', '-q', '-b', 'main');
-  writeFileSync(join(repo, 'release-please-config.json'), JSON.stringify({ packages: { a: { component: 'alpha' } } }));
+  writeFileSync(join(repo, 'release-please-config.json'), JSON.stringify({ packages: { a: { component: 'alpha' }, b: { component: 'beta' } } }));
   // The manifest already names 1.1.0, which is not cut: the newest tag that stands is 1.0.0.
   writeFileSync(join(repo, '.release-please-manifest.json'), JSON.stringify({ a: '1.1.0' }));
   commit('a/one.txt', 'feat: earlier (#9)');
@@ -76,7 +76,9 @@ async function run(given) {
   child.stdout.on('data', (data) => { said += data; });
   const code = await new Promise((done) => { child.on('close', done); });
   assert.equal(code, 0, 'a look at reviews never stops a release');
-  return said.trim();
+  const [first, ...rest] = said.trim().split('\n');
+  assert.match(first, /^beta has no release tag yet/, 'a line without its first release is not passed over in silence');
+  return rest.join('\n');
 }
 
 const comment = (body, who = 'OWNER') => ({ body, author_association: who });

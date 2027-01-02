@@ -488,6 +488,7 @@
           "type": "integer",
           "default": 3,
           "minimum": 1,
+          "maximum": 2147483647,
           "description": "A finished feature is large when it has at least this many merged pull requests, or enough stories."
         },
         "coai.featureCountStories": {
@@ -499,6 +500,7 @@
           "type": "integer",
           "default": 3,
           "minimum": 1,
+          "maximum": 2147483647,
           "description": "A finished feature is large when it has at least this many stories, or enough merged pull requests."
         },
         "coai.maxConcurrency": {

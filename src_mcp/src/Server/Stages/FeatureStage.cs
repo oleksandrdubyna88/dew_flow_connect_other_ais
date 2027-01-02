@@ -140,15 +140,21 @@ internal sealed class FeatureStage(
     {
         var range = await new FeatureRefs(launcher).ResolveAsync(request.RepoPath, request.BaseRef, request.Head, skipping || request.ByIssue, ct);
 
-        return range is FeatureInput<FeatureRange>.Accepted { Value: var found } && request.ByIssue && !skipping
-            ? await FeatureMainLine.FindAsync(launcher, request.RepoPath, found.Head, epics.Items, ct) switch
-            {
-                FeatureInput<FeatureCommits>.Accepted { Value: var commits } => new FeatureInput<FeatureRange>.Accepted(new FeatureRange(commits.Before, found.Head) { Commits = commits }),
-                FeatureInput<FeatureCommits>.Refused no => new FeatureInput<FeatureRange>.Refused(no.Sentence),
-                _ => throw new InvalidOperationException("the union is closed"),
-            }
-            : range;
+        return range switch
+        {
+            FeatureInput<FeatureRange>.Accepted { Value.Head: var head } when request.ByIssue && !skipping => await CommitsOfAsync(request.RepoPath, head, epics, ct),
+            _ => range,
+        };
     }
+
+    /// <summary>The feature's own commits on the main line of this head.</summary>
+    private async Task<FeatureInput<FeatureRange>> CommitsOfAsync(string repoPath, string head, FeatureEpics pulls, CancellationToken ct) =>
+        await FeatureMainLine.FindAsync(launcher, repoPath, head, pulls.Items, ct) switch
+        {
+            FeatureInput<FeatureCommits>.Accepted { Value: var commits } => new FeatureInput<FeatureRange>.Accepted(new FeatureRange(commits.Before, head) { Commits = commits }),
+            FeatureInput<FeatureCommits>.Refused no => new FeatureInput<FeatureRange>.Refused(no.Sentence),
+            _ => throw new InvalidOperationException("the union is closed"),
+        };
 
     /// <summary>The caller's two JSON inputs, in the plan's order — pure; the first refusal is the answer.</summary>
     internal static FeatureInput<FeatureWritten> Written(FeatureRequest request) =>
@@ -185,7 +191,7 @@ internal sealed class FeatureStage(
             RolesPerVendor = Math.Max(1, settings.Rounds.EnabledRolesOf(Stage.FeatureReview).Count),
             SkipBecause = skip,
             FeatureBase = range.Hold,
-            IssueComment = verdict => Comment(call, range.Head, verdict == RoundRecord.Skipped && skip.Length > 0 ? SkippedByTheSettings : verdict),
+            IssueComment = verdict => Comment(call, range.Head, Said(verdict, skip)),
             // The source turns (S3.2): what the round's deadline is scaled by, and what `WorkAsync` gives
             // each reviewer's conversation.
             FollowUps = settings.FeatureSourceFollowUps,
@@ -198,6 +204,8 @@ internal sealed class FeatureStage(
     /// a plain `skipped` means that nobody could review, and it still warns.
     /// </summary>
     private const string SkippedByTheSettings = "skipped by the settings";
+
+    private static string Said(string verdict, string skip) => verdict == RoundRecord.Skipped && skip.Length > 0 ? SkippedByTheSettings : verdict;
 
     /// <summary>
     /// The line for the feature's issue: what was read and how it ended, and nothing of the plan, because an issue may be public. The release road of a
@@ -230,6 +238,8 @@ internal sealed class FeatureStage(
             FeatureMeaning.Another => FeatureBases.WhyNot(loaded.FeatureBase, baseSha, again),
             FeatureMeaning.TheSame when MustReadANewHead(loaded.State, again) =>
                 Unmoved(FeatureSecondRound.LastReviewed(loaded), head) is { Length: > 0 } unmoved ? unmoved : NoFixNamed(loaded.State, baseSha, again),
+            // A pull request that was merged before round 1 and forgotten there is no fix: round 2 reads a head that round 1 did not.
+            FeatureMeaning.TheFix => Unmoved(FeatureSecondRound.LastReviewed(loaded), head),
             _ => string.Empty,
         };
 
@@ -283,7 +293,7 @@ internal sealed class FeatureStage(
         var history = await GateHistoryQuery.RenderAsync(
             new GateHistoryAsk(settings.DataDir, repoPath, range.Base, sha, [.. call.Epics.Items.Select(e => e.Branch).Where(b => b.Length > 0)],
                 call.Plan.Text, session.State.SessionId)
-            { Commits = range.Commits.All },
+            { Commits = range.Commits.All, Landed = range.Commits.Landed },
             launcher, ct);
         var rules = RuleFiles.Collect(repoPath, RuleOrder.ForBranch(session.State.Branch));
         var shared = await RoundConventions.ReadAsync(settings.DataDir, Environment.GetEnvironmentVariable, launcher, log, ct);

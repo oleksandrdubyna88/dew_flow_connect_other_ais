@@ -1,4 +1,4 @@
-<!-- en: 70c14e52b89e -->
+<!-- en: ff7607684b6a -->
 <!-- words: Dokument prüfen, Dokumentprüfung, Feature-Prüfung, ganzes Feature, Epic, Spezifikation, Richtlinie, Angebot, Konzept, review_document, review_feature, Lehren, Stufe, document review, feature review -->
 # Ein Dokument oder ein ganzes Feature prüfen lassen
 
@@ -34,8 +34,8 @@ Wie viele Runden es gibt und wie viele Befunde übrig bleiben dürfen, stellen S
 
 **Ein ganzes Feature.** Ein Feature ist ein Plan, und ein Plan ist ein Issue. Ist der letzte Pull Request gemergt, ruft Ihre KI vor dem Release `review_feature` auf. Sie schickt die Nummer des Issues, den Text des Plans, die gemergten Pull Requests mit ihren Storys und die Erfahrungen aus der Arbeit: was schiefging, was die Arbeit aufhielt und was die Prüfungen gefunden haben. Die Prüfer bekommen eine Übersicht des Codes, den diese Pull Requests geändert haben, in der heutigen Fassung. Dateien, die nur andere Arbeit geändert hat, fehlen darin. Hat andere Arbeit dieselbe Datei später geändert, sagt die Übersicht das, denn eine Zeile darin kann aus dieser Arbeit stammen. Den vollen Text der Teile, die sie brauchen, können sie anfordern.
 
-- Welche Features geprüft werden, wählen Sie unter **Feature stage**. Am Anfang sind es die großen: drei Pull Requests oder drei Storys. Eines von beiden genügt. Beide Zahlen ändern Sie dort, und eine Zahl ohne Häkchen wird nicht gezählt. Die Beispiele unter den Zahlen zeigen das Ergebnis. **Every feature** (jedes Feature) prüft auch einen kleinen Pull Request. **Off** (aus) beginnt keine neue Prüfung. Ein Feature, das nicht dazugehört, wird als `skipped` (übersprungen) eingetragen, und die Arbeit geht weiter. Dann genügt die Code-Prüfung.
-- Ihre KI schreibt eine Zeile über das Ergebnis in das Issue. Darin stehen das Urteil und die gelesenen Pull Requests, aber nichts aus dem Plan.
+- Welche Features geprüft werden, wählen Sie unter **Feature stage**. Am Anfang sind es die großen: drei Pull Requests oder drei Storys. Eines von beiden genügt. Beide Zahlen ändern Sie dort, und eine Zahl ohne Häkchen wird nicht gezählt. Die Beispiele unter den Zahlen zeigen das Ergebnis. **Every feature** (jedes Feature) prüft auch einen kleinen Pull Request. **Off** (aus) beginnt keine neue Prüfung. Ein Feature, das nicht dazugehört, wird als `skipped` (übersprungen) eingetragen, und die Arbeit geht weiter. Dann genügt die Code-Prüfung. Ein Plan in einer Datei wird an seinen Epics gemessen: ab drei.
+- Enthält die Antwort von coai eine Zeile für das Issue, schreibt Ihre KI sie dorthin. Darin stehen das Urteil und die gesendeten Pull Requests, aber nichts aus dem Plan. Solange ein blockierender Befund auf den zweiten Blick wartet, gibt es keine Zeile.
 - Wird später noch ein Pull Request des Features gemergt, verlangt Ihre KI eine neue Prüfung aller Pull Requests.
 - Ein Plan kann auch eine Datei im Repository sein. Dann heißen seine Teile Epics, und gelesen wird alles seit dem ersten.
 - Eine Prüfung ohne blockierenden Befund endet nach einer Runde. Das Urteil ist `proceed` (weiter) oder `good_enough` (gut genug), wenn mehr Befunde übrig sind, als Sie erlauben.

@@ -46,6 +46,23 @@ public sealed class FeatureContextTests
             .And.BeLessThan(text.IndexOf($"--- end of lessons", StringComparison.Ordinal), "a lesson is inside its fence");
     }
 
+    /// <summary>A plan that stands in an issue is no file: a reviewer that asks for it would spend its one allowance on nothing.</summary>
+    [Fact]
+    public void AFeatureOfAnIssue_ShowsItsStories_AndNeverOffersThePlanAsAFile()
+    {
+        var long_ = "# PLAN — the feature\n\n" + string.Concat(Enumerable.Repeat("One more line of the plan.\n", FeatureBudget.PlanBytes / 20));
+        var ofIssue = FeatureContext.Render(Input(plan: long_) with
+        {
+            PlanPath = "issue #12",
+            PlanIsAFile = false,
+            Epics = new FeatureEpics([new FeatureEpic("The table", "prices", "feat/a", "#10") { Stories = ["a person sees the price", "S-2"] }]),
+        });
+        var ofFile = FeatureContext.Render(Input(plan: long_));
+
+        ofIssue.Should().Contain("## The pull requests of this feature").And.Contain("stories: a person sees the price; S-2").And.Contain("so the rest cannot be requested").And.NotContain("request `issue #12`");
+        ofFile.Should().Contain("## The epics").And.Contain("request `todo/PLAN_x.md` for the rest").And.NotContain("stories:");
+    }
+
     /// <summary>The four texts the implementer or an earlier round wrote pass the redaction a served file passes — one road in, before any of them is fenced.</summary>
     [Fact]
     public void ASecretInThePlanTheEpicsTheLessonsOrTheHistory_NeverReachesTheContext()

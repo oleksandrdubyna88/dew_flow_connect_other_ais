@@ -85,7 +85,7 @@ public sealed class FeatureOutlineBuilder(IProcessLauncher launcher, ISourceOutl
         var head = CommitOrThrow(headSha);
         var (against, kind) = await new ContextAssembler(launcher).ComparisonBase(repoPath, baseRef, head, ct, GitDeadline);
 
-        return await BuildAgainstAsync(repoPath, against, head, BaseNote(kind), limits, exclusions, withHunks: true, ct);
+        return await BuildAgainstAsync(repoPath, against, head, BaseNote(kind), limits, exclusions, withHunks: true, ct, OneFeature.None);
     }
 
     /// <summary>
@@ -119,7 +119,7 @@ public sealed class FeatureOutlineBuilder(IProcessLauncher launcher, ISourceOutl
 
         return await BuildAgainstAsync(
             repoPath, emptyTree, head, "the whole tree at head, outlined as what exists — every file is new against the empty tree",
-            limits, exclusions, withHunks: false, ct);
+            limits, exclusions, withHunks: false, ct, OneFeature.None);
     }
 
     /// <summary>
@@ -165,11 +165,11 @@ public sealed class FeatureOutlineBuilder(IProcessLauncher launcher, ISourceOutl
         IReadOnlyList<string>? exclusions,
         bool withHunks,
         CancellationToken ct,
-        OneFeature? feature = null)
+        OneFeature feature)
     {
         var bounds = limits ?? FeatureOutlineLimits.Shipped;
-        var range = new Range(repoPath, against, head, [.. (exclusions ?? DiffExclusions.Default).Select(e => $":(exclude,glob){e}")]) { Environment = feature?.Environment ?? Inherited };
-        var later = (feature?.ChangedLater ?? []).ToHashSet(StringComparer.Ordinal);
+        var range = new Range(repoPath, against, head, [.. (exclusions ?? DiffExclusions.Default).Select(e => $":(exclude,glob){e}")]) { Environment = feature.Environment };
+        var later = feature.ChangedLater.ToHashSet(StringComparer.Ordinal);
 
         var numstat = await Git(range, ["diff", "--numstat", "-z", "-M", range.Span, "--", ".", .. range.Excludes], ct);
         var counted = NumstatReader.ReadCounted(numstat.StdOut).ToList();
@@ -412,7 +412,10 @@ public sealed class FeatureOutlineBuilder(IProcessLauncher launcher, ISourceOutl
 
     /// <summary>The range every call reads: the repository, the two commits, the exclusion pathspecs.</summary>
     /// <summary>What the comparison for ONE feature knows besides: where its made-up base stands, and which files other work changed after it.</summary>
-    private sealed record OneFeature(IReadOnlyDictionary<string, string?> Environment, IReadOnlyList<string> ChangedLater);
+    private sealed record OneFeature(IReadOnlyDictionary<string, string?> Environment, IReadOnlyList<string> ChangedLater)
+    {
+        public static readonly OneFeature None = new(Inherited, []);
+    }
 
     private sealed record Range(string Repo, string Against, string Head, IReadOnlyList<string> Excludes)
     {

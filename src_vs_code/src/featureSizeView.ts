@@ -1,5 +1,5 @@
 /** How the Feature stage shows from what size a feature is reviewed: buttons first, then two numbers with ticks, and three examples (issue #1295). */
-import { FEATURE_REVIEW_WHEN, type FeatureSize, type FeatureSizeSettings, featureSizeOf, isReached } from './featureSize';
+import { FEATURE_REVIEW_WHEN, type FeatureSize, type FeatureSizeSettings, featureSizeOf, isReached, MOST } from './featureSize';
 import { help, segmentedRadio } from './panelControls';
 
 /** A small feature, one on each side of the limits, and one with many pull requests and few stories. */
@@ -19,8 +19,8 @@ function exampleLine(size: FeatureSize, [pullRequests, stories]: readonly [numbe
 
 function largeBody(s: FeatureSizeSettings): string {
   const row = (tick: 'featureCountPullRequests' | 'featureCountStories', number: 'featureMinPullRequests' | 'featureMinStories', lead: string, what: string): string =>
-    `  <div class="check-row feature-size"><label class="check"><input type="checkbox" id="${tick}" data-setting="${tick}"${s[tick] ? ' checked' : ''}> ${lead}</label>
-    <input type="number" id="${number}" min="1" data-setting="${number}" value="${s[number]}" aria-label="${what}, at least"${s[tick] ? '' : ' disabled'}>
+    `  <div class="check-row feature-size"><label class="check"><input type="checkbox" id="${tick}" data-setting="${tick}" aria-label="count ${what}"${s[tick] ? ' checked' : ''}> ${lead}</label>
+    <input type="number" id="${number}" min="1" max="${MOST}" data-setting="${number}" value="${s[number]}" aria-label="${what}, at least"${s[tick] ? '' : ' disabled'}>
     <label for="${number}">${what}</label>${help(number)}</div>`;
   const size = featureSizeOf(s);
   const nothing = size.pullRequests === 0 && size.stories === 0;
