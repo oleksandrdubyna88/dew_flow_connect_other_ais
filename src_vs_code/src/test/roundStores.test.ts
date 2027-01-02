@@ -471,3 +471,22 @@ test('a side that is not up is named and not started, and an old folder stays re
   assert.deepEqual(all.list().map((one) => [one.label, one.state, one.kept ?? false]), [
     ['Windows', 'ready', false], ['The old folder', 'ready', true], ['WSL: Ubuntu', 'stopped', false], ['macOS', 'unreached', false]]);
 });
+
+test('the map of the gates counts the database that the log shows or would open with, and never asks a server (issue #1274)', async () => {
+  const own = new Folder('D:\\old', DAY('11'), 'none');
+  const wsl = new Folder('/home/ann/coai-data', DAY('31'));
+  const { stores: all } = stores(own, new Folder('D:\\data', DAY('20')), { roads: [road(side('Ubuntu', wsl))] });
+  const ask = async (): Promise<string> => {
+    const { store } = await all.askForTheMap(['--gate-counts'], { ms: 1, maxBytes: 1 });
+    const counted = (store.key === OWN ? own : wsl).asked.filter(([mode]) => mode === '--gate-counts');
+    assert.match(counted.at(-1)![1]!, /^--(claude|given)-folder$/, 'the folder is named, or a server of another folder answers');
+    return store.key;
+  };
+
+  assert.equal(await ask(), 'wsl:Ubuntu', 'the log is closed: the newest one');
+  all.pageOpened();
+  await all.choose(OWN);
+  assert.equal(await ask(), OWN);
+  await all.choose('wsl:Ubuntu');
+  assert.equal(await ask(), 'wsl:Ubuntu');
+});

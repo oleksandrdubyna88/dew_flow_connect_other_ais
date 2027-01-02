@@ -33,7 +33,10 @@ import { onServerInstalled } from './serverInstalled';
 import { gateLogHtml } from './gateLog';
 import { qconsultLogHtml } from './qconsultLog';
 import { PanelProvider } from './panelProvider';
+import { gateMapStoreChanged, showGateMap } from './gateMapPanel';
+import { gateMapHost } from './gateMapHost';
 import { showHelp } from './helpPanel';
+import { type LogPlace, logPlaceOf } from './logPlace';
 import { openSettings } from './settingsPanel';
 import { editorRedirects } from './editorRedirects';
 import { parseSession, SessionFile } from './rounds';
@@ -343,7 +346,12 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
   // figures are, and it may be open with the sidebar closed (1.1).
   // A gate listing landed: only its own tab is drawn. The rest of the page is a read of the database, and one press of ⟳ lands a listing per side.
   panel.onGatesChanged = () => { void showGates(roundsLog, panel); };
-  panel.onRoundStoresChanged = () => { void storesLanded(roundsLog, panel); };
+  panel.onRoundStoresChanged = () => {
+    void storesLanded(roundsLog, panel);
+    if (roundsLog.isOpen) {
+      gateMapStoreChanged(panel.roundStores.shown().store.key);
+    }
+  };
   panel.onTeamUsageChanged = () => { void refreshRoundsLog(roundsLog, panel); };
   // The Rounds page draws from the cached store reach and does not wait for the probe; when the probe changes the cache it repaints.
   // `refreshRoundsLog` returns at once when the page is closed, so a probe landing late never paints a disposed webview.
@@ -567,7 +575,9 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
     bridge.registerCommand('coai.copyClaudeSnippet', () => copyClaudeSnippet(context)),
     bridge.registerCommand('coai.updateClaudeSnippet', () => updateClaudeSnippet(context, panel)),
     ...registerConfigTransfer(context, () => panel.vaultKeyNames()),
-    bridge.registerCommand('coai.showRounds', () => showRoundsLog(roundsLog, panel)),
+    // The argument, when there is one, is a place of the page: the map of the gates gives it.
+    bridge.registerCommand('coai.showRounds', (place?: unknown) => showRoundsAt(roundsLog, panel, logPlaceOf(place))),
+    bridge.registerCommand('coai.showGateMap', () => { showGateMap(gateMapHost(context, panel, () => readCoaiConfiguration(context))); }),
   );
 
   measureMark('oldCommandsRegistered');
@@ -1105,6 +1115,18 @@ async function updateClaudeSnippet(context: vscode.ExtensionContext, panel: { re
   const message = await updateSnippet(readCoaiConfiguration(context).settings.conventionsSource);
   void notify({ as: 'information', class: 'outcome', source: 'claudeSnippet', code: 'gate-snippet-updated', title: message });
   void panel.render();
+}
+
+/** The rounds log at a place: in the database that the map of the gates counted, and its tab and stage. */
+async function showRoundsAt(log: RoundsLogPanel, panel: PanelProvider, place: LogPlace | undefined): Promise<void> {
+  await showRoundsLog(log, panel);
+  if (place === undefined) {
+    return;
+  }
+  log.goTo(place);
+  if (place.store !== undefined && place.store !== panel.roundStores.shown().store.key) {
+    await panel.roundStores.choose(place.store);
+  }
 }
 
 /**

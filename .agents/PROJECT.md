@@ -39,7 +39,7 @@ cd src_vs_code && npm ci && npm test
   one stray stdout line while serving stdio is a protocol corruption that looks like a protocol bug.
   What is sanctioned is not a fixed list of two flags but a shape: a **one-shot CLI mode**, selected
   by `args[0]` before any transport is opened, that answers and exits and never speaks JSON-RPC at
-  all. Those are `--help`, `--version`, `--log`, `--round-counts`, `--round-counts-merged`, `--round-authors`, `--backfill-authors`, `--backup`, `--backup-status`, `--backup-restore`, `--findings`, `--findings-many`, `--ask-local`,
+  all. Those are `--help`, `--version`, `--log`, `--round-counts`, `--round-counts-merged`, `--gate-counts`, `--round-authors`, `--backfill-authors`, `--backup`, `--backup-status`, `--backup-restore`, `--findings`, `--findings-many`, `--ask-local`,
   `--ask-remote`, `--ask-api`, `--probe-api`, `--providers`, `--bugs-json`, `--normalize`, `--outline`, `--collect-bugs`, `--pairs-json`,
   `--pairs-keep`, `--pairs-decide`, `--real-method`, `--file-at`, `--tree-at`, `--trees`, `--tree-remove`, `--upload-pairs`, `--requeue-refused`, `--close-consult`, `--consultants`, `--check-consultant`, `--features`, `--check-model`, `--ask-acp`, `--kimi-clear-marker`, `--host-facts`, `--band-json`, `--prompts-json`, `--commands-json`, `--plan-report`, `--plan-tree`, `--roles`, `--conventions-path`, `--validate-work`, `--role-run`, `--role-delta`, `--keys`, `--validate-toolchain`, `--setup-clients`, `--install`, `--agy-hook`, `--ask-hook`, `--migrate-v2`, `--gates-json`, `--gate-choose`, `--gate-choose-images` and `--gate-page`,
   and their stdout is their entire interface — `--log` has been read from stdout by
@@ -60,6 +60,9 @@ cd src_vs_code && npm ci && npm test
   folder that is another one by then is **75** before anything is read. 74 is a folder that cannot be known or is not there.
   For the three round modes `--given-folder` in place of it gives the same answer for the folder of the caller's own environment; the gate
   modes do not know it.
+- **Who adds a stage or a tool that a person should see adds its stop to `shared/gate-map.json`** (issue #1274): its tools, its place in Settings and in
+  the log, and how `--gate-counts` counts it. Then write the ways with `COAI_WRITE_GATE_MAP=1` and the test `TheMapOfTheGatesIsTheMachine`, run
+  `node scripts/generate-gate-map.mjs`, and give the stop its words in `gateMapWords.ts` and its height in `gateMapPage.ts`; neither compiles without.
   **Adding a one-shot mode means adding it here — in THIS file.** Inside `ServeAsync`
   the rule is unchanged and absolute.
 

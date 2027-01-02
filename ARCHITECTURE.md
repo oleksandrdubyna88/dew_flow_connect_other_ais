@@ -97,6 +97,15 @@ name above the table, the rows and the road of the next reads change together, a
 exit 75 when it changed). Another store than the window's own is read only. Setup names the same places, and "Use one folder" (`oneFolder.ts`) copies
 what the window wrote (`window: true` in `shared/data-inventory.json`) into the folder of Claude Code, checks it, and changes the setting last.
 
+**The map of the gates** (issue #1274). `shared/gate-map.json` says which checks there are and which way each answer leads. The ways are not
+written by hand: `TheMapOfTheGatesIsTheMachineTests` runs `RoundMachine` through every stage and verdict and fails when the file says anything
+else, and a stage without a stop fails too. The extension gets the file through `generate-gate-map.mjs` (`gateMap.generated.ts`).
+`gateMapPage.ts` draws it as HTML parts on the host and `gateMapPanel.ts` sends them anew when a setting, the language or a count changes; the page
+only swaps them, so the open card, the focus and the scroll stay. Who is asked comes from the settings (`gateMapModel.ts`, the same rules as
+`ProviderSettings.Reviews`). How often each check ran comes from `coai-mcp --gate-counts`, asked of the database that Review rounds shows or would
+open with, never of a server; an answer that did not come is a sentence of its own and never a zero. **Show in the log** calls `coai.showRounds`
+with a place (`logPlace.ts`): the tab, the stage and the counted database.
+
 **Who asks at a file** (issue #1254). `review_variants` and `show_variants` store two things of the agent in `meta.json`: the
 name of its tmux session, asked of tmux for the server's own pane (`GateAsker`), and the id of its conversation. For an older file
 `--gates-json` takes the conversation from the session's newest round that has one (`GateCallers`). Neither is ever worth a failed round. In

@@ -8,6 +8,7 @@ import { appliedTextControl, pushTextControlsTo } from './textControlsHost';
 import { currentTextTone } from './textToneHost';
 import { currentUiScale } from './uiScaleHost';
 import { OWN } from './roundStores';
+import type { LogPlace } from './logPlace';
 import { webviewNonce } from './webviewNonce';
 import { NO_TEAM_PUSH, TeamPush } from './teamServerTab';
 
@@ -71,6 +72,9 @@ export class RoundsLogPanel {
     team: TeamPush;
     stores: StoresPush;
   } = { rows: [], usage: '', spots: '', totals: EMPTY_TOTALS, consultations: '', qconsults: '', gates: '', team: NO_TEAM_PUSH, stores: NO_STORES };
+
+  /** Where the map of the gates wants the page to go: told once, after the rows, as soon as the page listens. */
+  private place: LogPlace | undefined;
 
   /** What stops this page's own clock (`teamUsagePoll.ts`), while it runs. */
   private stopClock: (() => void) | undefined;
@@ -144,6 +148,7 @@ export class RoundsLogPanel {
   /** The page went away: nothing it was told still holds, and what ran while it was open stops. */
   private closed(): void {
     this.panel = undefined;
+    this.place = undefined;
     this.clearAssumption();
     this.ledger.rebuilt();
     this.stopClock?.();
@@ -199,6 +204,12 @@ export class RoundsLogPanel {
     }
     this.latest = { rows, usage: usageHtml, spots: spotsHtml, totals, consultations: consultationsHtml, qconsults: qconsultsHtml, gates: gatesHtml, team, stores };
     void this.pushAll(force);
+  }
+
+  /** Opens the page at a place (issue #1274). A page that does not listen yet goes there when it does. */
+  goTo(place: LogPlace): void {
+    this.place = place;
+    void this.pushAll(false);
   }
 
   /** The *Gates* tab alone, from listings that landed. */
@@ -348,6 +359,15 @@ export class RoundsLogPanel {
       if (push !== undefined) {
         await this.send(push, regions[region].message());
       }
+    }
+    await this.sendPlace();
+  }
+
+  private async sendPlace(): Promise<void> {
+    const { place, panel } = this;
+    if (place !== undefined && panel !== undefined && this.ledger.isListening) {
+      this.place = undefined;
+      await panel.webview.postMessage({ type: 'goto', place });
     }
   }
 
