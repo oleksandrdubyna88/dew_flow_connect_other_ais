@@ -6,7 +6,7 @@
 
 Manche Modelle erreicht man nur mit einem API-Schlüssel. coai liest diese Schlüssel aus einem einzigen Eintrag in CredsForDevs, dem Passwortspeicher für Entwickler. Die Schlüssel selbst stehen nie in Ihren Einstellungen.
 
-**Setup › Vendor keys** (Schlüssel der Anbieter) in den Settings zeigt, welche Ihrer Modelle einen Schlüssel brauchen. Dort stehen auch die CLIs, also die Terminalprogramme, die Ihre Modelle benutzen.
+**Setup › Vendor keys** (Schlüssel der Anbieter) in den Settings (Einstellungen) zeigt, welche Ihrer Modelle einen Schlüssel brauchen. Dort stehen auch die CLIs, also die Terminalprogramme, die Ihre Modelle benutzen.
 
 ![keys] Ein Modell braucht einen Schlüssel. Die anderen melden sich mit ihrer eigenen CLI an.
 

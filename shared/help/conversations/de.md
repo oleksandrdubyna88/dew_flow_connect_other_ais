@@ -28,17 +28,17 @@ Ein Chat, der aus einem Terminal auf einem Server stammt, braucht vielleicht ein
 
 - Ein offener Chat kommt nach vorn, ein geschlossener öffnet sich wieder.
 - Hat dieser Tab noch keinen Chat, öffnet sich die Liste mit **New conversation for …** (neues Gespräch für …). Erst wenn Sie das wählen, wird etwas angelegt.
-- In jedem anderen Tab, zum Beispiel Settings, öffnet sich die ganze Liste.
+- In jedem anderen Tab, zum Beispiel Settings (Einstellungen), öffnet sich die ganze Liste.
 - Kommen mehrere Chats in Frage, zeigt die Liste nur diese, und Sie wählen.
 
-**Zurück.** Drücken Sie im Chat dieselbe Taste, oder nehmen Sie mit der rechten Maustaste **CoAI: back to where this chat came from** (zurück zur Herkunft des Chats). Der Claude-Code-Tab, die Datei oder das Terminal kommt nach vorn. Einen Claude-Code-Tab oder eine Datei, die Sie geschlossen haben, öffnet coai wieder.
+**Zurück.** Drücken Sie im Chat dieselben Tasten, oder nehmen Sie mit der rechten Maustaste **CoAI: back to where this chat came from** (zurück zur Herkunft des Chats). Der Claude-Code-Tab, die Datei oder das Terminal kommt nach vorn. Einen Claude-Code-Tab oder eine Datei, die Sie geschlossen haben, öffnet coai wieder.
 
 **Die Liste.** Drücken Sie `Ctrl+Shift+Alt+G` (`Cmd+Shift+Alt+G` auf dem Mac), oder führen Sie **CoAI: switch conversations…** (Gespräch wechseln) aus.
 
 - Tippen Sie ein Wort aus dem Titel, aus dem Modellnamen oder aus dem, was zuletzt gesagt wurde.
-- **Open** (offen) zeigt die Chats dieses Fensters. **Recent** (zuletzt) zeigt die anderen Chats dieses Ordners, die neuesten zuerst. Dort stehen 100: Tippen Sie ein Wort, um einen älteren zu finden.
+- **Open** (offen) zeigt die Chats dieses Fensters. **Recent** (zuletzt) zeigt die anderen Chats dieses Ordners, die neuesten zuerst. Dort stehen höchstens 100: Tippen Sie ein Wort, um einen älteren zu finden.
 - Die Weltkugel zeigt die Chats aller Ordner, nicht nur die aus diesem.
-- Der Papierkorb vergisst einen geschlossenen Chat. `Alt+Delete` (`Cmd+Delete` auf dem Mac) macht dasselbe mit der gewählten Zeile: **CoAI: forget the picked conversation** (gewähltes Gespräch vergessen). coai fragt vorher nicht. Einen offenen Chat kann man nicht vergessen: Schließen Sie zuerst seinen Tab.
+- Der Papierkorb nimmt einen geschlossenen Chat aus der Liste. `Alt+Delete` (Alt+Entf; auf dem Mac `Cmd+Delete`) macht dasselbe mit der gewählten Zeile: **CoAI: forget the picked conversation** (gewähltes Gespräch vergessen). coai fragt vorher nicht. Bei einem offenen Chat geht das nicht: Schließen Sie zuerst seinen Tab.
 
 Ein Chat, den Sie wieder öffnen, zeigt alles, was gesagt wurde. Kein Modell läuft, bis Sie etwas fragen. Die erste Frage schickt das Gespräch dann mit.
 
@@ -46,7 +46,7 @@ Ein Chat, den Sie wieder öffnen, zeigt alles, was gesagt wurde. Kein Modell lä
 
 - **Allow reading…** (Lesen erlauben) gibt die Erlaubnis für die Hosts Ihrer Terminals mit Namen wie `Creds: <host> / <session>` und Ihrer offenen gespeicherten Sitzungen.
 - **Withdraw the permission** (Erlaubnis zurücknehmen) beendet alles Lesen.
-- **Not this host** (diesen Host nicht) beendet es für einen Host, und **Read this host again** erlaubt es wieder.
+- **Not this host** (diesen Host nicht) beendet es für einen Host, und **Read this host again** (diesen Host wieder lesen) erlaubt es wieder.
 - **Forget** (vergessen) entfernt eine Antwort aus einer älteren Version. Was gelesen wird, ändert sich dadurch nicht.
 
 Es ist dieselbe Erlaubnis, die auch **AI accounts and usage** (KI-Konten und Verbrauch) benutzt.
@@ -63,4 +63,4 @@ Es ist dieselbe Erlaubnis, die auch **AI accounts and usage** (KI-Konten und Ver
 
 **Die Tasten bewirken in einem Terminal nichts.** Ihre eigene Einstellung `terminal.integrated.commandsToSkipShell` fängt sie ab. Fügen Sie `coai.goToFromTerminal` in diese Liste ein.
 
-**Sie haben den falschen Chat vergessen lassen.** Er ist aus der Liste verschwunden, und es gibt keinen Knopf, um ihn zurückzuholen. Seine Datei wird erst später gelöscht, nach 90 Tagen.
+**Sie haben den falschen Chat entfernt.** Er ist aus der Liste verschwunden, und es gibt keinen Knopf, um ihn zurückzuholen. Seine Datei wird erst später gelöscht, nach 90 Tagen.

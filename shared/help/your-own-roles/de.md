@@ -30,7 +30,7 @@ Runden, Limits und Urteile funktionieren für Ihre Rollen genauso. Nur die Frage
 **Jede Stufe hat ihre Rollen:**
 
 - **Plan stage** (Planstufe): Plan review (Prüfung des Plans).
-- **Code stage**: Conventions (Konventionen), Architecture (Architektur), Security & reliability (Sicherheit und Zuverlässigkeit), Performance & UX-DX (Geschwindigkeit und gute Bedienbarkeit).
+- **Code stage**: Conventions (Konventionen), Architecture (Architektur), Security & reliability (Sicherheit und Zuverlässigkeit), Performance & UX-DX (Leistung und gute Bedienbarkeit).
 - **Document stage** (Dokumentstufe): The document (das Dokument), Summary (Zusammenfassung). Hierher gehören Ihre Rollen für Dokumente: Wählen Sie die Stufe **Code review** (Code-Prüfung), und entfernen Sie das Häkchen bei **A programming task**. Die Rolle wandert dann in diese Stufe.
 - **Feature stage** (Feature-Stufe): The feature (das Feature). Sie liest am Ende eine große Änderung als Ganzes.
 - **Tests stage** (Teststufe): The tests (die Tests). Sie liest die Tests einer Änderung, nach der Code-Stufe.
@@ -46,7 +46,7 @@ Alles wird beim Tippen gespeichert. Einen Knopf zum Speichern gibt es nicht, und
 
 **Mehrere Prompts für eine Rolle.** **Add a prompt** fügt eine weitere Frage mit Namen und Notiz hinzu. Eine Rolle benutzt immer ihren ersten Prompt. Die anderen werden nur aufbewahrt. **Remove** (entfernen) neben einem Prompt löscht ihn sofort, ohne Rückfrage.
 
-**Eine Rolle ausschalten.** Entfernen Sie das Häkchen bei **Active**. Ihre Texte bleiben erhalten.
+**Eine Rolle ausschalten.** Entfernen Sie das Häkchen bei **Active**. Die Texte der Rolle bleiben erhalten.
 
 **Eine eigene Rolle entfernen** Sie mit **Remove this role** (diese Rolle entfernen). coai fragt vorher, weil die Prompts mit gelöscht werden. Befunde aus alten Runden bleiben.
 

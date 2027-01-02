@@ -18,8 +18,8 @@ Für die meisten sind die Standardwerte richtig.
 
 - **Reviewers at once** (Prüfer gleichzeitig): 3. So viele laufen zur selben Zeit, alle Anbieter zusammen.
 - **Per vendor** (pro Anbieter): 2. So viele davon dürfen zu einem Anbieter gehören. Damit kann ein langsamer Anbieter nicht alle Plätze belegen.
-- **Reviewer timeout, minutes** (Zeitlimit für einen Prüfer): 10. Nach dieser Zeit wird ein Prüfer beendet, und die Runde geht ohne ihn weiter.
-- **Round limit, minutes** (Limit der Runde): 0. Das Limit für die ganze Runde. 0 heißt, dass coai es selbst ausrechnet. Die Zeile unter dem Feld zeigt, wie viel das ungefähr ist.
+- **Reviewer timeout, minutes** (Zeitlimit für einen Prüfer, in Minuten): 10. Nach dieser Zeit wird ein Prüfer beendet, und die Runde geht ohne ihn weiter.
+- **Round limit, minutes** (Limit der Runde, in Minuten): 0. Das Limit für die ganze Runde. 0 heißt, dass coai es selbst ausrechnet. Die Zeile unter dem Feld zeigt, wie viel das ungefähr ist.
 
 coai rechnet in Wellen. Acht Prüfer, drei auf einmal, ergeben drei Wellen. Jede Welle darf so lange dauern wie das Zeitlimit für einen Prüfer, also beträgt das Limit dreimal zehn Minuten. Eine kleine Zahl bei **Per vendor** kann mehr Wellen nötig machen. Die meisten Runden sind viel früher fertig.
 
@@ -38,7 +38,7 @@ Für Modelle auf Ihrer eigenen Grafikkarte gilt eine andere Regel: Jede Engine, 
 
 ## whatCanGoWrong
 
-**Im Ergebnis steht, dass einem Prüfer die Zeit ausging.** Die Runde gibt trotzdem ein Urteil und nennt, wer gefehlt hat. Erhöhen Sie **Reviewer timeout, minutes**, oder geben Sie dem Modell weniger Denkaufwand. Hat niemand rechtzeitig geantwortet, lautet das Urteil `not_reviewed` (nicht geprüft). Die Prüfung ist damit nicht bestanden.
+**Im Ergebnis steht, dass einem Prüfer die Zeit ausging.** Die Runde gibt trotzdem ein Urteil und nennt, wer gefehlt hat. Erhöhen Sie **Reviewer timeout, minutes**, oder senken Sie den Denkaufwand des Modells. Hat niemand rechtzeitig geantwortet, lautet das Urteil `not_reviewed` (nicht geprüft). Die Prüfung ist damit nicht bestanden.
 
 **In der Zeile unter Round limit steht „shorter than one reviewer's … min — reviewers will be cut off“ (kürzer als das Zeitlimit eines Prüfers, Prüfer werden abgebrochen).** Ihre Zahl ist zu klein. Prüfer, die nicht fertig sind, werden beendet, und was sie gefunden haben, ist verloren. Setzen Sie das Limit wieder auf 0.
 

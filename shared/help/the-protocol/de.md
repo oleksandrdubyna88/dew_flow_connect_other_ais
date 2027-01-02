@@ -27,14 +27,14 @@ Nichts zu tun. Das coai-Snippet in Ihrem Repository sagt der KI die Reihenfolge.
 - `review_code` tut dasselbe für den Code und `review_tests` für die Tests. Beide lesen nur, was auf dem Branch committet ist.
 - Können nur Sie etwas prüfen, zeigt `show_manual_tests` es Ihnen, und `manual_test_result` liest Ihre Antworten.
 
-**Fragen unterwegs.** An festen Stellen muss die KI zuerst mit `cons` ein anderes Modell fragen: vor einem Plan, wenn der Plan geschrieben ist, bevor Zeichnungen gezeigt werden und vor einer Runde manueller Tests. Die Antworten von `open`, `status` und `resolve` nennen die Frage, die jetzt fällig ist. Ohne sie wird der nächste Schritt abgelehnt. Es genügt zu fragen: Ein Modell, das nicht antwortet, hält nichts auf. Ausschalten können Sie das unter **Settings › Cons & consask › Cons**.
+**Fragen unterwegs.** An festen Stellen muss die KI zuerst mit `cons` ein anderes Modell fragen: vor einem Plan, wenn der Plan geschrieben ist, bevor Zeichnungen gezeigt werden und vor einer Runde manueller Tests. Die Antworten von `open`, `status` und `resolve` nennen die Frage, die jetzt fällig ist. Ohne sie wird der nächste Schritt abgelehnt. Es genügt zu fragen: Ein Modell, das nicht antwortet, hält nichts auf. Ausschalten können Sie das unter **Settings › Cons & consask › Cons** (in den Einstellungen).
 
 **Die Urteile:**
 
 - `proceed` (weiter): Es sind wenige Befunde, oder sie wiegen nicht schwer. Es geht weiter.
 - `revise` (überarbeiten): Die KI muss die Arbeit verbessern und noch einmal fragen.
 - `good_enough` (gut genug): Die Stufe hat keine Runden mehr, und einige Befunde sind offen. Die Arbeit geht weiter, und die KI muss Ihnen davon berichten.
-- `not_reviewed` (nicht geprüft): Die normalen Prüfer haben nicht geantwortet. Die Arbeit geht weiter, aber sie wurde nicht geprüft. Das heißt nicht, dass sie bestanden hat.
+- `not_reviewed` (nicht geprüft): Die normalen Prüfer haben nicht geantwortet. Die Arbeit geht weiter, aber sie wurde nicht geprüft. Das gilt nicht als bestanden.
 - `skipped` (übersprungen): Diese Prüfung lief nicht, und coai nennt den Grund.
 
 Kein Urteil wartet auf einen Menschen. Das Design-Gate und das Architektur-Gate können warten, bis Sie eine Variante wählen. Die manuellen Tests vor einer Veröffentlichung warten auf Ihre Antworten. Lesen Sie, was Ihre KI am Ende berichtet.
@@ -65,7 +65,7 @@ Kein Urteil wartet auf einen Menschen. Das Design-Gate und das Architektur-Gate 
 
 **Die KI sagt, dass `review_code` abgelehnt wurde.** Dafür gibt es vier häufige Gründe: Die Planstufe ist nicht bestanden, für die letzte Runde fehlt `resolve`, ein Design- oder Architektur-Gate wartet auf eine Auswahl, oder die Änderungen sind nicht committet. Sagen Sie ihr, dass sie `status` aufrufen und das zuerst erledigen soll.
 
-**Die KI sagt, dass eine Beratung fehlt.** Sie hat vergessen, an einer festen Stelle ein anderes Modell zu fragen. Sagen Sie ihr, dass sie `status` aufrufen soll, das die Frage nennt, und sie dann mit `cons` stellen soll.
+**Die KI sagt, dass eine Beratung fehlt.** Sie hat vergessen, an einer festen Stelle ein anderes Modell zu fragen. Sagen Sie ihr, dass sie `status` aufrufen und die Frage, die dort steht, mit `cons` stellen soll.
 
 **Die KI nimmt alles an, und die Runden hören nicht auf.** Jede Änderung bringt neuen Text und neue Befunde. Sagen Sie ihr, dass sie schon in der ersten Runde ablehnen soll, was falsch ist, und zwar mit Begründung.
 

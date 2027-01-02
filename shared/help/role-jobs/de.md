@@ -10,7 +10,7 @@ Ein Auftrag läuft weiter, auch wenn Sie Ihre KI oder VS Code schließen. Das si
 
 - **scout** (Kundschafter) findet etwas heraus. Er liest den Code und antwortet mit Datei und Zeile, und coai prüft, ob diese Zeile wirklich da ist.
 - **judge** (Richter) entscheidet oder prüft eine Frage: zustimmen, überarbeiten oder ablehnen, mit den Gründen.
-- **coder** schreibt eine Story eines Arbeitsplans, auf einem eigenen Branch. coai führt Ihre Tests aus und committet. Der Coder tut das nie.
+- **coder** (Programmierer) schreibt eine Story eines Arbeitsplans, auf einem eigenen Branch. coai führt Ihre Tests aus und committet. Der Coder tut das nie.
 - **ba** (Analyse) plant: Er schreibt die Storys für ein Epic, das noch keine hat.
 
 Scout und Judge lesen nur.
@@ -21,11 +21,11 @@ Das Modell, mit dem Sie sprechen, ist oft das teuerste, und es muss nicht alles 
 
 ## setup
 
-Jede Rolle hat eine Liste von Modellen. Gefragt wird das erste, und wenn es abbricht, versucht coai es mit dem nächsten. Die Listen sind gefüllt, wenn Claude Code Ihre Haupt-KI ist. Bei Codex oder Antigravity sind sie leer, und Sie füllen sie selbst. Um die Listen zu sehen, öffnen Sie in den Settings den Tab **Setup** und wählen **Role models** (Modelle für die Rollen).
+Jede Rolle hat eine Liste von Modellen. Gefragt wird das erste, und wenn es abbricht, versucht coai es mit dem nächsten. Die Listen sind gefüllt, wenn Claude Code Ihre Haupt-KI ist. Bei Codex oder Antigravity sind sie leer, und Sie füllen sie selbst. Um die Listen zu sehen, öffnen Sie in den Settings (Einstellungen) den Tab **Setup** und wählen **Role models** (Modelle für die Rollen).
 
 ![table] Die Tabelle unter Settings › Setup › Role models, auch ein Codex-Modell hat ein Häkchen. Jede Zeile ist eine Rolle mit ihren Modellen, in der Reihenfolge, in der coai sie versucht.
 
-- **orchestrator** beantwortet in einem Arbeitslauf die Befunde der Prüfer, wenn es sonst niemand tut.
+- **orchestrator** (Koordinator) beantwortet in einem Arbeitslauf die Befunde der Prüfer, wenn es sonst niemand tut.
 - **important** (wichtig) ist die Liste für den Judge und für Storys, bei denen es um Sicherheit geht oder die zu den schwersten gehören.
 - Für andere Storys sagt die Zeile **Coder by task complexity** (Coder nach Schwierigkeit) unter der Tabelle, welches Modell zuerst gefragt wird.
 
@@ -39,7 +39,7 @@ Unter der Tabelle zeigt die Seite die Helfer, die Claude Code, Codex und Antigra
 
 ## usage
 
-Bitten Sie Ihre KI mit Ihren eigenen Worten. Sie benutzt diese Werkzeuge von coai:
+Bitten Sie Ihre KI einfach mit Ihren eigenen Worten darum. Sie benutzt diese Werkzeuge von coai:
 
 - `start_role` startet einen Auftrag: „Frag einen coai-Scout, wo die Summe des Warenkorbs berechnet wird.“
 - `role_status` sagt, wie weit ein Auftrag ist, welches Modell daran arbeitet und was herauskam.
@@ -48,11 +48,11 @@ Bitten Sie Ihre KI mit Ihren eigenen Worten. Sie benutzt diese Werkzeuge von coa
 
 Sie können ein Modell nennen: „Nimm dafür Haiku.“ Ein Judge nimmt nur ein Modell aus der Liste **important**.
 
-Ein Auftrag darf 30 Minuten dauern, der eines Coders 60, außer Sie verlangen eine andere Zeit, bis zu 24 Stunden. Drei Aufträge können gleichzeitig laufen, in WSL zwei. Für Coder gibt es eine eigene Grenze, die vom Computer abhängt.
+Ein Auftrag darf 30 Minuten dauern, der eines Coders 60. Sie können auch eine andere Zeit verlangen, bis zu 24 Stunden. Drei Aufträge können gleichzeitig laufen, in WSL zwei. Für Coder gibt es eine eigene Grenze, die vom Computer abhängt.
 
 Ein Coder braucht eine Story eines Arbeitsplans, die Datei `story.yaml`. Einem Scout oder Judge reicht eine Frage. Ändern Sie keine Dateien im Projekt, solange ein Scout, ein Judge oder ein BA arbeitet: Der Auftrag würde sonst abbrechen.
 
-Das Ergebnis eines Coders ist der Branch `coder/<ID of the job>`. Nichts wird gemergt oder gepusht. Bitten Sie Ihre KI, den Branch von coai prüfen zu lassen, und mergen Sie ihn, wenn Sie zufrieden sind. Für diese Prüfung muss der Plan schon angenommen gewesen sein, bevor der Coder anfing.
+Das Ergebnis eines Coders ist der Branch `coder/<ID of the job>`. Nichts wird gemergt oder gepusht. Bitten Sie Ihre KI, den Branch von coai prüfen zu lassen, und mergen Sie ihn, wenn Sie zufrieden sind. Für diese Prüfung muss der Plan schon genehmigt gewesen sein, bevor der Coder anfing.
 
 ## whatCanGoWrong
 

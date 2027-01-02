@@ -24,7 +24,7 @@ Ihre KI schreibt die Tests in Ihrer Sprache, und die Knöpfe der Seite richten s
 
 Das geschieht, bevor Sie einen Test sehen:
 
-- Ihre KI schickt die Tests für Sie an das Test-Gate, im Feld `acceptance` von `review_tests`. Jeder muss vollständig sein: worauf er sich auswirkt, wo man nachsieht, höchstens acht Schritte, was Sie sehen müssen, wie ein Fehler aussieht und warum es einen Menschen braucht.
+- Ihre KI schickt die Tests für Sie an das Test-Gate, im Feld `acceptance` von `review_tests`. Jeder muss vollständig beschrieben sein: worauf er sich auswirkt, wo man nachsieht, höchstens acht Schritte, was Sie sehen müssen, wie ein Fehler aussieht und warum es einen Menschen braucht.
 - Vor einer Veröffentlichung kommen höchstens 5 Tests, danach höchstens 2. Für mehr muss Ihre KI einen Grund nennen, und Sie können ihn auf der Seite lesen.
 - Die Prüfer des Test-Gates sagen, wenn ein Test unnötig ist oder früher möglich wäre.
 - Vor jeder neuen Runde fragt Ihre KI andere Modelle mit `cons`. Den Schalter dafür erklärt der Artikel über cons.
@@ -72,15 +72,15 @@ Bis Sie senden, bleiben Ihre Antworten auf diesem Computer. Sie können die Seit
 
 ![log] Eine Arbeit mit zwei Runden im Tab Gates, aufgeklappt
 
-**Für Ihre KI:** `show_manual_tests` zeigt eine Runde, `manual_test_result` liest Ihre Antworten, `record_manual_skip` hält fest, dass ein Grund im Issue steht, und `close_manual_tests` beendet die Tests einer Arbeit, die aufgegeben wird. Geschlossene Tests gelten nie als bestanden. Im Protokoll steht “Closed by the agent, not tested” (vom Agenten geschlossen, nicht getestet) mit dem Grund.
+**Für Ihre KI:** `show_manual_tests` zeigt eine Runde, `manual_test_result` liest Ihre Antworten, `record_manual_skip` hält fest, dass ein Grund im Issue steht, und `close_manual_tests` beendet die Tests einer Arbeit, die aufgegeben wird. Geschlossene Tests gelten nie als bestanden. Im Protokoll steht „Closed by the agent, not tested“ (vom Agenten geschlossen, nicht getestet) mit dem Grund.
 
 ## whatCanGoWrong
 
 - **Send bleibt grau.** Ein Test hat noch keine Antwort, oder ein Bild wird noch gelesen.
-- **“This answer needs words.” (diese Antwort braucht Worte).** Jede Antwort außer **Passed** braucht welche. Bei **Skip** schreiben Sie sie in das Feld der Antwort. Bei den anderen genügen Worte unter einem Bild.
-- **“The agent showed a newer round in place of this one.” (der Agent hat statt dieser eine neuere Runde gezeigt).** Ihre Antworten hier wurden nicht gesendet. Lesen können Sie sie noch. Klicken Sie auf **Open the newer round** (neuere Runde öffnen).
-- **Ihre KI macht nicht weiter, nachdem Sie gesendet haben.** Vielleicht war ihr Zug schon zu Ende. Schreiben Sie ihr, dass Sie geantwortet haben.
-- **Die Seite bittet Sie, coai-mcp zu aktualisieren.** Der Server auf jener Seite ist zu alt. Es wurde nichts gesendet, und Ihre Antworten bleiben. Aktualisieren Sie ihn unter **Settings**, **Setup**, **MCP server**, und senden Sie noch einmal.
-- **Ein Bild lässt sich nicht hinzufügen.** Ein Server, der nur über CredsForDevs erreichbar ist, nimmt Worte und keine Bilder an. Auch lange Antworten können für diesen Weg zu lang sein. Dann sagt die Seite, um wie viel Sie kürzen müssen.
-- **Die Arbeit wurde zusammengeführt, obwohl ein Test wartete.** Das Warten ist eine Regel für Ihre KI, kein Schloss. coai kann keinen Merge verhindern. Soll er unmöglich sein, schützen Sie den Branch dort, wo Ihr Repository liegt.
+- **„This answer needs words.“ (diese Antwort braucht Worte).** Jede Antwort außer **Passed** braucht einen Text. Bei **Skip** schreiben Sie ihn in das Feld der Antwort. Bei den anderen genügt ein Text unter einem Bild.
+- **„The agent showed a newer round in place of this one.“ (der Agent hat statt dieser eine neuere Runde gezeigt).** Ihre Antworten hier wurden nicht gesendet. Lesen können Sie sie noch. Klicken Sie auf **Open the newer round** (neuere Runde öffnen).
+- **Ihre KI macht nicht weiter, nachdem Sie gesendet haben.** Vielleicht hat sie schon aufgehört zu arbeiten. Schreiben Sie ihr, dass Sie geantwortet haben.
+- **Die Seite bittet Sie, coai-mcp zu aktualisieren.** Der Server in der betroffenen Umgebung (Windows oder WSL) ist zu alt. Es wurde nichts gesendet, und Ihre Antworten bleiben. Aktualisieren Sie ihn unter **Settings** (Einstellungen), **Setup**, **MCP server**, und senden Sie noch einmal.
+- **Ein Bild lässt sich nicht hinzufügen.** Ein Server, der nur über CredsForDevs erreichbar ist, nimmt nur Text an, keine Bilder. Auch lange Antworten können für diesen Weg zu lang sein. Dann sagt die Seite, um wie viel Sie kürzen müssen.
+- **Die Arbeit wurde zusammengeführt, obwohl ein Test wartete.** Das Warten ist eine Regel für Ihre KI, keine Sperre. coai kann keinen Merge verhindern. Soll er unmöglich sein, schützen Sie den Branch dort, wo Ihr Repository liegt.
 - **Es kommt nie ein Test.** Das ist normal, wenn ein Programm alles prüfen kann. Vermissen Sie einen, fragen Sie Ihre KI, welche Prüfungen sie in `acceptance` eingetragen hat.

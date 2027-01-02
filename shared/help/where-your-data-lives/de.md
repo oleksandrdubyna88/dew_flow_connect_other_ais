@@ -16,13 +16,13 @@ Der Standardordner liegt auf dem Systemlaufwerk. Wenn Sie das System neu install
 
 ## setup
 
-Wenn Sie den MCP-Server zum ersten Mal installieren, fragt coai, wo es die Daten ablegen soll. Ändern können Sie das später. Öffnen Sie auf der Settings-Seite **Setup**, dann **MCP server**. Dieselben Aktionen gibt es in der Befehlspalette.
+Wenn Sie den MCP-Server zum ersten Mal installieren, fragt coai, wo es die Daten ablegen soll. Ändern können Sie das später. Öffnen Sie auf der Settings-Seite (Einstellungen) **Setup**, dann **MCP server**. Dieselben Aktionen gibt es in der Befehlspalette.
 
 - **Change where your data lives…** (anderen Datenordner wählen) lässt dieses Fenster einen anderen Ordner benutzen. Kopiert wird dabei nichts. Nehmen Sie das, wenn in dem anderen Ordner schon Ihr Verlauf liegt oder wenn Sie zum Standardordner zurück möchten.
-- **Move what is here to another folder…** (alles in einen anderen Ordner umziehen) kopiert Ihren Verlauf in einen leeren Ordner, prüft die Kopie und benutzt dann den neuen Ordner. In der Palette heißt es **Move your data to another folder**.
+- **Move what is here to another folder…** (alles von hier in einen anderen Ordner verschieben) kopiert Ihren Verlauf in einen leeren Ordner, prüft die Kopie und benutzt dann den neuen Ordner. In der Palette heißt es **Move your data to another folder**.
 - **Use one folder…** (einen gemeinsamen Ordner benutzen) ist für den Fall im Bild: Dieses Fenster und Claude Code benutzen zwei Ordner. In der Palette heißt es **Use one data folder with Claude Code**.
 
-Der Ordner wird für jede Umgebung Ihres PCs (Windows, WSL) einzeln in `coai.dataDirectory` gespeichert, weil Windows und WSL für denselben Ordner verschiedene Pfade benutzen. Benutzen zwei Umgebungen einen Ordner, geben Sie jeder in `coai.dataSide` einen Namen. Jede hat dann in diesem Ordner ihren eigenen Teil. Sonst lassen Sie den Namen leer. Hat jemand auf diesem PC `COAI_DATA_DIR` gesetzt, hat das Vorrang vor der Einstellung.
+Der Ordner wird für jede Umgebung Ihres PCs (Windows, WSL) einzeln in `coai.dataDirectory` gespeichert, weil Windows und WSL für denselben Ordner verschiedene Pfade benutzen. Benutzen zwei Umgebungen denselben Ordner, geben Sie jeder in `coai.dataSide` einen Namen. Jede hat dann in diesem Ordner ihren eigenen Teil. Sonst lassen Sie den Namen leer. Hat jemand auf diesem PC `COAI_DATA_DIR` gesetzt, hat das Vorrang vor der Einstellung.
 
 **Sagen Sie es nach einer Änderung Ihrem KI-Client.** Der MCP-Server nimmt den Ordner aus dem Eintrag `coai` Ihres Clients. coai legt den richtigen Eintrag in die Zwischenablage. Fügen Sie ihn in den Client ein, starten Sie den Client neu, und laden Sie Ihre VS-Code-Fenster neu.
 
@@ -46,11 +46,11 @@ Beim Umzug wird nichts gelöscht. Die Anmeldungen bei Team-Servern und die Claud
 
 **Die Liste der Runden ist leer, aber Ihre KI sagt, dass sie prüfen lässt.** Das Fenster und der Server benutzen zwei Ordner. Sehen Sie auf der Seite **MCP server** unter **Where the data is** (wo die Daten sind) nach, und klicken Sie auf **Use one folder…**, wenn der Knopf da ist.
 
-![missing] Ein gewählter Ordner, der nicht gefunden wurde, ist rot markiert, und die Tabs zählen ihn.
+![missing] Ein gewählter Ordner, der nicht gefunden wurde, ist rot markiert, und die Zahl an den Tabs zählt ihn mit.
 
-**Der Ordner ist rot.** Sie haben ihn gewählt, und er ist nicht da: Ein Laufwerk ist nicht angeschlossen, oder der Pfad ist falsch. coai legt ihn nicht an, und der Server verweigert seine Werkzeuge, bis der Ordner wieder da ist. Schließen Sie das Laufwerk an, oder wählen Sie einen anderen Ordner. Starten Sie dann Ihren KI-Client neu.
+**Der Ordner ist rot.** Sie haben ihn gewählt, und er ist nicht da: Ein Laufwerk ist nicht angeschlossen, oder der Pfad ist falsch. coai legt ihn nicht an, und bis er wieder da ist, lehnt der Server jeden Aufruf seiner Werkzeuge ab. Schließen Sie das Laufwerk an, oder wählen Sie einen anderen Ordner. Starten Sie dann Ihren KI-Client neu.
 
-**„… still running against this folder.“ (hier läuft noch etwas)** coai verschiebt keinen Ordner, in den ein Prüfer gerade schreibt. Lassen Sie die Runde fertig werden, und beginnen Sie den Umzug noch einmal.
+**„… still running against this folder.“ (etwas arbeitet noch mit diesem Ordner)** coai verschiebt keinen Ordner, in den ein Prüfer gerade schreibt. Lassen Sie die Runde fertig werden, und beginnen Sie den Umzug noch einmal.
 
 **Der neue Ordner wird abgelehnt.** Darin liegt schon ein Verlauf, oder er liegt im alten Ordner oder über ihm. Wählen Sie woanders einen leeren Ordner. Um mit einem Verlauf weiterzumachen, der dort schon liegt, nehmen Sie **Change where your data lives…**.
 

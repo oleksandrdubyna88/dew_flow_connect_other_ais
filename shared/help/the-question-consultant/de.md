@@ -19,15 +19,15 @@ Consask braucht mindestens eine eingeschaltete Zeile. Eine Zeile ist ein Modell 
 - Öffnen Sie **Settings** (die Einstellungen), dann **Models** (Modelle), und setzen Sie auf der Karte jedes Modells, das antworten darf, das Häkchen **consask**.
 - Öffnen Sie **Cons & consask**, dann **Consask**.
 - Klicken Sie auf **Add a row** (Zeile hinzufügen), und wählen Sie das **Model** (Modell) und den **Prompt**.
-- Setzen Sie das Häkchen der Zeile. Eine neue Zeile ist immer aus, und eine Zeile geht aus, wenn Sie ihr Modell oder ihren Prompt ändern. Höchstens sechs Zeilen können an sein.
+- Setzen Sie das Häkchen der Zeile. Eine neue Zeile ist immer ausgeschaltet. Ändern Sie das Modell oder den Prompt einer Zeile, schaltet sie sich aus. Höchstens sechs Zeilen können an sein.
 
 ![rows] Drei eingeschaltete Zeilen, jede mit ihrem Modell und ihrem Prompt
 
 Drei Prompts stehen zur Wahl:
 
 - **Projects on this disk** (Projekte auf diesem Laufwerk): Das Modell sieht in Ihren anderen Projekten nach, ob es dasselbe Problem dort gab. Nennen Sie unter **Folders a disk row may read** (Ordner, die eine solche Zeile lesen darf) die Ordner. Ohne einen Ordner wird die Zeile nicht gefragt.
-- **The internet** (das Internet): Das Modell sucht im Web. Es bekommt nur die Frage. Eine Frage, in der Code, Pfade oder Geheimnisse stehen, wird ihm nicht geschickt.
-- **The best developer's opinion** (die Meinung der besten Entwickler): Das Modell antwortet aus dem, was es weiß.
+- **The internet** (das Internet): Das Modell sucht im Web. Es bekommt nur die Frage. Eine Frage, in der Code, Pfade oder Geheimnisse wie Passwörter stehen, wird ihm nicht geschickt.
+- **The best developer's opinion** (was der beste Entwickler meint): Das Modell antwortet aus dem, was es weiß.
 
 Jeden Text können Sie unter **Base prompts** (Grundprompts) ändern. Danach holt **Restore default** (Standard wiederherstellen) den eingebauten Text zurück. **Add a prompt…** (Prompt hinzufügen) fügt einen eigenen hinzu. Prompts, die das Modell nicht benutzen kann, sind in der Liste grau. Ein Modell, das mit einem Schlüssel benutzt wird, kann zum Beispiel Ihre Ordner nicht lesen.
 
@@ -55,7 +55,7 @@ Alle Fragen stehen in **Show review rounds** (Prüfrunden anzeigen), im Tab **Qu
 
 - **Ihre KI sagt, dass niemand gefragt werden konnte.** Keine Zeile ist an, der Schalter ist aus, oder die Fragen der Sitzung sind aufgebraucht. Ihre KI fragt dann Sie.
 - **Eine Zeile wird nicht gefragt.** Das Modell der Zeile wurde aus **Models** entfernt, oder der Prompt braucht einen Ordner, und keiner ist angegeben. Öffnen Sie die Frage im Tab **Questions**: Dort steht bei jedem Modell der Grund.
-- **Ein Ordner ist als fehlend markiert.** Er ist gerade nicht da. Ein nicht angeschlossenes Laufwerk sieht genauso aus. Schließen Sie es an, oder nehmen Sie den Ordner heraus.
-- **Ein Ordner wird abgelehnt.** Nicht erlaubt sind ein ganzes Laufwerk, Ihr Home-Ordner selbst, ein Systemordner, ein Ordner mit Anmeldungen wie `.ssh` und der Datenordner von coai. Nennen Sie den Ordner eines Projekts.
-- **In einer Zeile steht „Can read this machine“ (kann diesen Rechner lesen).** coai kann nicht sicherstellen, dass das Programm dieses Modells in den genannten Ordnern bleibt. Schalten Sie eine solche Zeile nicht ein, wenn das für Sie ein Problem ist.
+- **Ein Ordner ist als „missing“ (fehlt) markiert.** Er ist gerade nicht da. Ein nicht angeschlossenes Laufwerk sieht genauso aus. Schließen Sie es an, oder nehmen Sie den Ordner heraus.
+- **Ein Ordner wird abgelehnt.** Nicht erlaubt sind ein ganzes Laufwerk, Ihr Home-Ordner selbst, ein Systemordner, ein Ordner mit Anmeldedaten wie `.ssh` und der Datenordner von coai. Nennen Sie den Ordner eines Projekts.
+- **In einer Zeile steht „Can read this machine“ (kann Dateien auf diesem Rechner lesen).** coai kann nicht sicherstellen, dass das Programm dieses Modells in den genannten Ordnern bleibt. Schalten Sie eine solche Zeile nicht ein, wenn das für Sie ein Problem ist.
 - **Die Modelle haben eine Frage beantwortet, die für Sie gedacht war.** Sagen Sie Ihrer KI im Chat Ihre eigene Antwort.
