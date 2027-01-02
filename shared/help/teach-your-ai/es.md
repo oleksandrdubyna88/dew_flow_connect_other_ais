@@ -1,4 +1,4 @@
-<!-- en: 89c208d01d48 -->
+<!-- en: 635c5d965245 -->
 <!-- words: fragmento, snippet, AGENTS.md, CLAUDE.md, GEMINI.md, instrucciones, reglas, convenciones, git url, enseñar, decir, pegar, desactualizado, puertas, controles, gates -->
 # A continuación: diga a su IA que use los controles
 
@@ -25,7 +25,7 @@ Una IA que tiene las herramientas no siempre las usa. El fragmento es la instruc
 
 ## setup
 
-- Ejecute **ConnectOtherAIs: Copy the coai snippet (v24)**. También está en el menú `⋯` de la barra lateral de ConnectOtherAIs.
+- Ejecute **ConnectOtherAIs: Copy the coai snippet (v25)**. También está en el menú `⋯` de la barra lateral de ConnectOtherAIs.
 - Péguelo en `AGENTS.md`, en la carpeta principal del repositorio.
 - Claude Code lee `CLAUDE.md`. Ponga en ese archivo la línea `@AGENTS.md`. Codex lee `AGENTS.md` por sí mismo. Para otra herramienta, use el archivo que ella lea, por ejemplo `GEMINI.md`.
 - Haga commit de los dos archivos.

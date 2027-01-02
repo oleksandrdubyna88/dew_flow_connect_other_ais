@@ -14,7 +14,7 @@ export async function pictures(kit) {
   const settings = Object.fromEntries(['roleEnabled', 'rounds', 'thresholds', 'maxConcurrency', 'gateLanguage'].map((key) => [key, 1]));
   const said = importQuestion({ ok: true, settings, prompts: { architecture: '', consult: '' }, refused: [{ name: 'dataDirectory', why: 'never transferred: a path on this machine' }] }, 'coai-config.json', ['architecture']);
   const menu = '<div class="bar"><b>CONNECTOTHERAIS</b><span class="help">?</span><span>⚙</span><span>☰</span><span><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#ccc"><path d="M6 1.5h4v4H6zM1.5 10.5h4v4h-4zM10.5 10.5h4v4h-4zM8 5.5V8M3.5 10.5V8h9v2.5"/></svg></span><span class="open">⋯</span></div>'
-    + '<div class="menu"><div>Export config</div><div class="here">Import config</div><hr><div>CoAI: hosts read over ssh</div><hr><div>Install the MCP server…</div><div>Copy the MCP config block</div><div>Copy the coai snippet (v24)</div></div>';
+    + '<div class="menu"><div>Export config</div><div class="here">Import config</div><hr><div>CoAI: hosts read over ssh</div><hr><div>Install the MCP server…</div><div>Copy the MCP config block</div><div>Copy the coai snippet (v25)</div></div>';
 
   return {
     menu: { html: kit.drawing(menu, CSS), width: 420, height: 260 },

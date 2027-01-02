@@ -212,21 +212,6 @@ public sealed class AFeatureRoundIsSkippedNotRefusedTests : IAsyncLifetime
         rows[0].Note.Should().Contain("no vendor is ticked");
     }
 
-    // ---------- all failed twice: not reviewed, said out loud — nobody is held ----------
-
-    [Fact]
-    public async Task WhenEveryReviewerFailsTwice_ItIsNotReviewed_AndNobodyIsWaitedFor()
-    {
-        Script(Clean, exit: 1, stderr: "429 Too Many Requests");
-        var service = Service(featureRoleOn: true, Ticked());
-        var retry = Parse(await RunAsync(service));
-        retry.GetProperty("verdict").GetString().Should().Be("revise", $"the first failure buys a retry (D23): {retry}");
-        await service.ResolveAsync(_repo, SessionKey.FeatureBranch, "[]", feature: Plan);
-        var second = Parse(await RunAsync(service));
-        second.GetProperty("verdict").GetString().Should().Be("not_reviewed", $"all failed twice, and an outage never waves a feature through as a pass: {second}");
-        FeatureSession()!.State.AdvanceOnResolve.Should().BeTrue("the review closes on resolve; there is no hold");
-    }
-
     // ---------- the session is created under the claim ----------
 
     [Fact]

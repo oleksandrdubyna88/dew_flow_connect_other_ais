@@ -4,6 +4,8 @@
   "oldIds": [],
   "covers": {
     "place:reviews/stages": "under **Document stage** and **Feature stage**",
+    "setting:coai.featureMinPullRequests": "You change both numbers under **Feature stage**",
+    "setting:coai.featureMinStories": "You change both numbers under **Feature stage**",
     "tool:review_document": "the server tool `review_document`",
     "tool:review_feature": "your AI calls `review_feature`"
   },
@@ -11,7 +13,7 @@
     "stages": {
       "width": 872,
       "height": 522,
-      "page": "0ed902a707ab0122"
+      "page": "02418b21e070d67a"
     },
     "feature-round": {
       "width": 748,

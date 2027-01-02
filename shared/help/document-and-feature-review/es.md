@@ -1,4 +1,4 @@
-<!-- en: 840940fcf2c3 -->
+<!-- en: 7ef881591ed7 -->
 <!-- words: revisión de un documento, revisión de una funcionalidad, feature, épica, especificación, política, normativa, propuesta, review_document, review_feature, lecciones, funcionalidad entera -->
 # Revisiones de un documento y de una funcionalidad entera
 
@@ -34,7 +34,7 @@ El número de rondas y el de hallazgos que pueden quedar se ajustan en **Setting
 
 **Una funcionalidad entera.** Una funcionalidad es un plan, y un plan es un issue. Cuando su último pull request está fusionado, y antes de la publicación, su IA llama a `review_feature`. Envía el número del issue, el texto del plan, los pull requests fusionados con sus historias y las lecciones: qué salió mal, qué bloqueó el trabajo y qué encontraron las revisiones. Los revisores reciben un esquema del código que cambiaron esos pull requests, y nada de otros trabajos que se fusionaron entre ellos. Pueden pedir el texto completo de las partes que necesiten.
 
-- Una funcionalidad se revisa cuando tiene tres pull requests o tres historias. Basta con una de las dos cosas. Una más pequeña se registra como `skipped` (omitida) y el trabajo sigue. En ese caso basta la revisión del código.
+- Una funcionalidad se revisa cuando tiene tres pull requests o tres historias. Basta con una de las dos cosas. Los dos números se cambian en **Feature stage**. Un 0 no se cuenta, y con dos ceros no se revisa ninguna funcionalidad. Una más pequeña se registra como `skipped` (omitida) y el trabajo sigue. En ese caso basta la revisión del código.
 - Su IA escribe en el issue una línea sobre el resultado. Dice el veredicto y los pull requests leídos, y nada del plan.
 - Si más tarde se fusiona otro pull request de la funcionalidad, su IA pide una revisión nueva de todos.
 - Un plan también puede ser un archivo del repositorio. Entonces sus partes se llaman épicas, y se lee todo desde la primera.

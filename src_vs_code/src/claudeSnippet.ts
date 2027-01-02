@@ -27,7 +27,7 @@ import { GATE_RULE } from './generated/gateRule';
  * The revision of the pasted text, written in its opening marker. Raise it whenever the template changes, together with
  * {@link SNIPPET_BODY_SHA} and the command title in `package.json` ("Copy the coai snippet (vN)").
  */
-export const SNIPPET_VERSION = 24;
+export const SNIPPET_VERSION = 25;
 
 /**
  * The version the menu and the messages name. One number since v21: there is one block, so the artefact and its marker
@@ -39,7 +39,7 @@ export const ARTEFACT_VERSION = SNIPPET_VERSION;
  * The template's hash (first 16 hex of SHA-256 over the generated text, `{{source}}` unfilled), so a change to the text
  * without a new version is visible in review. Taken over the TEMPLATE: the fill-in never makes a paste look changed.
  */
-export const SNIPPET_BODY_SHA = 'de1c63fa4a729247';
+export const SNIPPET_BODY_SHA = 'e387a4cc880ef352';
 
 /**
  * Where a repository may keep the block, in the order a reader should believe them. `AGENTS.md` is its home; every

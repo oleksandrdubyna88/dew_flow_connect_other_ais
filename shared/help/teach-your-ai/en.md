@@ -24,7 +24,7 @@ An AI that has the tools does not always use them. The snippet is the instructio
 
 ## setup
 
-- Run **ConnectOtherAIs: Copy the coai snippet (v24)**. It is also in the `⋯` menu of the ConnectOtherAIs sidebar.
+- Run **ConnectOtherAIs: Copy the coai snippet (v25)**. It is also in the `⋯` menu of the ConnectOtherAIs sidebar.
 - Paste it into `AGENTS.md` in the top folder of the repository.
 - Claude Code reads `CLAUDE.md`. Put the line `@AGENTS.md` into that file. Codex reads `AGENTS.md` itself. For another tool, use the file that it reads, for example `GEMINI.md`.
 - Commit both files.

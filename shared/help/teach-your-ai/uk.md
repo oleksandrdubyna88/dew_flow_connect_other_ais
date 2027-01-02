@@ -1,4 +1,4 @@
-<!-- en: 89c208d01d48 -->
+<!-- en: 635c5d965245 -->
 <!-- words: гейти, гейт, сніпет, фрагмент, вказівки, правила, домовленості, адреса git, навчити, сказати, вставити, застарілий, перевірки, snippet, AGENTS.md, CLAUDE.md, GEMINI.md, instructions, rules, conventions, git url, teach, tell, paste, outdated, gates -->
 # Далі: скажіть своєму ШІ користуватися гейтами
 
@@ -25,7 +25,7 @@
 
 ## setup
 
-- Виконайте **ConnectOtherAIs: Copy the coai snippet (v24)** (скопіювати сніпет coai). Ця команда є і в меню `⋯` бічної панелі ConnectOtherAIs.
+- Виконайте **ConnectOtherAIs: Copy the coai snippet (v25)** (скопіювати сніпет coai). Ця команда є і в меню `⋯` бічної панелі ConnectOtherAIs.
 - Вставте його в `AGENTS.md` у кореневій папці репозиторію.
 - Claude Code читає `CLAUDE.md`. Додайте до цього файлу рядок `@AGENTS.md`. Codex читає `AGENTS.md` сам. Для іншого інструмента візьміть файл, який читає він, наприклад `GEMINI.md`.
 - Зробіть коміт з обома файлами.

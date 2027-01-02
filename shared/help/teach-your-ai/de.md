@@ -1,4 +1,4 @@
-<!-- en: 89c208d01d48 -->
+<!-- en: 635c5d965245 -->
 <!-- words: Snippet, Textbaustein, AGENTS.md, CLAUDE.md, GEMINI.md, Anweisungen, Regeln, Konventionen, git-URL, beibringen, sagen, einfügen, veraltet, Gates, snippet, conventions -->
 # Als Nächstes: Ihrer KI sagen, dass sie die Gates benutzen soll
 
@@ -25,7 +25,7 @@ Eine KI, die die Werkzeuge hat, benutzt sie nicht immer. Das Snippet ist die Anw
 
 ## setup
 
-- Führen Sie **ConnectOtherAIs: Copy the coai snippet (v24)** (Snippet kopieren) aus. Den Befehl gibt es auch im Menü `⋯` der ConnectOtherAIs-Seitenleiste.
+- Führen Sie **ConnectOtherAIs: Copy the coai snippet (v25)** (Snippet kopieren) aus. Den Befehl gibt es auch im Menü `⋯` der ConnectOtherAIs-Seitenleiste.
 - Fügen Sie den Text in `AGENTS.md` im obersten Ordner des Repositorys ein.
 - Claude Code liest `CLAUDE.md`. Schreiben Sie die Zeile `@AGENTS.md` in diese Datei. Codex liest `AGENTS.md` von selbst. Bei einem anderen Werkzeug nehmen Sie die Datei, die es liest, zum Beispiel `GEMINI.md`.
 - Committen Sie beide Dateien.
