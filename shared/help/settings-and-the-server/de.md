@@ -1,30 +1,43 @@
-<!-- en: 3642d212d333 -->
-# Unter der Haube: wie eine Einstellung den Server erreicht
+<!-- en: d70b1960b87a -->
+<!-- words: Einstellungen, settings.json, Server, neu laden, neu starten, nächste Runde, Umgebung, Umgebungsvariable, COAI_, Konfiguration, Standard, wirkt nicht, wird nicht übernommen, Datenordner, settings -->
+# Unter der Haube: wie eine Einstellung zum Server kommt
 
 ## whatItIs
 
-Was Sie im Settings-Tab einstellen, wird in eine Datei im Datenverzeichnis des Servers geschrieben, und der Server liest diese Datei neu, sobald sie sich ändert.
+Die Erweiterung zeigt Ihre Einstellungen, aber geprüft wird von `coai-mcp`, einem anderen Programm. Darum schreibt die Erweiterung Ihre Einstellungen in die Datei `settings.json` im Datenordner von coai, und dort liest `coai-mcp` sie.
+
+![file] Zeichnung: die Datei, nachdem unter **Reviews › Limits** zwei Zahlen geändert wurden.
 
 ## why
 
-Früher erreichten Einstellungen den Server nur im eingefügten Konfigurationsblock, und jede Änderung einer Schwelle wurde zur Prozedur: Block kopieren, Client-Konfiguration finden, einfügen, neu starten. Und sie galten nur beim Start — ein Bruch, der von beiden Seiten unsichtbar war, weil das Panel sofort speichert und das auch so sagt.
+Sie ändern in den Settings eine Zahl, und die nächste Runde benutzt sie. Sie müssen nichts kopieren und Ihre KI nicht neu starten.
 
 ## setup
 
-Nichts einzustellen. Eine Änderung im Settings-Tab gilt ab der NÄCHSTEN Runde: kein Neustart, kein erneutes Einfügen.
+Einzurichten ist nichts. **Setup › MCP server** zeigt den Datenordner dieses VS-Code-Fensters.
 
 ## usage
 
-Eine Variable in der Konfiguration des Assistenten schlägt die Datei weiterhin: sie ist spezifischer als eine Datei, die jedes Fenster überschreiben kann.
+**Ab wann eine Änderung gilt.** `coai-mcp` sieht sich die Datei jedes Mal an, wenn Ihre KI ein Werkzeug aufruft. Hat sich die Datei seit dem letzten Mal geändert, liest es die neuen Einstellungen, bevor es antwortet. Eine Runde, die schon läuft, behält ihre alten Einstellungen.
 
-Geschrieben wird nur, was von den Voreinstellungen ABWEICHT — eine Einstellung auf ihre Voreinstellung zurückzusetzen entfernt sie also aus der Datei, statt sie festzuschreiben.
+**Wofür Sie Ihren KI-Client neu starten müssen:** für ein neues `coai-mcp` nach einem Update, für einen geänderten Schlüssel in CredsForDevs oder einen geänderten **CredsForDevs config key** und für einen anderen Datenordner. Das alles wird nur beim Start gelesen.
 
-Getrennte Einstellungen je Seite: auf einem Rechner können mehrere Arbeitsumgebungen liegen - ein lokales Fenster und eine oder mehrere WSL-Distributionen - und VS Code gibt ihnen DIESELBE Einstellungsdatei. Schalten Sie **Separate settings for each side** ein, in Settings → This side, und jede Seite behält ihre eigenen Werte, angelegt aus dem, was sie in diesem Moment hatte, sodass sich bis zur ersten Änderung nichts ändert. Für eine Person, die auf einem Rechner für zwei Firmen arbeitet, heißt das: ein anderer Proxy, ein anderer CLI-Pfad und ein anderer Tresorschlüssel je Seite. Textgröße und Hilfesprache bleiben gemeinsam - sie gehören Ihnen und nicht der Arbeit.
+**Was in der Datei steht.** Nur das, was vom Standard abweicht, und die Version der Erweiterung, die sie geschrieben hat. Setzen Sie eine Zahl auf ihren Standard zurück, verschwindet ihre Zeile. Die API-Schlüssel der Anbieter stehen nie darin, nur der CredsForDevs config key. Bearbeiten Sie die Datei nicht von Hand: Die Erweiterung schreibt sie neu.
 
-Die Seiten, auf denen dieses Profil benutzt wurde: jedes Fenster vermerkt seine Seite einmal am Tag — Windows, oder WSL / Linux für eine WSL-Distribution oder einen entfernten Host —, und Settings → This side listet sie mit dem Tag, an dem jede zuletzt gesehen wurde, und einer Schaltfläche **Forget** für eine Seite, die Sie nicht mehr nutzen; eine Seite, die 90 Tage nicht gesehen wurde, wird von selbst vergessen. Sobald eine Windows-Seite und eine WSL / Linux-Seite beide gesehen wurden, kann eine Pfad-Einstellung — ein CLI-Pfad, ein Ordner des Consask, ein beobachteter Datenordner — für jede einen eigenen Pfad halten, und **Path fields per side** entscheidet das: *Automatic* (zwei Felder, sobald beide Seiten gesehen wurden), *Always two* oder *Always one*. Dieser Schalter gehört Ihnen und nicht einer Seite, also lesen alle Fenster denselben Wert, und *Export settings* nimmt ihn nie mit.
+**Variablen des KI-Clients haben Vorrang.** In der Konfigurationsdatei Ihres KI-Clients kann der Eintrag `coai` Variablen enthalten, deren Namen mit `COAI_` beginnen. Eine solche Variable gilt dann anstelle derselben Einstellung in der Datei. Das ist praktisch für einen Rechner ohne VS Code.
 
-Der CLI-Pfad eines Reviewers gehört der Seite, die ihn gespeichert hat: `C:\tools\codex.cmd`, in einem Windows-Fenster gespeichert, gehört der Windows-Seite, und ein WSL-Fenster führt weiter sein eigenes `/usr/local/bin/codex` aus, statt den Windows-Pfad zu bekommen. Ein geleertes Feld heißt auf dieser Seite *das CLI über PATH suchen*. Sobald beide Seiten bekannt sind (oder mit *Always two*), zeigt Settings → Models zwei CLI-Pfad-Felder: zuerst das dieser Seite, beschriftet **This side — Windows** (oder *This side — WSL / Linux* mit dem Namen der Distribution), dann das der anderen Seite in einem eigenen Kasten, dessen Titel jene Seite und den Tag nennt, an dem sie zuletzt gesehen wurde — *Used by the server on that side. This window does not check it.* Sie tippen ihn als Text ein (ohne Durchsuchen: dieses Fenster sieht jene Festplatte nicht), und ein Pfad, der für das System dieser Seite geschrieben ist, wird neben dem Feld abgelehnt. Ist **Separate settings for each side** eingeschaltet, werden der CLI-Pfad der anderen Seite und ihr Ordnerfeld nicht gezeigt: die Einstellungen dieser Seite gehören ihr allein, und die andere Seite liest sie nie — *This side keeps its own settings — set the other side's value from a window on that side.* Ein gemeinsamer Pfad, der für das System dieser Seite geschrieben ist, erscheint auch nicht als der der anderen Seite: jenes Feld bleibt leer, mit einem Hinweis, dass die andere Seite ihr CLI über PATH sucht. Die Ordner des Frage-Konsultanten werden genauso aufgeteilt — die dieser Seite, die der anderen Seite (einen eintippen, dann Enter drücken) und *Both sides / unclear* —, ebenso die beobachteten Datenordner unter Setup › MCP server, wo auch das Datenverzeichnis der anderen Seite schreibgeschützt steht: ändern Sie es aus einem Fenster auf jener Seite. Solange ein zuvor gespeicherter CLI-Pfad fehlt, steht **Restore** auch neben dem Feld. Eine Grenze, solange zwei Versionen dieser Erweiterung in Gebrauch sind (ein WSL-Remote installiert seine eigene Kopie, die zurückliegen kann): eine ältere Kopie liest nur den einen gemeinsamen Pfad — den, den die zuletzt speichernde Seite dort hinterlassen hat —, und wenn sie speichert, geht der eigene Pfad der anderen Seite verloren; diese Seite sucht ihr CLI dann über PATH, bis Sie ihn neu setzen. Ein Fenster dieser Version sagt das dann einmal, nennt den zuvor gespeicherten Wert und bietet **Restore** an, um ihn zurückzuholen — von sich aus stellt es nichts wieder her. Aktualisieren Sie die Erweiterung auf beiden Seiten.
+**Windows und WSL.** Beide können sich die Einstellungen teilen oder jeweils eigene haben. Das wählen Sie unter **Setup › This side** (diese Umgebung).
 
 ## whatCanGoWrong
 
-Eine halb geschriebene Datei lässt die letzte funktionierende Konfiguration stehen. Ein zerrissener Lesevorgang mit leerer Herstellerliste hätte jeden Reviewer scheitern lassen und wäre von einem Panel gemeldet worden, das mit sich selbst einig ist.
+**Sie ändern eine Einstellung, und nichts geschieht.** Sehen Sie sich in der Konfigurationsdatei Ihres KI-Clients den Eintrag `coai` an. Enthält er eine Variable für diese Einstellung, entfernen Sie sie, und starten Sie den Client neu. In einem alten Konfigurationsblock können noch welche stehen.
+
+Gibt es dort keine, liest das Programm vielleicht einen anderen Ordner. Bitten Sie Ihre KI, das Werkzeug `providers` aufzurufen: Seine Antwort nennt die Einstellungsdatei. Vergleichen Sie sie mit dem Datenordner unter **Setup › MCP server**. Sind es verschiedene Ordner, kopieren Sie den Konfigurationsblock noch einmal, fügen Sie ihn ein, und starten Sie den Client neu.
+
+Ein dritter Grund ist ein altes Fenster. Bietet eine Meldung **Reload Window** (Fenster neu laden) an, klicken Sie darauf.
+
+**Eine Meldung sagt, dass die Einstellungsdatei nicht gelesen werden konnte und jede Einstellung auf ihrem Standard steht.** Ist die Datei beschädigt, ändern Sie irgendeine Einstellung: Die Erweiterung schreibt sie dann neu. Darf ein Programm sie nicht öffnen, korrigieren Sie zuerst die Rechte der Datei. Beim nächsten Aufruf sieht `coai-mcp` wieder nach.
+
+**Eine Meldung sagt, dass der Server einige Einstellungen nicht verstanden hat.** Er läuft ohne sie. Meistens ist `coai-mcp` älter als die Erweiterung. Aktualisieren Sie es unter **Setup › MCP server**, und starten Sie den KI-Client neu. Ist es aktuell, nennt die Meldung den Wert, den Sie korrigieren müssen.
+
+**Die Erweiterung meldet, dass sie die Einstellungen nicht schreiben konnte.** Vielleicht hält ein anderes Fenster die Datei fest, oder Sie dürfen in dem Ordner nicht schreiben. Schließen Sie das andere Fenster oder korrigieren Sie die Rechte, und klicken Sie dann auf **Try again** (noch einmal versuchen).

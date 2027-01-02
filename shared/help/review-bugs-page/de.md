@@ -1,32 +1,46 @@
-<!-- en: e8d08185a59f -->
-# Die Seite Review bugs: behalten, verwerfen und den Code lesen
+<!-- en: 591fec808891 -->
+<!-- words: Fehler, Bugs, Paare, behalten, verwerfen, vorher, nachher, Kommentar, echter Code, Checkout, Aufrufer, review bugs, keep, drop -->
+# Die Seite Review bugs: gefundene Fehler durchsehen
 
 ## whatItIs
 
-**Review bugs**, im Abschnitt Bugz der Seitenleiste, öffnet eine Seite mit jedem Paar, das Collect erzeugt hat: eine Zeile pro Methode, eingeklappt, mit Schwere, Kategorie, Titel und Ihrer bisherigen Entscheidung — *undecided*, *kept* oder *dropped*. Die Zeile darüber sagt, wie viele noch auf Sie warten. Aufgeklappt zeigt eine Zeile, wo der Befund war und was die Reviewer gesagt haben, den Code Before und After, die Schaltflächen, die diesen Code öffnen, und **Your comment on this pair**.
+Auf dieser Seite lesen Sie die Fehler, die Bugz gesammelt hat, und entscheiden, welche Sie behalten. Jede Zeile ist eine Methode mit ihrem Code vor und nach der Reparatur.
 
 ## why
 
-Ein Paar wird nur gesendet, wenn ein Mensch es behalten hat, und ein Mensch kann nur behalten, was er gelesen hat. Zweihundert Paare, jedes mit zwei Skeletten, sind eine Seite, die niemand durchscrollt — deshalb zeigt die Seite zuerst die LISTE und den Code, wenn Sie danach fragen, und jeder Weg zur echten Datei sagt, welche Revision es ist.
+Ein Programm hat diese Paare gefunden, und einige davon sind falsch oder nutzlos. Gesendet werden kann nur, was Sie behalten.
 
 ## setup
 
-Nichts einzurichten. Die Schaltfläche ist gesperrt, bis Collect mindestens ein Paar erzeugt hat. **Which project** und **Which language**, über der Liste, grenzen sie auf je eines ein.
+Klicken Sie zuerst in der Seitenleiste im Abschnitt **Bugz** auf **Collect** (sammeln). Gibt es mindestens ein Paar, klicken Sie auf **Review bugs** (Fehler durchsehen).
 
 ## usage
 
-**Zeilen anhaken, dann gemeinsam entscheiden.** **Keep selected** und **Drop selected** entscheiden jede angehakte Zeile, **Clear selection** hakt alle ab, und das Kästchen in der Kopfzeile hakt jede Zeile an. **Expand all** und **Collapse all** klappen jede Zeile auf und zu; ein Klick auf die Kopfzeile eines Eintrags öffnet genau diesen.
+![list] Die Liste der Paare. Eines ist behalten, eines verworfen, und zwei warten auf eine Entscheidung
 
-**Real code** schaltet Before und After von den anonymisierten Skeletten auf die Methoden, wie sie wirklich sind. Das ist nur eine Ansicht: gesendet wird das Skelett, was immer dies zeigt.
+- Klicken Sie auf eine Zeile, um sie zu öffnen. Sie sehen, wo der Fehler war, warum es ein Fehler ist, welche Reparatur die Prüfer vorgeschlagen haben, und den Code.
+- Setzen Sie bei den Zeilen, die Sie gelesen haben, ein Häkchen, und klicken Sie auf **Keep selected** (ausgewählte behalten) oder **Drop selected** (ausgewählte verwerfen).
+- Gibt es mehrere Projekte oder Sprachen, klicken Sie oben auf einen Tab, um nur eines davon zu sehen.
+- **Expand all** (alle aufklappen) und **Collapse all** (alle zuklappen) öffnen und schließen jede Zeile.
 
-**Drei Wege zum Code, und jeder sagt, welcher Code es ist.** **Open at <sha>** öffnet die Datei, wie sie in dem Commit war, den die Reviewer gelesen haben, nur lesbar, direkt aus git — auch wenn kein Branch diesen Commit mehr erreicht, was nach einem Squash-Merge der übliche Fall ist. **Open CURRENT (may differ)** öffnet die Datei, wie sie jetzt in Ihrem Arbeitsbaum ist — dort, wo eine Korrektur gemacht würde, und womöglich nicht mehr der Code, den die Reviewer gelesen haben. **Check out <sha> in a new window** checkt das ganze Repository in diesem Commit in einen eigenen Ordner aus; das ist langsamer, denn es ist ein echtes Checkout, und das erste holt auch die Submodule. **Who calls this?** fragt die Sprachunterstützung, wer die Methode aufruft und was sie aufruft — im CURRENT-Checkout, was die Schaltfläche sagt, bevor Sie sie drücken, denn die Zeile handelt von dem Commit, den die Reviewer gelesen haben.
+![pair] Ein geöffnetes Paar mit dem Code vorher und nachher und dem Feld für einen Kommentar
 
-**Your comment on this pair** reist mit dem Paar: er wird mit ihm an den Corpus-Server gesendet, öffentlich und nicht anonymisiert, genau so, wie Sie ihn getippt haben, bis zu tausend Zeichen. Sobald der Server das Paar hat, ist das Feld nur noch lesbar und sagt, wann es gesendet wurde.
+**Real code** (echter Code) zeigt den Code mit seinen echten Namen. Sonst sehen Sie, was gesendet würde: denselben Code mit ersetzten Namen, Texten und Zahlen. Der Knopf ändert nur die Ansicht, nie das, was gesendet wird.
+
+So sehen Sie den Code in seiner Datei:
+
+- Der Knopf, der mit **Open at** (öffnen bei) beginnt, öffnet die Datei so, wie die Prüfer sie gesehen haben.
+- **Open CURRENT (may differ)** (jetzigen Stand öffnen, kann abweichen) öffnet die Datei, wie sie jetzt ist. Ihr Projekt muss in diesem Fenster offen sein.
+- Der Knopf, der mit **Check out** beginnt, öffnet das ganze Projekt von damals in einem neuen Fenster. Das dauert länger und braucht Speicherplatz. Um solche Kopien zu entfernen, führen Sie **ConnectOtherAIs: Review checkouts on this machine** (Review-Checkouts auf diesem Rechner) aus.
+- **Who calls this?** (wer ruft das auf?) zeigt die Methoden, die diese jetzt benutzen, und die Methoden, die sie selbst benutzt.
+
+**CoAI: choose** (auswählen) setzt das Paar in einen Chat, immer mit den ersetzten Namen. Das Modell und die Frage wählen Sie dort.
+
+**Your comment on this pair** (Ihr Kommentar zu diesem Paar) wird beim Tippen von selbst gespeichert und zusammen mit dem Paar gesendet. Er ist öffentlich und nicht anonymisiert, schreiben Sie also keine Namen und keine Passwörter hinein. Er darf bis zu 1000 Zeichen lang sein.
 
 ## whatCanGoWrong
 
-**Eine Seite, die die Paare nicht lesen konnte, sagt das**, mit dem Grund des Servers, und *Nothing has been collected yet* bedeutet etwas anderes — drücken Sie Collect. Die beiden schicken Sie an verschiedene Stellen, und deshalb sind sie nie derselbe Satz.
-
-**Ein Kommentar ist öffentlich.** Er ist das Einzige auf dieser Seite, das so gesendet wird, wie Sie es geschrieben haben, statt anonymisiert, und die Zeile unter jedem Kommentarfeld sagt das. Ein Kommentar, den der Server nach dem Senden des Paares nicht gespeichert hat, wird an der Zeile benannt, mit dem Grund.
-
-**Open at <sha>** wird nicht angeboten, wenn der Commit oder die Datei darin nicht gelesen werden kann, und die Zeile sagt daneben, warum, statt eine Schaltfläche anzubieten, die nichts öffnet.
+- **„Nothing has been collected yet.“ (noch nichts gesammelt)** Klicken Sie im Abschnitt **Bugz** auf **Collect**.
+- **Die Paare konnten nicht gelesen werden.** Der Grund steht daneben. Schließen Sie die Seite, und öffnen Sie sie wieder. Hilft das nicht, aktualisieren Sie coai-mcp unter **Settings**, **Setup**, **MCP server**.
+- **Open at fehlt.** Der Commit, die Datei oder das ganze Projekt ist nicht mehr da oder wurde nie notiert. Die Zeile sagt, warum. Ist **Open CURRENT (may differ)** da, versuchen Sie es damit.
+- **Der Kommentar lässt sich nicht ändern.** Das Paar wurde schon gesendet. Die Zeile unter dem Kommentar sagt, wann, und ob der Kommentar auf dem Server nicht gespeichert wurde.

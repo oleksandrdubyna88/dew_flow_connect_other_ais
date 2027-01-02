@@ -1,34 +1,67 @@
-<!-- en: f684b3bece00 -->
-# Das Tor: Runden, die Schwelle, und was passiert, wenn sie aufgebraucht sind
+<!-- en: 5f2569b90db8 -->
+<!-- words: Gate, Kontrollpunkt, Urteil, Runde, Schwelle, Runden, Befunde, proceed, revise, good enough, not reviewed, gut genug, nicht geprüft, Planprüfung, Code-Prüfung, ablehnen, verdict -->
+# Das Gate: Runden, Urteile und Schwellen
 
 ## whatItIs
 
-Drei Einstellungen, die entscheiden, wann eine Prüfung vorbei ist. **Rounds**, im Kasten jeder Rolle, ist, wie viele Versuche diese ROLLE bekommt. **Passes at or under**, daneben, ist, wie viele blockierende Befunde dieser Rolle hinnehmbar sind. **When the rounds run out**, in **Reviews › The gate**, ist, was passiert, wenn es nie dorthin kommt.
+Das Gate ist der Kontrollpunkt, an dem Modelle anderer Firmen die Arbeit Ihrer KI prüfen. Es sieht sich den Plan an, bevor die Arbeit beginnt, und den Code, bevor Sie ihn bekommen.
+
+Eine solche Prüfung ist eine Runde. In einer Runde lesen alle gewählten Prüfer dasselbe Material, mehrere davon gleichzeitig. Jeder antwortet mit einer Liste von Befunden. Dann beantwortet Ihre KI jeden Befund: Sie nimmt ihn an, oder sie lehnt ihn mit einem Grund ab.
+
+Jede Runde endet mit einem Urteil:
+
+- `proceed` (weiter): Es sind nur noch wenige wichtige Befunde übrig, nicht mehr als erlaubt. Die Stufe ist bestanden.
+- `revise` (überarbeiten): Es sind zu viele wichtige Befunde übrig. Ihre KI behebt die angenommenen und startet die Runde noch einmal.
+- `good_enough` (gut genug): Die Runden sind aufgebraucht, und es sind noch Befunde übrig. Die Arbeit geht weiter. Ihre KI nutzt die Befunde, die stimmen, lehnt die anderen ab und soll Ihnen sagen, welche und warum.
+- `not_reviewed` (nicht geprüft): Kein Prüfer hat geantwortet. Die Arbeit geht weiter, aber sie wurde nicht geprüft. Das gilt nie als bestanden.
+
+Diese Prüfungen warten nie auf Sie. Das Urteil steht im Protokoll. Nach `good_enough` und `not_reviewed` hat Ihre KI die Anweisung, das in ihrer Zusammenfassung zu sagen.
 
 ## why
 
-Ohne Grenze endet eine Prüfschleife nie: es gibt immer noch einen Befund. Die Schwelle sagt als Zahl, was „gut genug“ heißt, bevor der Streit beginnt.
+Ihre KI kann ihren eigenen Plan schlecht beurteilen. Ein Modell einer anderen Firma macht andere Fehler und sieht darum andere Probleme.
+
+Eine Prüfung könnte ewig weitergehen, denn einen Befund gibt es immer noch. Darum legen Sie vorher zwei Zahlen fest: wie viele Runden eine Rolle bekommt und wie viele Befunde noch in Ordnung sind.
 
 ## setup
 
-JEDE Rolle hat ihre eigenen Runden und ihre eigene Schwelle, eingestellt im Kasten dieser Rolle in **Reviews › Stages**: Architektur mag zwei Durchgänge mit verschiedenen Linsen wert sein, Performance nur einen, und ein gemeinsames Budget lässt die günstigste Rolle für die teuerste zahlen. Jede Code-Rolle hat zudem **einen Schalter**, ihr Häkchen **Active** in **Reviews › Roles & prompts**: nicht angehakt, nimmt die Rolle an der Runde überhaupt nicht teil — kein Prüfer wird für sie gestartet, nichts, was sie gefunden hätte, zählt, und sie leiht der Stufe weder ihre Runden noch ihre Schwelle; ihr Kasten in Stages sagt, wo ihr Schalter ist. Ihre Zahlen und Prompt-Auswahlen bleiben erhalten und kommen unverändert zurück, wenn Sie sie wieder ankreuzen. Die letzte lässt sich nicht ausschalten: eine Runde ohne jeden Prüfer wird nie aufgelöst. **Deal the lenses across vendors** steht ebenfalls in **Reviews › Stages**, auf der Plan-Stufe: aus — jeder Anbieter beantwortet dieselbe Frage, und die Übereinstimmung zweier Anbieter über einen Befund ist eine Tatsache, mit der das Tor arbeiten kann; ein — jede Linse wird einmal gefragt, bei halb so vielen Starts, und diese Übereinstimmung ist weg. Sein Zwilling auf der Code-Stufe ist **Deal the roles across vendors**: ein — jede Code-Rolle wird einem Anbieter gestellt statt allen, zum selben Preis an Übereinstimmung. Standard ist eine Runde für jede Rolle — zwei für das Feature-Review, dessen zweite Runde nur nach einem Prüferausfall, einem blockierenden Befund oder auf Ihren Wunsch läuft —, eine Schwelle von sechs für den Plan und fünf für jede Code-, Dokument- und Feature-Rolle, Verteilen aus, und *Auto*. Zur Schwelle zählen nur **blocking** und **major**; minor und nit blockieren nie.
+Das Gate funktioniert ohne jede Einstellung, sobald bei einem Modell ein Häkchen für Prüfungen gesetzt ist. Um die Zahlen zu ändern, öffnen Sie **Settings** (die Einstellungen), dann **Reviews** (Prüfungen), dann **Stages** (Stufen). Jede Stufe hat für jede ihrer Rollen einen Kasten. Eine Rolle ist eine Frage an die Prüfer, zum Beispiel Architecture (Architektur) oder Security & reliability (Sicherheit und Zuverlässigkeit).
 
-Ein von zwei Anbietern erhobener Befund zählt EINMAL. Ein Befund, den Sie mit Begründung abgelehnt haben, zählt nicht wieder, bis ein Prüfer ihn mit einem wirklich neuen Argument erneut erhebt.
+![stages] Die Code-Stufe im Tab Stages. Jede Rolle hat ihre eigenen zwei Zahlen
+
+- **Rounds** (Runden): wie viele Runden diese Rolle bekommt, von 1 bis 6. Ohne Ihre Änderung ist es 1, bei der Feature-Prüfung 2.
+- **Passes at or under** (bestanden bis zu dieser Zahl): wie viele wichtige Befunde dieser Rolle übrig bleiben dürfen. Ohne Ihre Änderung sind es 6 für den Plan und 5 für jede andere Rolle. Bei 0 besteht die Rolle nur, wenn nichts Wichtiges übrig ist.
+- **What a reviewer gets** (was ein Prüfer bekommt) gilt für die Runden über Code und Tests: **Fast — diffs only** (schnell, nur die Änderungen) schickt die Änderung, den Plan und die Regeln des Projekts. **Full — with the code** (vollständig, mit dem Code) gibt einem Prüfer, der als Terminalprogramm läuft, zusätzlich eine Kopie der committeten Dateien nur zum Lesen.
+
+Um eine Rolle auszuschalten, öffnen Sie **Reviews**, dann **Roles & prompts** (Rollen und Prompts), und entfernen Sie ihr Häkchen bei **Active** (aktiv). Eine ausgeschaltete Rolle wird nicht gefragt und zählt nicht. Ihre Zahlen bleiben gespeichert. Die letzte aktive Rolle einer Stufe lässt sich nicht ausschalten, weil die Stufe dann keinen Prüfer hätte.
+
+Im Tab **The gate** gibt es eine Liste mit dem Namen **When the rounds run out** (wenn die Runden aufgebraucht sind). Sie hat heute keine Wirkung. Das aktuelle coai-mcp liest sie nicht. Egal was Sie dort wählen, das Gate verhält sich so, wie es in diesem Artikel steht.
+
+![when-rounds-run-out] Der Tab The gate. Die erste Liste hat keine Wirkung, im zweiten Feld steht, woher die gemeinsamen Regeln Ihres Teams kommen
 
 ## usage
 
-*Auto* (die Voreinstellung) ist die Wahl, die die Arbeit nie aufhält: Das Tor löst keine neue Sperre aus, wartet nie auf Sie und schreibt keine Karte, die Sie beantworten müssten. Eine Runde, in der niemand geantwortet hat, geht als `not_reviewed` weiter — nie als bestanden, und die KI soll in ihrer Zusammenfassung sagen, dass die Stufe NICHT geprüft wurde und warum —, und aufgebrauchte Runden mit noch offenen Befunden gehen als „gut genug“ weiter. Eine Ausnahme ist das Feature-Review: Bei seinen zwei Standardrunden wird eine unbeantwortete ERSTE Runde wiederholt, und nur eine unbeantwortete Runde an ihrer Obergrenze geht als `not_reviewed` weiter. Jedes davon wird protokolliert, an der Runde vermerkt und im Rundenprotokoll gezeigt. Eine Sperre, die diese Version auslöste, als *Ask a human* galt, beantworten weiterhin Sie. Eine von einem älteren Build ausgelöste Sperre, die noch niemand beantwortet hat, wird freigegeben — wenn das Tor diese Sitzung das nächste Mal lädt (bei einer Prüfung, `resolve`, `status` oder einer Frage), nicht in dem Moment, in dem Sie die Einstellung ändern; eine Freigabe, die scheitert, versucht der nächste Aufruf erneut. Eine Sperre, deren Hinweis Sie schon beantwortet haben, zum Beispiel mit *discuss*, bleibt gesperrt und gehört weiter Ihnen. Ihre KI darf Ihnen weiterhin eine Frage stellen, die ihre Konsultanten nicht klären konnten, oder wenn kein Konsultant zu haben ist; und eine Frage, die sie mit Begründung als Produktionsrisiko kennzeichnet, erreicht Sie in der Planungs- oder der Freigabephase sofort, ohne dass vorher ein Konsultant gefragt wird. Das sind unter Auto die einzigen Wege zu Ihnen, und die KI entscheidet selbst, sie zu stellen. *Ask a human* ist der Weg, einen Menschen im Kreis zu halten: das Tor hält an und legt die Entscheidung vor Sie. *Continue, and say so* macht weiter und sagt laut, dass Befunde offen bleiben — und rührt keinen davon an, genau so wird ein Tor zur Dekoration. *Good enough — take what’s true and move on* ist das Dazwischen: die KI liest die offenen Befunde, wendet die wahren und nützlichen an, lehnt den Rest mit Begründung ab und geht weiter. *Climb the ladder* eskaliert — mehr Prüferaufwand, dann ein stärkeres Prüfermodell, dann ein stärkerer Schiedsrichter — und gibt der Stufe jedes Mal einen frischen Satz Runden.
+Sie müssen nichts anklicken. Ihre KI ruft das Gate selbst auf, wenn Ihre Anweisungen es ihr sagen. Die Reihenfolge ist immer dieselbe:
+
+- Sie schreibt einen Plan und ruft `review_plan` auf. Der Plan muss in zwei Zeilen sagen, ob die Arbeit die Oberfläche ändert und ob sie den Aufbau ändert. Ein Plan ohne diese Zeilen wird abgelehnt.
+- Sie beantwortet jeden Befund mit `resolve`. Eine Ablehnung ohne Grund wird nicht angenommen. Auch wenn es keinen Befund gab, endet die Stufe erst mit diesem Aufruf.
+- Ändert der Plan etwas daran, was man sieht oder wie die Teile des Produkts zusammenpassen, zeichnet Ihre KI zwei oder drei Varianten, und Sie wählen eine. Siehe den Artikel über das Design-Gate und das Architektur-Gate.
+- Sie macht die Arbeit, committet sie und ruft `review_code` auf. Gelesen werden nur committete Änderungen. Solange die Planstufe offen ist, wird der Aufruf abgelehnt.
+- Sie beantwortet wieder die Befunde. Bei `revise` repariert sie den Code, committet und ruft `review_code` noch einmal auf.
+
+So werden die Befunde gezählt:
+
+- Es zählen nur Befunde mit dem Vermerk blocking (blockierend) oder major (wichtig). Kleinere (minor) und Kleinigkeiten (nit) halten eine Stufe nie auf.
+- Nennen zwei Prüfer dasselbe Problem, zählt es einmal.
+- Ein Befund zählt für die Rolle, die ihn gemeldet hat. Eine Stufe ist bestanden, wenn keine Rolle über ihrer eigenen Zahl liegt.
+- Ein Befund, der mit einem Grund abgelehnt wurde, zählt nicht noch einmal, außer ein Prüfer bringt ein neues Argument.
+
+Jede Runde mit ihren Befunden und den Antworten können Sie in **Show review rounds** (Prüfrunden anzeigen) lesen.
 
 ## whatCanGoWrong
 
-Für eine Rolle mit der Schwelle null überschreitet schon ein einziger **blocking**- oder **major**-Befund sie (minor und nit zählen nie); eine Stufe besteht, wenn jede Rolle auf oder unter ihrer eigenen Schwelle liegt.
-
-Runden gelten pro ROLLE: jede Rolle bekommt ihre eigene volle Zahl, und ein Befund zählt gegen die Schwelle der Rolle, die ihn erhoben hat, sodass eine laute Rolle nicht die Toleranz einer anderen verbrauchen kann. Eine Stufe besteht, wenn jede Rolle auf oder unter ihrer eigenen Zahl liegt.
-
-**Ein Wert im Arbeitsbereich schlägt Ihre eigene Wahl.** Ein `coai.onExhausted` in der `.vscode/settings.json` eines Arbeitsbereichs (oder in der `.code-workspace`-Datei eines Multi-Root-Arbeitsbereichs) schlägt die Wahl, die Sie in Ihren Benutzereinstellungen getroffen haben — außer diese Seite hat einen eigenen Wert, der über beiden steht. Die Erweiterung ändert den Wert eines Arbeitsbereichs nie, und **Reviews › The gate** nennt ihn immer, wenn er der geltende Wert ist, auch bei Auto.
-
-**Ein coai-mcp älter als 0.66.0 kennt Auto nicht.** Das Panel schickt dann *Good enough*, das weiterhin einen Menschen fragt, wenn niemand geantwortet hat, und **Reviews › The gate** sagt, der Server „predates Auto“ (kenne Auto noch nicht).
-
-**Ein `COAI_ON_EXHAUSTED` im `env`-Block Ihres MCP-Clients schlägt das Panel.** Die Startmeldungen des Servers nennen es, wenn es nicht `auto` ist.
-
-Ein vor dieser Version gewählter Wert wird einmal auf Auto zurückgesetzt, mit einer Benachrichtigung; wählen Sie danach erneut, bleibt Ihre Wahl erhalten, außer in seltenen Fällen, die die Moduldokumentation der Erweiterung nennt — auf diesem Rechner und auf den anderen Rechnern, zu denen Settings Sync Ihre Einstellungen trägt. Bleibt ein anderer Wert in Kraft, nennt die Benachrichtigung ihn und wo er gesetzt ist. Die Einstellung `coai.onExhaustedResetToAuto` hält fest, dass das Zurücksetzen gelaufen ist: die Erweiterung schreibt sie, nicht Sie.
+- **`review_code` wird abgelehnt.** Die Antwort sagt, warum. Meistens sind die Befunde der letzten Runde nicht beantwortet, eine Variante ist noch nicht gewählt, die Änderung ist nicht committet, oder der Text über den Zweck ist zu kurz.
+- **Das Urteil ist `not_reviewed`.** Kein Modell hat geantwortet. Sehen Sie sich die Runde im Protokoll an: Dort steht jeder Prüfer und warum er ausgefallen ist. Ein häufiger Grund ist eine abgelaufene Anmeldung. Beheben Sie das. Die nächste Runde benutzt das Modell wieder. Soll dieselbe Arbeit noch einmal geprüft werden, bitten Sie Ihre KI, eine neue Prüfsitzung zu öffnen.
+- **Jede Prüfung endet mit `good_enough`.** Bei nur einer Runde gibt es keinen zweiten Versuch. Geben Sie der Rolle eine Runde mehr oder eine höhere Zahl bei **Passes at or under**. Bitten Sie Ihre KI auch, falsche Befunde schon in der ersten Runde abzulehnen. Nimmt sie alles an, ändert sich der Plan oder der Code jedes Mal, und neue Befunde tauchen auf.
+- **Code, der nach der letzten Runde kam, wurde nicht gelesen.** Ist die Stufe beendet, kann Ihre KI den neuen Code committen und `review_code` mit `again: true` aufrufen.
+- **Die Rolle Conventions (Konventionen) lief nicht.** Sie wird übersprungen, wenn das Repository keine geschriebenen Regeln hat und auch die gemeinsamen Regeln Ihres Teams nicht gelesen werden können.

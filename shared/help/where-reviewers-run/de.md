@@ -1,22 +1,47 @@
-<!-- en: 449f774a3d5c -->
-# Unter der Haube: wo ein Reviewer wirklich läuft
+<!-- en: 7343a7bf6fd2 -->
+<!-- words: schnell, vollständig, Checkout, Kopie, Ordner, Dateien, Diff, Änderungen, Arbeitsordner, nur lesen, Geheimnisse, .env, temporär, was ein Prüfer sieht, Datenschutz, fast, full, What a reviewer gets -->
+# Unter der Haube: was ein Prüfer sehen kann
 
 ## whatItIs
 
-Ein Plan- oder Code-Reviewer läuft standardmäßig in einem leeren Verzeichnis, auf der Plan-Stufe wie auf der Code-Stufe. Der Schalter der Code-Stufe — was ein Reviewer bekommt — hat zwei Stellungen: Fast gibt ihm den zusammengesetzten Prompt und nichts zu erkunden; Full gibt einem Reviewer, der Dateien liest (eine CLI), zusätzlich eine nur lesbare Kopie der im Branch committeten Dateien. Die Kopie enthält keine git-Historie, keine .env-Dateien und keine Dateien, die ein KI-Werkzeug konfigurieren (AGENTS.md, CLAUDE.md, .claude, .codex und ähnliche); der geprüfte Branch kann seinen Reviewer also nicht konfigurieren, und die Regeln des Projekts stehen im Prompt. Am Design-Gate und am Architektur-Gate gilt der Schalter nicht: ein solcher Reviewer bekommt die Kopie in beiden Stellungen, um die Zeichnungen mit dem Produkt abzugleichen. Lässt sich die Kopie nicht anlegen, läuft die Runde ohne sie und nennt den Grund.
+Ein Prüfer bekommt normalerweise einen Text und sonst nichts: den Plan oder die Änderungen und dazu die Regeln Ihres Projekts. Ihren Ordner sieht er nicht.
+
+Für Code können Sie ihm mehr geben: mit **What a reviewer gets** (was ein Prüfer bekommt) unter **Reviews › Stages** (Prüfungen › Stufen).
+
+![choice] Die Auswahl für Code-Prüfungen.
 
 ## why
 
-Fast ist die Voreinstellung, weil es gemessen und nicht bevorzugt wurde. Auf einem Commit ließ das Wegnehmen des Checkouts jedes gehostete Modell MEHR nützliche Fehler finden — von vier auf acht, von sechs auf zehn, von sechs auf sieben —, bei der Hälfte bis einem Drittel der Eingabe-Token, ohne einen einzigen falschen Befund, und drei echte Fehler kamen zum Vorschein, die kein Lauf MIT Checkout erreicht hatte. Ein Reviewer, dem man ein Repository gibt, verwendet seine Aufmerksamkeit darauf, zu entscheiden, wo er hinsieht; ein Reviewer, dem man ein Diff gibt, liest das Diff. Auf der Plan-Stufe war die Wirkung noch krasser: acht Minuten und immer noch am Laufen, bei einem Dokument von fünfzehn Kilobyte.
+In unserem Test mit einer Änderung fand jedes Modell, das bei einem Anbieter läuft, mit dem Text allein mehr und las dabei nur ein Drittel bis die Hälfte der Token. Liegt das ganze Projekt offen vor ihm, verwendet ein Modell zu viel Kraft darauf, sich umzusehen.
+
+Manchmal lässt sich eine Änderung aber nur zusammen mit dem Code um sie herum beurteilen. Dann helfen die Dateien.
 
 ## setup
 
-Nichts einzustellen. Die Worktrees liegen im Datenverzeichnis des Servers und werden beim Öffnen einer Sitzung aufgeräumt, sodass eine abgebrochene Runde nichts hinterlässt. Full kostet eine Kopie der Dateien pro Runde; Fast keine.
+- **Fast — diffs only** (schnell, nur die Änderungen): der Standard. Der Prüfer bekommt die Änderungen, den Plan und die Regeln des Projekts.
+- **Full — with the code** (vollständig, mit dem Code): Ein Prüfer, der über eine CLI läuft, also über ein Terminalprogramm wie Claude Code oder Codex, kann zusätzlich eine Kopie der committeten Dateien Ihres Branches lesen. Ein Modell mit API-Schlüssel, ein lokales Modell und ein Modell auf einem Team-Server bekommen immer nur den Text.
+
+Die Auswahl gilt ab der nächsten Runde.
 
 ## usage
 
-Was der Prompt enthält, ändert sich zwischen beiden nicht: das Diff und die aufgeschriebenen Regeln dieses Projekts stellt der Server in jedem Fall zusammen, der einzige Unterschied ist also, ob es ein Repository gibt, in das man abschweifen kann. Wählen Sie Full, wenn die Bedeutung einer Änderung von Aufrufern abhängt, die das Diff nicht zeigt — und wissen Sie, dass es auf dem gemessenen Commit weniger fand. Die Plan-Stufe hat keinen Schalter, und ihr Preis, im Klartext: ein Plan-Reviewer kann nicht prüfen, ob ein Verweis der Form `file.cs:line` im Plan echt ist.
+**Was in der Kopie ist.** Nur Dateien, die auf dem Branch committet sind. Was Sie nicht committet haben, ist nicht dabei. Weggelassen werden außerdem: die Git-Historie, `.env` und `.env.local` und die Dateien, die einem KI-Werkzeug Anweisungen geben, zum Beispiel `AGENTS.md`, `CLAUDE.md`, `.claude` und `.codex`. So kann ein Branch seinem eigenen Prüfer keine Anweisungen geben. Auch Verknüpfungen zu anderen Dateien und große Dateien, die Git LFS nicht geholt hat, fehlen.
+
+Die Kopie ist nur zum Lesen da. coai legt sie im Ordner für temporäre Dateien Ihres Systems an und löscht sie nach der Runde. Ihre eigenen Dateien ändert ein Prüfer nie.
+
+**Was jede Stufe bekommt:**
+
+- Plan und Dokumente: nur den Text.
+- Code und Tests: was Sie hier gewählt haben.
+- Feature: eine Übersicht des Codes mit den geänderten Teilen. Sind Rückfragen eingeschaltet, kann der Prüfer mehr vom committeten Code anfordern.
+- Design-Gate und Architektur-Gate: Ein Prüfer mit CLI bekommt die Kopie, egal was Sie gewählt haben, damit er die Zeichnungen mit dem Produkt vergleichen kann.
+
+**Wählen Sie Full**, wenn eine Änderung von Code abhängt, den sie selbst nicht zeigt, zum Beispiel davon, wer eine Funktion aufruft.
 
 ## whatCanGoWrong
 
-Der eine Wiederholungsversuch, den ein Reviewer bekommt, läuft aus demselben Grund ebenfalls in einem leeren Verzeichnis: die Reparatur bittet um die Antwort im Schema, nicht um weitere Erkundung. Ihm das Checkout erneut auszuhändigen war das, was eine von drei Code-Runden einen Reviewer kostete.
+**Ein Prüfer sagt, dass er eine Datei nicht findet oder eine Zeile nicht prüfen kann.** Mit **Fast** hat er keine Dateien. Wählen Sie für eine solche Prüfung **Full**. In der Planstufe gibt es diese Wahl nicht: Wer den Plan prüft, kann nicht nachsehen, ob eine dort genannte Datei existiert.
+
+**Die Runde meldet, dass die Prüfer keine Kopie bekommen haben.** Die Runde lief nur mit dem Text, und die Antwort nennt den Grund. Zum Beispiel wird ein Projekt mit mehr als 50.000 Dateien oder 512 MB nicht kopiert. Außerdem braucht der Datenträger für temporäre Dateien 5 GB freien Platz.
+
+**Ein Geheimnis ist in einer anderen Datei committet.** Dann kann es in den Änderungen oder in der Kopie stehen. coai sucht in Ihren Dateien nicht nach Geheimnissen. Committen Sie keine Geheimnisse.

@@ -1,40 +1,80 @@
-<!-- en: 2e863d451653 -->
-# Design- und Architektur-Gates
+<!-- en: 5a970f27af11 -->
+<!-- words: Varianten, Entwurf, Mockup, Zeichnung, Screenshot, Änderung der Oberfläche, Änderung der Architektur, keine davon, neu zeichnen, auswählen, Diagramm, Gate-Datei, Notiz, design gate, architecture gate, neither -->
+# Design-Gate und Architektur-Gate
 
 ## whatItIs
 
-Zwei Gates zwischen Plan und Code, für eine Änderung, die Sie sehen möchten, bevor sie gebaut wird. An einem Gate zeichnet Claude 2–3 Varianten der Änderung neben *Today* — Bildschirme für Design, Diagramme für Architektur — und Sie oder die Modelle wählen eine. Die Seitenleiste führt ihre Dateien unter **Design gates** und **Architecture gates** auf.
+An diesen beiden Gates (Kontrollpunkten) zeichnet Ihre KI zwei oder drei Varianten einer Änderung, bevor sie den Code schreibt, und Sie wählen eine aus. Das Design-Gate zeigt Bildschirme. Das Architektur-Gate zeigt Diagramme der Teile und wie sie verbunden sind.
+
+Beide Gates liegen zwischen dem Plan und dem Code. Braucht eine Änderung beide, kommt die Architektur zuerst. Solange keine Variante gewählt ist, wird kein Code geprüft.
 
 ## why
 
-Ein Plan in Worten zeigt nicht, wie ein Bildschirm aussehen wird oder wie die Teile zusammenhängen. Zwischen Zeichnungen zu wählen, bevor der Code geschrieben ist, ist billiger, als den Code später zu ändern.
+Ein Plan in Worten zeigt nicht, wie ein Bildschirm aussehen wird. Sehen Sie die Zeichnungen nebeneinander, können Sie in einer Minute wählen. Fertigen Code zu ändern dauert viel länger.
 
 ## setup
 
-Ein Plan, der an `review_plan` geht, muss zwei Zeilen enthalten: `UI change: yes|no — <reason>` und `Architecture change: yes|no — <reason>`. Ein Plan ohne sie wird vor der ersten Runde abgelehnt.
+Die Gates öffnen sich von selbst. Jeder Plan muss in zwei Zeilen sagen, ob er etwas daran ändert, was man sieht, und ob er den Aufbau ändert:
 
-In Settings hat **Reviews › Stages** zwei Auswahlen: **Design gate** und **Architecture gate**. Bei **Wait for me** (Standard) wartet der Agent auf Sie. Bei **Let the models pick** wählt jeder Prüfer des Gates mit einer Begründung: Die Wahl wird nur gespeichert, wenn alle antworten und sich einig sind; sonst bekommen Sie eine Benachrichtigung und wählen selbst.
+- `UI change: yes` oder `no` und eine kurze Begründung
+- `Architecture change: yes` oder `no` und eine kurze Begründung
 
-Darunter steht **Language of the gate texts** (`coai.gateLanguage`): Englisch, Russisch, Ukrainisch, Deutsch oder Spanisch. Das ist die Sprache der Schaltflächen, der Überschriften und der Erklärungen des Agenten. Wörter in einer Zeichnung bleiben wie im Produkt. Die Einstellung gilt ab der nächsten Datei, die Claude zeichnet, ohne Neustart. Eine schon gezeichnete Datei behält ihre Sprache, aber die Schaltflächen um sie herum ändern sich, wenn Sie sie erneut öffnen.
+Ein Plan ohne diese Zeilen wird abgelehnt. In den Anweisungen, die coai Ihrer KI gibt, steht, dass sie sie schreiben soll.
+
+Um zu ändern, wie die Gates arbeiten, öffnen Sie **Settings** (die Einstellungen), dann **Reviews** (Prüfungen), dann **Stages** (Stufen), und suchen Sie dort **Design and architecture gates**.
+
+![settings] Die Einstellungen beider Gates
+
+- **Design gate** und **Architecture gate**: Mit **Wait for me** (auf mich warten) wählen Sie. Mit **Let the models pick** (die Modelle wählen lassen) wählen die Modelle, die das Häkchen **reviews plans** haben. Dafür braucht es mindestens zwei Modelle, und alle müssen dieselbe Variante nehmen. In jedem anderen Fall wählen Sie.
+- **Language of the gate texts** (Sprache der Gate-Texte): die Sprache der Knöpfe und der Erklärungen. Wörter in einer Zeichnung bleiben so, wie sie in Ihrem Produkt sind. Die Erklärungen einer Datei, die schon gezeichnet ist, behalten ihre Sprache.
+- **Texts when a gate opens** (Texte beim Öffnen): **Hidden** (verborgen) zeigt nur die Zeichnung. **Narrow** (schmal) und **Wide** (breit) zeigen die Erklärungen daneben.
+- **Screens of a drawing** (Bildschirme einer Zeichnung): **A list** (eine Liste) oder **Buttons** (Knöpfe), für eine Zeichnung mit mehreren Bildschirmen. Das Zahnrad auf der Seite eines Gates ändert diese Einstellung und die davor.
+- **Rounds** (Runden) und **Passes at or under** (bestanden bis zu dieser Zahl) sind die beiden Zahlen für die Prüfung der Zeichnungen.
 
 ## usage
 
-Wenn der Plan yes sagt, geht die Sitzung nach der Planphase zum Architektur-Gate (wenn Architektur yes ist), dann zum Design-Gate (wenn UI yes ist) und erst danach zur Codeprüfung. An einem Gate zeichnet Claude die Varianten, coai prüft die Datei, Modelle anderer Anbieter prüfen sie einmal (`review_variants`), der Agent bessert sie nach und zeigt sie (`show_variants`), und dann wählen Sie oder die Modelle.
+Ihre KI zeichnet die Varianten, und die Modelle mit dem Häkchen **reviews plans** prüfen die Zeichnungen. Dann erscheint die Datei in der Seitenleiste, im Abschnitt **Design gates** oder **Architecture gates**. Darüber steht der Name der Terminal-Sitzung, die fragt. Ist keine Datei da, klicken Sie auf ⟳, um noch einmal nachzusehen.
 
-Jeder Abschnitt der Seitenleiste zeigt nur die Dateien, die auf Sie warten, unter dem Namen der Terminalsitzung, deren Agent fragt, die neuesten zuerst. Die übrigen, zuletzt entschiedenen, stehen im Tab **Gates** von **Show review rounds**: wann, Titel, was von wem gewählt wurde — von Ihnen oder den Modellen — oder *Redraw asked* oder *Models picking*. Klicken Sie dort auf einen Titel, um alle angebotenen Varianten mit Aufwand und Risiko und Ihre Notiz zu sehen. ⟳ im Tab liest alle Seiten neu, auch die Server, die in Ihren Terminals offen sind. **Open** zeigt die Datei in einem VS-Code-Panel.
+![sidebar] Zwei Dateien warten auf eine Auswahl, jede aus einer eigenen Sitzung
 
-Beide Seiten sehen gleich aus. Die Zeile über der Zeichnung hat einen Tab je Variante (**1**, **2**, **3**), **Compare** für zwei beliebige nebeneinander und **All** für alle, und **Today**, wenn es die Sache schon gibt. Ein Design öffnet sich mit Variante 1, eine Architektur mit **All**, eine entschiedene Datei mit der gewählten Variante. Neben den Tabs stehen die Liste der Bildschirme, **Interact** und **Move**, die Änderungsmarken (neu, geändert, entfernt) und der Zoom, der alle Zeichnungen gemeinsam bewegt. **Narrow** und **Wide** öffnen rechts die Erklärungen: das Problem, was sich ändert, die Varianten mit Vor- und Nachteilen, Aufwand und Risiko, den Vergleich und die Prüfung. **Recommended** markiert eine Variante, und ihre Karte sagt, warum. **Wide** stellt die Varianten und den Vergleich in eine eigene Spalte; ein schmales Panel hat eine Spalte. Die aktive Breite noch einmal drücken blendet die Texte aus. Das Zahnrad daneben merkt sich, wie die Texte beim Öffnen eines Gates sind und ob die Bildschirme einer Zeichnung eine Liste oder Knöpfe in einer eigenen Zeile sind. Dieselben zwei stehen in den Einstellungen unter **Reviews › Stages**. Eine Datei, die ein älteres coai gezeichnet hat, behält ihr Aussehen. Jeder Block eines Diagramms hat einen Hinweistext.
+**So wählen Sie eine Variante:**
 
-Die obere Zeile des Panels hat den Titel, eine Schaltfläche je Variante, **Neither** (braucht eine Notiz: was die neuen Zeichnungen anders machen müssen), **Add a note** und **Send**; rechts stehen die Nummer der Datei, **Go to …** und die Symbole für eine gespeicherte Kopie und für Vollbild. Ein Klick auf die Nummer kopiert sie. **Go to …** kopiert sie auch und zeigt das Terminal des Agenten, der fragt, oder verbindet seine gespeicherte Sitzung: Fügen Sie die Nummer dort ein, um vor oder nach der Wahl über die Datei zu sprechen. Kennt coai das Terminal nicht, ist die Schaltfläche aus. Ein langer Name wird gekürzt, ganz steht er im Tooltip. Nichts ist vorausgewählt. Nach der Wahl bleiben die Schaltflächen, alle aus, die gewählte markiert, dazu wer gewählt hat und, wenn der Server es weiß, wann; **Note** öffnet die Notiz. Danach lesen die Codeprüfer die gewählte Variante und Ihre Notiz zusammen mit dem Umfang der Aufgabe.
+- Klicken Sie auf **Open** (öffnen). Die Zeichnung öffnet sich in einer Seite von VS Code.
+- Sehen Sie sich die Varianten an, mit den Tabs **1**, **2** und, falls es eine dritte gibt, **3**. **Today** (heute) zeigt, wie es jetzt ist, außer die Sache ist neu. **Compare** (vergleichen) stellt zwei nebeneinander, **All** (alle) zeigt jede.
+- Klicken Sie oben in der Reihe auf den Knopf der Variante, die Sie möchten. Vor diesem Klick ist nichts gewählt.
+- Klicken Sie auf **Send** (senden). Ihre KI macht mit dieser Variante weiter.
 
-**Screenshots in der Notiz.** Klicken Sie auf **Notiz hinzufügen**: Sie öffnet sich als Spalte rechts. **Strg+V** fügt dort einen Screenshot ein, und das Feld darunter ist für das, was Sie damit meinen. Eine Notiz fasst bis zu 5 Bilder (PNG, JPEG, GIF oder WebP), je 5 MB und zusammen 12 MB. Ein Klick auf ein Bild zeigt es groß, ✕ entfernt es, und sein Text kommt in die Notiz. Der Agent bekommt Ihre Worte und die Bilder als Dateien, die Prüfer die Worte und die Anzahl der Bilder. Bis Sie auf **Senden** klicken, sind die Bilder nur in diesem Panel: Wenn Sie es schließen, sind sie weg.
+![choose] Variante 1, dann Variante 2, dann der Klick auf Variante 1 und die Seite nach Send
+
+Gefällt Ihnen keine, klicken Sie auf **Neither** (keine davon) und schreiben in die Notiz, was anders sein muss. Ihre KI zeichnet dann eine neue Datei.
+
+**Was die Seite zeigt.** **Marks** (Markierungen) färbt ein, was neu, geändert und entfernt ist. **Narrow** und **Wide** öffnen die Texte: das Problem, jede Variante mit ihren guten und schlechten Seiten, den Aufwand und das Risiko. Eine Variante ist dort als **Recommended** (empfohlen) gekennzeichnet. Mit **Interact** können Sie die Knöpfe in einer Zeichnung anklicken. Mit **Move** verschieben Sie die Zeichnung. Der Zoom ändert alle Zeichnungen zusammen. Die beiden kleinen Knöpfe ganz rechts speichern eine Kopie der Seite und zeigen sie auf dem ganzen Bildschirm.
+
+![texts] Die Zeichnung mit ihren Erklärungen rechts
+
+**Um zu Ihrer Wahl mehr zu sagen,** klicken Sie auf **Add a note** (Notiz hinzufügen). Die Notiz öffnet sich rechts. Sie können auch zeigen, was Sie meinen:
+
+- Kopieren Sie einen Screenshot, und drücken Sie auf der Seite **Ctrl+V** (Strg+V).
+- Das Bild erscheint in der Notiz. Schreiben Sie darunter, was gemeint ist.
+- Klicken Sie auf das Bild, um es groß zu sehen. Klicken Sie auf ✕, um es wegzunehmen. Sein Text rückt dann nach oben in die Notiz.
+
+![screenshot] Eine Notiz, der eingefügte Screenshot, der Text darunter und der Screenshot in groß
+
+Eine Notiz fasst bis zu 5 Bilder, jedes bis 5 MB und zusammen bis 12 MB. Erlaubt sind PNG, JPEG, GIF und WebP. Ihre KI bekommt den Text und die Bilder. Auch die Prüfer des Codes bekommen Ihre Notiz, aber nicht die Bilder.
+
+**Um erst über die Zeichnungen zu sprechen,** klicken Sie auf den Knopf, der mit **Go to** (gehe zu) beginnt. Er kopiert die Nummer der Datei und öffnet das Terminal der KI, die fragt. Fügen Sie dort die Nummer ein, und schreiben Sie Ihre Frage.
+
+**Später** finden Sie entschiedene Dateien in **Show review rounds** (Prüfrunden anzeigen) im Tab **Gates**. Dort steht, was gewählt wurde, wann und von wem. Klicken Sie auf einen Titel, um alle Varianten, die zur Wahl standen, und Ihre Notiz zu sehen.
+
+Ihre KI benutzt dafür drei Werkzeuge des Servers: `review_variants` für die Prüfung der Zeichnungen, `show_variants`, um sie Ihnen zu zeigen, und `variant_choice`, um auf Ihre Antwort zu warten.
 
 ## whatCanGoWrong
 
-**This file is no longer current** — eine Wahl für eine Datei, die schon ersetzt wurde, wird abgelehnt.
-
-**Update coai-mcp to see gate files** in beiden Abschnitten heißt, dass das installierte `coai-mcp` zu alt ist.
-
-Nichts in einer Zeichnung kann ausgeführt werden: coai baut sie nach einer Positivliste neu auf und zeigt sie in isolierten Frames.
-
-**Aktualisieren Sie coai-mcp auf …, um Bilder zu senden** heißt, dass das `coai-mcp` jener Seite für Bilder zu alt ist; eine Notiz in Worten geht trotzdem. Ein Server, den coai nur über CredsForDevs erreicht, nimmt keine Bilder an.
+- **Der Plan wird abgelehnt.** Eine der beiden Zeilen fehlt, steht doppelt da oder hat eine Begründung mit weniger als drei Wörtern. Das muss Ihre KI reparieren.
+- **Send bleibt grau.** Sie haben noch keine Variante angeklickt, oder ein Bild wird noch gelesen.
+- **„Neither“ braucht eine Notiz.** Schreiben Sie in die Notiz oder unter ein Bild, was sich ändern muss.
+- **Ihre KI macht nach Ihrer Wahl nicht weiter.** Vielleicht hat sie aufgehört, während sie wartete. Schreiben Sie ihr, dass Sie gewählt haben.
+- **Auf dem Knopf steht „Terminal not known“ (Terminal unbekannt).** Die Sitzung wurde geschlossen oder läuft auf einem anderen PC. Wählen können Sie trotzdem.
+- **Update coai-mcp to see gate files (coai-mcp aktualisieren, um Gate-Dateien zu sehen).** Der installierte Server ist zu alt. Aktualisieren Sie ihn unter **Settings**, **Setup**, **MCP server**.
+- **Ein Bild lässt sich nicht hinzufügen.** Programme, die Text und ein Bild zusammen kopieren, fügen nur den Text ein. Machen Sie stattdessen einen Screenshot. Ein altes coai-mcp und ein Server, den man nur über CredsForDevs erreicht, nehmen Text, aber keine Bilder.
+- **Sie haben die Seite vor Send geschlossen.** Die Notiz und die Bilder, die nicht gesendet wurden, sind verloren. Fügen Sie sie noch einmal hinzu.

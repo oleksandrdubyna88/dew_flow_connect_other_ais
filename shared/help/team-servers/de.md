@@ -1,34 +1,52 @@
-<!-- en: 1ebe1faf30d1 -->
-# Team servers: Reviewer auf dem Abonnement der Firma
+<!-- en: 6b42de6ced6b -->
+<!-- words: Team-Server, Firma, Abo, gemeinsam, anmelden, abmelden, Konto, microsoft, Betreiber, Administrator, freie Plätze, Limit, Abopreis, entfernt, team server, sign in, rate limited -->
+# Team-Server: Prüfer über das Abo der Firma
 
 ## whatItIs
 
-**Setup › Team servers** in den Settings listet die Team server, die dieser Rechner kennt, je einer pro Zeile, und **＋ Add a Team server** fügt einen weiteren hinzu. Eine Zeile besteht aus Name und Adresse des Servers, dem Konto, mit dem Sie angemeldet sind — oder *no account* —, einem Satz, der sagt, wie es steht, wie viele Konten jeder seiner Anbieter frei hat, einer Zeile, die den Host nennt, an den jedes dorthin geschickte Review geht, und zwei Schaltflächen: **Sign in** oder **Sign out**, und **Remove**.
+Ein Team-Server ist ein Computer Ihrer Firma, auf dem Codex, Claude Code und andere Werkzeuge mit einem Firmenabo laufen. Ihre Prüfungen gehen dorthin, und niemand braucht ein eigenes Abo.
+
+**Setup › Team servers** in den Settings zeigt die Server, die Sie benutzen.
+
+![servers] Ein Team-Server mit zwei Anbietern und den Preisen seiner Abos.
 
 ## why
 
-Ein Team server führt die Hersteller-CLIs auf einem Rechner aus, auf einem Firmenabonnement, sodass niemand ein eigenes Abonnement braucht. Alles, was Sie wissen müssen, bevor Sie ihm ein Review anvertrauen — wer Sie für ihn sind, ob er läuft, ob er ein Konto frei hat und wohin Ihr Code geht —, ist eine Eigenschaft dieses Servers und nicht eines einzelnen Modells. Deshalb wird es einmal gesagt, hier, statt auf jeder Karte in Models wiederholt zu werden.
+Ein Abo reicht für das ganze Team. Sie melden sich mit Ihrem Firmenkonto an. Auf Ihrem eigenen Rechner muss kein Werkzeug eines Anbieters installiert sein.
 
 ## setup
 
-**＋ Add a Team server** fragt nach zwei Dingen: einem kurzen Namen, der Ihnen gehört und nur der Anzeige dient, und seiner Adresse. Dann drücken Sie **Sign in** und melden sich mit Ihrem Arbeitskonto an; währenddessen sagt die Zeile *Signing in…*, und ihre Schaltflächen sind gesperrt, damit eine langsame Anmeldung nicht für eine gehalten wird, die nichts getan hat. Sobald Sie angemeldet sind, fragt die Zeile den Server, was er anbietet, und seine Anbieter erscheinen in **＋ Add a model** auf Models.
+- Fragen Sie die Person, die den Server betreibt, nach seiner Adresse.
+- Klicken Sie auf **＋ Add a Team server** (Team-Server hinzufügen). Geben Sie ihm einen kurzen eigenen Namen und dann die Adresse. Sie beginnt mit `https://`.
+- Klicken Sie auf **Sign in** (anmelden), und melden Sie sich mit Ihrem Firmenkonto von Microsoft an. Beim ersten Mal bittet coai Sie, die Anwendung zu bestätigen, die der Server benutzt.
+- Gehen Sie zu **Models**, und klicken Sie auf **＋ Add a model** (Modell hinzufügen). Wählen Sie unter **A Team server** den Server und dann den gewünschten Anbieter.
+
+Ist der Server beim Hinzufügen nicht erreichbar, sagt coai das und bietet **Add it anyway** (trotzdem hinzufügen) an.
 
 ## usage
 
-**Der Satz unter dem Konto sagt, wie es steht.** *Not signed in.* ist der schlichte Fall. *<account> is signed in on another side of this machine — press Sign in to use it here* heißt, dass zum Beispiel ein Windows-Fenster und ein WSL-Fenster offen sind und diese Seite sich noch nicht selbst angemeldet hat. *Signed in. Asking what it offers…* wird zu *Signed in. Server <version>.*, sobald er geantwortet hat. Ein Problem wird in den eigenen Worten des Servers gesagt, und zeigt die Zeile eine ältere Antwort, endet sie mit *— showing what it last said*.
+Bei jedem Server sehen Sie Ihr Konto, seinen Zustand und wie viele Konten jedes Anbieters frei sind:
 
-**Eine Zeile pro Anbieter zählt seine Konten**: *codex: 2 of 3 ready, 1 cooling down*; *no accounts — ask the operator*; *all 3 signed out — the operator must sign them in*; *all 3 rate-limited, they come back by themselves*. Das ist der Unterschied zwischen einem Warten und einem Fehler, bevor eine Runde es für Sie herausfindet.
+- „codex: 2 of 3 ready, 1 cooling down“ (2 von 3 bereit, 1 macht Pause): Prüfungen laufen jetzt.
+- „claude: all 2 rate-limited, they come back by themselves“ (beide am Limit, sie kommen von selbst zurück): Warten Sie. Ist die Zeit bekannt, steht sie auch da.
+- „all 2 signed out — the operator must sign them in“ (beide abgemeldet) oder „no accounts — ask the operator“ (keine Konten): Sagen Sie der Person Bescheid, die den Server betreibt.
 
-**Sign out** beendet Ihre Sitzung auf dem Server. **Remove** fragt vorher: es meldet Sie ab, löscht das Token von diesem Rechner und vergisst den Server, und laufen noch Modelle auf Models über ihn, nennt es sie und bietet **Remove it and N reviewers** oder **Remove the server only** an — ihre Ausgabenhistorie bleibt in beiden Fällen erhalten.
+**Sign out** (abmelden) beendet Ihre Sitzung und löscht die Anmeldung von diesem Rechner. **Remove** (entfernen) tut dasselbe und vergisst den Server. Laufen einige Ihrer Modelle darauf, fragt coai, ob es sie auch entfernen soll.
 
-Ein Administrator des Servers sieht eine Zeile mehr: welches Team-server-Release veröffentlicht ist und ob dieser es ausführt. Es gibt keine Update-Schaltfläche, und es kann keine geben — ein Team server wird auf seinem eigenen Rechner bereitgestellt, nicht auf diesen heruntergeladen. Was ein Team server ausgegeben hat, steht in **What each AI has used**, in einem eigenen Block — und für seinen Administrator im Tab **Team server** derselben Seite, Person für Person.
+**Wenn Sie den Server verwalten**, sagt eine Zeile, welche Version veröffentlicht ist und ob Ihre älter ist. Ein Team-Server wird auf seinem eigenen Rechner aktualisiert, nicht von hier aus. In **Show review rounds** (Prüfrunden anzeigen) gibt es dann auch den Tab **Team server** mit dem Verbrauch jeder Person.
 
-**Abopreise.** Unter den Servern hat *Subscription prices* ein Feld pro Anbieter jedes Servers, bei dem Sie angemeldet sind: was Sie der Plan dieses Kontos im Monat kostet, in US-Dollar — einmal eingegeben, weil ein Abo jedes Modell darauf bedient. **Save price** speichert ihn, 0 entfernt ihn. Alles außer einer Dollarzahl von null oder mehr wird direkt unter seinem Feld mit dem Grund abgelehnt, das Eingegebene bleibt im Feld, und nichts wird gespeichert. Der Preis wird nur an einer Stelle verwendet: im Tab **Team server**, als *≈ $0.11 of your plan per round* neben der eigenen Anzeige des Anbieters — ein Anteil an einem Pauschalplan, nie eine Rechnung und nie zur ~$-Schätzung addiert — und nur, solange daneben die Zahl der Runden pro 1 % gezeigt wird. Der Plan-Anteil erscheint nur neben der WÖCHENTLICHEN Zahl der Runden pro 1 % (dem 7-Tage-Fenster), nie neben der 5-h- oder 24-h-Zahl, und er ist verborgen, sobald die wöchentliche Zahl verborgen ist.
+**Abopreise.** Nach der Anmeldung können Sie hier eintragen, was ein Abo des Servers im Monat kostet, in US-Dollar. Klicken Sie auf **Save price** (Preis speichern). `0` entfernt ihn. Der Preis wird nur im Tab **Team server** benutzt, um zu zeigen, welchen Teil des Abos eine Runde verbraucht. Dort erscheint er nur, wenn coai alle zählen kann, die dieses Konto benutzen. Zu anderen Kosten wird er nie addiert.
 
 ## whatCanGoWrong
 
-**Jedes an einen Team server geschickte Review verlässt diesen Rechner**, und die Zeile sagt das in einem Satz, der den Host nennt — Ihr Plan, Ihre Diffs und die Dateiinhalte drumherum. Dass es der eigene Server der Firma ist, macht das nicht weniger wahr.
+**Jede Prüfung, die dorthin geht, verlässt Ihren Rechner.** Sie enthält Ihren Plan, Ihre Änderungen und Teile Ihrer Dateien. Die Seite nennt bei jedem Server den Host. Fragen Sie in Ihrer Firma, ob das für Ihr Projekt erlaubt ist.
 
-**Eine Warnung, dass der Server eine ältere Version der API spricht,** heißt, dass diese Erweiterung einen neueren Team server braucht als den, der antwortet. Es ist eine Warnung und keine Ablehnung — Reviews gehen weiterhin durch —, aber die eine Hälfte kann die andere falsch lesen, und die Abhilfe ist ein Update des Team servers, was Sache seines Betreibers ist.
+**In der Zeile steht „Not signed in“ (nicht angemeldet).** Klicken Sie auf **Sign in**. Folgt ein Grund, zum Beispiel dass die Sitzung abgelaufen ist, melden Sie sich neu an. Nehmen Sie Ihr Firmenkonto: Ein privates wird abgelehnt.
 
-Einen Server zu entfernen entfernt die Modelle, die über ihn laufen, nur dann, wenn Sie das wählen; ein Modell, das auf einen verschwundenen Server zeigt, kann nur scheitern. Schlägt die Abmeldung fehl, erfahren Sie es, und das Entfernen läuft weiter: eine Token-Datei, die ein Entfernen überlebt hat, ist ein Zugang, auf den niemand achtet.
+**In der Zeile steht, dass Sie in einer anderen Umgebung dieses Rechners angemeldet sind.** Sie haben sich zum Beispiel unter Windows angemeldet und benutzen jetzt VS Code in WSL. Klicken Sie auch in diesem Fenster auf **Sign in**.
+
+**Die Seite sagt, dass der Server eine ältere Version der API spricht.** Prüfungen gehen trotzdem hinaus, aber die Antworten werden vielleicht falsch gelesen. Wer den Server betreibt, muss ihn aktualisieren.
+
+**Ein Modell eines entfernten Servers steht noch unter Models.** Sie haben **Remove the server only** (nur den Server entfernen) gewählt. Dieses Modell kann jetzt nur noch fehlschlagen: Entfernen Sie seine Karte, oder fügen Sie den Server wieder hinzu.
+
+**Ein Modell des Servers kann nicht alles.** Es kann Pläne, Code und Dokumente prüfen. Auch ein Chat kann es benutzen; dafür fügen Sie es unter **Settings › Chat** hinzu. Tests, ein ganzes Feature und die Varianten der Design- und Architektur-Gates kann es nicht prüfen, und bei `cons` und `consask` kann es nicht antworten. Behalten Sie dafür ein anderes Modell.

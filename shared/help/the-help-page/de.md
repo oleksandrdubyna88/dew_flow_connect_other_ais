@@ -1,24 +1,38 @@
-<!-- en: 0659c46264e0 -->
-# Diese Seite: Suche, Sprache und Textgröße
+<!-- en: a5c3e76807c6 -->
+<!-- words: Hilfe, Fragezeichen, suchen, finden, Suche, Sprache, Übersetzung, übersetzen, Übersetzer, Englisch, Deutsch, größere Schrift, Schriftgröße, Bild, zurück, Escape, help, language, Answer in -->
+# Diese Hilfe: Suche, Sprache und Schriftgröße
 
 ## whatItIs
 
-Das gelbe ? in der Titelzeile des Panels öffnet diese Hilfe. Die Liste zeigt jeden Artikel mit seiner ersten Zeile; das Feld oben durchsucht alle; die Auswahl wechselt die Sprache; die ±-Schaltflächen ändern die Textgröße, und das Paar daneben den Textton — heller, oder matter und wärmer. Jede ConnectOtherAIs-Seite trägt dieselben zwei Paare neben ihrem Titel, und ein Druck auf eines davon ändert jede geöffnete Seite.
+Diese Seiten erklären alle Teile von coai. Jeder Teil hat einen eigenen Artikel. Ihre KI kann dieselben Artikel lesen.
+
+![index] Die erste Seite: die Gruppen, jeder Artikel mit seinen ersten Sätzen und oben das Suchfeld.
 
 ## why
 
-Ein Settings-Tab mit Dutzenden Bedienelementen braucht einen Ort, der ausführlich sagt, was jedes tut: das kleine ? neben einem Element fasst einen Satz, diese Seiten fassen die Gründe dahinter. Die Textgröße steht hier, weil Sehkraft nichts ist, worüber man streitet: fünf Schritte in jede Richtung sind etwa ×1,6 hinauf oder hinunter.
+Das kleine **?** neben einer Einstellung enthält nur ein paar Zeilen. Hier ist Platz für den Rest: warum es etwas gibt, wie man es benutzt und was zu tun ist, wenn es nicht funktioniert.
 
 ## setup
 
-Nichts einzustellen. Der Sprachschalter schreibt `coai.helpLanguage` und gilt nur für diese Seiten — es ist nicht die Sprache, in der eine andere KI in einem Chat antwortet; das ist **Answer in**, auf dem Tab **Chat** der Settings. Die ±-Schaltflächen schreiben `coai.uiScale` und `coai.textTone`; die Null des Tons ist die Farbe Ihres eigenen Themes, ein unberührter Regler ändert also nichts. Beides sind echte Einstellungen und werden auf Ihre anderen Maschinen synchronisiert.
+Nichts. Klicken Sie auf das gelbe **?** in der Titelleiste der coai-Seitenleiste, oder führen Sie in der Befehlspalette **ConnectOtherAIs: Help** aus.
+
+**Sprache.** Die Liste ganz oben bietet fünf Sprachen an: Englisch, Russisch, Ukrainisch, Deutsch und Spanisch. Sie ändert nur diese Seiten, und Ihre Wahl wird in `coai.helpLanguage` gespeichert. In welcher Sprache ein Modell Ihnen im Chat antwortet, stellen Sie an anderer Stelle ein: mit **Answer in** (Sprache der Antwort) im Tab **Chat** der Settings-Seite. Den alten Übersetzer von coai gibt es nicht mehr: Ihre KI spricht mit anderen Modellen Englisch und erklärt Ihnen deren Antworten in Ihrer Sprache.
+
+**Text.** **−** und **+** neben der Lupe ändern die Größe der Schrift. Das Paar neben der Sonne macht sie blasser oder kräftiger. Beides wirkt auf alle Seiten von coai.
 
 ## usage
 
-Gesucht wird in den Überschriften UND im vollen Text jedes Artikels in der gezeigten Sprache — ein Wort, das Ihnen aus einem Absatz in Erinnerung blieb, findet also den Artikel, in dem es stand. Escape schließt einen Artikel zurück zur Liste, und Back behält das Getippte.
+- **Suchen.** Geben Sie ein paar Wörter ein. Ein Artikel bleibt in der Liste, wenn er alle diese Wörter enthält, im Titel oder irgendwo im Text. Auch die Meldungen für Ihre KI werden durchsucht, die langen Prompts aber nicht: Öffnen Sie dafür deren Artikel, und drücken Sie `Ctrl+F` (Strg+F; auf dem Mac `Cmd+F`).
+- **Einen Artikel öffnen** Sie mit einem Klick. **Zurück** führt zur Liste, und Ihre Wörter stehen noch im Suchfeld.
+- **Ein Bild in voller Größe sehen.** Klicken Sie darauf. Ein weiterer Klick schließt es.
+- **Mit der Tastatur arbeiten.** `Tab` geht durch die Liste, `Enter` öffnet einen Artikel, `Escape` schließt erst ein Bild und dann den Artikel.
 
-Ein nicht übersetzter Artikel zeigt Englisch mit sichtbarem Hinweis, keine leere Seite.
+**Ihre KI fragen.** Der Server von coai hat ein Werkzeug `help` mit denselben Texten auf Englisch. Fragen Sie mit Ihren eigenen Worten, zum Beispiel: „Wie mache ich eine Sicherung von coai? Schau in seiner Hilfe nach.“
 
 ## whatCanGoWrong
 
-Dass eine Übersetzung dem Englischen hinterherhinkt, ist normal und wird gekennzeichnet. Was nicht passieren kann, ist ein fehlender Artikel: ein Abdeckungstest lässt den Build scheitern, wenn zu einem Befehl oder einer Einstellung nichts geschrieben steht. Genau deshalb kann diese Seite nicht still zur Beschreibung eines Produkts werden, das es nicht mehr gibt.
+**Ein Artikel ist auf Englisch, obwohl Sie eine andere Sprache gewählt haben.** Er ist noch nicht übersetzt. Die Zeile darüber sagt das auch.
+
+**Es wird kein Artikel gefunden.** Nehmen Sie weniger Wörter oder die Wörter, die auf dem Knopf stehen. Die Suche verlangt jedes Wort, das Sie eingegeben haben.
+
+**Die Seite meldet, dass der Text der Hilfe nicht gelesen werden konnte.** Eine Datei der Erweiterung fehlt oder ist beschädigt. Installieren Sie die Erweiterung noch einmal, und laden Sie dann das Fenster neu.

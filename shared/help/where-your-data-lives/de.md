@@ -1,34 +1,57 @@
-<!-- en: 81270487d182 -->
-# Wo Ihre Daten liegen, und wie Sie sie behalten
+<!-- en: 9b94b938f3b0 -->
+<!-- words: Daten, Ordner, Datenordner, Speicherort, Datenbank, Verlauf, Laufwerk, NAS, Netzlaufwerk, neu installieren, umziehen, verschieben, löschen, ein Ordner, zwei Ordner, leere Liste, COAI_DATA_DIR, Name der Umgebung, data folder, side name -->
+# Wo Ihre Daten liegen und wie Sie sie verschieben
 
 ## whatItIs
 
-Ein Ordner enthält alles, woran sich dieses Produkt erinnert: die Runden-Datenbank, die Sitzungen, Ihre Chats mit ihren Bildern, die von Ihnen bearbeiteten Prompts, das Ausgabenbuch und die Prüfaufzeichnungen. Standardmäßig ist das `%LOCALAPPDATA%\coai-mcp` unter Windows und `~/.local/share/coai-mcp` sonst. Der Tab **Setup › MCP server** der Settings nennt den Ordner, den genau dieses Fenster liest.
+Alles, was coai sich merkt, liegt in einem Ordner, dem Datenordner: die Datenbank der Prüfrunden, die Sitzungen, Ihre Chats mit ihren Bildern, Ihre eigenen Prompt-Texte, die Kosten und die Protokolle.
+
+![places] Setup, MCP server: der Ordner dieses Fensters und wer in welchen Ordner schreibt. Hier benutzt Claude Code einen anderen Ordner als das Fenster.
+
+Wenn Sie nichts wählen, ist es unter Windows der Ordner `%LOCALAPPDATA%\coai-mcp` und sonst `~/.local/share/coai-mcp`.
 
 ## why
 
-Der Standardordner liegt auf der Systemplatte, und die Systemplatte ist das, was formatiert wird. Zeigen Sie stattdessen auf ein Netzlaufwerk oder ein NAS, und Ihre Historie überlebt das Betriebssystem darüber: neu installieren, den MCP-Server erneut einrichten, denselben Ordner wählen — und jede Runde, die Sie je gefahren haben, ist noch da. Denselben Ordner können sich ein Windows-Fenster und ein WSL-Fenster derselben Maschine teilen.
+Der Standardordner liegt auf dem Systemlaufwerk. Wenn Sie das System neu installieren, ist Ihr Verlauf weg. Auf einem zweiten Laufwerk oder einem Netzlaufwerk bleibt er erhalten. Nach einer Neuinstallation wählen Sie denselben Ordner, und jede Runde ist wieder da.
 
 ## setup
 
-Die Installation des MCP-Servers fragt, beim ersten Mal auf jeder Seite einer Maschine: den Standardordner behalten oder einen wählen. Einen Ordner zu wählen, in dem bereits eine Datenbank liegt, ÜBERNIMMT sie — genau darum geht es, und so nimmt eine neu aufgesetzte Maschine ihre eigene Historie wieder auf. Sie können es auch selbst in den Einstellungen setzen: `coai.dataDirectory` für den Ordner und `coai.dataSide` für den Namen dieser Installation darin. Beide werden pro Seite der Maschine gehalten, denn dasselbe NAS ist `Z:\coai` in einem Windows-Fenster und `/mnt/z/coai` in einem WSL-Fenster. Danach trägt der Tab **Setup › MCP server** der Settings **Change where your data lives…** und **Move what is here to another folder…**, und die Befehlspalette hat dieselben zwei Einträge.
+Wenn Sie den MCP-Server zum ersten Mal installieren, fragt coai, wo es die Daten ablegen soll. Ändern können Sie das später. Öffnen Sie auf der Settings-Seite **Setup**, dann **MCP server**. Dieselben Aktionen gibt es in der Befehlspalette.
+
+- **Change where your data lives…** (anderen Datenordner wählen) lässt dieses Fenster einen anderen Ordner benutzen. Kopiert wird dabei nichts. Nehmen Sie das, wenn in jenem Ordner schon Ihr Verlauf liegt oder wenn Sie zum Standardordner zurück möchten.
+- **Move what is here to another folder…** (alles in einen anderen Ordner umziehen) kopiert Ihren Verlauf in einen leeren Ordner, prüft die Kopie und benutzt dann den neuen Ordner. In der Palette heißt es **Move your data to another folder**.
+- **Use one folder…** (einen gemeinsamen Ordner benutzen) ist für den Fall im Bild: Dieses Fenster und Claude Code benutzen zwei Ordner. In der Palette heißt es **Use one data folder with Claude Code**.
+
+Der Ordner wird für jede Umgebung Ihres PCs (Windows, WSL) einzeln in `coai.dataDirectory` gespeichert, weil Windows und WSL für denselben Ordner verschiedene Pfade benutzen. Benutzen zwei Umgebungen einen Ordner, geben Sie jeder in `coai.dataSide` einen Namen. Jede hat dann in diesem Ordner ihren eigenen Teil. Sonst lassen Sie den Namen leer. Hat jemand auf diesem PC `COAI_DATA_DIR` gesetzt, hat das Vorrang vor der Einstellung.
+
+**Sagen Sie es nach einer Änderung Ihrem KI-Client.** Der MCP-Server nimmt den Ordner aus dem Eintrag `coai` Ihres Clients. coai legt den richtigen Eintrag in die Zwischenablage. Fügen Sie ihn in den Client ein, starten Sie den Client neu, und laden Sie Ihre VS-Code-Fenster neu.
 
 ## usage
 
-Ein Server erfährt den Ordner nur aus dem Client-Eintrag, der ihn startet; deshalb trägt der Block, den *Install the MCP server…* in Ihre Zwischenablage legt, ihn bereits mit: einmal einfügen, den Assistenten neu starten — und beide Hälften lesen dieselbe Stelle.
+**Ihre Daten verschieben.**
 
-Geben Sie einer Seite einen Namen, wenn sich zwei Installationen einen Ordner teilen; jede hält darin ihre eigene Datenbank, ihre Sitzungen und ihre Anmeldungen. Lassen Sie ihn leer, wenn nur diese Installation den Ordner benutzt.
+- Lassen Sie laufende Prüfungen fertig werden, und schließen Sie Ihren KI-Client.
+- Klicken Sie auf **Move what is here to another folder…**, und wählen Sie einen leeren Ordner.
+- coai zeigt, wie viele Runden und Sitzungen es kopieren wird. Klicken Sie auf **Copy it** (kopieren).
+- Es vergleicht den neuen Ordner mit dem alten. Erst wenn beide gleich sind, wechselt das Fenster zum neuen.
+- Fügen Sie den neuen Eintrag in Ihren KI-Client ein, starten Sie ihn neu, und laden Sie Ihre VS-Code-Fenster neu.
+
+Beim Umzug wird nichts gelöscht. Die Anmeldungen bei Team-Servern und die Claude-Schlüssel für Aufträge bleiben zurück: Sie gehören zu dem PC, auf dem sie entstanden sind. Auch Aufträge, die nicht fertig sind, bleiben zurück.
+
+**Den alten Ordner löschen.** Starten Sie zuerst jeden KI-Client neu, damit niemand mehr hineinschreibt. Sehen Sie nach, ob Ihr Verlauf im neuen Ordner ist. Klicken Sie dann auf derselben Seite auf **Delete the old folder…** (alten Ordner löschen), oder führen Sie **ConnectOtherAIs: Delete the old data folder** aus. coai fragt noch einmal. Es weigert sich, wenn die Kopie nicht geprüft wurde, wenn nach dem Kopieren etwas in den alten Ordner geschrieben wurde oder wenn Ihre Sicherung darin liegt.
+
+**Einen Ordner gemeinsam mit Claude Code benutzen.** Schließen Sie die Chats von coai, und klicken Sie auf **Use one folder…**. coai kopiert die Chats dieses Fensters in den Ordner von Claude Code, prüft jede Datei und ändert dann die Einstellung. Es überschreibt nichts und löscht nichts. Laden Sie danach Ihre VS-Code-Fenster neu. Die Runden des alten Ordners werden nicht kopiert. Lesen können Sie sie weiterhin: Wählen Sie in **Show review rounds** (Prüfrunden anzeigen) über der Liste den alten Ordner.
 
 ## whatCanGoWrong
 
-Panel und Server können am Ende verschiedene Ordner lesen — genau das bedeutet eine leere Rundenliste, während Ihr Assistent sagt, er prüfe gerade. Der Tab MCP server nennt den Ordner, den DIESES FENSTER liest, und reicht die zwei Zeilen heraus, mit denen ein Server ihm zustimmt.
+**Die Liste der Runden ist leer, aber Ihre KI sagt, dass sie prüfen lässt.** Das Fenster und der Server benutzen zwei Ordner. Sehen Sie auf der Seite **MCP server** unter **Where the data is** (wo die Daten sind) nach, und klicken Sie auf **Use one folder…**, wenn der Knopf da ist.
 
-Ein Seitenname darf Kleinbuchstaben, Ziffern, Punkt, Bindestrich und Unterstrich enthalten. Alles andere wird zurückgewiesen statt stillschweigend ignoriert, und der Server startet damit nicht: ein Rückfall auf den gemeinsamen Ordner setzte jede Installation auf eine Datenbank — das Gegenteil dessen, wofür eine Seite da ist.
+![missing] Ein gewählter Ordner, der nicht gefunden wurde, ist rot markiert, und die Tabs zählen ihn.
 
-Einen Ordner umzuziehen, in dem schon etwas liegt, ist eine Kopie, die Sie machen, während nichts läuft, und es ist mehr als die Datenbank: die Sitzungen, die Chats und ihre Bücher, die bearbeiteten Prompts, das Ausgabenbuch und die Prüfaufzeichnungen und die Logs ziehen mit um — mit einer Ausnahme: haben Sie dieser Installation einen Seitennamen gegeben, schreibt der Server seine Logs in den Ordner ÜBER der Seite, sodass ein Umzug sie nicht erreicht und das vorher sagt. Lassen Sie die flüchtigen Worktrees und die Anmelde-Token zurück — ein Token gehört der Seite, die ihn erworben hat.
+**Der Ordner ist rot.** Sie haben ihn gewählt, und er ist nicht da: Ein Laufwerk ist nicht angeschlossen, oder der Pfad ist falsch. coai legt ihn nicht an, und der Server verweigert seine Werkzeuge, bis der Ordner wieder da ist. Schließen Sie das Laufwerk an, oder wählen Sie einen anderen Ordner. Starten Sie dann Ihren KI-Client neu.
 
-**Move your data to another folder** — die Schaltfläche **Move what is here to another folder…** im selben Tab — erledigt diese Kopie für Sie: es verweigert, solange noch etwas schreibt, verweigert einen Ordner, der bereits eine eigene Historie hält, kopiert, und liest den neuen Ordner dann zurück und vergleicht ihn mit dem alten, bevor es dieses Fenster dorthin zeigen lässt. Es löscht nichts. **Delete the old data folder** ist eine eigene Aktion und bleibt verweigert, bis ein Umzug aufgegangen ist — eine Kopie, die nicht aufging, ist eine, für die der alte Ordner die einzige Stelle sein kann, an der etwas noch existiert.
+**„… still running against this folder.“ (hier läuft noch etwas)** coai verschiebt keinen Ordner, in den ein Prüfer gerade schreibt. Lassen Sie die Runde fertig werden, und beginnen Sie den Umzug noch einmal.
 
-**Ein Datenordner, den Sie BENANNT haben und der nicht existiert, ist rot** — in **Setup › MCP server**, im Zähler des Tabs Setup und bei jedem Fensterstart in einer Benachrichtigung mit **Open in Settings** — und nichts legt ihn an: nicht die Benachrichtigung, nicht die Einstellungsdatei, die die Erweiterung für den Server schreibt, kein Chat und kein Protokoll. Auch der MCP-Server nicht: **Check** auf dem Tab Consultant und auf Models wird nicht gestartet — es sagt, dass der Ordner fehlt und nichts gesendet wurde —, die eigenen schreibenden Aktionen des Servers (Fehler sammeln, Paare entscheiden und hochladen, einen API-Schlüssel prüfen) halten sofort an und nennen den Ordner, und ein MCP-Client, der den Server startet, während der Ordner fehlt, den `COAI_DATA_DIR` nennt, bekommt einen Server, der antwortet, aber jedes Werkzeug mit dem Namen dieses Ordners verweigert: stellen Sie ihn wieder her und starten Sie dann den MCP-Server neu. Ein Ordner, den die Platte nicht beschreiben will — eine schlafende Freigabe, ein verweigertes Lesen —, gilt nie als fehlend. Solange der Ordner fehlt, liest der Server seine vorige Einstellungsdatei weiter, und was dieses Fenster aufgeschrieben hätte, bleibt nur in seinem Gedächtnis — **Notifications** zeigt es und sagt, dass es im Gedächtnis dieses Fensters gehalten wird. Legen Sie den Ordner an, binden Sie das Laufwerk ein oder zeigen Sie mit `coai.dataDirectory` woandershin, und die Schreibvorgänge setzen binnen Sekunden wieder ein. Der Standardordner ist nie rot: er wird beim ersten Bedarf angelegt, ebenso ein Seitenordner in einem Ordner, der existiert.
+**Der neue Ordner wird abgelehnt.** Darin liegt schon ein Verlauf, oder er liegt im alten Ordner oder über ihm. Wählen Sie woanders einen leeren Ordner. Um mit einem Verlauf weiterzumachen, der dort schon liegt, nehmen Sie **Change where your data lives…**.
 
-**Ein Ordner für das Fenster und Claude Code.** **Where the data is** im Tab MCP server von Setup nennt jeden Ort mit seinem Ordner und seiner neuesten Runde. Benutzen dieses Fenster und Claude Code zwei Ordner, kopiert **Use one folder…** die Chats des Fensters in den Ordner von Claude Code, prüft jede Kopie und ändert erst dann die Einstellung. Nichts wird überschrieben, nichts gelöscht; die Runden des alten Ordners bleiben dort und sind auf der Seite Review rounds weiter lesbar. Solange ein Chat in einem Fenster offen ist, ändert sich nichts: schließen Sie ihn und drücken Sie noch einmal.
+**Der Name der Umgebung wird abgelehnt.** Erlaubt sind Kleinbuchstaben, Ziffern, Punkt, Bindestrich und Unterstrich.

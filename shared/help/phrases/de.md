@@ -1,34 +1,40 @@
-<!-- en: 1d9ea8a3fb29 -->
-# Phrases: die Sätze, die Sie nicht mehr abtippen
+<!-- en: 7d59515b2d56 -->
+<!-- words: Phrase, Phrasen, Zwischenablage, Knopf, Textbaustein, Satz, kopieren, einfügen, immer wieder tippen, Prompt, phrases, snippet -->
+# Phrases: Sätze, die Sie nicht mehr neu tippen
 
 ## whatItIs
 
-Eine Liste von Sätzen, die Sie aufbewahren — als Schaltflächen im Abschnitt **Phrases** des Panels. Eine davon drücken, und sie liegt in der Zwischenablage; eingefügt wird sie dort, wo Sie sie sonst getippt hätten, meist im Eingabefeld von Claude Code. Bearbeitet wird die Liste in einem eigenen Tab: **ConnectOtherAIs: Edit phrases**.
+Eine Liste von Sätzen, die Sie sich aufheben. Jeder ist ein Knopf im Abschnitt **Phrases** (Textbausteine) der coai-Seitenleiste. Ein Klick, und der Satz liegt in der Zwischenablage.
+
+![section] Der Abschnitt Phrases. Jeder Knopf kopiert seinen eigenen Satz; der letzte öffnet die Liste.
 
 ## why
 
-Manche Anweisungen tippt man mehrmals am Tag — *mach einen Pull Request, nimm ihn an, deploye, prüf dass es läuft*. Sie erneut zu tippen ist keine Arbeit, sondern Reibung, und ein aus dem Gedächtnis wiederholter Satz verändert sich jedes Mal ein wenig.
-
-**Es wird kopiert und nicht für Sie ins Feld geschrieben, und das war eine Entscheidung, keine Abkürzung.** Claude Code hat keinen Befehl, der beliebigen Text annimmt: der eine, der einen Prompt annimmt, füllt nur eine NEUE Unterhaltung, nie die, in der Sie gerade sind. Übrig blieb ein synthetischer Tastendruck über die Windows-API — nur Windows, etwa eine Sekunde lang, und in diese Richtung nie gemessen. Ein `Ctrl+V` ist der bessere Preis als ein Mechanismus, der auf einem fremden Rechner stillschweigend scheitern kann.
+Manche Anweisungen tippt man viele Male am Tag: Erkläre das, führe die Tests aus, mach einen Pull Request. Ein Knopf ist schneller, und der Wortlaut ist jedes Mal derselbe.
 
 ## setup
 
-**Edit phrases** aus dem Abschnitt *Phrases* des Panels oder aus der Befehlspalette. **Add a phrase** drücken, einen Namen für die Schaltfläche vergeben und den Satz in das große Feld schreiben. Alles wird kurz nach dem letzten Tastendruck gespeichert.
+Klicken Sie in dem Abschnitt auf **Edit phrases…** (Textbausteine bearbeiten), oder führen Sie in der Befehlspalette **ConnectOtherAIs: Edit phrases** aus.
 
-Der Name ist nur eine Beschriftung; in die Zwischenablage geht der Satz selbst. Lassen Sie den Namen leer, trägt die Schaltfläche die erste Zeile des Satzes.
+- **Add a phrase** (Textbaustein hinzufügen) legt eine neue Zeile an.
+- **Name** ist das, was auf dem Knopf steht. Bleibt das Feld leer, zeigt der Knopf die erste Zeile des Textes.
+- **What it copies** (was kopiert wird) ist der Satz selbst. Er darf viele Zeilen haben.
+- **Remove** (entfernen) nimmt eine Zeile weg.
 
-**Eine neue Installation beginnt mit sieben Beispielsätzen** — den Sätzen, die eine Person am häufigsten in Claude Code tippt. Bearbeiten, entfernen oder eigene hinzufügen; sobald Sie eine Liste gespeichert haben, gehört sie Ihnen, und eine geleerte Liste bleibt leer.
+Alles wird beim Tippen gespeichert. Nach der Installation sind sieben Beispiele da: Ändern oder entfernen Sie sie.
+
+![editor] Der Tab, in dem Sie die Liste bearbeiten. Die Farbe einer Zeile ist die Farbe ihres Knopfes.
 
 ## usage
 
-Der Abschnitt **Phrases** zeigt eine Schaltfläche je Satz. Drücken, einfügen, weiterarbeiten. Die Liste gehört Ihnen allein: Sie geht nie an `coai-mcp` und wird nie auf einen Team server gespiegelt, und sie ist bei eingeschaltetem *This side* auf beiden Seiten dieselbe — ein Satz, den Sie geschrieben haben, ist keine Eigenschaft des Rechners, auf dem Sie ihn geschrieben haben.
+Klicken Sie auf einen Textbaustein, dann in das Feld, in dem Sie schreiben, und fügen Sie ihn mit `Ctrl+V` (Strg+V) ein. Der Text kommt genau so an, wie Sie ihn geschrieben haben, mit seinen Leerzeichen und Zeilen.
 
-Ein Satz wird genau so gespeichert, wie Sie ihn geschrieben haben, mit Leerzeichen und Zeilenumbrüchen: ein eingerückter Schnipsel wird eingerückt eingefügt, und ein abschließender Zeilenumbruch bleibt, wo Sie ihn hingesetzt haben.
+Die Liste ist eine Ihrer VS-Code-Einstellungen, `coai.phrases`. coai hält eine Kopie in seinem Datenordner, darum stehen dieselben Textbausteine auch in der coai-Leiste über dem Eingabefeld von Claude Code. An einen Prüfer oder einen Team-Server werden sie nicht geschickt.
 
 ## whatCanGoWrong
 
-**Eine Zeile ohne Text wird verworfen.** Der Name ist die Beschriftung, der Text ist die Sache — eine Zeile ohne Inhalt ist kein Satz. Eine Zeile, die Sie in `settings.json` vertippt haben, wird für sich verworfen, und der Rest der Liste funktioniert weiter: alle Sätze wegen eines falschen zu verlieren wäre das schlimmere Versagen.
+**Ein Textbaustein fehlt.** Eine Zeile ohne Text in **What it copies** wird nicht aufgehoben, auch wenn sie einen Namen hat.
 
-**Ein Speichern, das nicht gelingt, sagt es — und sagt warum.** Der Tab behält das Getippte und zeigt den Grund der Ablehnung in den Worten dessen, der sie ausgesprochen hat, statt die Liste ohne Ihre Worte neu zu zeichnen. Der häufigste Grund ist ein Fenster, das einer Aktualisierung nicht gefolgt ist: VS Code kennt weiterhin nur die Einstellungen, die es beim Öffnen des Fensters registriert hat, ein Satz lässt sich also erst nach dem Neuladen speichern — die Zeile sagt genau das, mit der Schaltfläche dafür.
+**Die Seite meldet, dass der Textbaustein nicht gespeichert werden konnte.** Sie zeigt den Grund und behält, was Sie getippt haben. Meistens ist das Fenster älter als die Erweiterung: Laden Sie das Fenster neu, und versuchen Sie es noch einmal.
 
-**Nichts wird für Sie gedrückt.** Der Satz erreicht die Zwischenablage und hört dort auf; ihn einzufügen und abzuschicken bleibt Ihre Sache.
+**Nach einem Klick erscheint in Claude Code nichts.** Der Knopf kopiert nur. Fügen Sie den Text selbst ein: coai tippt nie etwas in Ihre Sitzung.
