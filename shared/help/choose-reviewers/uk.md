@@ -18,7 +18,7 @@
 
 Одразу після встановлення є дві моделі: Codex і Antigravity. Щоб додати ще одну, натисніть **＋ Add a model** (додати модель) і виберіть, де вона працює:
 
-- **A CLI on this machine** (CLI на цьому комп’ютері): Codex, Antigravity, Claude Code, Mistral Vibe, Kimi Code. Модель використовує вашу підписку й ваш вхід. DeepSeek і OpenRouter теж у цій групі: вони працюють через Codex CLI, але з ключем.
+- **A CLI on this machine** (CLI, тобто програма командного рядка, на цьому комп’ютері): Codex, Antigravity, Claude Code, Mistral Vibe, Kimi Code. Модель використовує вашу підписку й ваш вхід. DeepSeek і OpenRouter теж у цій групі: вони працюють через Codex CLI, але з ключем.
 - **An API key** (ключ API): xAI, Alibaba Model Studio або будь-який інший сервіс, що працює як API від OpenAI. Ключ лишається в CredsForDevs. Як це зробити, розповідає стаття про ключі постачальників.
 - **This machine's GPU** (відеокарта цього комп’ютера): модель, яка працює в Ollama або vLLM.
 - **A Team server**: підписка вашої компанії.
