@@ -2,6 +2,14 @@
   "group": "ai",
   "place": 10,
   "oldIds": [],
-  "covers": { "tool:help": "`help`" },
-  "pictures": {}
+  "covers": {
+    "tool:help": "`help`"
+  },
+  "pictures": {
+    "entry": {
+      "width": 728,
+      "height": 283,
+      "page": "8aa1a40a6f2df8cd"
+    }
+  }
 }

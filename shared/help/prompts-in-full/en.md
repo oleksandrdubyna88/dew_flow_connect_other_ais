@@ -1,25 +1,54 @@
-# The prompts, in full
+<!-- words: prompt, prompts, commands, text, instructions, system prompt, override, own text, restore, tokens, size, what is sent, question to a model, lens -->
+# Prompts & Commands: every text that coai sends
 
 ## whatItIs
 
-The complete text of every prompt this product sends to a reviewer — the four universal ones, the twenty narrow lenses, the conventions pass, the three document prompts, the document summary and the feature review. Nothing is paraphrased here; this is what the model reads.
+The texts that coai sends to other models, and the texts that it gives to your own AI, in two lists. You can read all of them, and replace many of the prompts with your own words.
+
+![page] The tab Prompts & Commands of the Settings page. One prompt is open below the list, and it has a text of your own.
+
+Under this article, the help prints the prompts of the built-in reviewers in full, as they came with coai.
 
 ## why
 
-A review you cannot audit is a review you have to take on faith. Knowing exactly what was asked is what lets you judge whether an answer was fair — and whether a finding you disagree with came from a bad model or a bad question.
+An answer is as good as its question. When you can read the question, you can judge the answer. When reviewers keep missing what matters to you, change the words.
 
 ## setup
 
-Nothing to set up. What is printed below is compared against the server's own prompt files by a test, so it cannot drift from what actually runs.
-
-The **conventions** prompt is grouped on its own because it is the one prompt of a code role of its own, Conventions: not a lens on another role's question, but a different question, asked in every round that role has. Its rules arrive with it — the project's own `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and `.claude/rules`, read from the worktree of the commit under review and quoted verbatim, up to 40 KB, with anything left out named rather than silently dropped. The shared conventions come too, labelled apart from the project's own rules and applied only where they fit: a CLI reviewer that reads files gets a one-line pointer to a frozen copy, the others the text.
+Nothing. Open the Settings page at **Prompts & Commands**, or run **ConnectOtherAIs: CoAI: Prompts and Commands** from the command palette. The list comes from the installed MCP server.
 
 ## usage
 
-Every prompt ends with the same discipline: a finding must name a concrete situation and the wrong outcome it produces, four kinds of non-finding are named and forbidden, and an empty findings list is stated to be a valid answer — a reviewer told to always find something will always find something.
+There are two lists:
 
-You can override any of them: drop a file named after the prompt into `prompts/` inside the server's data directory, and it wins while it exists. Delete it to go back to the shipped text.
+- **Prompts**: what coai sends to other models. Your chat prompts are listed here too.
+- **Commands**: what coai gives to your own AI, such as the description of each tool. They are only for reading.
+
+**Find a text.** Type into the search field, or press one of the buttons above the list, for example **gates** or **documents**. **overridden** shows only the prompts that you changed. The longest text comes first. **Tokens (estimate)** is a rough number: four bytes count as one token.
+
+**Change a prompt.**
+
+- Press its row. The text opens below the list.
+- Edit it and press **Save**. The server uses it from the next question.
+- **Cancel** puts back the text that the server uses now.
+- **Restore** removes your text, and the text that came with coai is used again. Saving an empty text does the same.
+
+While your own text is in use, the original stands below it under **Shipped text**. Words in double braces, such as `{{task}}`, are filled in by coai. Leave them as they are.
+
+Your text is a file in the folder `prompts` of the data folder. It moves with the data folder, and **Export config** takes it along. Only the text for the Codex coder is not exported.
+
+**Some prompts are only for reading.** The page says why. Most of them are narrow questions that no review uses at the moment. To edit a chat prompt, press **Open the setting**.
+
+**Two kinds are not in this list:** the prompts of roles that you made are under **Reviews**, **Roles & prompts**, and the consask prompts that you made are under **Cons & consask**, **Consask**.
+
+**The rules of your project** go to every reviewer together with the prompt. They are the rule files of the repository, such as `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and the files in `.claude/rules`. The shared conventions come from the place in `coai.conventionsSource`.
 
 ## whatCanGoWrong
 
-An override is not validated. A prompt that does not ask for the finding schema will produce answers that cannot be parsed, and the round will report that reviewer as unparseable — with its raw answer kept on disk so you can see what you asked for.
+**A reviewer answers, but coai cannot read the answer.** A reviewer must answer in a fixed form. coai adds that demand behind your text by itself. If your text asks for another form, such as a letter or a table, the answer is lost. Take that wish out, or press **Restore**.
+
+**The text was not saved.** It may be 64 KiB long at most. The page says how long yours is.
+
+**The page asks for an update.** The installed MCP server is too old for this page. Update it under **Setup**, **MCP server**.
+
+**You edited a prompt and opened another row.** Text that was not saved is gone then. Save first.

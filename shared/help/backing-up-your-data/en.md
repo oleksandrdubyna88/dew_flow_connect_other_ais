@@ -1,21 +1,53 @@
-# Backing up your data folder
+<!-- words: backup, copy, save, restore, recover, lost data, schedule, daily, drive, disk failure, restore point, series, NAS, coai-backups -->
+# Back up your data, and restore it
 
 ## whatItIs
 
-coai copies its data folder — the rounds database, the sessions, the chats and the prompts you edited — to a backup folder you choose, as restore points: the newest seven dated folders, each with a `manifest.json` that names every file and its SHA-256. It never copies `keys/` or `servers/`. The backup is a copy, not a mirror: a restore point is a state you can go back to.
+coai can copy its data folder to another drive, once or twice a day or when you press a button. Each copy is a restore point: from it you get back your history as it was at that time.
+
+![backup] Setup, MCP server: the Backup block after a finished backup.
 
 ## why
 
-A folder on a NAS can go away when the NAS does, and a data folder you moved is one disk. A backup on another drive survives that, and a restore point is checked file by file, so a copy that is wrong says so instead of looking fine.
+Your review rounds, chats and prompt texts are in one folder on one disk. A copy on a second drive survives a broken disk and a mistake.
 
 ## setup
 
-Open **Setup › MCP server › Backup** (or the command palette: **Choose the backup folder**) and press **Choose…**. Pick a folder on ANOTHER drive than your data. coai never creates the folder you name, only its own `coai-backups` inside it, and the first press starts a series there and then the first backup. The folder is kept per side of the machine, as `coai.backupDirectory` (the server reads it as `COAI_BACKUP_DIR`), and the schedule as `coai.backupSchedule`: off, daily (the first start after 5 a.m.) or every 12 hours.
+- Open the Settings page at **Setup**, then **MCP server**, and go to **Backup**.
+- Choose a **Schedule**: off, daily, or every 12 hours. Daily is set at first, and means once a day, from 5 a.m. of your local time.
+- Press **Choose…** and take a folder on another drive. coai makes the folder `coai-backups` inside it and starts the first backup.
+- Wait for the line **Last backup** with the word complete.
+
+Nothing is backed up until you choose a folder. The choices are the settings `coai.backupDirectory` and `coai.backupSchedule`. The same buttons are in the command palette: **Choose the backup folder**, **Back up your data now** and **Restore a backup**.
 
 ## usage
 
-**Back up now** (the palette: **Back up your data now**) starts a backup at once and shows what the server answered, a failure in the first seconds included; the block then shows the progress of a live run, and, after it, the time, size and what was copied. **Restore a backup…** (the palette: **Restore a backup**) lists the restore points, asks for an EMPTY folder and restores into it — never into a live data folder; then use **Change where your data lives…** to point coai at it. A folder that already holds a series is never started over: the block offers **Continue this series here**. A folder on the same disk as your data is refused until you press **Use it anyway**. By hand, without coai, `scripts/backup/restore-by-hand.sh` or `restore-by-hand.ps1` (the README describes both) copy exactly the files a manifest names; then run `coai-mcp --backup-restore --repair-rounds <the restored folder>`, which writes the rounds the session files hold and the database lacks.
+**Every day there is nothing to do.** A backup starts by itself when it is due, if VS Code or your AI client is running. It copies only files that changed, and it reads back every file that it wrote. The newest 7 restore points are kept. The times on the page are in UTC.
+
+**What is not in it:** the sign-ins to Team servers, the Claude keys for jobs, and jobs that are not finished. After a restore, sign in again and add the keys again.
+
+**Restore.**
+
+- Press **Restore a backup…** and choose a restore point. On a new PC coai first asks for the folder of the backup: it is `default` inside `coai-backups`, or the name of the side.
+- Choose an empty folder. coai never restores into the folder that is in use.
+- Wait for the line that says how many files were restored. You may close the window in the meantime.
+- Press **Change where your data lives…** and choose the restored folder. Put the new entry into your AI client, restart it, and reload your VS Code windows.
+- Press **Choose…** and take the backup folder again. coai sees the old backups there and offers **Continue this series here**. Press it, and the next backups go on in the same place.
 
 ## whatCanGoWrong
 
-A failed backup shows its reason in red with what to do: the folder is not there (reconnect the drive), is not writable, overlaps your data, the drive stopped taking data (10 minutes without a byte) or the run took more than 6 hours. Two interrupted runs in a row count as a failure. A backup runs only while coai-mcp or this extension runs; there is no operating-system task. If the block says this coai-mcp does not know the backup, your choices are saved and the buttons wait for an update of the MCP server.
+![missing] The backup folder was not found. The block says what failed and what to do.
+
+**The last attempt failed.** The red line gives the reason, and the line below it the cure. Most often the drive is not connected, or it is full. Repair it and press **Back up now**; by itself coai tries again after an hour. The restore points made before are still good.
+
+**"The folder … is saved, but the server has not read it yet."** If the page still says after a minute that no backup folder is chosen, turn on **Separate settings for each side** under **Setup**, **This side**, and choose the folder again. Or write the folder into `coai.backupDirectory` in the VS Code settings.
+
+**The folder is on the same drive as the data.** coai warns you, because such a copy does not survive a broken disk. Choose another drive, or press **Use it anyway**.
+
+**The folder is refused.** It must not be the data folder, a folder inside it, or a folder above it.
+
+**The folder holds the backups of another installation.** Press **Continue this series here** only if that installation is gone, for example because you reinstalled the PC. Otherwise choose another folder.
+
+**The MCP server does not know the backup.** It is too old. Update it on the same page.
+
+**No extension can start any more.** The repository of coai has the scripts `scripts/backup/restore-by-hand.sh` and `scripts/backup/restore-by-hand.ps1`. They restore without coai.

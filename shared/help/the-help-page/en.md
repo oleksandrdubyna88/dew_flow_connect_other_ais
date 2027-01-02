@@ -1,23 +1,37 @@
-# This page: search, language, and text size
+<!-- words: help, question mark, search, find, language, translation, translate, translator, English, bigger text, picture, back, escape -->
+# This help: search, language and text size
 
 ## whatItIs
 
-The yellow ? in the panel title bar opens this help. The index lists every article with its first line; the box at the top searches all of them; the select changes language; the ± buttons change the text size, and the pair beside them the text tone — brighter, or dimmer and warmer. Every ConnectOtherAIs page carries the same two pairs beside its title, and a press on any of them changes every page that is open.
+These pages explain every part of coai, each in its own article. Your AI can read the same articles.
+
+![index] The first page: the groups, each article with its first sentences, and the search field on top.
 
 ## why
 
-A Settings tab with dozens of controls needs somewhere to say at length what each of them does: the small ? beside a control holds one sentence, and these pages hold the reasons behind it. Text size is here because eyesight is not a preference to be argued with — five steps either way is about ×1.6 up or down.
+The small **?** beside a setting holds a few lines. Here is room for the rest: why something is there, how to use it, and what to do when it does not work.
 
 ## setup
 
-Nothing to set up. The language switch writes `coai.helpLanguage`, which scopes it to these pages only — it is not the language another AI answers a chat in, which is **Answer in**, on the **Chat** tab of Settings. The ± buttons write `coai.uiScale` and `coai.textTone`; zero on the tone is the colour your theme already uses, so an untouched control changes nothing. Both are real settings, so both sync to your other machines.
+Nothing. Press the yellow **?** in the title bar of the coai sidebar, or run **ConnectOtherAIs: Help** from the command palette.
+
+**Language.** The list on top offers five: English, Russian, Ukrainian, German and Spanish. It changes only these pages and is kept in `coai.helpLanguage`. The language in which a model answers you in a chat is another choice: **Answer in**, on the **Chat** tab of the Settings page. The old translator of coai was removed: your AI talks to other models in English and explains their answers in your language.
+
+**Text.** The **−** and **+** beside the magnifier change the size of the text. The pair beside the sun makes it softer or stronger. They change all pages of coai.
 
 ## usage
 
-The search runs over titles AND the full text of every article in the language shown, so a word you remember from a paragraph finds the article it was in. Escape closes an article back to the index, and Back keeps whatever you had typed.
+- **Search.** Type a few words. An article stays in the list if it has all of them, in the title or anywhere in the text. The messages for your AI are searched too, but the long prompts are not: open their article and press `Ctrl+F` (`Cmd+F` on a Mac).
+- **Open an article** with a press. **Back** returns to the list, and your words are still in the search field.
+- **See a picture in full size.** Press it, and press again to close it.
+- **Use the keyboard.** `Tab` goes through the list, `Enter` opens an article, `Escape` closes a picture and then the article.
 
-An article not yet translated shows English with a visible note rather than an empty page.
+**Ask your AI.** The server of coai has a tool `help` with the same texts in English. Ask in your own words, for example: "How do I back up coai? Look in its help."
 
 ## whatCanGoWrong
 
-A translation that lags behind the English is normal and is marked as such. What cannot happen is a missing article: the coverage test fails the build when a command or a setting has nothing written about it, which is why this page cannot quietly rot into a description of a product that no longer exists.
+**An article is in English, although you chose another language.** It is not translated yet, and the line on top of it says so.
+
+**No article is found.** Use fewer words, or the words on the button. The search needs every word that you typed.
+
+**The page says that the text of the help could not be read.** A file of the extension is missing or damaged. Install the extension again, then reload the window.

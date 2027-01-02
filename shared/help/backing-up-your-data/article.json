@@ -2,6 +2,23 @@
   "group": "settings",
   "place": 50,
   "oldIds": [],
-  "covers": {},
-  "pictures": {}
+  "covers": {
+    "command:coai.backupNow": "**Back up your data now**",
+    "command:coai.changeBackupDirectory": "**Choose the backup folder**",
+    "command:coai.restoreBackup": "**Restore a backup**",
+    "setting:coai.backupDirectory": "`coai.backupDirectory`",
+    "setting:coai.backupSchedule": "`coai.backupSchedule`"
+  },
+  "pictures": {
+    "backup": {
+      "width": 772,
+      "height": 219,
+      "page": "1e8d57783c32ec80"
+    },
+    "missing": {
+      "width": 772,
+      "height": 274,
+      "page": "9f560bd78532c254"
+    }
+  }
 }
