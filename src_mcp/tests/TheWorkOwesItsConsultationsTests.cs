@@ -63,6 +63,20 @@ public sealed class TheWorkOwesItsConsultationsTests
     }
 
     [Fact]
+    public void Each_round_of_manual_tests_owes_its_own_and_one_before_the_person_owes_none()
+    {
+        var done = new ConsultPlace(Fresh with { Stage = Stage.Done, PlanProceeded = true }, ManualRound: 2);
+        List<ConsultDuty> first = [Had(ConsultSteps.GateManual, file: 1)];
+
+        ConsultDuties.Owed(done, first).Should().Be(ConsultSteps.GateManual, "the answer to round 1 is not about round 2");
+        ConsultDuties.Standing(done, first, ConsultSteps.GateManual).Should().Be(ConsultDutyStates.NotYet);
+        ConsultDuties.Owed(done with { ManualWaits = true }, first).Should().BeEmpty();
+        ConsultDuties.Standing(done with { ManualWaits = true }, first, ConsultSteps.GateManual).Should().Be(ConsultDutyStates.Answered);
+        ConsultDuties.Owed(done with { ManualRound = 0 }, first).Should().BeEmpty("nothing is left for a person");
+        ConsultDuties.AskRefusal(Fresh, [], ConsultSteps.GateManual, Problem).Should().Contain("before show_manual_tests");
+    }
+
+    [Fact]
     public void A_session_from_before_this_version_owes_nothing_and_is_not_known()
     {
         ConsultDuties.Owed(Fresh, null).Should().BeEmpty();
@@ -104,7 +118,7 @@ public sealed class TheWorkOwesItsConsultationsTests
     public void A_step_needs_a_question_of_its_own()
     {
         ConsultDuties.AskRefusal(Fresh, [], ConsultSteps.BeforePlan, "too short").Should().Contain("100 characters");
-        ConsultDuties.AskRefusal(Fresh, [], "gate_manual", Problem).Should().Contain("must be one of");
+        ConsultDuties.AskRefusal(Fresh, [], "gate_taste", Problem).Should().Contain("must be one of");
         ConsultDuties.AskRefusal(Fresh, [Had(ConsultSteps.BeforePlan, problem: Problem)], ConsultSteps.AfterPlan, "  " + Problem + "\n").Should().Contain("same question");
         ConsultDuties.AskRefusal(Fresh, [Had(ConsultSteps.BeforePlan, problem: Problem)], ConsultSteps.BeforePlan, Problem).Should().BeEmpty("asked again at the same step it may be");
     }
