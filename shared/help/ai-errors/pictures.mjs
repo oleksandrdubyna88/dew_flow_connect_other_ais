@@ -3,8 +3,8 @@ const ENTRY = {
   id: 'database-is-locked', seen: 'database is locked', where: 'outside: SQLite says it', article: 'where-your-data-lives',
   means: 'Another process of coai is writing to the database at this moment.',
   check: 'Look whether coai runs in a second VS Code window or in a second AI session.',
-  do: 'Wait a minute and repeat the same step. Nothing of it was written.',
-  askPersonWhen: 'It is still there after ten minutes.',
+  do: 'Wait a minute. Look whether the step is done already, for example with the tool `status`. Repeat it only if it is not.',
+  askPersonWhen: 'It is still there after ten minutes. Ask which VS Code windows and AI sessions are open. Do not end a process yourself.',
 };
 
 export async function pictures(kit) {

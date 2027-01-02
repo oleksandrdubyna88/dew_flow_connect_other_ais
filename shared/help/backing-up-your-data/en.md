@@ -3,7 +3,7 @@
 
 ## whatItIs
 
-coai can copy its whole data folder to another drive, once or twice a day or when you press a button. Each copy is a restore point: from it you get back everything as it was at that time.
+coai can copy its data folder to another drive, once or twice a day or when you press a button. Each copy is a restore point: from it you get back your history as it was at that time.
 
 ![backup] Setup, MCP server: the Backup block after a finished backup.
 

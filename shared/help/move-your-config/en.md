@@ -17,7 +17,7 @@ Nothing. The file is plain JSON. Read it before you send it: your prompt texts a
 
 ## usage
 
-**To export:** press **⋯** in the title bar of the coai sidebar, then **Export config**. Or run **ConnectOtherAIs: Export config** from the command palette. Choose where the file goes. It holds the settings that differ from the default, and every prompt text that you wrote.
+**To export:** press **⋯** in the title bar of the coai sidebar, then **Export config**. Or run **ConnectOtherAIs: Export config** from the command palette. Choose where the file goes. It holds the settings that differ from the default, and the prompt texts that you wrote, except the one for the Codex coder.
 
 **To import:** choose **Import config** in the same menu, or run **ConnectOtherAIs: Import config**, and choose the file. Before anything changes, coai asks you. It says:
 

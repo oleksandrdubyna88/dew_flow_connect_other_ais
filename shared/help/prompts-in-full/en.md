@@ -3,7 +3,7 @@
 
 ## whatItIs
 
-Every text that coai sends to another model, and every text that it gives to your own AI, in one list. You can read all of them, and replace many of the prompts with your own words.
+The texts that coai sends to other models, and the texts that it gives to your own AI, in two lists. You can read all of them, and replace many of the prompts with your own words.
 
 ![page] The tab Prompts & Commands of the Settings page. One prompt is open below the list, and it has a text of your own.
 
@@ -35,7 +35,7 @@ There are two lists:
 
 While your own text is in use, the original stands below it under **Shipped text**. Words in double braces, such as `{{task}}`, are filled in by coai. Leave them as they are.
 
-Your text is a file in the folder `prompts` of the data folder. It moves with the data folder, and **Export config** takes it along.
+Your text is a file in the folder `prompts` of the data folder. It moves with the data folder, and **Export config** takes it along. Only the text for the Codex coder is not exported.
 
 **Some prompts are only for reading.** The page says why. Most of them are narrow questions that no review uses at the moment. To edit a chat prompt, press **Open the setting**.
 
