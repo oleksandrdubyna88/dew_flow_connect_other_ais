@@ -11,6 +11,8 @@ export interface ModelDraft {
   readonly added: readonly string[];
   /** The server's list that the person has been looking at. */
   readonly seen: readonly string[];
+  /** What the server called its lists when the person was shown that one: what Save goes over. Never a newer one that only this program has met. */
+  readonly revision: string;
 }
 
 export interface ModelRow {
@@ -23,7 +25,7 @@ export interface ModelRow {
   readonly where: string;
 }
 
-export const draftOf = (offered: readonly string[]): ModelDraft => ({ ticked: offered, added: [], seen: offered });
+export const draftOf = (offered: readonly string[], revision = ''): ModelDraft => ({ ticked: offered, added: [], seen: offered, revision });
 
 const sameList = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((one, at) => one === b[at]);
 

@@ -49,7 +49,7 @@ public sealed class CliUpdates
         NotSetUp = mailbox.NotSetUp(host.SearchPath);
         if (_operation is { EndedUtc: null } left)
         {
-            Running = Task.Run(() => GuardedAsync(left, CloseAsync));
+            _ = Task.Run(() => GuardedAsync(left, CloseAsync));
         }
     }
 
@@ -65,9 +65,6 @@ public sealed class CliUpdates
             }
         }
     }
-
-    /// <summary>The work in hand, for a test to wait for.</summary>
-    internal Task Running { get; private set; } = Task.CompletedTask;
 
     public static bool Knows(string runtime) => Clis.ContainsKey(runtime);
 
@@ -107,7 +104,7 @@ public sealed class CliUpdates
             // On disk before anybody is told, and before the updater is asked: a server that stops now finds it again.
             _host.Save(begun);
             _operation = begun;
-            Running = Task.Run(() => GuardedAsync(begun, kind == Back ? BackAsync : UpdateAsync));
+            _ = Task.Run(() => GuardedAsync(begun, kind == Back ? BackAsync : UpdateAsync));
 
             return new CliStart.Begun(begun);
         }
@@ -127,7 +124,7 @@ public sealed class CliUpdates
         catch (Exception e)
         {
             _host.Report($"the {operation.Kind} of {operation.Runtime} failed outside the updater", e);
-            End("This server failed in the middle of it. Its log says more; the version shown above is the one in use.");
+            End(Happened(operation, Clis[operation.Runtime]) ? string.Empty : "This server failed in the middle of it. Its log says more.");
         }
     }
 
@@ -172,8 +169,9 @@ public sealed class CliUpdates
             return CliReasons.Sentence(answer.Reason);
         }
 
-        await CleanAsync(operation, cli);
+        var switchedBefore = _switchedUtc;
         Switched(operation.Runtime);
+        await CleanAsync(operation, cli, switchedBefore);
 
         return string.Empty;
     }
@@ -193,7 +191,15 @@ public sealed class CliUpdates
             await DiscardAsync(operation, cli, nothingAtWork ? null : CliAnswer.Not(CliReasons.TookTooLong));
         }
 
-        return Happened(operation, cli) ? string.Empty : CliReasons.Sentence(CliReasons.Interrupted);
+        if (!Happened(operation, cli))
+        {
+            return CliReasons.Sentence(CliReasons.Interrupted);
+        }
+
+        // The updater may have switched after this server began to answer: a review may run with the old version, and the old number may be remembered.
+        Switched(operation.Runtime);
+
+        return string.Empty;
     }
 
     private async Task<string> ThrownAwayAsync(CliOperationDto operation, string cli, string why, CliAnswer? after = null)
@@ -215,9 +221,9 @@ public sealed class CliUpdates
     /// Removes what is neither in use nor one press away. Going back leaves nothing of that kind. Not while a review runs that began before the switch BEFORE this one: it may use
     /// a version from back then. Nothing is lost by leaving it, the next update cleans up after both.
     /// </summary>
-    private async Task CleanAsync(CliOperationDto operation, string cli)
+    private async Task CleanAsync(CliOperationDto operation, string cli, DateTimeOffset switchedBefore)
     {
-        if (operation.Kind == Update && !_host.ReviewsRunSinceBefore(_switchedUtc))
+        if (operation.Kind == Update && !_host.ReviewsRunSinceBefore(switchedBefore))
         {
             await _mailbox.AskAsync(operation.Id, "clean", cli, _quick, null, _host.Stopping);
         }

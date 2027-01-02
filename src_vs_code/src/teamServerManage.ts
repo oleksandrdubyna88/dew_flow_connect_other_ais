@@ -85,7 +85,7 @@ const STILL_RUNS: ReadonlySet<string> = new Set(['waiting', 'downloading', 'chec
 export const isRunning = (operation: CliOperation | undefined): boolean => STILL_RUNS.has(operation?.step ?? '');
 
 /** What a control was pressed for, or nothing when its id is not one this page draws. */
-function targetOf(id: string | undefined): readonly string[] {
+export function targetOf(id: string | undefined): readonly string[] {
   try {
     return namesIn(JSON.parse(id ?? ''));
   } catch {
@@ -177,13 +177,13 @@ export class TeamServerManage {
     if (offered === undefined || card.saving.includes(vendorId)) {
       return;
     }
-    const draft = change(card.drafts[vendorId] ?? draftOf(offered));
+    const draft = change(card.drafts[vendorId] ?? draftOf(offered, this.revision(serverId)));
     this.put(serverId, { drafts: { ...card.drafts, [vendorId]: draft }, notes: dropped(card.notes, vendorId) });
   }
 
   /**
    * The server's list may be another one than the person was looking at when the ticks were made. Said before anything can be saved over it: the next Save is
-   * then made by somebody who has read it.
+   * then made by somebody who has read it, and only from here on does it go over the new list.
    */
   private catchUp(serverId: string, vendor: CatalogVendor): void {
     const card = this.card(serverId);
@@ -192,11 +192,9 @@ export class TeamServerManage {
       return;
     }
     const moved = whatMoved(draft, vendor.models);
+    this.put(serverId, { drafts: { ...card.drafts, [vendor.id]: { ...draft, seen: vendor.models, revision: this.revision(serverId) } } });
     if (moved.length > 0) {
-      this.put(serverId, {
-        drafts: { ...card.drafts, [vendor.id]: { ...draft, seen: vendor.models } },
-        notes: { ...card.notes, [vendor.id]: { tone: 'warn', text: `${moved} ${KEPT} Look at the list and save again.` } },
-      });
+      this.note(serverId, vendor.id, { tone: 'warn', text: `${moved} ${KEPT} Look at the list and save again.` });
     }
   }
 
@@ -209,23 +207,19 @@ export class TeamServerManage {
     this.put(serverId, { saving: [...card.saving, vendorId], notes: dropped(card.notes, vendorId) });
     this.deps.repaint();
     const answer = await this.deps.save(serverId, save);
-    this.put(serverId, { saving: this.card(serverId).saving.filter((one) => one !== vendorId) });
     this.settle(serverId, vendorId, answer);
-    // A catalog that was on its way before the save may land after it and show the list from before.
+    // Only a whole catalog says what every list is now, so the next Save of any of them goes over what was really seen. Until it is here, this list is at work.
     await this.deps.refresh(serverId);
+    this.put(serverId, { saving: this.card(serverId).saving.filter((one) => one !== vendorId) });
+    this.deps.repaint();
   }
 
   /** What Save sends: the ticks over the list they were made on. Nothing when there is nothing to save, or while a save is on its way. */
   private saveOf(serverId: string, vendor: string): ModelSave | undefined {
-    const models = this.unsaved(serverId, vendor);
-
-    return models === undefined ? undefined : { vendor, models, revision: this.deps.catalog(serverId)?.modelsRevision ?? '' };
-  }
-
-  private unsaved(serverId: string, vendor: string): readonly string[] | undefined {
     const { drafts, saving } = this.card(serverId);
+    const draft = saving.includes(vendor) ? undefined : drafts[vendor];
 
-    return saving.includes(vendor) ? undefined : drafts[vendor]?.ticked;
+    return draft === undefined ? undefined : { vendor, models: draft.ticked, revision: draft.revision };
   }
 
   private settle(serverId: string, vendorId: string, answer: ServerResult<ModelList>): void {
@@ -236,8 +230,8 @@ export class TeamServerManage {
     }
   }
 
-  private saved(serverId: string, vendorId: string, now: ModelList): void {
-    this.hold(serverId, vendorId, now);
+  private saved(serverId: string, vendorId: string, { models }: ModelList): void {
+    this.hold(serverId, vendorId, models);
     const card = this.card(serverId);
     const text = `List saved at ${clock(this.deps.now())}. New reviews can use it at once. The names were not tried on the accounts.`;
     this.put(serverId, { drafts: dropped(card.drafts, vendorId), notes: { ...card.notes, [vendorId]: { tone: 'ok', text } } });
@@ -252,14 +246,16 @@ export class TeamServerManage {
     }
     // Said of this list by `catchUp`, when it is this list that moved.
     this.note(serverId, vendorId, { tone: 'warn', text: `Not saved: another list of this server was changed after you opened it. This one is the same. ${KEPT} Save again.` });
-    this.hold(serverId, vendorId, moved);
+    this.hold(serverId, vendorId, moved.models);
   }
 
-  /** What an answer said of one vendor's list, put into the catalog this window holds. */
-  private hold(serverId: string, vendorId: string, { models, modelsRevision }: ModelList): void {
-    this.deps.amend(serverId, (catalog) => ({
-      ...catalog, modelsRevision, vendors: catalog.vendors.map((one) => (one.id === vendorId ? { ...one, models } : one)),
-    }));
+  /** What an answer said of one vendor's list, put into the catalog this window holds. Not its revision: that one speaks of every list, and the others were not in the answer. */
+  private hold(serverId: string, vendorId: string, models: readonly string[]): void {
+    this.deps.amend(serverId, (catalog) => ({ ...catalog, vendors: catalog.vendors.map((one) => (one.id === vendorId ? { ...one, models } : one)) }));
+  }
+
+  private revision(serverId: string): string {
+    return this.deps.catalog(serverId)?.modelsRevision ?? '';
   }
 
   private note(serverId: string, vendorId: string, note: Note): void {

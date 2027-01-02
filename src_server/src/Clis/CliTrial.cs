@@ -1,4 +1,5 @@
 using CoaiMcp.Core.Findings;
+using CoaiMcp.Core.Notices;
 using CoaiMcp.Runners.Processes;
 using CoaiMcp.Runners.Reviewers;
 
@@ -60,11 +61,25 @@ public sealed class CliTrial(VendorCatalogHost catalog, SlotRegistry slots, IPro
 
     private async Task<SlotLease?> LeaseAsync(VendorConfig vendor, CancellationToken ct)
     {
-        var all = slots.SlotsOf(vendor);
-        var now = DateTimeOffset.UtcNow;
-        var slot = SlotSelector.Pick(all.Where(s => slots.TokenFor(s, vendor.Runtime).Length > 0), now) ?? SlotSelector.Pick(all, now);
+        var left = slots.SlotsOf(vendor).ToList();
+        while (Next(vendor, left) is { } slot)
+        {
+            if (await slots.AcquireAsync(slot, TimeSpan.Zero, ct: ct) is Acquisition.Taken taken)
+            {
+                return taken.Lease;
+            }
 
-        return slot is not null && await slots.AcquireAsync(slot, TimeSpan.Zero, ct: ct) is Acquisition.Taken taken ? taken.Lease : null;
+            left.RemoveAll(s => s.Name == slot.Name);
+        }
+
+        return null;
+    }
+
+    private AccountSlot? Next(VendorConfig vendor, IReadOnlyList<AccountSlot> left)
+    {
+        var now = DateTimeOffset.UtcNow;
+
+        return SlotSelector.Pick(left.Where(s => slots.TokenFor(s, vendor.Runtime).Length > 0), now) ?? SlotSelector.Pick(left, now);
     }
 
     private async Task<ReviewAttempt> LaunchAsync(VendorConfig vendor, AccountSlot slot, string entry, string by, CancellationToken ct)
@@ -100,12 +115,12 @@ public sealed class CliTrial(VendorCatalogHost catalog, SlotRegistry slots, IPro
         _ => "it was stopped",
     };
 
-    /// <summary>A vendor's own words, on one line and short: an admin reads them in a card.</summary>
+    /// <summary>A vendor's own words, on one line, short, and without anything that looks like a credential: they are kept, logged and read in a card.</summary>
     private static string Short(string text, string otherwise)
     {
         var line = string.Join(' ', new string([.. text.Select(c => char.IsControl(c) ? ' ' : c)]).Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
-        return line.Length == 0 ? otherwise : line.Length > 300 ? $"{line[..300]}…" : line;
+        return line.Length == 0 ? otherwise : Redaction.SafeText(line, 300);
     }
 
     /// <summary>The trial is paid for like any other launch, so it is in the ledger, as the kind that no person's total counts.</summary>

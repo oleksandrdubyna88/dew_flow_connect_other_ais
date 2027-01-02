@@ -67,7 +67,7 @@ import { ClaudeProbeCache } from './claudeProbeCache';
 import { ConsultPromptFile } from './consultPromptFile';
 import { QconsultHost, isQconsultCallerKey, type QconsultWriteHooks } from './qconsultHost';
 import { isQconsultCommand } from './qconsultWrite';
-import { commandOf } from './teamManageView';
+import { commandFor } from './teamManageView';
 import { type KnownModels, NO_MODELS, teamServerManage } from './teamServerManageHost';
 import { RoundsLogCache } from './roundsLogCache';
 import { RoundCountsCache } from './roundCountsCache';
@@ -3585,7 +3585,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
 
   /** The command that updates a CLI on the server's own machine. Its id is `["<server>","<cli>"]`; the words are this extension's, never the page's. */
   private async copyTeamCliCommand(id: string, from: SurfaceSlot): Promise<void> {
-    const command = commandOf(/"([a-z]+)"\]$/.exec(id)?.[1] ?? '');
+    const command = commandFor(id);
     if (command.length === 0) {
       return;
     }

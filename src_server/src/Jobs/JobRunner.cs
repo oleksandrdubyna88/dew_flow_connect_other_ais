@@ -257,7 +257,6 @@ public sealed class JobRunner(
         return JobTransitions.Succeed(job, answered.Raw, answered.Usage, now);
     }
 
-    /// <summary>The runner's own sentence for a launch the token killed when no store transition said why.</summary>
     /// <summary>An account whose CLI found no sign-in is not chosen again until a person signs in; otherwise it fails one review after another.</summary>
     private void SignedOut(AccountSlot slot, ReviewAttempt attempt)
     {
@@ -267,6 +266,7 @@ public sealed class JobRunner(
         }
     }
 
+    /// <summary>The runner's own sentence for a launch the token killed when no store transition said why.</summary>
     private const string StoppedReason = "stopped before it finished";
 
     /// <summary>A failure the vendor decided — or a launch the caller's token killed — with what its launches reported beside it.</summary>

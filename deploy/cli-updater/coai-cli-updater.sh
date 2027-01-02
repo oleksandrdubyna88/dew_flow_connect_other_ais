@@ -190,7 +190,7 @@ closed() {
 
 # By hand, as coai-updater: the first installation of a CLI, or an update without the page. It tries no review.
 install_by_hand() {
-    [[ ${1:-} =~ ^(claude|codex|agy)$ ]] || { printf 'which CLI? claude, codex or agy\n' >&2; return 64; }
+    [[ ${1:-} =~ ^(claude|codex|agy)$ ]] || { printf 'which CLI? claude, codex or agy\n' >&2; return 65; }
     exec 9>"$CLIS/lock"
     flock 9 || return 1
     OP=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n') ACTION=prepare CLI=$1

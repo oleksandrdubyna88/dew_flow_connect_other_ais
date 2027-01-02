@@ -99,7 +99,8 @@ public sealed partial class VendorCatalogHost
     {
         try
         {
-            var root = JsonNode.Parse(WithoutBom(bytes))!.AsArray();
+            // As the reader of this file does: a hand may have written "Models".
+            var root = JsonNode.Parse(WithoutBom(bytes), new JsonNodeOptions { PropertyNameCaseInsensitive = true })!.AsArray();
             var vendor = root.OfType<JsonObject>().First(v => string.Equals((string?)v["id"], vendorId, StringComparison.OrdinalIgnoreCase));
             vendor["models"] = new JsonArray([.. models.Select(m => (JsonNode)JsonValue.Create(m))]);
             using var into = new MemoryStream();

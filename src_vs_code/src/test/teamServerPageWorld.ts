@@ -43,6 +43,8 @@ export class FakeServer {
   readonly asked: Asked[] = [];
   /** How often the catalog was asked for. */
   looks = 0;
+  /** The catalog is not answered before this ends. */
+  silence: Promise<void> = Promise.resolve();
   /** The next answer to a change; each test says it. */
   answer: (asked: Asked) => Answer | Promise<Answer> = () => ({ status: 500, body: { error: 'the test said nothing about this request' } });
 
@@ -53,6 +55,7 @@ export class FakeServer {
     assert.equal((init?.headers as Record<string, string>)['Authorization'], `Bearer ${TOKEN}`);
     if (method === 'GET') {
       this.looks += route === 'api/catalog' ? 1 : 0;
+      await this.silence;
 
       return Response.json(route === 'api/catalog' ? this.catalog : { window: 'week', vendors: [] });
     }

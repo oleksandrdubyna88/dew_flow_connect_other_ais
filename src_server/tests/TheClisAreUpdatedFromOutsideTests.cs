@@ -6,7 +6,7 @@ using Xunit;
 
 namespace CoaiServer.Tests;
 
-/// <summary>An admin updates a CLI of a Team server from the settings page (issue #1292). The updater's real script runs in every one of these.</summary>
+/// <summary>An admin updates a CLI of a Team server from the settings page (issue #1292). Whenever the updater has a part in it, its real script runs.</summary>
 [Collection(ServerCollection.Name)]
 public sealed class TheClisAreUpdatedFromOutsideTests : IDisposable
 {
@@ -36,7 +36,17 @@ public sealed class TheClisAreUpdatedFromOutsideTests : IDisposable
     {
         _host.Publish(version, review);
         server.Start("claude", kind, Mia).Should().BeOfType<CliStart.Begun>();
-        await server.Running.WaitAsync(TimeSpan.FromSeconds(60));
+
+        return await Ended(server);
+    }
+
+    private static async Task<CliOperationDto> Ended(CliUpdates server)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        while (server.Operation is not { EndedUtc: not null })
+        {
+            await Task.Delay(20, limit.Token);
+        }
 
         return server.Operation!;
     }
@@ -72,13 +82,25 @@ public sealed class TheClisAreUpdatedFromOutsideTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(signIn)!);
         File.WriteAllText(signIn, "before");
 
-        var failed = await Change(server, "1.1.0", """echo rotated > "$CLAUDE_CONFIG_DIR/.credentials.json"; echo "no option --json" >&2; exit 3""");
+        var failed = await Change(server, "1.1.0", """echo rotated > "$CLAUDE_CONFIG_DIR/.credentials.json"; echo "no option --json, sent Bearer abcdefghijklmnop" >&2; exit 3""");
 
         failed.Step.Should().Be("failed");
-        failed.Reason.Should().Contain("no option --json");
+        failed.Reason.Should().Contain("no option --json").And.NotContain("abcdefghijklmnop", "the reason is kept, logged and shown");
         InUse.Should().Be("1.0.0");
         _host.Releases().Should().ContainSingle();
         File.ReadAllText(signIn).Trim().Should().Be("rotated", "the older copy of a rotated token is dead, and putting it back would break a working account");
+    }
+
+    [Fact]
+    public async Task AnAccountInTheMiddleOfAReviewIsNotWaitedFor_TheNextOneTriesIt()
+    {
+        File.WriteAllText(Path.Combine(_host.Data, "vendors.json"), """[{ "id": "claude", "runtime": "claude", "models": ["claude-haiku-5-5"], "slots": ["a", "b"] }]""");
+        var slots = new SlotRegistry(_host.Data, new JsonFileStore());
+        using var reviewed = ((Acquisition.Taken)await slots.AcquireAsync(slots.Read("claude", "a"), TimeSpan.Zero, ct: TestContext.Current.CancellationToken)).Lease;
+
+        await WithOneInstalled();
+
+        InUse.Should().Be("1.0.0");
     }
 
     [Fact]
@@ -117,10 +139,10 @@ public sealed class TheClisAreUpdatedFromOutsideTests : IDisposable
         var first = await Change(server, "1.0.0");
 
         first.Reason.Should().Contain("does not answer");
-        _host.SystemdStarts();
-        await Task.Delay(300);
+        _host.Updater("serve");
         InUse.Should().BeEmpty();
         _host.Releases().Should().BeEmpty();
+        _host.SystemdStarts();
         (await Change(_host.Server(), "1.0.0")).Step.Should().Be("done");
     }
 
@@ -150,7 +172,7 @@ public sealed class TheClisAreUpdatedFromOutsideTests : IDisposable
         }
 
         var restarted = _host.Server(searchPath: setUp ? null : "/usr/bin:/bin");
-        await restarted.Running.WaitAsync(TimeSpan.FromSeconds(60));
+        await Ended(restarted);
 
         (restarted.Operation!.Step, InUse).Should().Be((step, inUse));
         _host.Releases().Should().HaveCount(switched ? 2 : 1);
@@ -185,7 +207,7 @@ public sealed class TheClisAreUpdatedFromOutsideTests : IDisposable
 
         // With a set-up that is incomplete now, nobody can be asked any more. And where it is whole, the updater is simply not running.
         var restarted = _host.Server(pickUp: TimeSpan.FromMilliseconds(100), searchPath: missing == "another PATH" ? "/usr/bin:/bin" : null);
-        await restarted.Running.WaitAsync(TimeSpan.FromSeconds(10));
+        await Ended(restarted);
         _host.Updater("serve");
 
         restarted.Operation!.Reason.Should().Contain(reason);
@@ -204,11 +226,11 @@ public sealed class TheClisAreUpdatedFromOutsideTests : IDisposable
         // The updater takes it, and is slow.
         SpinWait.SpinUntil(() => File.Exists(asked), TimeSpan.FromSeconds(20)).Should().BeTrue();
         File.Delete(asked);
-        await Task.Delay(2500);
+        SpinWait.SpinUntil(() => Directory.EnumerateFiles(Path.Combine(_host.Requests, "new"), "*.discard").Any(), TimeSpan.FromSeconds(20)).Should().BeTrue();
         server.Operation!.EndedUtc.Should().BeNull("the version can still change, so nobody may be told that it did not");
         _host.Updater($"OP={begun.Id} ACTION=back CLI=claude; back");
         _host.SystemdStarts();
-        await server.Running.WaitAsync(TimeSpan.FromSeconds(60));
+        await Ended(server);
 
         (server.Operation!.Step, InUse).Should().Be(("done", "1.0.0"));
     }

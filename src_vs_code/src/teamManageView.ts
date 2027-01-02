@@ -2,7 +2,7 @@ import { parseCliVersion, updateAvailable } from './cliVersions';
 import { escapeHtml as escape } from './escapeHtml';
 import { type ModelRow, rowsOf } from './teamModelDraft';
 import type { Catalog, CatalogVendor, CliHealth, CliOperation, Manage } from './teamServerApi';
-import { clock, isRunning, type ListShown, type ManageShown, type Newest } from './teamServerManage';
+import { clock, isRunning, type ListShown, type ManageShown, type Newest, targetOf } from './teamServerManage';
 
 /**
  * The part of a Team server's card that says which CLIs it runs and which models it offers, and lets an admin change both (issue #1292). Pure markup.
@@ -25,8 +25,8 @@ const KINDS: readonly Kind[] = [
   { runtime: 'antigravity', label: 'antigravity', command: 'agy update' },
 ];
 
-/** The command the Copy button of one CLI puts on the clipboard; empty for a name that is not one of the three. */
-export const commandOf = (runtime: string): string => KINDS.find((one) => one.runtime === runtime)?.command ?? '';
+/** The command that a Copy button with this id puts on the clipboard; empty when it names none of the three CLIs. */
+export const commandFor = (id: string | undefined): string => KINDS.find((one) => one.runtime === targetOf(id)[1])?.command ?? '';
 
 export const WHAT_RUNS_HERE = 'A Team server runs claude, codex and antigravity. "GPT" models run in codex. Grok works from your own PC with its API key, so it is not here.';
 

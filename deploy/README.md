@@ -370,8 +370,8 @@ With this set up, an admin can update `claude`, `codex` and `agy` from the setti
 the page shows the versions and nothing else. It needs `Coai__RemoteManagement=true` from the section above.
 
 An update is installed beside the version in use, asked for its version, and tried with **one real review** on a ready account (it costs a
-little quota and is in `usage.jsonl` as `canary`). Only then it comes into use, for the reviews that start after that moment. Running
-reviews keep their version and the server is not restarted. When anything fails, the old version stays. Nobody signs in again for an
+little quota and is in `usage.jsonl` as `canary`). A CLI that no vendor in `vendors.json` uses gets no review, only the version check. Only then it comes into use, for the reviews that start after that moment. Running
+reviews keep their version and the server is not restarted. When anything fails before the switch, the old version stays; the page says which version is in use. Nobody signs in again for an
 update, unless the vendor ended the sign-in or the new version rewrote an account's sign-in file in a form the old one cannot read; that
 account then shows "needs sign-in".
 
@@ -401,7 +401,9 @@ install -o root -g root -m 644 deploy/cli-updater/coai-cli-updater.{path,service
 # the first version of each CLI, and a look at it
 for cli in claude codex agy; do
     systemd-run --pipe --wait --uid=coai-updater --gid=coai-updater -p PrivateTmp=yes -p ProtectHome=yes \
-        /opt/coai/cli-updater/coai-cli-updater.sh --install $cli && /opt/coai/clis/bin/$cli --version
+        /opt/coai/cli-updater/coai-cli-updater.sh --install $cli
+    # not as root: it is a program from the internet
+    systemd-run --pipe --wait --uid=coai-updater --gid=coai-updater -p PrivateTmp=yes -p ProtectHome=yes /opt/coai/clis/bin/$cli --version
 done
 ```
 
