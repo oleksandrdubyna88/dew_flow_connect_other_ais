@@ -183,7 +183,7 @@ test('the card names who is asked with THESE settings: a switched-off row, a ser
   assert.match(world.text('#card-CodeReview'), /Nobody is switched on/);
   await world.change({ rounds: { Architecture: 9, FeatureReview: 9 }, thresholds: { Architecture: 0 } });
   assert.match(world.text('#card-CodeReview'), /Architecture: In the settings now: rounds – 9 at most; open findings with which a role still passes – 0 at most/, 'a stricter role is not hidden behind a wider one');
-  assert.match(world.text('#card-FeatureReview'), /up to 2 rounds/, 'never more than two, whatever the setting says');
+  assert.match(world.text('#card-FeatureReview'), /rounds – 2 at most/, 'never more than two, whatever the setting says');
   await world.change({ vendors: [{ ...ROWS[2], code: false }] });
   assert.deepEqual([...who('CodeReview', 'pill out'), ...who('TestsReview', 'pill out')], [], 'a server that is not set for code is not called left out');
   assert.deepEqual(who('ArchitectureGate', 'pill out'), ['Far three']);
