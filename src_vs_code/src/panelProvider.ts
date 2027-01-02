@@ -82,8 +82,7 @@ import { asRecord } from './catalogLaunch';
 import { ALSO_MEMORY_KEY, type AlsoMemory, memoryFrom, rememberedFrom } from './consultantAlsoMemory';
 import { furtherConsultants } from './consultantFurther';
 import { type PressPorts, pressConsultant, pressFor } from './consultantManyHost';
-import { MOVE_RECORD } from './dataCommands';
-import type { MoveRecord } from './dataMove';
+import { moveShown } from './deleteOldFolder';
 import { inCatalogTurn, MIGRATION_TRIGGERS } from './catalogMigrationHost';
 import { isReviewerRow } from './catalogRules';
 import { hostExecutableSide, hostFamily, hostKind, type HostKind, hostPlatform, Platform } from './hostSide';
@@ -1913,7 +1912,7 @@ export class PanelProvider implements vscode.WebviewViewProvider, SettingsHost {
       ...known,
       roleModels: settingsOpen ? this.roleModelsShown() : undefined,
       // The data folder's last move (E4.5), which survives a reload so the delete can be offered — a read of memory.
-      lastDataMove: this.context.globalState.get<MoveRecord>(MOVE_RECORD),
+      lastDataMove: moveShown(this.context),
       // Never awaited. The probe is four real requests to a real CLI; a render that waited for one
       // would be a panel that hangs for half a minute the first time it is opened on a new machine.
       claudeProbe: this.claudeProbes.answer(vendors, settings.consult),

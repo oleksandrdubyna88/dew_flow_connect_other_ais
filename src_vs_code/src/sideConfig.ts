@@ -3,7 +3,7 @@ import { ConfigReader, keptPerSide } from './settingsShape';
 import { declaresSetting, refusalNotice, settingRefusal, type RefusalSentences, type SettingRefusal } from './settingRefused';
 import { readOverlay, sideConfigReader, writeOverlay, writeOverlayValues } from './sideSettings';
 import { asText } from './asText';
-import { storageChoiceFrom, useStorageSettings } from './dataDir';
+import { dataDirNamedBy, type StorageChoice, storageChoiceFrom, useStorageSettings } from './dataDir';
 import { sideKey } from './coaiInstall';
 import { thisSide } from './installer';
 import { notify, notifyThen } from './notify';
@@ -240,14 +240,18 @@ export async function saveSetting(
  * up in their window.</p>
  */
 export function storageReadsThisSide(context: vscode.ExtensionContext): void {
+  useStorageSettings(...storedChoices(context));
+}
+
+function storedChoices(context: vscode.ExtensionContext): [thisSide: StorageChoice, shared: StorageChoice] {
   const config = vscode.workspace.getConfiguration('coai');
   const overlay = readOverlay(context.globalState, thisSide(context.globalStorageUri));
 
-  useStorageSettings(
-    storageChoiceFrom((section) => overlay[section]),
-    storageChoiceFrom((section) => config.get(section)),
-  );
+  return [storageChoiceFrom((section) => overlay[section]), storageChoiceFrom((section) => config.get(section))];
 }
+
+/** The data folder that is stored for this side NOW. This window may still hold another one: a write of another window reaches it only with a reload. */
+export const storedDataDir = (context: vscode.ExtensionContext): string => dataDirNamedBy(...storedChoices(context));
 
 /** The side whose own settings this window keeps, as a key of `globalState`. */
 export const overlaySide = (context: vscode.ExtensionContext): string => sideKey(thisSide(context.globalStorageUri));

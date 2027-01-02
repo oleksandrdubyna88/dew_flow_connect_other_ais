@@ -1,4 +1,4 @@
-<!-- en: 916f367c56ca -->
+<!-- en: 642461cdc163 -->
 <!-- words: Daten, Ordner, Datenordner, Speicherort, Datenbank, Verlauf, Laufwerk, NAS, Netzlaufwerk, neu installieren, umziehen, verschieben, löschen, ein Ordner, zwei Ordner, leere Liste, COAI_DATA_DIR, Name der Umgebung, data folder, side name -->
 # Wo Ihre Daten liegen und wie Sie sie verschieben
 
@@ -38,7 +38,7 @@ Der Ordner wird für jede Umgebung Ihres PCs (Windows, WSL) einzeln in `coai.dat
 
 Beim Umzug wird nichts gelöscht. Die Anmeldungen bei Team-Servern und die Claude-Schlüssel für Aufträge bleiben zurück: Beides gehört zu dem PC, auf dem es entstanden ist. Auch Aufträge, die nicht fertig sind, bleiben zurück.
 
-**Den alten Ordner löschen.** Starten Sie zuerst jeden KI-Client neu, damit niemand mehr hineinschreibt. Sehen Sie nach, ob Ihr Verlauf im neuen Ordner ist. Klicken Sie dann auf derselben Seite auf **Delete the old folder…** (alten Ordner löschen), oder führen Sie **ConnectOtherAIs: Delete the old data folder** aus. coai fragt noch einmal. Es weigert sich, wenn die Kopie nicht geprüft wurde, wenn nach dem Kopieren etwas in den alten Ordner geschrieben wurde oder wenn Ihre Sicherung darin liegt.
+**Den alten Ordner löschen.** Starten Sie zuerst jeden KI-Client neu, damit niemand mehr hineinschreibt. Sehen Sie nach, ob Ihr Verlauf im neuen Ordner ist. Klicken Sie dann auf derselben Seite auf **Delete the old folder…** (alten Ordner löschen), oder führen Sie **ConnectOtherAIs: Delete the old data folder** aus. coai fragt noch einmal. Es weigert sich, wenn die Kopie nicht geprüft wurde, wenn nach dem Kopieren etwas in den alten Ordner geschrieben wurde oder wenn Ihre Sicherung darin liegt. Es weigert sich auch, wenn dieses Fenster den Ordner noch benutzt oder er in den gespeicherten Einstellungen dieser Seite steht. Ihre anderen VS-Code-Fenster sieht es nicht; laden Sie deshalb zuerst alle neu. Benutzt WSL, ein SSH-Rechner oder ein anderer PC denselben Ordner, wählen Sie dort zuerst einen anderen. coai kennt nur Umzüge, die auf dieser Seite gemacht wurden, und keine, die mit Version 3.7.0 oder älter gemacht wurden. Den Ordner eines solchen Umzugs löschen Sie selbst.
 
 **Einen Ordner gemeinsam mit Claude Code benutzen.** Schließen Sie die Chats von coai, und klicken Sie auf **Use one folder…**. coai kopiert die Chats dieses Fensters in den Ordner von Claude Code, prüft jede Datei und ändert dann die Einstellung. Es überschreibt nichts und löscht nichts. Laden Sie danach Ihre VS-Code-Fenster neu. Die Runden des alten Ordners werden nicht kopiert. Lesen können Sie sie weiterhin: Wählen Sie in **Show review rounds** (Prüfrunden anzeigen) über der Liste den alten Ordner.
 

@@ -11,7 +11,8 @@ import * as vscode from 'vscode';
 import { usersPanel } from './bugsKeysPanel';
 import { askForContributorKey, offerOldBugzKeys, settleOldBugzKeys } from './bugzKeyFlows';
 import { bindChatPresets } from './chatPresetsHost';
-import { askWhereDataLives, deleteTheOldDataFolder, moveDataDirectory, vscodeJobReader } from './dataCommands';
+import { askWhereDataLives, moveDataDirectory, vscodeJobReader } from './dataCommands';
+import { deleteTheOldDataFolder } from './deleteOldFolder';
 import { openPhrases } from './phrasesPanel';
 import { bindRoles } from './rolesHost';
 import { bindChatSide } from './chatConfig';
@@ -328,6 +329,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
   // the watch through the panel's probe (paths per side, E5.3 / E5.6).
   // A folder that was gone, or is back, is read again too.
   onFindings(() => { void panelRef.renderAfresh(); });
+  const startedWith = dataDir().fsPath;
   const panel = panelRef = new PanelProvider(context, dataDir(), (chat) => loadShellModule<ChatModuleDoor>(MODULE_CHAT).then((chatModule) => chatModule.chooseFromBug(context, chat)).catch((reason: unknown) => {
     // CAUGHT, as `takeTheQuestion` is below: the review page starts this with `void`, and a throw nobody
     // catches is a press that does nothing and explains nothing. (Our own code reviewer, issue #487.)
@@ -568,7 +570,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
       // The same counter the move used: the old folder is read ONE more time, right before it is
       // deleted, and compared with what the move recorded. It is the only thing standing between a
       // round written after the copy and a directory that is gone.
-      await deleteTheOldDataFolder(context, (directory) => countStorage(context, directory));
+      await deleteTheOldDataFolder(context, (directory) => countStorage(context, directory), startedWith);
       await panel.renderAfresh();
     }),
     // The data folder's backup: each press is the panel's own flow, so the palette and the Backup block are one road.
