@@ -4,6 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { storedPage } from '../gatePageShown';
 import { GateSides, type OtherRow } from '../gateSides';
 import { wslRoad, type WslExec } from '../gateRoadWsl';
 import { allRows, gateKey, type GateRow, gatesBody, type SideGates } from '../gatesList';
@@ -110,7 +111,7 @@ test('the gate files of the running distros are listed, opened and chosen by the
   const row = allRows(own, sides.state())[0] as OtherRow;
   assert.equal(key, `wsl:Garden/${FILE}`);
   assert.notEqual(gateKey(ownRow(row)), key, 'a file of this window with the same id is another file: its panel and its choice are its own');
-  assert.deepEqual(await sides.page(row), { html: PAGE });
+  assert.deepEqual(await sides.page(row), storedPage(row, PAGE));
   const note = 'ширші кнопки "please"; $(exit 1)\n';
   writeFileSync(join(garden.home, 'listing'), listing('chosen'));
   assert.deepEqual(await sides.choose(row, 'v1', note, []), { type: 'result', done: true, sentence: 'Recorded: One (v1).', recorded: true });

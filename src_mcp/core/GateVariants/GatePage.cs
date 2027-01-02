@@ -206,7 +206,11 @@ public static class GatePage
     {
         html.Append("<aside class=\"coai-notes\" id=\"coai-notes\">\n<div class=\"coai-said\">\n<p class=\"coai-small coai-choice\">").Append(say.WhereToChoose).Append("</p>\n");
         About(html, file, info, say);
-        Section(html, say.Problem, file.Problem);
+        if (file.Problem.Length > 0) // a file from before issue #1254 does not say it
+        {
+            Section(html, say.Problem, file.Problem);
+        }
+
         Section(html, say.WhatChanges, file.WhatChanges);
         Section(html, say.How, file.How);
         Section(html, say.Affects, file.Affects);

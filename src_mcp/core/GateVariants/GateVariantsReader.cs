@@ -43,9 +43,13 @@ public static partial class GateVariantsReader
 
     private static readonly string[] RecommendationKeys = ["variant", "why"];
 
-    private sealed class Context(GateKind gate)
+    private sealed class Context(GateKind gate, bool wasShown)
     {
         public GateKind Gate { get; } = gate;
+
+        /// <summary>The file was taken and shown by another version, and nobody can add to it now.</summary>
+        public bool WasShown { get; } = wasShown;
+
         public List<string> Errors { get; } = [];
         public List<string> Warnings { get; } = [];
         public int Dropped { get; set; }
@@ -72,9 +76,15 @@ public static partial class GateVariantsReader
     public static string Word(GateKind gate) => gate == GateKind.Design ? "design" : "architecture";
 
     /// <summary>Checks <paramref name="json"/> as a variants file for <paramref name="expected"/>.</summary>
-    public static GateVariantsCheck Read(string json, GateKind expected)
+    public static GateVariantsCheck Read(string json, GateKind expected) => Read(json, new Context(expected, wasShown: false));
+
+    /// <summary>
+    /// Checks a file that a version of this server has shown already (issue #1305). The markup is rebuilt and checked as ever. A text that an older version did not ask for may be missing, and is empty then.
+    /// </summary>
+    public static GateVariantsCheck ReadShown(string json, GateKind expected) => Read(json, new Context(expected, wasShown: true));
+
+    private static GateVariantsCheck Read(string json, Context context)
     {
-        var context = new Context(expected);
         if (Encoding.UTF8.GetByteCount(json) > MaxBytes)
         {
             context.Error("file", string.Create(CultureInfo.InvariantCulture, $"larger than {MaxBytes} bytes"));
@@ -128,7 +138,8 @@ public static partial class GateVariantsReader
         }
 
         var title = Text(root, "title", "title", context);
-        var problem = Text(root, "problem", "problem", context);
+        // Asked for since issue #1254.
+        var problem = context.WasShown && !root.TryGetProperty("problem", out _) ? string.Empty : Text(root, "problem", "problem", context);
         var whatChanges = Text(root, "whatChanges", "whatChanges", context);
         var how = Text(root, "how", "how", context);
         var affects = Text(root, "affects", "affects", context);

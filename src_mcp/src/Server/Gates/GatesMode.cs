@@ -41,15 +41,16 @@ public sealed record GateChooseAnswer(string Outcome, string Sentence);
 
 /// <summary>What <c>--gates-json</c> prints. <c>DataDir</c>, the folder that was read, is there only with <c>--claude-folder</c>: a caller on another side knows by it that the flag was understood (3.1.0 passes it over).
 /// <c>More</c> is there only with <c>--history</c>: whether older finished files exist that are not listed.
-/// <c>NoteImages</c> says that this server takes pictures in a note (<c>--gate-choose-images</c>); one before issue #1255 does not say it.</summary>
-public sealed record GatesListing(IReadOnlyList<GateRow> Files, string? DataDir = null, bool? More = null, bool NoteImages = true)
+/// <c>NoteImages</c> says that this server takes pictures in a note (<c>--gate-choose-images</c>); one before issue #1255 does not say it.
+/// <c>DrawsPages</c> says that it draws the page of a waiting file (<c>--gate-draw</c>, issue #1305).</summary>
+public sealed record GatesListing(IReadOnlyList<GateRow> Files, string? DataDir = null, bool? More = null, bool NoteImages = true, bool DrawsPages = true)
 {
     /// <summary>Work whose checks for a person stand in no round yet, or were closed untested; absent without any.</summary>
     public IReadOnlyList<ManualTests.ManualFeature>? ManualFeatures { get; init; }
 }
 
 /// <summary>
-/// The gates' one-shot modes: <c>--gates-json</c> for the sidebar, <c>--gate-choose</c> for a person's click (issue #1174), <c>--gate-choose-images</c> for a click whose note has screenshots (issue #1255) and <c>--gate-page</c>, the page of a file, for a window on another side (issue #1217).
+/// The gates' one-shot modes: <c>--gates-json</c> for the sidebar, <c>--gate-choose</c> for a person's click (issue #1174), <c>--gate-choose-images</c> for a click whose note has screenshots (issue #1255), <c>--gate-page</c>, the stored page of a file, for a window on another side (issue #1217), and <c>--gate-draw</c>, the page as this version draws it (issue #1305).
 /// </summary>
 /// <remarks>
 /// With <c>--claude-folder</c> each of them reads the data folder that Claude Code's <c>coai</c> entry names on THIS side, so a window that reaches this side by any road needs no path of it.
@@ -107,23 +108,53 @@ internal static class GatesMode
     }
 
     /// <summary><c>--gate-page --file &lt;id&gt; --sha256 &lt;hex&gt;</c>: the stored page of a shown file, byte for byte, when the hash is that file's.</summary>
-    public static int Page(IReadOnlyList<string> args, Func<string, string?> env, Stream output, Action<string> note)
-    {
-        if (args is not ["--file", var file, "--sha256", var sha])
+    public static int Page(IReadOnlyList<string> args, Func<string, string?> env, Stream output, Action<string> note) =>
+        Printed("--gate-page", args, env, note, (_, file) =>
         {
-            note("--gate-page needs --file <id> and --sha256 <hex>, in this order");
+            using var page = File.OpenRead(System.IO.Path.Combine(file.Folder, GateFiles.Page));
+            page.CopyTo(output);
+            output.Flush();
+        });
+
+    /// <summary>
+    /// <c>--gate-draw --file &lt;id&gt; --sha256 &lt;hex&gt;</c> (issue #1305): the page of a shown file with the hashes of its two scripts, as one JSON object. A file that waits for a choice
+    /// is drawn with the kit of THIS binary, any other one is given as it is stored (<see cref="GateDrawing"/>). Nothing is written.
+    /// </summary>
+    /// <remarks>
+    /// A mode of its own, and the listing says <c>drawsPages</c>: an extension before it takes the hashes from the listing, and a drawn page in <c>--gate-page</c> would be dead in its panel.
+    /// </remarks>
+    public static int Draw(IReadOnlyList<string> args, Func<string, string?> env, Stream output, Action<string> note) =>
+        Printed("--gate-draw", args, env, note, (dataDir, file) =>
+        {
+            var page = GateDrawing.Of(dataDir, file);
+            using var json = new Utf8JsonWriter(output, PageJson);
+            json.WriteStartObject();
+            json.WriteString("html", page.Html);
+            json.WriteString("pageScriptHash", page.PageScriptHash);
+            json.WriteString("frameScriptHash", page.FrameScriptHash);
+            json.WriteEndObject();
+        });
+
+    /// <summary>A page is mostly tags, and the default escaping makes six bytes of each of their brackets: the way through CredsForDevs holds 256 KB packed.</summary>
+    private static readonly JsonWriterOptions PageJson = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    /// <summary>Finds the shown file that <paramref name="args"/> name, of the very content they name, and lets <paramref name="print"/> write its page.</summary>
+    private static int Printed(string mode, IReadOnlyList<string> args, Func<string, string?> env, Action<string> note, Action<string, ShownGateFile> print)
+    {
+        if (args is not ["--file", var id, "--sha256", var sha])
+        {
+            note($"{mode} needs --file <id> and --sha256 <hex>, in this order");
             return BadRequest;
         }
 
         var dataDir = PanelSettings.FromEnvironment(Roles.RolesMode.Layered(env)).DataDir;
-        if (GateFiles.Parse(file) is not var (sessionId, gate, fileNumber)
-            || GateFiles.ReadMeta(GateFiles.FolderOf(dataDir, sessionId, gate, fileNumber)) is not { FinalSha256.Length: > 0 } meta)
+        if (GateFiles.Shown(dataDir, id) is not { } file)
         {
-            note($"there is no shown gate file '{file}' in this data folder");
+            note($"there is no shown gate file '{id}' in this data folder");
             return BadRequest;
         }
 
-        if (!string.Equals(sha, meta.FinalSha256, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(sha, file.Meta.FinalSha256, StringComparison.OrdinalIgnoreCase))
         {
             note("This file is no longer current: its SHA-256 is not the one that was listed.");
             return Stale;
@@ -131,14 +162,12 @@ internal static class GatesMode
 
         try
         {
-            using var page = File.OpenRead(System.IO.Path.Combine(GateFiles.FolderOf(dataDir, sessionId, gate, fileNumber), "gate.html"));
-            page.CopyTo(output);
-            output.Flush();
+            print(dataDir, file);
             return Done;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            note($"The page of '{file}' could not be read: {e.Message}");
+            note($"The page of '{id}' could not be read: {e.Message}");
             return NotRead;
         }
     }
@@ -219,7 +248,7 @@ internal static class GatesMode
     {
         var choice = GateFiles.ReadChoice(folder);
         return new GateRow(meta.FileId, meta.Gate, meta.RepoPath, meta.Branch, meta.Title, meta.Created, GateStates.Of(meta, choice),
-            choice?.Choice, choice?.By, choice is { Note.Length: > 0 } ? choice.Note : null, System.IO.Path.Combine(folder, "gate.html"),
+            choice?.Choice, choice?.By, choice is { Note.Length: > 0 } ? choice.Note : null, System.IO.Path.Combine(folder, GateFiles.Page),
             meta.FinalSha256, meta.PageScriptHash, meta.FrameScriptHash, meta.Cards, meta.Recommended, choice?.Time, meta.Terminal, meta.Caller, GateImages.Of(folder, choice))
         {
             RepoName = meta.RepoName,

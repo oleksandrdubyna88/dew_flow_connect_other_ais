@@ -9,6 +9,7 @@
  */
 import { chooseArgs, chooseResult, type GateChooseResult } from './gateChoose';
 import { choosePicturesArgs, choosePicturesInput, choosePicturesResult, type GateSentPicture, PICTURES_MS } from './gatePictures';
+import { CHANGED, drawnPage, EX_STALE, type GatePageRead, isDrawn, pageArgs, storedPage } from './gatePageShown';
 import { decidedRow, type GateRow, gatesArgs, type GateSideName, type OtherGates, readGates, sideDataDir, type SideGates } from './gatesList';
 
 /** Asks a mode of `coai-mcp` to read the data folder that Claude Code uses on ITS side. */
@@ -148,6 +149,15 @@ function unlisted(road: GateSideName, answer: NotListed, last: readonly SideGate
 
 const notUp = (road: GateRoad, side: GateSideName): { readonly why: string } => ({ why: `${side.label} ${road.onRequest ? 'was not found by the last look; look for gate files again' : 'is not running'}` });
 
+/** Why no page came. */
+const notShown = (run: SideRun): string => run.why ?? { 0: 'its answer was not a page', [EX_STALE]: CHANGED }[run.code] ?? whyNot(run, PAGE);
+
+/**
+ * Whether the stored page is asked for after a drawing that gave none. The server gives the stored page itself when it cannot draw, so this is for an answer that broke. Not for a file that changed or a side that
+ * could not be reached, and not through CredsForDevs: every call there may ask the person again.
+ */
+const triesStored = ({ side }: OtherRow, { code, why }: SideRun): boolean => code !== EX_STALE && why === undefined && side.textOnly !== true;
+
 /** The side of a file is not there to be asked: nothing was sent. */
 const NOT_UP = 'not-up';
 
@@ -239,14 +249,26 @@ export class GateSides {
     }
   }
 
-  /** The page of a file, from its own side; a refusal is the sentence for the person. */
-  async page(row: OtherRow): Promise<{ readonly html: string } | { readonly why: string }> {
-    const run = await this.onSideOf(row, ['--gate-page', CLAUDE_FOLDER, '--file', row.fileId, '--sha256', row.sha256], PAGE);
-    if (run.code === 0) {
-      return { html: run.output };
+  /** The page of a file, from its own side and drawn there when its server can; a refusal is the sentence for the person. */
+  async page(row: OtherRow): Promise<GatePageRead> {
+    if (!isDrawn(row)) {
+      return this.stored(row);
     }
+    const run = await this.askedFor('--gate-draw', row);
 
-    return { why: run.code === 75 ? 'it changed since the list was read; look for gate files again' : whyNot(run, PAGE) };
+    return drawnPage(run) ?? (triesStored(row, run) ? this.stored(row) : { why: notShown(run) });
+  }
+
+  private async stored(row: OtherRow): Promise<GatePageRead> {
+    const run = await this.askedFor('--gate-page', row);
+
+    return run.code === 0 ? storedPage(row, run.output) : { why: notShown(run) };
+  }
+
+  private askedFor(mode: '--gate-draw' | '--gate-page', row: OtherRow): Promise<SideRun> {
+    const [word, ...rest] = pageArgs(mode, row);
+
+    return this.onSideOf(row, [word!, CLAUDE_FOLDER, ...rest], PAGE);
   }
 
   /** The person's click, recorded by the side that owns the file. */

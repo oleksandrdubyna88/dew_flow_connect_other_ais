@@ -46,6 +46,8 @@ public sealed class AReaderModeNeverMakesTheDataDirectoryTests : IDisposable
         new[] { "--round-counts" },
         new[] { "--round-counts-merged" },
         new[] { "--gate-counts" },
+        // The page of a gate file (issue #1305): reads the file's folder and its session; a folder that is not there holds no such file, so it answers 65.
+        new[] { "--gate-draw", "--file", "abcd1234.design-1", "--sha256", new string('a', 64) },
         new[] { "--round-authors" },
         new[] { "--features" },
         // The data folder backup's status (the "data folder backup" plan E1.S6): local files and one probe of the lease; a data folder that is not there is answered as `none` and made nowhere.

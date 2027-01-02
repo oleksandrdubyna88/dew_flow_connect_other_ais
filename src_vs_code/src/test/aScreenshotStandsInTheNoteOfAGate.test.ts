@@ -9,6 +9,7 @@ import { filled, gateWords } from '../gatePanelWords';
 import { dataUrl, type GatePicture, type GateSentPicture, MOST_PICTURE_BYTES, withPicture } from '../gatePictures';
 import type { GateChooseResult } from '../gateChoose';
 import { gateLogHtml } from '../gateLog';
+import { storedPage } from '../gatePageShown';
 import { type GateRow, readGates, rowsOf } from '../gatesList';
 import { builtPage } from './gateKitWorld';
 import { PanelWorld } from './gatePanelWorld';
@@ -142,7 +143,7 @@ test('Send waits for a picture that is still being read; "Neither" takes words t
   const answer: GateChooseResult = { type: 'result', done: false, sentence: 'x', say: 'notKnown' };
   const choose = (_row: GateRow, _choice: string, _note: string, images: readonly GateSentPicture[]): Promise<GateChooseResult> => { sent.push([...images]); return Promise.resolve(answer); };
   const row = rowIn(folder(), { side: { key: 'wsl:Garden', label: 'WSL: Garden' } });
-  const world = new PanelWorld(row, { others: { page: () => Promise.resolve({ html: builtPage('gate-design.html') }), choose } });
+  const world = new PanelWorld(row, { others: { page: (of) => Promise.resolve(storedPage(of, builtPage('gate-design.html'))), choose } });
   await world.open();
   world.pick('neither');
   let ready = (): void => undefined;
@@ -207,7 +208,7 @@ test('a file that is decided elsewhere while this note is on its way shows that 
   let answered = (_said: GateChooseResult): void => undefined;
   const choose = (): Promise<GateChooseResult> => new Promise((resolve) => { answered = resolve; });
   const row = rowIn(folder(), { side: { key: 'wsl:Garden', label: 'WSL: Garden' } });
-  const world = new PanelWorld(row, { others: { page: () => Promise.resolve({ html: builtPage('gate-design.html') }), choose } });
+  const world = new PanelWorld(row, { others: { page: (of) => Promise.resolve(storedPage(of, builtPage('gate-design.html'))), choose } });
   await world.open();
   world.pick('v1');
   await world.paste([clip(PNG)]);

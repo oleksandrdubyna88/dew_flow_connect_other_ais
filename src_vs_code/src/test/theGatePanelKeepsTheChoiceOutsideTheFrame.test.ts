@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createContext, Script } from 'node:vm';
 import { chooseArgs, chooseResult } from '../gateChoose';
+import { storedPage } from '../gatePageShown';
 import { GATE_FRAME_SANDBOX, gatePanelCsp, gatePanelHtml } from '../gatePanelPage';
 import type { GateSession } from '../gateSession';
 import { type GateRow, readGates, rowsOf } from '../gatesList';
@@ -50,7 +51,7 @@ class Panel {
   readonly toFrame: unknown[] = [];
   readonly frameWindow = { postMessage: (data: unknown): void => { this.toFrame.push(structuredClone(data)); } };
 
-  constructor(row: GateRow, language: GateLanguage = 'en', page = `gate-${row.gate}.html`, state: { kept?: unknown } = {}, html = gatePanelHtml({ nonce: 'N0nce', row, language, view: VIEW, gateHtml: builtPage(page) })) {
+  constructor(row: GateRow, language: GateLanguage = 'en', page = `gate-${row.gate}.html`, state: { kept?: unknown } = {}, html = gatePanelHtml({ nonce: 'N0nce', row, language, view: VIEW, page: storedPage(row, builtPage(page)) })) {
     const open = /<script nonce="[^"]+">/.exec(html)?.[0] ?? 'no script';
     const start = html.indexOf(open);
     assert.ok(start > 0 && html.indexOf(open, start + 1) < 0, 'the panel runs one script of its own');
@@ -240,7 +241,7 @@ test('the words around a drawing are in the language of the setting, also those 
 
 test('the number and the way to the agent are beside the choice, before and after it, and a terminal nobody knows turns the way off', () => {
   const page = (row: GateRow, language: GateLanguage, session?: string): Panel =>
-    new Panel(row, language, undefined, undefined, gatePanelHtml({ nonce: 'N0nce', row, language, session, view: VIEW, gateHtml: builtPage(`gate-${row.gate}.html`) }));
+    new Panel(row, language, undefined, undefined, gatePanelHtml({ nonce: 'N0nce', row, language, session, view: VIEW, page: storedPage(row, builtPage(`gate-${row.gate}.html`)) }));
   const buttons = ({ doc }: Panel): DomElement[] => ['number', 'go'].map((id) => doc.getElementById(id)!);
 
   for (const row of [ROW, { ...ROW, gate: 'architecture' as const }, { ...ROW, state: 'chosen', chosen: 'v1', by: 'person' }]) {
@@ -279,7 +280,7 @@ test('opened again in another language the panel says the same file in other wor
     executable: () => '', latest: () => row, onChoice: () => { answered(); }, language: () => language,
     view: () => VIEW, keepView: () => assert.fail('no view is kept here'),
     session: () => session, copyNumber: (id) => { went.push(id); }, goTo: (id, to) => { went.push(`${id} ${to.name}`); },
-    others: { page: () => Promise.resolve({ html: builtPage('gate-design.html') }), choose: async (asked) => {
+    others: { page: (of) => Promise.resolve(storedPage(of, builtPage('gate-design.html'))), choose: async (asked) => {
       // Opened again in another language while the choice is being recorded: a new page would offer Send again.
       const sent = webview.html;
       language = 'es';
@@ -346,7 +347,7 @@ test('opened again in another language the panel says the same file in other wor
 });
 
 test('the panel\'s CSP and the frame\'s sandbox: only its own nonce and the two kit hashes stored for this file run', () => {
-  const html = gatePanelHtml({ nonce: 'N0nce', row: ROW, gateHtml: '<p>x</p>', language: 'en', view: VIEW });
+  const html = gatePanelHtml({ nonce: 'N0nce', row: ROW, page: storedPage(ROW, '<p>x</p>'), language: 'en', view: VIEW });
   const doc = new DomDocument(html);
 
   assert.equal(doc.querySelector('meta[http-equiv="Content-Security-Policy"]')!.getAttribute('content'), gatePanelCsp('N0nce', ROW));

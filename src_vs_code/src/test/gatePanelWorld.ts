@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { createContext, Script } from 'node:vm';
+import { storedPage } from '../gatePageShown';
 import type { GatePanelHost } from '../gatePanel';
 import type { GateRow } from '../gatesList';
 import { FakeWindow, builtPage } from './gateKitWorld';
@@ -33,6 +34,8 @@ export class PanelWorld {
   doc!: DomDocument;
   /** How many times the host wrote the page. */
   written = 0;
+  /** What the host told the person in place of a page. */
+  readonly errors: string[] = [];
   readonly posted: { readonly type: string }[] = [];
   private win!: FakeWindow;
   private state: unknown;
@@ -53,12 +56,12 @@ export class PanelWorld {
     const panel = { webview, reveal() { /* shown */ }, onDidDispose: (gone: () => void) => { this.disposed = gone; } };
     const real = require;
     compileScript(bundle.text, ['module', 'exports', 'require', '__dirname'], bundle.url)(shim, shim.exports,
-      (name: string) => (name === 'vscode' ? { ViewColumn: { Active: -1 }, window: { createWebviewPanel: () => panel }, workspace: { onDidChangeConfiguration: () => ({ dispose() { /* no setting changes here */ } }) } } : real(name) as unknown), join(process.cwd(), 'out'));
+      (name: string) => (name === 'vscode' ? { ViewColumn: { Active: -1 }, window: { createWebviewPanel: () => panel, showErrorMessage: (said: string) => { this.errors.push(said); } }, workspace: { onDidChangeConfiguration: () => ({ dispose() { /* no setting changes here */ } }) } } : real(name) as unknown), join(process.cwd(), 'out'));
     this.panels = shim.exports as unknown as typeof import('../gatePanel');
     this.host = {
       executable: () => '', latest: () => undefined, language: () => 'en', session: () => undefined, copyNumber() { /* not here */ }, goTo() { /* not here */ },
       view: () => ({ texts: 'narrow', screens: 'list' }), keepView: () => Promise.resolve(),
-      others: { page: () => Promise.resolve({ html: builtPage('gate-design.html') }), choose: () => Promise.reject(new Error('no side is asked here')) },
+      others: { page: (of) => Promise.resolve(storedPage(of, builtPage('gate-design.html'))), choose: () => Promise.reject(new Error('no side is asked here')) },
       ...host, onChoice: () => { this.answered(); },
     };
   }

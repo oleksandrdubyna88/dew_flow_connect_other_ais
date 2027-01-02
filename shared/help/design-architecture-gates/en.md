@@ -38,7 +38,7 @@ Your AI draws the variants, and the models that are ticked for **reviews plans**
 
 **To choose a variant:**
 
-- Press **Open**. The drawing opens in a page of VS Code.
+- Press **Open**. The drawing opens in a page of VS Code. After an update of coai-mcp, a file that still waits for you opens with the new look. Its drawings and texts stay the same.
 - Look at the variants with the tabs **1**, **2** and, if there is a third one, **3**. **Today** shows how it is now, unless the thing is new. **Compare** puts two side by side, **All** shows every one.
 - Press the button of the variant that you want, in the row at the top. Nothing is chosen before you press it.
 - Press **Send**. Your AI goes on with that variant.

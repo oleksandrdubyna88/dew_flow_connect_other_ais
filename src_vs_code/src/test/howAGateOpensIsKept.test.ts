@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { catalogHtml } from '../catalogPage';
 import { DEFAULT_GATE_VIEW, GATE_VIEW_WORDS, gateViewChange, gateViewFrom } from '../gateView';
+import { storedPage } from '../gatePageShown';
 import type { GatePanelHost } from '../gatePanel';
 import type { GateRow } from '../gatesList';
 import { GateWorld, builtPage } from './gateKitWorld';
@@ -55,7 +56,7 @@ test('a choice in the gear is how the next gate opens; a refused one is not, and
   let slow = Promise.resolve();
   const host: GatePanelHost = {
     executable: () => '', latest: () => undefined, onChoice() { /* nothing is chosen here */ }, language: () => 'en', session: () => undefined,
-    copyNumber() { /* not here */ }, goTo() { /* not here */ }, others: { page: () => Promise.resolve({ html: builtPage('gate-design.html') }), choose: () => assert.fail('nothing is chosen') },
+    copyNumber() { /* not here */ }, goTo() { /* not here */ }, others: { page: (of) => Promise.resolve(storedPage(of, builtPage('gate-design.html'))), choose: () => assert.fail('nothing is chosen') },
     view: () => gateViewFrom((setting) => kept[setting]),
     keepView: async (change) => {
       saved.push(change);

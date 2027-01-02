@@ -98,6 +98,8 @@ export interface GateRow {
   readonly images?: readonly GateNotePicture[];
   /** The `coai-mcp` that listed the file takes pictures in a note. */
   readonly takesPictures?: true;
+  /** The `coai-mcp` that listed the file draws the page of a waiting one in its own look (issue #1305). */
+  readonly drawsPages?: true;
 }
 
 /** What is known of one other side: its last files, and why it was not read when the last read failed. */
@@ -127,7 +129,8 @@ const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 /** An optional text field: present only when the server wrote a string. */
 const maybe = <K extends string>(key: K, value: unknown): Partial<Record<K, string>> => (typeof value === 'string' ? { [key]: value } as Record<K, string> : {});
 const SHA = /^[0-9a-f]{64}$/;
-const SCRIPT_HASH = /^sha256-[A-Za-z0-9+/]{43}=$/;
+/** Only a hash of this shape reaches a CSP. */
+export const SCRIPT_HASH = /^sha256-[A-Za-z0-9+/]{43}=$/;
 const GATES: readonly GateKind[] = ['design', 'architecture', 'manual'];
 
 function cardOf(raw: unknown): GateCard[] {
@@ -205,7 +208,9 @@ const featuresIn = (said: Record<string, unknown>): { readonly features?: readon
   return features.length === 0 ? {} : { features };
 };
 
-const takesOf = (said: Record<string, unknown>): { readonly takesPictures?: true } => (said['noteImages'] === true ? { takesPictures: true } : {});
+/** What the server that printed the list can do; an older one does not say it. */
+const abilitiesOf = (said: Record<string, unknown>): Pick<GateRow, 'takesPictures' | 'drawsPages'> =>
+  ({ ...(said['noteImages'] === true ? { takesPictures: true } : {}), ...(said['drawsPages'] === true ? { drawsPages: true } : {}) });
 
 /** The listing's file rows, or why there are none. */
 function listing(output: string): GatesRead {
@@ -214,7 +219,7 @@ function listing(output: string): GatesRead {
     const said = isRecord(parsed) ? parsed : {};
     const files = said['files'];
     return Array.isArray(files)
-      ? { kind: 'rows', rows: files.flatMap(rowOf).map((row) => ({ ...row, ...takesOf(said) })), ...moreOf(said), ...featuresIn(said) }
+      ? { kind: 'rows', rows: files.flatMap(rowOf).map((row) => ({ ...row, ...abilitiesOf(said) })), ...moreOf(said), ...featuresIn(said) }
       : { kind: 'none', why: 'coai-mcp --gates-json printed no file list.' };
   } catch {
     return { kind: 'none', why: 'coai-mcp --gates-json printed something that is not JSON.' };

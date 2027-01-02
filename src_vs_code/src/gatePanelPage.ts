@@ -1,10 +1,10 @@
 /**
  * The page of one gate file's panel, `coai.gateView` (issue #1174, plan sections 6 and 7).
  *
- * <p>The server built the gate page, `gate.html`; this page only frames it and draws the choice OUTSIDE that frame, so
+ * <p>The server built the gate page (`gatePageShown.ts`); this page only frames it and draws the choice OUTSIDE that frame, so
  * nothing in the file can press a button. The frame is a sandboxed `srcdoc` (scripts, no same origin, no forms, no
  * popups); a `srcdoc` frame inherits this page's CSP and can only narrow it, so the CSP allows exactly the two kit
- * scripts the server stored for this file, by hash, besides this page's own nonce. The page ignores every message from the frame.</p>
+ * scripts of the page in the frame, by hash, besides this page's own nonce. The page ignores every message from the frame.</p>
  *
  * <p>One row, the same for both gates (issue #1248): the title, the choice, the note, Send, and two small tools. After the choice the same
  * buttons are off, the chosen one is marked, and the row says who chose and when. The page in the frame is told that the title is shown
@@ -16,6 +16,7 @@
 import { BUTTONS_CSS } from './buttonsStyle';
 import { escapeHtml } from './escapeHtml';
 import { type GateLanguage } from './gateLanguage';
+import { type GatePageShown } from './gatePageShown';
 import { GATE_VIEW_WORDS, type GateView } from './gateView';
 import { gateWhen, type GateWords, gateWords } from './gatePanelWords';
 import { bigPicture, NOTE_SCRIPT, NOTE_STYLE, noteColumn, type NoteOf, noteWords } from './gateNotePage';
@@ -24,8 +25,8 @@ import { GATE_CHANGED, GATE_GONE, type GateRow, gatePlace, gateStateText, isDeci
 export interface GatePanelInput {
   readonly nonce: string;
   readonly row: GateRow;
-  /** The built page, `gate.html`, as the server wrote it. */
-  readonly gateHtml: string;
+  /** The page the frame shows, with the hashes of its scripts: drawn now, or as it is stored. */
+  readonly page: GatePageShown;
   /** The language of the words around the drawing. */
   readonly language: GateLanguage;
   /** The terminal session of the agent that asks; absent when it is not known. */
@@ -43,9 +44,9 @@ interface Drawn extends NoteOf {
   readonly oneLayout: boolean;
 }
 
-/** The CSP of the panel: its own nonce, the two kit hashes stored for this file, inline styles, data: images, nothing else. */
-export function gatePanelCsp(nonce: string, row: GateRow): string {
-  return `default-src 'none'; script-src 'nonce-${nonce}' '${row.pageScriptHash}' '${row.frameScriptHash}'; `
+/** The CSP of the panel: its own nonce, the two kit hashes of the page in the frame, inline styles, data: images, nothing else. */
+export function gatePanelCsp(nonce: string, page: Omit<GatePageShown, 'html'>): string {
+  return `default-src 'none'; script-src 'nonce-${nonce}' '${page.pageScriptHash}' '${page.frameScriptHash}'; `
     + "style-src 'unsafe-inline'; img-src data:;";
 }
 
@@ -394,12 +395,12 @@ function noteSide(at: Drawn): { readonly column: string; readonly big: string } 
 }
 
 /** What the page's parts are drawn from. */
-const drawnFrom = ({ row, language, gateHtml, pictures }: GatePanelInput): Drawn =>
-  ({ row, words: gateWords(language), language, oneLayout: hasOneLayout(gateHtml), pictures: pictures ?? 0 });
+const drawnFrom = ({ row, language, page, pictures }: GatePanelInput): Drawn =>
+  ({ row, words: gateWords(language), language, oneLayout: hasOneLayout(page.html), pictures: pictures ?? 0 });
 
 /** The whole panel page. */
 export function gatePanelHtml(input: GatePanelInput): string {
-  const { nonce, row, gateHtml, language, view } = input;
+  const { nonce, row, page, language, view } = input;
   const at = drawnFrom(input);
   const { words } = at;
   const side = noteSide(at);
@@ -410,7 +411,7 @@ export function gatePanelHtml(input: GatePanelInput): string {
 <html lang="${language}">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="${escapeHtml(gatePanelCsp(nonce, row))}">
+<meta http-equiv="Content-Security-Policy" content="${escapeHtml(gatePanelCsp(nonce, page))}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(`${words[row.gate]} · ${row.title}`)}</title>
 <style>
@@ -425,7 +426,7 @@ ${PANEL_STYLE}</style>
 </div>
 </header>
 <div class="layout">
-${rail}<main class="stage"><iframe id="gate" sandbox="${GATE_FRAME_SANDBOX}" title="${escapeHtml(row.title)}" srcdoc="${escapeHtml(framed(gateHtml))}"></iframe>${side.big}</main>
+${rail}<main class="stage"><iframe id="gate" sandbox="${GATE_FRAME_SANDBOX}" title="${escapeHtml(row.title)}" srcdoc="${escapeHtml(framed(page.html))}"></iframe>${side.big}</main>
 ${side.column}</div>
 <script nonce="${nonce}">
 ${PANEL_SCRIPT}</script>

@@ -2,7 +2,7 @@
  * The panel of one gate file, `coai.gateView` (issue #1174, plan section 11): one panel per file, revealed when it is
  * already open. It shows the page the server built and sends the person's click to `coai-mcp --gate-choose`.
  */
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
@@ -13,6 +13,7 @@ import { GATE_VIEW_SETTINGS, gateViewChange, type GateView, type GateViewChange 
 import { filled, gateWords } from './gatePanelWords';
 import { chooseArgs, chooseResult, type GateChooseResult } from './gateChoose';
 import { sideName } from './gateNotePage';
+import { type GatePageRead, type GatePageShown, ownPage } from './gatePageShown';
 import { gatePanelHtml } from './gatePanelPage';
 import { picturesOnDisk, type ShownPicture } from './gatePictureFiles';
 import { choosePicturesArgs, choosePicturesInput, choosePicturesResult, dataUrl, type GatePicture, type GateSentPicture, PICTURES_MS, sentPictures, withPicture } from './gatePictures';
@@ -32,7 +33,8 @@ interface OpenPanel {
   sending: boolean;
   /** True once an answer ended the choice without recording it here (it was made elsewhere): the page says so and offers nothing. */
   ended: boolean;
-  readonly gateHtml: string;
+  /** The page in the frame, as it was when the file was opened: an update, or the choice, does not draw it anew. */
+  readonly page: GatePageShown;
   /** The language the words around the drawing were last drawn in: the setting's, as it was when the file was opened. */
   language: GateLanguage;
   /** The session the button was last drawn for: a press leads there, and not to another one that is known since. */
@@ -104,7 +106,7 @@ const panelTitle = (row: GateRow, language: GateLanguage): string => `${gateWord
 function draw(open: OpenPanel): void {
   open.session = open.sessionOf(open.row);
   open.panel.title = panelTitle(open.row, open.language);
-  open.panel.webview.html = gatePanelHtml({ nonce: webviewNonce(), row: open.row, gateHtml: open.gateHtml, language: open.language, session: open.session?.name, view: open.view(), pictures: picturesFor(open) });
+  open.panel.webview.html = gatePanelHtml({ nonce: webviewNonce(), row: open.row, page: open.page, language: open.language, session: open.session?.name, view: open.view(), pictures: picturesFor(open) });
 }
 
 /** How many pictures the page can ask for: those of this panel, or those of a sent note on this side's own disk. */
@@ -112,19 +114,17 @@ function picturesFor({ row, pictures }: OpenPanel): number {
   return pictures.length > 0 || row.side !== undefined ? pictures.length : (row.images ?? []).length;
 }
 
-/** The page the server built for this file, or nothing (and a message) when it cannot be read. */
-async function pageOf(row: GateRow, others: GatePanelHost['others']): Promise<string | undefined> {
-  if (isOther(row)) {
-    const page = await others.page(row);
-    if ('why' in page) {
-      void vscode.window.showErrorMessage(`ConnectOtherAIs: the gate page of ${row.side.label} could not be read: ${page.why}`);
-    }
-    return 'html' in page ? page.html : undefined;
-  }
-  return readFile(row.path, 'utf8').catch((error: unknown) => {
-    void vscode.window.showErrorMessage(`ConnectOtherAIs: the gate page ${row.path} could not be read: ${String(error)}`);
+const readPage = (row: GateRow, { others }: GatePanelHost, program: string): Promise<GatePageRead> =>
+  (isOther(row) ? others.page(row) : ownPage(row, program === '' ? undefined : serverRun(program)));
+
+/** The page of this file, or nothing (and a message) when it cannot be read. */
+async function pageOf(row: GateRow, host: GatePanelHost): Promise<GatePageShown | undefined> {
+  const page = await readPage(row, host, host.executable());
+  if ('why' in page) {
+    void vscode.window.showErrorMessage(`ConnectOtherAIs: the gate page ${isOther(row) ? `of ${row.side.label}` : row.path} could not be read: ${page.why}`);
     return undefined;
-  });
+  }
+  return page;
 }
 
 export function openGatePanel(row: GateRow, host: GatePanelHost): Promise<void> {
@@ -140,8 +140,8 @@ async function openPanel(row: GateRow, host: GatePanelHost): Promise<void> {
   if (revealed(row, language)) {
     return;
   }
-  const gateHtml = await pageOf(row, host.others);
-  if (gateHtml === undefined) {
+  const page = await pageOf(row, host);
+  if (page === undefined) {
     return;
   }
   const panel = vscode.window.createWebviewPanel(
@@ -150,7 +150,7 @@ async function openPanel(row: GateRow, host: GatePanelHost): Promise<void> {
     vscode.ViewColumn.Active,
     { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] },
   );
-  const open: OpenPanel = { panel, row, gateHtml, language, sending: false, ended: false, session: undefined, sessionOf: host.session, view: host.view, pictures: [] };
+  const open: OpenPanel = { panel, row, page, language, sending: false, ended: false, session: undefined, sessionOf: host.session, view: host.view, pictures: [] };
   panels.set(gateKey(row), open);
   watchGateView(host.view);
   draw(open);
@@ -162,7 +162,7 @@ async function openPanel(row: GateRow, host: GatePanelHost): Promise<void> {
     picture: (message) => { if (isWriting(open)) { addPicture(message, open, host); } },
     removePicture: (message) => { if (isWriting(open)) { removePicture(message, open); } },
     pictures: () => { void showPictures(open); },
-    save: () => { void saveCopy(open.row, gateHtml); },
+    save: () => { void saveCopy(open.row, page.html); },
     copyNumber: () => { host.copyNumber(open.row.fileId); },
     view: (message) => { keepView(message, host); },
     goToSession: () => { if (open.session !== undefined) { host.goTo(open.row.fileId, open.session); } },
