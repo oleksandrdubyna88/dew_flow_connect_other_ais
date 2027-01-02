@@ -16,7 +16,7 @@ export async function pictures(kit) {
 
 <span class="ok">●</span> The cart page is ready. Look at it and tell me what to change.
 
-<div class="ask">&gt; <span class="blue">[Image #1]</span> The total stands under the button. Move it above.▏</div></div></div>`,
+<div class="ask">&gt; <span class="blue">[Image #1]</span> The total is under the button. Move it above.▏</div></div></div>`,
       `${CSS} .only { width: 660px; background: var(--vscode-editor-background); position: relative; } .tabs i { flex: 1; } .ic { display: inline-flex; padding: 3px; } .now { color: #fff; background: #0078d4; border-radius: 4px; }
         .tip { position: absolute; right: 10px; top: 44px; background: #252526; border: 1px solid #454545; padding: 6px 10px; line-height: 1.5; } .term { padding: 14px 16px 18px; } .ask { border: 1px solid #4a4a4a; border-radius: 4px; padding: 8px 10px; }`),
       width: 720, height: 340, cut: '.only',
