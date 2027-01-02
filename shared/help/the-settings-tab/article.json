@@ -3,6 +3,7 @@
   "place": 10,
   "oldIds": [],
   "covers": {
+    "place:setup": "**Setup**: **Vendor keys**",
     "command:coai.openSettings": "ConnectOtherAIs: Settings",
     "setting:coai.uiScale": "`coai.uiScale`",
     "setting:coai.textTone": "`coai.textTone`"

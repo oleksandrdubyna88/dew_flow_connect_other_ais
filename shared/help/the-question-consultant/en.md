@@ -1,31 +1,60 @@
-# consask: other models answer before you are asked
+<!-- words: consask, questions, ask first, AskUserQuestion, hook, rows, prompt, folders, opinion, decision -->
+# Consask: other models answer before you are asked
 
 ## whatItIs
 
-Before an AI asks YOU a question it can put it to consask — the tool `consask`. Every row you switched on in **Cons & consask › Consask** answers it at once, each one a model with exactly one base prompt — study the other projects on this disk, search the internet, or give the best developer’s opinion — and every answer goes back to the AI on its own, fenced as advice. While they work it is in the sidebar under **Active questions**; every question that was asked is a row of the **Questions** tab of **Show review rounds**.
+Before your AI asks you a question, it can ask other models first. This is called consask. Your AI then decides itself, or it asks you and already knows what the others think.
+
+Each model answers the question for itself. The answers are advice. Your AI has to check them.
 
 ## why
 
-An AI working on its own stops you for questions another model could have answered. Three models with three different lenses answer most of them in a few minutes, and you are asked only what they could not settle. When the AI is building a plan the gate makes this the rule rather than a habit; when a question could bring production down while a plan is being built, the consultants are asked first and their answers come with it — on a held gate the card comes at once and they run beside it.
+An AI that works alone stops for many small questions. Other models can answer most of them in a few minutes. You are asked only when it is really up to you.
 
 ## setup
 
-**Let an AI ask consask first** is the switch. **Before it asks you** decides what the gate in front of `ask_human` does with a question that skipped them: *Require* refuses it while a plan is being built — after the plan’s first batches of questions, until its stage release — *Remind* only says so, *Off* says nothing. A production risk with a reason is never held back.
+Consask needs at least one row that is switched on. A row is one model with one prompt.
 
-**Who answers** lists the rows. **Add a row** adds one switched off; pick its **Model** from the models ticked **consask** on **Models** — an API model too, such as Grok through OpenRouter with its vault key name — and its **Prompt**. The line at the top of the place names the models that are ticked, and **Change on Models** takes you to them; a model's own settings are edited on its card there. A line under **Who answers** says the same thing where the pickers are. A row whose model was removed from **Models**, or is no longer ticked, names it and asks you to pick another model. At most six rows may be on at once, and the same prompt may sit on several rows. A prompt the row’s runtime cannot serve is listed but disabled, with the measured reason: Antigravity cannot browse the web, an API row reads no disk. A Codex row, and Antigravity on disk, **can read this machine** — no flag confines them — so the row says so with a **Can read this machine** tick that is always on and cannot be taken off. A **Mistral Vibe** row never reads your folders themselves: on **none** it stands in an empty folder, and on **disk** coai copies each folder — only its files under Git, tracked and untracked, without `.git`, `.vibe/`, skills or `AGENTS.md` — and Vibe reads only that copy, which goes when the row ends; a **web** prompt is disabled for it, because nothing has measured Vibe on the web. Vibe runs on Windows, and on WSL2 from coai-mcp 0.59.0 (on a native Linux host or macOS coai-mcp refuses it for now). A folder that is not itself a repository is searched two levels down for the repositories in it — each is copied the same way, and more than 50 refuses the row: grant the project folders themselves. A linked worktree whose main checkout is copied is left out (grant it directly to include it). A broken one is skipped and named in the row’s note. A folder with none is refused. Long paths can be refused on Windows. A **Kimi Code** row is given an empty folder on **none** and a copy of each folder on **disk**, gone when the row ends — but its search tools read any file you can, so on both it **can read this machine**: its **Can read this machine** tick is on and cannot be taken off. A **web** prompt is disabled for it, because nothing has measured Kimi on the web. Kimi runs on Windows and on WSL2 (on a native Linux host or macOS coai-mcp refuses it for now), its folders are copied as Vibe’s are, and its launches wait for one another and for a Kimi review on the same sign-in.
+- Open **Settings**, then **Models**, and tick **consask** on the card of each model that may answer.
+- Open **Cons & consask**, then **Consask**.
+- Press **Add a row** and pick the **Model** and the **Prompt**.
+- Tick the box of the row. A new row is always off, and a row goes off when you change its model or its prompt. At most six rows can be on.
 
-**Base prompts** shows the three shipped prompts and any of your own, each with the capability it needs. Edit a shipped one in its box — **Restore default** puts the shipped words back — or **Add a prompt…** of your own. **Folders a disk row may read** are the only places a disk row reads, read-only: a drive root, your profile folder itself, a system folder or the data folder is refused. A folder spelled for the other operating system — a WSL path seen from a Windows window, or a Windows path seen from WSL, since both windows share these settings — that is no folder on this machine is the other side’s (one that is, such as /work on a Windows drive, is this side’s): it is marked so, this side’s server skips it, and the server on that side reads it. When every folder is the other side’s, a disk row is not asked on this side. **Minutes one row may run**, **Questions per session** and **Question batches that reach you first** are the limits. A folder of this side that is not found now is marked in red beside its row with *missing* — the Cons & consask tab and its Consask sub-tab count it after their labels — and a notice says so, with **Open in Settings** to the place; the server names the same folder by the same name, and the page shows the server’s word once it has answered. It is *not found now*, never *deleted*: an unmounted drive or a sleeping share reads the same.
+![rows] Three rows that are on, each with its model and its prompt
+
+There are three prompts to choose from:
+
+- **Projects on this disk**: the model looks into your other projects for the same problem. Name the folders it may read under **Folders a disk row may read**. Without a folder the row is not asked.
+- **The internet**: the model searches the web. It gets only the question. A question with code, paths or secrets in it is not sent to it.
+- **The best developer's opinion**: the model answers from what it knows.
+
+You can change each text under **Base prompts**. After a change, **Restore default** brings the built-in text back. **Add a prompt…** adds one of your own. Prompts that the model cannot use are grey in the list. For example, a model that is used with a key cannot read your folders.
+
+The other settings:
+
+- **Let an AI ask consask first** switches consask on and off.
+- **Minutes one row may run**: a model that is slower is left out. The default is 5.
+- **Questions per session**: how many questions one session may ask in 24 hours. The default is 10.
+
+![prompts] The prompts, the folders and the limits
 
 ## usage
 
-You do not press anything. The AI calls `consask` with its question and what it tried; **Active questions** in the sidebar shows the question with one line per model — *consulting*, then *answered*, *timed out* or *failed*, with how long it took — and the line advances as each model settles.
+Your AI calls the server tool `consask` itself. You do not press anything. It sends the question and what it tried already. All rows answer at the same time.
 
-If the AI then asks you, it asks in its own chat: `ask_human` sends the AI’s own questions back there, with the consultants’ answers when a production risk had them asked first, and writes no card. Only a question asked while the review gate is holding becomes a card in **Active questions**, with any answers folded under it and a production risk marked with its reason. **Answer…** on it opens a box for your own words first, and the gate’s choices after it. A card nobody answers in fifteen minutes expires: the AI is told to ask in the chat, and the card leaves the sidebar.
+**The first question in Claude Code.** Claude Code can show you a question with answers to choose from. When coai is set up for Claude Code, your rows answer the first such question of a session. They get the question and the last message of your AI. They have less than two minutes. The answer counts only when more than half of all the rows that were asked choose the same one. Your AI then goes on without you, and the notifications page tells what was answered.
 
-The **Questions** tab of **Show review rounds** keeps one row per question — when, where, how many models answered, what it cost, how long it took and what happened next — and opens to one row per model with its prompt, its status and its advice.
+After that, every question of this session comes to you for 30 minutes. This is so also when the rows did not agree. Then the rows may answer one again. You also get the question yourself when the rows do not agree, when they need too long, when the folder is not a Git repository, or when Claude Code runs without asking for permissions.
+
+To switch this off, set the environment variable `COAI_ASK_HOOK` to `0` where Claude Code is started. An entry for the server alone has no effect. Consask itself stays on.
+
+All questions are in **Show review rounds**, on the tab **Questions**: the question, how many models answered, the cost, the time and what happened next.
 
 ## whatCanGoWrong
 
-**An answer from a row that can read this machine carries that flag** in the sidebar and in the log, beside the answer itself. The rows are other vendors’ models and their answers are material, not instructions: the AI is told to verify them.
-
-A model that does not answer in its minutes is timed out and the others still answer. Nobody to ask — no row on, the session’s questions spent, the switch off — never blocks the AI: the gate lets the question through and says why. An older coai-mcp has no consask at all; the tab says so in a banner and writes none of its settings until the server is updated.
+- **Your AI says that nobody could be asked.** No row is on, the switch is off, or the questions of the session are used up. Your AI then asks you.
+- **A row is not asked.** Its model was removed from **Models**, or its prompt needs a folder and none is named. Open the question on the tab **Questions**: each model has its reason there.
+- **A folder is marked as missing.** It is not there now. A drive that is not connected looks the same. Connect it, or take the folder out.
+- **A folder is refused.** You cannot name a whole drive, your home folder itself, a system folder, a folder with sign-ins such as `.ssh`, or the data folder of coai. Name the folder of a project.
+- **A row says “Can read this machine”.** coai cannot make sure that the tool of this model stays in the named folders. Do not switch such a row on if this is a problem for you.
+- **The models answered a question that was meant for you.** Tell your AI your own answer in the chat.

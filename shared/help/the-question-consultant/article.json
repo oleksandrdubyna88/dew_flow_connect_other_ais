@@ -2,6 +2,27 @@
   "group": "advice",
   "place": 20,
   "oldIds": [],
-  "covers": {},
-  "pictures": {}
+  "covers": {
+    "place:consultants/qconsult": "Open **Cons & consask**, then **Consask**",
+    "setting:coai.qconsultEnabled": "**Let an AI ask consask first**",
+    "setting:coai.qconsultRows": "Press **Add a row**",
+    "setting:coai.qconsultPrompts": "**Base prompts**",
+    "setting:coai.qconsultRoots": "**Folders a disk row may read**",
+    "setting:coai.qconsultRowMinutes": "**Minutes one row may run**",
+    "setting:coai.qconsultQuestionsPerSession": "**Questions per session**",
+    "log:questions": "on the tab **Questions**",
+    "tool:consask": "the server tool `consask`"
+  },
+  "pictures": {
+    "rows": {
+      "width": 872,
+      "height": 811,
+      "page": "5e5f3089c70466db"
+    },
+    "prompts": {
+      "width": 872,
+      "height": 705,
+      "page": "dfcae74a564e22dd"
+    }
+  }
 }
