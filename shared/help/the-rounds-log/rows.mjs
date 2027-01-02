@@ -4,7 +4,7 @@ const at = (kit, minutes) => kit.data.ago(minutes);
 const state = (provider, role, findings, seconds, status = 'done', note = '') => ({ provider, role, status, findings, note, seconds });
 
 export const finding = (over) => ({
-  ordinal: 1, severity: 'Major', category: 'correctness', file: 'src/cart/total.ts', line: 42, title: '', why: '', fix: '',
+  ordinal: 1, severity: 'Major', category: 'Reliability', file: 'src/cart/total.ts', line: 42, title: '', why: '', fix: '',
   role: 'Architecture', isGating: true, providers: 'codex', resolution: 'accept', reason: '', reRaised: false, ...over,
 });
 
@@ -26,7 +26,7 @@ export function round(kit, { repo = kit.data.REPOS.shop, branch = kit.data.BRANC
       }],
     },
     db: {
-      repoPath: repo, branch, stage, number, startedUtc, sessionId: session, accepted: open ? -1 : accepted, rejected: open ? -1 : rejected,
+      repoPath: repo, branch, stage, number, startedUtc, sessionId: session, accepted: open || status === 'running' ? -1 : accepted, rejected: open || status === 'running' ? -1 : rejected,
       findings: found.map((one, i) => ({ ...one, ordinal: i + 1 })), cursor: `${startedUtc}|${number}`, foundCount: found.length, resolvedUtc: open || found.length === 0 ? '' : at(kit, began - ran - decided),
     },
   };

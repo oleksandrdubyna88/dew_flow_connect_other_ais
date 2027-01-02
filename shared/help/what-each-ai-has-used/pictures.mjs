@@ -35,15 +35,15 @@ export async function pictures(kit) {
   const now = Date.now();
   const { usageTabHtml } = kit.from('roundsLog.js');
   const { VENDORS } = await vendorsOf(kit);
-  const prices = { 'gpt-5.6-sol': { inPerMillion: 2, outPerMillion: 10 } };
+  const prices = { 'gpt-5.6-sol': { inPerMillion: 2, outPerMillion: 10 }, 'gemini-3.1-pro': { inPerMillion: 1, outPerMillion: 6 } };
   const lines = ledger(now);
-  const turn = (hours) => ({ utc: new Date(now - hours * H).toISOString(), provider: 'gemini', model: 'gemini-3.1-pro', tokensIn: 42_000, tokensOut: 2_400, costUsd: 0.04, seconds: 21, outcome: 'ok', conversation: 'a', title: 'Which name is better?' });
-  const chat = { turns: [turn(3), turn(20), turn(50)], doors: [] };
+  const turn = (hours) => ({ utc: new Date(now - hours * H).toISOString(), provider: 'gemini', model: 'gemini-3.1-pro', tokensIn: 42_000, tokensOut: 2_400, costUsd: null, seconds: 21, outcome: 'ok', conversation: 'a', title: 'Which name is better?' });
+  const chat = { turns: [turn(3), turn(20), turn(50)], doors: [3, 20, 50].map((hours) => ({ utc: new Date(now - hours * H).toISOString(), door: 'choose', provider: 'gemini', model: 'gemini-3.1-pro' })) };
   const push = (rounds) => ({ type: 'usage', html: usageTabHtml(lines, 'week', VENDORS, prices, { chat, rounds }) });
 
   return {
     usage: { html: kit.log([], { messages: [push('')], tab: 'usage' }), width: 1000, height: 900 },
-    rounds: { html: kit.log([], { messages: [push(roundsBlock(kit, now, lines, prices))], tab: 'usage' }), width: 1100, height: 900, cut: '.rounds-block' },
+    rounds: { html: kit.log([], { messages: [push(roundsBlock(kit, now, lines, prices))], tab: 'usage' }), width: 1062, height: 900, cut: '.rounds-block' },
   };
 }
 

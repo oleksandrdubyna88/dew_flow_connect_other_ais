@@ -9,37 +9,37 @@
     "log:rounds": "**Rounds** shows one row for each review",
     "log:conversations": "**Conversations** shows your chats",
     "log:consultations": "**Consultations** shows each time",
-    "log:questions": "**Questions** shows each question",
-    "log:gates": "**Gates** shows the drawings",
+    "log:questions": "**Questions** shows the questions",
+    "log:gates": "**Gates** shows the design and architecture drawings",
     "log:usage": "**What each AI has used** shows tokens",
     "log:spots": "**What it keeps missing** counts",
     "log:team": "**Team server** is for an administrator"
   },
   "pictures": {
     "rounds": {
-      "width": 1100,
+      "width": 1080,
       "height": 450,
-      "page": "fddff6ebc1290984"
+      "page": "a40b75c3665ff6ec"
     },
     "opened": {
-      "width": 988,
-      "height": 401,
-      "page": "491d35c06d9680da"
+      "width": 943,
+      "height": 402,
+      "page": "288c824893a7cb9b"
     },
     "missing": {
       "width": 760,
       "height": 615,
-      "page": "f417f2826f218847"
+      "page": "4c1dcaa085fdaaf9"
     },
     "databases": {
       "width": 876,
       "height": 168,
-      "page": "d8db0354127ac1a2"
+      "page": "2078dd0db0d273cb"
     },
     "team": {
       "width": 900,
       "height": 712,
-      "page": "a9d0b511133f5d54"
+      "page": "0cda9a982e6bccc1"
     }
   }
 }
