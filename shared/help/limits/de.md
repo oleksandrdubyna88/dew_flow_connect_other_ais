@@ -1,26 +1,45 @@
-<!-- en: df1c48a51649 -->
-# Grenzen: wie viele gleichzeitig und wie lange auf jeden gewartet wird
+<!-- en: 2ffcde0cc882 -->
+<!-- words: Limit, Grenze, Zeitlimit, Zeitüberschreitung, timeout, Minuten, gleichzeitig, parallel, pro Anbieter, Rundenlimit, abgebrochen, rate limit, zu viele Anfragen, langsam, Wellen, Reviewers at once, Per vendor -->
+# Limits: wie viele gleichzeitig laufen und wie lange jeder braucht
 
 ## whatItIs
 
-**Reviewers at once** begrenzt den ganzen Fächer. **Per vendor** begrenzt einen Hersteller. **Reviewer timeout** — wie lange ein Reviewer laufen darf. **Round limit** — wie lange sie alle zusammen bekommen.
+Unter **Reviews › Limits** stehen vier Zahlen. Sie legen fest, wie viele Prüfer gleichzeitig laufen und wie lange sie brauchen dürfen.
+
+![limits] Die vier Limits mit ihren Standardwerten.
 
 ## why
 
-Eine Code-Runde mit zwei Herstellern sind acht Prozesse, die in derselben Sekunde starten wollen: die vier mitgelieferten Code-Rollen mal zwei Hersteller. Ohne Grenze treffen genau hier Prozesslimits des Systems, die Lock-Dateien der CLIs und die Herstellerlimits gleichzeitig ein — und jedes sieht aus wie ein Timeout, solange es nicht beim Namen genannt wird.
+Eine Runde kann viele Prüfer starten: jedes Modell mal jede Prüfrolle. Vier Rollen für Code und zwei Modelle ergeben acht. Würden alle acht auf einmal starten, wäre Ihr Rechner langsam, und die Anbieter würden einige davon ablehnen.
 
 ## setup
 
-Voreinstellung: drei gleichzeitig, zwei je Hersteller. Die Grenze je Hersteller existiert, weil ein Ratenlimit pro Hersteller gilt: eine einzige gemeinsame Grenze würde alle Plätze bereitwillig an einen vergeben.
+Für die meisten sind die Standardwerte richtig.
 
-Das Reviewer-Timeout sind zehn Minuten. Eine Code-Runde auf einem großen Diff braucht drei bis fünf.
+- **Reviewers at once** (Prüfer gleichzeitig): 3. So viele laufen zur selben Zeit, alle Anbieter zusammen.
+- **Per vendor** (pro Anbieter): 2. So viele davon dürfen zu einem Anbieter gehören. Damit kann ein langsamer Anbieter nicht alle Plätze belegen.
+- **Reviewer timeout, minutes** (Zeitlimit für einen Prüfer): 10. Nach dieser Zeit wird ein Prüfer beendet, und die Runde geht ohne ihn weiter.
+- **Round limit, minutes** (Limit der Runde): 0. Das Limit für die ganze Runde. 0 heißt, dass coai es selbst ausrechnet. Die Zeile unter dem Feld zeigt, wie viel das ungefähr ist.
 
-Das Round limit begrenzt eine ganze Runde statt eines einzelnen Reviewers, und es steht standardmäßig auf 0 — das heißt, es wird ausgerechnet statt geraten. Eine Runde schickt Ihre Hersteller mal ihre Rollen durch die Grenze oben, braucht also so viele Wellen, wie diese Division ergibt, und jede Welle darf ehrlich ein volles Reviewer-Timeout dauern: drei Hersteller, vier Code-Rollen und eine Grenze von drei sind vier Wellen, vierzig Minuten. Setzen Sie eine Zahl, überschreiben Sie das. Setzen Sie eine kleine, schneiden Sie in Reviewer, die noch nicht fertig sind — sie werden abgebrochen, ihre Befunde gehen verloren, und die Runde wird ohne sie entschieden.
+coai rechnet in Wellen. Acht Prüfer, drei auf einmal, ergeben drei Wellen. Jede Welle darf so lange dauern wie das Zeitlimit für einen Prüfer, also beträgt das Limit dreimal zehn Minuten. Eine kleine Zahl bei **Per vendor** kann mehr Wellen nötig machen. Die meisten Runden sind viel früher fertig.
+
+Eine Änderung gilt ab der nächsten Runde.
 
 ## usage
 
-Erhöhen Sie die gemeinsame Grenze auf einer Maschine mit freien Kernen und senken Sie sie auf dem Notebook, auf dem Sie nebenher arbeiten. Wer in Herstellerlimits läuft, senkt die Grenze JE HERSTELLER.
+- **Erhöhen Sie Reviewers at once** auf einem starken Rechner, wenn die Runden zu lange dauern.
+- **Senken Sie es**, wenn Ihr Rechner während einer Runde langsam wird.
+- **Senken Sie Per vendor**, wenn ein Anbieter oft zu viele Anfragen meldet.
+- **Erhöhen Sie Reviewer timeout**, wenn ein gutes Modell oft beendet wird, bevor es fertig ist.
+
+Ein Modell kann ein eigenes Zeitlimit haben: **Give up on one answer after, minutes** (nach so vielen Minuten nicht mehr auf eine Antwort warten) auf seiner Karte unter **Models**. Es gilt dann anstelle von Reviewer timeout. Ein Modell mit API-Schlüssel hat **max review time (minutes)**; das umfasst seine ganze Arbeit in einer Runde. Das Limit der Runde wächst mit diesen Zahlen nicht mit. Erhöhen Sie also auch **Round limit, minutes**, wenn Sie einem Modell viel mehr Zeit geben.
+
+Für Modelle auf Ihrer eigenen Grafikkarte gilt eine andere Regel: Jede Engine, zum Beispiel Ollama, bekommt immer nur einen Prüfer auf einmal. Den anderen nehmen diese Modelle keinen Platz weg. Auch Kimi bekommt nur einen Prüfer auf einmal.
 
 ## whatCanGoWrong
 
-Das Timeout tötet den ganzen Prozessbaum, nicht nur die CLI: die Kindprozesse eines Reviewers überleben ihn nicht.
+**Im Ergebnis steht, dass einem Prüfer die Zeit ausging.** Die Runde gibt trotzdem ein Urteil und nennt, wer gefehlt hat. Erhöhen Sie **Reviewer timeout, minutes**, oder geben Sie dem Modell weniger Denkaufwand. Hat niemand rechtzeitig geantwortet, lautet das Urteil `not_reviewed` (nicht geprüft). Die Prüfung ist damit nicht bestanden.
+
+**In der Zeile unter Round limit steht „shorter than one reviewer's … min — reviewers will be cut off“.** Ihre Zahl ist kleiner als das Zeitlimit eines einzigen Prüfers. Prüfer, die nicht fertig sind, werden beendet, und was sie gefunden haben, ist verloren. Setzen Sie das Limit wieder auf 0.
+
+**Eine Runde dauert sehr lange.** Öffnen Sie **Show review rounds** (Prüfrunden anzeigen), um zu sehen, welches Modell langsam ist. Schalten Sie es aus, oder geben Sie ihm ein eigenes Zeitlimit.

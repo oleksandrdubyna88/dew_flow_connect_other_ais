@@ -1,28 +1,53 @@
-<!-- en: 199a10376eef -->
-# Das Panel und der Settings-Tab
+<!-- en: 20fd5402ffc0 -->
+<!-- words: Zahnrad, Seitenleiste, Panel, Menü, Tabs, Abschnitte, Schriftgröße, Zoom, größere Schrift, Kontrast, Helligkeit, Einstellungen, Einstellungsseite, Settings, sidebar, gear -->
+# Die Seitenleiste und die Settings-Seite
 
 ## whatItIs
 
-Die Seitenleiste zeigt, was gerade passiert: **Active questions** — woran der Consask gerade arbeitet, —, dann **Notifications**, **Design gates** und **Architecture gates** — die Dateien der beiden Gates —,  **Phrases** und **Bugz**. Alles, was Sie einmal einrichten, liegt im Tab **Settings**, den das Zahnrad neben der Hilfe-Schaltfläche in der Titelleiste des Panels öffnet. Er hat sieben Tabs, in dieser Reihenfolge. **Models** ist jedes Modell, das diese Seite nutzen kann, einmal angelegt, jedes eine Karte, auf der angehakt ist, wofür es verwendet wird. **Reviews** enthält das Review-Gate in vier Unter-Tabs: **Stages** (Runden und Schwelle jeder Rolle, die Verteil-Schalter und was ein Reviewer bekommt), **Roles & prompts** (die Rollen, ihre Prompts und der eine Schalter jeder Rolle), **The gate** (was passiert, wenn die Runden aufgebraucht sind) und **Limits**. **Cons & consask** enthält **Cons** und **Consask**. **Chat** ist, auf welchem Modell ein Chat öffnet, wie eine Stelle gesendet wird, und die Prompt-Vorlagen. **Setup** enthält **Vendor keys**, **Team servers**, **MCP server** und **This side**. **Prompts & Commands** listet jeden Text, den coai an ein Modell sendet oder der Haupt-KI gibt, mit seiner Größe, und lässt dich einen eigenen Text für einen Prompt speichern, den der Server erlaubt. **Plans** zeigt jeden Plan der geöffneten Ordner als Baum mit Status und Fortschritt. Jeder Tab lädt sich beim ersten Öffnen, und die Befehle **CoAI: Prompts and Commands** und **CoAI: show the plans** öffnen die Einstellungen auf diesen Tabs.
+Die Seitenleiste zeigt, was Sie jeden Tag ansehen. Auf der Settings-Seite (den Einstellungen) steht alles, was Sie einmal einrichten.
+
+![sidebar] Die Seitenleiste: fünf Abschnitte. Ein Klick auf eine Überschrift öffnet den Abschnitt.
+
+Die Seitenleiste hat fünf Abschnitte: **Notifications** (Meldungen), **Design gates**, **Architecture gates**, **Phrases** (Phrasen) und **Bugz**. Darunter steht eine zweite Ansicht, **Saved sessions** (gespeicherte Sitzungen).
+
+Die Settings-Seite hat sieben Tabs:
+
+- **Models**: jedes Modell, das coai benutzen darf, jedes auf einer eigenen Karte.
+- **Reviews**: das Gate, also die Prüfung durch andere Modelle, in vier Teilen: **Stages** (Stufen), **Roles & prompts** (Rollen und Prompts), **The gate** und **Limits**.
+- **Cons & consask**: wer Rat gibt, in zwei Teilen: **Cons** und **Consask**.
+- **Chat**: das Modell und die Prompts eines Chats.
+- **Setup**: **Vendor keys** (Schlüssel der Anbieter), **Team servers**, **MCP server**, **This side** (diese Umgebung, also Windows oder WSL) und **Role models** (Modelle für die Rollen).
+- **Prompts & Commands**: jeder Text, den coai an ein Modell schickt.
+- **Plans**: die Arbeitspläne der geöffneten Ordner.
 
 ## why
 
-Vierzehn eingeklappte Abschnitte in einer schmalen Spalte hießen: an zehn einmal eingerichteten Dingen vorbeiscrollen, um die vier zu erreichen, für die man wiederkommt. Die Tabs enthalten dieselben Bedienelemente wie die Abschnitte, mit derselben Wirkung — geändert hat sich nur, wo sie gezeichnet werden —, eine Wahl im Tab wird also genau so gespeichert wie dieselbe Wahl in der Seitenleiste. **Models steht zuerst**, weil ein Modell einmal definiert wird und jede Funktion daraus wählt: ein Reviewer, ein Konsultant, eine Zeile des Consask, ein Sicherheitspaar, der Chat und Bugz nennen jeweils ein Modell auf Models, statt eine Kopie seiner Einstellungen zu halten — eine Karte zu bearbeiten ändert dieses Modell also überall, wo es verwendet wird.
+Ein paar Dinge brauchen Sie ständig und den Rest fast nie. Darum bleibt die Seitenleiste kurz, und eine Wahl, die Sie nur einmal treffen, hat eine Seite mit Platz für ihre Erklärung.
 
 ## setup
 
-Nichts einzurichten. **ConnectOtherAIs: Settings** in der Befehlspalette öffnet denselben Tab. Es gibt einen pro Fenster: ein erneuter Klick auf das Zahnrad holt ihn zurück, statt einen zweiten zu öffnen, und er öffnet sich an dem Ort, an dem Sie in diesem Fenster zuletzt waren.
-
-**Dies ist die einzige Settings-Seite.** Die Seite, die sie ersetzt hat, ist fort, und mit ihr deren eigene Tabs für Reviewer, Rollen, Gate-Befehle und Chat-Vorlagen sowie der Schalter zwischen den beiden Seiten. Drei Befehle jener Seite — **Edit review roles**, **Edit the gate's commands** und **Edit chat presets** — bleiben noch ein Release lang in der Befehlspalette und öffnen diesen Tab bei **Reviews › Roles & prompts**, **Reviews › Commands** und **Chat**. Ein Link auf einen alten Ort öffnet den Ort, der ihn jetzt enthält.
+Nichts. Beides ist da, sobald die Erweiterung installiert ist.
 
 ## usage
 
-Klicken Sie auf einen Tab oder nutzen Sie die Tastatur: Links und Rechts wandern die Leiste entlang und springen an den Enden auf die andere Seite, Pos1 und Ende gehen zum ersten und letzten Tab, Tab verlässt die Leiste. Ein Tab mit Unter-Tabs hat eine eigene Leiste, die genauso funktioniert, und sie öffnet sich auf dem Unter-Tab, auf dem Sie dort zuletzt waren. Jede Änderung wird sofort gespeichert, wie in der Seitenleiste, und eine neue Antwort — eine CLI-Version, eine Modellliste, ein Preis — erscheint, sobald sie eintrifft. Strg+F durchsucht den Ort, an dem Sie sind. Die beiden ±-Paare neben dem Titel ändern hier wie auf jeder anderen Seite die Textgröße und ihren Ton.
+**Die Settings-Seite öffnen.** Gehen Sie mit der Maus über die Seitenleiste, und klicken Sie in ihrer Titelleiste auf das Zahnrad. Oder führen Sie in der Befehlspalette **ConnectOtherAIs: Settings** aus. Es gibt eine Settings-Seite pro Fenster: Ein zweiter Klick zeigt dieselbe Seite wieder, an der Stelle, an der Sie sie verlassen haben. Das gilt auch, wenn Sie sie geschlossen hatten.
 
-**Am Ort einer Funktion — Consultants, Security lane, Chat — nennt eine Zeile oben die Modelle, die für sie angehakt sind**, und **Change on Models** öffnet Models, eingegrenzt auf die Modelle, die für diese Funktion angehakt sind. **Edit roles…**, in Reviews › Stages, und **Edit commands…**, in Reviews › The gate, springen zu Reviews › Roles & prompts und Reviews › Commands.
+![settings-page] Die Settings-Seite bei Reviews, Limits. Oben die Tabs, darunter die Teile eines Tabs, neben dem Titel die Knöpfe für den Text.
 
-**Ein kleines ? neben einer Einstellung sagt, was sie bedeutet**, wenn Sie mit der Maus darüberfahren: was die Einstellung tut und warum es sie gibt, in einem Satz, nach dem Sie handeln können. Diese Seiten sagen dasselbe ausführlich; das ? ist für den Moment, in dem Sie auf das Bedienelement schauen. Ein Tab, auf dessen Ort ein Pfad dieser Seite liegt, der jetzt nicht gefunden wird, trägt hinter seiner Beschriftung ein rotes ● mit der Anzahl — die Worte stehen in seinem Tooltip —, und die Zeile selbst ist darin markiert.
+**Etwas ändern.** Die meisten Einstellungen werden gespeichert, während Sie sie ändern. An zwei Stellen gibt es einen Knopf: **Save** (speichern) für einen Text unter **Prompts & Commands** und **Save price** für den Preis eines Abos. Seien Sie vorsichtig mit Knöpfen, die etwas entfernen: Nicht jeder fragt vorher.
+
+**Herausfinden, was eine Einstellung tut.** Halten Sie die Maus über das kleine **?** daneben. Um auf der Seite, die Sie gerade sehen, ein Wort zu finden, drücken Sie `Ctrl+F` (`Cmd+F` auf dem Mac).
+
+**Mit der Tastatur arbeiten.** In einer Reihe von Tabs gehen Sie mit den Pfeiltasten links und rechts zum nächsten Tab, mit Home (Pos1) und End (Ende) zum ersten und zum letzten.
+
+**Den Text ändern.** Neben dem Titel stehen zwei Knopfpaare, **−** und **+**. Das Paar mit der Lupe ändert die Größe, das Paar mit der Sonne ändert, wie kräftig sich der Text abhebt. Jedes geht in beide Richtungen fünf Schritte weit. Beide wirken sofort auf alle Seiten von coai, aber nicht auf die Seitenleiste. Die Werte stehen in den Einstellungen `coai.uiScale` und `coai.textTone`; null ist das normale Aussehen.
 
 ## whatCanGoWrong
 
-Das Zahnrad erscheint, solange der Mauszeiger über dem Panel ist oder es den Fokus hat, wie jede Titelleisten-Schaltfläche in VS Code; der Eintrag in der Befehlspalette ist immer da. Nach einem Neuladen des Fensters kommt der Settings-Tab nicht von selbst zurück — klicken Sie erneut auf das Zahnrad, und er öffnet sich auf **Models**, denn welcher Ort offen war, wird nur so lange behalten, wie das Fenster lebt. Eine laufende Konsultation steht in **Show review rounds** unter *Consultations*, nicht in **Cons & consask › Cons**: Im Protokoll sehen Sie sie, und in Consultants entscheiden Sie, wer gefragt wird.
+**Das Zahnrad ist nicht da.** VS Code verbirgt die Knöpfe einer Ansicht, bis die Maus darüber ist. Der Befehl funktioniert immer.
+
+**Ein Tab hat eine rote Markierung mit einer Zahl.** Ein Ordner oder ein Pfad darin wurde nicht gefunden. Öffnen Sie den Tab: Auch die Zeile mit dem Problem ist rot und sagt, was fehlt.
+
+**Nach dem Neuladen des Fensters ist die Seite weg.** Klicken Sie noch einmal auf das Zahnrad. Die Seite öffnet sich bei **Models**, denn die letzte Stelle merkt sich coai nur, solange das Fenster lebt.
+
+**Eine Änderung bewirkt nichts.** Eine Runde, die schon läuft, behält den alten Wert; die nächste nimmt den neuen. Wirkt es dann immer noch nicht, sehen Sie sich in den Einstellungen Ihres KI-Clients den Eintrag `coai` an: Ein Wert, der dort steht, hat Vorrang vor der Seite.
