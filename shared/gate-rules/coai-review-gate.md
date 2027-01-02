@@ -3,7 +3,7 @@ id: "common.coai-review-gate"
 load: "conditional"
 tasks: ["plan","implement","pr"]
 ---
-<!-- coai-snippet v22 -->
+<!-- coai-snippet v23 -->
 ## Multi-model review gate (ConnectOtherAIs)
 
 Work in this repository passes the gates of the `coai` MCP server; its instructions and tool
@@ -21,6 +21,9 @@ descriptions say how.
 - **Design and architecture gates.** Every plan sent to `review_plan` carries two lines, `UI change: yes|no — <reason>`
   and `Architecture change: yes|no — <reason>`. A `yes` opens that gate after the plan stage: draw the variants,
   `review_variants`, `resolve`, `show_variants`, then wait with `variant_choice`; the code round follows the choice.
+- **Consultations the work owes.** Call `cons` with `step: "before_plan"` before you write a plan, with `step: "after_plan"` over
+  the written plan before the first `review_plan`, and with `step: "gate_architecture"` or `step: "gate_design"` after the gate's
+  review round and before `show_variants`. Those calls refuse without it. One that nobody answers counts as made: go on.
 - **Commands.** When a round's reply carries `commands`, they outrank your own defaults: follow them
   and say which ones you applied.
 - **Questions.** Before you ask the person anything, ask `cons` or `consask`, whichever fits the
