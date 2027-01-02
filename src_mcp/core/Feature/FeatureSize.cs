@@ -15,6 +15,12 @@ public sealed record FeatureSize(int Prs, int Stories)
     /// </summary>
     public static readonly FeatureSize Default = new(3, 3);
 
+    /// <summary>Nothing is counted: the person switched the review off.</summary>
+    public bool IsOff => Prs <= 0 && Stories <= 0;
+
+    /// <summary>One pull request is enough, and every feature has one.</summary>
+    public bool IsEvery => Prs == 1;
+
     /// <summary>Whether a feature of this many pull requests and stories is reviewed.</summary>
     public bool IsReached(int prs, int stories) =>
         Reaches(prs, Prs) || Reaches(stories, Stories);

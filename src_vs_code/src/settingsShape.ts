@@ -27,6 +27,7 @@ import {
 import { DEFAULT_QCONSULT, QCONSULT_SETTINGS, QconsultSettings, qconsultEnv, qconsultSettingsFrom } from './qconsultSettings';
 import { ON_EXHAUSTED_CHOICES, type OnExhausted } from './onExhaustedPanel';
 import { onExhaustedEnv } from './onExhaustedWire';
+import { asFeatureReview, type FeatureReviewWhen, featureSizeOf } from './featureSize';
 import { GATE_LANGUAGE_KEY, type GateLanguage, gateLanguageOf } from './gateLanguage';
 import { GATE_PICKER_KEYS, type GatePicker, gatePickerOf } from './gatePicker';
 
@@ -153,9 +154,12 @@ export interface CoaiSettings {
   readonly conventionsSource: string;
 
   /**
-   * From how many merged pull requests, or stories, a feature is reviewed as a whole: either one is enough, 0 is not counted, and with both at 0
-   * no feature is reviewed (issue #1295). The server's `FeatureSize` holds the same rule and the same defaults.
+   * Which finished features are reviewed as a whole (issue #1295): the large ones, every one or none, and for the large ones how many merged pull
+   * requests or stories make one, each with its own tick. `featureSizeOf` turns the five into the server's two numbers.
    */
+  readonly featureReview: FeatureReviewWhen;
+  readonly featureCountPullRequests: boolean;
+  readonly featureCountStories: boolean;
   readonly featureMinPullRequests: number;
   readonly featureMinStories: number;
 
@@ -259,6 +263,9 @@ export const DEFAULTS: CoaiSettings = {
   onExhausted: 'auto',
   maxConcurrency: 3,
   maxPerProvider: 2,
+  featureReview: 'large',
+  featureCountPullRequests: true,
+  featureCountStories: true,
   featureMinPullRequests: 3,
   featureMinStories: 3,
   reviewerTimeoutMinutes: 10,
@@ -288,7 +295,7 @@ export type SettingsOverlay = Readonly<Record<string, unknown>>;
  */
 export const OVERLAID_SETTINGS: readonly string[] = [
   'vendors', 'rounds', 'thresholds', 'roleEnabled', 'onExhausted', 'maxConcurrency', 'maxPerProvider',
-  'featureMinPullRequests', 'featureMinStories',
+  'featureReview', 'featureCountPullRequests', 'featureMinPullRequests', 'featureCountStories', 'featureMinStories',
   'reviewerTimeoutMinutes', 'roundTimeoutMinutes', 'credsKey',
   'codeWorkspace',
   'designGatePicker', 'architectureGatePicker', 'gateLanguage',
@@ -396,8 +403,11 @@ export function settingsFrom(read: ConfigReader): CoaiSettings {
     onExhausted: asOnExhausted(read('onExhausted')),
     maxConcurrency: asPositive(read('maxConcurrency'), DEFAULTS.maxConcurrency),
     maxPerProvider: asPositive(read('maxPerProvider'), DEFAULTS.maxPerProvider),
-    featureMinPullRequests: asCount(read('featureMinPullRequests'), DEFAULTS.featureMinPullRequests),
-    featureMinStories: asCount(read('featureMinStories'), DEFAULTS.featureMinStories),
+    featureReview: asFeatureReview(read('featureReview')),
+    featureCountPullRequests: read('featureCountPullRequests') !== false,
+    featureCountStories: read('featureCountStories') !== false,
+    featureMinPullRequests: asPositive(read('featureMinPullRequests'), DEFAULTS.featureMinPullRequests),
+    featureMinStories: asPositive(read('featureMinStories'), DEFAULTS.featureMinStories),
     reviewerTimeoutMinutes: asPositive(read('reviewerTimeoutMinutes'), DEFAULTS.reviewerTimeoutMinutes),
     // `asCount`, not `asPositive`: zero is the meaningful value here — it means "derive it".
     roundTimeoutMinutes: asCount(read('roundTimeoutMinutes'), DEFAULTS.roundTimeoutMinutes),
@@ -533,11 +543,12 @@ export function envBlock(
   if (settings.reviewerTimeoutMinutes !== DEFAULTS.reviewerTimeoutMinutes) {
     env['COAI_REVIEWER_TIMEOUT_MINUTES'] = String(settings.reviewerTimeoutMinutes);
   }
-  if (settings.featureMinPullRequests !== DEFAULTS.featureMinPullRequests) {
-    env['COAI_FEATURE_MIN_PRS'] = String(settings.featureMinPullRequests);
+  const size = featureSizeOf(settings);
+  if (size.pullRequests !== DEFAULTS.featureMinPullRequests) {
+    env['COAI_FEATURE_MIN_PRS'] = String(size.pullRequests);
   }
-  if (settings.featureMinStories !== DEFAULTS.featureMinStories) {
-    env['COAI_FEATURE_MIN_STORIES'] = String(settings.featureMinStories);
+  if (size.stories !== DEFAULTS.featureMinStories) {
+    env['COAI_FEATURE_MIN_STORIES'] = String(size.stories);
   }
   if (settings.roundTimeoutMinutes !== DEFAULTS.roundTimeoutMinutes) {
     env['COAI_ROUND_TIMEOUT_MINUTES'] = String(settings.roundTimeoutMinutes);

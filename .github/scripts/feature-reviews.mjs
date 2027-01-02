@@ -18,8 +18,9 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { resolved } from './lib/resolved.mjs';
 
-/** The server's own default of COAI_FEATURE_MIN_PRS. */
+/** The server's own default of COAI_FEATURE_MIN_PRS. A person's other numbers stand in the line that the server wrote with them. */
 const LARGE = 3;
+const BY_SETTINGS = 'skipped by the settings';
 const GIT_TIMEOUT_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 20_000;
 const AT_ONCE = 6;
@@ -118,11 +119,11 @@ function mergedFor(issue, timeline) {
 
 /** The pull requests that a finished review of this issue named, one list for each line that counts. */
 function reviewsIn(issue, comments) {
-  const line = new RegExp(`^\`?coai feature review · #${issue} · (?:proceed|good_enough|not_reviewed) · PRs ((?:#\\d+ )+)· head [0-9a-f]+\`?\\s*$`, 'gm');
+  const line = new RegExp(`^\`?coai feature review · #${issue} · (proceed|good_enough|not_reviewed|skipped by the settings) · PRs ((?:#\\d+ )+)· head [0-9a-f]+\`?\\s*$`, 'gm');
 
   return comments
     .filter((comment) => TRUSTED.has(comment.author_association))
-    .flatMap((comment) => [...(comment.body ?? '').matchAll(line)].map((m) => new Set(numbers(m[1]))));
+    .flatMap((comment) => [...(comment.body ?? '').matchAll(line)].map((m) => ({ verdict: m[1], named: new Set(numbers(m[2])) })));
 }
 
 /** One issue: its pull requests and whether a review read all of them. Undefined for a number that is a pull request. */
@@ -134,18 +135,21 @@ async function feature(issue, waiting) {
   const pulls = [...new Set([...waiting, ...mergedFor(issue, timeline)])].sort((a, b) => a - b);
   const reviews = reviewsIn(issue, comments);
 
-  return { issue, pulls, seen: reviews.length > 0, reviewed: reviews.some((named) => pulls.every((pull) => named.has(pull))) };
+  // The newest line that names all of them: the person's numbers may have changed since an older one.
+  const whole = reviews.filter(({ named }) => pulls.every((pull) => named.has(pull))).at(-1);
+
+  return { issue, pulls, seen: reviews.length > 0, verdict: whole?.verdict };
 }
 
 const list = (pulls) => pulls.map((pull) => `#${pull}`).join(' ');
 
-function verdictOn({ issue, pulls, seen, reviewed }) {
+function verdictOn({ issue, pulls, seen, verdict }) {
   const said = `Feature #${issue} (${list(pulls)})`;
-  if (reviewed) {
-    return { said: `${said}: reviewed as a whole.` };
+  if (verdict) {
+    return { said: `${said}: ${verdict === BY_SETTINGS ? 'not reviewed as a whole, because your settings leave it out.' : 'reviewed as a whole.'}` };
   }
   if (pulls.length < LARGE) {
-    return { said: `${said}: no review of the whole feature. That is normal below ${LARGE} pull requests, unless it has ${LARGE} stories.` };
+    return { said: `${said}: no review of the whole feature. That is normal below ${LARGE} pull requests, unless it has ${LARGE} stories or your settings ask for less.` };
   }
 
   return { warns: true, said: seen

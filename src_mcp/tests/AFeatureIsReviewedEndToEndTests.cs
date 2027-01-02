@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CoaiMcp.Core.Feature;
 using CoaiMcp.Core.Findings;
 using CoaiMcp.Core.Rounds;
 using CoaiMcp.Runners.Processes;
@@ -227,7 +228,7 @@ public sealed class AFeatureIsReviewedEndToEndTests : IAsyncLifetime
     private PanelService Service(
         bool ticked = true, int minEpics = 3, IProcessLauncher? launcher = null, RoleGate? gate = null,
         int followUps = 3, TimeSpan? reviewerTimeout = null, bool secondVendor = false, int promptCapKib = 0,
-        TimeSpan? roundTimeout = null, Serilog.ILogger? log = null) =>
+        TimeSpan? roundTimeout = null, Serilog.ILogger? log = null, FeatureSize? size = null) =>
         new(
             new PanelSettings
             {
@@ -240,6 +241,7 @@ public sealed class AFeatureIsReviewedEndToEndTests : IAsyncLifetime
                 ReviewerTimeout = reviewerTimeout ?? TimeSpan.FromSeconds(30),
                 RateLimitBackoff = TimeSpan.FromMilliseconds(5),
                 FeatureMinEpics = minEpics,
+                FeatureMinSize = size ?? FeatureSize.Default,
                 FeatureSourceFollowUps = followUps,
                 RoundTimeout = roundTimeout ?? TimeSpan.Zero,
             },
@@ -414,8 +416,20 @@ public sealed class AFeatureIsReviewedEndToEndTests : IAsyncLifetime
 
         Text(answer, "verdict").Should().Be("skipped");
         Text(answer, "reviewers").Should().Contain("1 pull request(s) and 1 story(ies)").And.Contain("3 pull requests (COAI_FEATURE_MIN_PRS) or 3 stories (COAI_FEATURE_MIN_STORIES)");
-        Text(answer, "issueComment").Should().Contain("skipped");
+        Text(answer, "issueComment").Should().Contain("#1275 · skipped by the settings · PRs #10 ·", "the release reads this line and cannot read the settings");
         Prompts().Should().BeEmpty("nobody was asked");
+    }
+
+    /// <summary>A person who pressed Off, or Every feature, means the plans that stand in a file too.</summary>
+    [Fact]
+    public async Task OffAndEveryFeature_HoldForAPlanFileToo()
+    {
+        var off = Parse(await ReviewAsync(Service(size: new FeatureSize(0, 0))));
+        Text(off, "verdict").Should().Be("skipped");
+        Text(off, "reviewers").Should().Contain("switched the feature review off");
+        Prompts().Should().BeEmpty("three epics are large, and nobody was asked all the same");
+
+        Text(Parse(await ReviewAsync(Service(size: new FeatureSize(1, 0)), epics: TwoEpics)), "verdict").Should().Be("proceed", "two epics are few, and every feature is reviewed");
     }
 
     [Fact]

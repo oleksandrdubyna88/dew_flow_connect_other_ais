@@ -127,8 +127,10 @@ internal sealed class FeatureStage(
         };
     }
 
+    /// <summary>A plan file is measured by its epics, and "off" and "every feature" hold for it as for an issue.</summary>
     private string WhySmallPlan(FeatureEpics epics) =>
-        epics.Count < settings.FeatureMinEpics ? SkipReasons.TooFewEpics(epics.Count, settings.FeatureMinEpics) : string.Empty;
+        settings.FeatureMinSize.IsOff ? SkipReasons.FeatureReviewIsOff
+        : !settings.FeatureMinSize.IsEvery && epics.Count < settings.FeatureMinEpics ? SkipReasons.TooFewEpics(epics.Count, settings.FeatureMinEpics) : string.Empty;
 
     private string WhySmallFeature(FeatureEpics pulls) =>
         settings.FeatureMinSize.IsReached(pulls.Count, pulls.Stories) ? string.Empty : SkipReasons.SmallFeature(pulls, settings.FeatureMinSize);
@@ -183,13 +185,19 @@ internal sealed class FeatureStage(
             RolesPerVendor = Math.Max(1, settings.Rounds.EnabledRolesOf(Stage.FeatureReview).Count),
             SkipBecause = skip,
             FeatureBase = range.Hold,
-            IssueComment = verdict => Comment(call, range.Head, verdict),
+            IssueComment = verdict => Comment(call, range.Head, verdict == RoundRecord.Skipped && skip.Length > 0 ? SkippedByTheSettings : verdict),
             // The source turns (S3.2): what the round's deadline is scaled by, and what `WorkAsync` gives
             // each reviewer's conversation.
             FollowUps = settings.FeatureSourceFollowUps,
             RefuseBeforeBuilding = (loaded, sha) => Task.FromResult(
                 skip.Length > 0 ? string.Empty : WhyNotThisRound(loaded, sha, range.Hold, request.Again)),
         };
+
+    /// <summary>
+    /// What the line says for a feature that the person's own numbers leave out. The release road cannot read those numbers, and takes this for an answer;
+    /// a plain `skipped` means that nobody could review, and it still warns.
+    /// </summary>
+    private const string SkippedByTheSettings = "skipped by the settings";
 
     /// <summary>
     /// The line for the feature's issue: what was read and how it ended, and nothing of the plan, because an issue may be public. The release road of a

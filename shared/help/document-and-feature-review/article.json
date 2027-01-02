@@ -4,16 +4,19 @@
   "oldIds": [],
   "covers": {
     "place:reviews/stages": "under **Document stage** and **Feature stage**",
-    "setting:coai.featureMinPullRequests": "You change both numbers under **Feature stage**",
-    "setting:coai.featureMinStories": "You change both numbers under **Feature stage**",
+    "setting:coai.featureReview": "You choose which features are reviewed under **Feature stage**",
+    "setting:coai.featureCountPullRequests": "a number without its tick is not counted",
+    "setting:coai.featureMinPullRequests": "You change either number there",
+    "setting:coai.featureCountStories": "a number without its tick is not counted",
+    "setting:coai.featureMinStories": "You change either number there",
     "tool:review_document": "the server tool `review_document`",
     "tool:review_feature": "your AI calls `review_feature`"
   },
   "pictures": {
     "stages": {
       "width": 872,
-      "height": 522,
-      "page": "63a797b2e82f4875"
+      "height": 731,
+      "page": "666afb322db1f8fd"
     },
     "feature-round": {
       "width": 748,

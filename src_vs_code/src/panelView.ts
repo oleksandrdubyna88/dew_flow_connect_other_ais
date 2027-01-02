@@ -51,6 +51,7 @@ import { CoaiSettings, LANGUAGES, OnExhausted, enabledCodeRoles, keptPerSide, ro
 import { type GateAsker, type GatesRead, gatesBody, LOOK_BUTTON, type OtherGates } from './gatesList';
 import { HELP, HelpKey } from './help';
 import { DEFAULT_API_DIALECT, dialectChoices } from './apiRuntime';
+import { featureSizeBody } from './featureSizeView';
 import { featureNote, reviewsFeatures } from './featureGate';
 import { help, segmentedRadio } from './panelControls';
 import { allowedModelsFor, ModelChoice, RemoteProvenance, Runtime } from './models';
@@ -2307,7 +2308,7 @@ ${serverNotes(state, role)}
   // The fourth stage's own group (S2.1 of the feature-review plan): its role has a round, a budget
   // and a switch of its own, and drawing it among the code roles would count it into a fan-out it
   // takes no part in. The stage's vendor tick and its tool are epic 3's; this is what the seed forces.
-  const features = boxes(FEATURE_CODE);
+  const features = `${featureSizeBody(s)}\n${boxes(FEATURE_CODE)}`;
   // The fifth stage's group (issue #1136): the tests gate's role has its own budget and switch, and drawn among the code
   // roles it would be counted into a fan-out it takes no part in.
   const tests = boxes(TESTS_CODE);
@@ -2922,6 +2923,11 @@ ${MENU_SECTION_CSS}
                padding: 4px 8px; cursor: pointer; font-size: calc(12rem / 13); }
   .seg label.on { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
   .seg input { margin: 0; }
+  .feature-size { gap: 8px; margin-left: 12px; }
+  .feature-size .check { min-width: 92px; }
+  .feature-size input[type=number] { width: 72px; }
+  .examples { border-left: 3px solid var(--vscode-focusBorder); padding: 6px 12px; margin: 8px 0; line-height: 1.5; }
+  .examples .good { color: var(--vscode-charts-green); }
   .inline > label { flex: 1 1 auto; min-width: 0; margin-bottom: 0; }
   .inline > input[type="number"] { flex: 0 0 calc(64rem / 13); width: calc(64rem / 13); }
   /* Sixteen names, in a sidebar whose width is somebody else's choice: two columns where there is

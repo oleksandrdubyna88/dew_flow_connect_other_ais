@@ -52,9 +52,12 @@ internal static class SkipReasons
         + "(COAI_FEATURE_MIN_EPICS)";
 
     /// <summary>A feature that reached neither of the person's two numbers (issue #1295): both counts and both limits, so the reader can check them.</summary>
+    internal const string FeatureReviewIsOff =
+        "the person switched the feature review off: COAI_FEATURE_MIN_PRS and COAI_FEATURE_MIN_STORIES are both 0";
+
     internal static string SmallFeature(Core.Feature.FeatureEpics pulls, Core.Feature.FeatureSize least) =>
-        least is { Prs: 0, Stories: 0 }
-            ? "the person switched the feature review off: COAI_FEATURE_MIN_PRS and COAI_FEATURE_MIN_STORIES are both 0"
+        least.IsOff
+            ? FeatureReviewIsOff
             : $"a feature of {pulls.Count} pull request(s) and {pulls.Stories} story(ies) is covered by review_code; the feature gate runs from "
         + string.Join(" or ", new[] { (least.Prs, "pull requests (COAI_FEATURE_MIN_PRS)"), (least.Stories, "stories (COAI_FEATURE_MIN_STORIES)") }
             .Where(limit => limit.Item1 > 0).Select(limit => $"{limit.Item1} {limit.Item2}"));

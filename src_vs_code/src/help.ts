@@ -151,10 +151,12 @@ export const HELP = {
     'How many reviewer processes may run at the same time, across every vendor. Higher finishes a round sooner and loads the machine harder; each one is a full CLI.',
   maxPerProvider:
     'Of those, how many may belong to ONE vendor. Rate limits are per vendor: without this cap a single slow or throttled vendor would hold every slot and the others would wait behind it.',
+  featureReview:
+    'Which finished features are reviewed as a whole. Large features: from the numbers below. Every feature: also one small pull request. Off: no new review starts, and the record says skipped. Your AI calls the review for every finished feature, and the server decides by this setting.',
   featureMinPullRequests:
-    'A finished feature is reviewed as a whole when it has at least this many merged pull requests. The stories beside it count too, and one of the two is enough. 0 means that pull requests are not counted; with both numbers at 0 no feature is reviewed, and the record says skipped. Set it to 1 and every feature is reviewed.',
+    'A finished feature is large when it has at least this many merged pull requests. The stories below count too, and one of the two is enough. Without the tick pull requests are not counted.',
   featureMinStories:
-    'A finished feature is reviewed as a whole when it has at least this many stories, also when they came in one pull request. Your AI names the stories of each pull request, and the server counts a story once. 0 means that stories are not counted.',
+    'A finished feature is large when it has at least this many stories, also when they came in one pull request. Your AI names the stories of each pull request, and the server counts a story once. Without the tick stories are not counted.',
   reviewerTimeout:
     'How long one reviewer may take before its process is killed and the round records a timeout for it. A round with a missing reviewer still produces a verdict, and says who was missing.',
   roundTimeout:

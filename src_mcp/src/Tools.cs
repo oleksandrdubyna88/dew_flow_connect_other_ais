@@ -424,7 +424,7 @@ internal static class Tools
                     named twice counts once.
 
                     How large is large enough: three pull requests or three stories (the person's settings
-                    `COAI_FEATURE_MIN_PRS` and `COAI_FEATURE_MIN_STORIES`; 0 = not counted, both 0 = off). With
+                    `COAI_FEATURE_MIN_PRS` and `COAI_FEATURE_MIN_STORIES`; 0 = not counted, both 0 = off, 1 pull request = every feature). With
                     `planPath`: three epics.
 
                     No `open` first: the review is its own session. Run it from a checkout that holds the merged work — the

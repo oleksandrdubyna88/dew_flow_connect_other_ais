@@ -90,6 +90,8 @@ const CASES = [
     github({ comments: [comment(LINE('not_reviewed', '#10 #11 #12'))] }), /reviewed as a whole/],
   ['a line from before the last pull request', github({ comments: [comment(LINE('proceed', '#10 #11'))] }), /^::warning .*did not read all.*again: true/],
   ['a line that says skipped', github({ comments: [comment(LINE('skipped', '#10 #11 #12'))] }), WARNS],
+  ['a line that says the settings leave it out',
+    github({ comments: [comment(LINE('skipped by the settings', '#10 #11 #12'))] }), /^Feature #7 \(#10 #11 #12\): not reviewed as a whole, because your settings leave it out\.$/],
   ['a line that a stranger wrote', github({ comments: [comment(LINE('proceed', '#10 #11 #12'), 'NONE')] }), WARNS],
   ['a mere mention, another repository and an open pull request are not parts of it',
     github({ timeline: [merged(10, 'See #7'), merged(11, 'Refs #7', { repository: { full_name: 'x/y' } }), merged(15, 'Refs #7', { pull_request: { merged_at: null } })] }),
