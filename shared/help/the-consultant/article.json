@@ -2,6 +2,29 @@
   "group": "advice",
   "place": 10,
   "oldIds": [],
-  "covers": {},
-  "pictures": {}
+  "covers": {
+    "place:consultants": "Open **Cons & consask**, then **Cons**",
+    "place:consultants/consultant": "Open **Cons & consask**, then **Cons**",
+    "setting:coai.consultants": "**Claude Code asks**, **Codex asks**, **Gemini asks** or **Another client asks**",
+    "setting:coai.consultEnabled": "**Let an AI use cons**",
+    "setting:coai.consultTurns": "**Turns per consultation**",
+    "setting:coai.consultCallsPerSession": "**Calls per session**",
+    "setting:coai.consultIdleMinutes": "**Close an idle consultation after, minutes**",
+    "setting:coai.vibeHomesDirectory": "**Vibe and Kimi homes folder**",
+    "log:consultations": "on the tab **Consultations**",
+    "tool:cons": "This is called cons",
+    "tool:cons_close": "`cons_close`"
+  },
+  "pictures": {
+    "settings": {
+      "width": 872,
+      "height": 574,
+      "page": "fb8fad9350629ccb"
+    },
+    "limits": {
+      "width": 872,
+      "height": 479,
+      "page": "13cded1acce0cd52"
+    }
+  }
 }
