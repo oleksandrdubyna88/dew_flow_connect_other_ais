@@ -4,13 +4,13 @@
 
 ## whatItIs
 
-Ein Prüfer, der auf Ihrem eigenen Computer läuft: in Ollama, vLLM oder einer anderen Engine (dem Programm, das ein Modell ausführt), die das Format von OpenAI spricht. Er braucht kein Abo und keinen Schlüssel.
+Ein Prüfer, der auf Ihrem eigenen Computer läuft: in Ollama, vLLM oder einer anderen Engine (dem Programm, das ein Modell ausführt), die das Format von OpenAI versteht. Er braucht kein Abo und keinen Schlüssel.
 
 ![card] Ein lokales Modell unter **Models**. coai hat Ollama gefunden und zeigt, was dort installiert ist.
 
 ## why
 
-Eine Prüfung kostet nichts, und was das Modell liest, bleibt auf Ihrem Rechner. Die anderen Modelle unter **Models** schicken ihren Teil aber weiter an ihre Anbieter. Wenn Code Ihren Rechner nicht verlassen darf, schalten Sie alle anderen aus. Ein lokales Modell ist meistens schwächer als die großen Modelle der Anbieter. Es ist also gut neben ihnen, nicht an ihrer Stelle.
+Eine Prüfung kostet nichts, und was das Modell liest, bleibt auf Ihrem Rechner. Die anderen Modelle unter **Models** schicken ihren Teil aber weiter an ihre Anbieter. Wenn Code Ihren Rechner nicht verlassen darf, schalten Sie alle anderen aus. Ein lokales Modell ist meistens schwächer als die großen Modelle der Anbieter. Es ist also eine gute Ergänzung zu ihnen, aber kein Ersatz.
 
 Es kann Pläne, Code, Dokumente und Features prüfen, bei `cons` antworten, solche Fragen von `consask` beantworten, für die man weder Ihre Dateien noch das Internet braucht, und die Befunde von Bugz nach Wichtigkeit ordnen. In einem Chat kann es nicht antworten.
 
@@ -24,7 +24,7 @@ Es kann Pläne, Code, Dokumente und Features prüfen, bei `cons` antworten, solc
 
 Die Karte sucht auf diesem Rechner Ollama auf Port 11434 und vLLM auf Port 8000. Prüfungen ohne eingetragene Adresse gehen immer an Port 11434. Für vLLM oder für eine Engine auf einem anderen Port öffnen Sie also auf der Karte **Connection** (Verbindung) und geben die Adresse ein, zum Beispiel `http://127.0.0.1:8000/v1`.
 
-Mit **✓ Check** stellen Sie dem Modell zur Probe eine echte Frage.
+Mit **✓ Check** (prüfen) stellen Sie dem Modell zur Probe eine echte Frage.
 
 ## usage
 
@@ -33,9 +33,9 @@ Mehr ist nicht zu tun: Das Modell nimmt wie jedes andere an der nächsten Runde 
 - `⟳` fragt die Engine noch einmal, was sie hat. Klicken Sie darauf, wenn Sie ein Modell heruntergeladen oder die Engine gestartet haben. Sonst behält coai die letzte Liste eine Minute lang.
 - **Give up on one answer after, minutes** (nach so vielen Minuten nicht mehr auf eine Antwort warten) gibt einem langsamen Modell mehr Zeit als den anderen.
 
-Wählen Sie ein Modell, das einen langen Text auf einmal lesen kann. Der Plan oder die Änderungen, die Regeln und das Format der Antwort gehen alle in einer Anfrage hinaus. Passt das nicht hinein, lehnt die Engine ab. Mit **Largest prompt it reads, KiB** (größter Prompt, den es liest) auf der Karte bleibt das Modell aus Runden heraus, die zu groß für es sind.
+Wählen Sie ein Modell, das einen langen Text auf einmal lesen kann. Der Plan oder die Änderungen, die Regeln und das Format der Antwort werden alle zusammen in einer Anfrage geschickt. Ist sie zu lang, lehnt die Engine sie ab. Mit **Largest prompt it reads, KiB** (größter Prompt, den es liest) auf der Karte lässt coai das Modell bei Runden aus, die zu groß dafür sind.
 
-**What each AI has used** im Protokoll zählt seine Token. Die Kosten bleiben leer, außer Sie tragen unter **Price** einen eigenen Preis ein.
+**What each AI has used** (was jede KI verbraucht hat) im Protokoll zählt seine Token. Die Kosten bleiben leer, außer Sie tragen unter **Price** (Preis) einen eigenen Preis ein.
 
 ## whatCanGoWrong
 

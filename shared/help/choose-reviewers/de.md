@@ -25,7 +25,7 @@ Nach der Installation sind zwei Modelle da: Codex und Antigravity. Um eines hinz
 
 Setzen Sie dann unter **Use for** (verwenden für) die Häkchen für das, was das Modell tun soll: **reviews plans** (prüft Pläne), **reviews code** (Code), **reviews documents** (Dokumente), **reviews features** (Features), **cons**, **consask**, **chat**, **Bugz ranking** (ordnet die Befunde in Bugz). Kann ein Modell eine Aufgabe nicht übernehmen, ist das Kästchen grau, und die Karte sagt, warum. Ein Modell, das Code prüft, prüft auch Tests. Ein Modell, das Pläne prüft, prüft auch die Zeichnungen der Design- und Architektur-Gates. Modelle auf einem Team-Server tun keines von beidem.
 
-**Eine CLI vorbereiten** Sie mit den drei Knöpfen auf ihrer Karte. Jeder öffnet ein Terminal. Zum Installieren oder Aktualisieren drücken Sie dort Enter: Der Befehl steht schon da.
+**Eine CLI vorbereiten.** Dafür gibt es drei Knöpfe auf ihrer Karte. Jeder öffnet ein Terminal. Zum Installieren oder Aktualisieren drücken Sie dort Enter: Der Befehl steht schon da.
 
 - `▶` öffnet die CLI. Melden Sie sich dort an.
 - `⤓` installiert die CLI. Starten Sie unter Windows danach VS Code neu, damit es das neue Programm findet.
@@ -33,11 +33,11 @@ Setzen Sie dann unter **Use for** (verwenden für) die Häkchen für das, was da
 
 ## usage
 
-**Ein Modell ausprobieren.** **✓ Check** schickt dem Modell eine echte Frage. Das kostet Geld, darum fragt coai Sie vorher. Ein Schild auf der Karte sagt danach, ob es geantwortet hat, und wenn nicht, warum.
+**Ein Modell ausprobieren.** **✓ Check** (prüfen) schickt dem Modell eine echte Frage. Das kostet Geld, darum fragt coai Sie vorher. Ein Schild auf der Karte sagt danach, ob es geantwortet hat, und wenn nicht, warum.
 
-**Eine Karte kopieren** Sie mit **⧉ Duplicate**, zum Beispiel um dasselbe Modell auch mit anderem Denkaufwand zu haben. Klicken Sie oben auf den Namen einer Karte, um ihn zu ändern. Der Schalter links vom Namen schaltet ein Modell aus und behält seine Einstellungen. `✕` entfernt es.
+**Eine Karte kopieren** Sie mit **⧉ Duplicate** (duplizieren), zum Beispiel um dasselbe Modell auch mit anderem Denkaufwand zu haben. Klicken Sie oben auf den Namen einer Karte, um ihn zu ändern. Der Schalter links vom Namen schaltet ein Modell aus und behält seine Einstellungen. `✕` entfernt es.
 
-**Eine Karte finden** Sie mit dem Suchfeld, mit **Runs on** (läuft auf) und mit den Filterknöpfen. Ausgeschaltete Modelle sind verborgen, bis Sie das Häkchen bei **Show switched-off models** setzen.
+**Eine Karte finden** Sie mit dem Suchfeld, mit **Runs on** (läuft auf) und mit den Filterknöpfen. Ausgeschaltete Modelle sind verborgen, bis Sie das Häkchen bei **Show switched-off models** (ausgeschaltete Modelle zeigen) setzen.
 
 ![filters] Das Suchfeld und die Filter über den Karten.
 
@@ -45,17 +45,17 @@ Setzen Sie dann unter **Use for** (verwenden für) die Häkchen für das, was da
 
 - **Model**: das Modell dieses Anbieters. Mit **another model…** (anderes Modell) geben Sie selbst eine ID ein. Ein Modell mit API-Schlüssel hat den Knopf `≡`; er holt die Liste der Modelle, die Ihr Schlüssel benutzen darf.
 - **Effort** (Denkaufwand): wie lange das Modell nachdenkt. Bei Antigravity steckt der Denkaufwand im Namen des Modells. Manche Modelle mit API-Schlüssel haben auch einen Schalter **thinking** (nachdenken) und einen Link zurück zum Standard.
-- **Give up on one answer after, minutes** (nach so vielen Minuten nicht mehr auf eine Antwort warten): ein Zeitlimit nur für dieses Modell. Leer heißt: Es gilt das Limit aus **Reviews › Limits**. Ein Modell mit API-Schlüssel hat stattdessen **max review time (minutes)**. Eine solche Karte zeigt diese Felder erst, wenn `coai-mcp` über das Modell berichtet hat.
-- **Largest prompt it reads, KiB** (größter Prompt, den es liest): Ist der Text einer Runde größer, bleibt dieses Modell aus ihr heraus, und die Antwort sagt das. Leer heißt: kein Limit.
-- **Fast mode** (schneller Modus): für Codex auf seinem eigenen Dienst und für einige Opus-Modelle von Claude. **Off** verlangt die normale Stufe. **On** verlangt die schnelle Stufe; sie kostet das Zwei- bis Zweieinhalbfache. **As the CLI is set** überlässt es der CLI.
+- **Give up on one answer after, minutes** (nach so vielen Minuten nicht mehr auf eine Antwort warten): ein Zeitlimit nur für dieses Modell. Leer heißt: Es gilt das Limit aus **Reviews › Limits**. Ein Modell mit API-Schlüssel hat stattdessen **max review time (minutes)** (längste Prüfzeit in Minuten). Eine solche Karte zeigt diese Felder erst, wenn `coai-mcp` Angaben zu dem Modell geliefert hat.
+- **Largest prompt it reads, KiB** (größter Prompt, den es liest): Ist der Text einer Runde größer, wird dieses Modell in der Runde ausgelassen, und die Antwort sagt das. Leer heißt: kein Limit.
+- **Fast mode** (schneller Modus): für Codex auf seinem eigenen Dienst und für einige Opus-Modelle von Claude. **Off** (aus) verlangt den normalen Tarif. **On** (ein) verlangt den schnellen Tarif; er kostet das Zwei- bis Zweieinhalbfache. **As the CLI is set** (wie in der CLI eingestellt) überlässt es der CLI.
 - **stream the answer** (Antwort laufend übertragen): nur für ein Modell mit API-Schlüssel. Manche Modelle antworten nur so. Es hilft auch, wenn ein Server auf dem Weg eine Verbindung trennt, auf der lange nichts kommt.
-- **System prompt**: Ihre eigenen Anweisungen für dieses Modell, höchstens 8192 Byte. Normal ist leer.
+- **System prompt**: Ihre eigenen Anweisungen für dieses Modell, höchstens 8192 Byte. Normalerweise bleibt das Feld leer.
 
 **Connection** (Verbindung) enthält die Adresse eines Dienstes, seinen **dialect** (die Art der Schnittstelle) und den Pfad einer CLI. Lassen Sie den Pfad leer, dann findet coai das Programm selbst. Unter WSL kann es aus Versehen das Windows-Programm finden; geben Sie dann den Pfad des Linux-Programms ein.
 
 **Price** (Preis) enthält Dollar pro Million Token. Leer heißt: Es gilt der veröffentlichte Listenpreis, wenn es einen gibt. coai braucht ihn nur, um Kosten auszurechnen, und kennzeichnet eine solche Summe mit `~`. Meldet der Anbieter die Kosten selbst, steht diese Zahl da. Bei einem Team-Server gibt es hier keinen Preis.
 
-**Ihre Einstellungen aus der Zeit vor dem Katalog.** Ältere Versionen hatten getrennte Listen für Prüfer, Berater und Chat-Modelle. coai hat sie von selbst nach **Models** übernommen. Um das rückgängig zu machen, führen Sie **ConnectOtherAIs: Restore settings from before the catalog** aus. Der Befehl nennt die Einstellungen, die er ändert, und fragt einmal nach.
+**Ihre Einstellungen aus der Zeit vor dem Katalog.** Ältere Versionen hatten getrennte Listen für Prüfer, Berater und Chat-Modelle. coai hat sie von selbst nach **Models** übernommen. Um das rückgängig zu machen, führen Sie **ConnectOtherAIs: Restore settings from before the catalog** (Einstellungen von vor dem Katalog wiederherstellen) aus. Der Befehl nennt die Einstellungen, die er ändert, und fragt einmal nach.
 
 ## whatCanGoWrong
 
@@ -63,15 +63,15 @@ Setzen Sie dann unter **Use for** (verwenden für) die Häkchen für das, was da
 
 **Auf der Karte steht „cannot review“.** Meistens ist die CLI nicht installiert oder nicht angemeldet, oder ein Schlüssel fehlt.
 
-**Ein Modell lässt sich nicht ausschalten oder entfernen.** Es ist das einzige, das Pläne oder Code prüft. Schalten Sie zuerst ein anderes dafür ein. Wenn Sie ein Modell entfernen, das `cons` oder `consask` benutzt, wählen Sie dort ein anderes.
+**Ein Modell lässt sich nicht ausschalten oder entfernen.** Es ist das einzige, das Pläne oder Code prüft. Schalten Sie zuerst ein anderes dafür ein. Wenn Sie ein Modell entfernen, das von `cons` oder `consask` benutzt wird, wählen Sie dort ein anderes.
 
-**✓ Check ist grau.** Eine Probe läuft noch, oder das Modell lässt sich so nicht ausprobieren: ein Modell auf einem Team-Server oder die eingestellte Gemini CLI. Ist Ihr `coai-mcp` zu alt für diese Art von Modell, nennt der Tooltip die Version, die Sie brauchen.
+**✓ Check ist grau.** Eine Probe läuft noch, oder das Modell lässt sich so nicht ausprobieren: ein Modell auf einem Team-Server oder die alte Gemini CLI, die es nicht mehr gibt. Ist Ihr `coai-mcp` zu alt für diese Art von Modell, nennt der Tooltip die Version, die Sie brauchen.
 
 **Vibe oder Kimi läuft nicht.** coai führt beide nur unter Windows und unter WSL2 aus.
 
 **Kimi antwortet, dass es beschäftigt ist.** Schließen Sie das Kimi, das Sie selbst offen haben. Alle Prüfungen einer Kimi-Karte laufen nacheinander. Zeigt die Karte **Clear the stuck Kimi marker** (hängen gebliebene Kimi-Markierung löschen) und läuft kein Kimi, klicken Sie darauf.
 
-**Vibe meldet unter Windows, dass sein Ordnerpfad zu lang ist.** Vibe und Kimi legen ihre Sitzungsdateien in einem eigenen Ordner ab. Legen Sie auf einem lokalen Laufwerk einen Ordner mit kurzem Pfad an, zum Beispiel `C:\vh`, und tragen Sie ihn in **Vibe and Kimi homes folder** unter **Cons & consask › Cons** ein.
+**Vibe meldet unter Windows, dass sein Ordnerpfad zu lang ist.** Vibe und Kimi legen ihre Sitzungsdateien in einem eigenen Ordner ab. Legen Sie auf einem lokalen Laufwerk einen Ordner mit kurzem Pfad an, zum Beispiel `C:\vh`, und tragen Sie ihn in **Vibe and Kimi homes folder** (Ordner für Vibe und Kimi) unter **Cons & consask › Cons** ein.
 
 **Kimi startet nicht, weil sein Anmeldeordner auf einem Netzlaufwerk liegt.** Ein anderer Rechner könnte Sie dort abmelden. Verschieben Sie den Ordner auf ein lokales Laufwerk. Wenn Sie Kimi nie auf einem anderen Rechner benutzen, setzen Sie auf der Karte unter **Connection** das Häkchen bei **Allow a Kimi sign-in on network storage** (Kimi-Anmeldung auf Netzlaufwerk erlauben).
 

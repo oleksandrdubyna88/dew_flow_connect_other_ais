@@ -4,7 +4,7 @@
 
 ## whatItIs
 
-Diese Seiten erklären jeden Teil von coai, jeden in einem eigenen Artikel. Ihre KI kann dieselben Artikel lesen.
+Diese Seiten erklären alle Teile von coai. Jeder Teil hat einen eigenen Artikel. Ihre KI kann dieselben Artikel lesen.
 
 ![index] Die erste Seite: die Gruppen, jeder Artikel mit seinen ersten Sätzen und oben das Suchfeld.
 
@@ -16,13 +16,13 @@ Das kleine **?** neben einer Einstellung enthält nur ein paar Zeilen. Hier ist 
 
 Nichts. Klicken Sie auf das gelbe **?** in der Titelleiste der coai-Seitenleiste, oder führen Sie in der Befehlspalette **ConnectOtherAIs: Help** aus.
 
-**Sprache.** Die Liste ganz oben bietet fünf Sprachen an: Englisch, Russisch, Ukrainisch, Deutsch und Spanisch. Sie ändert nur diese Seiten, und Ihre Wahl wird in `coai.helpLanguage` gespeichert. In welcher Sprache ein Modell Ihnen im Chat antwortet, stellen Sie an anderer Stelle ein: mit **Answer in** (antworten auf) im Tab **Chat** der Settings-Seite. Den alten Übersetzer von coai gibt es nicht mehr: Ihre KI spricht mit anderen Modellen Englisch und erklärt Ihnen deren Antworten in Ihrer Sprache.
+**Sprache.** Die Liste ganz oben bietet fünf Sprachen an: Englisch, Russisch, Ukrainisch, Deutsch und Spanisch. Sie ändert nur diese Seiten, und Ihre Wahl wird in `coai.helpLanguage` gespeichert. In welcher Sprache ein Modell Ihnen im Chat antwortet, stellen Sie an anderer Stelle ein: mit **Answer in** (Sprache der Antwort) im Tab **Chat** der Settings-Seite. Den alten Übersetzer von coai gibt es nicht mehr: Ihre KI spricht mit anderen Modellen Englisch und erklärt Ihnen deren Antworten in Ihrer Sprache.
 
 **Text.** **−** und **+** neben der Lupe ändern die Größe der Schrift. Das Paar neben der Sonne macht sie blasser oder kräftiger. Beides wirkt auf alle Seiten von coai.
 
 ## usage
 
-- **Suchen.** Geben Sie ein paar Wörter ein. Ein Artikel bleibt in der Liste, wenn er alle diese Wörter enthält, im Titel oder irgendwo im Text. Auch die Meldungen für Ihre KI werden durchsucht, die langen Prompts aber nicht: Öffnen Sie dafür deren Artikel, und drücken Sie `Ctrl+F` (`Cmd+F` auf dem Mac).
+- **Suchen.** Geben Sie ein paar Wörter ein. Ein Artikel bleibt in der Liste, wenn er alle diese Wörter enthält, im Titel oder irgendwo im Text. Auch die Meldungen für Ihre KI werden durchsucht, die langen Prompts aber nicht: Öffnen Sie dafür deren Artikel, und drücken Sie `Ctrl+F` (Strg+F; auf dem Mac `Cmd+F`).
 - **Einen Artikel öffnen** Sie mit einem Klick. **Zurück** führt zur Liste, und Ihre Wörter stehen noch im Suchfeld.
 - **Ein Bild in voller Größe sehen.** Klicken Sie darauf. Ein weiterer Klick schließt es.
 - **Mit der Tastatur arbeiten.** `Tab` geht durch die Liste, `Enter` öffnet einen Artikel, `Escape` schließt erst ein Bild und dann den Artikel.

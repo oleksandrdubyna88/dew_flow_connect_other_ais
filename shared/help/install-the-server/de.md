@@ -4,9 +4,9 @@
 
 ## whatItIs
 
-Die Prüfungen erledigt `coai-mcp`, ein kleines Programm, das Ihr KI-Assistent startet und mit dem er spricht. Diese Erweiterung ist der Bildschirm dazu. Solange `coai-mcp` nicht installiert ist, wird nichts geprüft.
+Die Prüfungen erledigt `coai-mcp`, ein kleines Programm, das Ihr KI-Assistent startet und mit dem er spricht. Diese Erweiterung ist die Oberfläche dazu. Solange `coai-mcp` nicht installiert ist, wird nichts geprüft.
 
-coai besteht aus zwei Teilen mit je eigener Version: dieser Erweiterung und `coai-mcp`. Die Erweiterung aktualisiert VS Code. `coai-mcp` aktualisieren Sie mit einem Knopf in dieser Erweiterung.
+coai besteht aus zwei Teilen mit je eigener Version: dieser Erweiterung und `coai-mcp`. Die Erweiterung wird von VS Code aktualisiert, `coai-mcp` mit einem Knopf in dieser Erweiterung.
 
 ## why
 
@@ -14,7 +14,7 @@ Eine Prüfung dauert Minuten, startet die Werkzeuge anderer Anbieter und darf ni
 
 ## setup
 
-**Installieren.** Öffnen Sie **Settings** (die Einstellungen), das Zahnrad oben in der ConnectOtherAIs-Seitenleiste, und dann **Setup › MCP server**. Klicken Sie auf **Install coai-mcp**. Der Befehl **ConnectOtherAIs: Install the MCP server…** macht dasselbe; Sie finden ihn auch im Menü `⋯` der Seitenleiste.
+**Installieren.** Öffnen Sie **Settings** (die Einstellungen), das Zahnrad oben in der ConnectOtherAIs-Seitenleiste, und dann **Setup › MCP server**. Klicken Sie auf **Install coai-mcp** (coai-mcp installieren). Der Befehl **ConnectOtherAIs: Install the MCP server…** macht dasselbe; Sie finden ihn auch im Menü `⋯` der Seitenleiste.
 
 ![menu] Zeichnung: das Menü ⋯ der ConnectOtherAIs-Seitenleiste.
 
@@ -30,11 +30,11 @@ Andere Einträge in diesen Dateien bleiben, wie sie sind. Vor jeder Änderung wi
 
 **Den KI-Client neu starten.** Er liest seine Liste der Server nur beim Start.
 
-**Von Hand eintragen.** Nach einer Installation liegt ein Konfigurationsblock in Ihrer Zwischenablage. **ConnectOtherAIs: Copy the MCP config block** kopiert ihn noch einmal. Fügen Sie ihn einmal in die Konfigurationsdatei Ihres Clients ein. In die `.mcp.json` eines Projekts passt er so, wie er ist. In `.vscode/mcp.json` muss der äußere Name `servers` heißen, nicht `mcpServers`.
+**Von Hand eintragen.** Nach einer Installation liegt ein Konfigurationsblock in Ihrer Zwischenablage. **ConnectOtherAIs: Copy the MCP config block** (Konfigurationsblock kopieren) kopiert ihn noch einmal. Fügen Sie ihn einmal in die Konfigurationsdatei Ihres Clients ein. In die `.mcp.json` eines Projekts passt er so, wie er ist. In `.vscode/mcp.json` muss der äußere Name `servers` heißen, nicht `mcpServers`.
 
 ## usage
 
-**Setup › MCP server** zeigt, welche Version installiert und welche veröffentlicht ist. Gibt es eine neuere, erscheint der Knopf **Update coai-mcp**. coai sucht höchstens alle halbe Stunde nach einer neuen Version; **Check again** (noch einmal nachsehen) sucht sofort. Wenn Sie coai in einem Fenster zum ersten Mal benutzen und es eine neuere Version gibt, bietet auch eine Meldung **Install it** (installieren) an.
+**Setup › MCP server** zeigt, welche Version installiert und welche veröffentlicht ist. Gibt es eine neuere, erscheint der Knopf **Update coai-mcp** (coai-mcp aktualisieren). coai sucht höchstens alle halbe Stunde nach einer neuen Version; **Check again** (noch einmal nachsehen) sucht sofort. Wenn Sie coai in einem Fenster zum ersten Mal benutzen und es eine neuere Version gibt, bietet auch eine Meldung **Install it** (installieren) an.
 
 ![server] Eine neuere Version ist veröffentlicht: Der Knopf installiert sie.
 
@@ -56,14 +56,14 @@ Windows und WSL sind zwei Umgebungen auf einem PC. Jede hat ihr eigenes `coai-mc
 
 **Der Assistent zeigt die Werkzeuge von coai nicht an.** Starten Sie ihn neu. Hilft das nicht, sehen Sie in die Tabelle **MCP clients**. Ein Eintrag für ein einzelnes Projekt hat Vorrang vor dem Eintrag für den Rechner. Nennt er einen alten Pfad, korrigieren oder löschen Sie ihn, in `.mcp.json` oder unter `projects` in `~/.claude.json`.
 
-**Eine Meldung sagt, dass coai-mcp einen KI-Client nicht einrichten konnte.** Sie nennt den Client und den Grund. Beheben Sie ihn, laden Sie dann das Fenster neu, und öffnen Sie die coai-Seitenleiste: coai versucht es noch einmal.
+**Eine Meldung sagt, dass coai-mcp einen KI-Client nicht einrichten konnte.** Sie nennt den Client und den Grund. Beheben Sie die Ursache, laden Sie dann das Fenster neu, und öffnen Sie die coai-Seitenleiste: coai versucht es noch einmal.
 
 **Das Update meldet, dass die Datei in Benutzung ist.** Unter Windows hält ein laufender KI-Client `coai-mcp` geöffnet. Beenden Sie den Client, und klicken Sie noch einmal auf den Knopf.
 
-**Die Installation ist fertig, aber kein Konfigurationsblock wurde kopiert.** Der Datenordner konnte nicht gespeichert werden. Führen Sie **ConnectOtherAIs: Change where your data lives** aus, wählen Sie einen Ordner, und kopieren Sie dann den Block.
+**Die Installation ist fertig, aber kein Konfigurationsblock wurde kopiert.** Der Datenordner konnte nicht gespeichert werden. Führen Sie **ConnectOtherAIs: Change where your data lives** (anderen Datenordner wählen) aus, wählen Sie einen Ordner, und kopieren Sie dann den Block.
 
 **Die Seite meldet, dass die veröffentlichte Version nicht gelesen werden konnte.** GitHub hat nicht geantwortet. Eine installierte Version arbeitet weiter. Ist noch keine installiert, erscheint der Knopf zum Installieren erst, wenn GitHub antwortet. Klicken Sie später auf **Check again**.
 
-**Die Seite meldet, dass coai-mcp nicht über seine Prüfer berichten konnte.** Dann kann keine Karte unter **Models** sagen, ob ihr Modell laufen würde. Meistens hilft ein Update.
+**Die Seite meldet, dass coai-mcp keine Angaben zu seinen Prüfern liefern konnte.** Dann kann keine Karte unter **Models** sagen, ob ihr Modell laufen würde. Meistens hilft ein Update.
 
 **Für dieses System gibt es keine Version.** Es gibt Versionen für Windows, Linux und macOS, jeweils für `x64` und `arm64`. Auf jedem anderen System bricht die Installation ab und sagt das auch.

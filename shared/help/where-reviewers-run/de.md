@@ -6,13 +6,13 @@
 
 Ein Prüfer bekommt normalerweise einen Text und sonst nichts: den Plan oder die Änderungen und dazu die Regeln Ihres Projekts. Ihren Ordner sieht er nicht.
 
-Für Code können Sie ihm mehr geben: mit **What a reviewer gets** (was ein Prüfer bekommt) unter **Reviews › Stages**.
+Für Code können Sie ihm mehr geben: mit **What a reviewer gets** (was ein Prüfer bekommt) unter **Reviews › Stages** (Prüfungen › Stufen).
 
 ![choice] Die Auswahl für Code-Prüfungen.
 
 ## why
 
-In unserem Test mit einer Änderung fand jedes Modell der Anbieter mit dem Text allein mehr und las dabei nur ein Drittel bis die Hälfte der Token. Liegt das ganze Projekt offen vor ihm, verbringt ein Modell seine Mühe damit, sich umzusehen.
+In unserem Test mit einer Änderung fand jedes Modell, das bei einem Anbieter läuft, mit dem Text allein mehr und las dabei nur ein Drittel bis die Hälfte der Token. Liegt das ganze Projekt offen vor ihm, verwendet ein Modell zu viel Kraft darauf, sich umzusehen.
 
 Manchmal lässt sich eine Änderung aber nur zusammen mit dem Code um sie herum beurteilen. Dann helfen die Dateien.
 

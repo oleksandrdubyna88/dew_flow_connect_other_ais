@@ -6,13 +6,13 @@
 
 Eine Prüfrolle ist eine Frage, die ein Prüfer bekommt, zum Beispiel „Ist diese Änderung sicher?“. coai bringt elf Rollen mit. Sie können deren Fragen umschreiben, Rollen ausschalten und eigene hinzufügen.
 
-Sie finden die Rollen unter **Reviews › Roles & prompts**. **Edit roles…** (Rollen bearbeiten) unter **Reviews › Stages** führt an dieselbe Stelle, ebenso der Befehl **ConnectOtherAIs: Edit review roles**.
+Sie finden die Rollen unter **Reviews › Roles & prompts** (Prüfungen › Rollen und Prompts). **Edit roles…** (Rollen bearbeiten) unter **Reviews › Stages** (Stufen) führt an dieselbe Stelle, ebenso der Befehl **ConnectOtherAIs: Edit review roles**.
 
 ![role] Eine selbst hinzugefügte Rolle mit ihrer eigenen Frage.
 
 ## why
 
-Die Rollen, die coai mitbringt, fragen das, was beim Programmieren meistens wichtig ist. Vielleicht brauchen Sie etwas anderes: einen Text mit einer Liste von Anforderungen vergleichen, Bewerbungen für eine Stelle vergleichen, eine Produktbeschreibung lesen lassen, bevor sie veröffentlicht wird. Dann schreiben Sie die Frage selbst.
+Die Rollen, die coai mitbringt, fragen das, was man beim Programmieren meistens wissen möchte. Vielleicht brauchen Sie etwas anderes: einen Text mit einer Liste von Anforderungen vergleichen, Bewerbungen für eine Stelle vergleichen, eine Produktbeschreibung lesen lassen, bevor sie veröffentlicht wird. Dann schreiben Sie die Frage selbst.
 
 Runden, Limits und Urteile funktionieren für Ihre Rollen genauso. Nur die Frage ist anders.
 
@@ -29,11 +29,11 @@ Runden, Limits und Urteile funktionieren für Ihre Rollen genauso. Nur die Frage
 
 **Jede Stufe hat ihre Rollen:**
 
-- **Plan stage** (Planstufe): Plan review.
-- **Code stage**: Conventions, Architecture, Security & reliability, Performance & UX-DX.
-- **Document stage** (Dokumentstufe): The document, Summary. Hierher gehören Ihre Rollen für Dokumente: Wählen Sie die Stufe **Code review**, und entfernen Sie das Häkchen bei **A programming task**. Die Rolle wandert dann in diese Stufe.
-- **Feature stage** (Feature-Stufe): The feature. Sie liest am Ende eine große Änderung als Ganzes.
-- **Tests stage** (Teststufe): The tests. Sie liest die Tests einer Änderung, nach der Code-Stufe.
+- **Plan stage** (Planstufe): Plan review (Prüfung des Plans).
+- **Code stage**: Conventions (Konventionen), Architecture (Architektur), Security & reliability (Sicherheit und Zuverlässigkeit), Performance & UX-DX (Geschwindigkeit und gute Bedienbarkeit).
+- **Document stage** (Dokumentstufe): The document (das Dokument), Summary (Zusammenfassung). Hierher gehören Ihre Rollen für Dokumente: Wählen Sie die Stufe **Code review** (Code-Prüfung), und entfernen Sie das Häkchen bei **A programming task**. Die Rolle wandert dann in diese Stufe.
+- **Feature stage** (Feature-Stufe): The feature (das Feature). Sie liest am Ende eine große Änderung als Ganzes.
+- **Tests stage** (Teststufe): The tests (die Tests). Sie liest die Tests einer Änderung, nach der Code-Stufe.
 - **Architecture gate** und **Design gate**: Sie lesen die Varianten, die Ihre KI gezeichnet hat, bevor Sie eine auswählen.
 
 In jeder dieser Stufen dürfen höchstens fünf Rollen aktiv sein. Unter **Reviews › Stages** stehen für jede Rolle die Zahl der Runden und die Grenze für die Befunde.
@@ -44,11 +44,11 @@ Alles wird beim Tippen gespeichert. Einen Knopf zum Speichern gibt es nicht, und
 
 **Eine unserer Fragen umschreiben.** Öffnen Sie die Rolle, und schreiben Sie in das leere Feld eines Prompts. Ihr Text ersetzt unseren. **Restore** (wiederherstellen) holt unseren zurück. **Name**, **Stage** und **A programming task** können Sie bei diesen Rollen nicht ändern.
 
-**Mehrere Prompts für eine Rolle.** **Add a prompt** fügt eine weitere Frage mit Namen und Notiz hinzu. Eine Rolle stellt immer ihren ersten Prompt. Die anderen werden nur aufbewahrt. **Remove** neben einem Prompt löscht ihn sofort, ohne Rückfrage.
+**Mehrere Prompts für eine Rolle.** **Add a prompt** fügt eine weitere Frage mit Namen und Notiz hinzu. Eine Rolle benutzt immer ihren ersten Prompt. Die anderen werden nur aufbewahrt. **Remove** (entfernen) neben einem Prompt löscht ihn sofort, ohne Rückfrage.
 
-**Eine Rolle ausschalten** Sie mit **Active**. Ihre Texte bleiben erhalten.
+**Eine Rolle ausschalten.** Entfernen Sie das Häkchen bei **Active**. Ihre Texte bleiben erhalten.
 
-**Eine eigene Rolle entfernen** Sie mit **Remove this role**. coai fragt vorher, weil die Prompts mit gelöscht werden. Befunde aus alten Runden bleiben.
+**Eine eigene Rolle entfernen** Sie mit **Remove this role** (diese Rolle entfernen). coai fragt vorher, weil die Prompts mit gelöscht werden. Befunde aus alten Runden bleiben.
 
 ## whatCanGoWrong
 

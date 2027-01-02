@@ -1,22 +1,65 @@
-<!-- en: 67096818567a -->
-# Unter der Haube: das Protokoll, dem Ihre KI folgt
+<!-- en: 46613ba3a26c -->
+<!-- words: mcp, Werkzeuge, Tools, Prompts, Protokoll, Ablauf, Reihenfolge, open, resolve, Urteil, verdict, proceed, revise, not_reviewed, good_enough, status, providers, help, Gate, Befund, annehmen, ablehnen -->
+# Unter der Haube: wie Ihre KI mit coai spricht
 
 ## whatItIs
 
-Zwölf Werkzeuge in fester Reihenfolge. `open` öffnet eine Sitzung für Repository und Branch. `review_plan` schickt den Plan an alle Reviewer. `resolve` hält für JEDEN Befund fest, ob er angenommen oder abgelehnt wurde. `review_code` tut dasselbe für das Diff, mit vier Rollen je Hersteller. `review_document` ist das andere Tor — ein DOKUMENT statt eines Diffs, ohne Planrunde davor und mit einer eigenen Sitzung je Dokument. `review_feature` ist das vierte Tor, einmal aufgerufen am Ende eines Plans mit drei oder mehr Epics, vor dem Release: jede frühere Runde sah einen Ausschnitt, und diese schickt das ganze Feature an die Reviewer, die Sie für Features angehakt haben — ein Plan mit weniger Epics wird als *skipped* festgehalten und blockiert nicht. `providers` zeigt den Zustand, `status` bringt ein wieder aufgenommenes Gespräch zurück in den Kontext, `ask_human` bringt die eigenen Fragen des Tors zu Ihnen und schickt die eigenen Fragen des Assistenten in seinen Chat zurück. Und davor `consask`: der Fragen-Konsultant, bei dem jede von Ihnen eingerichtete Modellzeile die Frage des Assistenten gleichzeitig beantwortet, sodass Sie nur gefragt werden, was sie nicht klären konnten (nach den ersten zwei Fragerunden zum angenommenen Plan, bis zum Release; bei einem Produktionsrisiko werden sie zuerst gefragt, und ihre Antworten kommen mit der Frage). `cons` und `cons_close` sind die beiden, die nichts abriegeln: mit `cons` fragt ein festgefahrener Assistent das Modell eines anderen Herstellers zu Ihrem Arbeitsbaum, wie er gerade ist, und bekommt eine Antwort statt eines Urteils; mit `cons_close` hält er fest, wie diese Konsultation ausging — *solved*, *not solved* oder *abandoned* —, sobald er den Rat überprüft hat.
+`coai-mcp` gibt Ihrer KI eine Reihe von Werkzeugen. Die KI ruft sie in einer festen Reihenfolge auf, und coai antwortet mit Befunden und Urteilen. Sie selbst rufen keines davon auf. Dieser Artikel hilft Ihnen zu verstehen, was Ihre KI gerade zu tun meldet.
+
+![talk] Zeichnung: Eine KI arbeitet sich durch das Plan-Gate.
 
 ## why
 
-Die Reihenfolge hält durch Verweigerung, nicht durch gutes Benehmen: `review_code` verweigert, solange keine Planrunde *proceed* erreicht hat — eine Stufe zu überspringen ist also unmöglich und nicht bloß „nicht empfohlen“.
+coai verlässt sich nicht darauf, dass eine KI die Reihenfolge einhält. Einen falschen Schritt lehnt es ab. `review_code` wird abgelehnt, solange die Planstufe nicht bestanden ist. `review_tests` wird abgelehnt, solange die Code-Stufe nicht bestanden ist. Nach jeder Runde muss die KI `resolve` aufrufen, auch wenn es keine Befunde gibt. Vorher geht nichts weiter.
 
 ## setup
 
-Nichts einzustellen — das steuert Ihre KI. Die Reihenfolge sagt ihr genau der Absatz, den Sie ins Repository eingefügt haben.
+Nichts zu tun. Das coai-Snippet in Ihrem Repository sagt der KI die Reihenfolge.
 
 ## usage
 
-Eine Ablehnung verlangt eine Begründung, und die Begründung bleibt erhalten: ein abgelehnter Befund zählt in weiteren Runden nicht, bis ein Reviewer ihn mit einem neuen Argument erneut vorbringt. Genau das hindert die Schleife daran, eine Entscheidung neu aufzurollen, die Sie schon getroffen haben.
+**Der Weg einer Änderung:**
+
+- `open` beginnt die Sitzung für ein Repository und einen Branch. Ein zweites `open` setzt dieselbe Sitzung fort.
+- `review_plan` schickt den Plan an die Prüfer und bringt ihre Befunde zurück.
+- `resolve` hält zu jedem Befund eine Antwort fest: angenommen oder abgelehnt. Eine Ablehnung braucht einen Grund.
+- Verlangt das Urteil es, verbessert die KI den Plan und schickt ihn noch einmal.
+- `review_code` tut dasselbe für den Code und `review_tests` für die Tests. Beide lesen nur, was auf dem Branch committet ist.
+
+**Die Urteile:**
+
+- `proceed` (weiter): Es sind wenige Befunde, oder sie sind leicht genug. Es geht weiter.
+- `revise` (überarbeiten): Die Arbeit verbessern und noch einmal fragen.
+- `good_enough` (gut genug): Die Stufe hat keine Runden mehr, und einige Befunde sind offen. Die Arbeit geht weiter, und die KI muss Ihnen davon berichten.
+- `not_reviewed` (nicht geprüft): Die normalen Prüfer haben nicht geantwortet. Die Arbeit geht weiter, aber sie wurde nicht geprüft. Das heißt nicht, dass sie bestanden hat.
+- `skipped` (übersprungen): Diese Prüfung lief nicht, und coai nennt den Grund.
+
+Kein Urteil wartet auf einen Menschen. Nur das Design-Gate und das Architektur-Gate können warten, bis Sie eine Variante wählen. Lesen Sie, was Ihre KI am Ende berichtet.
+
+**Ein abgelehnter Befund** zählt in späteren Runden nicht wieder, außer ein Prüfer bringt ein neues Argument.
+
+**Andere Prüfungen:** `review_document` ist für ein Dokument, das das Ergebnis der Aufgabe ist, zum Beispiel eine Spezifikation. `review_feature` ist für einen großen Plan als Ganzes, am Ende. `review_variants`, `show_variants` und `variant_choice` gehören zum Design-Gate und zum Architektur-Gate, in dieser Reihenfolge.
+
+**Werkzeuge, die nichts ändern:**
+
+- `providers` sagt, welche Prüfer bereit sind und warum einer es nicht ist.
+- `status` zeigt, wo eine Sitzung steht. Es nennt auch die Befunde, die auf eine Antwort warten. Hat eine KI eine Antwort verloren, findet sie die Befunde dort.
+- `conventions` sagt, wo die Kopie Ihrer gemeinsamen Regeln liegt.
+- `roles` nennt die Modelle für die Aufträge, die coai selbst startet, und die Grenzen für einen Arbeitsplan.
+- `help` ist diese Hilfe, auf Englisch. Fragen Sie Ihre KI „Wie mache ich … in coai?“, oder zeigen Sie ihr eine Fehlermeldung, dann kann sie hier nachsehen. `help` funktioniert ohne Netz und auch dann, wenn Ihre Einstellungen kaputt sind.
+
+**Rat:** `cons` fragt ein anderes Modell, wenn die KI nicht weiterkommt, und `cons_close` hält fest, wie das ausging. `consask` fragt mehrere Modelle, bevor die KI Sie fragt.
+
+**Arbeit, die coai selbst startet:** `validate_work`, `start_work`, `work_status` und `work_cancel` prüfen und führen einen ganzen Arbeitsplan aus. `start_role`, `role_status` und `role_cancel` sind für einen einzelnen Helfer, zum Beispiel einen Coder.
+
+`ask_human` tut nichts mehr. Es sagt der KI nur, dass sie Sie in Ihrem eigenen Gespräch fragen soll.
+
+**Prompts.** `cons` ist auch ein Befehl, den Sie selbst eingeben können. In Claude Code tippen Sie `/mcp__coai__cons` und dahinter, wenn Sie möchten, Ihr Problem. `gate-draw` sagt der KI, wie sie die Varianten für ein Gate zeichnen soll.
 
 ## whatCanGoWrong
 
-Eine Runde, in der NIEMAND geantwortet hat, geht nie durch. Ein leeres Ergebnis ist das Fehlen von Belegen, nicht der Beleg für ein Fehlen: das Gate ruft stattdessen einen Menschen. Das ist der einzige Fall, in dem „keine Befunde“ nicht „freigegeben“ heißen darf.
+**Die KI sagt, dass `review_code` abgelehnt wurde.** Dafür gibt es vier häufige Gründe: Die Planstufe ist nicht bestanden, für die letzte Runde fehlt `resolve`, ein Design- oder Architektur-Gate wartet auf eine Auswahl, oder die Änderungen sind nicht committet. Sagen Sie ihr, dass sie `status` aufrufen und das zuerst erledigen soll.
+
+**Die KI nimmt alles an, und die Runden hören nicht auf.** Jede Änderung bringt neuen Text und neue Befunde. Sagen Sie ihr, dass sie schon in der ersten Runde ablehnen soll, was falsch ist, und zwar mit Begründung.
+
+**Die KI sieht die Werkzeuge nicht.** Was dann zu tun ist, steht im Artikel über die Installation des Servers.

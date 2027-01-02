@@ -8,21 +8,21 @@ Die Seitenleiste zeigt, was Sie jeden Tag ansehen. Auf der Settings-Seite (den E
 
 ![sidebar] Die Seitenleiste: fünf Abschnitte. Ein Klick auf eine Überschrift öffnet den Abschnitt.
 
-Die Seitenleiste hat fünf Abschnitte: **Notifications** (Meldungen), **Design gates**, **Architecture gates**, **Phrases** (Phrasen) und **Bugz**. Darunter steht eine zweite Ansicht, **Saved sessions** (gespeicherte Sitzungen).
+Die Seitenleiste hat fünf Abschnitte: **Notifications** (Meldungen), **Design gates**, **Architecture gates**, **Phrases** (Textbausteine) und **Bugz**. Darunter steht eine zweite Ansicht, **Saved sessions** (gespeicherte Sitzungen).
 
 Die Settings-Seite hat sieben Tabs:
 
 - **Models**: jedes Modell, das coai benutzen darf, jedes auf einer eigenen Karte.
-- **Reviews**: das Gate, also die Prüfung durch andere Modelle, in vier Teilen: **Stages** (Stufen), **Roles & prompts** (Rollen und Prompts), **The gate** und **Limits**.
+- **Reviews** (Prüfungen): das Gate, also die Prüfung durch andere Modelle, in vier Teilen: **Stages** (Stufen), **Roles & prompts** (Rollen und Prompts), **The gate** und **Limits**.
 - **Cons & consask**: wer Rat gibt, in zwei Teilen: **Cons** und **Consask**.
 - **Chat**: das Modell und die Prompts eines Chats.
-- **Setup**: **Vendor keys** (Schlüssel der Anbieter), **Team servers**, **MCP server**, **This side** (diese Umgebung, also Windows oder WSL) und **Role models** (Modelle für die Rollen).
-- **Prompts & Commands**: jeder Text, den coai an ein Modell schickt.
-- **Plans**: die Arbeitspläne der geöffneten Ordner.
+- **Setup** (Einrichtung): **Vendor keys** (Schlüssel der Anbieter), **Team servers**, **MCP server**, **This side** (diese Umgebung, also Windows oder WSL) und **Role models** (Modelle für die Rollen).
+- **Prompts & Commands** (Prompts und Befehle): jeder Text, den coai an ein Modell schickt.
+- **Plans** (Pläne): die Arbeitspläne der geöffneten Ordner.
 
 ## why
 
-Ein paar Dinge brauchen Sie ständig und den Rest fast nie. Darum bleibt die Seitenleiste kurz, und eine Wahl, die Sie nur einmal treffen, hat eine Seite mit Platz für ihre Erklärung.
+Ein paar Dinge brauchen Sie ständig und den Rest fast nie. Darum bleibt die Seitenleiste kurz, und für alles, was Sie nur einmal wählen, gibt es eine Seite mit Platz für die Erklärung.
 
 ## setup
 
@@ -34,13 +34,13 @@ Nichts. Beides ist da, sobald die Erweiterung installiert ist.
 
 ![settings-page] Die Settings-Seite bei Reviews, Limits. Oben die Tabs, darunter die Teile eines Tabs, neben dem Titel die Knöpfe für den Text.
 
-**Etwas ändern.** Die meisten Einstellungen werden gespeichert, während Sie sie ändern. An zwei Stellen gibt es einen Knopf: **Save** (speichern) für einen Text unter **Prompts & Commands** und **Save price** für den Preis eines Abos. Seien Sie vorsichtig mit Knöpfen, die etwas entfernen: Nicht jeder fragt vorher.
+**Etwas ändern.** Die meisten Einstellungen werden gespeichert, während Sie sie ändern. An zwei Stellen gibt es einen Knopf: **Save** (speichern) für einen Text unter **Prompts & Commands** und **Save price** (Preis speichern) für den Preis eines Abos. Seien Sie vorsichtig mit Knöpfen, die etwas entfernen: Nicht jeder fragt vorher.
 
-**Herausfinden, was eine Einstellung tut.** Halten Sie die Maus über das kleine **?** daneben. Um auf der Seite, die Sie gerade sehen, ein Wort zu finden, drücken Sie `Ctrl+F` (`Cmd+F` auf dem Mac).
+**Herausfinden, was eine Einstellung tut.** Halten Sie die Maus über das kleine **?** daneben. Um auf der Seite, die Sie gerade sehen, ein Wort zu finden, drücken Sie `Ctrl+F` (Strg+F; auf dem Mac `Cmd+F`).
 
 **Mit der Tastatur arbeiten.** In einer Reihe von Tabs gehen Sie mit den Pfeiltasten links und rechts zum nächsten Tab, mit Home (Pos1) und End (Ende) zum ersten und zum letzten.
 
-**Den Text ändern.** Neben dem Titel stehen zwei Knopfpaare, **−** und **+**. Das Paar mit der Lupe ändert die Größe, das Paar mit der Sonne ändert, wie kräftig sich der Text abhebt. Jedes geht in beide Richtungen fünf Schritte weit. Beide wirken sofort auf alle Seiten von coai, aber nicht auf die Seitenleiste. Die Werte stehen in den Einstellungen `coai.uiScale` und `coai.textTone`; null ist das normale Aussehen.
+**Den Text ändern.** Neben dem Titel stehen zwei Knopfpaare, **−** und **+**. Das Paar mit der Lupe ändert die Größe, das Paar mit der Sonne ändert, wie kräftig sich der Text abhebt. Jedes geht in beide Richtungen fünf Schritte weit. Beide wirken auf alle Seiten von coai zugleich, aber nicht auf die Seitenleiste. Die Werte stehen in den Einstellungen `coai.uiScale` und `coai.textTone`; null ist das normale Aussehen.
 
 ## whatCanGoWrong
 
@@ -48,6 +48,6 @@ Nichts. Beides ist da, sobald die Erweiterung installiert ist.
 
 **Ein Tab hat eine rote Markierung mit einer Zahl.** Ein Ordner oder ein Pfad darin wurde nicht gefunden. Öffnen Sie den Tab: Auch die Zeile mit dem Problem ist rot und sagt, was fehlt.
 
-**Nach dem Neuladen des Fensters ist die Seite weg.** Klicken Sie noch einmal auf das Zahnrad. Die Seite öffnet sich bei **Models**, denn die letzte Stelle merkt sich coai nur, solange das Fenster lebt.
+**Nach dem Neuladen des Fensters ist die Seite weg.** Klicken Sie noch einmal auf das Zahnrad. Die Seite öffnet sich bei **Models**, denn die letzte Stelle merkt sich coai nur, bis das Fenster geschlossen oder neu geladen wird.
 
 **Eine Änderung bewirkt nichts.** Eine Runde, die schon läuft, behält den alten Wert; die nächste nimmt den neuen. Wirkt es dann immer noch nicht, sehen Sie sich in den Einstellungen Ihres KI-Clients den Eintrag `coai` an: Ein Wert, der dort steht, hat Vorrang vor der Seite.

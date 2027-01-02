@@ -1,6 +1,6 @@
 <!-- en: 2ffcde0cc882 -->
 <!-- words: Limit, Grenze, Zeitlimit, Zeitüberschreitung, timeout, Minuten, gleichzeitig, parallel, pro Anbieter, Rundenlimit, abgebrochen, rate limit, zu viele Anfragen, langsam, Wellen, Reviewers at once, Per vendor -->
-# Limits: wie viele gleichzeitig laufen und wie lange jeder braucht
+# Limits: wie viele Prüfer gleichzeitig laufen und wie lange jeder brauchen darf
 
 ## whatItIs
 
@@ -28,11 +28,11 @@ Eine Änderung gilt ab der nächsten Runde.
 ## usage
 
 - **Erhöhen Sie Reviewers at once** auf einem starken Rechner, wenn die Runden zu lange dauern.
-- **Senken Sie es**, wenn Ihr Rechner während einer Runde langsam wird.
+- **Senken Sie diese Zahl**, wenn Ihr Rechner während einer Runde langsam wird.
 - **Senken Sie Per vendor**, wenn ein Anbieter oft zu viele Anfragen meldet.
 - **Erhöhen Sie Reviewer timeout**, wenn ein gutes Modell oft beendet wird, bevor es fertig ist.
 
-Ein Modell kann ein eigenes Zeitlimit haben: **Give up on one answer after, minutes** (nach so vielen Minuten nicht mehr auf eine Antwort warten) auf seiner Karte unter **Models**. Es gilt dann anstelle von Reviewer timeout. Ein Modell mit API-Schlüssel hat **max review time (minutes)**; das umfasst seine ganze Arbeit in einer Runde. Das Limit der Runde wächst mit diesen Zahlen nicht mit. Erhöhen Sie also auch **Round limit, minutes**, wenn Sie einem Modell viel mehr Zeit geben.
+Ein Modell kann ein eigenes Zeitlimit haben: **Give up on one answer after, minutes** (nach so vielen Minuten nicht mehr auf eine Antwort warten) auf seiner Karte unter **Models**. Es gilt dann anstelle von Reviewer timeout. Ein Modell mit API-Schlüssel hat **max review time (minutes)** (längste Prüfzeit in Minuten); diese Zeit umfasst seine ganze Arbeit in einer Runde. Das Limit der Runde steigt dadurch nicht von selbst. Erhöhen Sie also auch **Round limit, minutes**, wenn Sie einem Modell viel mehr Zeit geben.
 
 Für Modelle auf Ihrer eigenen Grafikkarte gilt eine andere Regel: Jede Engine, zum Beispiel Ollama, bekommt immer nur einen Prüfer auf einmal. Den anderen nehmen diese Modelle keinen Platz weg. Auch Kimi bekommt nur einen Prüfer auf einmal.
 
@@ -40,6 +40,6 @@ Für Modelle auf Ihrer eigenen Grafikkarte gilt eine andere Regel: Jede Engine, 
 
 **Im Ergebnis steht, dass einem Prüfer die Zeit ausging.** Die Runde gibt trotzdem ein Urteil und nennt, wer gefehlt hat. Erhöhen Sie **Reviewer timeout, minutes**, oder geben Sie dem Modell weniger Denkaufwand. Hat niemand rechtzeitig geantwortet, lautet das Urteil `not_reviewed` (nicht geprüft). Die Prüfung ist damit nicht bestanden.
 
-**In der Zeile unter Round limit steht „shorter than one reviewer's … min — reviewers will be cut off“.** Ihre Zahl ist kleiner als das Zeitlimit eines einzigen Prüfers. Prüfer, die nicht fertig sind, werden beendet, und was sie gefunden haben, ist verloren. Setzen Sie das Limit wieder auf 0.
+**In der Zeile unter Round limit steht „shorter than one reviewer's … min — reviewers will be cut off“ (kürzer als das Zeitlimit eines Prüfers, Prüfer werden abgebrochen).** Ihre Zahl ist zu klein. Prüfer, die nicht fertig sind, werden beendet, und was sie gefunden haben, ist verloren. Setzen Sie das Limit wieder auf 0.
 
 **Eine Runde dauert sehr lange.** Öffnen Sie **Show review rounds** (Prüfrunden anzeigen), um zu sehen, welches Modell langsam ist. Schalten Sie es aus, oder geben Sie ihm ein eigenes Zeitlimit.

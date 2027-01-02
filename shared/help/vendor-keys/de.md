@@ -19,9 +19,9 @@ Einstellungen werden von Rechner zu Rechner kopiert und auf Bildschirmen gezeigt
 ## setup
 
 - Legen Sie in CredsForDevs einen Eintrag der Art `config` an. Sein Text ist ein JSON-Objekt mit einer Zeile für jeden Schlüssel, zum Beispiel `{"deepseek": "…", "grok": "…"}`.
-- Der Name eines Schlüssels ist die ID des Modells. Sie steht auf der Karte des Modells unter dem Namen. Eine Kopie einer Karte benutzt weiter den Schlüssel der ersten.
+- Der Name eines Schlüssels ist die ID des Modells. Sie steht auf der Karte des Modells unter dem Namen. Die Kopie einer Karte benutzt weiter den Schlüssel der ursprünglichen Karte.
 - Schalten Sie für den Eintrag **Enable Code Access…** (Zugriff für Programme erlauben) ein. CredsForDevs gibt Ihnen einen Schlüssel für diesen Eintrag.
-- Fügen Sie ihn unter **Setup › Vendor keys** in **CredsForDevs config key** ein.
+- Fügen Sie ihn unter **Setup › Vendor keys** in **CredsForDevs config key** (Schlüssel für diesen Eintrag) ein.
 - Starten Sie Ihren KI-Client neu, damit `coai-mcp` neu startet und den Eintrag liest.
 
 Der CredsForDevs config key öffnet nur diesen einen Eintrag, und nur solange der Speicher in einem VS-Code-Fenster geöffnet ist. Sie können ihn in CredsForDevs jederzeit widerrufen.
@@ -36,7 +36,7 @@ Danach ist nichts mehr zu tun. `coai-mcp` liest den Eintrag einmal beim Start un
 
 **Einen Schlüssel ändern.** Ändern Sie ihn im Eintrag, und starten Sie dann Ihren KI-Client neu.
 
-**CLIs your models run on** zeigt jede CLI mit ihrer Version. `▶` öffnet sie, `⤓` installiert sie, `⟳` aktualisiert sie.
+**CLIs your models run on** (CLIs Ihrer Modelle) zeigt jede CLI mit ihrer Version. `▶` öffnet sie, `⤓` installiert sie, `⟳` aktualisiert sie.
 
 ## whatCanGoWrong
 
