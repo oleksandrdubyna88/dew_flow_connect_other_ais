@@ -163,59 +163,60 @@ internal sealed partial class GreenTrees(string dataDir, TimeProvider clock)
     }
 
     /// <summary>
-    /// Removes the records of <paramref name="repositoryId"/> that are older than <see cref="KeepDays"/> days or beyond the newest <see cref="KeepNewest"/>: regular files of the strict name in that repository's folder, nothing else, no link followed. Answers how many files it removed.
+    /// Removes the records of <paramref name="repositoryId"/> that are older than <see cref="KeepDays"/> days or beyond the newest <see cref="KeepNewest"/>: regular files of the strict name in that repository's folder, nothing else, no link followed. A cancelled run stops it, without an exception. Answers how many files it removed.
     /// </summary>
-    public int Sweep(string repositoryId)
+    public int Sweep(string repositoryId, CancellationToken ct = default)
     {
-        if (!IsRepositoryId(repositoryId))
-        {
-            return 0;
-        }
+        var listed = IsRepositoryId(repositoryId) ? RecordsIn(FolderOf(repositoryId), ct) : [];
+        var oldest = clock.GetUtcNow().UtcDateTime.AddDays(-KeepDays);
 
-        var folder = FolderOf(repositoryId);
-        var kept = new List<(string Path, DateTime Time, string Name)>();
+        return listed
+            .OrderByDescending(file => file.Time).ThenBy(file => file.Path, StringComparer.Ordinal)
+            .Where((file, index) => index >= KeepNewest || file.Time < oldest)
+            .TakeWhile(_ => !ct.IsCancellationRequested)
+            .Count(file => Removed(file.Path, file.Time));
+    }
+
+    /// <summary>The record files of a folder with their times; none when the folder is not a real folder or cannot be read.</summary>
+    private static List<(string Path, DateTime Time)> RecordsIn(string folder, CancellationToken ct)
+    {
         try
         {
             if (RealPath.Lstat(folder).Kind != CoaiMcp.Runners.Files.EntryKind.Directory)
             {
-                return 0;
+                return [];
             }
 
-            foreach (var entry in Directory.EnumerateFileSystemEntries(folder))
-            {
-                var name = Path.GetFileName(entry);
-                if (RecordName.IsMatch(name) && RealPath.Lstat(entry).Kind == CoaiMcp.Runners.Files.EntryKind.File)
-                {
-                    kept.Add((entry, File.GetLastWriteTimeUtc(entry), name));
-                }
-            }
+            return [.. Directory.EnumerateFileSystemEntries(folder)
+                .TakeWhile(_ => !ct.IsCancellationRequested)
+                .Where(entry => RecordName.IsMatch(Path.GetFileName(entry)) && RealPath.Lstat(entry).Kind == CoaiMcp.Runners.Files.EntryKind.File)
+                .Select(entry => (entry, File.GetLastWriteTimeUtc(entry)))];
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return 0;
+            return [];
         }
+    }
 
-        var oldest = clock.GetUtcNow().UtcDateTime.AddDays(-KeepDays);
-        var removed = 0;
-        foreach (var (entry, index) in kept.OrderByDescending(file => file.Time).ThenBy(file => file.Name, StringComparer.Ordinal).Select((file, index) => (file.Path, index)))
+    /// <summary>Removes one record, unless its time has changed since the listing (another run wrote it again). A write after that look can still be lost; that costs one more check.</summary>
+    private static bool Removed(string path, DateTime listed)
+    {
+        try
         {
-            if (index < KeepNewest && File.GetLastWriteTimeUtc(entry) >= oldest)
+            if (File.GetLastWriteTimeUtc(path) != listed)
             {
-                continue;
+                return false;
             }
 
-            try
-            {
-                File.Delete(entry);
-                removed++;
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                // A file that could not be removed stays; the next sweep asks again.
-            }
+            File.Delete(path);
+
+            return true;
         }
-
-        return removed;
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A file that could not be removed stays; the next sweep asks again.
+            return false;
+        }
     }
 
     private static bool Stands(GreenRecord record, string repositoryId, string checkId) =>
