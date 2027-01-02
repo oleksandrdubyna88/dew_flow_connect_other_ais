@@ -3,6 +3,16 @@
 > The next release of the extension is 2.0.0, requested by hand with a `Release-As: 2.0.0` footer: the v1 data migration runs only from major version 2 (v2 epoch 1, E5).
 > What changes for a person is in `RELEASE_NOTES_2.0.md` at the repository root.
 
+## [3.7.1](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/extension-v3.7.0...extension-v3.7.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* a local model without an address reaches vLLM, and the round limit counts a model's own limit ([#1289](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1289)) ([1e59abf](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/1e59abfbd97453f53a89f104182f90b3d8000cea))
+* **extension:** the old data folder of another machine is not offered for deletion ([#1299](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1299)) ([e3fcd35](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/e3fcd357ab0de8198e0b7ad33fd2858efb0c4ab7))
+* **extension:** the Review rounds page opens at once and fills in later ([#1301](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1301)) ([5094157](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/5094157fc4e77e23c8928214f44181c79bc80e35))
+* **extension:** the settings and the sidebar open at once and fill in later ([#1300](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/issues/1300)) ([f780064](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/commit/f780064a547a6094a79f8a062160408607742bdb))
+
 ## [3.7.0](https://github.com/oleksandrdubyna88/dew_flow_connect_other_ais/compare/extension-v3.6.0...extension-v3.7.0) (2027-01-02)
 
 
