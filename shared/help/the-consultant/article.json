@@ -1,0 +1,37 @@
+{
+  "group": "advice",
+  "place": 10,
+  "oldIds": [],
+  "covers": {
+    "place:consultants": "Open **Cons & consask**, then **Cons**",
+    "place:consultants/consultant": "Open **Cons & consask**, then **Cons**",
+    "setting:coai.consultants": "**Claude Code asks**, **Codex asks**, **Gemini asks** or **Another client asks**",
+    "setting:coai.consultEnabled": "**Let an AI use cons**",
+    "setting:coai.consMandatory": "**cons is mandatory before a plan, after it, and before every gate page**",
+    "setting:coai.consHelloMinutes": "**Check that the consultants answer, every so many minutes**",
+    "setting:coai.consultTurns": "**Turns per consultation**",
+    "setting:coai.consultCallsPerSession": "**Calls per session**",
+    "setting:coai.consultIdleMinutes": "**Close an idle consultation after, minutes**",
+    "setting:coai.vibeHomesDirectory": "**Vibe and Kimi homes folder**",
+    "log:consultations": "on the tab **Consultations**",
+    "tool:cons": "This is called cons",
+    "tool:cons_close": "`cons_close`"
+  },
+  "pictures": {
+    "settings": {
+      "width": 872,
+      "height": 735,
+      "page": "d3bd0723b72d5bde"
+    },
+    "limits": {
+      "width": 872,
+      "height": 479,
+      "page": "5121d33af10c7491"
+    },
+    "statistics": {
+      "width": 1180,
+      "height": 620,
+      "page": "a8360effd80fb08b"
+    }
+  }
+}

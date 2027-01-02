@@ -1,0 +1,18 @@
+{
+  "group": "bugs",
+  "place": 10,
+  "oldIds": [],
+  "covers": {
+    "section:bugz": "the section **Bugz** in the sidebar",
+    "setting:coai.bugzModel": "**Ranking model**",
+    "setting:coai.bugzServer": "**Set the ingest server…**",
+    "command:coai.setBugsContributorKey": "**ConnectOtherAIs: Set the bugs contributor key**"
+  },
+  "pictures": {
+    "section": {
+      "width": 350,
+      "height": 408,
+      "page": "8b18d60f6aaa0dd7"
+    }
+  }
+}

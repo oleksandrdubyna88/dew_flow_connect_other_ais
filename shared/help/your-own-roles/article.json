@@ -1,0 +1,17 @@
+{
+  "group": "reviewers",
+  "place": 40,
+  "oldIds": [],
+  "covers": {
+    "place:reviews/roles": "**Reviews › Roles & prompts**",
+    "command:coai.editRoles": "ConnectOtherAIs: Edit review roles",
+    "setting:coai.roles": "roles of your own"
+  },
+  "pictures": {
+    "role": {
+      "width": 772,
+      "height": 520,
+      "page": "84f86e51268becc3"
+    }
+  }
+}

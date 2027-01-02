@@ -1,0 +1,21 @@
+{
+  "group": "bugs",
+  "place": 30,
+  "oldIds": [],
+  "covers": {
+    "command:coai.setBugsAdminKey": "**ConnectOtherAIs: Set the bugs admin key**",
+    "command:coai.settleOldBugzKeys": "**ConnectOtherAIs: Settle old Bugz keys**"
+  },
+  "pictures": {
+    "keys": {
+      "width": 900,
+      "height": 305,
+      "page": "0f32f842bb0f397d"
+    },
+    "new-key": {
+      "width": 900,
+      "height": 513,
+      "page": "ebfacffd8e06e46a"
+    }
+  }
+}

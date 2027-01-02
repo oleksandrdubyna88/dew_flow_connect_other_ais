@@ -1,0 +1,21 @@
+{
+  "group": "settings",
+  "place": 30,
+  "oldIds": [],
+  "covers": {
+    "command:coai.exportConfig": "ConnectOtherAIs: Export config",
+    "command:coai.importConfig": "ConnectOtherAIs: Import config"
+  },
+  "pictures": {
+    "menu": {
+      "width": 420,
+      "height": 260,
+      "page": "38a91e00c40954a3"
+    },
+    "question": {
+      "width": 680,
+      "height": 180,
+      "page": "403f77676692a6ab"
+    }
+  }
+}

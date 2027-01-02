@@ -1,0 +1,19 @@
+{
+  "group": "reviewers",
+  "place": 50,
+  "oldIds": [],
+  "covers": {
+    "place:reviews/limits": "**Reviews › Limits**",
+    "setting:coai.maxConcurrency": "**Reviewers at once**",
+    "setting:coai.maxPerProvider": "**Per vendor**",
+    "setting:coai.reviewerTimeoutMinutes": "**Reviewer timeout, minutes**",
+    "setting:coai.roundTimeoutMinutes": "**Round limit, minutes**"
+  },
+  "pictures": {
+    "limits": {
+      "width": 732,
+      "height": 195,
+      "page": "4f0f7298dd4465b6"
+    }
+  }
+}

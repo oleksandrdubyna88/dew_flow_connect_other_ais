@@ -1,0 +1,18 @@
+{
+  "group": "hood",
+  "place": 60,
+  "oldIds": [
+    "language-and-translator"
+  ],
+  "covers": {
+    "command:coai.help": "ConnectOtherAIs: Help",
+    "setting:coai.helpLanguage": "`coai.helpLanguage`"
+  },
+  "pictures": {
+    "index": {
+      "width": 820,
+      "height": 562,
+      "page": "2a9fed9011624b25"
+    }
+  }
+}

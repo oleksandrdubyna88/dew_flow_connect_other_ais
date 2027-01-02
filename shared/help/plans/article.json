@@ -1,0 +1,20 @@
+{
+  "group": "work",
+  "place": 10,
+  "covers": {
+    "command:coai.showPlans": "CoAI: show the plans",
+    "place:plans": "Plans"
+  },
+  "pictures": {
+    "tree": {
+      "width": 876,
+      "height": 450,
+      "page": "789b786ad54c1d18"
+    },
+    "report": {
+      "width": 872,
+      "height": 424,
+      "page": "5465c29f80565de2"
+    }
+  }
+}
