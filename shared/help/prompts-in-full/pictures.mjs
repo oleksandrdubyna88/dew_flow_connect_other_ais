@@ -20,8 +20,8 @@ const OWN = 'This is a shop that takes money. Look first for a way to pay twice,
 export async function pictures(kit) {
   const { PROMPT_TEXTS } = kit.from('helpPrompts.js');
   const { DEFAULTS } = kit.from('settingsShape.js');
-  // Without white space it has no comments either: those name the folders of this checkout, and the page's mark would be another one in each.
-  const bundle = require('esbuild').buildSync({ absWorkingDir: SRC, entryPoints: ['pages/prompts.ts'], bundle: true, write: false, platform: 'browser', format: 'iife', logLevel: 'silent', minifyWhitespace: true }).outputFiles[0].text;
+  // Made small, it names no folder of this checkout: else the page's mark would be another one in each.
+  const bundle = require('esbuild').buildSync({ absWorkingDir: SRC, entryPoints: ['pages/prompts.ts'], bundle: true, write: false, platform: 'browser', format: 'iife', logLevel: 'silent', minify: true }).outputFiles[0].text;
   const css = [path.join(path.dirname(require.resolve('@oleksandrdubyna88/vscode-webview-kit/components')), 'components.css'), path.join(SRC, 'pages/pages.css')].map((file) => fs.readFileSync(file, 'utf8')).join('\n');
   const row = ([id, facet, title]) => {
     const shipped = PROMPT_TEXTS[id];
