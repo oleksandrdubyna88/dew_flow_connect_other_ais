@@ -1,22 +1,54 @@
-<!-- en: 27f5ba608559 -->
-# Copia de seguridad de la carpeta de datos
+<!-- en: 1a792de609e5 -->
+<!-- words: copia de seguridad, respaldo, backup, copiar, guardar, restaurar, recuperar, datos perdidos, horario, diario, unidad, disco, fallo del disco, punto de restauración, serie, NAS, coai-backups -->
+# Hacer una copia de seguridad de sus datos y restaurarla
 
 ## whatItIs
 
-coai copia su carpeta de datos — la base de datos de rondas, las sesiones, los chats y los prompts que editó — a una carpeta de copias que usted elige, como puntos de restauración: las siete carpetas más recientes con fecha, cada una con un `manifest.json` que nombra cada archivo y su SHA-256. Nunca copia `keys/` ni `servers/`. Es una copia, no un espejo: un punto de restauración es un estado al que puede volver.
+coai puede copiar su carpeta de datos a otra unidad, una o dos veces al día o cuando usted pulse un botón. Cada copia es un punto de restauración: con ella recupera su historial tal como estaba en ese momento.
+
+![backup] Setup, MCP server: el bloque Backup después de terminar una copia.
 
 ## why
 
-Una carpeta en un NAS desaparece con el NAS, y una carpeta de datos movida es un solo disco. Una copia en otra unidad lo sobrevive, y un punto de restauración se comprueba archivo por archivo: una copia mala lo dice, en vez de parecer buena.
+Sus rondas de revisión, sus chats y sus prompts están en una sola carpeta de un solo disco. Una copia en otra unidad le protege si el disco se rompe o si usted comete un error.
 
 ## setup
 
-Abra **Setup › MCP server › Backup** (o la paleta de comandos: **Choose the backup folder**) y pulse **Choose…**. Elija una carpeta en OTRA unidad distinta de sus datos. coai nunca crea la carpeta que usted nombra, solo su propio `coai-backups` dentro; la primera pulsación inicia allí una serie y luego la primera copia. La carpeta se guarda por lado de la máquina como `coai.backupDirectory` (el servidor la lee como `COAI_BACKUP_DIR`) y el horario como `coai.backupSchedule`: off, daily (el primer arranque después de las 5 a. m.) o cada 12 horas.
+- Abra la página Settings en **Setup**, luego **MCP server**, y vaya a **Backup** (copia de seguridad).
+- Elija un horario en **Schedule**: desactivado, diario o cada 12 horas. Al principio está en diario, es decir, una vez al día a partir de las 5 de la mañana, hora local.
+- Pulse **Choose…** (elegir) y tome una carpeta de otra unidad. coai crea dentro la carpeta `coai-backups` y empieza la primera copia.
+- Espere a que la línea **Last backup** (última copia) muestre la palabra complete.
+
+No se copia nada hasta que elija una carpeta. Lo que elige se guarda en los ajustes `coai.backupDirectory` y `coai.backupSchedule`. Los mismos botones están en la paleta de comandos: **Choose the backup folder**, **Back up your data now** y **Restore a backup**.
 
 ## usage
 
-**Back up now** (paleta: **Back up your data now**) inicia una copia de inmediato y muestra lo que respondió el servidor, también un fallo en los primeros segundos; después el bloque muestra el avance de una ejecución en curso y, al terminar, la hora, el tamaño y lo copiado. **Restore a backup…** (paleta: **Restore a backup**) lista los puntos de restauración, pide una carpeta VACÍA y restaura en ella — nunca en una carpeta de datos activa; luego **Change where your data lives…** apunta coai a ella. Una carpeta que ya tiene una serie nunca se empieza de nuevo: el bloque ofrece **Continue this series here**. Una carpeta en el mismo disco que sus datos se rechaza hasta que pulse **Use it anyway**. A mano, sin coai, `scripts/backup/restore-by-hand.sh` o `restore-by-hand.ps1` (ambos descritos en el README) copian exactamente los archivos que nombra un manifiesto; después ejecute `coai-mcp --backup-restore --repair-rounds <la carpeta restaurada>`, que escribe las rondas que tienen los archivos de sesión y falta en la base de datos.
+**En el día a día no hay que hacer nada.** La copia empieza sola cuando le toca, si VS Code o su cliente de IA está en marcha. Solo copia los archivos que cambiaron, y vuelve a leer cada archivo que escribió para comprobarlo. Se conservan los 7 puntos de restauración más recientes. Las horas de la página están en UTC.
+
+**Qué no incluye:** los inicios de sesión en los Team servers, las claves de Claude para tareas y las tareas sin terminar. Después de restaurar, inicie sesión de nuevo y vuelva a añadir las claves.
+
+**Restaurar.**
+
+- Pulse **Restore a backup…** (restaurar una copia) y elija un punto de restauración. En un PC nuevo, coai pide primero la carpeta de la copia: es `default`, dentro de `coai-backups`, o el nombre del lado.
+- Elija una carpeta vacía. coai nunca restaura en la carpeta que está en uso.
+- Espere a la línea que dice cuántos archivos se restauraron. Mientras tanto puede cerrar la ventana.
+- Pulse **Change where your data lives…** (cambiar dónde están sus datos) y elija la carpeta restaurada. Ponga la nueva entrada en su cliente de IA, reinícielo y recargue sus ventanas de VS Code.
+- Pulse **Choose…** y elija otra vez la carpeta de las copias. coai ve allí las copias anteriores y le ofrece **Continue this series here** (continuar esta serie aquí). Púlselo, y las próximas copias seguirán en el mismo sitio.
 
 ## whatCanGoWrong
 
-Una copia fallida muestra su motivo en rojo y qué hacer: la carpeta no está (reconecte la unidad), no se puede escribir, se solapa con sus datos, la unidad dejó de aceptar datos (10 minutos sin un byte) o la ejecución duró más de 6 horas. Dos ejecuciones interrumpidas seguidas cuentan como fallo. Una copia solo corre mientras corre coai-mcp o esta extensión; no hay tarea del sistema operativo. Si el bloque dice que este coai-mcp no conoce la copia de seguridad, sus elecciones están guardadas y los botones esperan una actualización del servidor MCP.
+![missing] No se encontró la carpeta de las copias. El bloque dice qué falló y qué hacer.
+
+**El último intento falló.** La línea roja da el motivo, y la línea de debajo, el remedio. Lo más habitual es que la unidad no esté conectada o esté llena. Corríjalo y pulse **Back up now** (hacer la copia ahora); si no lo pulsa, coai lo intenta de nuevo al cabo de una hora. Los puntos de restauración anteriores siguen siendo válidos.
+
+**«The folder … is saved, but the server has not read it yet.» (la carpeta está guardada, pero el servidor aún no la ha leído).** El servidor toma una carpeta nueva en unos segundos. Espere un momento y pulse **Start a new series here** (empezar una serie nueva aquí). Si la página sigue diciendo que no hay carpeta elegida, pulse otra vez **Choose…**. Las extensiones hasta la 3.6.0 perdían aquí la carpeta, así que actualice también la extensión.
+
+**La carpeta está en la misma unidad que los datos.** coai le avisa porque esa copia no sobrevive si el disco se rompe. Elija otra unidad, o pulse **Use it anyway** (usarla de todos modos).
+
+**La carpeta se rechaza.** No puede ser la carpeta de datos, ni una carpeta dentro de ella, ni una que la contenga.
+
+**La carpeta contiene las copias de otra instalación.** Pulse **Continue this series here** solo si esa instalación ya no existe, por ejemplo porque reinstaló el PC. Si no, elija otra carpeta.
+
+**El servidor MCP no conoce las copias de seguridad.** Es demasiado antiguo. Actualícelo en la misma página.
+
+**Ya no se puede iniciar ninguna extensión.** El repositorio de coai tiene los scripts `scripts/backup/restore-by-hand.sh` y `scripts/backup/restore-by-hand.ps1`. Restauran sin coai.
