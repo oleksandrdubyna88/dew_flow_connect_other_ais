@@ -75,5 +75,16 @@ public sealed class TheHelpAnswersAnAiTests
         JsonDocument.Parse(HelpAnswer.Json(book, null, "old-name", null)).RootElement.GetProperty("id").GetString().Should().Be("new-name");
     }
 
+    [Fact]
+    public void AWordInsideAnotherWord_IsNotAMatch()
+    {
+        static KeyValuePair<string, string> File(string name, string text) => new(name, text);
+        var book = HelpBook.From(new Dictionary<string, string>([
+            File("dialogs/en.md", "# The dialog\n\n## whatItIs\n\nA dialog, and a catalog.\n"), File("dialogs/article.json", "{}"),
+            File("notes/en.md", "# What is kept\n\n## whatItIs\n\nThe logs.\n"), File("notes/article.json", "{}")]));
+
+        HelpSearch.Articles(book, "where is the log").Select(article => article.Id).Should().Equal("notes");
+    }
+
     private static string Bare(string text) => string.Concat(text.Where(letter => !char.IsWhiteSpace(letter)));
 }

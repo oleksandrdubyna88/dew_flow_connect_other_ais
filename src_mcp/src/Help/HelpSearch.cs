@@ -36,16 +36,17 @@ internal static class HelpSearch
         book.Articles.Select(article => (Article: article, Score: Score(article, WordsOf(query)))).Where(one => one.Score > 0).OrderByDescending(one => one.Score).ThenBy(one => one.Article.Id, StringComparer.Ordinal).Select(one => one.Article);
 
     private static int Score(HelpArticle article, IReadOnlyCollection<string> words) =>
-        words.Sum(word => (Has(article.Title, word) ? 8 : 0) + (Has(article.Words, word) ? 6 : 0) + (Has(article.Id, word) ? 4 : 0) + Math.Min(3, Times(article.Text, word)));
+        words.Sum(word => (Has(article.Title, word) ? 8 : 0) + (Has(article.Words, word) ? 6 : 0) + (Has(article.Id, word) ? 4 : 0) + Times(article.Text, word));
 
-    private static bool Has(string text, string word) => text.Contains(word, StringComparison.OrdinalIgnoreCase);
+    private static bool Has(string text, string word) => Times(text, word, 1) > 0;
 
-    private static int Times(string text, string word)
+    /// <summary>How often a word of the text begins with this one, up to <paramref name="most"/>: "log" is in "logs" and not in "dialog".</summary>
+    private static int Times(string text, string word, int most = 3)
     {
         var times = 0;
-        for (var at = text.IndexOf(word, StringComparison.OrdinalIgnoreCase); at >= 0 && times < 3; at = text.IndexOf(word, at + word.Length, StringComparison.OrdinalIgnoreCase))
+        for (var at = text.IndexOf(word, StringComparison.OrdinalIgnoreCase); at >= 0 && times < most; at = text.IndexOf(word, at + word.Length, StringComparison.OrdinalIgnoreCase))
         {
-            times++;
+            times += at == 0 || !char.IsLetterOrDigit(text[at - 1]) ? 1 : 0;
         }
 
         return times;

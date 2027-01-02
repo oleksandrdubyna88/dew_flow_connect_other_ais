@@ -94,10 +94,11 @@ test('a press opens the article with its pictures; Escape closes the large pictu
   assert.match(drawn, /<img src="https:\/\/media\/phrases\/list\.webp" alt="The list\." width="300" height="200">/);
   assert.match(drawn, /<source media="\(prefers-reduced-motion: no-preference\)" srcset="https:\/\/media\/phrases\/press\.moving\.webp"><img src="https:\/\/media\/phrases\/press\.webp"/, 'a moving picture has a still for who wants no motion');
 
-  page.press('[data-picture]', { innerHTML: '<img>' });
+  let focused = 0;
+  page.press('[data-picture]', { innerHTML: '<img>', focus: () => { focused++; } });
   assert.equal(page.shown('large'), true);
   page.fire('keydown', { key: 'Escape' });
-  assert.deepEqual([page.shown('large'), page.shown('article')], [false, true]);
+  assert.deepEqual([page.shown('large'), page.shown('article'), focused], [false, true, 1], 'the keyboard is back on the picture');
   page.fire('keydown', { key: 'Escape' });
   assert.deepEqual([page.shown('index'), page.shown('article')], [true, false]);
 });

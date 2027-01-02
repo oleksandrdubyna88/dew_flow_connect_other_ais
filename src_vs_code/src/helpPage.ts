@@ -196,17 +196,24 @@ function helpScript(nonce: string, catalog: HelpCatalog, options: HelpPageOption
     }
     show(noHits, shown === 0);
   }
+  let pressed;
   function showLarge(picture) {
+    pressed = picture;
     large.innerHTML = picture.innerHTML;
     show(large, true);
     large.focus();
+  }
+  // Back to the picture, so that the keyboard goes on from where it was.
+  function hideLarge() {
+    show(large, false);
+    pressed.focus();
   }
   const presses = [
     ['li[data-open]', (li) => showArticle(li.dataset.open)],
     ['[data-nav="home"]', showIndex],
     ['[data-article-link]', (link) => showArticle(link.dataset.articleLink)],
     ['[data-picture]', showLarge],
-    ['#large', () => show(large, false)],
+    ['#large', hideLarge],
   ];
   document.addEventListener('click', (e) => {
     for (const [what, act] of presses) {
@@ -222,7 +229,7 @@ function helpScript(nonce: string, catalog: HelpCatalog, options: HelpPageOption
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.dataset && e.target.dataset.open) { showArticle(e.target.dataset.open); return; }
     if (e.key !== 'Escape') { return; }
-    if (!large.classList.contains('hidden')) { show(large, false); return; }
+    if (!large.classList.contains('hidden')) { hideLarge(); return; }
     if (!articleEl.classList.contains('hidden')) { showIndex(); }
   });
   ${zoomScript()}
