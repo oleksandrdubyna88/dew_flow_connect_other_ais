@@ -47,6 +47,25 @@ public sealed class AGreenTreeRecordTests : IDisposable
     }
 
     [Fact]
+    public void TheSweepKeepsTheNewest500OfARepository()
+    {
+        var paths = Enumerable.Range(0, GreenTrees.KeepNewest + 1).Select(minutes =>
+        {
+            var inputs = Inputs(tree: minutes.ToString("x40"));
+            Written(inputs);
+            var path = Path.Combine(FolderOf(Repo), NameOf(inputs));
+            File.SetLastWriteTimeUtc(path, _clock.Now.UtcDateTime.AddMinutes(-minutes));
+
+            return path;
+        }).ToList();
+
+        Trees.Sweep(Repo).Should().Be(1);
+
+        File.Exists(paths[^1]).Should().BeFalse("it is the oldest of 501");
+        paths.SkipLast(1).Should().OnlyContain(path => File.Exists(path));
+    }
+
+    [Fact]
     public void D3_ARecordWhoseInputsDoNotGiveItsFileNameAgain_IsNoRecord()
     {
         var one = Inputs("d");

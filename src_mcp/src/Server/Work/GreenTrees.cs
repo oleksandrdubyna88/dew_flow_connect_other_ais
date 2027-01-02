@@ -197,15 +197,21 @@ internal sealed partial class GreenTrees(string dataDir, TimeProvider clock)
 
         var oldest = clock.GetUtcNow().UtcDateTime.AddDays(-KeepDays);
         var removed = 0;
-        foreach (var (entry, index) in kept.OrderByDescending(file => file.Time).ThenBy(file => file.Name, StringComparer.Ordinal).Select((file, index) => (file.Path, index)))
+        foreach (var (entry, time, index) in kept.OrderByDescending(file => file.Time).ThenBy(file => file.Name, StringComparer.Ordinal).Select((file, index) => (file.Path, file.Time, index)))
         {
-            if (index < KeepNewest && File.GetLastWriteTimeUtc(entry) >= oldest)
+            if (index < KeepNewest && time >= oldest)
             {
                 continue;
             }
 
             try
             {
+                // A record that another run wrote again since the listing is a new one: it stays.
+                if (File.GetLastWriteTimeUtc(entry) != time)
+                {
+                    continue;
+                }
+
                 File.Delete(entry);
                 removed++;
             }

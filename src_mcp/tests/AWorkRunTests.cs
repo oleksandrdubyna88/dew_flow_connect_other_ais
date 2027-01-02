@@ -76,6 +76,30 @@ public sealed class AWorkRunTests
     }
 
     [Fact]
+    public async Task ARunClearsTheOldGreenRecordsOfItsOwnRepository_AndNoOthers()
+    {
+        await using var rig = await WorkRunRig.CreateAsync(WorkRunPlan.OneEpic(("s1-a", "[]", false, 3)));
+        var old = RecordOf(rig, IntegratorRig.RepositoryId, 'a', days: 31);
+        var young = RecordOf(rig, IntegratorRig.RepositoryId, 'b', days: 29);
+        var another = RecordOf(rig, "fedcba9876543210", 'a', days: 31);
+
+        await rig.RunAsync(TestContext.Current.CancellationToken);
+
+        File.Exists(old).Should().BeFalse("it is older than 30 days");
+        File.Exists(young).Should().BeTrue();
+        File.Exists(another).Should().BeTrue("it is of another repository");
+    }
+
+    private static string RecordOf(WorkRunRig rig, string repository, char letter, int days)
+    {
+        var inputs = new CoaiMcp.Core.Toolchain.CheckIdInputs(new string(letter, 40), new string('c', 40), new string('d', 64), CoaiMcp.Core.Toolchain.CheckId.FormatVersion);
+        var path = rig.Integration.Trees.Record(repository, inputs, new string('e', 40), GreenTrees.SourceBase).Should().BeOfType<GreenWrite.Written>().Subject.Path;
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddDays(-days));
+
+        return path;
+    }
+
+    [Fact]
     public async Task D2_AJobThatEndedGreenWithAnExcusedTest_WritesNoRecord_SoTheLaneChecksTheCandidate()
     {
         var plan = WorkRunPlan.OneEpic(("s1-a", "[]", false, 3));
