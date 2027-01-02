@@ -2791,6 +2791,7 @@ internal static class Program
         stage advanced. Once the tests are written, `review_tests` (after the code stage) checks they are the
         fewest that guarantee quality.
         `providers` says what is configured; `status` re-orients a resumed conversation;
+        `help` explains coai: call it when the person asks how it works or what its message means;
         `consask` puts a question to other models before you ask the person in your own conversation
         (`ask_human` is removed in v2 and only says so).
         Two rules:

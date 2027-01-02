@@ -651,20 +651,25 @@ codex folds cached tokens INTO its input count, claude reports them BESIDE it, a
 thinking tokens sit inside its output count. Claude reports one run twice and the two disagree —
 `usage` is the last message, `modelUsage` is the session — and the ledger reads the second.
 
-## The help, in the panel
+## The help, in the panel and for an AI
 
-The yellow **?** in the panel's title bar opens a searchable help page. It carries one article per
-control and per setting, plus the machinery you cannot see from the panel — where a reviewer
-actually runs, what happens when one fails, how a setting reaches the server, and what the audit
-trail holds.
+The yellow **?** in the panel's title bar opens a searchable help page: articles in groups, each with pictures, in five
+languages.
 
-The first four articles are the first four things a person does: install the server, choose the
-reviewers, tell your AI to use the gate, and set the gate itself. Search runs over the full text,
-the language switch and the ± text size are real settings so they sync, and **The prompts, in
-full** prints every prompt verbatim — held byte-for-byte against the server's own files by a test,
-so the page cannot describe a question the product no longer asks.
+**One source, `shared/help`.** An article is a folder: `<lang>.md` with five fixed sections, and `article.json` with its
+group, its place, the old ids that lead to it, what it covers and its pictures. `scripts/prepare-help.mjs` checks the form and
+makes `dist/help/<lang>.json` before every compile and bundle; the panel reads the one language that is shown, when it is
+shown. The server embeds the English articles and `ai-errors/errors.json` as they are (`src_mcp/src/Help`): its read-only
+tool `help` answers an AI with an article, or with the entry that fits a message. It needs no data folder and no settings, so
+it also answers when the setup is what is broken. No answer is over 8 KB; a part says how to ask for the next one.
 
-Two tests keep it honest. One fails the build when a command or a setting has nothing written
-about it — a new button either gets an article, or an alias naming the words the help uses, or a
-written reason why it needs none; there is no fourth way and no silent default. The other holds the
-printed prompts against the shipped ones.
+**Pictures hold made-up data only.** `npm run help:pictures` draws the product's own pages (`shared/help/<id>/pictures.mjs`
+says with what state) in a browser without a window. The pages are made in a child process with an empty home and a made-up
+user and host, and `scripts/help-leaks.mjs` reads each page after its scripts ran and refuses a name of this PC, a foreign
+home folder, a mail, a host, an address or something shaped like a key. `npm run help:check-pictures` names the pictures whose
+page has changed since; run it before a release. What only VS Code draws is a drawing, and its caption says so.
+
+**What keeps it true.** `helpCoverage.test.mjs` fails on a command, a setting, a sidebar section, a place of Settings or a tab
+of the log that no article writes about; a claim of an article names words of its text, and `not-covered.json` holds the
+exceptions with their reasons. `helpPictures.test.mjs` fails on an article without a picture, on a language that is missing and on
+a translation of an older English text. The prompts that the help prints are generated from the server's own files.

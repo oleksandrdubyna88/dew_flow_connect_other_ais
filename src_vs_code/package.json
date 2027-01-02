@@ -1603,6 +1603,7 @@
     "prepare:gate": "node scripts/prepare-gate.mjs",
     "prepare:help": "node scripts/prepare-help.mjs",
     "help:pictures": "npm run compile && node scripts/help-pictures.mjs",
+    "help:check-pictures": "npm run compile && node scripts/help-pictures.mjs --check",
     "precompile": "npm run prepare:gate && npm run prepare:help",
     "pretypecheck": "npm run prepare:gate && npm run prepare:help",
     "prebundle": "npm run prepare:gate && npm run prepare:help",
