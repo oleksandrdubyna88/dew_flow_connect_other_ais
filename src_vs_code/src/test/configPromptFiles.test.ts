@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { promptTexts, readPromptOrAbsent } from '../configPromptFiles';
+import { promptPath, promptTexts, readPromptOrAbsent } from '../configPromptFiles';
 import { configFile, importedConfig } from '../configTransfer';
 import { ownedTemp } from './ownedTemp';
 
@@ -36,9 +36,11 @@ test('a symbolic link in the prompts folder is not read into an export', async (
 });
 
 test('the prompt of the server with a dot in its id is exported and imported back, and a name that could leave the folder is not', async () => {
-  const dir = folder();
+  const data = folder();
+  const dir = join(data, 'prompts');
   try {
-    writeFileSync(join(dir, 'coder.codex.md'), 'mine');
+    mkdirSync(dir);
+    writeFileSync(promptPath(data, 'coder.codex'), 'mine');
     writeFileSync(join(dir, '..md'), 'no id');
     const texts = await promptTexts(dir);
     assert.deepEqual(texts, { 'coder.codex': 'mine' });
@@ -47,8 +49,9 @@ test('the prompt of the server with a dot in its id is exported and imported bac
     assert.ok(back.ok);
     assert.deepEqual(back.prompts, { 'coder.codex': 'mine' });
     assert.equal(back.refused.length, 6);
+    assert.throws(() => promptPath(data, '..'));
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(data, { recursive: true, force: true });
   }
 });
 
