@@ -9,7 +9,7 @@ import { copyFinishedJobs, ROLE_JOBS, type JobFiles, type JobReader } from './ro
 import { chosenRoot, coaiDataDir, DATABASE_FILE, DATA_TO_MOVE, dataSideName, defaultDataDir, directoryFor, serverEnv } from './dataDir';
 import { backupOfferAfterMove, deleteRefusalForBackup, deleteRefusalForRealPaths, destinationPlaceRefusal, destinationRefusal, logsStrandedInTheRoot, mayDeleteTheOldCopy, MoveRecord, sourceChangedSince, sourceRefusal, sourceWarning, StorageFingerprint, verificationFailure } from './dataMove';
 import { notify, notifyAndAsk, notifyThen } from './notify';
-import { backupFolderThisSide, reportRefusal, saveSetting, storageReadsThisSide } from './sideConfig';
+import { backupFolderThisSide, reportRefusal, saveDataFolder } from './sideConfig';
 import { mcpServerBlock } from './mcpBlock';
 import { serverPath } from './installer';
 import { asText } from './asText';
@@ -177,34 +177,23 @@ export type ChoiceOutcome = 'saved' | 'unchanged' | 'refused';
 /**
  * Write the pair and put it into effect, or report that it was refused.
  *
- * <p>Both settings or neither is the intent, and the honest limitation is that VS Code gives no
- * transaction: if the second write is refused the first has landed. That is why the outcome is
- * REPORTED rather than swallowed — `install()` used to go on and copy a block built from a state
- * nobody had asked for, while the install record it had just written stopped the question ever being
- * asked again. (codex, code round.)</p>
+ * <p>Both settings are kept in one write, or neither is. A refusal is REPORTED rather than swallowed: `install()` used to go on and copy a block built from a
+ * state nobody had asked for, while the install record it had just written stopped the question ever being asked again. (codex, code round.)</p>
  */
 export async function saveChoice(
   context: vscode.ExtensionContext,
   directory: string,
   side: string,
 ): Promise<ChoiceOutcome> {
-  const config = vscode.workspace.getConfiguration('coai');
   try {
-    await saveSetting(context, config, 'dataDirectory', directory);
-    await saveSetting(context, config, 'dataSide', side);
+    await saveDataFolder(context, directory, side);
+
+    return 'saved';
   } catch (error) {
     reportRefusal(context, 'dataDirectory', error);
-    // Whatever landed is now in effect, and the panel must show THAT rather than what was asked for.
-    storageReadsThisSide(context);
 
     return 'refused';
   }
-
-  // In effect for THIS window immediately: every path the panel resolves from here on, and the block
-  // anybody copies next, are built from it.
-  storageReadsThisSide(context);
-
-  return 'saved';
 }
 
 /**

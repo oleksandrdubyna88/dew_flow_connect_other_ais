@@ -92,6 +92,9 @@ export class ServerSettingsSync {
   /** The last content actually written, so an unchanged configuration touches nothing. */
   private lastWritten = '';
 
+  /** Which folder the file is in, counted: a write that began before {@link forget} says nothing about the folder after it. */
+  private place = 0;
+
   /**
    * The payload the server has, as far as this window knows — what the last successful write put
    * there, or empty before one.
@@ -163,6 +166,12 @@ export class ServerSettingsSync {
      */
     private readonly dataRootMissing: () => Promise<boolean> = async () => false,
   ) {}
+
+  /** The file is somewhere else from now on, so what was last written says nothing about it. */
+  forget(): void {
+    this.place += 1;
+    this.lastWritten = '';
+  }
 
   /** What the file would hold now: this side's settings and rows, as the installed binary can take them. */
   private contentNow(): string {
@@ -240,9 +249,10 @@ export class ServerSettingsSync {
       return 'stood-down';
     }
 
+    const place = this.place;
     try {
       await this.write(json);
-      this.lastWritten = json;
+      this.lastWritten = place === this.place ? json : '';
       this.stoodDown = false;
       // The situation is over. A stand-down after this is news, not a repeat.
       this.reportedFor = '';
