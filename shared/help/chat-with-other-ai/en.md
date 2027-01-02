@@ -3,7 +3,7 @@
 
 ## whatItIs
 
-Select a text in the answer of Claude Code, press `Ctrl+Alt+A`, and a model of another vendor explains it in a tab of VS Code. You can go on asking there.
+Select a text in the answer of Claude Code, press `Ctrl+Alt+A`, and another model explains it in a tab of VS Code. You can go on asking there.
 
 ![chat] A chat. The text that you selected stands at the top. Your questions are on the right.
 
@@ -21,7 +21,7 @@ The rest is in Settings, tab **Chat**. Everything there is saved as you type.
 
 ![settings] The tab Chat in Settings.
 
-- **Which model a chat opens on**: choose one. Each model has a box **Opens with**, for words that the chat starts with.
+- **Which model a chat opens on**: choose one. The text in its box **Opens with** stands in the box of every new chat with that model.
 - **What to ask about the selection**: which of your saved prompts goes with the text.
 - **Answer in**: the language of the answers. It is English until you change it.
 - **Who presses send**: whether the question goes at once or waits for your Enter. As installed, the keys send at once.
@@ -36,7 +36,7 @@ The rest is in Settings, tab **Chat**. Everything there is saved as you type.
 - **CoAI: default** sends the text at once to the model you chose in Settings.
 - **CoAI: choose** puts the text into the chat and waits. Change the model or the prompt, then press Enter.
 
-In the panel of Claude Code these two take the text that you copied last, so copy it first. In a file, nothing selected means the whole file. coai asks first if the file is long.
+In the panel of Claude Code, copy the text before you press the right mouse button. In a file, coai takes the whole file if you select nothing. It asks first if the file is long.
 
 **From a terminal.** Copy the text, then press **Ask other AI** in the title bar of the terminal panel, or `Ctrl+Alt+A`.
 
@@ -45,18 +45,20 @@ In the panel of Claude Code these two take the text that you copied last, so cop
 - **CoAI: take the question** puts the question, with all its options, into the chat.
 - **CoAI: add the question** adds it under what you already wrote there.
 
-A terminal named `Creds: <host> / <session>` has the same two in the **…** menu of the terminal panel. They read the session on that host over ssh, and ask for your permission the first time.
+Both wait for your Enter.
+
+A terminal named `Creds: <host> / <session>` has the same two in the **…** menu of the terminal panel. They read the session on that host over ssh. The first time coai asks for your permission: give it, then press the item again.
 
 **In the chat:**
 
 - Enter sends, Shift+Enter makes a new line. You can paste a screenshot.
-- You can ask the next question while an answer runs. It waits in a list, and **✕** takes it back.
-- Choose another model at any time. The conversation goes with you. With an empty box, the same question goes to the new model.
-- **Copy answer** copies the whole answer. **Copy block** copies one block of it.
-- **Carry nothing above**, under the last answer: another model, or a Team server, gets only what comes after this line.
+- You can ask the next question while an answer runs. It waits in a list, and **✕** takes it back. **Stop** ends the answer that runs.
+- Choose another model at any time. The conversation goes with you. To ask it your last question again, leave the box empty and press **Re-ask**.
+- **Copy answer** copies the whole answer. **Copy block** copies one block of it. When you ask for a prompt that you can paste into Claude, tell the model to put it into a code block with the tag `reply`. Its button then says **Copy the reply prompt**.
+- **Carry nothing above**, on the last answer, draws a line. Another model, or a Team server, gets only what comes after it.
 - **Asked** shows what you wrote in the Claude session that the chat came from.
 - **New chat** starts an empty conversation in the same tab. The old one is kept.
-- **Agent mode — full access** lets the model read and change any file and run any command on this computer without asking. Leave it off when you only want an explanation. coai asks before it turns it on.
+- **Agent mode — full access** lets the model read and change any file and run any command on this computer without asking. Leave it off when you only want an explanation. coai asks before it turns it on. A chat from a terminal, a model of a Team server and a window without a folder do not have it.
 
 The chat shows what the conversation has cost so far. A `~` means an estimate.
 
@@ -64,13 +66,13 @@ The chat shows what the conversation has cost so far. A `~` means an estimate.
 
 **“copying the selection needs Windows”.** The keys can copy a selection out of the Claude Code panel only on Windows, or in a WSL window of it. Elsewhere, copy the text yourself and use the right mouse button.
 
-**`Ctrl+Alt+A` does nothing in a terminal.** Your own setting `terminal.integrated.commandsToSkipShell` hides the key. Add `coai.askFromTerminal` to that list. coai offers to do it once.
+**`Ctrl+Alt+A` does nothing in a terminal.** Your own setting `terminal.integrated.commandsToSkipShell` hides the key. Add `coai.askFromTerminal` to that list. If it is one of your user settings, coai offers to do it.
 
 **The question was not taken.** It is answered already, or two sessions in this folder wait for an answer. The message says which.
 
 **No model can answer.** Tick **Chat** on a model on the tab **Models**, and check that its own program is signed in.
 
-**A chat with a Team server stops after three questions.** Such a model does not remember, so the whole conversation is sent every time. Press **Start a new conversation** or **Continue with a local model**.
+**A chat with a Team server stops after three questions.** Such a model does not remember, so the whole conversation is sent every time. Press **Start a new conversation**, or choose a model of your own computer.
 
 **A picture is refused.** Codex and Team servers do not take pictures here yet. Choose Claude or Antigravity.
 

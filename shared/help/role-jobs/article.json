@@ -1,0 +1,18 @@
+{
+  "group": "work",
+  "place": 30,
+  "covers": {
+    "place:setup/roles": "Role models",
+    "tool:roles": "roles",
+    "tool:start_role": "start_role",
+    "tool:role_status": "role_status",
+    "tool:role_cancel": "role_cancel"
+  },
+  "pictures": {
+    "table": {
+      "width": 411,
+      "height": 188,
+      "page": "f5676b4bfad2442a"
+    }
+  }
+}

@@ -7,9 +7,9 @@ A few lines of coai right above the prompt of Claude Code: your phrases as butto
 
 ![band] Drawing: the band above the prompt. Claude Code draws it in the terminal.
 
-- **Phrases**: a press puts the whole text into the prompt box. Nothing is sent: you press Enter yourself.
+- **Phrases**: a button shows the beginning of the phrase. A press puts the whole text into the prompt box. Nothing is sent: you press Enter yourself.
 - **Failures** of the coai server in the last 24 hours, in red.
-- **Consultations**: one line for each model that is being asked now, by `cons` or `consask`. It shows the folder, the branch and the model.
+- **Consultations** with `cons` and `consask` that are not finished. A line shows the folder and the branch. For `cons` it also shows the model, and every model has a line.
 
 When there is nothing to show, there is no band.
 
@@ -19,11 +19,11 @@ You see that another model is still thinking without leaving the terminal. And a
 
 ## setup
 
-Nothing, when the coai server is installed. The extension sets the band up by itself, when you first open the coai side bar after a start of VS Code. Start a new Claude Code session after that.
+Nothing, when the coai server is installed. The extension sets the band up by itself, when you first open the coai side bar, or run a coai command, after a start of VS Code. Start a new Claude Code session after that.
 
 The band is a mod, a small add-on of Claude Code. It works on Linux and in WSL. On Windows itself it is not installed.
 
-The phrases are the ones of the section **Phrases** in the coai side bar. Press **Edit phrases…** there to change them. The band shows up to 30 phrases, and a phrase longer than 2000 characters is left out.
+The phrases are the ones of the section **Phrases** in the coai side bar. Press **Edit phrases…** there to change them. Phrases in the settings of one project only are not shown. The band shows up to 30 phrases, and a phrase longer than 2000 characters is left out.
 
 Without the extension, this command does the same:
 
@@ -37,7 +37,7 @@ There is nothing to do. The band asks coai every 5 seconds and changes by itself
 
 `COAI_BAND=0 claude`
 
-To keep it off, put `export COAI_BAND=0` into the start file of your shell.
+To keep it off, add `export COAI_BAND=0` to the start file of your shell, for example `~/.bashrc`.
 
 **To remove it**, run `coai-mcp --setup-clients --remove`. This also takes coai out of the settings of your AIs. The extension puts everything back after the next start of VS Code, so `COAI_BAND=0` is the way to keep only the band away.
 
@@ -45,7 +45,7 @@ To keep it off, put `export COAI_BAND=0` into the start file of your shell.
 
 When the band cannot read from coai, it shows one line with the reason, and keeps what it showed before.
 
-- **“this coai-mcp is too old for the band”**: update the server in the coai side bar.
+- **“this coai-mcp is too old for the band”**: choose **Install the MCP server…** in the **…** menu of the coai side bar.
 - **“no coai-mcp path in the mod config”**: run `coai-mcp --setup-clients`, then start a new session.
 - **“setsid is missing”**: install the package `util-linux`.
 - **“coai-mcp took longer than 3 s”**: the computer is busy. The band tries again by itself.

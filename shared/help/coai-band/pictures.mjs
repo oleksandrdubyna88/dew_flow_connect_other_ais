@@ -14,7 +14,7 @@ export async function pictures(kit) {
   const phrases = ['Explain this in plain words', 'Run the tests', 'Make a pull request'];
   const asked = [
     { kind: 'cons', status: 'asking', repo: '/home/alex/work/shop', branch: 'fix/cart-total', vendor: 'codex', model: 'gpt-5.6' },
-    { kind: 'consask', status: 'consulting', repo: '/home/alex/work/shop', branch: 'fix/cart-total', vendor: 'antigravity', model: 'gemini-3.8-flash' },
+    { kind: 'consask', status: 'consulting', repo: '/home/alex/work/shop', branch: 'fix/cart-total', vendor: '', model: '' },
   ];
   const failures = [{ title: 'The reviewer gpt could not be started.', code: '' }];
 

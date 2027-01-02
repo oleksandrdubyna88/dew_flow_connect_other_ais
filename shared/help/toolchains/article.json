@@ -1,0 +1,14 @@
+{
+  "group": "work",
+  "place": 40,
+  "covers": {
+    "tool:validate_work": "validate_work"
+  },
+  "pictures": {
+    "file": {
+      "width": 578,
+      "height": 367,
+      "page": "191a2a2a16ff94fc"
+    }
+  }
+}

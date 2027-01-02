@@ -20,18 +20,18 @@ When AIs work for hours, you want to know what is done, what is not, and what it
 
 Nothing to switch on. You need a folder with a plan, in a project that uses git. Your AI can write one: tell it what you want to build, and ask for a coai work plan. Then ask it to check the plan with `validate_work`.
 
-The tab needs the coai server on this computer.
+The tab needs the coai server (`coai-mcp`) on this computer.
 
 ## usage
 
 Open Settings and choose the tab **Plans**, or run **CoAI: show the plans** from the command palette.
 
-- coai looks for plans in the folders that are open in VS Code. **Open a plan by path** opens any other.
+- coai looks for plans in the folders that are open in VS Code. **Open a plan by path** opens any other. With more than one plan, each has a button at the top.
 - The small arrow beside a name folds and unfolds what is under it.
-- The buttons above the table show only one status, for example **open**, or one level, for example **story**.
-- **Progress** counts the stories that are done. **Complexity** is how hard the plan calls a story. **security** marks a story that needs more care.
+- The buttons above the table filter it, for example **open** and **story** for the stories that are open. The rows then stand without the tree, until you turn the filters off.
+- **Progress** counts the stories that are done. **Complexity** is the number in the plan that says how hard a story is, from 0 to 10. **security** marks a story that needs more care.
 
-Press the name of a piece to see its report under the table.
+Press the name of a piece to see its report under the table. The report of an epic or an epoch adds up everything under it.
 
 ![report] The report of one story.
 
@@ -42,15 +42,15 @@ Press the name of a piece to see its report under the table.
 
 A dash means that nobody recorded the number. The word **partial** means that a part of it is missing.
 
-**When is a story done?** When its work has succeeded, and a code review after it has ended and was answered. The words **not gated** mean that the work is ready and this review is still missing. **not reviewed** means that the review ended, but no model answered. An epic or an epoch is done when all its stories are.
+**When is a story done?** When two things are true. Its coding job succeeded or, without a job, its file says `done`. And a code review after that was finished with a result that lets the work go on. The words **not gated** mean that this review is still missing. **not reviewed** means that no model answered the review: the story counts as done all the same. An epic or an epoch is done when all its stories are.
 
 While you look at the tab, it reads the plan again every 30 seconds. It never changes your files.
 
 ## whatCanGoWrong
 
-**“No plan was found in the open folders.”** coai looks three folders deep, for `feature.yaml`, and lists 20 plans at most. Press **Open a plan by path** for one that lies elsewhere.
+**“No plan was found in the open folders.”** coai looks three folders deep, for `feature.yaml`, and lists 20 plans at most. It skips folders that git ignores. Press **Open a plan by path** for one that lies elsewhere.
 
-**“The server is too old for the Plans page”.** Update the server in the coai side bar, then open the tab again.
+**“The server is too old for the Plans page”.** Choose **Install the MCP server…** in the **…** menu of the coai side bar, then open the tab again.
 
 **A story is done in its file, but not here.** The report shows both, with the word **declared**. coai goes by the work and the reviews that it recorded, and the report says why.
 
