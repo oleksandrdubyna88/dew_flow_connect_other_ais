@@ -163,9 +163,9 @@ internal sealed partial class GreenTrees(string dataDir, TimeProvider clock)
     }
 
     /// <summary>
-    /// Removes the records of <paramref name="repositoryId"/> that are older than <see cref="KeepDays"/> days or beyond the newest <see cref="KeepNewest"/>: regular files of the strict name in that repository's folder, nothing else, no link followed. Answers how many files it removed.
+    /// Removes the records of <paramref name="repositoryId"/> that are older than <see cref="KeepDays"/> days or beyond the newest <see cref="KeepNewest"/>: regular files of the strict name in that repository's folder, nothing else, no link followed. A cancelled run stops it, without an exception. Answers how many files it removed.
     /// </summary>
-    public int Sweep(string repositoryId)
+    public int Sweep(string repositoryId, CancellationToken ct = default)
     {
         if (!IsRepositoryId(repositoryId))
         {
@@ -183,6 +183,11 @@ internal sealed partial class GreenTrees(string dataDir, TimeProvider clock)
 
             foreach (var entry in Directory.EnumerateFileSystemEntries(folder))
             {
+                if (ct.IsCancellationRequested)
+                {
+                    return 0;
+                }
+
                 var name = Path.GetFileName(entry);
                 if (RecordName.IsMatch(name) && RealPath.Lstat(entry).Kind == CoaiMcp.Runners.Files.EntryKind.File)
                 {
@@ -199,6 +204,11 @@ internal sealed partial class GreenTrees(string dataDir, TimeProvider clock)
         var removed = 0;
         foreach (var (entry, time, index) in kept.OrderByDescending(file => file.Time).ThenBy(file => file.Name, StringComparer.Ordinal).Select((file, index) => (file.Path, file.Time, index)))
         {
+            if (ct.IsCancellationRequested)
+            {
+                break;
+            }
+
             if (index < KeepNewest && time >= oldest)
             {
                 continue;
@@ -206,7 +216,7 @@ internal sealed partial class GreenTrees(string dataDir, TimeProvider clock)
 
             try
             {
-                // A record that another run wrote again since the listing is a new one: it stays.
+                // Written again by another run since the listing: a new record, so it stays. A write between this line and the next can still be lost; that costs one more check.
                 if (File.GetLastWriteTimeUtc(entry) != time)
                 {
                     continue;

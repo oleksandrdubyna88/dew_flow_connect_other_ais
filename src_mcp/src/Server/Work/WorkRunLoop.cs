@@ -98,7 +98,7 @@ internal sealed class WorkRunLoop
     /// <summary>The loop to its end: the outcome the role job closes with.</summary>
     public async Task<RoleWorkOutcome> RunAsync(CancellationToken ct)
     {
-        _p.Trees.Sweep(_p.Run.RepositoryId);
+        _p.Trees.Sweep(_p.Run.RepositoryId, ct);
         try
         {
             if (await BaseCheckedAsync(ct) is { } baseRed)
