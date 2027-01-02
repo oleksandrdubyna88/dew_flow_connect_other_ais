@@ -8,12 +8,12 @@ La barra lateral muestra lo que usted mira cada día. La página Settings contie
 
 ![sidebar] La barra lateral: seis secciones. Al pulsar un título, se abre.
 
-La barra lateral tiene seis secciones: **Notifications** (notificaciones), **Design gates** (puertas de diseño), **Architecture gates** (puertas de arquitectura), **Manual tests** (pruebas manuales), **Phrases** (frases) y **Bugz**. Debajo hay una segunda vista, **Saved sessions** (sesiones guardadas).
+La barra lateral tiene seis secciones: **Notifications** (notificaciones), **Design gates** (controles de diseño), **Architecture gates** (controles de arquitectura), **Manual tests** (pruebas manuales), **Phrases** (frases) y **Bugz**. Debajo hay una segunda vista, **Saved sessions** (sesiones guardadas).
 
 La página Settings tiene siete pestañas:
 
 - **Models** (modelos): todos los modelos que coai puede usar, cada uno en su tarjeta.
-- **Reviews** (revisiones): la puerta de revisión, en cuatro partes: **Stages** (etapas), **Roles & prompts** (roles y prompts), **The gate** (la puerta) y **Limits** (límites).
+- **Reviews** (revisiones): el control de revisión, en cuatro partes: **Stages** (etapas), **Roles & prompts** (roles y prompts), **The gate** (el control) y **Limits** (límites).
 - **Cons & consask**: quién da consejos, en dos partes: **Cons** y **Consask**.
 - **Chat**: el modelo y los prompts de un chat.
 - **Setup** (configuración): **Vendor keys** (claves de proveedores), **Team servers**, **MCP server** (servidor MCP), **This side** (este lado) y **Role models** (modelos por rol).
@@ -38,7 +38,7 @@ Nada. Las dos están ahí cuando la extensión está instalada.
 
 **Averigüe qué hace un ajuste.** Deje el puntero sobre el pequeño **?** que tiene al lado. Para encontrar una palabra en la página que está viendo, pulse `Ctrl+F` (`Cmd+F` en un Mac).
 
-**Use el teclado.** En una fila de pestañas, las flechas izquierda y derecha pasan a la pestaña vecina, e Inicio y Fin van a la primera y a la última.
+**Use el teclado.** En una fila de pestañas, las flechas izquierda y derecha pasan a la pestaña de al lado, e Inicio y Fin van a la primera y a la última.
 
 **Cambie el texto.** Junto al título hay dos pares de botones, **−** y **+**. El par de la lupa cambia el tamaño, y el par del sol cambia cuánto resalta el texto. Cada uno tiene cinco pasos en cada dirección. Cambian a la vez todas las páginas de coai, pero no la barra lateral. Los valores son los ajustes `coai.uiScale` y `coai.textTone`; cero es el aspecto normal.
 
@@ -48,6 +48,6 @@ Nada. Las dos están ahí cuando la extensión está instalada.
 
 **Una pestaña tiene una marca roja con un número.** No se encontró una carpeta o una ruta que hay en ella. Abra la pestaña: la línea con el problema también está en rojo y dice qué falta.
 
-**La página desaparece después de recargar la ventana.** Pulse otra vez el engranaje. Se abre en **Models**, porque el lugar solo se recuerda mientras la ventana sigue abierta.
+**La página desaparece después de recargar la ventana.** Pulse otra vez el engranaje. Se abre en **Models**, porque el lugar solo se recuerda hasta que la ventana se recarga o se cierra.
 
 **Un cambio no hace nada.** Una ronda que ya está en marcha conserva el valor anterior; la siguiente toma el nuevo. Si sigue sin tener efecto, mire la entrada `coai` en los ajustes de su cliente de IA: un valor que esté allí tiene prioridad sobre la página.

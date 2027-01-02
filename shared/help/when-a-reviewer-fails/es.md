@@ -20,11 +20,11 @@ No hay nada que configurar. Los límites que importan aquí están en dos sitios
 
 Abra una ronda en **Show review rounds** (mostrar las rondas de revisión). Cada revisor tiene una línea con su estado. Su IA recibe los mismos motivos.
 
-- **timeout** (tiempo agotado): no terminó a tiempo. Suba el tiempo en **Reviews › Limits** o en la tarjeta, o baje el esfuerzo del modelo. Mire también el límite de la ronda: puede detener antes a un revisor.
+- **timeout** (tiempo agotado): no terminó a tiempo. Aumente el tiempo en **Reviews › Limits** o en la tarjeta, o baje el esfuerzo del modelo. Mire también el límite de la ronda: puede detener antes a un revisor.
 - **rate limited** (límite de peticiones): el proveedor lo rechazó. Si hubo demasiadas peticiones en poco tiempo, coai lo intenta hasta cuatro veces más, con pausas cada vez más largas. Si la cuota se agotó, no lo intenta de nuevo.
-- **exit** (salida) con un número: el programa terminó con un error. Detrás va el motivo.
-- **not started** (no iniciado): falta el programa, coai se negó a iniciarlo, o la ronda terminó antes de su turno. Detrás va el motivo.
-- **unparseable** (ilegible): respondió, pero no en el formato que necesita coai. Si quedaba tiempo, coai ya le pidió una vez más el formato correcto.
+- **exit** (código de salida) con un número: el programa terminó con un error. A continuación se indica el motivo.
+- **not started** (no iniciado): falta el programa, coai se negó a iniciarlo, o la ronda terminó antes de su turno. A continuación se indica el motivo.
+- **unparseable** (formato no reconocido): respondió, pero no en el formato que necesita coai. Si quedaba tiempo, coai ya le pidió una vez más el formato correcto.
 - **cancelled** (cancelado): la ronda se detuvo antes de que terminara. Si fue por el límite de la ronda, suba **Round limit, minutes** o póngalo en 0.
 
 **Si el proveedor dice cuándo vuelve su cuota**, la tarjeta del modelo muestra «quota out — resets in …» (cuota agotada, vuelve en …) hasta ese momento, o hasta que el modelo responda de nuevo.
@@ -43,4 +43,4 @@ En los errores conocidos, coai dice qué hacer, por ejemplo iniciar sesión, ins
 
 **El motivo dice que no se puede acceder a ningún motor local.** Inicie el motor, por ejemplo Ollama. El artículo sobre un modelo en su propio equipo dice qué hacer en WSL.
 
-**El mismo modelo falla en todas las rondas.** Pulse **✓ Check** (comprobar) en su tarjeta: le hace al modelo una pregunta real, que se paga. Si no necesita el modelo, desactívelo, para que ninguna ronda lo espere.
+**El mismo modelo falla en todas las rondas.** Pulse **✓ Check** (comprobar) en su tarjeta: le hace al modelo una pregunta real, que tiene un coste. Si no necesita el modelo, desactívelo, para que ninguna ronda lo espere.
