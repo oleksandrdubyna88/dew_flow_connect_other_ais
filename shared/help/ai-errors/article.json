@@ -1,0 +1,15 @@
+{
+  "group": "ai",
+  "place": 10,
+  "oldIds": [],
+  "covers": {
+    "tool:help": "`help`"
+  },
+  "pictures": {
+    "entry": {
+      "width": 728,
+      "height": 283,
+      "page": "40af1cd354b35b8d"
+    }
+  }
+}

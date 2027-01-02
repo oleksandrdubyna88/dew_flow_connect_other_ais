@@ -2821,8 +2821,8 @@ internal static class Program
         stage advanced. Once the tests are written, `review_tests` (after the code stage) checks they are the
         fewest that guarantee quality.
         `providers` says what is configured; `status` re-orients a resumed conversation;
-        `consask` puts a question to other models before you ask the person in your own conversation
-        (`ask_human` is removed in v2 and only says so).
+        `help` explains coai and its messages: call it when the person asks;
+        `consask` puts a question to other models before you ask the person in your own conversation.
         Two rules:
         1. Reject in round ONE, not when the rounds run out. Accepting to please stops the loop
            converging: each accepted finding rewrites the plan, so the next round meets fresh text

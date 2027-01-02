@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 import { COUNTS_ARGS, COUNTS_CALL, type CountsAnswer, type GateCounts, gateCountsFrom } from './gateCounts';
 import { type MapSettings, type Stop, STOPS } from './gateMapModel';
 import { gateMapHtml, mapParts, type MapView } from './gateMapPage';
-import { HELP_LANGUAGES, type HelpLanguage } from './helpContent';
+import { HELP_LANGUAGES, type HelpLanguage } from './helpSource';
 import type { LogPlace } from './logPlace';
 import { asRecord } from './catalogLaunch';
 import { appliedTextControl, pushTextControlsTo } from './textControlsHost';

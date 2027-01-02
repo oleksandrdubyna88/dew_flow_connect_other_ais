@@ -1,0 +1,29 @@
+{
+  "group": "gates",
+  "place": 10,
+  "oldIds": [],
+  "covers": {
+    "place:reviews": "open **Settings**, then **Reviews**",
+    "place:reviews/stages": "then **Stages**",
+    "place:reviews/gate": "the tab **The gate**",
+    "setting:coai.rounds": "**Rounds**: how many rounds",
+    "setting:coai.thresholds": "**Passes at or under**: how many",
+    "setting:coai.codeWorkspace": "**What a reviewer gets**",
+    "setting:coai.roleEnabled": "remove its **Active** tick",
+    "setting:coai.onExhausted": "**When the rounds run out**",
+    "tool:review_plan": "calls `review_plan`",
+    "tool:review_code": "calls `review_code`"
+  },
+  "pictures": {
+    "stages": {
+      "width": 772,
+      "height": 641,
+      "page": "e0f6fa1f27e8c4f1"
+    },
+    "when-rounds-run-out": {
+      "width": 872,
+      "height": 145,
+      "page": "bc5a40d08cb3e22e"
+    }
+  }
+}

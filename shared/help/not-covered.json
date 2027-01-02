@@ -1,0 +1,9 @@
+{
+  "command:coai.openPage": "A link inside the pages of coai uses it; it is not in the command palette.",
+  "setting:coai.catalogMigration": "The program writes it, once, when old settings are moved.",
+  "setting:coai.chatModelPresets": "An old key; its values were moved to the list of models.",
+  "setting:coai.chatPresetsMoved": "The program writes it, once, when old settings are moved.",
+  "setting:coai.chatPrompt": "An old key; its value was moved to the prompts of the chat.",
+  "setting:coai.migratedFrom": "The program writes it, once, when old settings are moved.",
+  "setting:coai.onExhaustedResetToAuto": "The program writes it, once, when old settings are moved."
+}

@@ -1,0 +1,23 @@
+{
+  "group": "settings",
+  "place": 10,
+  "oldIds": [],
+  "covers": {
+    "place:setup": "**Setup**: **Vendor keys**",
+    "command:coai.openSettings": "ConnectOtherAIs: Settings",
+    "setting:coai.uiScale": "`coai.uiScale`",
+    "setting:coai.textTone": "`coai.textTone`"
+  },
+  "pictures": {
+    "sidebar": {
+      "width": 360,
+      "height": 432,
+      "page": "b4a01b6126d82a58"
+    },
+    "settings-page": {
+      "width": 900,
+      "height": 352,
+      "page": "597e597b08f8fae7"
+    }
+  }
+}

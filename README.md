@@ -147,7 +147,7 @@ plan's consultation cadence stands, your phrases and the bug corpus.
 Everything has a `?` beside it, and the help is a page of its own — in English, Russian, Ukrainian,
 German and Spanish.
 
-![The help page, in five languages](assets/help-in-five-languages.png)
+![The help page: articles by groups, a search box and the choice of the language](src_vs_code/media/help/the-help-page/index.webp)
 
 ## The band in Claude Code (v2)
 

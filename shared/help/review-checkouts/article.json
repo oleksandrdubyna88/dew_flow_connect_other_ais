@@ -1,0 +1,15 @@
+{
+  "group": "settings",
+  "place": 60,
+  "oldIds": [],
+  "covers": {
+    "command:coai.reviewTrees": "ConnectOtherAIs: Review checkouts on this machine"
+  },
+  "pictures": {
+    "list": {
+      "width": 660,
+      "height": 228,
+      "page": "7ebd9b26016cfd23"
+    }
+  }
+}

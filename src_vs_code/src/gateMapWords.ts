@@ -2,7 +2,7 @@
  * The words of the map of the gates (issue #1274), in the languages of Help. Every language has every word: the type says so, so a missing one
  * does not compile. The words of the tools and of the verdicts stay as the log writes them.
  */
-import type { HelpLanguage } from './helpContent';
+import type { HelpLanguage } from './helpSource';
 import { de, es, uk } from './gateMapWordsMore';
 import type { MapWords } from './gateMapWordsShape';
 

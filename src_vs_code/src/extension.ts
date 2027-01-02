@@ -575,7 +575,7 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
     // The argument is the move's own (`backupOfferAfterMove`), never a person's: a palette press has none and asks with the picker.
     bridge.registerCommand('coai.changeBackupDirectory', (offer?: unknown) => panel.changeBackupDirectory(backupOfferOf(offer))),
     bridge.registerCommand('coai.restoreBackup', () => panel.restoreBackup()),
-    bridge.registerCommand('coai.help', showHelp),
+    bridge.registerCommand('coai.help', () => showHelp(context.extensionUri)),
     // The gear in the panel's title bar: everything configured once, in an editor tab of its own, painted by
     // the same provider as the sidebar. The argument, when there is one, is a
     // tab id; the title bar and the palette pass none, and anything that is not a tab changes nothing.

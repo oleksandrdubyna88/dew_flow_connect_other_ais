@@ -1,0 +1,35 @@
+{
+  "group": "chat",
+  "place": 10,
+  "oldIds": [],
+  "covers": {
+    "command:coai.chatWithOtherAi": "Chat with other AI",
+    "command:coai.askFromTerminal": "Ask other AI",
+    "command:coai.chatNow": "CoAI: default",
+    "command:coai.chatChoose": "CoAI: choose",
+    "command:coai.takeTheQuestion": "CoAI: take the question",
+    "command:coai.addTheQuestion": "CoAI: add the question",
+    "command:coai.takeFromTerminal": "CoAI: take the question",
+    "command:coai.addFromTerminal": "CoAI: add the question",
+    "command:coai.editChatPresets": "Edit chat presets",
+    "place:chat": "Chat",
+    "setting:coai.chatPromptPresets": "Prompt presets",
+    "setting:coai.chatLanguage": "Answer in",
+    "setting:coai.chatAutoSend": "Who presses send",
+    "setting:coai.chatModel": "Which model a chat opens on",
+    "setting:coai.chatPromptChoice": "What to ask about the selection",
+    "setting:coai.chatModelName": "Which model a chat opens on"
+  },
+  "pictures": {
+    "chat": {
+      "width": 860,
+      "height": 680,
+      "page": "18d8417429e0cae7"
+    },
+    "settings": {
+      "width": 836,
+      "height": 1073,
+      "page": "082e6d6496c6a4fb"
+    }
+  }
+}

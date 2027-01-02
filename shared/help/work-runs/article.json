@@ -1,0 +1,21 @@
+{
+  "group": "work",
+  "place": 20,
+  "covers": {
+    "tool:start_work": "start_work",
+    "tool:work_status": "work_status",
+    "tool:work_cancel": "work_cancel"
+  },
+  "pictures": {
+    "flow": {
+      "width": 1036,
+      "height": 146,
+      "page": "7acef754a74742f5"
+    },
+    "talk": {
+      "width": 816,
+      "height": 342,
+      "page": "e9037ec5bec83d61"
+    }
+  }
+}

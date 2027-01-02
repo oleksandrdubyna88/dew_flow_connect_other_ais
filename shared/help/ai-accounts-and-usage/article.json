@@ -1,0 +1,15 @@
+{
+  "group": "sessions",
+  "place": 30,
+  "oldIds": [],
+  "covers": {
+    "command:coai.terminalAccounts": "AI accounts and usage"
+  },
+  "pictures": {
+    "tab": {
+      "width": 900,
+      "height": 500,
+      "page": "4008a18d4acbcf69"
+    }
+  }
+}

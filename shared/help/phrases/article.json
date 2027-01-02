@@ -1,0 +1,22 @@
+{
+  "group": "chat",
+  "place": 20,
+  "oldIds": [],
+  "covers": {
+    "section:phrases": "**Phrases** section",
+    "command:coai.editPhrases": "ConnectOtherAIs: Edit phrases",
+    "setting:coai.phrases": "`coai.phrases`"
+  },
+  "pictures": {
+    "section": {
+      "width": 350,
+      "height": 290,
+      "page": "05783e4237b32b2a"
+    },
+    "editor": {
+      "width": 900,
+      "height": 350,
+      "page": "7b1af167dd06b14d"
+    }
+  }
+}

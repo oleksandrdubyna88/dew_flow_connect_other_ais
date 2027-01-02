@@ -1,0 +1,744 @@
+{
+  "entries": [
+    {
+      "id": "database-is-locked",
+      "seen": "database is locked",
+      "where": "outside: SQLite says it",
+      "means": "Another process of coai is writing to the database at this moment.",
+      "check": "Look whether coai runs in a second VS Code window or in a second AI session.",
+      "do": "Wait a minute. Look whether the step is done already, for example with the tool `status`. Repeat it only if it is not.",
+      "askPersonWhen": "It is still there after ten minutes. Ask which VS Code windows and AI sessions are open. Do not end a process yourself.",
+      "article": "where-your-data-lives"
+    },
+    {
+      "id": "data-folder-missing",
+      "seen": "was not found on this machine just now — nothing is written there until it exists",
+      "where": "src_mcp/src/Server/PanelSettings.cs",
+      "means": "The data folder that the person chose is not there, so the server refuses its tools. Most often a drive is not connected.",
+      "check": "List the folder that the message names, and the folder above it.",
+      "do": "Nothing until the folder is back. Do not create it: an empty folder would look like a lost history. When it is back, the MCP server has to be restarted.",
+      "askPersonWhen": "Always. Ask the person to connect the drive or to choose the folder again, and then to restart the AI client.",
+      "article": "where-your-data-lives"
+    },
+    {
+      "id": "settings-not-written",
+      "seen": "ConnectOtherAIs could not write the server settings",
+      "where": "src_vs_code/src/extension.ts",
+      "means": "The extension could not write the settings file of the server, so a change on the Settings page does not reach the server yet.",
+      "check": "Look at the rights and the free space of the data folder, without changing them.",
+      "do": "Ask the person to press **Try again** in the message, or to change any setting. If the message speaks of another window, that window is closed first.",
+      "askPersonWhen": "The data folder cannot be written. Say which folder it is; the person decides about its rights.",
+      "article": "settings-and-the-server"
+    },
+    {
+      "id": "settings-owned-by-newer",
+      "seen": "ConnectOtherAIs left the server settings alone: they were written by version",
+      "where": "src_vs_code/src/extension.ts",
+      "means": "Another window runs a newer version of the extension. This older window does not write the settings any more.",
+      "check": "Compare the version of the extension in the open windows.",
+      "do": "Ask the person to reload this window, so that it takes the newer version.",
+      "askPersonWhen": "Two sides of the PC have different versions. The person has to update the extension on both.",
+      "article": "settings-and-the-server"
+    },
+    {
+      "id": "setting-not-saved",
+      "seen": "ConnectOtherAIs could not save",
+      "where": "src_vs_code/src/settingRefused.ts",
+      "means": "VS Code did not store a setting. The reason of VS Code is at the end of the message.",
+      "check": "Read the reason. Open the settings file of VS Code for reading and look for a mistake in it. Comments are allowed there.",
+      "do": "If the file has unsaved changes or an error in it, tell the person where. Then the same change can be made again.",
+      "askPersonWhen": "The settings file has to be edited or its rights have to change.",
+      "article": "settings-and-the-server"
+    },
+    {
+      "id": "setting-unknown-to-window",
+      "seen": "Reloading the window (Developer: Reload Window)",
+      "where": "src_vs_code/src/settingRefused.ts",
+      "means": "The extension was updated while the window was open, so the window does not know the new setting yet.",
+      "check": "Nothing has to be checked: the message names the setting.",
+      "do": "Ask the person to copy what they typed, to run **Developer: Reload Window**, and to make the change again.",
+      "askPersonWhen": "Always: reloading the window is for the person, because it can close their work.",
+      "article": "settings-and-the-server"
+    },
+    {
+      "id": "phrase-not-saved",
+      "seen": "The phrase you were writing was not stored.",
+      "where": "src_vs_code/src/phrasesPanel.ts",
+      "means": "A new phrase could not be written into the settings of VS Code. The reason stands before this sentence.",
+      "check": "Read the reason. Open the settings file of VS Code for reading and look for a mistake in it. Comments are allowed there.",
+      "do": "Keep the text of the phrase for the person, and let them save it again when the reason is gone.",
+      "askPersonWhen": "The settings file is broken or cannot be written.",
+      "article": "phrases"
+    },
+    {
+      "id": "settings-not-in-force",
+      "seen": "so every setting not in this client's environment is at its default",
+      "where": "src_mcp/src/Server/SettingsFileFacts.cs",
+      "means": "The server found no settings file, or could not read it, so it works with the defaults. Often the window and the server use two data folders.",
+      "check": "Call the tool `providers`: it names the settings file. Compare that folder with the one under Setup, MCP server.",
+      "do": "Tell the person the two folders. For Claude Code there is the button **Use one folder…** on that page. For another client, **Copy the MCP config block** gives the right entry.",
+      "askPersonWhen": "Always when the folders differ: the person chooses which one stays.",
+      "article": "where-your-data-lives"
+    },
+    {
+      "id": "unknown-argument",
+      "seen": "this binary takes none; an MCP client speaks to it over stdin",
+      "where": "src_mcp/src/Program.cs",
+      "means": "This version of coai-mcp does not know the argument. Nearly always it is an old version.",
+      "check": "Run `coai-mcp --version` and `coai-mcp --help`.",
+      "do": "If the argument is in the help of a newer version, the MCP server has to be updated. Otherwise correct the spelling.",
+      "askPersonWhen": "An update is needed: the person presses it under Setup, MCP server.",
+      "article": "install-the-server"
+    },
+    {
+      "id": "creds-not-installed",
+      "seen": "CLI is not installed on this machine — looked on PATH",
+      "where": "src_mcp/src/Server/KeyVault.cs",
+      "means": "coai reads keys through CredsForDevs, and its program `creds` is not on this side of the PC.",
+      "check": "Run `creds --help`. Look whether the CredsForDevs extension is installed on this side.",
+      "do": "Models that need no key work without it. Use those, and say which ones were left out.",
+      "askPersonWhen": "A model with a key is needed. Ask the person to install CredsForDevs. Never ask for a key in the chat.",
+      "article": "vendor-keys"
+    },
+    {
+      "id": "creds-no-window",
+      "seen": "creds config timed out — is a VS Code window with the vault open?",
+      "where": "src_mcp/src/Server/KeyVault.cs",
+      "means": "No window of CredsForDevs answered, so coai has no keys. The vault is closed, or VS Code is not running on this side.",
+      "check": "Call the tool `providers`: it says which models lack a key.",
+      "do": "Models that need no key still work. The keys are read only when the MCP server starts, so after the vault is open the AI client has to be restarted.",
+      "askPersonWhen": "Always: only the person can open the vault and restart the client.",
+      "article": "vendor-keys"
+    },
+    {
+      "id": "creds-mcp-silent",
+      "seen": "Open the CredsForDevs window, unlock the vault, and refresh.",
+      "where": "src_vs_code/src/credsMcpWire.ts",
+      "means": "The program of CredsForDevs does not answer the extension, so saved sessions cannot be opened now.",
+      "check": "Nothing can be looked at from outside: the vault answers only its own window.",
+      "do": "Wait for the person, then repeat the step.",
+      "askPersonWhen": "Always: the vault may be locked, and only the person unlocks it.",
+      "article": "saved-sessions"
+    },
+    {
+      "id": "no-key-for-vendor",
+      "seen": "holds none — see the creds config entry",
+      "where": "src_mcp/runners/Reviewers/RuntimeResolution.cs",
+      "means": "This model needs a key, and there is no key under its name in CredsForDevs.",
+      "check": "Call `providers` and read the name of the key that the model wants.",
+      "do": "Go on with the other models and say that this one was left out.",
+      "askPersonWhen": "The model is needed. The person adds the key in CredsForDevs and restarts the AI client. Do not take a key in the chat.",
+      "article": "vendor-keys"
+    },
+    {
+      "id": "cli-not-found",
+      "seen": "was not found on this machine",
+      "where": "src_mcp/runners/Reviewers/VendorProbe.cs",
+      "means": "The program of this model is not installed on this side, or coai cannot find it. Often the message ends with the command that installs it.",
+      "check": "Run the program with `--version` in a terminal of the same side.",
+      "do": "Go on with the other models. If the program is there but in an unusual place, its path belongs into the card of the model, under Connection.",
+      "askPersonWhen": "The program has to be installed.",
+      "article": "choose-reviewers"
+    },
+    {
+      "id": "cli-not-on-path",
+      "seen": "command not found",
+      "where": "outside: the shell says it",
+      "means": "The program is not in the search path of this terminal or of the server. In WSL, a program of Windows does not count.",
+      "check": "Run `command -v <program>` on the same side.",
+      "do": "Use the full path, or tell the person to put it into the card of the model.",
+      "askPersonWhen": "The program is not installed at all.",
+      "article": "choose-reviewers"
+    },
+    {
+      "id": "cli-broken-install",
+      "seen": "Missing optional dependency",
+      "where": "outside: the npm package of a model's program says it",
+      "means": "The program is installed without the part for this system. Often it was installed on Windows and is started in WSL, or the other way round.",
+      "check": "Run the program with `--version` on this side and read the whole message.",
+      "do": "Go on with the other models and say what is broken.",
+      "askPersonWhen": "The program has to be installed again on this side.",
+      "article": "when-a-reviewer-fails"
+    },
+    {
+      "id": "cli-too-old",
+      "seen": "unknown option",
+      "where": "outside: the program of a model says it",
+      "means": "The program of this model is older than coai expects and does not know an option.",
+      "check": "Run the program with `--version`.",
+      "do": "Go on with the other models and name the program that needs an update.",
+      "askPersonWhen": "The person updates the program.",
+      "article": "when-a-reviewer-fails"
+    },
+    {
+      "id": "sign-in-ended",
+      "seen": "401 Unauthorized",
+      "where": "outside: the service of a model says it",
+      "means": "The service did not accept the sign-in or the key. A sign-in ended, or a key is wrong.",
+      "check": "Call `providers` and read how this model signs in: with its own program or with a key.",
+      "do": "Go on with the other models and say that this one did not review.",
+      "askPersonWhen": "Always for the sign-in itself. Ask the person to sign in with that program, or to correct the key in CredsForDevs and restart the AI client. Never read the files of a sign-in.",
+      "article": "when-a-reviewer-fails"
+    },
+    {
+      "id": "not-signed-in",
+      "seen": "Missing bearer or basic authentication",
+      "where": "outside: the program of a model says it",
+      "means": "The program is installed, but nobody signed in with it for this user.",
+      "check": "Call `providers` and look at the line of this model.",
+      "do": "Go on with the other models.",
+      "askPersonWhen": "The person has to sign in once in a terminal of this side.",
+      "article": "choose-reviewers"
+    },
+    {
+      "id": "usage-limit",
+      "seen": "usage limit",
+      "where": "outside: the service of a model says it",
+      "means": "The plan of this account has no use left for now. It comes back by itself at the end of the time window.",
+      "check": "Read the time in the message. For Claude Code, Codex and Antigravity, the page AI accounts and usage shows it too.",
+      "do": "Go on with other models, or wait until the time that the message names.",
+      "askPersonWhen": "The person may want to use another account or another model.",
+      "article": "ai-accounts-and-usage"
+    },
+    {
+      "id": "rate-limited",
+      "seen": "rate limited (after",
+      "where": "src_mcp/runners/Reviewers/BoundedScheduler.cs",
+      "means": "The service of this model refused because too many questions came in a short time. The message says how often coai tried.",
+      "check": "Call `status` and look which reviewers answered.",
+      "do": "The round counts without this reviewer. Work with the findings that came, and say who did not answer.",
+      "askPersonWhen": "The same model is limited in every round: the person may lower how many run at once.",
+      "article": "limits"
+    },
+    {
+      "id": "consultant-quota-spent",
+      "seen": "refused the call: its quota is spent",
+      "where": "src_mcp/runners/Consultation/ConsultFailure.cs",
+      "means": "The model that gives advice has no use left in this time window.",
+      "check": "Read the time in the message.",
+      "do": "Solve the problem yourself, or ask again after that time.",
+      "askPersonWhen": "You are stuck. The person may choose a consultant of another vendor under Cons & consask.",
+      "article": "the-consultant"
+    },
+    {
+      "id": "server-not-restarted",
+      "seen": "tool not found",
+      "where": "outside: an AI client says it",
+      "means": "The AI client still runs the MCP server as it was before an update, or it never started it. So it does not know a new tool.",
+      "check": "Look at the list of coai tools in your session. Run `coai-mcp --version`: it shows the installed version, not the running one.",
+      "do": "Use the tools that are there.",
+      "askPersonWhen": "The person has to restart the AI client, which ends this session. Ask for a good moment.",
+      "article": "install-the-server"
+    },
+    {
+      "id": "team-server-sign-in",
+      "seen": "from ConnectOtherAIs > Team servers",
+      "where": "src_mcp/runners/Reviewers/RemoteAsk.cs",
+      "means": "Nobody is signed in to the Team server on this side, or the server does not accept the sign-in any more.",
+      "check": "Call `providers` and look at the models of that server.",
+      "do": "Go on with the other models.",
+      "askPersonWhen": "Always: the person signs in on the Settings page, under Setup, Team servers.",
+      "article": "team-servers"
+    },
+    {
+      "id": "team-server-not-reached",
+      "seen": "could not be reached:",
+      "where": "src_mcp/runners/Reviewers/RemoteAsk.cs",
+      "means": "The Team server did not answer: no network, a VPN that is off, or the server is down.",
+      "check": "Look whether other addresses on the network answer.",
+      "do": "Repeat the round later, or go on with the other models.",
+      "askPersonWhen": "The server is down for longer, or a VPN is needed.",
+      "article": "team-servers"
+    },
+    {
+      "id": "no-session",
+      "seen": "no session for this repo+branch — call open first",
+      "where": "src_mcp/src/Server/PanelService.cs",
+      "means": "The gate has no session for this repository and this branch. Usually the branch was changed, or the path is another one.",
+      "check": "Compare the path and the branch that you sent with `git branch --show-current` in that folder.",
+      "do": "Call `open` with the top folder of the repository and the present branch, then repeat the step.",
+      "askPersonWhen": "The branch is not the one that the person expects.",
+      "article": "the-gate"
+    },
+    {
+      "id": "repo-path-wrong",
+      "seen": "is not a directory on this machine",
+      "where": "src_mcp/src/Server/PanelService.cs",
+      "means": "The server cannot see the folder in `repoPath`. The server may run on another side: Windows and WSL write paths differently.",
+      "check": "List the folder on the side where the server runs.",
+      "do": "Send the path as that side writes it, for example `/mnt/c/work/shop` in WSL in place of `C:\\work\\shop`.",
+      "askPersonWhen": "The repository is on another computer.",
+      "article": "the-protocol"
+    },
+    {
+      "id": "not-resolved",
+      "seen": "findings have not been resolved — record accept/reject decisions first",
+      "where": "src_mcp/core/Rounds/RoundMachine.cs",
+      "means": "The last round has findings without a decision. The next round waits for that.",
+      "check": "Call `status` and read the open findings.",
+      "do": "Call `resolve` with one decision for each finding: accept it, or reject it with a reason.",
+      "askPersonWhen": "You cannot judge a finding, because it depends on what the person wants.",
+      "article": "the-protocol"
+    },
+    {
+      "id": "plan-gate-first",
+      "seen": "the plan gate comes first (review_plan)",
+      "where": "src_mcp/core/Rounds/RoundMachine.cs",
+      "means": "The code can be reviewed only after the plan passed the gate in this session.",
+      "check": "Call `status` and read the stage.",
+      "do": "Call `review_plan` with the plan of this change, and `resolve` its findings. Then review the code.",
+      "askPersonWhen": "There is no plan, and you do not know what the change is for.",
+      "article": "the-gate"
+    },
+    {
+      "id": "review-needs-scope",
+      "seen": "review_code needs the SCOPE of the change, not only its diff",
+      "where": "src_mcp/core/Rounds/ReviewScope.cs",
+      "means": "The reviewers must know what the change is for. This session has no plan text, or the text that you sent is too short.",
+      "check": "Call `status`: it shows whether a plan was reviewed in this session.",
+      "do": "Send `planText`: the goal, what must be true at the end, and the limits. At least 200 characters.",
+      "askPersonWhen": "You do not know the goal of the change.",
+      "article": "the-gate"
+    },
+    {
+      "id": "code-review-complete",
+      "seen": "code review is complete. To review it again",
+      "where": "src_mcp/core/Rounds/RoundMachine.cs",
+      "means": "The code of this branch already passed the gate. New commits are not reviewed by themselves.",
+      "check": "Call `status` for the rounds that ran, and `git log` for newer commits.",
+      "do": "If there are new commits, call `review_code` with `again: true`. The finished rounds stay.",
+      "askPersonWhen": "Not needed.",
+      "article": "the-gate"
+    },
+    {
+      "id": "gate-call-running",
+      "seen": "another call is already changing the gate session for",
+      "where": "src_mcp/src/Server/SessionClaim.cs",
+      "means": "A round of this branch is running, or its findings are being resolved. Two calls cannot do that at once.",
+      "check": "Call `status`: it only reads, and shows what runs.",
+      "do": "Wait for the other call, then repeat yours. Nothing was started.",
+      "askPersonWhen": "It is still so after the time limit of a round. Ask which other sessions work on this branch.",
+      "article": "the-protocol"
+    },
+    {
+      "id": "no-reviewer-possible",
+      "seen": "no vendor here can run any of the roles this round",
+      "where": "src_mcp/src/Server/RoundRefusals.cs",
+      "means": "No model is left for this round. They are switched off for it, lack a key or a program, or cannot take these roles.",
+      "check": "Read the reasons in the message first. Then call `providers`: it shows the program and the sign-in of each model.",
+      "do": "Say which reason each model has. A model that only lacks a program or a sign-in is the quickest to repair.",
+      "askPersonWhen": "Always: switching a model on, a key and a sign-in are for the person.",
+      "article": "choose-reviewers"
+    },
+    {
+      "id": "roles-switched-off",
+      "seen": "-review role is switched off, so this",
+      "where": "src_mcp/src/Server/RoundRefusals.cs",
+      "means": "Every question of this kind of review is switched off in the settings.",
+      "check": "Read the message: it names the roles that can be switched on.",
+      "do": "Do not go around the gate. Do other work until the person has decided.",
+      "askPersonWhen": "Always. The person switches a role on under Reviews, Roles & prompts, or says that you go on without this review.",
+      "article": "your-own-roles"
+    },
+    {
+      "id": "nobody-answered",
+      "seen": "No reviewer answered",
+      "where": "src_mcp/src/Server/Rounds/RoundEngine.cs",
+      "means": "The round ended, but no model gave a review. The gate lets you go on with the word `not_reviewed`, which is not a pass.",
+      "check": "Read the reason of each reviewer in the answer, or in the newest log file of the server.",
+      "do": "Call `resolve`, go on, and say clearly in your summary that this stage was not reviewed, and why.",
+      "askPersonWhen": "All models fail in each round, or the change is risky and must not go without a review.",
+      "article": "when-a-reviewer-fails"
+    },
+    {
+      "id": "round-bug",
+      "seen": "the round could not complete — this is a bug, report it",
+      "where": "src_mcp/src/Server/Rounds/RoundEngine.cs",
+      "means": "An error inside coai ended the round.",
+      "check": "Read the newest file in the folder `logs` of the data folder, near the word ERR.",
+      "do": "Try the round once more.",
+      "askPersonWhen": "It happens twice. Give the person the lines of the log, so that they can report it, and ask whether to go on without this review.",
+      "article": "the-audit-log"
+    },
+    {
+      "id": "reviewer-not-started",
+      "seen": "not started:",
+      "where": "src_mcp/runners/Reviewers/BoundedScheduler.cs",
+      "means": "This model did not start. Its program could not be started, or the round ended while it was still waiting for its turn.",
+      "check": "Read the reason behind these words. If it is about the program, run that program with `--version`.",
+      "do": "Work with the answers of the others, and name the model that is missing.",
+      "askPersonWhen": "The program has to be installed, or its path has to be corrected.",
+      "article": "when-a-reviewer-fails"
+    },
+    {
+      "id": "reviewer-unparseable",
+      "seen": "unparseable:",
+      "where": "src_mcp/runners/Reviewers/BoundedScheduler.cs",
+      "means": "The model answered, but not in the form that coai asks for, so its findings are lost.",
+      "check": "Read the reason behind the word. The raw answer is in the folder `unparseable` of the data folder.",
+      "do": "Work with the findings of the others.",
+      "askPersonWhen": "It happens in each round with the same model. The person chooses another one, or looks under Prompts & Commands whether the prompt was changed.",
+      "article": "when-a-reviewer-fails"
+    },
+    {
+      "id": "variant-not-chosen",
+      "seen": "a variant must be chosen before the code is reviewed",
+      "where": "src_mcp/core/Rounds/RoundMachine.Gates.cs",
+      "means": "The plan changes the look or the structure, so the person chooses between drawings first. That choice is not made yet.",
+      "check": "Call `status`: it says where the gate stands.",
+      "do": "Follow the order: `review_variants`, `resolve`, `show_variants`, then `variant_choice`.",
+      "askPersonWhen": "The drawings are shown. Tell the person that a choice waits in the sidebar. Never choose for them.",
+      "article": "design-architecture-gates"
+    },
+    {
+      "id": "gate-waits",
+      "seen": "waits for your choice",
+      "where": "src_mcp/src/Server/Gates/GateChoices.cs",
+      "means": "Drawings are ready, and the person has to choose one. Nobody else can do it.",
+      "check": "Call `status`: it says whether the gate still waits.",
+      "do": "Do other work that does not depend on the choice. Call `variant_choice` later to read it.",
+      "askPersonWhen": "Always: ask them to open the gate in the coai sidebar and to choose a variant, or Neither with a note.",
+      "article": "design-architecture-gates"
+    },
+    {
+      "id": "advice-withheld",
+      "seen": "so its advice was withheld and nothing was touched",
+      "where": "src_mcp/core/Consultation/FilesystemSnapshot.cs",
+      "means": "A file of the repository changed while the consultant was reading. coai cannot tell who changed it, so it does not show the advice.",
+      "check": "Run `git --no-optional-locks status`, and look at the files that the message names.",
+      "do": "If you, a test or a build changed them, wait until that is over and ask again. Do not change files while a consultant works.",
+      "askPersonWhen": "Nobody knows who changed the file. Do not undo the change yourself: it may be the work of the person.",
+      "article": "the-consultant"
+    },
+    {
+      "id": "consultant-busy",
+      "seen": "another consultation is running in",
+      "where": "src_mcp/src/Server/Consultation/ConsultationService.cs",
+      "means": "One repository has one consultation at a time, and another one is running.",
+      "check": "Look whether a call of `cons` that you started has not answered yet. It can also belong to another session.",
+      "do": "Wait a few minutes and ask again. Do not change files of the repository meanwhile.",
+      "askPersonWhen": "It is still so after half an hour.",
+      "article": "the-consultant"
+    },
+    {
+      "id": "consultation-unknown",
+      "seen": "is known to this server — the id is misspelt",
+      "where": "src_mcp/src/Server/Consultation/ConsultationService.cs",
+      "means": "The conversation cannot be resumed: its number is wrong, it is from another PC, or it is too old.",
+      "check": "Compare the number with the one in the earlier answer.",
+      "do": "Start a new consultation and repeat the important facts in it.",
+      "askPersonWhen": "Not needed.",
+      "article": "the-consultant"
+    },
+    {
+      "id": "cons-calls-used",
+      "seen": "from the first call; if you are still stuck, this is the moment to ask the person",
+      "where": "src_mcp/src/Server/Consultation/ConsultCallCounter.cs",
+      "means": "This session asked for advice as often as the settings allow.",
+      "check": "The message says how many calls were made, and after how many hours they count from zero again.",
+      "do": "Go on without advice.",
+      "askPersonWhen": "You are stuck. The person can raise the limit under Cons & consask.",
+      "article": "the-consultant"
+    },
+    {
+      "id": "cons-switched-off",
+      "seen": "cons is switched off in this installation",
+      "where": "src_mcp/src/Server/Consultation/ConsultationService.cs",
+      "means": "The person switched advice off. Nothing was sent to another model.",
+      "check": "Nothing has to be checked.",
+      "do": "Solve the problem yourself, or ask the person in your own conversation.",
+      "askPersonWhen": "You are stuck. Do not change the setting yourself.",
+      "article": "the-consultant"
+    },
+    {
+      "id": "consultation-owed",
+      "seen": "was not had yet",
+      "where": "src_mcp/core/Consultation/ConsultDuties.cs",
+      "means": "A step of the work needs a question to another model first, and it was not asked. The message names the step: before_plan, after_plan, gate_architecture, gate_design or gate_manual.",
+      "check": "Call `status`. Its `nextStep` names the same step and says what to send.",
+      "do": "Call `cons` with this step, wait until the call ends, and read the answers. Then repeat the call that was refused. It is enough that the call ended: a model that does not answer does not stop you.",
+      "askPersonWhen": "Never for this message. If the person finds these questions too many, the switch is in Settings › Cons & consask › Cons.",
+      "article": "the-consultant"
+    },
+    {
+      "id": "consultation-manual-owed",
+      "seen": "before show_manual_tests: coai sends the checks it knows",
+      "where": "src_mcp/core/Consultation/ConsultDuties.cs",
+      "means": "You want to show a round of manual tests, and the consultation `gate_manual` of this round is missing. Each new round needs its own.",
+      "check": "Read your checks once more as the person will read them: the steps, what they must see, and why it needs a person.",
+      "do": "Call `cons` with step `gate_manual`. In `problem` put the steps, and say which one you doubt. Correct the text, then call `show_manual_tests`.",
+      "askPersonWhen": "Never for this message.",
+      "article": "the-consultant"
+    },
+    {
+      "id": "consultation-problem-short",
+      "seen": "with a step, problem needs at least",
+      "where": "src_mcp/core/Consultation/ConsultDuties.cs",
+      "means": "The question for this step is too short to get good advice.",
+      "check": "Count the characters of `problem`. At least 100 are needed.",
+      "do": "Say the task, what you chose, what you rejected and what you want to know. Then call `cons` again. The refused call cost nothing.",
+      "askPersonWhen": "You do not know yourself what the task is for.",
+      "article": "the-consultant"
+    },
+    {
+      "id": "consultation-same-question",
+      "seen": "this is the same question you asked for",
+      "where": "src_mcp/core/Consultation/ConsultDuties.cs",
+      "means": "You sent the same words for two different steps. Each step needs a question of its own.",
+      "check": "Look what is new since the earlier question: the written plan, or the drawing.",
+      "do": "Ask about what this step adds, for example where the written plan is weakest.",
+      "askPersonWhen": "Never for this message.",
+      "article": "the-consultant"
+    },
+    {
+      "id": "consultation-not-this-step",
+      "seen": "is asked before the first plan round, and this session is past it",
+      "where": "src_mcp/core/Consultation/ConsultDuties.cs",
+      "means": "The step that you named belongs to an earlier moment of the work.",
+      "check": "Call `status` and read `nextStep`. It names a question only when one is due.",
+      "do": "If you are stuck, call `cons` without a step. If not, go on with the work.",
+      "askPersonWhen": "Never for this message.",
+      "article": "the-consultant"
+    },
+    {
+      "id": "consultant-does-not-answer",
+      "seen": "not called: it does not answer",
+      "where": "src_mcp/src/Server/Consultation/Hello/HelloDesk.cs",
+      "means": "coai asks each model now and then if it can answer. This one did not, so it was not asked your question.",
+      "check": "Read the reason in the message, such as the quota or the sign-in, and since when.",
+      "do": "Go on with the answers of the others, or without advice. Do not ask again at once: coai asks the model itself from time to time.",
+      "askPersonWhen": "The reason is the sign-in. Ask the person to sign in again in the tool of that model.",
+      "article": "the-consultant"
+    },
+    {
+      "id": "manual-uncommitted",
+      "seen": "this checkout has uncommitted changes in tracked files",
+      "where": "src_mcp/src/Server/ManualTests/ManualGate.cs",
+      "means": "The manual tests are shown only for the commit that was reviewed. This checkout has changes that are not committed.",
+      "check": "Run `git status` and `git diff` in the checkout that you named.",
+      "do": "If the changes belong to the work, commit them and have code and tests reviewed again. If they are not yours, do not delete them. Use another checkout of the same branch.",
+      "askPersonWhen": "The changes are not yours, and you do not know whose they are.",
+      "article": "manual-tests"
+    },
+    {
+      "id": "manual-not-reviewed",
+      "seen": "What was not reviewed is not shown to the person",
+      "where": "src_mcp/src/Server/ManualTests/ManualGate.cs",
+      "means": "The branch has a newer commit than the one that the last tests round read.",
+      "check": "Compare the two commits in the message with `git log`.",
+      "do": "Call `review_code` with `again: true`, answer the findings with `resolve`, then do the same with `review_tests`. Then show the manual tests.",
+      "askPersonWhen": "Somebody else made the newer commit, and you do not know why.",
+      "article": "manual-tests"
+    },
+    {
+      "id": "manual-round-waits",
+      "seen": "already waits for the person and may be half filled in",
+      "where": "src_mcp/src/Server/ManualTests/ManualGate.cs",
+      "means": "A round of manual tests is open at the person. A new one would take its place, and answers that are not sent would be lost for the work.",
+      "check": "Call `manual_test_result` and see if the answers came.",
+      "do": "Wait for the answers and do other work meanwhile. Only if the round makes no sense any more, show a new one with `replaceReason`.",
+      "askPersonWhen": "You want to replace the round. Ask first if they have begun it.",
+      "article": "manual-tests"
+    },
+    {
+      "id": "manual-nothing-to-show",
+      "seen": "no check for a person is known for this repo+branch",
+      "where": "src_mcp/src/Server/ManualTests/ManualGate.cs",
+      "means": "There is no manual test for this work. The tests come from `acceptance` of `review_tests`, with `\"by\": \"person\"`.",
+      "check": "Call `status` and look whether the last tests round is closed with `resolve`. Check that the path and the branch are right.",
+      "do": "If only a person can check something, send it in `acceptance` of `review_tests` and answer the findings. If nothing needs a person, go on without manual tests.",
+      "askPersonWhen": "Never for this message. Most work needs no manual test.",
+      "article": "manual-tests"
+    },
+    {
+      "id": "manual-failed-same-commit",
+      "seen": "failed on the commit that would be shown again",
+      "where": "src_mcp/src/Server/ManualTests/ManualRoundRules.cs",
+      "means": "The person said that this test failed, and the code is still the same.",
+      "check": "Read what the person wrote and their pictures with `manual_test_result`.",
+      "do": "Repair it and commit. Then `review_code` with `again: true`, `resolve`, `review_tests`, `resolve`, and show the next round.",
+      "askPersonWhen": "You cannot make the failure happen. Ask what they did before it.",
+      "article": "manual-tests"
+    },
+    {
+      "id": "manual-every-check",
+      "seen": "`tests` must hold every check",
+      "where": "src_mcp/src/Server/ManualTests/ManualRoundRules.cs",
+      "means": "A round has all tests that are still open, and your list has more or fewer.",
+      "check": "Compare the two lists of ids in the message.",
+      "do": "Send exactly the tests that the message names, and give the right `build` with them.",
+      "askPersonWhen": "Never for this message.",
+      "article": "manual-tests"
+    },
+    {
+      "id": "manual-too-many",
+      "seen": "a person is asked for as little as possible",
+      "where": "src_mcp/core/ManualTests/PersonCheckReader.cs",
+      "means": "You sent more tests for the person than are allowed: 5 before the release and 2 after it.",
+      "check": "For each test ask: can a program or you yourself check this?",
+      "do": "Do yourself what you can, and join what is seen in one place. If all are needed, say why in `overLimitReason`. The person reads it.",
+      "askPersonWhen": "Never for this message.",
+      "article": "manual-tests"
+    },
+    {
+      "id": "manual-check-left-out",
+      "seen": "leaves out the person's check",
+      "where": "src_mcp/core/ManualTests/ManualHistory.cs",
+      "means": "A test for the person is open, and your new `acceptance` does not have it. It cannot just disappear.",
+      "check": "Read the id of the test in the message, and how far it is.",
+      "do": "Put the test into `acceptance` again with the same id. A test after the release that nobody was asked yet can be dropped with a reason.",
+      "askPersonWhen": "The test makes no sense any more. The person can skip it on the page.",
+      "article": "manual-tests"
+    },
+    {
+      "id": "jobs-at-cap",
+      "seen": "a start is refused, never queued",
+      "where": "src_mcp/src/Server/RoleJobs/RoleJobService.cs",
+      "means": "As many jobs are running as the settings allow.",
+      "check": "Read the numbers of the running jobs in the message.",
+      "do": "Wait for one to end and start yours again. Stop a job with `role_cancel` only if you started it.",
+      "askPersonWhen": "The running jobs are not yours, and yours cannot wait.",
+      "article": "role-jobs"
+    },
+    {
+      "id": "session-without-id",
+      "seen": "This session has no Claude session id, so coai cannot continue its conversation",
+      "where": "src_vs_code/src/credsSessionContract.ts",
+      "means": "coai does not know which conversation of Claude belongs to this session. So it cannot open it again after `/exit` or a lost connection.",
+      "check": "Read the rest of the message: it says whether `creds-mcp` is too old, and which version is needed.",
+      "do": "Tell the person at once: type one message in Claude before leaving it or reloading the window. Only then does Claude Code save the conversation.",
+      "askPersonWhen": "Always. If the message names `creds-mcp`, the person also updates that program and reloads the window.",
+      "article": "saved-sessions"
+    },
+    {
+      "id": "session-not-opened",
+      "seen": "Claude Code could not open session",
+      "where": "src_vs_code/src/chatReturn.ts",
+      "means": "The button that goes back from a chat to its conversation in Claude Code did not work. The reason stands at the end.",
+      "check": "Read the reason at the end of the message.",
+      "do": "Tell the person to open the conversation from the list of Claude Code. The chat of coai is not lost.",
+      "askPersonWhen": "The conversation is not in that list either. Do not search or change the files of Claude yourself.",
+      "article": "conversations"
+    },
+    {
+      "id": "exit-64",
+      "seen": "exit code 64",
+      "where": "outside: the exit code of coai-mcp, shown by the shell or the program that started it",
+      "means": "`coai-mcp` exited 64: this version does not know the argument at all. It is too old, or the argument is misspelt.",
+      "check": "Run `coai-mcp --version` and `coai-mcp --help`.",
+      "do": "Correct the spelling. If it is right, do without this argument until the program is updated.",
+      "askPersonWhen": "The person updates the MCP server under Setup, MCP server.",
+      "article": "command-line"
+    },
+    {
+      "id": "exit-65",
+      "seen": "exit code 65",
+      "where": "outside: the exit code of coai-mcp, shown by the shell or the program that started it",
+      "means": "`coai-mcp` exited 65: the argument is known, but its value is wrong or missing.",
+      "check": "Read the error output, and the line of this argument in `coai-mcp --help`.",
+      "do": "Correct the value and run it again. An update would not help.",
+      "askPersonWhen": "Not needed.",
+      "article": "command-line"
+    },
+    {
+      "id": "exit-69",
+      "seen": "exit code 69",
+      "where": "outside: the exit code of coai-mcp, shown by the shell or the program that started it",
+      "means": "`coai-mcp` exited 69: what you asked for is not there or cannot be reached. There is no such round, no program, or no connection.",
+      "check": "Read the error output: it names what was not found.",
+      "do": "Correct the name or the number. For a connection, try again later.",
+      "askPersonWhen": "A program has to be installed or a server has to be started.",
+      "article": "command-line"
+    },
+    {
+      "id": "exit-70",
+      "seen": "exit code 70",
+      "where": "outside: the exit code of coai-mcp, shown by the shell or the program that started it",
+      "means": "`coai-mcp` exited 70: an error inside it, or a model gave an answer that cannot be used.",
+      "check": "Read the error output and the newest file in the folder `logs` of the data folder.",
+      "do": "Try once more. If it ends the same way, stop.",
+      "askPersonWhen": "It happens twice. Give the person the lines of the log.",
+      "article": "the-audit-log"
+    },
+    {
+      "id": "exit-74",
+      "seen": "exit code 74",
+      "where": "outside: the exit code of coai-mcp, shown by the shell or the program that started it",
+      "means": "`coai-mcp` exited 74: a file, a folder or the database could not be read or written. Often the data folder is not there.",
+      "check": "Read the error output: it names the file or the folder. List that folder.",
+      "do": "If a drive came back, run the same command again.",
+      "askPersonWhen": "The folder is missing, or its rights or its free space have to change.",
+      "article": "where-your-data-lives"
+    },
+    {
+      "id": "exit-75",
+      "seen": "exit code 75",
+      "where": "outside: the exit code of coai-mcp, shown by the shell or the program that started it",
+      "means": "`coai-mcp` exited 75: somebody else works on the same thing, something changed meanwhile, or a limit is reached.",
+      "check": "Read the error output: it says who holds it, or how long the limit lasts.",
+      "do": "Wait a minute, read the present state again, and repeat the command only if it still fits.",
+      "askPersonWhen": "It is still so after an hour, or the command was a choice that the person made.",
+      "article": "command-line"
+    },
+    {
+      "id": "exit-78",
+      "seen": "exit code 78",
+      "where": "outside: the exit code of coai-mcp, shown by the shell or the program that started it",
+      "means": "`coai-mcp` exited 78: something is not set up yet, for example no backup folder was chosen, or CredsForDevs is not connected. For a Team server it means that the review took too long.",
+      "check": "Read the error output: it names what is missing.",
+      "do": "Nothing that changes the settings of the person.",
+      "askPersonWhen": "Always: the person decides about the setting. Say which one is missing.",
+      "article": "command-line"
+    },
+    {
+      "id": "move-refused",
+      "seen": "still running against this folder. Let them finish",
+      "where": "src_vs_code/src/dataMove.ts",
+      "means": "The data folder cannot be moved while a reviewer writes into it.",
+      "check": "Look whether a review runs in any of your sessions. It can be in another repository.",
+      "do": "Wait until the round is over. Do not end a process.",
+      "askPersonWhen": "It is still refused with no round running. The person then restarts the AI client.",
+      "article": "where-your-data-lives"
+    },
+    {
+      "id": "nothing-to-review",
+      "seen": "nothing to review, so nothing was reviewed and no round was recorded:",
+      "where": "src_mcp/core/Context/NothingToReview.cs",
+      "means": "`review_code` reads only committed changes, and this branch has none over its base.",
+      "check": "Run `git --no-optional-locks status` and `git log --oneline -5`.",
+      "do": "Commit the change if you may commit here, and call `review_code` again. Otherwise look whether the branch or `baseRef` is the right one.",
+      "askPersonWhen": "You are not allowed to commit in this repository.",
+      "article": "the-gate"
+    },
+    {
+      "id": "creds-refused",
+      "seen": "creds config refused (exit",
+      "where": "src_mcp/src/Server/KeyVault.cs",
+      "means": "CredsForDevs gave coai no keys. The vault is locked, or the access of coai was taken back.",
+      "check": "Call the tool `providers`: it says which models lack a key.",
+      "do": "Models that need no key still work. Use those, and say which ones were left out.",
+      "askPersonWhen": "Always. The person opens the vault or connects coai again, and then restarts the AI client. Never ask for a key in the chat.",
+      "article": "vendor-keys"
+    },
+    {
+      "id": "engine-not-listening",
+      "seen": "nothing is listening at",
+      "where": "src_mcp/runners/Reviewers/VendorDiagnosis.cs",
+      "means": "The program that runs the local model does not answer at this address. It is not started, or it runs on the other side: WSL and Windows have different local addresses.",
+      "check": "Ask the address in the message once with `curl`, without a key.",
+      "do": "Go on with the other models, and say that the local one did not review.",
+      "askPersonWhen": "Always: the person starts the program or changes its address. Changes to the network of Windows or WSL are theirs too.",
+      "article": "a-local-model"
+    },
+    {
+      "id": "no-round-to-resolve",
+      "seen": "there is no completed round awaiting decisions",
+      "where": "src_mcp/core/Rounds/RoundMachine.cs",
+      "means": "`resolve` found no round with open findings. Often the round was of a document or a feature, and `resolve` was called without naming it.",
+      "check": "Call `status`, with the same `document` or `feature` if the round had one.",
+      "do": "Call `resolve` again with that `document` or `feature`. If the round is already resolved, go on.",
+      "askPersonWhen": "Not needed.",
+      "article": "the-protocol"
+    }
+  ]
+}

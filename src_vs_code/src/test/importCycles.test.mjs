@@ -47,10 +47,6 @@ const SOURCE = join(import.meta.dirname, '..', '..', 'src');
 const KNOWN = [
   'builtinRoles.generated ↔ prompts',
   'claudeModels ↔ models',
-  'helpContent ↔ helpDe',
-  'helpContent ↔ helpEs',
-  'helpContent ↔ helpRu',
-  'helpContent ↔ helpUk',
   'models ↔ vendors',
   'roundsCsv ↔ roundsDbRead ↔ roundsExport',
 ];
