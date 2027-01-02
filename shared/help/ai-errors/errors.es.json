@@ -151,7 +151,7 @@
       "askPersonWhen": "El servidor lleva tiempo caído, o hace falta una VPN."
     },
     "no-session": {
-      "means": "El control no tiene ninguna sesión para este repositorio y esta rama. Normalmente se cambió de rama, o la ruta es otra.",
+      "means": "La puerta no tiene ninguna sesión para este repositorio y esta rama. Normalmente se cambió de rama, o la ruta es otra.",
       "check": "Compare la ruta y la rama que envió con el resultado de `git branch --show-current` en esa carpeta.",
       "do": "Llame a `open` con la carpeta principal del repositorio y la rama actual, y después repita el paso.",
       "askPersonWhen": "La rama no es la que espera la persona."
@@ -169,7 +169,7 @@
       "askPersonWhen": "No puede juzgar un hallazgo porque depende de lo que quiere la persona."
     },
     "plan-gate-first": {
-      "means": "El código solo se puede revisar después de que el plan haya pasado el control en esta sesión.",
+      "means": "El código solo se puede revisar después de que el plan haya pasado la puerta en esta sesión.",
       "check": "Llame a `status` y lea la etapa.",
       "do": "Llame a `review_plan` con el plan de este cambio, y responda a sus hallazgos con `resolve`. Después haga revisar el código.",
       "askPersonWhen": "No hay ningún plan, y usted no sabe para qué es el cambio."
@@ -181,7 +181,7 @@
       "askPersonWhen": "No conoce el objetivo del cambio."
     },
     "code-review-complete": {
-      "means": "El código de esta rama ya pasó el control. Los commits nuevos no se revisan solos.",
+      "means": "El código de esta rama ya pasó la puerta. Los commits nuevos no se revisan solos.",
       "check": "Llame a `status` para ver las rondas que hubo, y a `git log` para ver los commits más nuevos.",
       "do": "Si hay commits nuevos, llame a `review_code` con `again: true`. Las rondas terminadas se conservan.",
       "askPersonWhen": "No hace falta."
@@ -201,11 +201,11 @@
     "roles-switched-off": {
       "means": "Todas las preguntas de este tipo de revisión están desactivadas en los ajustes.",
       "check": "Lea el mensaje: indica los roles que se pueden activar.",
-      "do": "No eluda el control. Haga otro trabajo hasta que la persona haya decidido.",
+      "do": "No se salte la puerta. Haga otro trabajo hasta que la persona haya decidido.",
       "askPersonWhen": "Siempre. La persona activa un rol en Reviews, Roles & prompts, o dice que usted siga sin esta revisión."
     },
     "nobody-answered": {
-      "means": "La ronda terminó, pero ningún modelo dio una revisión. El control le deja seguir con la palabra `not_reviewed`, que no es un aprobado.",
+      "means": "La ronda terminó, pero ningún modelo dio una revisión. La puerta le deja seguir con la palabra `not_reviewed`, que no es un aprobado.",
       "check": "Lea el motivo de cada revisor en la respuesta, o en el archivo de registro más nuevo del servidor.",
       "do": "Llame a `resolve`, siga, y diga claramente en su resumen que esta etapa no se revisó, y por qué.",
       "askPersonWhen": "Todos los modelos fallan en cada ronda, o el cambio es arriesgado y no debe seguir sin una revisión."
@@ -230,15 +230,15 @@
     },
     "variant-not-chosen": {
       "means": "El plan cambia el aspecto o la estructura, así que la persona elige antes entre dibujos. Esa elección todavía no está hecha.",
-      "check": "Llame a `status`: dice en qué punto está el control.",
+      "check": "Llame a `status`: dice en qué punto está la puerta.",
       "do": "Siga el orden: `review_variants`, `resolve`, `show_variants` y después `variant_choice`.",
       "askPersonWhen": "Los dibujos ya se muestran. Dígale a la persona que hay una elección pendiente en la barra lateral. Nunca elija por ella."
     },
     "gate-waits": {
       "means": "Los dibujos están listos, y la persona tiene que elegir uno. Nadie más puede hacerlo.",
-      "check": "Llame a `status`: dice si el control sigue esperando.",
+      "check": "Llame a `status`: dice si la puerta sigue esperando.",
       "do": "Haga otro trabajo que no dependa de la elección. Llame más tarde a `variant_choice` para leerla.",
-      "askPersonWhen": "Siempre: pídale que abra el control en la barra lateral de coai y que elija una variante, o Neither (ninguna) con una nota."
+      "askPersonWhen": "Siempre: pídale que abra la puerta en la barra lateral de coai y que elija una variante, o Neither (ninguna) con una nota."
     },
     "advice-withheld": {
       "means": "Un archivo del repositorio cambió mientras el consultor leía. coai no puede saber quién lo cambió, así que no muestra el consejo.",

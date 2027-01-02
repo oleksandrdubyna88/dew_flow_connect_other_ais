@@ -39,7 +39,7 @@ No hay nada que configurar. Para abrir el registro, pulse el botón de la lista 
 
 **Questions** (preguntas) muestra las preguntas de su IA que se hicieron antes a otros modelos, y qué pasó después. Pulse el número de modelos en una fila para ver cada respuesta.
 
-**Gates** (controles) muestra los dibujos de diseño y de arquitectura sobre los que se eligió: qué variante, cuándo y quién.
+**Gates** (puertas) muestra los dibujos de diseño y de arquitectura sobre los que se eligió: qué variante, cuándo y quién.
 
 **What each AI has used** (lo que ha usado cada IA) muestra tokens, dinero y tiempo. Tiene su propio artículo.
 

@@ -1,10 +1,10 @@
 <!-- en: e19b6f2b80bf -->
-<!-- words: control, puerta, gate, veredicto, ronda, rondas, umbral, límite de hallazgos, hallazgos, proceed, revise, good enough, not reviewed, revisión del plan, revisión del código, rechazar -->
-# El control: rondas, veredictos y umbrales
+<!-- words: puerta, puertas, control, gate, veredicto, ronda, rondas, umbral, límite de hallazgos, hallazgos, proceed, revise, good enough, not reviewed, revisión del plan, revisión del código, rechazar -->
+# La puerta: rondas, veredictos y umbrales
 
 ## whatItIs
 
-El control («gate») es el punto donde modelos de otras empresas comprueban el trabajo de su IA. Mira el plan antes de que empiece el trabajo, y el código antes de que usted lo reciba.
+La puerta («gate») es el punto donde modelos de otras empresas comprueban el trabajo de su IA. Mira el plan antes de que empiece el trabajo, y el código antes de que usted lo reciba.
 
 Cada comprobación es una ronda. En una ronda, todos los revisores elegidos leen el mismo material, varios al mismo tiempo. Cada uno responde con una lista de hallazgos. Después su IA responde a cada hallazgo: lo acepta, o lo rechaza con un motivo.
 
@@ -25,7 +25,7 @@ Una revisión podría no acabar nunca, porque siempre hay un hallazgo más. Por 
 
 ## setup
 
-El control funciona sin ningún ajuste en cuanto hay un modelo marcado para revisiones. Para cambiar los números, abra **Settings**, después **Reviews** y después **Stages** (etapas). Cada etapa tiene un recuadro para cada uno de sus roles. Un rol es una pregunta a los revisores, como Architecture (arquitectura) o Security & reliability (seguridad y fiabilidad).
+La puerta funciona sin ningún ajuste en cuanto hay un modelo marcado para revisiones. Para cambiar los números, abra **Settings**, después **Reviews** y después **Stages** (etapas). Cada etapa tiene un recuadro para cada uno de sus roles. Un rol es una pregunta a los revisores, como Architecture (arquitectura) o Security & reliability (seguridad y fiabilidad).
 
 ![stages] La etapa del código en la pestaña Stages. Cada rol tiene sus dos números
 
@@ -35,17 +35,17 @@ El control funciona sin ningún ajuste en cuanto hay un modelo marcado para revi
 
 Para desactivar un rol, abra **Reviews**, después **Roles & prompts**, y quite su marca **Active** (activo). A un rol desactivado no se le pregunta, y no cuenta. Sus números se conservan. El último rol activo de una etapa no se puede desactivar, porque la etapa no tendría ningún revisor.
 
-En la pestaña **The gate** hay una lista llamada **When the rounds run out** (cuando se agotan las rondas). Hoy no tiene ningún efecto. El coai-mcp actual no la lee. Elija lo que elija allí, el control se comporta como dice este artículo.
+En la pestaña **The gate** hay una lista llamada **When the rounds run out** (cuando se agotan las rondas). Hoy no tiene ningún efecto. El coai-mcp actual no la lee. Elija lo que elija allí, la puerta se comporta como dice este artículo.
 
 ![when-rounds-run-out] La pestaña The gate. La primera lista no tiene efecto; el segundo campo indica de dónde vienen las reglas compartidas de su equipo
 
 ## usage
 
-Usted no pulsa nada. Su IA llama al control por sí misma cuando sus instrucciones se lo piden. El orden es siempre el mismo:
+Usted no pulsa nada. Su IA pasa por la puerta ella sola cuando se lo indican las instrucciones que usted le ha dado. El orden es siempre el mismo:
 
 - Escribe un plan y llama a `review_plan`. El plan debe decir, en dos líneas, si el trabajo cambia la pantalla y si cambia la estructura. Un plan sin estas líneas se rechaza.
 - Responde a cada hallazgo con `resolve`. Un rechazo sin motivo no se admite. Aunque no haya ningún hallazgo, la etapa solo termina con esta llamada.
-- Si el plan cambia lo que ven las personas, o cómo encajan entre sí las partes del producto, su IA dibuja dos o tres variantes y usted elige una. Vea el artículo sobre los controles de diseño y de arquitectura.
+- Si el plan cambia lo que ven las personas, o cómo encajan entre sí las partes del producto, su IA dibuja dos o tres variantes y usted elige una. Vea el artículo sobre las puertas de diseño y de arquitectura.
 - Hace el trabajo, hace commit y llama a `review_code`. Solo se leen los cambios que están en un commit. La llamada se rechaza mientras la etapa del plan siga abierta.
 - Responde de nuevo a los hallazgos. Con `revise`, corrige el código, hace commit y llama a `review_code` una vez más.
 

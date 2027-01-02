@@ -23,7 +23,7 @@ Una instalación nueva tiene dos modelos: Codex y Antigravity. Para añadir otro
 - **This machine's GPU** (la tarjeta gráfica de este equipo): un modelo que funciona en Ollama o vLLM.
 - **A Team server**: la suscripción de su empresa.
 
-Después marque en **Use for** (usar para) lo que hará el modelo: **reviews plans** (revisar planes), **reviews code** (código), **reviews documents** (documentos), **reviews features** (funcionalidades), **cons**, **consask**, **chat**, **Bugz ranking** (ordenar los hallazgos de Bugz). Si un modelo no puede hacer algo, la casilla está en gris y la tarjeta dice por qué. Un modelo que revisa código también revisa las pruebas. Un modelo que revisa planes también revisa los dibujos de los controles de diseño y de arquitectura. Los modelos de un Team server no hacen ninguna de estas dos cosas.
+Después marque en **Use for** (usar para) lo que hará el modelo: **reviews plans** (revisar planes), **reviews code** (código), **reviews documents** (documentos), **reviews features** (funcionalidades), **cons**, **consask**, **chat**, **Bugz ranking** (ordenar los hallazgos de Bugz). Si un modelo no puede hacer algo, la casilla está en gris y la tarjeta dice por qué. Un modelo que revisa código también revisa las pruebas. Un modelo que revisa planes también revisa los dibujos de las puertas de diseño y de arquitectura. Los modelos de un Team server no hacen ninguna de estas dos cosas.
 
 **Prepare un CLI** con los tres botones de su tarjeta. Cada uno abre un terminal. Para instalar o actualizar, pulse Enter allí: el comando ya está escrito.
 

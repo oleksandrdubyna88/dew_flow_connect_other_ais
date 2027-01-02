@@ -16,7 +16,7 @@ VS Code da un mismo archivo de ajustes a todas las ventanas de su PC. Es cómodo
 
 Abra la página Settings en **Setup** y después **This side** (este lado).
 
-**Separate settings for each side** (ajustes separados para cada lado) está desactivado al principio: todos los lados comparten los mismos ajustes. Actívelo, y desde entonces cada lado conserva sus propios valores: modelos, roles, controles, límites, claves, consultores, Bugz y copia de seguridad. Cada lado empieza con los valores que tiene ahora, así que nada cambia hasta que usted edite algo. Si lo desactiva y lo vuelve a activar, cada lado encuentra de nuevo sus propios valores.
+**Separate settings for each side** (ajustes separados para cada lado) está desactivado al principio: todos los lados comparten los mismos ajustes. Actívelo, y desde entonces cada lado conserva sus propios valores: modelos, roles, puertas, límites, claves, consultores, Bugz y copia de seguridad. Cada lado empieza con los valores que tiene ahora, así que nada cambia hasta que usted edite algo. Si lo desactiva y lo vuelve a activar, cada lado encuentra de nuevo sus propios valores.
 
 El tamaño y el tono del texto, el idioma de la ayuda, las frases y los prompts de chat siguen siendo compartidos.
 

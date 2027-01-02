@@ -36,14 +36,14 @@ Pulse el nombre de una parte para ver su informe debajo de la tabla. El informe 
 
 ![report] El informe de una historia.
 
-- **Gates run** (controles hechos) y **Rounds** (rondas): cuántas veces la revisaron otros modelos.
+- **Gates run** (puertas por las que pasó) y **Rounds** (rondas): cuántas veces la revisaron otros modelos.
 - **Consultations (cons)**, **Questions (consask)** y **Role jobs** (tareas de rol): cuántas veces ayudaron otros modelos.
 - **Execution time** (tiempo de ejecución), **Tokens in** (tokens de entrada) y **Tokens out** (tokens de salida): lo que consumió. Es tiempo y tokens, no dinero.
 - **Definition of done** (cuándo se da por terminado): lo que debe cumplirse al final.
 
 Un guion significa que nadie anotó el número. La palabra **partial** (parcial) significa que falta una parte.
 
-**¿Cuándo está terminada una historia?** Cuando se cumplen dos cosas. Su tarea de código terminó bien o, si no hubo tarea, su archivo dice `done`. Y después terminó una revisión del código con un resultado que permite seguir. Las palabras **not gated** (sin control) significan que esa revisión todavía falta. **not reviewed** (sin revisar) significa que ningún modelo respondió a la revisión: aun así, la historia cuenta como terminada. Una épica o una época está terminada cuando lo están todas sus historias.
+**¿Cuándo está terminada una historia?** Cuando se cumplen dos cosas. Su tarea de código terminó bien o, si no hubo tarea, su archivo dice `done`. Y después terminó una revisión del código con un resultado que permite seguir. Las palabras **not gated** (sin pasar por la puerta) significan que esa revisión todavía falta. **not reviewed** (sin revisar) significa que ningún modelo respondió a la revisión: aun así, la historia cuenta como terminada. Una épica o una época está terminada cuando lo están todas sus historias.
 
 Mientras mira la pestaña, esta vuelve a leer el plan cada 30 segundos. Nunca cambia sus archivos.
 

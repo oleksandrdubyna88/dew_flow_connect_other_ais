@@ -1,5 +1,5 @@
 <!-- en: 5a76db82e518 -->
-<!-- words: rol, rol propio, prompt, pregunta, personalizado, currículum, requisitos, documento, etapa, editar roles, edit roles, pruebas, control, restaurar, reescribir, pregunta para un revisor -->
+<!-- words: rol, rol propio, prompt, pregunta, personalizado, currículum, requisitos, documento, etapa, editar roles, edit roles, pruebas, puerta, control, restaurar, reescribir, pregunta para un revisor -->
 # Roles de revisión: sus propias preguntas, y sus propias palabras en las nuestras
 
 ## whatItIs
@@ -34,7 +34,7 @@ Las rondas, los límites y los veredictos funcionan igual con sus roles. Solo ca
 - **Document stage** (etapa de documentos): The document, Summary. Aquí van sus roles para documentos: elija la etapa **Code review** y desmarque **A programming task**. El rol pasa entonces a esta etapa.
 - **Feature stage** (etapa de la funcionalidad): The feature. Lee un cambio grande en su conjunto, al final.
 - **Tests stage** (etapa de las pruebas): The tests. Lee las pruebas de un cambio, después de la etapa del código.
-- **Architecture gate** (control de arquitectura) y **Design gate** (control de diseño): leen las variantes que dibujó su IA, antes de que usted elija una.
+- **Architecture gate** (puerta de arquitectura) y **Design gate** (puerta de diseño): leen las variantes que dibujó su IA, antes de que usted elija una.
 
 En cada una de estas etapas puede haber cinco roles activos como máximo. En **Reviews › Stages** están el número de rondas y el límite de hallazgos de cada rol.
 

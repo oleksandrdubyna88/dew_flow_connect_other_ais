@@ -1,12 +1,12 @@
 <!-- en: 46613ba3a26c -->
-<!-- words: mcp, herramientas, tools, prompts, protocolo, open, resolve, veredicto, proceed, revise, not_reviewed, good_enough, status, providers, help, orden, control, gate, hallazgo, aceptar, rechazar -->
+<!-- words: mcp, herramientas, tools, prompts, protocolo, open, resolve, veredicto, proceed, revise, not_reviewed, good_enough, status, providers, help, orden, puerta, control, gate, hallazgo, aceptar, rechazar -->
 # Cómo funciona por dentro: cómo habla su IA con coai
 
 ## whatItIs
 
 `coai-mcp` da a su IA un conjunto de herramientas. La IA las llama en un orden fijo, y coai responde con hallazgos y veredictos. Usted no llama a ninguna. Este artículo le ayuda a entender lo que su IA dice que está haciendo.
 
-![talk] Dibujo: una IA pasa por el control del plan.
+![talk] Dibujo: una IA pasa por la puerta del plan.
 
 ## why
 
@@ -34,11 +34,11 @@ No hay que hacer nada. El fragmento de coai que está en su repositorio le dice 
 - `not_reviewed`: los revisores habituales no dieron respuesta. El trabajo sigue, pero nadie lo comprobó. Esto no es un aprobado.
 - `skipped`: esta revisión no se hizo, y coai da el motivo.
 
-Ningún veredicto espera a una persona. Solo el control de diseño y el de arquitectura pueden esperar a que usted elija una variante. Lea el informe que le da su IA al final.
+Ningún veredicto espera a una persona. Solo la puerta de diseño y la de arquitectura pueden esperar a que usted elija una variante. Lea el informe que le da su IA al final.
 
 **Un hallazgo rechazado** no vuelve a contar en rondas posteriores, salvo que un revisor traiga un argumento nuevo.
 
-**Otras revisiones:** `review_document` es para un documento que es el resultado del trabajo, por ejemplo una especificación. `review_feature` es para un plan grande en su conjunto, al final. `review_variants`, `show_variants` y `variant_choice` pertenecen al control de diseño y al de arquitectura, en este orden.
+**Otras revisiones:** `review_document` es para un documento que es el resultado del trabajo, por ejemplo una especificación. `review_feature` es para un plan grande en su conjunto, al final. `review_variants`, `show_variants` y `variant_choice` pertenecen a la puerta de diseño y a la de arquitectura, en este orden.
 
 **Herramientas que no cambian nada:**
 
@@ -54,11 +54,11 @@ Ningún veredicto espera a una persona. Solo el control de diseño y el de arqui
 
 `ask_human` ya no hace nada. Solo le dice a la IA que le pregunte a usted en su propia conversación.
 
-**Prompts.** `cons` es también un comando que puede escribir usted mismo. En Claude Code escriba `/mcp__coai__cons` y, si quiere, su problema a continuación. `gate-draw` le dice a la IA cómo dibujar las variantes para un control.
+**Prompts.** `cons` es también un comando que puede escribir usted mismo. En Claude Code escriba `/mcp__coai__cons` y, si quiere, su problema a continuación. `gate-draw` le dice a la IA cómo dibujar las variantes para una puerta.
 
 ## whatCanGoWrong
 
-**La IA dice que `review_code` se rechazó.** Hay cuatro motivos habituales: la etapa del plan no está superada, a la última ronda le falta `resolve`, un control de diseño o de arquitectura espera una elección, o los cambios no están en un commit. Dígale que llame a `status` y que termine eso primero.
+**La IA dice que `review_code` se rechazó.** Hay cuatro motivos habituales: la etapa del plan no está superada, a la última ronda le falta `resolve`, una puerta de diseño o de arquitectura espera una elección, o los cambios no están en un commit. Dígale que llame a `status` y que termine eso primero.
 
 **La IA lo acepta todo, y las rondas no se acaban.** Cada cambio trae texto nuevo y hallazgos nuevos. Dígale que rechace lo que sea incorrecto, con un motivo, en la primera ronda.
 

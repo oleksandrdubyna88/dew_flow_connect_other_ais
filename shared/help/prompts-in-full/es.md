@@ -25,7 +25,7 @@ Hay dos listas:
 - **Prompts**: lo que coai envía a otros modelos. Aquí están también sus prompts de chat.
 - **Commands** (comandos): lo que coai da a su propia IA, como la descripción de cada herramienta. Son solo de lectura.
 
-**Encontrar un texto.** Escriba en el campo de búsqueda, o pulse uno de los botones encima de la lista, por ejemplo **gates** (controles) o **documents** (documentos). **overridden** (sustituidos) muestra solo los prompts que usted cambió. El texto más largo va primero. **Tokens (estimate)** es un número aproximado: cuatro bytes cuentan como un token.
+**Encontrar un texto.** Escriba en el campo de búsqueda, o pulse uno de los botones encima de la lista, por ejemplo **gates** (puertas) o **documents** (documentos). **overridden** (sustituidos) muestra solo los prompts que usted cambió. El texto más largo va primero. **Tokens (estimate)** es un número aproximado: cuatro bytes cuentan como un token.
 
 **Cambiar un prompt.**
 
