@@ -1,34 +1,52 @@
-<!-- en: 1ebe1faf30d1 -->
+<!-- en: 6b42de6ced6b -->
+<!-- words: team server, servidor de equipo, empresa, suscripción, compartido, iniciar sesión, cerrar sesión, cuenta, microsoft, operador, administrador, cuentas libres, límite alcanzado, precio del plan, remoto -->
 # Team servers: revisores con la suscripción de la empresa
 
 ## whatItIs
 
-**Setup › Team servers**, en Settings, enumera los Team servers que conoce esta máquina, una fila por cada uno, y **＋ Add a Team server** añade otro. Una fila es el nombre y la dirección del servidor, la cuenta con la que ha iniciado sesión — o *no account* —, una frase que dice cómo están las cosas, cuántas cuentas tiene libres cada uno de sus proveedores, una línea que nombra el host al que va cada revisión enviada allí, y dos botones: **Sign in** o **Sign out**, y **Remove**.
+Un Team server es un equipo de su empresa que ejecuta Codex, Claude Code y otras herramientas con una suscripción de la empresa. Sus revisiones van allí, y nadie necesita una suscripción propia.
+
+**Setup › Team servers**, en Settings, muestra los servidores que usted usa.
+
+![servers] Un Team server con dos proveedores y los precios de sus suscripciones.
 
 ## why
 
-Un Team server ejecuta las CLI de los proveedores en una sola máquina, con una sola suscripción de la empresa, de modo que nadie necesita una suscripción propia. Todo lo que necesita saber antes de confiarle una revisión — quién es usted para él, si está en marcha, si tiene una cuenta libre y adónde va su código — es una propiedad de ese servidor y no de un modelo concreto, así que se dice una vez, aquí, en lugar de repetirse en cada tarjeta de Models.
+Una suscripción sirve a todo el equipo de trabajo. Usted inicia sesión con su cuenta del trabajo. No tiene que instalar en su máquina ninguna herramienta de los proveedores.
 
 ## setup
 
-**＋ Add a Team server** pregunta dos cosas: un nombre corto, que es suyo y solo sirve para mostrarse, y su dirección. Después pulse **Sign in** e inicie sesión con su cuenta de trabajo; mientras eso ocurre, la fila dice *Signing in…* y sus botones están desactivados, para que un inicio de sesión lento no pueda confundirse con uno que no hizo nada. Una vez dentro, la fila pregunta al servidor qué ofrece, y sus proveedores aparecen en **＋ Add a model**, en Models.
+- Pida la dirección a la persona de su empresa que lleva el servidor.
+- Pulse **＋ Add a Team server** (añadir un Team server). Póngale un nombre corto a su gusto y después la dirección. Empieza por `https://`.
+- Pulse **Sign in** (iniciar sesión) y entre con su cuenta de trabajo de Microsoft. La primera vez, coai le pide que confirme la aplicación que usa el servidor.
+- Vaya a **Models** y pulse **＋ Add a model** (añadir un modelo). Elija el servidor en **A Team server** y después el proveedor que quiera.
+
+Si no se puede llegar al servidor mientras lo añade, coai se lo dice y ofrece **Add it anyway** (añadirlo de todos modos).
 
 ## usage
 
-**La frase bajo la cuenta dice cómo están las cosas.** *Not signed in.* es el caso simple. *<account> is signed in on another side of this machine — press Sign in to use it here* significa, por ejemplo, una ventana de Windows y otra de WSL, y que este lado todavía no ha iniciado sesión por sí mismo. *Signed in. Asking what it offers…* pasa a ser *Signed in. Server <version>.* en cuanto el servidor ha respondido. Un problema se dice con las propias palabras del servidor, y cuando la fila muestra una respuesta anterior termina en *— showing what it last said*.
+Cada servidor muestra su cuenta, su estado y cuántas cuentas de cada proveedor están libres:
 
-**Una línea por proveedor cuenta sus cuentas**: *codex: 2 of 3 ready, 1 cooling down*; *no accounts — ask the operator*; *all 3 signed out — the operator must sign them in*; *all 3 rate-limited, they come back by themselves*. Esa es la diferencia entre una espera y una avería, antes de que una ronda la descubra por usted.
+- «codex: 2 of 3 ready, 1 cooling down» (2 de 3 listas, 1 en pausa): las revisiones funcionan ahora.
+- «claude: all 2 rate-limited, they come back by themselves» (las 2 han llegado al límite y vuelven solas): espere. Si se sabe la hora, también aparece.
+- «all 2 signed out — the operator must sign them in» (las 2 sin sesión; el operador debe iniciarla) o «no accounts — ask the operator» (no hay cuentas; pregunte al operador): avise a la persona que lleva el servidor.
 
-**Sign out** termina su sesión en el servidor. **Remove** pregunta primero: cierra su sesión, borra el token de esta máquina y olvida el servidor, y cuando todavía hay modelos de Models que se ejecutan en él, los nombra y ofrece **Remove it and N reviewers** o **Remove the server only**; su historial de gasto se conserva en ambos casos.
+**Sign out** (cerrar sesión) termina su sesión y borra de este equipo el inicio de sesión. **Remove** (quitar) hace lo mismo y olvida el servidor. Si alguno de sus modelos lo usa, coai pregunta si también debe quitarlo.
 
-Un administrador del servidor ve una línea más: qué versión de Team server está publicada y si este la ejecuta. No hay botón de actualizar ni puede haberlo: un Team server se despliega en su propia máquina, no se descarga en esta. Lo que ha gastado un Team server está en **What each AI has used**, en un bloque propio — y, para su administrador, en la pestaña **Team server** de la misma página, persona por persona.
+**Si usted es administrador del servidor**, una línea dice qué versión está publicada y si la suya es más antigua. Un Team server se actualiza en su propia máquina, no desde aquí. **Show review rounds** (mostrar las rondas de revisión) tiene entonces también la pestaña **Team server**, con el uso de cada persona.
 
-**Precios de suscripción.** Bajo los servidores, *Subscription prices* tiene una casilla por proveedor de cada servidor en el que ha iniciado sesión: lo que le cuesta al mes el plan de esa cuenta, en dólares estadounidenses — se escribe una vez, porque una suscripción sirve a todos los modelos que lleva. **Save price** lo guarda y 0 lo quita. Cualquier cosa que no sea un número de dólares, cero o más, se rechaza justo bajo su casilla con el motivo, lo escrito se queda en la casilla y no se guarda nada. El precio se usa en un solo lugar: en la pestaña **Team server**, como *≈ $0.11 of your plan per round* junto al propio indicador del proveedor — una parte de un plan fijo, nunca una factura y nunca sumada a la estimación ~$ — y solo mientras se muestre a su lado la cifra de rondas por 1 %. La parte del plan aparece solo junto a la cifra SEMANAL de rondas por 1 % (la ventana de 7 días), nunca junto a las cifras de 5 h o 24 h, y queda oculta siempre que la cifra semanal esté oculta.
+**Precios de las suscripciones.** Después de iniciar sesión, puede escribir aquí cuánto cuesta al mes una suscripción del servidor, en dólares estadounidenses. Pulse **Save price** (guardar el precio). `0` lo quita. El precio solo se usa en la pestaña **Team server**, para mostrar qué parte de la suscripción consume una ronda. Solo aparece allí si coai puede contar a todos los que usan esa cuenta. Nunca se suma a otros costes.
 
 ## whatCanGoWrong
 
-**Cada revisión enviada a un Team server sale de esta máquina**, y la fila lo dice en una frase que nombra el host: su plan, sus diffs y el contenido de los archivos que los rodean. Que sea el servidor de la propia empresa no lo hace menos cierto.
+**Toda revisión que se envía allí sale de su equipo.** Lleva su plan, sus cambios y partes de sus archivos. La página indica el host de cada servidor. Pregunte en su empresa si eso está permitido para su proyecto.
 
-**Un aviso de que el servidor habla una versión más antigua de la API** significa que esta extensión necesita un Team server más nuevo que el que responde. Es un aviso y no un rechazo — las revisiones siguen saliendo —, pero una mitad puede leer mal a la otra, y el remedio es actualizar el Team server, que es trabajo de su operador.
+**La línea dice «Not signed in» (sin sesión iniciada).** Pulse **Sign in**. Si detrás hay un motivo, por ejemplo que la sesión caducó, inicie sesión de nuevo. Use su cuenta del trabajo: una cuenta personal se rechaza.
 
-Quitar un servidor no quita los modelos que se ejecutan en él salvo que usted lo elija; un modelo que sigue apuntando a un servidor que ya no está solo puede fallar. Si el cierre de sesión falla, se le dice, y la eliminación sigue adelante: un archivo de token que sobrevivió a una eliminación es una credencial que nadie vigila.
+**La línea dice que ha iniciado sesión en otro lado de este equipo.** Por ejemplo, inició sesión desde Windows y ahora usa VS Code en WSL. Pulse **Sign in** también en esta ventana.
+
+**La página dice que el servidor habla una versión anterior de la API.** Las revisiones se siguen enviando, pero las respuestas pueden leerse mal. El servidor debe actualizarlo la persona que lo lleva.
+
+**Un modelo de un servidor quitado sigue en Models.** Usted eligió **Remove the server only** (quitar solo el servidor). Ese modelo ya solo puede fallar: quite su tarjeta, o añada el servidor de nuevo.
+
+**Un modelo del servidor no lo hace todo.** Puede revisar planes, código y documentos. También puede usarse en un chat; eso se añade en **Settings › Chat**. No puede revisar las pruebas, una funcionalidad entera ni las variantes de los controles de diseño y de arquitectura, y no puede responder a `cons` ni a `consask`. Conserve otro modelo para eso.

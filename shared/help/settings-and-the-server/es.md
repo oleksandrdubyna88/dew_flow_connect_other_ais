@@ -1,30 +1,43 @@
-<!-- en: 3642d212d333 -->
-# Bajo el capó: cómo llega un ajuste al servidor
+<!-- en: d70b1960b87a -->
+<!-- words: ajustes, configuración, settings.json, servidor, recargar, reiniciar, ronda siguiente, entorno, variable, COAI_, config, valor predeterminado, no se aplica, carpeta de datos -->
+# Cómo funciona por dentro: cómo llega un ajuste al servidor
 
 ## whatItIs
 
-Lo que ajusta en la pestaña Settings se escribe en un fichero dentro del directorio de datos del servidor, y el servidor relee ese fichero cada vez que cambia.
+La extensión muestra sus ajustes, pero las revisiones las hace `coai-mcp`, otro programa. Por eso la extensión escribe sus ajustes en el archivo `settings.json` de la carpeta de datos de coai, y `coai-mcp` los lee allí.
+
+![file] Dibujo: el archivo después de cambiar dos números en **Reviews › Limits**.
 
 ## why
 
-Antes los ajustes llegaban al servidor solo dentro del bloque de configuración pegado, y cambiar un umbral se convertía en un trámite: copiar el bloque, encontrar la configuración del cliente, pegar, reiniciar. Y solo se aplicaban al arrancar — una brecha invisible desde ambos lados, porque el panel guarda al instante y así lo dice.
+Usted cambia un número en Settings, y la ronda siguiente ya lo usa. No tiene que copiar nada ni reiniciar su IA.
 
 ## setup
 
-Nada que configurar. Un cambio en la pestaña Settings rige desde la SIGUIENTE ronda: ni reinicio ni volver a pegar.
+No hay nada que configurar. **Setup › MCP server** muestra la carpeta de datos de esta ventana de VS Code.
 
 ## usage
 
-Una variable puesta en la configuración del propio asistente sigue ganando al fichero: es más específica que un fichero que cualquier ventana puede reescribir.
+**Cuándo vale un cambio.** `coai-mcp` mira el archivo cada vez que su IA llama a una herramienta. Si el archivo cambió desde la última vez, lee los ajustes nuevos antes de responder. Una ronda que ya está en marcha conserva sus ajustes anteriores.
 
-Solo se escribe lo que DIFIERE de los valores por defecto, así que devolver un ajuste a su valor por defecto lo quita del fichero en vez de fijarlo.
+**Qué exige reiniciar su cliente de IA:** un `coai-mcp` nuevo después de una actualización, una clave cambiada en CredsForDevs o un cambio en **CredsForDevs config key** (la clave de acceso a CredsForDevs), y otra carpeta de datos. Todo esto se lee solo al iniciar.
 
-Ajustes separados por lado: una máquina puede tener varios entornos de trabajo - una ventana local y una o varias distribuciones de WSL - y VS Code les entrega el MISMO archivo de ajustes. Active **Separate settings for each side**, en Settings → This side, y cada lado conserva sus propios valores, sembrados con lo que tenía en ese momento, de modo que nada cambia hasta que edite algo. Para una persona que trabaja para dos empresas en una máquina, eso significa un proxy distinto, una ruta de CLI distinta y una clave de bóveda distinta por lado. El tamaño del texto y el idioma de la ayuda siguen siendo comunes: le pertenecen a usted, no al trabajo.
+**Qué contiene el archivo.** Solo lo que difiere de los valores predeterminados, y la versión de la extensión que lo escribió. Si devuelve un número a su valor predeterminado, su línea desaparece. Las claves de API de los proveedores nunca están en él, solo la clave de acceso a CredsForDevs. No edite el archivo a mano: la extensión lo vuelve a escribir.
 
-Los lados en los que se ha usado este perfil: cada ventana marca su lado una vez al día — Windows, o WSL / Linux para una distribución de WSL o un host remoto —, y Settings → This side los lista con el día en que se vio cada uno por última vez y un botón **Forget** para un lado que ya no usa; un lado que no se ha visto en 90 días se olvida solo. Cuando se han visto un lado Windows y un lado WSL / Linux, un ajuste con una ruta — la ruta de un CLI, una carpeta del consask, una carpeta de datos vigilada — puede guardar una ruta para cada uno, y **Path fields per side** lo decide: *Automatic* (dos campos cuando se han visto ambos lados), *Always two* o *Always one*. Ese interruptor es suyo y no de un lado, así que todas las ventanas leen el mismo valor, y *Export settings* nunca lo lleva.
+**Las variables del cliente de IA tienen prioridad.** En el archivo de configuración de su cliente de IA, la entrada `coai` puede tener variables cuyos nombres empiezan por `COAI_`. Una variable así se usa en lugar del mismo ajuste del archivo. Es útil en una máquina sin VS Code.
 
-La ruta del CLI de un revisor pertenece al lado que la guardó: `C:\tools\codex.cmd`, guardada en una ventana de Windows, es del lado Windows, y una ventana de WSL sigue ejecutando su propio `/usr/local/bin/codex` en vez de recibir la de Windows. Vaciar el campo significa *buscar el CLI en el PATH* en ese lado. En cuanto se conocen los dos lados (o con *Always two*), Settings → Models muestra dos campos de ruta del CLI: primero el de este lado, rotulado **This side — Windows** (o *This side — WSL / Linux* con el nombre de la distribución), y luego el del otro lado en un recuadro propio cuyo título nombra ese lado y el día en que se vio por última vez — *Used by the server on that side. This window does not check it.* Se escribe como texto (sin examinar: esta ventana no ve ese disco), y una ruta escrita para el sistema de este lado se rechaza junto al campo. Con **Separate settings for each side** activado, la ruta del CLI del otro lado y su campo de carpetas no se muestran: los ajustes de este lado son solo suyos y el otro lado nunca los lee — *This side keeps its own settings — set the other side's value from a window on that side.* Una ruta compartida escrita para el sistema de este lado tampoco se muestra como la del otro lado: ese campo queda vacío, con una nota de que el otro lado busca su CLI en el PATH. Las carpetas del consultor de preguntas se listan igual — las de este lado, las del otro lado (escriba una y pulse Intro) y *Both sides / unclear* —, y también las carpetas de datos vigiladas en Setup › MCP server, que además muestra el directorio de datos del otro lado en solo lectura: cámbielo desde una ventana de ese lado. Mientras falte una ruta del CLI guardada antes, **Restore** aparece también junto al campo. Un límite mientras se usen dos versiones de esta extensión (un remoto WSL instala su propia copia, que puede ir por detrás): una copia más antigua lee solo la única ruta compartida — la que dejó allí el último lado que guardó — y, cuando guarda, se pierde la ruta propia del otro lado, que buscará su CLI en el PATH hasta que vuelva a ponerla. Una ventana de esta versión lo dice entonces una vez, nombra el valor guardado antes y ofrece **Restore** para devolverlo — nunca lo restaura por su cuenta. Actualice la extensión en ambos lados.
+**Windows y WSL.** Pueden compartir unos mismos ajustes o tener unos para cada lado. Eso se elige en **Setup › This side** (este lado).
 
 ## whatCanGoWrong
 
-Un fichero a medio escribir deja en pie la última configuración que funcionaba. Una lectura rota que diera una lista de proveedores vacía haría fallar a todos los revisores y luego informaría de un panel de acuerdo consigo mismo.
+**Cambia un ajuste y no pasa nada.** Mire la entrada `coai` en el archivo de configuración de su cliente de IA. Si tiene una variable para ese ajuste, quítela y reinicie el cliente. Un bloque de configuración antiguo todavía puede tener alguna.
+
+Si no hay ninguna, puede que el programa lea otra carpeta. Pídale a su IA que llame a la herramienta `providers`: su respuesta indica el archivo de ajustes. Compárelo con la carpeta de datos de **Setup › MCP server**. Si no coinciden, copie otra vez el bloque de configuración, péguelo y reinicie el cliente.
+
+Una tercera causa es una ventana antigua. Si un aviso ofrece **Reload Window** (recargar la ventana), púlselo.
+
+**Un aviso dice que no se pudo leer el archivo de ajustes y que todos los ajustes están en su valor predeterminado.** Si el archivo está dañado, cambie cualquier ajuste: la extensión lo escribirá de nuevo. Si un programa no tiene permiso para abrirlo, corrija primero los permisos del archivo. `coai-mcp` vuelve a mirar en la llamada siguiente.
+
+**Un aviso dice que el servidor no pudo entender algunos ajustes.** Funciona sin ellos. Lo más habitual es que `coai-mcp` sea más antiguo que la extensión. Actualícelo en **Setup › MCP server** y reinicie el cliente de IA. Si es nuevo, el aviso indica el valor que hay que corregir.
+
+**La extensión dice que no pudo escribir los ajustes.** Puede que otra ventana tenga ocupado el archivo, o que usted no pueda escribir en la carpeta. Cierre la otra ventana o corrija los permisos, y después pulse **Try again** (intentar de nuevo).

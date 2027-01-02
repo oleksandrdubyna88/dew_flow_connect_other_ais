@@ -1,28 +1,59 @@
-<!-- en: c95555251da1 -->
-# Y: dígale a su IA que use la puerta
+<!-- en: d6e9f45a629f -->
+<!-- words: fragmento, snippet, AGENTS.md, CLAUDE.md, GEMINI.md, instrucciones, reglas, convenciones, git url, enseñar, decir, pegar, desactualizado, controles, gates -->
+# A continuación: diga a su IA que use los controles
 
 ## whatItIs
 
-El menú ⋯ de la barra lateral de ConnectOtherAIs → **Copy the coai snippet** da un bloque corto para pegar en el `AGENTS.md` del repositorio que quiere revisar. Le dice a la IA que trabaja allí que su trabajo pasa por las puertas — plan, luego código, luego tests, luego el pull request; un documento que es en sí el entregable va a `review_document`, un plan de tres o más épicas una vez a `review_feature` —, qué se le pregunta siempre a usted y qué debe informar. Una línea apunta a las convenciones compartidas: una vez por tarea la IA llama a la herramienta `conventions` de coai, lee la copia local que esta nombra y aplica las reglas que encajan con el proyecto; los propios archivos de instrucciones del repositorio mandan.
+El fragmento de coai («coai snippet») es un texto corto para el archivo `AGENTS.md` de su repositorio. Le dice a la IA que trabaja allí que haga revisar su trabajo por coai.
+
+![snippet] Dibujo: el fragmento en el `AGENTS.md` de un repositorio.
+
+Dice lo siguiente:
+
+- El trabajo pasa los controles en este orden: plan, código, pruebas y después el pull request. La revisión de coai se suma a la que hace la propia IA.
+- Si el resultado de un trabajo es un documento, la IA envía ese documento a `review_document`. Un plan grande, de tres épicas o más, recibe al final una revisión del conjunto, con `review_feature`.
+- Cada plan dice si cambia la interfaz de usuario o la arquitectura. Un sí abre el control de diseño o el de arquitectura: la IA dibuja dos o tres variantes, y se elige una antes de escribir el código.
+- Antes de hacerle una pregunta a usted, la IA pregunta a otros modelos, con `cons` o `consask`. A menudo ellos pueden responderla.
+- Una vez por trabajo, la IA lee sus convenciones compartidas.
+- Al final informa de cada veredicto, de lo que no se revisó, y de qué hallazgos rechazó y por qué.
 
 ## why
 
-Un asistente con herramientas pero sin instrucción no piensa en abrir una sesión de revisión ni en leer reglas compartidas. El bloque ES la instrucción, y vive en el repositorio y no en esta extensión porque es una propiedad del proyecto, no de su editor. Cómo se llama cada herramienta está en las instrucciones del propio servidor y en las descripciones de las herramientas, así que el bloque ocupa unas pocas líneas.
+Una IA que tiene las herramientas no siempre las usa. El fragmento es la instrucción de usarlas. Se queda en el repositorio, así que vale para todos los que trabajan allí.
 
 ## setup
 
-Cópielo, péguelo en el `AGENTS.md` de ese repositorio y haga commit. Codex lee ese archivo por sí mismo; Claude Code lo lee mediante una línea `@AGENTS.md` en `CLAUDE.md`. La URL de las convenciones que lleva es su ajuste **Conventions git URL** (Settings › Reviews › The gate): el repositorio público por defecto entra sin preguntar, otra URL solo después de que acepte que se hará commit y la leerán todos los que trabajan allí, y una carpeta local u `off` nunca — una ruta de su máquina no pertenece a un repositorio.
+- Ejecute **ConnectOtherAIs: Copy the coai snippet (v22)**. También está en el menú `⋯` de la barra lateral de ConnectOtherAIs.
+- Péguelo en `AGENTS.md`, en la carpeta principal del repositorio.
+- Claude Code lee `CLAUDE.md`. Ponga en ese archivo la línea `@AGENTS.md`. Codex lee `AGENTS.md` por sí mismo. Para otra herramienta, use el archivo que ella lea, por ejemplo `GEMINI.md`.
+- Haga commit de los dos archivos.
+
+**Convenciones compartidas.** Son reglas para todos sus proyectos, guardadas en un repositorio de git. **Conventions git URL** (dirección git de las convenciones), en **Settings › Reviews › The gate**, dice dónde están. Acepta una dirección de git, la ruta completa de una carpeta local u `off`. El valor predeterminado es un repositorio público. Un repositorio propio necesita una rama `main` con las reglas en archivos `.md`.
+
+El fragmento contiene esa dirección. La predeterminada se incluye sin preguntar. Si es otra, coai pregunta antes, porque la verán todos los que lean su repositorio. Una carpeta local, `off` o una dirección que contenga un usuario o una contraseña nunca se escribe en el fragmento.
 
 ## usage
 
-A partir de ahí el asistente abre una sesión, envía el plan, resuelve los hallazgos, implementa, envía el diff y vuelve a resolver. Usted lo observa en **Show review rounds**.
+Encargue a su IA un trabajo como siempre. Ella abre una sesión, envía su plan, responde a los hallazgos, escribe el código y lo envía también. Puede seguirlo con **Show review rounds** (mostrar las rondas de revisión), el botón `☰` de la parte superior de la barra lateral de coai.
 
-Las convenciones no están fijadas a una versión. coai guarda una copia del `main` más reciente de la fuente en su carpeta de datos y la refresca (al arrancar y antes de una ronda si el último intento tiene una hora); `coai-mcp --conventions-path` imprime dónde está. Los revisores la reciben una vez por revisión del contenido: un revisor CLI que puede leer archivos recibe un puntero de una línea a una copia congelada, un revisor por API, local o de un servidor Team recibe el texto, y una ronda dice cuándo cambiaron las convenciones desde la anterior.
+coai guarda su propia copia de las convenciones en su carpeta de datos. Busca una versión nueva cuando se inicia el servidor, y antes de una ronda, si hace ya una hora que no la busca. La IA encuentra la copia con la herramienta `conventions`, que también funciona sin conexión. Los revisores reciben las mismas reglas.
+
+**Mantenga el fragmento al día.** El texto de su repositorio no cambia solo. Abra el repositorio en VS Code y mire **Setup › MCP server**. Esa página revisa los archivos de instrucciones habituales de la primera carpeta de su espacio de trabajo, y dice cuáles tienen un fragmento antiguo. También avisa si a `CLAUDE.md` le falta la línea `@AGENTS.md`.
+
+![stale] La línea sobre un fragmento antiguo y el botón que lo sustituye.
+
+Pulse **Update the snippet** (actualizar el fragmento), o ejecute **ConnectOtherAIs: Update the coai snippet in this workspace**. Solo se sustituye el bloque que está entre sus dos marcas. El archivo queda cambiado, pero sin guardar: mire el cambio y después guárdelo.
 
 ## whatCanGoWrong
 
-Nada obliga a cumplir ese bloque. El asistente puede ignorarlo, y la puerta no puede llamarse a sí misma. Lo que SÍ puede es negarse a revisar código antes de que un plan haya pasado, y lo hace.
+**La IA no usa los controles.** Nada puede obligarla. Mire si el fragmento está en el repositorio, si `CLAUDE.md` tiene la línea `@AGENTS.md` y si la IA muestra las herramientas de coai. Después empiece una conversación nueva.
 
-**Un bloque pegado se queda viejo en silencio**, porque vive en el repositorio de alguien y esta extensión avanza. La pestaña **Setup › MCP server** de Settings lee cada archivo de instrucciones que lo contiene y nombra cada uno que va por detrás — o que es MÁS NUEVO que esta compilación, y entonces es esta la que hay que actualizar. Desde la v21 el bloque tiene un marcador de cierre, así que **Update the snippet** allí reemplaza solo ese bloque en su sitio, en cada archivo que lo contiene, como una única edición que usted revisa y guarda. Un bloque más antiguo no tiene marcador de cierre: cópielo de nuevo y reemplace todo el bloque viejo de coai. La pestaña también avisa cuando a `CLAUDE.md` le falta la línea `@AGENTS.md` y cuando el bloque nombra otra fuente de convenciones distinta de su ajuste.
+**El fragmento es antiguo, pero no hay botón.** Un fragmento anterior a la versión 21 no tiene marca de cierre. Copie el nuevo y sustituya a mano todo el bloque antiguo.
 
-Sin copia todavía — un primer arranque sin red, una fuente inalcanzable — la herramienta `conventions` y la ronda lo dicen en vez de callar; un refresco fallido conserva la copia anterior y dice su antigüedad.
+**La página dice que el fragmento es más nuevo que esta versión.** Alguien lo actualizó con una extensión más nueva. Conserve el texto y actualice su extensión.
+
+**La página dice que el fragmento indica otro origen de las convenciones.** No coincide con su **Conventions git URL**. Pulse **Update the snippet** si el correcto es el suyo. Sus compañeros pueden tener otro ajuste, así que pregúnteles primero.
+
+**Todavía no hay convenciones.** En un primer inicio sin conexión no hay ninguna copia. La herramienta y la ronda lo dicen. Si más adelante falla una búsqueda, coai conserva la copia anterior y dice de cuándo es. Si el repositorio es privado, el `git` de este equipo debe poder leerlo sin pedir contraseña.
+
+**Eligió `off` o una carpeta local, y el fragmento sigue indicando la dirección anterior.** coai no avisa de esto. Copie el fragmento de nuevo y sustituya a mano el bloque antiguo.
