@@ -50,7 +50,8 @@ internal sealed class ConsultationFanOut(
     Func<string, CancellationToken, Task<string>> shapedTree,
     Func<string, string, string> refuse,
     Serilog.ILogger log,
-    TimeProvider clock)
+    TimeProvider clock,
+    HelloDesk hello)
 {
     /// <summary>The instant the call reads, from the injected clock — never the machine's own.</summary>
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
@@ -60,7 +61,11 @@ internal sealed class ConsultationFanOut(
     {
         public sealed record Askable(string Name, ProviderSettings Row, IConsultantRuntime Runtime) : Slot(Name);
 
-        public sealed record Refused(string Name, string Why) : Slot(Name);
+        public sealed record Refused(string Name, string Why) : Slot(Name)
+        {
+            /// <summary>The hello that said it does not answer, when that is why.</summary>
+            public HelloState? Hello { get; init; }
+        }
     }
 
     /// <summary>What a launched member is run from: its consultant and the record that was written for it.</summary>
@@ -92,14 +97,20 @@ internal sealed class ConsultationFanOut(
     }
 
     /// <summary>A member of a follow-up as it stands: askable (with the record it continues), or the sentence that says why not.</summary>
-    private sealed record Chosen(GroupSeat Seat, Slot.Askable? Who, string Why);
+    private sealed record Chosen(GroupSeat Seat, Slot.Askable? Who, string Why)
+    {
+        /// <summary>The hello that said it does not answer, when that is why.</summary>
+        public HelloState? Hello { get; init; }
+    }
 
     public async Task<string> AskAsync(GroupCall call, CancellationToken ct)
     {
-        var slots = call.Configured.Select(choice => SlotOf(choice, call.Caller.Kind)).ToList();
+        var slots = (await Task.WhenAll(call.Configured.Select(choice => AnsweringAsync(SlotOf(choice, call.Caller.Kind), ct)))).ToList();
         var askable = slots.OfType<Slot.Askable>().ToList();
         if (askable.Count == 0)
         {
+            call.Caller.Trace.Ended(string.Empty, [.. slots.OfType<Slot.Refused>().Select(Unasked)]);
+
             return refuse(NoneAskable(slots), "ConsultationFanOut.NoneAskable");
         }
 
@@ -108,6 +119,8 @@ internal sealed class ConsultationFanOut(
         var counted = counter.TryTake(call.Caller.Id, settings.ConsultCallsPerSession, Now);
         if (!counted.Allowed)
         {
+            call.Caller.Trace.Ended(string.Empty, []);
+
             return refuse(counted.CapSentence(settings.ConsultCallsPerSession, settings.SettingsSource.Sentence()), "ConsultationFanOut.CapSpent");
         }
 
@@ -125,10 +138,12 @@ internal sealed class ConsultationFanOut(
                 throw;
             }
 
+            call.Caller.Trace.Ended(string.Empty, []);
+
             return refuse(SetUpSentence(progress.Step, e), "ConsultationFanOut.SetUpFailed");
         }
 
-        return await RunAndReplyAsync(prepared, counted, ct);
+        return await RunAndReplyAsync(prepared, counted, call.Caller.Trace, ct);
     }
 
     /// <summary>
@@ -214,13 +229,20 @@ internal sealed class ConsultationFanOut(
     /// Runs every seat at once, gives the call back when the GROUP says so, and writes the one reply. The members come back in the order they were
     /// seated and are put into their places in the reply, whatever the order they ended in.
     /// </summary>
-    private async Task<string> RunAndReplyAsync(Prepared prepared, CounterOutcome counted, CancellationToken ct)
+    private async Task<string> RunAndReplyAsync(Prepared prepared, CounterOutcome counted, CallTrace trace, CancellationToken ct)
     {
+        trace.Asking(prepared.Group, prepared.Places.Select(place => place switch
+        {
+            Place.Runs { Seat: var seat } => CallTrace.Begun(seat.Who.Name, seat.Consultant.Model, seat.Record),
+            Place.Decided { Member: var member } => member,
+            _ => throw new InvalidOperationException("the union is closed"),
+        }));
         var ended = await RunAllAsync([.. prepared.Places.OfType<Place.Runs>().Select(run => run.Seat)], prepared.Ask, prepared.Start, ct);
         var seated = new Queue<GroupMember>(ended);
         var members = prepared.Places.Select(place => place is Place.Decided decided ? decided.Member : seated.Dequeue()).ToList();
 
         // The GROUP gives the call back, once, and only when nobody answered (D10).
+        trace.Ended(prepared.Group, members);
         if (ConsultationGroup.GivesTheCallBack(members))
         {
             counter.GiveBack(counted.Take, Now);
@@ -257,9 +279,14 @@ internal sealed class ConsultationFanOut(
             return refuse($"consultation {call.Group} belongs to {found[0].RepoPath}, not to {call.Repo} — a consultation is about ONE working tree; start a new consultation here", "ConsultationFanOut.FollowUpOtherRepo");
         }
 
-        var chosen = GroupFollowUps.Seats(found).Select(seat => Choose(seat, call)).ToList();
+        var chosen = (await Task.WhenAll(GroupFollowUps.Seats(found).Select(seat => AnsweringAsync(Choose(seat, call), ct)))).ToList();
         if (chosen.All(one => one.Who is null))
         {
+            if (chosen.Exists(one => one.Hello is not null))
+            {
+                call.Caller.Trace.Ended(call.Group, [.. chosen.Select(Skipped)]);
+            }
+
             return refuse(GroupFollowUps.NoneCanTake(call.Group, chosen.Select(one => (one.Seat.Name, one.Why))), "ConsultationFanOut.NoneCanTake");
         }
 
@@ -268,6 +295,8 @@ internal sealed class ConsultationFanOut(
         var counted = counter.TryTake(call.Caller.Id, settings.ConsultCallsPerSession, Now);
         if (!counted.Allowed)
         {
+            call.Caller.Trace.Ended(string.Empty, []);
+
             return refuse(counted.CapSentence(settings.ConsultCallsPerSession, settings.SettingsSource.Sentence()), "ConsultationFanOut.CapSpent");
         }
 
@@ -285,10 +314,12 @@ internal sealed class ConsultationFanOut(
                 throw;
             }
 
+            call.Caller.Trace.Ended(string.Empty, []);
+
             return refuse(SetUpSentence(progress.Step, e), "ConsultationFanOut.SetUpFailed");
         }
 
-        return await RunAndReplyAsync(prepared, counted, ct);
+        return await RunAndReplyAsync(prepared, counted, call.Caller.Trace, ct);
     }
 
     /// <summary>The follow-up's own setup: the members that are asked, the tree shaped once for those re-sent it, and the one snapshot.</summary>
@@ -335,7 +366,24 @@ internal sealed class ConsultationFanOut(
             Turn = one.Seat.Record?.Turns.Count ?? 0,
             Reason = one.Why,
             Launched = false,
+            Why = one.Hello?.Reason ?? string.Empty,
+            SinceUtc = one.Hello?.SinceUtc ?? string.Empty,
+            ResetUtc = one.Hello?.ResetUtc ?? string.Empty,
         };
+
+    /// <summary>The slot, or a refused one when the hello says this consultant does not answer now.</summary>
+    private async Task<Slot> AnsweringAsync(Slot slot, CancellationToken ct) =>
+        slot is Slot.Askable who && await HelloOfAsync(who, ct) is { } refused
+            ? new Slot.Refused(who.Name, HelloDesk.Sentence(refused)) { Hello = refused }
+            : slot;
+
+    private async Task<Chosen> AnsweringAsync(Chosen chosen, CancellationToken ct) =>
+        chosen.Who is { } who && await HelloOfAsync(who, ct) is { } refused
+            ? chosen with { Who = null, Why = HelloDesk.Sentence(refused), Hello = refused }
+            : chosen;
+
+    private async Task<HelloState?> HelloOfAsync(Slot.Askable who, CancellationToken ct) =>
+        HelloDesk.SeatOf(who.Name, who.Row) is { } seat ? await hello.RefusedAsync(seat, ct) : null;
 
     /// <summary>The refusal of a call in which no configured consultant can be asked: each one by name and why.</summary>
     private static string NoneAskable(IEnumerable<Slot> slots) =>
@@ -382,7 +430,15 @@ internal sealed class ConsultationFanOut(
 
     /// <summary>A member that was never launched: refused by name, with no conversation of its own.</summary>
     private static GroupMember Unasked(Slot.Refused no) =>
-        new(no.Name, string.Empty, no.Name, string.Empty, ConsultantStatuses.Refused) { Reason = no.Why, Launched = false };
+        new(no.Name, string.Empty, no.Name, string.Empty, ConsultantStatuses.Refused)
+        {
+            Model = no.Hello?.Model ?? string.Empty,
+            Reason = no.Why,
+            Launched = false,
+            Why = no.Hello?.Reason ?? string.Empty,
+            SinceUtc = no.Hello?.SinceUtc ?? string.Empty,
+            ResetUtc = no.Hello?.ResetUtc ?? string.Empty,
+        };
 
     /// <summary>
     /// Runs every seat's turn at once. Only the caller's own cancellation leaves as an exception — and only after every record that is still

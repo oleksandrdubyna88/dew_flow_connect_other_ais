@@ -112,7 +112,10 @@ public sealed partial class PanelService
         // The question consultant (S2): the `ask_consultants` tool's whole flow,
         // its own record store and its fan-out — kept out of this file, as the consultation is.
         _questions = new QuestionConsultService(
-            settings, launcher, executor, _context, prompts, ledger, keys, log, Environment.GetEnvironmentVariable, noticing);
+            settings, launcher, executor, _context, prompts, ledger, keys, log, Environment.GetEnvironmentVariable, noticing)
+        {
+            PlaceOf = PlaceOf,
+        };
         // One client for every Team server this configuration names. A probe and a cancellation are
         // both short requests to the same handful of hosts, so a shared handler is the whole point.
         _remote = new RemoteProbe(new HttpClient());
@@ -517,6 +520,8 @@ public sealed partial class PanelService
                 // window over the caller's transcript, and the file system cannot be asked for it:
                 // a save moves a scratch file over this one.
                 OpenedUtc = DateTime.UtcNow,
+                // Present and empty: this session owes its consultations (issue #1266). One an older version opened has no list and owes none.
+                Duties = [],
             };
         var caller = CallerDeclaration.From(CallerIdentity.Current(), client, clientVersion, callerModel);
         session = await InheritingAsync(session with { Caller = caller }, ct);
@@ -678,6 +683,12 @@ public sealed partial class PanelService
             return Error(undeclared);
         }
 
+        // Asked last of the refusals, so a plan that could not be reviewed anyway is not sent to the consultants first.
+        if (PlanRefusal(repoPath, branch) is { Length: > 0 } notConsulted)
+        {
+            return Error(notConsulted);
+        }
+
         // No floor here on purpose. A three-line plan is a BAD plan, and saying so is the reviewers'
         // job — refusing it at the gate does their work for them and takes away the one round that
         // would have told the person why. The floor belongs to the code stage, where the scope has
@@ -735,7 +746,7 @@ public sealed partial class PanelService
                         codexTiers: tiers,
                         // The round's own scratch (D17's homes); a plan round mounts no checkout, so no snapshot.
                         scratch: await _roster.ScratchAsync(_launcher, Stage.PlanReview, workingDir, readsCheckout: false, commit: string.Empty, roundToken),
-                        shared: shared)).WithUnreviewed(plan.Unreviewed), shared, session.Rounds);
+                        shared: shared)).WithUnreviewed(plan.Unreviewed + NotHeardBeforeThePlan(session)), shared, session.Rounds);
             })
         {
             // The ONE commit the plan was read at: the engine resolves this, so the plan and the record agree.
@@ -1874,7 +1885,7 @@ public sealed partial class PanelService
                 var instruction = moved.State.Stage != session.State.Stage
                     ? GateSentences.Entering(moved.State.Stage) is { Length: > 0 } entering ? entering + LanguageNote() + "\n\n" + GateDrawPrompt.Text : Stages.Of(session.State.Stage).CompletedSentence
                     : RoundMachine.GateOf(session.State.Stage) is not null
-                        ? "Decisions recorded. Now " + GateSentences.FixThenShow + "."
+                        ? "Decisions recorded. " + (OwedStep(moved.State, session.Duties) is { Length: > 0 } owed ? "Fix the accepted findings in the file. " + owed : "Now " + GateSentences.FixThenShow + ".")
                         : "Decisions recorded. Apply the accepted findings, then run the review again.";
                 return Json(new ResolveAnswer(moved.State.Stage.ToString(), moved.State.AwaitingResolve, decisions.Count, instruction),
                     ServerJsonContext.Default.ResolveAnswer);
@@ -1884,21 +1895,15 @@ public sealed partial class PanelService
     }
 
     /// <summary>
-    /// The ninth tool: another vendor's model, consulted about the LIVE working tree — a thin
-    /// delegation, the way the review half's vendor questions are delegations since 2026-09-05.
+    /// The ninth tool: another vendor's model, consulted about the LIVE working tree. What this service adds to the consultation is the step
+    /// of the work it belongs to, which only the session knows (<c>PanelService.Consultations.cs</c>).
     /// </summary>
     public Task<string> ConsultAsync(string repoPath, string problem, string suspectedFiles, string consultationId, CancellationToken ct = default) =>
-        _consultations.AskAsync(repoPath, problem, suspectedFiles, consultationId, ct);
+        ConsultAsync(new ConsultCallInput(repoPath, problem, suspectedFiles, consultationId), ct);
 
     /// <summary><c>cons</c> for a call that names the plan item it is for (<see cref="WorkItems"/>), written on the consultation's record; `workItem` empty is the old call.</summary>
-    public Task<string> ConsultAsync(string repoPath, string problem, string suspectedFiles, string consultationId, string workItem, CancellationToken ct = default)
-    {
-        var (item, itemRefusal) = WorkItems.Check(workItem);
-
-        return itemRefusal.Length > 0
-            ? Task.FromResult(Error(itemRefusal))
-            : _consultations.AskAsync(repoPath, problem, suspectedFiles, consultationId, ct, item);
-    }
+    public Task<string> ConsultAsync(string repoPath, string problem, string suspectedFiles, string consultationId, string workItem, CancellationToken ct = default) =>
+        ConsultAsync(new ConsultCallInput(repoPath, problem, suspectedFiles, consultationId) { WorkItem = workItem }, ct);
 
     /// <summary>Whether a consultation could be had right now — what the consultants report asks.</summary>
     public ConsultPreflight ConsultPreflight() => _consultations.Preflight();
@@ -2005,6 +2010,7 @@ public sealed partial class PanelService
         Consultations = _consultations.OpenIn(session.State.RepoPath),
         Pending = session.State.AwaitingResolve ? session.Pending : [],
         Inherited = session.State.Inherited,
+        NextStep = OwedStep(session.State, session.Duties) is { Length: > 0 } owed ? owed : null,
         Gates = session.State.Declarations is { } declared && (declared.Ui || declared.Architecture)
             ? new GateStatus(declared, session.State.ArchitectureTrack, session.State.DesignTrack, NextAtTheGate(session.State))
             : null,

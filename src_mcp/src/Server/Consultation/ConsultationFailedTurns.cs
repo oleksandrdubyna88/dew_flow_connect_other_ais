@@ -21,6 +21,9 @@ internal sealed record TurnCaller(string Kind, string Id, string CounterNote)
     /// whole-file read-modify-write of every member goes through it. Null for a call that asks one consultant.
     /// </summary>
     public CallGate? Gate { get; init; }
+
+    /// <summary>What the log is told of this call, and what a step of the work adds to the question (issue #1266).</summary>
+    public CallTrace Trace { get; init; } = new();
 }
 
 /// <summary>The consultant a turn runs on: its adapter, the vendor row, the model already materialised, and the caller.</summary>

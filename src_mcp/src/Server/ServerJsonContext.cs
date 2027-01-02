@@ -218,6 +218,12 @@ public sealed record SessionAnswer(
     public InheritedPlan? Inherited { get; init; }
 
     /// <summary>
+    /// The consultation this session owes now and how to have it (issue #1266). Absent when it owes none, so the JSON of every other session reads as it did.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? NextStep { get; init; }
+
+    /// <summary>
     /// The design and architecture gates of this session (issue #1174): what the plan declared, each gate's file and choice, and
     /// the next step while one is open. Absent for a session whose plan declared nothing, so its JSON reads as it did.
     /// </summary>

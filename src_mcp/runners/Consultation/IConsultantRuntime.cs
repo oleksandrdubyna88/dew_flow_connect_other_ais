@@ -117,6 +117,9 @@ public static class ConsultantRoles
     /// </summary>
     /// <remarks>The launch itself still carries <see cref="Consult"/> — it is the same turn a consultation makes.</remarks>
     public const string Check = "consult-check";
+
+    /// <summary>The LEDGER role of a background hello (issue #1266): one word asked of a consultant, to know whether it answers at all.</summary>
+    public const string Hello = "consult-hello";
 }
 
 /// <summary>

@@ -67,6 +67,27 @@ internal static class ConsultantsFile
     }
 
     /// <summary>The file as an object with a <c>consultants</c> array — or null when it is absent or will not read as one.</summary>
+    private static readonly Lock OneAtATime = new();
+
+    /// <summary>The same for a hello (issue #1266): every row of this consultant and model, whichever kind of caller it is set for. Several hellos end at once, so they take turns here.</summary>
+    public static void RefreshHello(string dataDir, HelloState said, HelloReport report, Action<string> warn)
+    {
+        lock (OneAtATime)
+        {
+            if (Read(ConsultHealthPaths.ConsultantsFile(dataDir)) is not { } root)
+            {
+                return;
+            }
+
+            var rows = Rows(root).Where(row => TextIn(row, "consultant") == said.Consultant && TextIn(row, "model") == said.Model).ToList();
+            rows.ForEach(row => row["hello"] = JsonSerializer.SerializeToNode(report, ConsultantsJsonContext.Default.HelloReport));
+            if (rows.Count > 0)
+            {
+                Moved(dataDir, Text(root), warn);
+            }
+        }
+    }
+
     private static JsonObject? Read(string path)
     {
         try

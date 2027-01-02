@@ -79,6 +79,7 @@ public sealed class APlanRoundOverAFeatureFolderTests : IDisposable
         alsoInTheEnvironment:
         [
             ("HOME", _home.Path),
+            ("COAI_CONS_MANDATORY", "0"), // the consultations of a plan have tests of their own
             ("COAI_VENDORS", JsonSerializer.Serialize(new[] { new Dictionary<string, string> { ["id"] = "codex", ["runtime"] = "codex", ["executablePath"] = FakeCliExe } })),
             ("FAKECLI_MODE", "vendor"),
             ("FAKECLI_STDOUT", Clean),

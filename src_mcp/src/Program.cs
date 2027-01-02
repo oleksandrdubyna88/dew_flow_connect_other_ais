@@ -1060,22 +1060,24 @@ internal static class Program
             return $"--log names its folder only with --paged: {Install.DataFolder.ClaudeFlag} and {Server.Rounds.ClaudeStore.GivenFlag} need it.";
         }
 
-        return SinceOf(args) is null ? "--since needs an instant, such as 2026-09-25T00:00:00Z." : null;
+        return SinceOf(args) is null ? "--since needs an instant, such as 2026-09-25T00:00:00Z." : Server.ConsultStatsRead.WhyNot(args);
     }
 
-    private static Store.LoggedLog LogRead(string[] args, string dataDir, Store.LoggedStore? store)
+    private static Store.LoggedLog LogRead(string[] args, Server.PanelSettings settings, Store.LoggedStore? store)
     {
         // A caller that cannot page also cannot ask for a second page, so its default stays
         // the three hundred it has always been. (CodeRabbit, on the pull request.)
         var paged = Paged(args);
 
         return Store.RoundsQuery.Read(
-            dataDir,
+            settings.DataDir,
             Limit(args, paged ? Store.RoundsQuery.DefaultLimit : Store.RoundsQuery.LegacyLimit),
             Before(args),
             withFindings: !paged,
             since: SinceOf(args)!,
-            store: store);
+            store: store,
+            // A caller that cannot page is older than these counts, and its answer stays the one it knows.
+            consult: paged ? Server.ConsultStatsRead.Asked(args, settings.DataDir, Environment.GetEnvironmentVariable, Note) : null);
     }
 
     private static int LogOf(string[] args, Store.LoggedStore? store)
@@ -1090,7 +1092,7 @@ internal static class Program
         var settings = Server.PanelSettings.FromEnvironment(Environment.GetEnvironmentVariable);
         try
         {
-            Console.Out.WriteLine(System.Text.Json.JsonSerializer.Serialize(LogRead(args, settings.DataDir, store), Server.ServerJsonContext.Default.LoggedLog));
+            Console.Out.WriteLine(System.Text.Json.JsonSerializer.Serialize(LogRead(args, settings, store), Server.ServerJsonContext.Default.LoggedLog));
         }
         catch (Exception e) when (Unreadable(e))
         {
@@ -2526,7 +2528,7 @@ internal static class Program
                     ServerInstructions = Instructions,
                 };
                 options.ToolCollection ??= [];
-                foreach (var tool in Tools.All(starting))
+                foreach (var tool in Tools.All(new Server.WorkedWith(starting)))
                 {
                     options.ToolCollection.Add(tool);
                 }
@@ -2580,6 +2582,8 @@ internal static class Program
                 // Nothing here runs before the transport, and it opens no backup folder.
                 var scheduling = Server.BackupScheduler.RunInBackground(
                     starting.Ready, new Server.BackupSchedulerOptions(Environment.GetEnvironmentVariable, TimeProvider.System, Server.BackupPace.Of(Environment.GetEnvironmentVariable), log), serving.Token);
+                // Whether each consultant of this server's kind of caller answers now (issue #1266): one serving coai-mcp per side asks, and only while coai is being worked with.
+                var greeting = Server.HelloLoop.RunInBackground(starting, log, serving.Token);
                 try
                 {
                     await server.RunAsync(stopping.Token);
@@ -2591,7 +2595,7 @@ internal static class Program
                     // ONE bounded wait, well inside the signal's grace so the notices still drain: the stop cuts a survey's
                     // probes, the vault read and the sweeper's wait short, and an ending process does not wait on a start
                     // still sweeping or a beat still running (the code round, codex and gemini, 2026-10-07).
-                    await StartingHost.Ended(Task.WhenAll(sweeping, surveying, sweepingRoles, conventionsRefresh, takingOver, scheduling, starting.Started), StartingHost.EndBudget);
+                    await StartingHost.Ended(Task.WhenAll(sweeping, surveying, sweepingRoles, conventionsRefresh, takingOver, scheduling, greeting, starting.Started), StartingHost.EndBudget);
                 }
             }
             catch (Exception) when (starting.Failed)
@@ -2799,7 +2803,8 @@ internal static class Program
            and the count never falls.
         2. Nothing holds the gate: `not_reviewed` and `good_enough` advance on `resolve` like `proceed`.
            Say in your summary what was not reviewed, or which findings you declined, and why.
-        `cons` is for when YOU are stuck: an independent model reads this checkout read-only with its
+        `cons` is OWED before the plan, over the plan and before `show_variants` (`nextStep` names the `step` due);
+        also for when YOU are stuck: an independent model reads this checkout read-only with its
         uncommitted diff and answers advice, not orders — verify it, then report back on the same
         consultationId, and record how it ended with `cons_close`. Several models may answer at once, each in its own fence. The person can ask for one themselves with the `cons` PROMPT.
         """;
@@ -2925,6 +2930,8 @@ internal static class Program
         `--findings --session <id> --stage <stage> --number <n>` prints one round's findings; it
         exits 69 when the database has never heard of that round, which is not the same as finding
         nothing.
+        `--log --paged` also carries `consultStats`: at which step of the work other models were asked (cons and consask), who answered and who did not, for the period of `--since`.
+        `--calls-work <key>` (a work's own `key`) and `--calls-step <step>` choose which calls it lists; the counts stay those of the whole period. 65 when either has no value.
         `--claude-folder` after `--log --paged`, `--findings` or `--findings-many` reads the data folder that Claude Code's
         server uses on this machine: the one its `coai` entry names, then COAI_DATA_DIR, then the default one. The log then
         says it as `store` (id, dataDir, client claude or none, newestRound) and gives each round its whole `row`.
@@ -2952,7 +2959,7 @@ internal static class Program
         on the document, exit 0; a bad `--id` is 65.
         `--consultants` prints, per caller kind (claude, codex, gemini, other), the consultant it resolves
         to: its CLI (found, version, auth source — never a sign-in check), what it can be kept from reading
-        on this platform, the last answer and failure, and the last check; the same answer is written to
+        on this platform, the last answer and failure, the last check, and `hello`: whether it answers now, as the last background hello found it; the same answer is written to
         consultations/health/consultants.json. No model is called. 74 when the data directory cannot be read.
         `--check-consultant --caller <kind>` runs ONE real, paid turn of that consultant in a scratch git
         repository — a marker inside it, a canary outside it — and prints one JSON document at the end:
