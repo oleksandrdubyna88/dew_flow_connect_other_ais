@@ -52,7 +52,7 @@ While you look at the tab, it reads the plan again every 30 seconds. It never ch
 
 **“The server is too old for the Plans page”.** Choose **Install the MCP server…** in the **…** menu of the coai side bar, then open the tab again.
 
-**A story is done in its file, but not here.** The report shows both, with the word **declared**. coai goes by the work and the reviews that it recorded, and the report says why.
+**A story is done in its file, but not here.** The report shows both, with the word **declared**. coai goes by the work and the reviews that it recorded, and the report says what is missing there.
 
 **“Errors of the validator” in a report.** The plan breaks a rule, for example two stories wait for each other. Give the text to your AI and ask it to repair the plan.
 

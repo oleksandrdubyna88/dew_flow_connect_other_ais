@@ -1,4 +1,4 @@
-<!-- en: 7d59515b2d56 -->
+<!-- en: 65bb17f4d5b3 -->
 <!-- words: фразы, буфер обмена, кнопка, заготовка, предложение, скопировать, вставить, не набирать заново, промпт, phrases, clipboard, button, snippet, sentence, copy, paste, retype, prompt -->
 # Phrases: фразы, которые больше не нужно набирать
 

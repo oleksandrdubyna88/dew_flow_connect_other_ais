@@ -1,4 +1,4 @@
-<!-- en: 6ab52af2cee0 -->
+<!-- en: 6a780669f5a9 -->
 <!-- words: plan de trabajo, plans, feature.yaml, funcionalidad, época, épica, historia, árbol, progreso, avance, estado, terminado, tokens, coste, tiempo, informe, validador, definition of done, criterios de terminado -->
 # Planes de trabajo: vea cuánto se ha avanzado
 
@@ -53,7 +53,7 @@ Mientras mira la pestaña, esta vuelve a leer el plan cada 30 segundos. Nunca ca
 
 **«The server is too old for the Plans page» (el servidor es demasiado antiguo para la página Plans).** Elija **Install the MCP server…** (instalar el servidor MCP) en el menú **…** de la barra lateral de coai y después abra la pestaña de nuevo.
 
-**Una historia está terminada en su archivo, pero no aquí.** El informe muestra las dos cosas, con la palabra **declared** (declarado). coai se guía por el trabajo y las revisiones que registró, y el informe dice por qué.
+**Una historia está terminada en su archivo, pero no aquí.** El informe muestra las dos cosas, con la palabra **declared** (declarado). coai se guía por el trabajo y las revisiones que registró, y el informe dice qué falta allí.
 
 **«Errors of the validator» (errores del validador) en un informe.** El plan incumple una regla, por ejemplo, dos historias se esperan la una a la otra. Dele el texto a su IA y pídale que corrija el plan.
 

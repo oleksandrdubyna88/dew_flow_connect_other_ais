@@ -48,4 +48,4 @@ Each server shows your account, its state, and how many accounts of each vendor 
 
 **A model of a removed server stays in Models.** You chose **Remove the server only**. This model can only fail now: remove its card, or add the server again.
 
-**A model of the server does not do everything.** It can review plans, code and documents. A chat can use it too; tick **Chat** on its card in **Models**. It cannot review tests, a whole feature, or the variants of the design and architecture gates, and it cannot answer `cons` and `consask`. Keep one other model for those.
+**A model of the server does not do everything.** It can review plans, code and documents. A chat can use it too; tick **chat** on its card in **Models**. It cannot review tests, a whole feature, or the variants of the design and architecture gates, and it cannot answer `cons` and `consask`. Keep one other model for those.

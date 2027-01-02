@@ -1,10 +1,10 @@
-<!-- en: d9356e061611 -->
+<!-- en: ed44bba8e961 -->
 <!-- words: start_work, work_status, work_cancel, ejecución, ejecutar, en paralelo, historias, de noche, solo, automático, planificador, rama, integración, fusionar, merge, reanudar, detener, good_enough, partial -->
 # Ejecuciones: un plan entero que se construye solo
 
 ## whatItIs
 
-Usted le da a coai un plan de trabajo terminado, y coai construye las historias una tras otra, o dos o tres a la vez. Prueba cada una, hace que otros modelos la revisen y reúne las buenas en una rama propia.
+Usted le da a coai un plan de trabajo terminado, y coai construye las historias una tras otra, o varias a la vez. Prueba cada una, hace que otros modelos la revisen y reúne las buenas en una rama propia.
 
 ![flow] Dibujo: el camino de cada historia en una ejecución.
 

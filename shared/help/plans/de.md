@@ -1,4 +1,4 @@
-<!-- en: 6ab52af2cee0 -->
+<!-- en: 6a780669f5a9 -->
 <!-- words: Arbeitsplan, Plan, feature.yaml, Epoche, Epic, Story, Baum, Fortschritt, Stand, Status, fertig, Token, Kosten, Zeit, Bericht, Prüfung des Plans, definition of done, plans, work plan -->
 # Arbeitspläne: sehen, wie weit die Arbeit ist
 
@@ -53,7 +53,7 @@ Solange Sie den Tab ansehen, liest er den Plan alle 30 Sekunden neu. Ihre Dateie
 
 **„The server is too old for the Plans page“ (der Server ist zu alt für diese Seite).** Wählen Sie im Menü **…** der coai-Seitenleiste **Install the MCP server…** (MCP-Server installieren), und öffnen Sie dann den Tab noch einmal.
 
-**Eine Story ist in ihrer Datei fertig, hier aber nicht.** Der Bericht zeigt beides, mit dem Wort **declared** (laut Datei). coai richtet sich nach der Arbeit und den Prüfungen, die es aufgezeichnet hat, und der Bericht sagt, warum.
+**Eine Story ist in ihrer Datei fertig, hier aber nicht.** Der Bericht zeigt beides, mit dem Wort **declared** (laut Datei). coai richtet sich nach der Arbeit und den Prüfungen, die es aufgezeichnet hat, und der Bericht sagt, was dort fehlt.
 
 **„Errors of the validator“ (Fehler im Plan) in einem Bericht.** Der Plan verletzt eine Regel, zum Beispiel warten zwei Storys aufeinander. Geben Sie den Text Ihrer KI, und bitten Sie sie, den Plan zu reparieren.
 

@@ -1,4 +1,4 @@
-<!-- en: 7d59515b2d56 -->
+<!-- en: 65bb17f4d5b3 -->
 <!-- words: frase, frases, phrases, portapapeles, botón, fragmento, texto repetido, copiar, pegar, volver a escribir, prompt -->
 # Phrases: las frases que ya no tiene que volver a escribir
 

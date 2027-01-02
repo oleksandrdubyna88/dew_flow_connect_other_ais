@@ -17,9 +17,9 @@ With several machines and several accounts it is hard to remember which account 
 
 Nothing to install. Press the account icon in the title bar of the terminal panel, or run **AI accounts and usage** from the command palette.
 
-The first time, coai asks one question: may it read these hosts over ssh, with your own ssh settings and keys? Nothing is read until you choose **Allow reading**. After that it reads every 10 minutes while such a terminal is open. Windows, each WSL distribution and each remote machine ask on their own. The hosts that you open later are read too.
+The first time, coai asks one question: may it read these hosts over ssh, with your own ssh settings and keys? Nothing is read until you choose **Allow reading**. After that it reads every 10 minutes while such a terminal is open. Windows, each WSL distribution and each remote machine ask once of their own. The hosts that you open later are read too.
 
-A saved session on a server counts only when its name in creds is exactly the name of a `Host` in your ssh configuration. A name with `*` or `?` does not count.
+A saved session on a server counts only when its name in creds (the extension CredsForDevs, which keeps your servers) is exactly the name of a `Host` in your ssh configuration. A name with `*` or `?` does not count.
 
 What is read: the version, the account, the plan and the usage of each program. To get them, coai starts `claude`, `codex` and `agy` on the host for a moment. Each of them asks its own vendor with its own sign-in. coai itself does not take or show your keys and tokens.
 

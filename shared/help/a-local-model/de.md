@@ -1,4 +1,4 @@
-<!-- en: f97c44fa1a06 -->
+<!-- en: 107965049060 -->
 <!-- words: lokal, lokales Modell, ollama, vllm, lm studio, Grafikkarte, GPU, offline, privat, eigener Rechner, kostenlos, Endpunkt, Adresse, 11434, wsl, mirrored, Kontextfenster, local, endpoint -->
 # Ein Modell auf Ihrem eigenen Rechner
 
@@ -10,9 +10,9 @@ Ein Prüfer, der auf Ihrem eigenen Computer läuft: in Ollama, vLLM oder einer a
 
 ## why
 
-Eine Prüfung kostet nichts, und was das Modell liest, bleibt auf Ihrem Rechner. Die anderen Modelle unter **Models** schicken ihren Teil aber weiter an ihre Anbieter. Wenn Code Ihren Rechner nicht verlassen darf, schalten Sie alle anderen aus. Ein lokales Modell ist meistens schwächer als die großen Modelle der Anbieter. Es ist also eine gute Ergänzung zu ihnen, aber kein Ersatz.
+Eine Prüfung kostet nichts, und was das Modell liest, bleibt auf Ihrem Rechner. Die anderen Modelle unter **Models** schicken das, was sie lesen, aber weiter an ihre Anbieter. Wenn Code Ihren Rechner nicht verlassen darf, schalten Sie alle anderen aus. Ein lokales Modell ist meistens schwächer als die großen Modelle der Anbieter. Es ist also eine gute Ergänzung zu ihnen, aber kein Ersatz.
 
-Es kann Pläne, Code, Dokumente und Features prüfen, bei `cons` antworten, solche Fragen von `consask` beantworten, für die man weder Ihre Dateien noch das Internet braucht, und die Befunde von Bugz nach Wichtigkeit ordnen. In einem Chat kann es nicht antworten.
+Es kann Pläne, Code, Dokumente und Features prüfen, bei `cons` antworten, solche Fragen von `consask` beantworten, für die man weder Ihre Dateien noch das Internet braucht, und als Modell für **Bugz ranking** dienen, ohne das Bugz nicht startet. In einem Chat kann es nicht antworten.
 
 ## setup
 

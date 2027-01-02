@@ -1,4 +1,4 @@
-<!-- en: 20fd5402ffc0 -->
+<!-- en: f42dd70e5d23 -->
 <!-- words: Zahnrad, Seitenleiste, Panel, Menü, Tabs, Abschnitte, Schriftgröße, Zoom, größere Schrift, Kontrast, Helligkeit, Einstellungen, Einstellungsseite, Settings, sidebar, gear -->
 # Die Seitenleiste und die Settings-Seite
 
@@ -17,7 +17,7 @@ Die Settings-Seite hat sieben Tabs:
 - **Cons & consask**: wer Rat gibt, in zwei Teilen: **Cons** und **Consask**.
 - **Chat**: das Modell und die Prompts eines Chats.
 - **Setup** (Einrichtung): **Vendor keys** (Schlüssel der Anbieter), **Team servers**, **MCP server**, **This side** (diese Umgebung, also Windows oder WSL) und **Role models** (Modelle für die Rollen).
-- **Prompts & Commands** (Prompts und Befehle): jeder Text, den coai an ein Modell schickt.
+- **Prompts & Commands** (Prompts und Befehle): die Texte, die coai an andere Modelle schickt, und die, die es Ihrer eigenen KI gibt.
 - **Plans** (Pläne): die Arbeitspläne der geöffneten Ordner.
 
 ## why

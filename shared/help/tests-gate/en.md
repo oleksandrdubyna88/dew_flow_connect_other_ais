@@ -45,7 +45,7 @@ Your AI answers each finding. The article on the gate explains the verdicts. Wit
 
 ## whatCanGoWrong
 
-- **The call is refused because the code stage is open.** The code review has to be finished first: no `revise` is left, and its findings are answered.
+- **The call is refused because the code stage is open.** The code review has to be finished first: its last verdict is not `revise`, and all its findings are answered.
 - **The call is refused because of the count.** Your AI has to delete or join Additional tests, in the files and in the list. If a test is in the wrong group, it corrects the list.
 - **Code changed while the tests were being fixed.** The code round did not see that change. Your AI answers the findings about the tests, and then calls `review_code` with `again: true`.
-- **The verdict is `not_reviewed`.** No model answered. The tests were not checked. The round in the log says why.
+- **The verdict is `not_reviewed`.** No model answered. The tests were not checked. The round in the log says why. Repair the cause, then ask your AI to call `review_tests` again.

@@ -1,4 +1,4 @@
-<!-- en: c6c003c05277 -->
+<!-- en: 949c8e0d3fc4 -->
 <!-- words: explicar, preguntar, segunda opinión, otro modelo, chat, traducir, selección, pregunta, respuesta, gemini, codex, claude, captura de pantalla, prompt, preset, idioma, agent mode, modo agente, enviar, portapapeles -->
 # Chat con otra IA: pregunte a un segundo modelo sobre un texto
 
@@ -16,7 +16,7 @@ Una respuesta larga no siempre es clara. El modelo que la escribió la explicar�
 
 ## setup
 
-En **Models**, dentro de Settings, marque **Chat** en al menos un modelo. Un chat puede usar Claude, Codex, Antigravity o un modelo de un Team server.
+En **Models**, dentro de Settings, marque **chat** en al menos un modelo. Un chat puede usar Claude, Codex, Antigravity o un modelo de un Team server.
 
 Lo demás está en Settings, pestaña **Chat**. Allí todo se guarda mientras escribe.
 
@@ -71,7 +71,7 @@ El chat muestra lo que ha costado la conversación hasta ahora. Un `~` indica qu
 
 **No se tomó la pregunta.** Ya está respondida, o dos sesiones de esta carpeta esperan una respuesta. El mensaje dice cuál es el caso.
 
-**Ningún modelo puede responder.** Marque **Chat** en un modelo de la pestaña **Models**, y compruebe que su propio programa tiene la sesión iniciada.
+**Ningún modelo puede responder.** Marque **chat** en un modelo de la pestaña **Models**, y compruebe que su propio programa tiene la sesión iniciada.
 
 **Un chat con un Team server se detiene después de tres preguntas.** Un modelo así no recuerda nada, así que cada vez se envía la conversación entera. Pulse **Start a new conversation** (empezar otra conversación), o elija un modelo de su propio equipo.
 

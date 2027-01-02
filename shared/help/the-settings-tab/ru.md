@@ -1,4 +1,4 @@
-<!-- en: 20fd5402ffc0 -->
+<!-- en: f42dd70e5d23 -->
 <!-- words: шестерёнка, боковая панель, меню, вкладки, разделы, размер текста, крупнее, масштаб, контраст, шрифт, страница настроек, где найти, gear, sidebar, panel, menu, tabs, sections, text size, zoom, tone, contrast, font, bigger text, settings page -->
 # Боковая панель и страница Settings
 
@@ -17,7 +17,7 @@
 - **Cons & consask**: кто даёт советы, в двух частях: **Cons** и **Consask**.
 - **Chat**: модель и промпты чата.
 - **Setup**: **Vendor keys** (ключи поставщиков), **Team servers** (командные серверы), **MCP server**, **This side** (эта сторона) и **Role models** (модели для ролей).
-- **Prompts & Commands**: все тексты, которые coai отправляет моделям.
+- **Prompts & Commands**: тексты, которые coai отправляет другим моделям, и те, что он даёт вашему ИИ.
 - **Plans**: планы работ из открытых папок.
 
 ## why

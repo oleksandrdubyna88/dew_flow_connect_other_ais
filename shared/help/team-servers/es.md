@@ -1,4 +1,4 @@
-<!-- en: 7b4048e88ac9 -->
+<!-- en: ced17ada6cfd -->
 <!-- words: team server, servidor de equipo, empresa, suscripción, compartido, iniciar sesión, cerrar sesión, cuenta, microsoft, operador, administrador, cuentas libres, límite alcanzado, precio del plan, remoto -->
 # Team servers: revisores con la suscripción de la empresa
 
@@ -49,4 +49,4 @@ Cada servidor muestra su cuenta, su estado y cuántas cuentas de cada proveedor 
 
 **Un modelo de un servidor que ya quitó sigue en Models.** Usted eligió **Remove the server only** (quitar solo el servidor). Ese modelo ya solo puede fallar: quite su tarjeta, o añada el servidor de nuevo.
 
-**Un modelo del servidor no lo hace todo.** Puede revisar planes, código y documentos. También puede usarse en un chat; para eso, marque **Chat** en su tarjeta, en **Models**. No puede revisar las pruebas, una funcionalidad entera ni las variantes de las puertas de diseño y de arquitectura, y no puede responder a `cons` ni a `consask`. Conserve otro modelo para eso.
+**Un modelo del servidor no lo hace todo.** Puede revisar planes, código y documentos. También puede usarse en un chat; para eso, marque **chat** en su tarjeta, en **Models**. No puede revisar las pruebas, una funcionalidad entera ni las variantes de las puertas de diseño y de arquitectura, y no puede responder a `cons` ni a `consask`. Conserve otro modelo para eso.

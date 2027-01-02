@@ -1,4 +1,4 @@
-<!-- en: 1a792de609e5 -->
+<!-- en: 00ab293af664 -->
 <!-- words: Sicherung, sichern, Backup, Kopie, speichern, wiederherstellen, zurückholen, Daten verloren, Zeitplan, täglich, Laufwerk, Festplatte kaputt, Wiederherstellungspunkt, Reihe, NAS, coai-backups, restore -->
 # Ihre Daten sichern und wiederherstellen
 
@@ -32,7 +32,7 @@ Solange Sie keinen Ordner gewählt haben, wird nichts gesichert. Ihre Auswahl st
 - Klicken Sie auf **Restore a backup…**, und wählen Sie einen Wiederherstellungspunkt. Auf einem neuen PC fragt coai zuerst nach dem Ordner der Sicherung: Er heißt `default` und liegt in `coai-backups`, oder er trägt den Namen der Umgebung.
 - Wählen Sie einen leeren Ordner. coai stellt nie in den Ordner wieder her, der gerade benutzt wird.
 - Warten Sie auf die Zeile, die sagt, wie viele Dateien wiederhergestellt wurden. Das Fenster dürfen Sie inzwischen schließen.
-- Klicken Sie auf **Change where your data lives…** (anderen Datenordner wählen), und nehmen Sie den wiederhergestellten Ordner. Fügen Sie den neuen Eintrag in Ihren KI-Client ein, starten Sie den Client neu, und laden Sie Ihre VS-Code-Fenster neu.
+- Klicken Sie auf **Change where your data lives…** (anderen Datenordner wählen), und nehmen Sie den wiederhergestellten Ordner. coai kopiert einen neuen Eintrag für die Einstellungen Ihres KI-Clients. Fügen Sie ihn dort ein, starten Sie den Client neu, und laden Sie Ihre VS-Code-Fenster neu.
 - Klicken Sie auf **Choose…**, und nehmen Sie wieder den Ordner für die Sicherungen. coai sieht dort die alten Sicherungen und bietet **Continue this series here** (diese Reihe hier fortsetzen) an. Klicken Sie darauf, dann kommen die nächsten Sicherungen an dieselbe Stelle.
 
 ## whatCanGoWrong

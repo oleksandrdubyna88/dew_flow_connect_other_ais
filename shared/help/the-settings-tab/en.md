@@ -16,7 +16,7 @@ The Settings page has seven tabs:
 - **Cons & consask**: who gives advice, in two parts: **Cons** and **Consask**.
 - **Chat**: the model and the prompts of a chat.
 - **Setup**: **Vendor keys**, **Team servers**, **MCP server**, **This side** and **Role models**.
-- **Prompts & Commands**: every text that coai sends to a model.
+- **Prompts & Commands**: the texts that coai sends to other models, and the ones it gives to your own AI.
 - **Plans**: the work plans of the open folders.
 
 ## why

@@ -27,7 +27,7 @@ The button works in a VS Code window on Windows, and in a WSL window of that com
 - Press **Paste image into Claude session** in the title bar of the terminal panel, or `Ctrl+Shift+Alt+V`. The command palette has it too.
 - Add your words and press Enter yourself. coai does not send the message.
 
-For a server, creds may ask you to allow it.
+For a server, creds (the extension CredsForDevs, which keeps your servers) may ask you to allow it.
 
 **How large it may be.** An image over 3 MB is sent as a JPEG. It is refused if the JPEG is over 3 MB too, or if the copied file is over 32 MB. A WebP image over 3 MB is refused, because Windows cannot convert it.
 

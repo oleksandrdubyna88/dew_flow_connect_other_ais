@@ -1,4 +1,4 @@
-<!-- en: 441de09ab97c -->
+<!-- en: e9afc0538d42 -->
 <!-- words: límite, cuota, uso, consumo, porcentaje, cuánto queda, reinicio, cuenta, correo, plan, suscripción, qué cuenta, AI accounts and usage, claude, codex, antigravity, agy, ssh, hosts -->
 # AI accounts and usage: qué cuenta se usa en cada máquina y cuánto queda
 
@@ -20,7 +20,7 @@ No hay que instalar nada. Pulse el icono de la cuenta en la barra de título del
 
 La primera vez, coai hace una pregunta: ¿puede leer estos hosts por ssh, con su configuración y sus claves de ssh? No se lee nada hasta que elija **Allow reading** (permitir la lectura). Después lee cada 10 minutos mientras haya abierto un terminal de esos. El permiso se pide por separado en Windows, en cada distribución de WSL y en cada máquina remota. Los hosts que abra más tarde también se leen.
 
-Una sesión guardada en un servidor solo cuenta si su nombre en creds es exactamente el nombre de un `Host` de su configuración de ssh. Un nombre con `*` o `?` no cuenta.
+Una sesión guardada en un servidor solo cuenta si su nombre en creds (la extensión CredsForDevs, que guarda sus servidores) es exactamente el nombre de un `Host` de su configuración de ssh. Un nombre con `*` o `?` no cuenta.
 
 Qué se lee: la versión, la cuenta, el plan y el uso de cada programa. Para obtenerlos, coai inicia un momento `claude`, `codex` y `agy` en el host. Cada uno pregunta a su propio proveedor con su propio inicio de sesión. coai no toma ni muestra sus claves ni sus tokens.
 

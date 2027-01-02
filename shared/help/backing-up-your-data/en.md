@@ -31,7 +31,7 @@ Nothing is backed up until you choose a folder. The choices are the settings `co
 - Press **Restore a backup…** and choose a restore point. On a new PC coai first asks for the folder of the backup: it is `default` inside `coai-backups`, or the name of the side.
 - Choose an empty folder. coai never restores into the folder that is in use.
 - Wait for the line that says how many files were restored. You may close the window in the meantime.
-- Press **Change where your data lives…** and choose the restored folder. Put the new entry into your AI client, restart it, and reload your VS Code windows.
+- Press **Change where your data lives…** and choose the restored folder. coai copies a new entry for the settings of your AI client. Paste it there, restart the client, and reload your VS Code windows.
 - Press **Choose…** and take the backup folder again. coai sees the old backups there and offers **Continue this series here**. Press it, and the next backups go on in the same place.
 
 ## whatCanGoWrong

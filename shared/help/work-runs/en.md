@@ -3,7 +3,7 @@
 
 ## whatItIs
 
-You give coai a finished work plan, and it builds the stories one after another, or two or three at once. It tests each one, lets other models review it, and puts the good ones together on a branch of their own.
+You give coai a finished work plan, and it builds the stories one after another, or a few at once. It tests each one, lets other models review it, and puts the good ones together on a branch of their own.
 
 ![flow] Drawing: the way of each story in a run.
 

@@ -1,10 +1,10 @@
-<!-- en: d9356e061611 -->
+<!-- en: ed44bba8e961 -->
 <!-- words: start_work, work_status, work_cancel, Arbeitslauf, Lauf, parallel, Storys, über Nacht, von selbst, automatisch, Branch, Zusammenführen, Merge, fortsetzen, anhalten, good_enough, partial, work run -->
 # Arbeitsläufe: ein ganzer Plan, von selbst gebaut
 
 ## whatItIs
 
-Sie geben coai einen fertigen Arbeitsplan, und es baut die Storys nacheinander oder zwei bis drei zugleich. Es testet jede, lässt sie von anderen Modellen prüfen und führt die guten auf einem eigenen Branch zusammen.
+Sie geben coai einen fertigen Arbeitsplan, und es baut die Storys nacheinander oder einige zugleich. Es testet jede, lässt sie von anderen Modellen prüfen und führt die guten auf einem eigenen Branch zusammen.
 
 ![flow] Zeichnung: der Weg jeder Story in einem Lauf.
 

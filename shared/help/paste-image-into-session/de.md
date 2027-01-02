@@ -1,4 +1,4 @@
-<!-- en: 4d6190d4e9e4 -->
+<!-- en: f1c80421aa11 -->
 <!-- words: Screenshot, Bildschirmfoto, Bild, Zwischenablage, einfügen, Terminal, ssh, wsl, tmux, png, Bild anhängen, paste image -->
 # Ein Bild in eine Claude-Sitzung einfügen
 
@@ -28,7 +28,7 @@ Der Knopf funktioniert in einem VS-Code-Fenster unter Windows und in einem WSL-F
 - Klicken Sie in der Titelleiste des Terminal-Panels auf **Paste image into Claude session** (Bild einfügen), oder drücken Sie `Ctrl+Shift+Alt+V` (Strg+Umschalt+Alt+V). Auch in der Befehlspalette gibt es den Befehl.
 - Schreiben Sie Ihren Text dazu, und drücken Sie selbst Enter. coai schickt die Nachricht nicht ab.
 
-Bei einem Server bittet creds Sie vielleicht um Erlaubnis.
+Bei einem Server bittet creds (die Erweiterung CredsForDevs, die Ihre Server verwahrt) Sie vielleicht um Erlaubnis.
 
 **Wie groß es sein darf.** Ein Bild über 3 MB wird als JPEG geschickt. Es wird abgelehnt, wenn auch das JPEG über 3 MB groß ist oder die kopierte Datei über 32 MB. Ein WebP-Bild über 3 MB wird abgelehnt, weil Windows es nicht umwandeln kann.
 

@@ -1,4 +1,4 @@
-<!-- en: f97c44fa1a06 -->
+<!-- en: 107965049060 -->
 <!-- words: local, modelo local, ollama, vllm, lm studio, gpu, tarjeta gráfica, sin conexión, privado, equipo propio, gratis, endpoint, dirección, puerto, 11434, wsl, mirrored, ventana de contexto -->
 # Un modelo en su propio equipo
 
@@ -10,9 +10,9 @@ Un revisor que funciona en su propio equipo, en Ollama, vLLM u otro motor que en
 
 ## why
 
-Las revisiones no cuestan nada, y lo que el modelo lee no sale de su equipo. Los demás modelos de **Models** siguen enviando su parte a sus proveedores. Si hay código que no debe salir de su equipo, desactive todos esos otros modelos. Un modelo local suele ser más débil que los grandes modelos en la nube: sirve para acompañarlos, no para sustituirlos.
+Las revisiones no cuestan nada, y lo que el modelo lee no sale de su equipo. Los demás modelos de **Models** siguen enviando lo que leen a sus proveedores. Si hay código que no debe salir de su equipo, desactive todos esos otros modelos. Un modelo local suele ser más débil que los grandes modelos en la nube: sirve para acompañarlos, no para sustituirlos.
 
-Puede revisar planes, código, documentos y funcionalidades, responder a `cons`, responder a las preguntas de `consask` que no necesitan ni sus archivos ni la web, y ordenar por importancia los hallazgos de Bugz. No puede responder en un chat.
+Puede revisar planes, código, documentos y funcionalidades, responder a `cons`, responder a las preguntas de `consask` que no necesitan ni sus archivos ni la web, y servir como modelo de **Bugz ranking**, sin el cual Bugz no empieza. No puede responder en un chat.
 
 ## setup
 

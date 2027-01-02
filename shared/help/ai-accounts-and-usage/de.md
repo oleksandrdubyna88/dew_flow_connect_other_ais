@@ -1,4 +1,4 @@
-<!-- en: 441de09ab97c -->
+<!-- en: e9afc0538d42 -->
 <!-- words: Limit, Kontingent, Verbrauch, Nutzung, Prozent, zurücksetzen, Konto, E-Mail, Abo, welches Konto, wie viel übrig, claude, codex, antigravity, agy, ssh, Hosts, AI accounts and usage, quota -->
 # AI accounts and usage: wer wo angemeldet ist und wie viel übrig ist
 
@@ -20,7 +20,7 @@ Zu installieren ist nichts. Klicken Sie in der Titelleiste des Terminal-Panels a
 
 Beim ersten Mal stellt coai eine Frage: Darf es diese Hosts über ssh lesen, mit Ihren eigenen ssh-Einstellungen und Schlüsseln? Gelesen wird erst, wenn Sie **Allow reading** (Lesen erlauben) wählen. Danach liest es alle 10 Minuten, solange ein solches Terminal offen ist. Windows, jede WSL-Distribution und jeder entfernte Rechner fragen einzeln. Auch Hosts, die Sie später öffnen, werden gelesen.
 
-Eine gespeicherte Sitzung auf einem Server zählt nur, wenn ihr Name in creds genau dem Namen eines `Host` in Ihrer ssh-Konfiguration entspricht. Ein Name mit `*` oder `?` zählt nicht.
+Eine gespeicherte Sitzung auf einem Server zählt nur, wenn ihr Name in creds (die Erweiterung CredsForDevs, die Ihre Server verwahrt) genau dem Namen eines `Host` in Ihrer ssh-Konfiguration entspricht. Ein Name mit `*` oder `?` zählt nicht.
 
 Gelesen werden die Version, das Konto, das Abo und der Verbrauch jedes Programms. Dafür startet coai auf dem Host kurz `claude`, `codex` und `agy`. Jedes davon fragt seinen eigenen Anbieter mit seiner eigenen Anmeldung. coai selbst liest Ihre Schlüssel und Token nicht aus und zeigt sie auch nicht an.
 

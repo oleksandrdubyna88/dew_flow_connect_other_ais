@@ -1,4 +1,4 @@
-<!-- en: 7d59515b2d56 -->
+<!-- en: 65bb17f4d5b3 -->
 <!-- words: Phrase, Phrasen, Zwischenablage, Knopf, Textbaustein, Satz, kopieren, einfügen, immer wieder tippen, Prompt, phrases, snippet -->
 # Phrases: Sätze, die Sie nicht mehr neu tippen
 

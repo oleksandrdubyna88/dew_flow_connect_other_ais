@@ -1,4 +1,4 @@
-<!-- en: f0ea9c82d39d -->
+<!-- en: bb78f4113960 -->
 <!-- words: puerta, control, puerta de pruebas, control de pruebas, tests gate, pruebas, tests, pruebas críticas, pruebas adicionales, critical, additional, definition of done, criterios de terminado, aceptación, review_tests, revisión de pruebas -->
 # La puerta de pruebas: ¿son estas las pruebas correctas?
 
@@ -46,7 +46,7 @@ Su IA responde a cada hallazgo. El artículo sobre la puerta explica los veredic
 
 ## whatCanGoWrong
 
-- **La llamada se rechaza porque la etapa del código está abierta.** Primero hay que terminar la revisión del código: que no quede ningún `revise` y que sus hallazgos tengan respuesta.
+- **La llamada se rechaza porque la etapa del código está abierta.** Primero hay que terminar la revisión del código: que su último veredicto ya no sea `revise` y que todos sus hallazgos tengan respuesta.
 - **La llamada se rechaza por el número de pruebas.** Su IA tiene que borrar o unir pruebas Additional, en los archivos y en la lista. Si una prueba está en el grupo equivocado, corrige la lista.
 - **El código cambió mientras se corregían las pruebas.** La ronda del código no vio ese cambio. Su IA responde a los hallazgos sobre las pruebas y después llama a `review_code` con `again: true`.
-- **El veredicto es `not_reviewed`.** No respondió ningún modelo. Nadie comprobó las pruebas. La ronda en el registro dice por qué.
+- **El veredicto es `not_reviewed`.** No respondió ningún modelo. Nadie comprobó las pruebas. La ronda en el registro dice por qué. Corrija la causa y pida a su IA que llame otra vez a `review_tests`.

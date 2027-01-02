@@ -28,7 +28,7 @@ Everything is saved as you type. A new install starts with seven examples: chang
 
 Press a phrase, click into the box where you write, and paste with `Ctrl+V`. The phrase arrives exactly as you wrote it, with its spaces and lines.
 
-The list is one of your VS Code settings, `coai.phrases`. coai keeps a copy in its data folder, so the same phrases also stand in the coai line above the box of Claude Code. They are not sent to a reviewer or to a Team server.
+The list is one of your VS Code settings, `coai.phrases`. coai keeps a copy in its data folder, so the same phrases also stand in the coai band above the box of Claude Code. They are not sent to a reviewer or to a Team server.
 
 ## whatCanGoWrong
 

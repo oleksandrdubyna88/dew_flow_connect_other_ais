@@ -1,4 +1,4 @@
-<!-- en: 4d6190d4e9e4 -->
+<!-- en: f1c80421aa11 -->
 <!-- words: captura de pantalla, pantallazo, imagen, foto, portapapeles, pegar, terminal, ssh, wsl, tmux, png, adjuntar una imagen, paste image -->
 # Pegue una imagen en una sesión de Claude
 
@@ -28,7 +28,7 @@ El botón funciona en una ventana de VS Code en Windows, y en una ventana de WSL
 - Pulse **Paste image into Claude session** (pegar la imagen en la sesión de Claude) en la barra de título del panel de terminales, o `Ctrl+Shift+Alt+V`. También está en la paleta de comandos.
 - Escriba su texto y pulse usted Enter. coai no envía el mensaje.
 
-Si es un servidor, creds puede pedirle que lo permita.
+Si es un servidor, creds (la extensión CredsForDevs, que guarda sus servidores) puede pedirle que lo permita.
 
 **Qué tamaño puede tener.** Una imagen de más de 3 MB se envía como JPEG. Se rechaza si el JPEG también pasa de 3 MB, o si el archivo copiado pasa de 32 MB. Una imagen WebP de más de 3 MB se rechaza, porque Windows no puede convertirla.
 

@@ -1,4 +1,4 @@
-<!-- en: 20fd5402ffc0 -->
+<!-- en: f42dd70e5d23 -->
 <!-- words: engranaje, barra lateral, panel, menú, pestañas, secciones, ajustes, settings, tamaño del texto, zoom, tono, contraste, letra, fuente, texto más grande, página de ajustes, lugar -->
 # La barra lateral y la página Settings
 
@@ -17,7 +17,7 @@ La página Settings tiene siete pestañas:
 - **Cons & consask**: quién da consejos, en dos partes: **Cons** y **Consask**.
 - **Chat**: el modelo y los prompts de un chat.
 - **Setup** (configuración): **Vendor keys** (claves de proveedores), **Team servers**, **MCP server** (servidor MCP), **This side** (este lado) y **Role models** (modelos por rol).
-- **Prompts & Commands** (prompts y comandos): todos los textos que coai envía a un modelo.
+- **Prompts & Commands** (prompts y comandos): los textos que coai envía a otros modelos y los que da a su propia IA.
 - **Plans** (planes): los planes de trabajo de las carpetas abiertas.
 
 ## why

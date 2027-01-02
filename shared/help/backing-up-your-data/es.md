@@ -1,4 +1,4 @@
-<!-- en: 1a792de609e5 -->
+<!-- en: 00ab293af664 -->
 <!-- words: copia de seguridad, respaldo, backup, copiar, guardar, restaurar, recuperar, datos perdidos, horario, diario, unidad, disco, fallo del disco, punto de restauración, serie, NAS, coai-backups -->
 # Hacer una copia de seguridad de sus datos y restaurarla
 
@@ -32,7 +32,7 @@ No se copia nada hasta que elija una carpeta. Lo que elige se guarda en los ajus
 - Pulse **Restore a backup…** (restaurar una copia) y elija un punto de restauración. En un PC nuevo, coai pide primero la carpeta de la copia: es `default`, dentro de `coai-backups`, o el nombre del lado.
 - Elija una carpeta vacía. coai nunca restaura en la carpeta que está en uso.
 - Espere a la línea que dice cuántos archivos se restauraron. Mientras tanto puede cerrar la ventana.
-- Pulse **Change where your data lives…** (cambiar dónde están sus datos) y elija la carpeta restaurada. Ponga la nueva entrada en su cliente de IA, reinícielo y recargue sus ventanas de VS Code.
+- Pulse **Change where your data lives…** (cambiar dónde están sus datos) y elija la carpeta restaurada. coai copia una entrada nueva para la configuración de su cliente de IA. Péguela allí, reinicie el cliente y recargue sus ventanas de VS Code.
 - Pulse **Choose…** y elija otra vez la carpeta de las copias. coai ve allí las copias anteriores y le ofrece **Continue this series here** (continuar esta serie aquí). Púlselo, y las próximas copias seguirán en el mismo sitio.
 
 ## whatCanGoWrong

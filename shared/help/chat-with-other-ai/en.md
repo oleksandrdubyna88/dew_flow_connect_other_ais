@@ -15,7 +15,7 @@ A long answer is not always a clear one. The model that wrote it would explain i
 
 ## setup
 
-On **Models** in Settings, tick **Chat** on at least one model. A chat can run on Claude, Codex, Antigravity, or a model of a Team server.
+On **Models** in Settings, tick **chat** on at least one model. A chat can run on Claude, Codex, Antigravity, or a model of a Team server.
 
 The rest is in Settings, tab **Chat**. Everything there is saved as you type.
 
@@ -70,7 +70,7 @@ The chat shows what the conversation has cost so far. A `~` means an estimate.
 
 **The question was not taken.** It is answered already, or two sessions in this folder wait for an answer. The message says which.
 
-**No model can answer.** Tick **Chat** on a model on the tab **Models**, and check that its own program is signed in.
+**No model can answer.** Tick **chat** on a model on the tab **Models**, and check that its own program is signed in.
 
 **A chat with a Team server stops after three questions.** Such a model does not remember, so the whole conversation is sent every time. Press **Start a new conversation**, or choose a model of your own computer.
 

@@ -9,9 +9,9 @@ A reviewer that runs on your own computer, in Ollama, vLLM, or another engine th
 
 ## why
 
-It costs nothing per review, and what it reads stays on your machine. The other models in **Models** still send their part to their vendors. For code that must not leave your machine, switch all of those off. A local model is usually weaker than the large hosted models, so it is good beside them, not instead of them.
+It costs nothing per review, and what it reads stays on your machine. The other models in **Models** still send what they read to their vendors. For code that must not leave your machine, switch all of those off. A local model is usually weaker than the large hosted models, so it is good beside them, not instead of them.
 
-It can review plans, code, documents and features, answer `cons`, answer those `consask` questions that need neither your files nor the web, and rank the findings of Bugz. It cannot answer a chat.
+It can review plans, code, documents and features, answer `cons`, answer those `consask` questions that need neither your files nor the web, and serve as the **Bugz ranking** model, which Bugz needs before it starts. It cannot answer a chat.
 
 ## setup
 

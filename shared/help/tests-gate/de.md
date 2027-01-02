@@ -1,4 +1,4 @@
-<!-- en: f0ea9c82d39d -->
+<!-- en: bb78f4113960 -->
 <!-- words: Tests, kritische Tests, zusätzliche Tests, Definition of done, fertig, Abnahme, review_tests, Testprüfung, tests gate, critical, additional -->
 # Das Test-Gate: Sind das die richtigen Tests?
 
@@ -46,7 +46,7 @@ Ihre KI beantwortet jeden Befund. Die Urteile erklärt der Artikel über das Gat
 
 ## whatCanGoWrong
 
-- **Der Aufruf wird abgelehnt, weil die Code-Stufe offen ist.** Zuerst muss die Code-Prüfung beendet sein: Es steht kein `revise` mehr aus, und ihre Befunde sind beantwortet.
+- **Der Aufruf wird abgelehnt, weil die Code-Stufe offen ist.** Zuerst muss die Code-Prüfung beendet sein: Ihr letztes Urteil ist nicht mehr `revise`, und alle Befunde sind beantwortet.
 - **Der Aufruf wird wegen der Zahl abgelehnt.** Ihre KI muss Additional-Tests löschen oder zusammenlegen, in den Dateien und in der Liste. Steht ein Test in der falschen Gruppe, korrigiert sie die Liste.
 - **Beim Reparieren der Tests hat sich Code geändert.** Diese Änderung hat die Code-Runde nicht gesehen. Ihre KI beantwortet die Befunde zu den Tests und ruft dann `review_code` mit `again: true` auf.
-- **Das Urteil ist `not_reviewed` (nicht geprüft).** Kein Modell hat geantwortet. Die Tests wurden nicht geprüft. Warum, steht bei der Runde im Protokoll.
+- **Das Urteil ist `not_reviewed` (nicht geprüft).** Kein Modell hat geantwortet. Die Tests wurden nicht geprüft. Warum, steht bei der Runde im Protokoll. Beheben Sie die Ursache, und bitten Sie Ihre KI, `review_tests` noch einmal aufzurufen.
