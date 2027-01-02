@@ -18,7 +18,7 @@ No hay nada que configurar. **Setup › MCP server** muestra la carpeta de datos
 
 ## usage
 
-**Cuándo vale un cambio.** `coai-mcp` mira el archivo cada vez que su IA llama a una herramienta. Si el archivo cambió desde la última vez, lee los ajustes nuevos antes de responder. Una ronda que ya está en marcha conserva sus ajustes anteriores.
+**Cuándo se aplica un cambio.** `coai-mcp` mira el archivo cada vez que su IA llama a una herramienta. Si el archivo cambió desde la última vez, lee los ajustes nuevos antes de responder. Una ronda que ya está en marcha conserva sus ajustes anteriores.
 
 **Qué exige reiniciar su cliente de IA:** un `coai-mcp` nuevo después de una actualización, una clave cambiada en CredsForDevs o un cambio en **CredsForDevs config key** (la clave de acceso a CredsForDevs), y otra carpeta de datos. Todo esto se lee solo al iniciar.
 
@@ -38,6 +38,6 @@ Una tercera causa es una ventana antigua. Si un aviso ofrece **Reload Window** (
 
 **Un aviso dice que no se pudo leer el archivo de ajustes y que todos los ajustes están en su valor predeterminado.** Si el archivo está dañado, cambie cualquier ajuste: la extensión lo escribirá de nuevo. Si un programa no tiene permiso para abrirlo, corrija primero los permisos del archivo. `coai-mcp` vuelve a mirar en la llamada siguiente.
 
-**Un aviso dice que el servidor no pudo entender algunos ajustes.** Funciona sin ellos. Lo más habitual es que `coai-mcp` sea más antiguo que la extensión. Actualícelo en **Setup › MCP server** y reinicie el cliente de IA. Si es nuevo, el aviso indica el valor que hay que corregir.
+**Un aviso dice que el servidor no pudo entender algunos ajustes.** Funciona sin ellos. Lo más habitual es que `coai-mcp` sea más antiguo que la extensión. Actualícelo en **Setup › MCP server** y reinicie el cliente de IA. Si ya está actualizado, el aviso indica el valor que hay que corregir.
 
 **La extensión dice que no pudo escribir los ajustes.** Puede que otra ventana tenga ocupado el archivo, o que usted no pueda escribir en la carpeta. Cierre la otra ventana o corrija los permisos, y después pulse **Try again** (intentar de nuevo).

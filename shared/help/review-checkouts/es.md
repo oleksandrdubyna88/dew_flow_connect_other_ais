@@ -18,7 +18,7 @@ Nada. El comando usa el servidor MCP que instaló la extensión.
 
 ## usage
 
-**Crear una.** Abra un hallazgo en la página **Review bugs** y pulse **Check out … in a new window** (abrir esa copia en una ventana nueva). La primera vez, cada commit tarda un rato; después se abre la misma carpeta. Los submódulos se rellenan desde su propia copia de trabajo. Si uno está vacío allí, queda vacío, y coai dice cuál es.
+**Crear una.** Abra un hallazgo en la página **Review bugs** y pulse **Check out … in a new window** (abrir esa copia en una ventana nueva). La primera vez que abre un commit tarda un rato; después se abre de nuevo la misma carpeta. Los submódulos se rellenan desde su propia copia de trabajo. Si uno está vacío allí, queda vacío, y coai dice cuál es.
 
 **Ver las que tiene.** Ejecute **ConnectOtherAIs: Review checkouts on this machine** desde la paleta de comandos. Cada línea muestra el repositorio, el commit, el día y el estado. Elija una línea:
 
@@ -31,7 +31,7 @@ La lista muestra la ruta de cada carpeta. Normalmente están en `~/.local/share/
 
 ## whatCanGoWrong
 
-**«this machine already holds 10 review checkouts, which is the limit» (este equipo ya tiene 10 copias para revisión, que es el límite).** Quite una con este comando y pulse otra vez el botón. coai nunca quita una por sí mismo.
+**«this machine already holds 10 review checkouts, which is the limit» (este equipo ya tiene 10 copias para revisión, que es el límite).** Quite una con este comando y pulse otra vez el botón. coai nunca quita ninguna por sí mismo.
 
 **Una línea dice «never finished being made» (nunca se terminó de crear).** El trabajo se interrumpió, y **Remove it** no sirve para una línea así. Espere diez minutos y pulse otra vez **Check out … in a new window** para el mismo commit. coai limpia la carpeta a medio hacer y empieza de nuevo. Si hay cambios en ella, coai no la toca: mire qué contiene y bórrela a mano.
 

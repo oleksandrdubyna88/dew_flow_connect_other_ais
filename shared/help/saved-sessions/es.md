@@ -28,7 +28,7 @@ Usted trabaja con varias sesiones de Claude, algunas en servidores. Después de 
 
 - Elija dónde funcionará: un destino local o un host de creds.
 - Para un destino local, elija **New tmux session…** (nueva sesión de tmux), o una sesión que ya esté en marcha para añadirla a la lista. Añadirla no inicia nada.
-- Dé un nombre a la sesión: letras, cifras, `_` y `-`, 64 como máximo, y la primera debe ser una letra o una cifra.
+- Dé un nombre a la sesión: letras, cifras, `_` y `-`, 64 caracteres como máximo, y el primero debe ser una letra o una cifra.
 - Pegue el id de una sesión de Claude anterior, o deje el cuadro vacío para empezar una nueva.
 
 creds puede pedirle que permita la conexión. Una sesión nueva recibe su fila cuando su terminal lleva 15 segundos abierto.
@@ -42,16 +42,16 @@ Pase el puntero por una fila para ver sus botones.
 ![resume] Dibujo: cómo se reanuda una sesión. Pulse Resume en su fila, se abre un terminal y la conversación continúa.
 
 - **Attach to the saved session** (conectarse a la sesión guardada) abre su terminal. Si la sesión de `tmux` ya no está en marcha, se crea una nueva con el mismo nombre.
-- **Resume the Claude session** (reanudar la sesión de Claude) también abre el terminal. Si la sesión de `tmux` sigue en marcha, solo se conecta a ella. Si no, una nueva continúa su conversación anterior con Claude. Si coai no sabe qué conversación era, lo dice.
-- **Resume the sessions under this row** (reanudar las sesiones de esta fila) está en la fila de cada máquina y de cada usuario. Las reanuda una tras otra, y puede cancelarlo. Omite las que ya están abiertas aquí y las excluidas.
-- **Exclude from resume all** hace que ese botón omita la sesión. **Include in resume all** la vuelve a incluir. El botón de reanudar de su propia fila funciona siempre.
+- **Resume the Claude session** (reanudar la sesión de Claude) también abre el terminal. Si la sesión de `tmux` sigue en marcha, coai solo le conecta a ella. Si no, una nueva continúa su conversación anterior con Claude. Si coai no sabe qué conversación era, lo dice.
+- **Resume the sessions under this row** (reanudar las sesiones que hay debajo de esta fila) está en la fila de cada máquina y de cada usuario. Las reanuda una tras otra, y puede cancelarlo. Omite las que ya están abiertas aquí y las excluidas.
+- **Exclude from resume all** hace que ese botón omita la sesión. **Include in resume all** la vuelve a incluir. El botón Resume de la propia fila de la sesión funciona siempre.
 
 Haga clic con el botón derecho en una sesión para ver dos más:
 
 - **End the tmux session** (terminar la sesión de tmux) detiene todos los programas que hay en ella, también Claude Code. El trabajo sin guardar se pierde. La fila se queda.
 - **Remove the session** (quitar la sesión) termina la sesión de `tmux` y quita la fila.
 
-Los dos preguntan antes. coai nunca borra una entrada de creds: una sesión que guarda creds sigue en la lista y en marcha hasta que usted la quite en creds. Cuando coai no puede llegar a la máquina, ofrece **Remove from coai only** (quitar solo de coai): la fila desaparece y la sesión de `tmux` continúa.
+Los dos preguntan antes. coai nunca borra una entrada de creds: una sesión guardada en creds sigue en la lista y en marcha hasta que usted la quite en creds. Cuando coai no puede conectarse a la máquina, ofrece **Remove from coai only** (quitar solo de coai): la fila desaparece y la sesión de `tmux` continúa.
 
 **Refresh the saved sessions** (actualizar las sesiones guardadas), en el título de la vista, vuelve a leer la lista de creds. Si una fila dice que espera su respuesta en creds, responda allí al diálogo, o pulse **Cancel the wait for creds** en esa fila.
 
@@ -65,9 +65,9 @@ Los dos preguntan antes. coai nunca borra una entrada de creds: una sesión que 
 
 **«The creds MCP was not found» (no se encontró el MCP de creds).** Instale la extensión CredsForDevs, ejecute allí **Install the MCP Server…** y después actualice la vista. Las sesiones locales funcionan sin ella.
 
-**«host not found on this machine» (host no encontrado en este equipo).** La lista viaja con la sincronización de ajustes de VS Code, así que puede mostrar un host que este PC no tiene. Abra ese host en creds, o quite la fila. Una sesión de WSL muestra esto en una ventana de otra distribución: ábrala desde una ventana de Windows.
+**«host not found on this machine» (host no encontrado en este equipo).** La lista viaja con la sincronización de ajustes de VS Code, así que puede mostrar un host que este PC no tiene. Abra ese host en creds, o quite la fila. Una sesión de WSL muestra esto en una ventana de otra distribución: ábrala desde una ventana de VS Code en Windows.
 
-**Al reanudar se dice que no se encontró ningún id de sesión de Claude.** coai no sabe qué conversación había allí, así que abrió la sesión sin ninguna. Si Claude está en marcha allí, ciérrelo; ejecute `claude --resume` en el terminal y elija la conversación.
+**Resume dice que no se encontró ningún id de sesión de Claude.** coai no sabe qué conversación había allí, así que abrió la sesión sin ninguna. Si Claude está en marcha allí, ciérrelo; ejecute `claude --resume` en el terminal y elija la conversación.
 
 **La sesión terminó con un código de salida.** Fue un error, no una conexión perdida, así que coai no vuelve a conectarse por sí mismo. El mensaje indica la causa, por ejemplo que `claude` o `tmux` no está instalado allí.
 

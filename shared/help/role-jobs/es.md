@@ -9,8 +9,8 @@ Una tarea de rol es un trabajo concreto que su IA encarga a otro modelo: encontr
 Una tarea continúa aunque se cierre su IA o VS Code. Estos son los roles:
 
 - **scout** (explorador) averigua cosas. Lee el código y responde con el archivo y la línea, y coai comprueba que esa línea está realmente ahí.
-- **judge** (juez) decide o revisa una cuestión: aprobar, corregir o rechazar, con los motivos.
-- **coder** (programador) escribe una historia de un plan de trabajo, en una rama propia. coai ejecuta las pruebas de usted y hace el commit. El coder nunca lo hace.
+- **judge** (juez) decide o revisa una cuestión: aprueba, pide cambios o rechaza, con los motivos.
+- **coder** (programador) escribe una historia de un plan de trabajo, en una rama propia. coai ejecuta las pruebas de su proyecto y hace el commit. El coder nunca lo hace.
 - **ba** (analista) planifica: escribe las historias de una épica que todavía no tiene ninguna.
 
 El scout y el judge solo leen.
@@ -50,13 +50,13 @@ Puede pedir un modelo concreto: «Usa Haiku para eso». Un judge solo acepta un 
 
 Una tarea puede durar 30 minutos, y un coder 60, salvo que usted pida otro tiempo, hasta 24 horas. Puede haber tres tareas a la vez, en WSL dos. Los coders tienen un límite propio, que depende del equipo.
 
-Un coder necesita una historia de un plan de trabajo, el archivo `story.yaml`. A un scout o a un judge le basta una pregunta. No cambie archivos del proyecto mientras trabaja un scout, un judge o un ba: la tarea terminaría.
+Un coder necesita una historia de un plan de trabajo, el archivo `story.yaml`. A un scout o a un judge le basta una pregunta. No cambie archivos del proyecto mientras trabaja un scout, un judge o un ba: la tarea se detendría.
 
-El resultado de un coder es la rama `coder/<ID of the job>`, es decir, con el ID de la tarea. No se fusiona ni se sube nada. Pídale a su IA que haga revisar la rama con coai, y fusiónela cuando esté conforme. Para esa revisión, el plan debe haberse aprobado antes de que empezara el coder.
+El resultado de un coder es la rama `coder/<ID of the job>`, es decir, con el ID de la tarea. No se fusiona ni se sube nada. Pídale a su IA que mande la rama a coai para revisarla, y fusiónela cuando esté conforme. Para esa revisión, el plan debe haberse aprobado antes de que empezara el coder.
 
 ## whatCanGoWrong
 
-**«the claude key pool of this device is empty» (no hay claves de Claude en este equipo).** Añada una clave, vea «Toolchains».
+**«the claude key pool of this device is empty» (la lista de claves de Claude de este equipo está vacía).** Añada una clave, vea «Toolchains».
 
 **La tarea se rechaza porque hay demasiadas en marcha.** El mensaje dice cuáles son. Espere a que termine una, o pídale a su IA que detenga una.
 
@@ -68,4 +68,4 @@ El resultado de un coder es la rama `coder/<ID of the job>`, es decir, con el ID
 
 **El estado es `lost`.** La tarea se detuvo sin resultado, por ejemplo porque se apagó el equipo. Iníciela de nuevo.
 
-**«Not used (the default stands)» (no se usa; vale el valor predeterminado) encima de la tabla.** Uno de sus ajustes de los roles tiene un error, por ejemplo `COAI_ROLES_MODELS`. La frase dice dónde, y coai usa en su lugar su propia lista.
+**«Not used (the default stands)» (no se usa; se aplica el valor predeterminado) encima de la tabla.** Uno de sus ajustes de los roles tiene un error, por ejemplo `COAI_ROLES_MODELS`. La frase dice dónde, y coai usa en su lugar su propia lista.

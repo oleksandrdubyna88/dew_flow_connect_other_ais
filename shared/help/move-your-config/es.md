@@ -29,9 +29,9 @@ Nada. El archivo es JSON normal. Léalo antes de enviarlo: contiene sus prompts 
 
 ![question] Dibujo: la pregunta antes de importar. Nada cambia hasta que pulse Import.
 
-Los ajustes que no aparecen en el archivo quedan como están. Si el archivo trae modelos o consultores, sustituyen a todos los suyos. Por eso, cuando pulsa **Import**, coai guarda primero su configuración actual en la carpeta `config-backups` de la carpeta de datos. La pregunta dice cómo se llama ese archivo. Impórtelo para recuperar sus modelos. Los prompts que añadió la importación se quedan.
+Los ajustes que no aparecen en el archivo quedan como están. Si el archivo trae modelos o consultores, sustituyen a todos los suyos. Por eso, cuando pulsa **Import** (importar), coai guarda primero su configuración actual en la carpeta `config-backups` de la carpeta de datos. El aviso previo dice cómo se llama ese archivo. Impórtelo para recuperar sus modelos. Los prompts que añadió la importación se quedan.
 
-**Esto no viaja nunca:**
+**Esto no se exporta nunca:**
 
 - la clave de acceso de CredsForDevs, y todo lo que no es un ajuste, como los inicios de sesión
 - las rutas de este PC: la carpeta de datos, la de las copias de seguridad, las carpetas vigiladas, las carpetas que puede leer consask, las carpetas propias de Vibe y Kimi, y la ruta de cada programa
@@ -46,8 +46,8 @@ Si en este PC ya tiene la ruta de un programa, se conserva al importar.
 
 **El archivo es de otra versión.** Lo creó una extensión más nueva. Actualice la extensión aquí.
 
-**Un ajuste no se aplicó.** Esta versión no lo conoce, su valor es de un tipo incorrecto, o es una ruta que nunca viaja. La pregunta lo indica; lo demás se aplica.
+**Un ajuste no se aplicó.** Esta versión no lo conoce, su valor es de un tipo incorrecto, o es una ruta, que nunca se traslada. El aviso previo lo indica; lo demás se aplica.
 
-**La importación se detuvo a la mitad.** Todo lo que había cambiado se devuelve a como estaba. Si algo no se pudo devolver, el mensaje lo indica.
+**La importación se detuvo a la mitad.** Todo lo que había cambiado vuelve a como estaba. Si algo no se pudo restaurar, el mensaje lo indica.
 
 **Un modelo falla después de importar.** Su clave, su inicio de sesión o su programa no está en este PC. Añada la clave en CredsForDevs y reinicie su cliente de IA, o inicie sesión con el programa de ese modelo.

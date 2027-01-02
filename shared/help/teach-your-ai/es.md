@@ -4,7 +4,7 @@
 
 ## whatItIs
 
-El fragmento de coai («coai snippet») es un texto corto para el archivo `AGENTS.md` de su repositorio. Le dice a la IA que trabaja allí que haga revisar su trabajo por coai.
+El fragmento de coai («coai snippet») es un texto corto para el archivo `AGENTS.md` de su repositorio. Le dice a la IA que trabaja allí que pida a coai que revise su trabajo.
 
 ![snippet] Dibujo: el fragmento en el `AGENTS.md` de un repositorio.
 
@@ -36,7 +36,7 @@ El fragmento contiene esa dirección. La predeterminada se incluye sin preguntar
 
 Encargue a su IA un trabajo como siempre. Ella abre una sesión, envía su plan, responde a los hallazgos, escribe el código y lo envía también. Puede seguirlo con **Show review rounds** (mostrar las rondas de revisión), el botón `☰` de la parte superior de la barra lateral de coai.
 
-coai guarda su propia copia de las convenciones en su carpeta de datos. Busca una versión nueva cuando se inicia el servidor, y antes de una ronda, si hace ya una hora que no la busca. La IA encuentra la copia con la herramienta `conventions`, que también funciona sin conexión. Los revisores reciben las mismas reglas.
+coai guarda su propia copia de las convenciones en su carpeta de datos. Busca una versión nueva cuando se inicia el servidor, y antes de una ronda, si ha pasado una hora desde la última comprobación. La IA encuentra la copia con la herramienta `conventions`, que también funciona sin conexión. Los revisores reciben las mismas reglas.
 
 **Mantenga el fragmento al día.** El texto de su repositorio no cambia solo. Abra el repositorio en VS Code y mire **Setup › MCP server**. Esa página revisa los archivos de instrucciones habituales de la primera carpeta de su espacio de trabajo, y dice cuáles tienen un fragmento antiguo. También avisa si a `CLAUDE.md` le falta la línea `@AGENTS.md`.
 
@@ -54,6 +54,6 @@ Pulse **Update the snippet** (actualizar el fragmento), o ejecute **ConnectOther
 
 **La página dice que el fragmento indica otro origen de las convenciones.** No coincide con su **Conventions git URL**. Pulse **Update the snippet** si el correcto es el suyo. Sus compañeros pueden tener otro ajuste, así que pregúnteles primero.
 
-**Todavía no hay convenciones.** En un primer inicio sin conexión no hay ninguna copia. La herramienta y la ronda lo dicen. Si más adelante falla una búsqueda, coai conserva la copia anterior y dice de cuándo es. Si el repositorio es privado, el `git` de este equipo debe poder leerlo sin pedir contraseña.
+**Todavía no hay convenciones.** En un primer inicio sin conexión no hay ninguna copia. La herramienta y la ronda lo dicen. Si más adelante falla una comprobación, coai conserva la copia anterior y dice de cuándo es. Si el repositorio es privado, el `git` de este equipo debe poder leerlo sin pedir contraseña.
 
 **Eligió `off` o una carpeta local, y el fragmento sigue indicando la dirección anterior.** coai no avisa de esto. Copie el fragmento de nuevo y sustituya a mano el bloque antiguo.

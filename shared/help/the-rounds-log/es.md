@@ -1,36 +1,70 @@
-<!-- en: f7022f650829 -->
+<!-- en: e97ec27ae231 -->
+<!-- words: registro, log, historial, rondas, filtro, buscar, exportar, csv, conversaciones, consultas, preguntas, lo que pasa por alto, puntos ciegos, team server, administrador, base de datos, rondas recientes, show review rounds -->
 # El registro: Show review rounds
 
 ## whatItIs
 
-**Show review rounds** es la página que guarda todo lo que ya ha ocurrido. Se abre desde el icono de lista en la barra de título de la barra lateral de ConnectOtherAIs y desde la paleta de comandos. Tiene siete pestañas: **Rounds**, **Conversations**, **Consultations**, **Questions** — cada pregunta hecha al consask, con sus modelos al desplegarla —, **Gates** — los archivos de diseño y arquitectura que no le esperan, con lo que se eligió —, **What each AI has used** y **What it keeps missing** — y, para un administrador de un Team server, una octava, **Team server**.
+Show review rounds (mostrar las rondas de revisión) es la página con todo lo que otros modelos hicieron para usted: revisiones, chats, consejos, respuestas y costes. También está lo que se está haciendo ahora.
 
-**Team server** aparece solo para un administrador de un Team server en el que este lado ha iniciado sesión: decide la propia lista de administradores del servidor, que niega la vista de la empresa a cualquier otro. La pestaña muestra quién del equipo gastó cuánto en ese servidor — los lanzamientos, los tokens y las personas, una tarjeta por persona que se abre en una tabla por proveedor, y una tarjeta por proveedor. Los chips de ventana eligen **Today**, **Week**, **Month** o **Year** — las ventanas propias del servidor, móviles y en UTC —, y **Refresh** vuelve a preguntar al momento; si no, la pestaña pregunta cada minuto mientras está abierta. La búsqueda y el orden se quedan como los dejó cuando las cifras cambian. Cuenta lanzamientos, no rondas: una ronda lanza varios revisores. Desde Team server 0.11.0 cada tarjeta muestra el nombre de la persona y cuándo se la vio por última vez (**last seen**) — a la hora, como lo registra el servidor —, y la búsqueda encuentra nombres además de correos; una lista plegada, **Signed in, no recorded runs in this window**, nombra a quien inició sesión y no gastó nada. **~$** se calcula por modelo a su precio público de lista, y donde el proveedor informó su propio coste se usa ese; un modelo sin precio en las listas es un guion y convierte su total en un mínimo, marcado con **≥**, y como el servidor aún no informa tokens en caché, una entrada con mucha caché queda sobrestimada. Un gráfico dibuja **launches per day** de los últimos 30 días naturales UTC — no la ventana Month — con una leyenda y las cifras bajo **The numbers**. Un servidor más antiguo no muestra nada de esto: el resumen, los proveedores, el gráfico y la lista de quien inició sesión dicen *needs Team server ≥ 0.11.0*, y una tarjeta omite **last seen** y muestra ~$ como un guion salvo que el proveedor informara su propio coste — nunca un cero. Bajo los proveedores, **Rounds** son las rondas que cuenta el propio servidor, por proveedor, según el id de ronda que envía cada cliente: en las últimas **5 h**, **24 h** y **7 d**, sea cual sea la ventana elegida. Al lado, en 7 d: las **runs without a round** (lanzamientos cuyo cliente no envió id de ronda — un coai-mcp anterior a 0.49.0 otro cliente que llame a la API del servidor o una línea que el servidor escribió antes de leer el id de ronda —, contados aparte y nunca adivinados dentro de una ronda), los reintentos, reparaciones y continuaciones que pidió el cliente, los lanzamientos cancelados y los **budget refusals** (una revisión que el servidor terminó al empezar porque quien la pidió ya no podía esperar). Un servidor anterior al conteo de rondas muestra ahí *count unavailable*, nunca 0.
-
-Bajo las rondas, **Vendor gauges**: para cada proveedor cuya cuenta el servidor lee tras cada trabajo (hoy codex), las propias cifras del proveedor, una línea por cada ventana que informa — `codex (weekly): 37 % used · resets Thu 07:00 · seen 12 min ago`. Una ventana que el proveedor no informa no se dibuja; *stale* significa que una lectura posterior falló y las cifras son las últimas que dijo; cuando pasa la hora de reinicio sin una lectura más nueva, la línea dice *reset time passed; availability unverified* — nunca se supone que la cuota volvió por el reloj o por el porcentaje. Junto a cada ventana, **rounds per 1 %**: las rondas que el servidor contó mientras el porcentaje de la ventana subía, divididas por lo que subió (contadas de una subida a la siguiente, de modo que las lecturas en que el porcentaje no cambió conservan sus rondas), agrupadas sobre las diez últimas subidas así (todas sus rondas entre toda su subida) — o *unavailable* con el motivo (la ventana se reinició, falta una lectura o está anticuada, hay menos de dos lecturas, el porcentaje aún no ha subido, no corrió ninguna ronda entre las lecturas, o un lanzamiento no envió id de ronda), o *hidden*: para codex la cifra se oculta mientras la cuenta también pueda usarse directamente fuera de coai, cosa que ningún registro cuenta, y el indicador en sí se sigue mostrando. Una tarjeta de modelo cuya fila corre en un Team server muestra la misma lectura y nombra el servidor; una tarjeta local de codex dice que esta máquina no lee el indicador.
+Tiene siete pestañas. El administrador de un Team server ve una más.
 
 ## why
 
-La barra lateral muestra solo lo que le espera ahora: los archivos de las compuertas. «Qué pasó» es otra pregunta — un registro, que pide filtros, ordenación, búsqueda y más de una página — y son cinco preguntas en lugar de una: qué decidió la puerta, cuánto costaron los chats, si consultar sirvió de algo, cuánto costó todo y qué sigue sin ver la IA por sí misma.
+Una revisión tarda minutos, y su IA solo le cuenta el resultado. En el registro ve quién comprobó el trabajo, qué se encontró, qué aceptó su IA y cuánto costó.
 
 ## setup
 
-Nada que configurar. La página lee lo que el servidor ha registrado, y avanza sola mientras corre una ronda sin perder su ordenación, sus filtros ni su búsqueda.
+No hay nada que configurar. Para abrir el registro, pulse el botón de la lista en la parte superior de la barra lateral de ConnectOtherAIs. También puede ejecutar **ConnectOtherAIs: Show review rounds** desde la paleta de comandos.
 
 ## usage
 
-**Rounds** se abre en el día de hoy. La barra de herramientas tiene un cuadro de búsqueda — asunto, rama, repositorio, revisores, modelos —, **From** y **To**, que admiten una hora además de un día, **Today**, **All dates** para quitar el intervalo, un filtro para cada uno de repositorio, rama, etapa, estado, veredicto y proveedor, y **Clear**, que quita de una vez la búsqueda, las fechas y todos los filtros. **Export selected…** y **Clear selection** son para las filas que marque. Se muestran doscientas filas cada vez, y **◀ Newer** y **Older ▶** cambian de página. Pulse una columna para ordenar, una fila para ver sus revisores.
+**Rounds** (rondas) muestra una fila por cada revisión. Se abre con las revisiones de hoy.
 
-**Conversations** es la misma tabla para sus chats: su columna **Round** es **Turn** y su columna **Reviewers** es **Who answered**, y aquello para lo que una conversación no tiene respuesta — repositorio, rama, etapa, veredicto, hallazgos, las casillas y la exportación — se oculta en vez de mostrarse vacío. **Today**, **Week**, **Month**, **Year** y **All** eligen el periodo.
+![rounds] La pestaña Rounds después de pulsar All dates. La revisión más nueva sigue en marcha. A la derecha hay más columnas
 
-**Consultations** tiene los mismos botones de periodo y una fila por consulta: cuándo empezó, su tipo y para qué era, quién preguntó a quién, dónde, cuántos turnos, cómo terminó y el resultado, cuánto costó, qué se preguntó y qué se aconsejó. Una fila que nadie ha decidido todavía — sin resultado, o con uno que caducó — tiene **record…**, que pregunta *Solved*, *Not solved* o *Abandoned* y después una frase opcional para el registro; Escape en cualquiera de los dos pasos la deja abierta. Una consulta fallida no lo tiene, porque no produjo ningún consejo sobre el que dar un veredicto. Se muestran las doscientas más recientes, y la página lo dice cuando hay más.
+- **All dates** (todas las fechas) muestra también las anteriores. **From** (desde) y **To** (hasta) aceptan un día y una hora.
+- Busque, o elija un repositorio, una rama, una etapa, un estado, un veredicto o un proveedor. **Clear** (limpiar) lo quita todo.
+- Desplace la tabla hacia la derecha para ver el tiempo, los tokens, el coste y los revisores.
+- Pulse el nombre de una columna para ordenar. Pulse una fila para ver sus revisores y lo que encontraron.
+- **took** (aceptado), debajo de un hallazgo, significa que su IA lo aceptó. **declined** (rechazado) significa que se rechazó, y el motivo está al lado. **open** (abierto) significa que nadie lo ha respondido todavía.
+- **Status** (estado) dice en qué quedó una revisión. Por ejemplo, `1 ✓ 1 ✗` significa un hallazgo aceptado y uno rechazado. **awaiting decisions** (a la espera de decisiones) significa que su IA aún no ha respondido a los hallazgos.
+- **Took** (duración) es el tiempo que necesitaron los revisores. Cuando los hallazgos tienen respuesta aparece un segundo tiempo: cuánto se tardó en responderlos.
+- **Cost** (coste) se refiere a la entrada, a la salida y a las dos juntas. `~` es una estimación según una lista de precios, y `+` significa que es más, porque falta conocer algún precio.
 
-**What each AI has used** es el gasto, y tiene un artículo propio. **What it keeps missing** cuenta, sobre el periodo que elija, los hallazgos que la IA aceptó — por categoría, por rol de revisor y por proveedor, en las columnas *taken*, *of* y *%* —, porque un hallazgo aceptado es algo que no había visto y que luego reconoció que valía la pena. Bajo los recuentos, *Rejected, and raised again anyway* enumera los desacuerdos que todavía defiende: rechazados con un motivo, y planteados de nuevo por otro revisor.
+![opened] Una revisión abierta: dos revisores, un hallazgo aceptado y uno rechazado
+
+**Conversations** (conversaciones) muestra sus chats con otros modelos, una fila por cada turno.
+
+**Consultations** (consultas) muestra cada vez que su IA se atascó y pidió consejo: quién preguntó a quién, el problema, el consejo y el coste. Pulse **record…** (anotar) para escribir cómo terminó, si su IA no lo hizo.
+
+**Questions** (preguntas) muestra las preguntas de su IA que se hicieron antes a otros modelos, y qué pasó después. Pulse el número de modelos en una fila para ver cada respuesta.
+
+**Gates** (controles) muestra los dibujos de diseño y de arquitectura sobre los que se eligió: qué variante, cuándo y quién.
+
+**What each AI has used** (lo que ha usado cada IA) muestra tokens, dinero y tiempo. Tiene su propio artículo.
+
+**What it keeps missing** (lo que pasa por alto una y otra vez) cuenta los hallazgos que su IA aceptó, por tipo, por rol y por proveedor. Un proveedor es una fila de sus modelos, como codex. Un hallazgo aceptado es algo que su IA no vio por sí misma. Debajo están los hallazgos que se rechazaron y después volvieron a aparecer. Úselo para mejorar las instrucciones de su proyecto.
+
+![missing] Lo que la IA pasa por alto, contado durante un mes
+
+**Conversations**, **Consultations**, **What each AI has used** y **What it keeps missing** tienen botones para el periodo, de **Today** (hoy) a **Year** (año). Se abren en el día de hoy.
+
+**Para exportar rondas,** pulse **Export** (exportar) al final de una fila. Para varias filas, márquelas y pulse **Export selected…** (exportar las seleccionadas). La casilla de la cabecera de la tabla marca todas las filas que cumplen los filtros. Las marcas se conservan cuando cambia un filtro. **Clear selection** (quitar la selección) las borra. Obtiene un archivo CSV con una línea por cada hallazgo, para un programa como Excel.
+
+**Las bases de datos.** En **Rounds**, **Consultations**, **Questions** y **What it keeps missing** hay una tarjeta por cada base de datos de rondas: esta ventana, el otro lado de este PC (Windows o WSL) y los servidores que están abiertos en sus terminales. Pulse una tarjeta para ver sus rondas. A un servidor solo se le pregunta cuando pulsa su tarjeta. Solo se puede cambiar la base de datos de esta ventana. Las demás están marcadas como **read only** (solo lectura).
+
+![databases] Tres bases de datos. Se muestra la que tiene la marca
+
+**Team server** es para el administrador de un Team server. Muestra cuánto usó cada persona del equipo: una tarjeta por persona, una tarjeta por proveedor, las revisiones, cuánto se ha gastado de un plan y las ejecuciones de los últimos 30 días. Elija **Today** (hoy), **Week** (semana), **Month** (mes) o **Year** (año), busque a una persona y pulse **Refresh** (actualizar) para preguntar de nuevo. Las demás personas no ven esta pestaña.
+
+![team] La parte superior de la pestaña Team server, tal como la ve un administrador
 
 ## whatCanGoWrong
 
-**Una pestaña dice que está leyendo hasta que tiene algo**, y después dice qué salió mal si no llega nada, en vez de quedarse en blanco: una pestaña en blanco es también el aspecto de un envío que nunca llegó.
-
-**What it keeps missing lo cuenta el servidor.** Un `coai-mcp` anterior a 0.37.0 no puede dividirlo por periodo, y la pestaña lo dice y muestra todo el tiempo en vez de hacer pasar todo el tiempo por hoy. *Nothing decided in this period* y *Nothing decided yet* son frases distintas: la primera significa que un periodo más amplio, o All, mostraría algo.
-
-Una fecha escrita en From o To es su propio intervalo, así que mientras está puesta no hay ningún botón de periodo marcado en Conversations.
+- **La tabla está vacía.** Se abre en el día de hoy. Pulse **All dates**.
+- **Su IA dice que revisa, pero aquí no hay ninguna ronda en marcha.** Puede que escriba en otra base de datos. Mire las tarjetas encima de la tabla y pulse la otra.
+- **«Claude Code does not use this folder.» (Claude Code no usa esta carpeta).** Esta ventana lee una carpeta antigua. Pulse **Where the data is…** (dónde están los datos) y después **Use one folder…** (usar una sola carpeta) en la tabla que se abre.
+- **Una ronda dice interrupted (interrumpida).** El servidor se detuvo mientras la ronda estaba en marcha. Pídale a su IA que repita la revisión.
+- **Una ronda dice «skipped — did not block» (omitida, no bloqueó).** No se hizo ninguna revisión, y el trabajo siguió. Abra la fila para leer por qué.
+- **No se puede pulsar una tarjeta.** El otro lado no está en marcha, su servidor es demasiado antiguo o esta ventana no puede acceder a él. La tarjeta dice cuál es el caso, y su texto emergente dice qué hacer.
+- **La exportación no escribió nada.** No se pudo leer ninguno de los hallazgos. El mensaje indica las rondas. Abra una e inténtelo de nuevo. Si solo fallan algunas rondas, el archivo se escribe y dice `failed` en ellas.

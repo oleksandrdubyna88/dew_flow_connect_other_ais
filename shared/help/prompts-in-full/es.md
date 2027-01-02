@@ -31,7 +31,7 @@ Hay dos listas:
 
 - Pulse su fila. El texto se abre debajo de la lista.
 - Edítelo y pulse **Save** (guardar). El servidor lo usa desde la pregunta siguiente.
-- **Cancel** devuelve el texto que el servidor usa ahora.
+- **Cancel** (cancelar) vuelve a poner el texto que el servidor usa ahora.
 - **Restore** (restaurar) quita su texto, y se vuelve a usar el que vino con coai. Guardar un texto vacío hace lo mismo.
 
 Mientras se usa su propio texto, el original aparece debajo, en **Shipped text** (texto original). Las palabras entre llaves dobles, como `{{task}}`, las rellena coai. Déjelas como están.
@@ -46,7 +46,7 @@ Su texto es un archivo en la carpeta `prompts` de la carpeta de datos. Se trasla
 
 ## whatCanGoWrong
 
-**Un revisor responde, pero coai no puede leer la respuesta.** Un revisor debe responder en un formato fijo. coai añade por sí mismo esa exigencia detrás de su texto. Si su texto pide otro formato, como una carta o una tabla, la respuesta se pierde. Quite esa petición, o pulse **Restore**.
+**Un revisor responde, pero coai no puede leer la respuesta.** Un revisor debe responder en un formato fijo. coai añade por sí mismo esa exigencia al final de su texto. Si su texto pide otro formato, como una carta o una tabla, la respuesta se pierde. Quite esa petición, o pulse **Restore**.
 
 **El texto no se guardó.** Puede tener 64 KiB como máximo. La página dice cuánto ocupa el suyo.
 

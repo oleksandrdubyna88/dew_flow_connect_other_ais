@@ -23,16 +23,16 @@ Los valores predeterminados sirven para la mayoría de las personas.
 
 coai cuenta por tandas. Ocho revisores, de tres en tres, necesitan tres tandas. Cada tanda puede durar tanto como el tiempo máximo de un revisor, así que el límite es tres veces diez minutos. Un número bajo en **Per vendor** puede aumentar las tandas. La mayoría de las rondas termina mucho antes.
 
-Un cambio vale desde la ronda siguiente.
+Un cambio se aplica desde la ronda siguiente.
 
 ## usage
 
 - **Suba Reviewers at once** en un equipo potente, si las rondas tardan demasiado.
 - **Bájelo** si su equipo va lento durante una ronda.
 - **Baje Per vendor** si un proveedor responde a menudo que hay demasiadas peticiones.
-- **Suba Reviewer timeout** si a un buen modelo se le detiene a menudo antes de que termine.
+- **Suba Reviewer timeout** si un buen modelo suele detenerse por el tiempo antes de terminar.
 
-Un modelo puede tener su propio límite de tiempo: **Give up on one answer after, minutes** (minutos de espera por respuesta), en su tarjeta de **Models**. Se usa en lugar del tiempo máximo general. Un modelo con clave de API tiene **max review time (minutes)** (tiempo máximo de revisión), que abarca todo su trabajo en una ronda. El límite de la ronda no crece con estos números, así que suba también **Round limit, minutes** si le da mucho más tiempo a un modelo.
+Un modelo puede tener su propio límite de tiempo: **Give up on one answer after, minutes** (minutos de espera por respuesta), en su tarjeta de **Models**. Se usa en lugar del tiempo máximo de un revisor. Un modelo con clave de API tiene **max review time (minutes)** (tiempo máximo de revisión), que abarca todo su trabajo en una ronda. El límite de la ronda no crece con estos números, así que suba también **Round limit, minutes** si le da mucho más tiempo a un modelo.
 
 Los modelos en su propia tarjeta gráfica siguen otra regla: cada motor, por ejemplo Ollama, recibe los revisores de uno en uno. No les quitan puesto a los demás. Kimi también recibe los revisores de uno en uno.
 
@@ -40,6 +40,6 @@ Los modelos en su propia tarjeta gráfica siguen otra regla: cada motor, por eje
 
 **El resultado dice que a un revisor se le acabó el tiempo.** La ronda da un veredicto de todos modos y dice quién faltó. Suba **Reviewer timeout, minutes**, o dele menos esfuerzo al modelo. Si nadie respondió a tiempo, el veredicto es `not_reviewed`. Eso no es un aprobado.
 
-**La línea debajo de Round limit dice «shorter than one reviewer's … min — reviewers will be cut off» (más corto que el tiempo de un revisor: se cortarán revisores).** Su número es demasiado pequeño. A los revisores que no hayan terminado se les detiene, y lo que encontraron se pierde. Vuelva a poner 0.
+**La línea debajo de Round limit dice «shorter than one reviewer's … min — reviewers will be cut off» (más corto que el tiempo de un revisor: habrá revisores interrumpidos).** Su número es demasiado pequeño. A los revisores que no hayan terminado se les detiene, y lo que encontraron se pierde. Vuelva a poner 0.
 
-**Una ronda tarda muchísimo.** Abra **Show review rounds** (mostrar las rondas de revisión) para ver qué modelo es lento. Apáguelo, o dele un límite de tiempo propio.
+**Una ronda tarda muchísimo.** Abra **Show review rounds** (mostrar las rondas de revisión) para ver qué modelo es lento. Desactívelo, o dele un límite de tiempo propio.

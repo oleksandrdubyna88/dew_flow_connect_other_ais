@@ -21,7 +21,7 @@ Una suscripción sirve a todo el equipo de trabajo. Usted inicia sesión con su 
 - Pulse **Sign in** (iniciar sesión) y entre con su cuenta de trabajo de Microsoft. La primera vez, coai le pide que confirme la aplicación que usa el servidor.
 - Vaya a **Models** y pulse **＋ Add a model** (añadir un modelo). Elija el servidor en **A Team server** y después el proveedor que quiera.
 
-Si no se puede llegar al servidor mientras lo añade, coai se lo dice y ofrece **Add it anyway** (añadirlo de todos modos).
+Si no se puede conectar con el servidor mientras lo añade, coai se lo dice y ofrece **Add it anyway** (añadirlo de todos modos).
 
 ## usage
 
@@ -31,7 +31,7 @@ Cada servidor muestra su cuenta, su estado y cuántas cuentas de cada proveedor 
 - «claude: all 2 rate-limited, they come back by themselves» (las 2 han llegado al límite y vuelven solas): espere. Si se sabe la hora, también aparece.
 - «all 2 signed out — the operator must sign them in» (las 2 sin sesión; el operador debe iniciarla) o «no accounts — ask the operator» (no hay cuentas; pregunte al operador): avise a la persona que lleva el servidor.
 
-**Sign out** (cerrar sesión) termina su sesión y borra de este equipo el inicio de sesión. **Remove** (quitar) hace lo mismo y olvida el servidor. Si alguno de sus modelos lo usa, coai pregunta si también debe quitarlo.
+**Sign out** (cerrar sesión) termina su sesión y borra de este equipo el inicio de sesión. **Remove** (quitar) hace lo mismo y olvida el servidor. Si algunos de sus modelos funcionan en él, coai pregunta si debe quitarlos también.
 
 **Si usted es administrador del servidor**, una línea dice qué versión está publicada y si la suya es más antigua. Un Team server se actualiza en su propia máquina, no desde aquí. **Show review rounds** (mostrar las rondas de revisión) tiene entonces también la pestaña **Team server**, con el uso de cada persona.
 
@@ -41,12 +41,12 @@ Cada servidor muestra su cuenta, su estado y cuántas cuentas de cada proveedor 
 
 **Toda revisión que se envía allí sale de su equipo.** Lleva su plan, sus cambios y partes de sus archivos. La página indica el host de cada servidor. Pregunte en su empresa si eso está permitido para su proyecto.
 
-**La línea dice «Not signed in» (sin sesión iniciada).** Pulse **Sign in**. Si detrás hay un motivo, por ejemplo que la sesión caducó, inicie sesión de nuevo. Use su cuenta del trabajo: una cuenta personal se rechaza.
+**La línea dice «Not signed in» (sin sesión iniciada).** Pulse **Sign in**. Si a continuación aparece un motivo, por ejemplo que la sesión caducó, inicie sesión de nuevo. Use su cuenta del trabajo: una cuenta personal se rechaza.
 
 **La línea dice que ha iniciado sesión en otro lado de este equipo.** Por ejemplo, inició sesión desde Windows y ahora usa VS Code en WSL. Pulse **Sign in** también en esta ventana.
 
-**La página dice que el servidor habla una versión anterior de la API.** Las revisiones se siguen enviando, pero las respuestas pueden leerse mal. El servidor debe actualizarlo la persona que lo lleva.
+**La página dice que el servidor usa una versión anterior de la API.** Las revisiones se siguen enviando, pero las respuestas pueden leerse mal. El servidor debe actualizarlo la persona que lo lleva.
 
-**Un modelo de un servidor quitado sigue en Models.** Usted eligió **Remove the server only** (quitar solo el servidor). Ese modelo ya solo puede fallar: quite su tarjeta, o añada el servidor de nuevo.
+**Un modelo de un servidor que ya quitó sigue en Models.** Usted eligió **Remove the server only** (quitar solo el servidor). Ese modelo ya solo puede fallar: quite su tarjeta, o añada el servidor de nuevo.
 
 **Un modelo del servidor no lo hace todo.** Puede revisar planes, código y documentos. También puede usarse en un chat; eso se añade en **Settings › Chat**. No puede revisar las pruebas, una funcionalidad entera ni las variantes de los controles de diseño y de arquitectura, y no puede responder a `cons` ni a `consask`. Conserve otro modelo para eso.

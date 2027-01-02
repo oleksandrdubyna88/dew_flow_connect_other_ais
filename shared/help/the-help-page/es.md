@@ -1,24 +1,38 @@
-<!-- en: 0659c46264e0 -->
-# Esta página: búsqueda, idioma y tamaño del texto
+<!-- en: a5c3e76807c6 -->
+<!-- words: ayuda, help, signo de interrogación, buscar, encontrar, idioma, lengua, traducción, traducir, traductor, inglés, español, letra más grande, imagen, volver, escape -->
+# Esta ayuda: búsqueda, idioma y tamaño del texto
 
 ## whatItIs
 
-El ? amarillo del título del panel abre esta ayuda. La lista muestra cada artículo con su primera línea; el campo de arriba busca en todos; el desplegable cambia el idioma; los botones ± cambian el tamaño del texto, y el par de al lado el tono del texto: más claro, o más apagado y cálido. Cada página de ConnectOtherAIs lleva los mismos dos pares junto a su título, y una pulsación en cualquiera de ellos cambia todas las páginas que estén abiertas.
+Estas páginas explican cada parte de coai, cada una en su propio artículo. Su IA puede leer los mismos artículos.
+
+![index] La primera página: los grupos, cada artículo con sus primeras frases y el campo de búsqueda arriba.
 
 ## why
 
-Una pestaña Settings con decenas de controles necesita un sitio donde se diga con detalle qué hace cada uno: el pequeño ? junto a un control da una frase, y estas páginas dan las razones que hay detrás. El tamaño del texto está aquí porque la vista no es materia de discusión: cinco pasos en cada sentido son aproximadamente ×1,6 arriba o abajo.
+El pequeño **?** junto a un ajuste contiene unas pocas líneas. Aquí hay sitio para lo demás: para qué está algo, cómo se usa y qué hacer cuando no funciona.
 
 ## setup
 
-Nada que configurar. El selector de idioma escribe `coai.helpLanguage` y solo afecta a estas páginas — no es el idioma en el que otra IA responde en un chat, que es **Answer in**, en la pestaña **Chat** de Settings. Los botones ± escriben `coai.uiScale` y `coai.textTone`; el cero del tono es el color de su propio tema, así que un control sin tocar no cambia nada. Ambos son ajustes reales, así que se sincronizan con sus otras máquinas.
+Nada. Pulse el **?** amarillo en la barra de título de la barra lateral de coai, o ejecute **ConnectOtherAIs: Help** desde la paleta de comandos.
+
+**Idioma.** La lista de arriba ofrece cinco: inglés, ruso, ucraniano, alemán y español. Solo cambia estas páginas, y se guarda en `coai.helpLanguage`. El idioma en el que un modelo le responde en un chat se elige en otro sitio: **Answer in** (responder en), en la pestaña **Chat** de la página Settings. El antiguo traductor de coai ya no existe: su IA habla con los demás modelos en inglés y le explica las respuestas en su idioma.
+
+**Texto.** Los botones **−** y **+** junto a la lupa cambian el tamaño del texto. Los dos que están junto al sol lo hacen más suave o más intenso. Cambian todas las páginas de coai.
 
 ## usage
 
-La búsqueda recorre los títulos Y el texto completo de cada artículo en el idioma mostrado, así que una palabra que recuerde de un párrafo encuentra el artículo donde estaba. Escape cierra un artículo y vuelve a la lista, y Back conserva lo escrito.
+- **Buscar.** Escriba unas palabras. Un artículo se queda en la lista si las contiene todas, en el título o en cualquier parte del texto. También se busca en los mensajes para su IA, pero no en los prompts largos: abra su artículo y pulse `Ctrl+F` (`Cmd+F` en un Mac).
+- **Abrir un artículo**: púlselo. **Back** (atrás) vuelve a la lista, y sus palabras siguen en el campo de búsqueda.
+- **Ver una imagen a tamaño completo.** Púlsela, y púlsela otra vez para cerrarla.
+- **Usar el teclado.** `Tab` recorre la lista, `Enter` abre un artículo, `Escape` cierra una imagen y después el artículo.
 
-Un artículo sin traducir muestra el inglés con una nota visible, no una página en blanco.
+**Pregunte a su IA.** El servidor de coai tiene una herramienta `help` con los mismos textos en inglés. Pregunte con sus propias palabras, por ejemplo: «¿Cómo hago una copia de seguridad de coai? Míralo en su ayuda».
 
 ## whatCanGoWrong
 
-Que una traducción vaya por detrás del inglés es normal y se señala. Lo que no puede pasar es que falte un artículo: un test de cobertura tumba la compilación cuando de un comando o un ajuste no hay nada escrito. Justo por eso esta página no puede convertirse en silencio en la descripción de un producto que ya no existe.
+**Un artículo está en inglés, aunque eligió otro idioma.** Todavía no está traducido, y la línea de arriba lo dice.
+
+**No se encuentra ningún artículo.** Use menos palabras, o las que lleva el botón. La búsqueda necesita que aparezcan todas las palabras que escribió.
+
+**La página dice que no se pudo leer el texto de la ayuda.** Un archivo de la extensión falta o está dañado. Instale de nuevo la extensión y después recargue la ventana.

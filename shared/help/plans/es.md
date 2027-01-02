@@ -9,7 +9,7 @@ Un plan de trabajo es una carpeta de su proyecto que dice, parte por parte, qué
 ![tree] La pestaña Plans. Una funcionalidad tiene épocas, una época tiene épicas y una épica tiene historias.
 
 - Una **feature** (funcionalidad) es todo lo que usted quiere conseguir. Su carpeta contiene el archivo `feature.yaml`.
-- Una **epoch** (época) es una parte que ya se puede usar por sí sola.
+- Una **epoch** (época) es una parte que se puede usar por sí sola.
 - Una **epic** (épica) es un grupo de historias.
 - Una **story** (historia) es un trabajo concreto, para una sola IA. Es el último nivel.
 
@@ -36,7 +36,7 @@ Pulse el nombre de una parte para ver su informe debajo de la tabla. El informe 
 
 ![report] El informe de una historia.
 
-- **Gates run** (controles pasados) y **Rounds** (rondas): cuántas veces la revisaron otros modelos.
+- **Gates run** (controles hechos) y **Rounds** (rondas): cuántas veces la revisaron otros modelos.
 - **Consultations (cons)**, **Questions (consask)** y **Role jobs** (tareas de rol): cuántas veces ayudaron otros modelos.
 - **Execution time** (tiempo de ejecución), **Tokens in** (tokens de entrada) y **Tokens out** (tokens de salida): lo que consumió. Es tiempo y tokens, no dinero.
 - **Definition of done** (cuándo se da por terminado): lo que debe cumplirse al final.

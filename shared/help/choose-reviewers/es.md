@@ -35,9 +35,9 @@ Después marque en **Use for** (usar para) lo que hará el modelo: **reviews pla
 
 **Pruebe un modelo.** **✓ Check** (comprobar) envía al modelo una pregunta real. Es una consulta que se paga, así que coai le pregunta antes. Después, una etiqueta en la tarjeta dice si respondió y, si no, por qué.
 
-**Copie una tarjeta** con **⧉ Duplicate** (duplicar), por ejemplo para tener el mismo modelo con otro esfuerzo. Haga clic en el nombre, arriba en la tarjeta, para cambiarlo. El interruptor a la izquierda del nombre apaga un modelo y conserva sus ajustes. `✕` lo quita.
+**Copie una tarjeta** con **⧉ Duplicate** (duplicar), por ejemplo para tener el mismo modelo con otro esfuerzo. Haga clic en el nombre, arriba en la tarjeta, para cambiarlo. El interruptor a la izquierda del nombre desactiva un modelo y conserva sus ajustes. `✕` lo quita.
 
-**Encuentre una tarjeta** con el cuadro de búsqueda, **Runs on** (dónde funciona) y los botones de filtro. Los modelos apagados están ocultos hasta que marque **Show switched-off models** (mostrar los modelos apagados).
+**Encuentre una tarjeta** con el cuadro de búsqueda, **Runs on** (dónde funciona) y los botones de filtro. Los modelos desactivados están ocultos hasta que marque **Show switched-off models** (mostrar los modelos desactivados).
 
 ![filters] El cuadro de búsqueda y los filtros, encima de las tarjetas.
 
@@ -63,7 +63,7 @@ Después marque en **Use for** (usar para) lo que hará el modelo: **reviews pla
 
 **La tarjeta dice «cannot review» (no puede revisar).** Lo más habitual es que el CLI no esté instalado, que no tenga la sesión iniciada o que falte una clave.
 
-**Un modelo no se puede apagar ni quitar.** Es el único que revisa planes o código. Primero active otro para eso. Si quita un modelo que usan `cons` o `consask`, elija allí otro.
+**Un modelo no se puede desactivar ni quitar.** Es el único que revisa planes o código. Primero active otro para eso. Si quita un modelo que usan `cons` o `consask`, elija allí otro.
 
 **✓ Check está en gris.** Todavía hay una comprobación en marcha, o el modelo no se puede comprobar así: un modelo de un Team server o el CLI de Gemini, ya retirado. Si su `coai-mcp` es demasiado antiguo para este tipo de modelo, el texto emergente dice qué versión necesita.
 

@@ -27,7 +27,7 @@ Todo se guarda mientras escribe. Una instalación nueva trae siete ejemplos: cá
 
 ## usage
 
-Pulse una frase, haga clic en el cuadro donde escribe y pegue con `Ctrl+V`. La frase llega exactamente como usted la escribió, con sus espacios y sus líneas.
+Pulse una frase, haga clic en el cuadro donde escribe y pegue con `Ctrl+V`. La frase se pega exactamente como usted la escribió, con sus espacios y sus saltos de línea.
 
 La lista es uno de sus ajustes de VS Code, `coai.phrases`. coai guarda una copia en su carpeta de datos, y por eso las mismas frases aparecen también en la franja de coai, encima del cuadro de escritura de Claude Code. No se envían a ningún revisor ni a ningún Team server.
 

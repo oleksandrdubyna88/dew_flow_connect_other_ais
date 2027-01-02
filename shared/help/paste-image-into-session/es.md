@@ -26,7 +26,7 @@ El botón funciona en una ventana de VS Code en Windows, y en una ventana de WSL
 - Haga una captura de pantalla, o copie un solo archivo de imagen: PNG, JPEG, GIF o WebP.
 - Haga clic en el terminal de la sesión.
 - Pulse **Paste image into Claude session** (pegar la imagen en la sesión de Claude) en la barra de título del panel de terminales, o `Ctrl+Shift+Alt+V`. También está en la paleta de comandos.
-- Añada sus palabras y pulse usted Enter. coai no envía el mensaje.
+- Escriba su texto y pulse usted Enter. coai no envía el mensaje.
 
 Si es un servidor, creds puede pedirle que lo permita.
 
