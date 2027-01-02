@@ -22,7 +22,7 @@ Sie sehen, dass ein anderes Modell noch nachdenkt, ohne das Terminal zu verlasse
 
 Nichts, wenn der coai-Server installiert ist. Die Erweiterung richtet die Leiste von selbst ein, wenn Sie nach einem Start von VS Code zum ersten Mal die coai-Seitenleiste öffnen oder einen Befehl von coai ausführen. Beginnen Sie danach eine neue Claude-Code-Sitzung.
 
-Die Leiste ist ein Mod, eine kleine Ergänzung für Claude Code. Sie funktioniert unter Linux und in WSL. In Windows selbst wird sie nicht installiert.
+Die Leiste ist ein Mod, eine kleine Ergänzung für Claude Code. Sie funktioniert unter Linux und in WSL. Direkt unter Windows wird sie nicht installiert.
 
 Die Textbausteine sind die aus dem Abschnitt **Phrases** der coai-Seitenleiste. Klicken Sie dort auf **Edit phrases…** (Textbausteine bearbeiten), um sie zu ändern. Textbausteine, die nur in den Einstellungen eines einzelnen Projekts stehen, werden nicht gezeigt. Die Leiste zeigt bis zu 30 davon; einer mit mehr als 2000 Zeichen wird ausgelassen.
 
@@ -44,7 +44,7 @@ Damit sie immer aus bleibt, schreiben Sie `export COAI_BAND=0` in die Startdatei
 
 Wenn die Leiste nichts von coai lesen kann, zeigt sie eine Zeile mit dem Grund und behält, was sie vorher gezeigt hat.
 
-- **„this coai-mcp is too old for the band“** (coai-mcp ist zu alt): Wählen Sie im Menü **…** der coai-Seitenleiste **Install the MCP server…**.
+- **„this coai-mcp is too old for the band“** (coai-mcp ist zu alt): Wählen Sie im Menü **…** der coai-Seitenleiste **Install the MCP server…** (MCP-Server installieren).
 - **„no coai-mcp path in the mod config“** (der Pfad von coai-mcp fehlt): Führen Sie `coai-mcp --setup-clients` aus, und beginnen Sie eine neue Sitzung.
 - **„setsid is missing“** (setsid fehlt): Installieren Sie das Paket `util-linux`.
 - **„coai-mcp took longer than 3 s“** (coai-mcp brauchte länger als 3 Sekunden): Der Computer ist beschäftigt. Die Leiste versucht es von selbst noch einmal.

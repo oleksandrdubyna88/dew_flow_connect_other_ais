@@ -1,4 +1,4 @@
-<!-- en: cdfc8cde47ee -->
+<!-- en: d5d2c58a2bdc -->
 <!-- words: Schlüssel, API-Schlüssel, API-Key, Geheimnis, Token, Passwort, Tresor, Passwortspeicher, creds, CredsForDevs, Eintrag, deepseek, openrouter, xai, grok, qwen, Endpunkt, Schlüssel wechseln, nicht verfügbar, vendor keys, key -->
 # Schlüssel der Anbieter: für Modelle ohne eigene Anmeldung
 
@@ -12,7 +12,7 @@ Manche Modelle erreicht man nur mit einem API-Schlüssel. coai liest diese Schl�
 
 ## why
 
-Die meisten Modelle brauchen keinen Schlüssel: Codex, Claude Code, Antigravity, Mistral Vibe und Kimi Code melden sich selbst an, und bei einem lokalen Modell gibt es nichts anzumelden. Einen Schlüssel brauchen DeepSeek, OpenRouter, xAI, Alibaba Model Studio und jeder andere Dienst, den Sie mit einer Adresse hinzufügen. Lokale Modelle und Team-Server brauchen keinen.
+Die meisten Modelle brauchen keinen Schlüssel: Codex, Claude Code, Antigravity, Mistral Vibe und Kimi Code melden sich selbst an, und bei einem lokalen Modell gibt es nichts anzumelden. Einen Schlüssel brauchen DeepSeek, OpenRouter, xAI, Alibaba Model Studio und jeder andere Dienst, den Sie mit einer Adresse hinzufügen. Team-Server brauchen keinen.
 
 Einstellungen werden von Rechner zu Rechner kopiert und auf Bildschirmen gezeigt. Ein Schlüssel darin wäre bald auch für andere zu sehen.
 

@@ -18,7 +18,7 @@ Ein Modell sieht seine eigenen Fehler nicht. Ein Modell eines anderen Anbieters 
 
 Nach der Installation sind zwei Modelle da: Codex und Antigravity. Um eines hinzuzufügen, klicken Sie auf **＋ Add a model** (Modell hinzufügen) und wählen, wo es läuft:
 
-- **A CLI on this machine** (ein Terminalprogramm auf diesem Rechner): Codex, Antigravity, Claude Code, Mistral Vibe, Kimi Code. Es benutzt Ihr eigenes Abo und Ihre eigene Anmeldung. Auch DeepSeek und OpenRouter stehen in dieser Gruppe: Sie laufen über die CLI von Codex, aber mit einem Schlüssel.
+- **A CLI on this machine** (ein Terminalprogramm auf diesem Rechner): Codex, Antigravity, Claude Code, Mistral Vibe, Kimi Code. Es benutzt Ihr eigenes Abo und Ihre eigene Anmeldung. Auch DeepSeek und OpenRouter stehen in dieser Gruppe: Beide laufen über die CLI von Codex, aber mit einem Schlüssel.
 - **An API key** (ein API-Schlüssel): xAI, Alibaba Model Studio oder jeder andere Dienst, der wie die API von OpenAI arbeitet. Der Schlüssel bleibt in CredsForDevs. Wie das geht, steht im Artikel über die Schlüssel der Anbieter.
 - **This machine's GPU** (die Grafikkarte dieses Rechners): ein Modell, das in Ollama oder vLLM läuft.
 - **A Team server** (ein Team-Server): das Abo Ihrer Firma.

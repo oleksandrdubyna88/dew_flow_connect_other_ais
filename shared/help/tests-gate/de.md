@@ -4,7 +4,7 @@
 
 ## whatItIs
 
-Das Test-Gate (der Kontrollpunkt für Tests) stellt Modellen anderer Firmen eine Frage: Sind das die wenigsten Tests, mit denen die Arbeit noch sicher ist? Es kommt nach der Prüfung des Codes und vor dem Pull Request.
+Das Test-Gate (der Kontrollpunkt für Tests) stellt Modellen anderer Firmen eine Frage: Ist das die kleinste Zahl von Tests, mit der die Arbeit noch sicher ist? Es kommt nach der Prüfung des Codes und vor dem Pull Request.
 
 Ihre KI schickt drei Dinge: die Tests, die Definition of done (wann die Arbeit fertig ist) und die Abnahmeprüfungen. Jeder Test gehört zu einer von zwei Gruppen. Ein Test der Gruppe **Critical** (kritisch) schützt etwas, das nicht kaputtgehen darf. Ein Test der Gruppe **Additional** (zusätzlich) ist nützlich, aber die Arbeit ist auch ohne ihn sicher.
 
@@ -20,8 +20,8 @@ Zu installieren ist nichts. Die Modelle, die Code prüfen, prüfen auch Tests. E
 
 ![stage] Die Tests stage mit ihrer einzigen Rolle, The tests
 
-- **Rounds** (Runden): wie viele Runden das Gate hat. Ohne Ihre Änderung ist es 1.
-- **Passes at or under** (bestanden bis zu dieser Zahl): wie viele wichtige Befunde übrig bleiben dürfen. Ohne Ihre Änderung sind es 5.
+- **Rounds** (Runden): wie viele Runden das Gate hat. Wenn Sie nichts ändern, ist es 1.
+- **Passes at or under** (bestanden bis zu dieser Zahl): wie viele wichtige Befunde übrig bleiben dürfen. Wenn Sie nichts ändern, sind es 5.
 
 Das Häkchen **Active** (aktiv) dieser Rolle lässt sich nicht entfernen, solange sie die einzige ihrer Stufe ist. Möchten Sie das Gate nicht, sagen Sie Ihrer KI, dass sie es nicht aufrufen soll. Sonst wartet nichts darauf.
 
@@ -38,7 +38,7 @@ Der Server zählt die Tests, bevor ein Modell gefragt wird:
 - Es gibt nie mehr Additional-Tests als Critical-Tests.
 - Ab sechs Critical-Tests darf es höchstens halb so viele Additional-Tests geben. Sieben Critical-Tests erlauben drei Additional-Tests.
 
-Stimmt die Zahl nicht, wird der Aufruf mit dem Grund abgelehnt. Eine Runde verbraucht das nicht. Dann sehen sich die Prüfer die drei Dinge und die committete Änderung an. Sie sagen, welcher Critical-Test nicht kritisch ist, was fehlt und welche Prüfung nichts bringt.
+Stimmt die Zahl nicht, wird der Aufruf mit dem Grund abgelehnt. Eine Runde verbraucht das nicht. Stimmt die Zahl, sehen sich die Prüfer die drei Dinge und die committete Änderung an. Sie sagen, welcher Critical-Test nicht kritisch ist, was fehlt und welche Prüfung nichts bringt.
 
 Ihre KI beantwortet jeden Befund. Die Urteile erklärt der Artikel über das Gate. Bei `revise` (überarbeiten) ändert sie die Tests, committet sie und ruft das Gate noch einmal auf.
 

@@ -1,4 +1,4 @@
-<!-- en: 591fec808891 -->
+<!-- en: 2d05c218c7bf -->
 <!-- words: Fehler, Bugs, Paare, behalten, verwerfen, vorher, nachher, Kommentar, echter Code, Checkout, Aufrufer, review bugs, keep, drop -->
 # Die Seite Review bugs: gefundene Fehler durchsehen
 
@@ -32,7 +32,7 @@ So sehen Sie den Code in seiner Datei:
 - Der Knopf, der mit **Open at** (öffnen bei) beginnt, öffnet die Datei so, wie die Prüfer sie gesehen haben.
 - **Open CURRENT (may differ)** (jetzigen Stand öffnen, kann abweichen) öffnet die Datei, wie sie jetzt ist. Ihr Projekt muss in diesem Fenster offen sein.
 - Der Knopf, der mit **Check out** beginnt, öffnet das ganze Projekt von damals in einem neuen Fenster. Das dauert länger und braucht Speicherplatz. Um solche Kopien zu entfernen, führen Sie **ConnectOtherAIs: Review checkouts on this machine** (Review-Checkouts auf diesem Rechner) aus.
-- **Who calls this?** (wer ruft das auf?) zeigt die Methoden, die diese jetzt benutzen, und die Methoden, die sie selbst benutzt.
+- **Who calls this?** (wer ruft das auf?) zeigt, welche Methoden diese Methode jetzt benutzen und welche sie selbst benutzt.
 
 **CoAI: choose** (auswählen) setzt das Paar in einen Chat, immer mit den ersetzten Namen. Das Modell und die Frage wählen Sie dort.
 
@@ -42,5 +42,5 @@ So sehen Sie den Code in seiner Datei:
 
 - **„Nothing has been collected yet.“ (noch nichts gesammelt)** Klicken Sie im Abschnitt **Bugz** auf **Collect**.
 - **Die Paare konnten nicht gelesen werden.** Der Grund steht daneben. Schließen Sie die Seite, und öffnen Sie sie wieder. Hilft das nicht, aktualisieren Sie coai-mcp unter **Settings**, **Setup**, **MCP server**.
-- **Open at fehlt.** Der Commit, die Datei oder das ganze Projekt ist nicht mehr da oder wurde nie notiert. Die Zeile sagt, warum. Ist **Open CURRENT (may differ)** da, versuchen Sie es damit.
-- **Der Kommentar lässt sich nicht ändern.** Das Paar wurde schon gesendet. Die Zeile unter dem Kommentar sagt, wann, und ob der Kommentar auf dem Server nicht gespeichert wurde.
+- **Der Knopf „Open at …“ fehlt.** Der Commit, die Datei oder das ganze Projekt ist nicht mehr da oder wurde nie notiert. Die Zeile sagt, warum. Ist **Open CURRENT (may differ)** da, versuchen Sie es damit.
+- **Der Kommentar lässt sich nicht ändern.** Das Paar wurde schon gesendet. Die Zeile unter dem Kommentar sagt, wann. Dort steht auch, wenn der Server Ihren Kommentar nicht gespeichert hat.

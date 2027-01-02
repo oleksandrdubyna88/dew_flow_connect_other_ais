@@ -41,9 +41,9 @@ Die anderen Einstellungen:
 
 ## usage
 
-Ihre KI ruft das Werkzeug `consask` des Servers selbst auf. Sie müssen nichts anklicken. Sie schickt die Frage und was sie schon versucht hat. Alle Zeilen antworten gleichzeitig.
+Ihre KI ruft das Werkzeug `consask` des Servers selbst auf. Sie müssen nichts anklicken. Die KI schickt die Frage und was sie schon versucht hat. Alle Zeilen antworten gleichzeitig.
 
-**Die erste Frage in Claude Code.** Claude Code kann Ihnen eine Frage mit Antworten zur Auswahl zeigen. Ist coai für Claude Code eingerichtet, beantworten Ihre Zeilen die erste solche Frage einer Sitzung. Sie bekommen die Frage und die letzte Nachricht Ihrer KI. Sie haben weniger als zwei Minuten. Die Antwort zählt nur, wenn mehr als die Hälfte aller gefragten Zeilen dieselbe wählt. Ihre KI macht dann ohne Sie weiter, und auf der Seite Notifications (Meldungen) steht, was geantwortet wurde.
+**Die erste Frage in Claude Code.** Claude Code kann Ihnen eine Frage mit Antworten zur Auswahl zeigen. Ist coai für Claude Code eingerichtet, beantworten Ihre Zeilen die erste solche Frage einer Sitzung. Die Zeilen bekommen die Frage und die letzte Nachricht Ihrer KI. Für die Antwort haben sie weniger als zwei Minuten. Die Antwort zählt nur, wenn mehr als die Hälfte aller gefragten Zeilen dieselbe wählt. Ihre KI macht dann ohne Sie weiter, und auf der Seite Notifications (Meldungen) steht, was geantwortet wurde.
 
 Danach kommt 30 Minuten lang jede Frage dieser Sitzung zu Ihnen. Das gilt auch dann, wenn die Zeilen sich nicht einig waren. Anschließend dürfen die Zeilen wieder eine beantworten. Sie bekommen die Frage auch dann selbst, wenn die Zeilen sich nicht einig sind, wenn sie zu lange brauchen, wenn der Ordner kein Git-Repository ist oder wenn Claude Code läuft, ohne um Erlaubnis zu fragen.
 
@@ -54,7 +54,7 @@ Alle Fragen stehen in **Show review rounds** (Prüfrunden anzeigen), im Tab **Qu
 ## whatCanGoWrong
 
 - **Ihre KI sagt, dass niemand gefragt werden konnte.** Keine Zeile ist an, der Schalter ist aus, oder die Fragen der Sitzung sind aufgebraucht. Ihre KI fragt dann Sie.
-- **Eine Zeile wird nicht gefragt.** Ihr Modell wurde aus **Models** entfernt, oder ihr Prompt braucht einen Ordner, und keiner ist angegeben. Öffnen Sie die Frage im Tab **Questions**: Dort steht bei jedem Modell der Grund.
+- **Eine Zeile wird nicht gefragt.** Das Modell der Zeile wurde aus **Models** entfernt, oder der Prompt braucht einen Ordner, und keiner ist angegeben. Öffnen Sie die Frage im Tab **Questions**: Dort steht bei jedem Modell der Grund.
 - **Ein Ordner ist als fehlend markiert.** Er ist gerade nicht da. Ein nicht angeschlossenes Laufwerk sieht genauso aus. Schließen Sie es an, oder nehmen Sie den Ordner heraus.
 - **Ein Ordner wird abgelehnt.** Nicht erlaubt sind ein ganzes Laufwerk, Ihr Home-Ordner selbst, ein Systemordner, ein Ordner mit Anmeldungen wie `.ssh` und der Datenordner von coai. Nennen Sie den Ordner eines Projekts.
 - **In einer Zeile steht „Can read this machine“ (kann diesen Rechner lesen).** coai kann nicht sicherstellen, dass das Programm dieses Modells in den genannten Ordnern bleibt. Schalten Sie eine solche Zeile nicht ein, wenn das für Sie ein Problem ist.

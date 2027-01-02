@@ -1,4 +1,4 @@
-<!-- en: 5e8577e5bc1a -->
+<!-- en: afebf034404a -->
 <!-- words: toolchain.yaml, bauen, Build, Test, Prüfbefehle, dotnet, node, npm, validate_work, Plan, Fehler, Schlüssel, Claude-Schlüssel, Token, setup-token, Schlüsselvorrat, Limit, Anmeldung, COAI_ROLE_CLAUDE_PERSON_SIGN_IN, toolchain, key pool -->
 # Toolchains: was coai braucht, um allein zu arbeiten
 
@@ -26,11 +26,11 @@ Für jedes andere Projekt schreiben Sie die Datei `.coai/toolchain.yaml` im ober
 
 - `version` ist immer `1`.
 - `projects` ist eine Liste. Bei jedem Projekt steht in `path` sein Ordner und in `adapter` seine Art: `dotnet`, `node`, `php`, `rust`, `python` oder `java`.
-- `build` und `test` sind die beiden Befehle, geschrieben als Liste mit einem Wort pro Zeile. Sie laufen im obersten Ordner, nicht in `path`, und Zeichen wie `&&` oder `|` funktionieren nicht.
+- `build` und `test` sind die beiden Befehle, geschrieben als Liste mit einem Wort pro Zeile. Beide laufen im obersten Ordner, nicht in `path`, und Zeichen wie `&&` oder `|` funktionieren nicht.
 
 Ihre KI kann die Datei für Sie schreiben. Ist die Datei committet, zeigt dieser Befehl, was coai ausführen würde, ohne es auszuführen: `coai-mcp --validate-toolchain <top folder>`.
 
-**Die Claude-Schlüssel.** Sie werden gebraucht, wenn ein Auftrag mit Claude läuft.
+**Die Claude-Schlüssel.** Nötig sind sie, wenn ein Auftrag mit Claude läuft.
 
 `coai-mcp` ist der coai-Server. Er ist nicht im `PATH` Ihres Terminals. Schreiben Sie seinen vollen Pfad: Er steht in den Einstellungen Ihrer KI beim Eintrag `coai` hinter `command`.
 
@@ -42,7 +42,7 @@ Ganz ohne Schlüssel können Sie die Aufträge Ihre eigene Anmeldung benutzen la
 
 ## usage
 
-**Einen Plan prüfen.** Bitten Sie Ihre KI: „Prüfe den Arbeitsplan für die neue Kasse mit `validate_work` von coai.“ Das ändert nichts. Sie bekommen jeden Fehler mit der Datei, in der er steht, und die Liste der Storys, die Ihr stärkstes Modell brauchen.
+**Einen Plan prüfen.** Bitten Sie Ihre KI: „Prüfe den Arbeitsplan für die neue Bezahlseite mit `validate_work` von coai.“ Das ändert nichts. Sie bekommen jeden Fehler mit der Datei, in der er steht, und die Liste der Storys, die Ihr stärkstes Modell brauchen.
 
 **Die Schlüssel verwalten.** Diese Befehle laufen in einem Terminal:
 

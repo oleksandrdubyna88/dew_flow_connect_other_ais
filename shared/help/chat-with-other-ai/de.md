@@ -25,7 +25,7 @@ Alles andere steht in den Settings im Tab **Chat**. Dort wird alles beim Tippen 
 - **Which model a chat opens on** (mit welchem Modell ein Chat beginnt): Wählen Sie eines. Der Text in seinem Feld **Opens with** (beginnt mit) steht bei diesem Modell im Eingabefeld jedes neuen Chats.
 - **What to ask about the selection** (was zum markierten Text gefragt wird): welcher Ihrer gespeicherten Prompts mit dem Text mitgeht.
 - **Answer in** (Sprache der Antwort): die Sprache der Antworten. Sie ist Englisch, bis Sie sie ändern.
-- **Who presses send** (wer abschickt): ob die Frage sofort hinausgeht oder auf Ihr Enter wartet. Nach der Installation schicken die Tasten sie sofort ab.
+- **Who presses send** (wer abschickt): ob die Frage sofort hinausgeht oder auf Ihr Enter wartet. Wenn Sie nichts ändern, schicken die Tasten sie sofort ab.
 - **Prompt presets** (Vorlagen): Ihre gespeicherten Prompts. **Add a prompt** legt einen neuen an. Der mit **main** gekennzeichnete wird benutzt, wenn nichts anderes gewählt ist.
 
 **ConnectOtherAIs: Edit chat presets** in der Befehlspalette öffnet denselben Tab.
@@ -48,14 +48,14 @@ Kopieren Sie im Panel von Claude Code den Text, bevor Sie die rechte Maustaste d
 
 Beide warten auf Ihr Enter.
 
-Bei einem Terminal mit dem Namen `Creds: <host> / <session>` stehen dieselben zwei im Menü **…** des Terminal-Panels. Sie lesen die Sitzung auf diesem Host über ssh. Beim ersten Mal bittet coai Sie um Ihre Erlaubnis: Geben Sie sie, und wählen Sie den Menüpunkt dann noch einmal.
+Bei einem Terminal mit dem Namen `Creds: <host> / <session>` stehen dieselben zwei im Menü **…** des Terminal-Panels. coai liest dafür die Sitzung auf diesem Host über ssh. Beim ersten Mal bittet coai Sie um Ihre Erlaubnis: Geben Sie sie, und wählen Sie den Menüpunkt dann noch einmal.
 
 **Im Chat:**
 
 - Enter schickt ab, Shift+Enter beginnt eine neue Zeile. Sie können einen Screenshot einfügen.
 - Sie können schon die nächste Frage stellen, während eine Antwort läuft. Sie wartet in einer Liste, und **✕** nimmt sie zurück. **Stop** beendet die laufende Antwort.
 - Sie können jederzeit ein anderes Modell wählen. Das Gespräch geht mit. Um ihm Ihre letzte Frage noch einmal zu stellen, lassen Sie das Feld leer und klicken Sie auf **Re-ask** (noch einmal fragen).
-- **Copy answer** (Antwort kopieren) kopiert die ganze Antwort. **Copy block** (Block kopieren) kopiert einen Block daraus. Wenn Sie um einen Prompt bitten, den Sie in Claude einfügen können, sagen Sie dem Modell, dass es ihn in einen Codeblock mit dem Kennwort `reply` setzen soll. Auf dem Knopf steht dann **Copy the reply prompt**.
+- **Copy answer** (Antwort kopieren) kopiert die ganze Antwort. **Copy block** (Block kopieren) kopiert einen Block daraus. Wenn Sie um einen Prompt bitten, den Sie in Claude einfügen können, sagen Sie dem Modell, dass es ihn in einen Codeblock mit der Kennzeichnung `reply` setzen soll. Auf dem Knopf steht dann **Copy the reply prompt** (Prompt für die Antwort kopieren).
 - **Carry nothing above** (nichts von oben mitnehmen) an der letzten Antwort zieht einen Strich. Ein anderes Modell oder ein Team-Server bekommt dann nur, was danach kommt.
 - **Asked** (gefragt) zeigt, was Sie in der Claude-Sitzung geschrieben haben, aus der der Chat stammt.
 - **New chat** (neuer Chat) beginnt im selben Tab ein leeres Gespräch. Das alte bleibt erhalten.

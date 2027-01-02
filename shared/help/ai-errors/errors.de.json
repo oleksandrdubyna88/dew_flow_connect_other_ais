@@ -159,7 +159,7 @@
     "repo-path-wrong": {
       "means": "Der Server sieht den Ordner in `repoPath` nicht. Vielleicht läuft der Server in der anderen Umgebung: Windows und WSL schreiben Pfade verschieden.",
       "check": "Lassen Sie sich den Ordner in der Umgebung anzeigen, in der der Server läuft.",
-      "do": "Schicken Sie den Pfad so, wie jene Umgebung ihn schreibt, zum Beispiel in WSL `/mnt/c/work/shop` statt `C:\\work\\shop`.",
+      "do": "Schicken Sie den Pfad so, wie man ihn in der Umgebung des Servers schreibt, zum Beispiel in WSL `/mnt/c/work/shop` statt `C:\\work\\shop`.",
       "askPersonWhen": "Das Repository liegt auf einem anderen Computer."
     },
     "not-resolved": {
@@ -286,7 +286,7 @@
       "means": "Der Knopf, der von einem Chat zurück zu seinem Gespräch in Claude Code führt, hat nicht funktioniert. Der Grund steht am Ende.",
       "check": "Lesen Sie den Grund am Ende der Meldung.",
       "do": "Sagen Sie der Person, dass sie das Gespräch aus der Liste von Claude Code öffnen soll. Der Chat von coai ist nicht verloren.",
-      "askPersonWhen": "Das Gespräch steht auch in jener Liste nicht. Durchsuchen oder ändern Sie die Dateien von Claude nicht selbst."
+      "askPersonWhen": "Das Gespräch steht auch in dieser Liste nicht. Durchsuchen oder ändern Sie die Dateien von Claude nicht selbst."
     },
     "exit-64": {
       "means": "`coai-mcp` endete mit 64: Diese Version kennt das Argument überhaupt nicht. Sie ist zu alt, oder das Argument ist falsch geschrieben.",

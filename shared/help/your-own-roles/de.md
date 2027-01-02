@@ -34,7 +34,7 @@ Runden, Limits und Urteile funktionieren für Ihre Rollen genauso. Nur die Frage
 - **Document stage** (Dokumentstufe): The document (das Dokument), Summary (Zusammenfassung). Hierher gehören Ihre Rollen für Dokumente: Wählen Sie die Stufe **Code review** (Code-Prüfung), und entfernen Sie das Häkchen bei **A programming task**. Die Rolle wandert dann in diese Stufe.
 - **Feature stage** (Feature-Stufe): The feature (das Feature). Sie liest am Ende eine große Änderung als Ganzes.
 - **Tests stage** (Teststufe): The tests (die Tests). Sie liest die Tests einer Änderung, nach der Code-Stufe.
-- **Architecture gate** und **Design gate**: Sie lesen die Varianten, die Ihre KI gezeichnet hat, bevor Sie eine auswählen.
+- **Architecture gate** und **Design gate**: Hier prüfen die Rollen die Varianten, die Ihre KI gezeichnet hat, bevor Sie eine auswählen.
 
 In jeder dieser Stufen dürfen höchstens fünf Rollen aktiv sein. Unter **Reviews › Stages** stehen für jede Rolle die Zahl der Runden und die Grenze für die Befunde.
 

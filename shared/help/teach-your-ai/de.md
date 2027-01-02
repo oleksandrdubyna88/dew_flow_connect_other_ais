@@ -15,7 +15,7 @@ Darin steht:
 - Jeder Plan sagt, ob er die Oberfläche oder die Architektur ändert. Ein Ja öffnet das Design-Gate oder das Architektur-Gate: Die KI zeichnet zwei oder drei Varianten, und eine wird gewählt, bevor der Code geschrieben wird.
 - Bevor die KI Ihnen eine Frage stellt, fragt sie andere Modelle, mit `cons` oder `consask`. Oft können die sie beantworten.
 - Einmal pro Aufgabe liest die KI Ihre gemeinsamen Konventionen.
-- Am Ende berichtet sie jedes Urteil, was nicht geprüft wurde, und welche Befunde sie abgelehnt hat und warum.
+- Am Ende nennt sie jedes Urteil, alles, was nicht geprüft wurde, und die Befunde, die sie abgelehnt hat, mit dem Grund.
 
 ## why
 

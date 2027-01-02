@@ -1,4 +1,4 @@
-<!-- en: 6b42de6ced6b -->
+<!-- en: 7b4048e88ac9 -->
 <!-- words: Team-Server, Firma, Abo, gemeinsam, anmelden, abmelden, Konto, microsoft, Betreiber, Administrator, freie Plätze, Limit, Abopreis, entfernt, team server, sign in, rate limited -->
 # Team-Server: Prüfer über das Abo der Firma
 
@@ -25,7 +25,7 @@ Ist der Server beim Hinzufügen nicht erreichbar, sagt coai das und bietet **Add
 
 ## usage
 
-Bei jedem Server sehen Sie Ihr Konto, seinen Zustand und wie viele Konten jedes Anbieters frei sind:
+Bei jedem Server sehen Sie Ihr Konto, den Zustand des Servers und wie viele Konten jedes Anbieters frei sind:
 
 - „codex: 2 of 3 ready, 1 cooling down“ (2 von 3 bereit, 1 macht Pause): Prüfungen laufen jetzt.
 - „claude: all 2 rate-limited, they come back by themselves“ (beide am Limit, sie kommen von selbst zurück): Warten Sie. Ist die Zeit bekannt, steht sie auch da.
@@ -49,4 +49,4 @@ Bei jedem Server sehen Sie Ihr Konto, seinen Zustand und wie viele Konten jedes 
 
 **Ein Modell eines entfernten Servers steht noch unter Models.** Sie haben **Remove the server only** (nur den Server entfernen) gewählt. Dieses Modell kann jetzt nur noch fehlschlagen: Entfernen Sie seine Karte, oder fügen Sie den Server wieder hinzu.
 
-**Ein Modell des Servers kann nicht alles.** Es kann Pläne, Code und Dokumente prüfen. Auch ein Chat kann es benutzen; dafür fügen Sie es unter **Settings › Chat** hinzu. Tests, ein ganzes Feature und die Varianten der Design- und Architektur-Gates kann es nicht prüfen, und bei `cons` und `consask` kann es nicht antworten. Behalten Sie dafür ein anderes Modell.
+**Ein Modell des Servers kann nicht alles.** Es kann Pläne, Code und Dokumente prüfen. Auch ein Chat kann es benutzen; dafür setzen Sie auf seiner Karte unter **Models** ein Häkchen bei **Chat**. Tests, ein ganzes Feature und die Varianten der Design- und Architektur-Gates kann es nicht prüfen, und bei `cons` und `consask` kann es nicht antworten. Behalten Sie dafür ein anderes Modell.
