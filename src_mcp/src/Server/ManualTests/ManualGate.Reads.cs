@@ -88,7 +88,7 @@ internal sealed partial class ManualGate
     /// <summary>The records of other work in this repository that wait for a release, a fix or a comment, so that an agent that did not do the work can go on.</summary>
     public async Task<IReadOnlyList<ManualStatus>?> ElsewhereAsync(PersistedSession session)
     {
-        var own = _records.Current(session.State.SessionId)?.Record.Id;
+        var own = _records.Present(session)?.Record.Id;
         var found = new List<ManualStatus>();
         foreach (var one in _records.InRepository(session.State.RepoPath).Where(one => one.Record.Closed is null && one.Record.Id != own && IsLeft(one) && !IsDone(one)))
         {

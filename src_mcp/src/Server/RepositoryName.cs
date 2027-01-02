@@ -11,7 +11,7 @@ internal static class RepositoryName
     public static string Of(string repoPath)
     {
         var common = GitFolders.CommonDir(repoPath);
-        var named = new[] { LastPart(OriginOf(common)), MainFolderOf(common), LastPart(repoPath) }.FirstOrDefault(name => name.Length > 0);
+        var named = new[] { LastPart(PathOf(OriginOf(common))), MainFolderOf(common), LastPart(repoPath) }.FirstOrDefault(name => name.Length > 0);
 
         return named ?? string.Empty;
     }
@@ -21,6 +21,9 @@ internal static class RepositoryName
         common is null ? string.Empty
         : Path.GetFileName(common) == ".git" ? LastPart(Path.GetDirectoryName(common) ?? string.Empty)
         : LastPart(common);
+
+    /// <summary>A URL without what follows its path, which can hold a token.</summary>
+    private static string PathOf(string address) => address.Contains("://", StringComparison.Ordinal) ? address.Split('?', '#')[0] : address;
 
     /// <summary>The last part of an address or a path, without <c>.git</c>; empty when that leaves nothing a name can be.</summary>
     private static string LastPart(string address)

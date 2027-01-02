@@ -68,7 +68,7 @@ public sealed class TheManualTestsGoRoundByRoundTests
     public async Task The_checks_after_a_release_wait_for_it_hold_nothing_back_and_outlive_the_branch()
     {
         using var work = new ManualWork();
-        work.Reviewed(ManualWork.Check("total"), ManualWork.Check("store", PersonCheck.After));
+        work.Reviewed(ManualWork.Check("total"), ManualWork.Check("store", PersonCheck.After), ManualWork.Check("mail", PersonCheck.After));
         var release = new ManualRelease("extension", "2.4.0");
         (await work.Show(release, string.Empty, string.Empty, Ask("store"))).Refusal.Should().Contain("before the release", "what comes first is not answered yet");
         var before = (await work.Show(Ask("total"))).Answer!;
@@ -87,11 +87,11 @@ public sealed class TheManualTestsGoRoundByRoundTests
         var later = (await work.Result()).Should().BeOfType<ManualTestResultAnswer>().Subject;
         later.After.Should().Be(ManualStates.WaitingForRelease);
         later.Instruction.Should().Contain(before.Record).And.Contain("holds nothing back");
-        var after = (await work.Show(release, string.Empty, string.Empty, Ask("store"))).Answer!;
-        work.Send(after.FileId, Said("store", ManualAnswers.Failed, "нет в списке"));
+        var after = (await work.Show(release, string.Empty, string.Empty, Ask("store"), Ask("mail"))).Answer!;
+        work.Send(after.FileId, Said("store", ManualAnswers.Failed, "нет в списке"), Said("mail", ManualAnswers.CannotRun, "не открылось"));
         (await work.Result()).After.Should().Be(ManualStates.Failed);
-        (await work.Show(release, string.Empty, string.Empty, Ask("store", "a fix"))).Refusal.Should().Contain("next release");
-        (await work.Show(release with { Version = "2.4.1" }, string.Empty, string.Empty, Ask("store", "a fix"))).Answer!.Round.Should().Be(3);
+        (await work.Show(release, string.Empty, "once more", Ask("store", "a fix"), Ask("mail"))).Refusal.Should().Contain("next release", "one failed, so the release itself is wrong");
+        (await work.Show(release with { Version = "2.4.1" }, string.Empty, string.Empty, Ask("store", "a fix"), Ask("mail"))).Answer!.Round.Should().Be(3);
     }
 
     [Fact]
@@ -116,6 +116,10 @@ public sealed class TheManualTestsGoRoundByRoundTests
         var end = await work.Result();
         (end.Before, end.After).Should().Be((ManualStates.NotNeeded, ManualStates.HandedBack), "it did not pass, and nobody is asked again");
         end.Instruction.Should().Contain("check this yourself");
+        (await work.Show(release with { Version = "2.4.1" }, string.Empty, string.Empty, Ask("store", null, "please"))).Refusal.Should().Contain("do not ask them again");
+
+        work.Reviewed();
+        (await work.Gate.StatusAsync(work.Store.Load(work.Repo, "feature")!)).Should().BeNull("later work that needs no person does not inherit the last release");
     }
 
     [Fact]
