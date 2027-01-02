@@ -65,10 +65,10 @@ public sealed class OneFeatureIsTakenOutOfTheMainLineTests : IAsyncLifetime
     [Fact]
     public async Task AFileGitCannotMerge_IsSettledByWhatTheFeatureDidToIt()
     {
-        await Commit("base", ("src/Gone.cs", Class("Gone", 1)), ("src/Again.cs", Class("Again", 1)), ("src/[x]/folder", "a file\n"));
-        var one = await Commit("feature", ("src/Added.cs", Class("Added", 1)), ("src/Gone.cs", Class("Gone", 2)), ("src/Again.cs", null), ("src/[x]/folder", "a file of the feature\n"));
-        await Commit("other", ("src/Added.cs", Class("Added", 7)), ("src/Gone.cs", null), ("src/Again.cs", Class("SomethingElse", 1)), ("src/[x]/folder", null));
-        await Commit("other too", ("src/[x]/folder/Inside.cs", Class("Inside", 1)));
+        await Commit("base", ("src/Gone.cs", Class("Gone", 1)), ("src/Again.cs", Class("Again", 1)), ("src/folder", "a file\n"));
+        var one = await Commit("feature", ("src/Added.cs", Class("Added", 1)), ("src/Gone.cs", Class("Gone", 2)), ("src/Again.cs", null), ("src/folder", "a file of the feature\n"));
+        await Commit("other", ("src/Added.cs", Class("Added", 7)), ("src/Gone.cs", null), ("src/Again.cs", Class("SomethingElse", 1)), ("src/folder", null));
+        await Commit("other too", ("src/folder/Inside.cs", Class("Inside", 1)));
 
         var outline = await OutlineAsync(_repo, one);
 

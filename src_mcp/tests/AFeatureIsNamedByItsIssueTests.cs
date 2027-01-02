@@ -50,6 +50,17 @@ public sealed class AFeatureIsNamedByItsIssueTests
     public void WhatTheServerCannotCount_IsRefused(string epics, string reason) =>
         Pulls(epics).Should().BeOfType<FeatureInput<FeatureEpics>.Refused>().Which.Sentence.Should().Contain(reason);
 
+    /// <summary>A plan's twenty epics are not the measure: a feature of twenty pull requests whose fix is one more could not have its second round.</summary>
+    [Fact]
+    public void AFeatureOfAHundredPullRequests_IsTaken_AndOneMoreIsRefused()
+    {
+        static string Named(int count) => $"[{string.Join(',', Enumerable.Range(1, count).Select(n =>
+            $$"""{"pr":{{n}},"commit":"{{n:x8}}","title":"Part {{n}}","summary":"{{new string('s', 200)}}","stories":[]}"""))}]";
+
+        Pulls(Named(100)).Should().BeOfType<FeatureInput<FeatureEpics>.Accepted>().Which.Value.Count.Should().Be(100);
+        Pulls(Named(101)).Should().BeOfType<FeatureInput<FeatureEpics>.Refused>().Which.Sentence.Should().Contain("it has 101 entries");
+    }
+
     private static FeatureInput<FeatureEpics> Pulls(string json) => FeatureInputs.ParsePulls(json);
 
     [Theory]

@@ -121,7 +121,7 @@ internal static class FeatureChangeSet
     /// </summary>
     private static async Task<IReadOnlyList<string>> SecondCopiesAsync(FeatureGit git, string merged, string now, IReadOnlyList<string> paths, CancellationToken ct)
     {
-        string[] patterns = [.. paths.Select(path => path[..(path.LastIndexOf('/') + 1)]).Distinct().Select(folder => folder.Length == 0 ? "." : $":(top,literal){folder}")];
+        string[] patterns = [.. paths.Select(path => path[..(path.LastIndexOf('/') + 1)]).Distinct().Select(folder => folder.Length == 0 ? "." : folder)];
         var names = (await git.RunAsync(["ls-tree", "-z", "--name-only", merged, "--", .. patterns], ct)).Out.Split('\0');
         var today = (await git.RunAsync(["ls-tree", "-z", "--name-only", now, "--", .. patterns], ct)).Out.Split('\0').ToHashSet(StringComparer.Ordinal);
 
