@@ -8,7 +8,7 @@ namespace CoaiMcp.Tests;
 
 /// <summary>
 /// Issue #1280: a person chooses the backup folder in the extension, which keeps it in this side's own settings and mirrors it to the settings file of the data folder. That file is all the
-/// server gets. Every other test of the backup names the folder in the environment, so none saw that the file was never read. Here it is in the file only, and the program is the real one.
+/// server gets. The older tests of the backup name the folder in the environment, so none saw that the file was never read. Here it is in the file only, and the program is the real one.
 /// </summary>
 public sealed class TheBackupReadsTheSettingsFileTests : IDisposable
 {

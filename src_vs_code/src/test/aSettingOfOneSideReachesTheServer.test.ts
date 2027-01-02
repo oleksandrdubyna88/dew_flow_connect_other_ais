@@ -2,7 +2,7 @@ import '../../scripts/inRunFolder.cjs';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { join, resolve as absolute } from 'node:path';
 import { test } from 'node:test';
 
 import { ownedTemp } from './ownedTemp';
@@ -113,13 +113,15 @@ test('a chosen data folder is kept whole and announced once; a refused one chang
       return left < 0 ? Promise.reject(new Error('refused')) : keep(key, value);
     };
     const heard: [string, string][] = [];
+    const kept = join(absolute('/mnt/new'), 'wsl');
+    probe.onOverlayWritten(() => { throw new Error('a listener that fails'); });
     probe.onOverlayWritten((what) => { heard.push([what, probe.coaiDataDir()]); });
 
     assert.equal(await probe.saveChoice(context as never, '/mnt/new', 'wsl'), 'saved');
-    assert.deepEqual(heard, [['data-folder', '/mnt/new/wsl']], 'one write for both, and who hears of it reads the new folder already');
+    assert.deepEqual(heard, [['data-folder', kept]], 'one write for both, and who hears of it reads the new folder already');
 
     assert.equal(await probe.saveChoice(context as never, '/mnt/other', 'pc'), 'refused');
-    assert.deepEqual([heard.length, probe.coaiDataDir()], [1, '/mnt/new/wsl']);
+    assert.deepEqual([heard.length, probe.coaiDataDir()], [1, kept]);
   } finally {
     restore();
   }

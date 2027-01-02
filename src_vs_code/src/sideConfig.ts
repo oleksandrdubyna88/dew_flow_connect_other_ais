@@ -51,7 +51,17 @@ export function userLayer(config: vscode.WorkspaceConfiguration): ConfigReader {
 
 type OverlayWrite = 'setting' | 'data-folder';
 const listeners = new Set<(what: OverlayWrite) => void>();
-const overlayWritten = (what: OverlayWrite): void => { listeners.forEach((run) => { run(what); }); };
+
+/** What was saved is saved: a listener that throws is written down and never read as a save that was refused. */
+function overlayWritten(what: OverlayWrite): void {
+  for (const run of listeners) {
+    try {
+      run(what);
+    } catch (error) {
+      console.error('ConnectOtherAIs: the settings are saved, and what follows a save failed', error);
+    }
+  }
+}
 
 /** What runs after something was saved into this side's own settings; the activation writes the server's settings file again. */
 export function onOverlayWritten(run: (what: OverlayWrite) => void): vscode.Disposable {
