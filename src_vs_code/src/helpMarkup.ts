@@ -27,7 +27,10 @@ function blocks(text: string): string[][] {
 /** The text without its marks, for a place that shows none, such as an image's `alt`. */
 export const plainText = (text: string): string => text.replace(/\*\*|`/g, '');
 
-/** Code is taken out first, so an asterisk inside it stays an asterisk. */
+/** Code is taken out first, so an asterisk inside it stays an asterisk, and bold may hold code. */
 export function inline(text: string): string {
-  return escapeHtml(text).split('`').map((part, i) => (i % 2 === 1 ? `<code>${part}</code>` : part.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>'))).join('');
+  const parts = escapeHtml(text).split('`');
+  const bold = parts.filter((_, i) => i % 2 === 0).join('`').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+
+  return bold.split('`').map((part, i) => (i === 0 ? part : `<code>${parts[i * 2 - 1]}</code>${part}`)).join('');
 }

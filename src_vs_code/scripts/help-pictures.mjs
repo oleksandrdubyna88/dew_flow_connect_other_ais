@@ -12,8 +12,10 @@
  * `{ html, ms }` of a moving picture, whose first state is stored as a still beside it.</p>
  *
  * <p><b>Nothing of this PC gets in.</b> The drawing runs in a child process with an empty home and an environment of its
- * own, `help-identity.mjs` replaces what the system itself would answer, and `help-leaks.mjs` reads the page as it is
- * after its scripts ran, before the picture is taken.</p>
+ * own, and `help-identity.mjs` replaces what the system itself would answer. Then `help-leaks.mjs` reads the page as it is
+ * after its scripts ran, and a page with a find in it gets no picture. The picture itself is a second load of the same
+ * file, in a browser with an empty profile and no network: a page has nothing but that file to read from. The check knows
+ * forms and the names of this PC, not every real name, so somebody looks at each picture as well.</p>
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

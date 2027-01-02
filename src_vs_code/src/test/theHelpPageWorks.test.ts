@@ -20,7 +20,7 @@ const CATALOG: HelpCatalog = {
   groups: [{ id: 'chat', title: 'Chat' }, { id: 'ai', title: 'For your AI' }],
   errors: [{ id: 'locked', seen: 'database is locked', means: 'Busy.', check: 'Look.', do: 'Wait.', askPersonWhen: 'Later.', article: 'phrases' }],
   articles: [
-    article('phrases', 'chat', { oldIds: ['old-phrases'], pictures: { list: { width: 300, height: 200 }, press: { width: 300, height: 200, moving: true } }, text: { whatItIs: 'A <b>list</b>.\n\n![list] The **list**.\n\n![press] A press.' } }),
+    article('phrases', 'chat', { oldIds: ['old-phrases'], pictures: { list: { width: 300, height: 200 }, press: { width: 300, height: 200, moving: true } }, text: { whatItIs: 'A <b>list</b>. **No `a*b` tool.** It is `**`.\n\n![list] The **list**.\n\n![press] A press.' } }),
     article('ai-errors', 'ai'),
   ],
 };
@@ -90,7 +90,7 @@ test('a press opens the article with its pictures; Escape closes the large pictu
   page.press('li[data-open]', { dataset: { open: 'phrases' } });
   assert.deepEqual([page.shown('index'), page.shown('article')], [false, true]);
   const drawn = page.html('article');
-  assert.match(drawn, /A &lt;b&gt;list&lt;\/b&gt;\./, 'the text of an article is text');
+  assert.match(drawn, /A &lt;b&gt;list&lt;\/b&gt;\. <strong>No <code>a\*b<\/code> tool\.<\/strong> It is <code>\*\*<\/code>\./, 'the text of an article is text, and bold may hold code');
   assert.match(drawn, /<img src="https:\/\/media\/phrases\/list\.webp" alt="The list\." width="300" height="200">/);
   assert.match(drawn, /<source media="\(prefers-reduced-motion: no-preference\)" srcset="https:\/\/media\/phrases\/press\.moving\.webp"><img src="https:\/\/media\/phrases\/press\.webp"/, 'a moving picture has a still for who wants no motion');
 

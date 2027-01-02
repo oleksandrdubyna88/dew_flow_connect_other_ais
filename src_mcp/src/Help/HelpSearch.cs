@@ -9,9 +9,24 @@ internal static class HelpSearch
         "a", "an", "and", "are", "can", "coai", "do", "does", "for", "how", "i", "in", "is", "it", "me", "my", "not", "of", "on", "or", "the", "this", "to", "what", "when", "where", "why", "with", "you",
     };
 
+    /// <summary>A pasted log has thousands of words, a question has a few: so many of them choose the article.</summary>
+    private const int MostWords = 40;
+
+    /// <summary>"The database is not locked" is no question about a locked one. Only a message told in other words is asked about this; the message itself may hold any word.</summary>
+    private static readonly string[] Denials = ["not", "no", "never", "without", "isn't", "doesn't", "don't", "can't", "won't", "wasn't", "didn't"];
+
     internal static HelpError? BestError(HelpBook book, string query) =>
-        book.Errors.Where(error => query.Contains(error.Seen, StringComparison.OrdinalIgnoreCase)).MaxBy(error => error.Seen.Length)
-        ?? book.Errors.Where(error => IsRetold(error, WordsOf(query))).MaxBy(error => Shared(WordsOf(error.Seen), WordsOf(query)));
+        book.Errors.Where(error => query.Contains(error.Seen, StringComparison.OrdinalIgnoreCase)).MaxBy(error => error.Seen.Length) ?? Retold(book, query);
+
+    private static HelpError? Retold(HelpBook book, string query)
+    {
+        var asked = WordsOf(query);
+        var denied = IsDenied(query);
+
+        return book.Errors.Where(error => (!denied || IsDenied(error.Seen)) && IsRetold(error, asked)).MaxBy(error => Shared(WordsOf(error.Seen), asked));
+    }
+
+    private static bool IsDenied(string text) => text.Split(Between, StringSplitOptions.RemoveEmptyEntries).Any(word => Denials.Contains(word, StringComparer.OrdinalIgnoreCase));
 
     /// <summary>
     /// A message told in other words: all its own words are in the question, or half of them and most of the question is about it; and no number differs. Whole words
@@ -32,11 +47,18 @@ internal static class HelpSearch
 
     private static bool IsNumber(string word) => word.All(char.IsAsciiDigit);
 
-    internal static IEnumerable<HelpArticle> Articles(HelpBook book, string query) =>
-        book.Articles.Select(article => (Article: article, Score: Score(article, WordsOf(query)))).Where(one => one.Score > 0).OrderByDescending(one => one.Score).ThenBy(one => one.Article.Id, StringComparer.Ordinal).Select(one => one.Article);
+    /// <summary>The articles that hold at least half of the question's words: one familiar word, such as "change", does not make an answer.</summary>
+    internal static IEnumerable<HelpArticle> Articles(HelpBook book, string query)
+    {
+        List<string> words = [.. WordsOf(query).Take(MostWords)];
 
-    private static int Score(HelpArticle article, IReadOnlyCollection<string> words) =>
-        words.Sum(word => (Has(article.Title, word) ? 8 : 0) + (Has(article.Words, word) ? 6 : 0) + (Has(article.Id, word) ? 4 : 0) + Times(article.Text, word));
+        return book.Articles.Select(article => (Article: article, Scores: words.Select(word => Score(article, word)).Where(score => score > 0).ToList()))
+            .Where(one => one.Scores.Count > 0 && one.Scores.Count * 2 >= words.Count)
+            .OrderByDescending(one => one.Scores.Sum()).ThenBy(one => one.Article.Id, StringComparer.Ordinal).Select(one => one.Article);
+    }
+
+    private static int Score(HelpArticle article, string word) =>
+        (Has(article.Title, word) ? 8 : 0) + (Has(article.Words, word) ? 6 : 0) + (Has(article.Id, word) ? 4 : 0) + Times(article.Text, word);
 
     private static bool Has(string text, string word) => Times(text, word, 1) > 0;
 
@@ -52,13 +74,15 @@ internal static class HelpSearch
         return times;
     }
 
+    private static readonly char[] Between = [' ', '\t', '\n', '\r', ',', '.', ':', ';', '?', '!', '"', '(', ')', '`', '*'];
+
     private static HashSet<string> WordsOf(string query) =>
-        [.. query.Split([' ', '\t', '\n', '\r', ',', '.', ':', ';', '?', '!', '"', '\'', '(', ')', '`', '*'], StringSplitOptions.RemoveEmptyEntries).Select(word => word.ToLowerInvariant()).Where(word => (word.Length > 1 || IsNumber(word)) && !Empty.Contains(word))];
+        [.. query.Split([.. Between, '\''], StringSplitOptions.RemoveEmptyEntries).Select(word => word.ToLowerInvariant()).Where(word => (word.Length > 1 || IsNumber(word)) && !Empty.Contains(word))];
 
     /// <summary>The paragraph with the most of the query's words, cut to <paramref name="most"/> characters.</summary>
     internal static string Excerpt(HelpArticle article, string query, int most)
     {
-        var words = WordsOf(query);
+        List<string> words = [.. WordsOf(query).Take(MostWords)];
         var best = article.Text.Split("\n\n").Where(paragraph => !paragraph.StartsWith("## ", StringComparison.Ordinal)).MaxBy(paragraph => words.Count(word => Has(paragraph, word))) ?? string.Empty;
 
         return best.Length <= most ? best : best[..most] + "…";

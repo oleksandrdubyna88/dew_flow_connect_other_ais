@@ -3,6 +3,7 @@
  * or a drawing stops the picture. It cannot know a real name it was never told, so a person and two models look at every
  * picture as well.
  */
+import { isIPv6 } from 'node:net';
 import os from 'node:os';
 
 /** The made-up world of `help-data.mjs`: nobody and nothing else may be named. */
@@ -15,6 +16,8 @@ const RULES = [
   ['a home folder', /(?:\/home\/|\/Users\/|[A-Za-z]:\\+Users\\+|%2Fhome%2F)([\w.-]+)/gi, (found) => !PEOPLE.includes(found[1].toLowerCase())],
   ['a mail address', /[\w.+-]+@([\w-]+(?:\.[\w-]+)+)/g, (found) => !DOMAINS.test(found[1])],
   ['an address on the net', /\b(?:https?|ssh|wss?|git):\/\/(?:[^/@\s"'<>]*@)?([\w.-]+)/gi, (found) => !DOMAINS.test(found[1]) && !PUBLIC.has(found[1].toLowerCase())],
+  ['a name or password in an address', /\b[a-z][\w+.-]*:\/\/[^/@\s"'<>]*:[^/@\s"'<>]+@/gi, () => true],
+  ['an IPv6 address', /(?<![\w:.])[0-9a-f]*:[0-9a-f]*:[0-9a-f:.]*(?![\w:])/gi, (found) => found[0].length > 2 && isIPv6(found[0]) && found[0] !== '::1' && !/^2001:db8:/i.test(found[0])],
   ['a private name of a host', /\b[\w-]+\.(?:local|lan|internal|corp)\b/gi, () => true],
   ['an IP address', /\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b/g, (found) => !isForDocuments(found[0])],
   ['something shaped like a key', /\b(?:sk|pk|ghp|gho|github_pat|xox[bap]|AKIA|AIza)[-_A-Za-z0-9]{16,}/g, () => true],
@@ -32,12 +35,12 @@ export function namesOfThisPc(env = process.env) {
   return [...new Set(given.map((name) => (name ?? '').trim()).filter((name) => name.length > 2 && !PEOPLE.includes(name.toLowerCase())))];
 }
 
-/** Every real-looking thing in `text`, each with the rule that found it; an empty list lets the picture through. */
+/** Every real-looking thing in `text`, by its rule and place and never by its words: what was found may be a secret. An empty list lets the picture through. */
 export function leaksIn(text, names) {
   const plain = text.replaceAll('&amp;', '&').replaceAll('&#39;', "'").replaceAll('&quot;', '"');
   const said = names.filter((name) => plain.toLowerCase().includes(name.toLowerCase())).map((name) => `a name of this PC (${name.length} letters)`);
   for (const [what, pattern, isReal] of RULES) {
-    for (const found of plain.matchAll(pattern)) { if (isReal(found)) { said.push(`${what}: ${found[0].slice(0, 60)}`); } }
+    for (const found of plain.matchAll(pattern)) { if (isReal(found)) { said.push(`${what}, ${found[0].length} letters at ${found.index}`); } }
   }
 
   return [...new Set(said)];

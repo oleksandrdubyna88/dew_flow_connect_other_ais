@@ -53,7 +53,7 @@ export const HELP_CSS = `
   section.error h4 { margin: 0 0 8px; font-size: 1em; }
   section.error dt { font-weight: 600; margin-top: 6px; }
   section.error dd { margin: 2px 0 0; }
-  [data-article-link] { display: inline-block; margin-top: 8px; cursor: pointer; text-decoration: underline; color: var(--vscode-textLink-foreground); }
+  button.link { display: inline-block; margin: 8px 0 0; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; text-decoration: underline; color: var(--vscode-textLink-foreground); }
   .problem { border-left: 3px solid var(--vscode-errorForeground); padding: 8px 12px; }
   ${ZOOM_CSS}
   ${TONE_CSS}

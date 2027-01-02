@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using CoaiMcp.Help;
+using CoaiMcp.Server;
 using FluentAssertions;
 using Xunit;
 
@@ -51,6 +52,7 @@ public sealed class TheHelpAnswersAnAiTests
 
     [Theory]
     [InlineData("the database seems to be locked", "database-is-locked")]
+    [InlineData("the database is not locked", "")]
     [InlineData("How do I change the text size", "")]
     [InlineData("exit code 1", "")]
     [InlineData("how do I change the folder of the backup", "")]
@@ -60,7 +62,7 @@ public sealed class TheHelpAnswersAnAiTests
     [Fact]
     public void WhatTheHelpDoesNotHave_IsAnsweredWithTheList_NeverWithAGuess()
     {
-        foreach (var answer in new[] { Ask(), Ask(id: "no-such-article"), Ask(query: "zzqx vvkp") })
+        foreach (var answer in new[] { Ask(), Ask(id: "no-such-article"), Ask(query: "zzqx vvkp"), Ask(query: "How do I change the orbit of a satellite?") })
         {
             answer.GetProperty("articles").EnumerateObject().Select(one => one.Name).Should().BeEquivalentTo(Book.Articles.Select(article => article.Id));
             answer.GetProperty("errors").GetArrayLength().Should().Be(Book.Errors.Length);
@@ -73,6 +75,44 @@ public sealed class TheHelpAnswersAnAiTests
         var book = HelpBook.From(new Dictionary<string, string> { ["new-name/en.md"] = "<!-- words: a, b -->\n# Title\n\n## whatItIs\n\nText.\n", ["new-name/article.json"] = """{"oldIds":["old-name"]}""" });
 
         JsonDocument.Parse(HelpAnswer.Json(book, null, "old-name", null)).RootElement.GetProperty("id").GetString().Should().Be("new-name");
+    }
+
+    [Theory]
+    [InlineData("How do I make a backup of my data?", "backing-up-your-data")]
+    [InlineData("where is the log of the review rounds", "the-rounds-log")]
+    [InlineData("how do I resume a session after a restart", "saved-sessions")]
+    [InlineData("what are manual tests", "manual-tests")]
+    public void AQuestionInPlainWords_FindsItsArticleAmongTheFirstThree(string query, string id) =>
+        Ask(query: query).GetProperty("articles").EnumerateArray().Select(one => one.GetProperty("id").GetString()).Should().Contain(id);
+
+    /// <summary>A character that takes six bytes as JSON, without a line or a sentence to cut at.</summary>
+    [Fact]
+    public void AParagraphThatNothingEnds_IsStillCutWithinTheLimit()
+    {
+        var text = new string('\u0001', 9000);
+        var parts = HelpAnswer.PartsOf(text);
+
+        string.Concat(parts).Should().Be(text);
+        parts.Max(part => JsonSerializer.Serialize(part).Length).Should().BeLessThan(HelpAnswer.MostBytes);
+    }
+
+    /// <summary>Who adds a tool writes about it, or says in not-covered.json why not; the extension's own test does the same for its commands and settings.</summary>
+    [Fact]
+    public void EveryTool_IsClaimedByAnArticle_OrLeftOutWithAReason()
+    {
+        var help = Path.Combine(ProductionSources.RepositoryRoot(), "shared", "help");
+        var claimed = Directory.EnumerateFiles(help, "article.json", SearchOption.AllDirectories).SelectMany(file => Tooled(file, "covers"))
+            .Concat(Tooled(Path.Combine(help, "not-covered.json"), null)).Distinct();
+
+        claimed.Should().BeEquivalentTo(Tools.All(new RefusingServiceSource("only listed")).Select(tool => tool.ProtocolTool.Name).Where(name => !RenamedTools.Tools.ContainsKey(name)));
+    }
+
+    private static IEnumerable<string> Tooled(string file, string? under)
+    {
+        var root = JsonDocument.Parse(File.ReadAllText(file)).RootElement;
+        var covers = under is null ? root : root.TryGetProperty(under, out var found) ? found : default;
+
+        return covers.ValueKind is JsonValueKind.Object ? [.. covers.EnumerateObject().Select(one => one.Name).Where(name => name.StartsWith("tool:", StringComparison.Ordinal)).Select(name => name["tool:".Length..])] : [];
     }
 
     [Fact]

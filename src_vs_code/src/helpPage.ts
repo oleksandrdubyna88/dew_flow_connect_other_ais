@@ -27,11 +27,11 @@ export interface HelpPageOptions {
   readonly textTone?: number;
 }
 
-/** What the page's search runs over, per article: title, search words and the whole text in the shown language. */
+/** What the page's search runs over, per article: title, search words, the sections and the entries of `ai-errors`, in the shown language; not the prompts printed in full. */
 export function searchIndex(catalog: HelpCatalog): ReadonlyArray<{ id: string; oldIds: readonly string[]; title: string; haystack: string }> {
   return catalog.articles.map(({ id, oldIds, body }) => ({
     id, oldIds, title: body.title,
-    haystack: [body.title, ...body.words, ...HELP_SECTIONS.map((section) => body[section]), ...(id === 'ai-errors' ? catalog.errors.flatMap((one) => [one.seen, one.means, one.do]) : [])].join(' ').toLowerCase(),
+    haystack: [body.title, ...body.words, ...HELP_SECTIONS.map((section) => body[section]), ...(id === 'ai-errors' ? catalog.errors.flatMap((one) => [one.seen, one.means, one.check, one.do, one.askPersonWhen]) : [])].join(' ').toLowerCase(),
   }));
 }
 
@@ -88,7 +88,7 @@ function errorsHtml(errors: readonly HelpError[], language: HelpLanguage): strin
   const row = (label: string, text: string): string => `<dt>${escapeHtml(label)}</dt><dd>${bodyHtml(text)}</dd>`;
 
   return errors.map((one) => `<section class="error" data-error="${escapeHtml(one.id)}"><h4><code>${escapeHtml(one.seen)}</code></h4><dl>${row(words.means, one.means)}${row(words.check, one.check)}${row(words.do, one.do)}${row(words.ask, one.askPersonWhen)}</dl>
-      <a data-article-link="${escapeHtml(one.article)}">${escapeHtml(words.more)}</a></section>`).join('');
+      <button type="button" class="link" data-article-link="${escapeHtml(one.article)}">${escapeHtml(words.more)}</button></section>`).join('');
 }
 
 /** The three parts of the page, or in words why there is no text to show. */
@@ -228,6 +228,8 @@ function helpScript(nonce: string, catalog: HelpCatalog, options: HelpPageOption
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.dataset && e.target.dataset.open) { showArticle(e.target.dataset.open); return; }
+    // The large picture is all there is while it is open: nothing behind it gets the keyboard.
+    if (e.key === 'Tab' && !large.classList.contains('hidden')) { e.preventDefault(); return; }
     if (e.key !== 'Escape') { return; }
     if (!large.classList.contains('hidden')) { hideLarge(); return; }
     if (!articleEl.classList.contains('hidden')) { showIndex(); }

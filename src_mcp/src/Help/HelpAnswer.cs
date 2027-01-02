@@ -50,7 +50,7 @@ internal static class HelpAnswer
         });
     }
 
-    /// <summary>The text in parts, each within <see cref="MostText"/> as JSON; a part ends with a paragraph, and a paragraph longer than a part ends with a line or a sentence.</summary>
+    /// <summary>The text in parts, each within <see cref="MostText"/> as JSON; a part ends with a paragraph; a paragraph longer than a part is cut, see <see cref="Fitting"/>.</summary>
     internal static ImmutableArray<string> PartsOf(string text)
     {
         var parts = ImmutableArray.CreateBuilder<string>();
@@ -75,19 +75,32 @@ internal static class HelpAnswer
         return parts.ToImmutable();
     }
 
-    /// <summary>A paragraph too long for one part, in pieces that end at a line or a sentence.</summary>
+    /// <summary>A paragraph too long for one part, in pieces that end at a line or a sentence where there is one, and otherwise wherever the piece is full.</summary>
     private static IEnumerable<string> Fitting(string paragraph)
     {
         while (Size(paragraph) + 4 > MostText)
         {
-            var at = paragraph.LastIndexOfAny(['\n', '.'], Math.Min(paragraph.Length - 1, MostText / 4));
-            var cut = at <= 0 ? MostText / 4 : at + 1;
+            var most = Fits(paragraph);
+            var at = paragraph.LastIndexOfAny(['\n', '.'], most - 1);
+            var cut = at <= 0 ? most : at + 1;
 
             yield return paragraph[..cut];
             paragraph = paragraph[cut..].TrimStart();
         }
 
         yield return paragraph;
+    }
+
+    /// <summary>How many characters from its beginning surely fit, whatever they take as JSON; never half of a pair.</summary>
+    private static int Fits(string text)
+    {
+        var most = Math.Min(text.Length, MostText / 4);
+        while (Size(text[..most]) + 4 > MostText)
+        {
+            most /= 2;
+        }
+
+        return char.IsHighSurrogate(text[most - 1]) ? most - 1 : most;
     }
 
     private static int Size(string text) => JsonEncodedText.Encode(text, JavaScriptEncoder.UnsafeRelaxedJsonEscaping).EncodedUtf8Bytes.Length;

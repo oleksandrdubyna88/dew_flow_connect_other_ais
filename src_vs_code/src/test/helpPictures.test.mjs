@@ -20,10 +20,13 @@ test('a page with something real in it is refused, and the made-up world is not'
     'a name of this PC': 'session of secretbox',
     'a home folder': '/home/maria/work', 'a home folder of Windows': 'C:\\Users\\maria\\work',
     'a mail address': 'maria@company.com', 'an address': 'https://git.company.com/x', 'a host': 'nas.local', 'an IP address': '10.1.2.3',
+    'an IPv6 address': 'https://[fd00::42]/', 'an IPv6 address alone': 'at fe80::1ff:fe23:4567:890a now', 'a password in an address': 'https://alex:shortpass@example.com/',
     'a key': `sk-${'a1B2'.repeat(8)}`, 'a secret': 'a1B2c3D4'.repeat(6),
   };
   for (const [what, text] of Object.entries(planted)) { assert.notDeepEqual(leaksIn(`<p>${text}</p>`, ['secretbox']), [], `${what} got through`); }
+  assert.ok(!leaksIn(planted['a key'], []).join().includes('a1B2'), 'what was found is not printed');
   assert.deepEqual(leaksIn(JSON.stringify(world), ['secretbox']), []);
+  assert.deepEqual(leaksIn('at 09:41:07, command:coai.help, a::before', ['secretbox']), []);
   assert.ok(namesOfThisPc({ PATH: '/usr/bin:/mnt/c/Users/maria/AppData' }).includes('maria'), 'the user of Windows is known in WSL too');
 });
 

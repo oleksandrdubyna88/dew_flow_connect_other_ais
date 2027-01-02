@@ -54,11 +54,20 @@ export function parseArticle(text, name) {
 /** Paragraphs, "- " lists, bold, code and picture lines: whatever else stands in a section would be shown as it is typed. */
 function checkForm(text, name) {
   if (text === '') { throw new Error(`${name}: is empty`); }
-  if ((text.match(/`/g) ?? []).length % 2 !== 0) { throw new Error(`${name}: a backtick is not closed`); }
+  for (const block of text.split(/\n\s*\n|\n(?=- )/)) { checkMarks(block, name); }
   for (const line of text.split('\n')) {
     if (/^(#|\* |\d+\. |\||```|<)/.test(line.trim())) { throw new Error(`${name}: the help has no such form: ${line.trim().slice(0, 60)}`); }
     if (line.startsWith('![') && !PICTURE.test(line)) { throw new Error(`${name}: a picture is a line "![picture-id] caption": ${line.slice(0, 60)}`); }
   }
+}
+
+/** Code and bold are closed where they were opened, as the page reads them: block by block, code first; a link is no form of the help. */
+function checkMarks(block, name) {
+  const parts = block.split('`');
+  if (parts.length % 2 === 0) { throw new Error(`${name}: a backtick is not closed: ${block.slice(0, 60)}`); }
+  const plain = parts.filter((_, i) => i % 2 === 0).join('`').replace(/\*\*[^*]+\*\*/g, '');
+  if (plain.includes('**')) { throw new Error(`${name}: bold is not closed: ${block.slice(0, 60)}`); }
+  if (/\]\(/.test(plain)) { throw new Error(`${name}: the help has no links: ${block.slice(0, 60)}`); }
 }
 
 /** The pictures that a file shows, in its order. */
@@ -81,9 +90,10 @@ function articleOf(root, id) {
 export function readHelp(repo) {
   const root = path.join(repo, SOURCE);
   const articles = fs.readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => articleOf(root, entry.name));
-  const ids = articles.flatMap(({ id, meta }) => [id, ...(meta.oldIds ?? [])]);
+  // An AI asks for an article and for an entry of ai-errors by the same word.
+  const ids = [...articles.flatMap(({ id, meta }) => [id, ...(meta.oldIds ?? [])]), ...errorsIn(repo, 'en').map(({ id }) => id)];
   const doubled = ids.find((id, i) => ids.indexOf(id) !== i);
-  if (doubled !== undefined) { throw new Error(`${SOURCE}: two articles answer to the id ${doubled}`); }
+  if (doubled !== undefined) { throw new Error(`${SOURCE}: two articles or entries answer to the id ${doubled}`); }
 
   return articles.sort((a, b) => GROUPS.indexOf(a.meta.group) - GROUPS.indexOf(b.meta.group) || a.meta.place - b.meta.place || (a.id < b.id ? -1 : 1));
 }

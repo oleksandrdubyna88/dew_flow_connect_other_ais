@@ -59,11 +59,19 @@ export interface HelpCatalog {
   readonly articles: readonly HelpArticle[];
 }
 
+/** The build checks every article; here it is only told from a file that is something else. */
+function catalogOf(read: unknown): HelpCatalog {
+  const { groups, errors, articles } = Object(read) as Partial<HelpCatalog>;
+  if (![groups, errors, articles].every((list) => Array.isArray(list) && list.length > 0)) { throw new Error('it holds no articles'); }
+
+  return read as HelpCatalog;
+}
+
 /** The catalog of one language, or in words why there is none: a help page that is empty says nothing. */
 export function readHelp(extensionFolder: string, language: HelpLanguage): HelpCatalog | { readonly problem: string } {
   const file = join(extensionFolder, 'dist', 'help', `${language}.json`);
   try {
-    return JSON.parse(readFileSync(file, 'utf8')) as HelpCatalog;
+    return catalogOf(JSON.parse(readFileSync(file, 'utf8')));
   } catch (error) {
     return { problem: `The text of the help could not be read (${asText(error)}). Install the extension again: its file ${file} is not there or is damaged.` };
   }

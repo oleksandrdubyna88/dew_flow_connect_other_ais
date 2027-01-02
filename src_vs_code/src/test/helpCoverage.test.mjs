@@ -37,9 +37,12 @@ test('every command, setting, section, place and tab has its words in an article
   const claims = articles.flatMap(({ id, meta, files }) => Object.entries(meta.covers ?? {}).map(([what, words]) => ({ what, words, id, said: files.en.includes(words) })));
   const excused = JSON.parse(fs.readFileSync(path.join(REPO, 'shared/help/not-covered.json'), 'utf8'));
   const there = whatThereIs();
+  const noReason = Object.entries(excused).filter(([, why]) => typeof why !== 'string' || why.trim() === '').map(([what]) => what);
+  // The tools are held against the server itself, in TheHelpAnswersAnAiTests.
   const own = (what) => !what.startsWith('tool:');
 
   assert.deepEqual(claims.filter(({ said }) => !said).map(({ id, what, words }) => `${id} claims ${what}, and its text has no "${words}"`), []);
+  assert.deepEqual(noReason, [], 'these are left out without a reason');
   assert.deepEqual(there.filter((what) => !claims.some((claim) => claim.what === what) && !(what in excused)), [], 'nothing is written about these');
   assert.deepEqual([...claims.map(({ what }) => what), ...Object.keys(excused)].filter((what) => own(what) && !there.includes(what)), [], 'these no longer exist');
 });

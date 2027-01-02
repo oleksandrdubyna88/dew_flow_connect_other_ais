@@ -1,4 +1,4 @@
-<!-- en: ac8a6d0ac3ae -->
+<!-- en: 2d845120907e -->
 <!-- words: mapa, mapa de las revisiones, puertas, camino, etapas, resumen, orden, a qué modelo se pregunta, cuántas veces, números, límites, plan, arquitectura, diseño, revisión del código, revisión de las pruebas, map, gates, count, cons, consask -->
 # El mapa de las revisiones (puertas)
 

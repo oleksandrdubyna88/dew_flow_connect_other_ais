@@ -1,4 +1,4 @@
-<!-- en: ac8a6d0ac3ae -->
+<!-- en: 2d845120907e -->
 <!-- words: Karte, Karte der Prüfungen, Gates, Weg, Stufen, Übersicht, Reihenfolge, welches Modell gefragt wird, wie oft, Zahlen, Grenzen, Plan, Architektur, Design, Code-Prüfung, Test-Prüfung, Feature-Prüfung, map, count, cons, consask -->
 # Die Karte der Prüfungen (Gates)
 
