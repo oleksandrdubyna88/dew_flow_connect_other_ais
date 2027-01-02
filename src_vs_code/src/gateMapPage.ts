@@ -25,7 +25,7 @@ export interface MapParts {
 
 export const mapParts = (view: MapView): MapParts => {
   const words = mapWords(view.language);
-  const facts = Object.fromEntries(STOPS.map((stop) => [stop.key, factsOf(stop.key, view)])) as Record<StopKey, StopFacts>;
+  const facts = Object.fromEntries(STOPS.map((stop) => [stop.key, factsOf(stop, view)])) as Record<StopKey, StopFacts>;
 
   return {
     top: topHtml(words, view.language),

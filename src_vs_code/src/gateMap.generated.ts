@@ -8,6 +8,7 @@ export const GATE_MAP = {
     {
       "key": "PlanReview",
       "kind": "stage",
+      "row": "plan",
       "when": "always",
       "tools": [
         "review_plan",
@@ -22,6 +23,8 @@ export const GATE_MAP = {
     {
       "key": "ArchitectureGate",
       "kind": "stage",
+      "row": "plan",
+      "onlyHere": true,
       "when": "sometimes",
       "tools": [
         "review_variants",
@@ -37,6 +40,8 @@ export const GATE_MAP = {
     {
       "key": "DesignGate",
       "kind": "stage",
+      "row": "plan",
+      "onlyHere": true,
       "when": "sometimes",
       "tools": [
         "review_variants",
@@ -52,6 +57,7 @@ export const GATE_MAP = {
     {
       "key": "CodeReview",
       "kind": "stage",
+      "row": "code",
       "when": "always",
       "tools": [
         "review_code",
@@ -66,6 +72,8 @@ export const GATE_MAP = {
     {
       "key": "TestsReview",
       "kind": "stage",
+      "row": "code",
+      "onlyHere": true,
       "when": "always",
       "tools": [
         "review_tests",
@@ -80,6 +88,8 @@ export const GATE_MAP = {
     {
       "key": "FeatureReview",
       "kind": "stage",
+      "row": "feature",
+      "onlyHere": true,
       "when": "sometimes",
       "tools": [
         "review_feature",
@@ -95,6 +105,7 @@ export const GATE_MAP = {
     {
       "key": "DocumentReview",
       "kind": "stage",
+      "row": "document",
       "when": "aside",
       "tools": [
         "review_document",

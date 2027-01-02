@@ -5,6 +5,7 @@ using CoaiMcp.Core.Gate;
 using CoaiMcp.Core.GateVariants;
 using CoaiMcp.Core.Rounds;
 using CoaiMcp.Server;
+using CoaiMcp.Store;
 using FluentAssertions;
 using Xunit;
 
@@ -54,7 +55,34 @@ public sealed class TheMapOfTheGatesIsTheMachineTests
             Stages.All.Select(stage => stage.Stage).Where(stage => stage != Stage.Done).Select(stage => stage.ToString()),
             "who adds a stage adds its stop");
         stops.SelectMany(one => one["tools"]!.AsArray().Select(Text)).Should().OnlyContain(tool => served.Contains(tool));
+        GateCounts.Read(Path.Combine(Path.GetTempPath(), "coai-no-such-folder"), null, DateTime.UnixEpoch).Stops.Select(stop => stop.Key)
+            .Should().BeEquivalentTo(stops.Select(one => Text(one["key"])), "a stop that nobody counts says for ever that its database does not track it");
     }
+
+    [Fact]
+    public void Who_is_asked_at_a_stage_is_what_the_server_asks()
+    {
+        foreach (var stop in Map()["stops"]!.AsArray().Select(one => one!).Where(one => Text(one["kind"]) == "stage"))
+        {
+            var stage = Enum.Parse<Stage>(Text(stop["key"]));
+            var row = Text(stop["row"]);
+
+            Switches.Where(one => one.Value("").Serves(stage)).Select(one => one.Key).Should().Equal([row], $"{stage} reads one switch");
+            Switches[row]("remote").Serves(stage).Should().Be(stop["onlyHere"] is null, $"{stage} on a Team server");
+        }
+    }
+
+    /// <summary>A row with one switch on, and no other.</summary>
+    private static readonly Dictionary<string, Func<string, ProviderSettings>> Switches = new()
+    {
+        ["plan"] = runtime => Off(runtime) with { Plan = true },
+        ["code"] = runtime => Off(runtime) with { Code = true },
+        ["document"] = runtime => Off(runtime) with { Documents = DocumentReviews.Yes },
+        ["feature"] = runtime => Off(runtime) with { Feature = true },
+    };
+
+    private static ProviderSettings Off(string runtime) =>
+        new("one") { Enabled = true, Runtime = runtime.Length == 0 ? "codex" : runtime, Plan = false, Code = false, Documents = DocumentReviews.No, Feature = false };
 
     private static HashSet<Step> Transitions() =>
     [

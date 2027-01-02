@@ -1,9 +1,10 @@
 {
-  "about": "The map of the gates (issue #1274). Stops and their links are written by hand; a stage without a stop is a red test on the server. \u0060transitions\u0060 is what the real RoundMachine does: TheMapOfTheGatesIsTheMachineTests compares it, and writes it only when COAI_WRITE_GATE_MAP=1 is set. After a change run \u0060node scripts/generate-gate-map.mjs\u0060 in src_vs_code.",
+  "about": "The map of the gates (issue #1274). Stops and their links are written by hand; a stage without a stop is a red test on the server. \u0060row\u0060 is the switch of a Models row that lets it do this work, and \u0060onlyHere\u0060 says that a Team server never does; the same test compares both with ProviderSettings. \u0060transitions\u0060 is what the real RoundMachine does: TheMapOfTheGatesIsTheMachineTests compares it, and writes it only when COAI_WRITE_GATE_MAP=1 is set. After a change run \u0060node scripts/generate-gate-map.mjs\u0060 in src_vs_code.",
   "stops": [
     {
       "key": "PlanReview",
       "kind": "stage",
+      "row": "plan",
       "when": "always",
       "tools": [
         "review_plan",
@@ -18,6 +19,8 @@
     {
       "key": "ArchitectureGate",
       "kind": "stage",
+      "row": "plan",
+      "onlyHere": true,
       "when": "sometimes",
       "tools": [
         "review_variants",
@@ -33,6 +36,8 @@
     {
       "key": "DesignGate",
       "kind": "stage",
+      "row": "plan",
+      "onlyHere": true,
       "when": "sometimes",
       "tools": [
         "review_variants",
@@ -48,6 +53,7 @@
     {
       "key": "CodeReview",
       "kind": "stage",
+      "row": "code",
       "when": "always",
       "tools": [
         "review_code",
@@ -62,6 +68,8 @@
     {
       "key": "TestsReview",
       "kind": "stage",
+      "row": "code",
+      "onlyHere": true,
       "when": "always",
       "tools": [
         "review_tests",
@@ -76,6 +84,8 @@
     {
       "key": "FeatureReview",
       "kind": "stage",
+      "row": "feature",
+      "onlyHere": true,
       "when": "sometimes",
       "tools": [
         "review_feature",
@@ -91,6 +101,7 @@
     {
       "key": "DocumentReview",
       "kind": "stage",
+      "row": "document",
       "when": "aside",
       "tools": [
         "review_document",

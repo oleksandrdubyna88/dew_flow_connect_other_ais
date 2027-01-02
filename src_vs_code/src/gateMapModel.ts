@@ -40,24 +40,21 @@ export interface StopFacts {
   readonly questions?: number;
 }
 
-interface Serving {
-  readonly roles: RoleBucket;
-  readonly serves: (row: Vendor) => boolean;
-  /** A Team server never does this, whatever its row says. */
-  readonly onlyHere?: true;
-}
-
 const here = (row: Vendor): boolean => row.runtime !== 'remote';
 
-/** Who serves each stage: `ProviderSettings.Reviews` of the server, said once more for the page. A Team server never reads tests, drawings or a feature. */
-const SERVING: Readonly<Record<Exclude<StopKey, 'cons' | 'consask'>, Serving>> = {
-  PlanReview: { roles: PLAN_CODE, serves: (row) => row.plan },
-  ArchitectureGate: { roles: ARCHITECTURE_GATE_CODE, serves: (row) => row.plan, onlyHere: true },
-  DesignGate: { roles: DESIGN_GATE_CODE, serves: (row) => row.plan, onlyHere: true },
-  CodeReview: { roles: RESULT_CODE, serves: (row) => row.code },
-  TestsReview: { roles: TESTS_CODE, serves: (row) => row.code, onlyHere: true },
-  FeatureReview: { roles: FEATURE_CODE, serves: (row) => row.feature === true, onlyHere: true },
-  DocumentReview: { roles: RESULT_DOCUMENT, serves: reviewsDocuments },
+/** The switch of a row that lets it do a stage's work; which one a stage reads is in the shared map, and the server's own test compares it. */
+const SWITCH = {
+  plan: (row: Vendor): boolean => row.plan,
+  code: (row: Vendor): boolean => row.code,
+  document: reviewsDocuments,
+  feature: (row: Vendor): boolean => row.feature === true,
+} as const;
+
+type StageStop = Extract<Stop, { readonly kind: 'stage' }>;
+
+const ROLES_OF: Readonly<Record<StageStop['key'], RoleBucket>> = {
+  PlanReview: PLAN_CODE, ArchitectureGate: ARCHITECTURE_GATE_CODE, DesignGate: DESIGN_GATE_CODE, CodeReview: RESULT_CODE, TestsReview: TESTS_CODE, FeatureReview: FEATURE_CODE,
+  DocumentReview: RESULT_DOCUMENT,
 };
 
 /** A feature is read twice at most, whatever the setting says. */
@@ -69,27 +66,25 @@ export interface MapSettings {
   readonly vendors: readonly Vendor[];
 }
 
-export function factsOf(key: StopKey, { settings, vendors }: MapSettings): StopFacts {
-  switch (key) {
+export function factsOf(stop: Stop, { settings, vendors }: MapSettings): StopFacts {
+  switch (stop.key) {
     case 'cons': return consultFacts(settings, vendors);
     case 'consask': return questionFacts(settings, vendors);
-    default: return stageFacts(key, settings, vendors.filter((row) => row.enabled));
+    default: return stageFacts(stop, settings, vendors.filter((row) => row.enabled && SWITCH[stop.row](row)));
   }
 }
 
-function stageFacts(key: Exclude<StopKey, 'cons' | 'consask'>, settings: CoaiSettings, rows: readonly Vendor[]): StopFacts {
-  const { roles: bucket, serves, onlyHere } = SERVING[key];
-  const on = rows.filter(serves);
-  const isAsked = (row: Vendor): boolean => onlyHere !== true || here(row);
-  const roles = rolesOn(settings.roles, bucket, settings.roleEnabled);
+function stageFacts(stop: StageStop, settings: CoaiSettings, on: readonly Vendor[]): StopFacts {
+  const roles = rolesOn(settings.roles, ROLES_OF[stop.key], settings.roleEnabled);
+  const isAsked = (row: Vendor): boolean => !('onlyHere' in stop) || here(row);
 
   return {
     asked: [{ names: on.filter(isAsked).map(rowName) }],
     roles: roles.map((role) => role.name ?? role.id),
     leftOut: on.filter((row) => !isAsked(row)).map(rowName),
     off: roles.length === 0,
-    ...pickerOf(key, settings),
-    ...(ONE_ROUND.includes(key) ? {} : limitsOf(key, roles, settings)),
+    ...pickerOf(stop.key, settings),
+    ...(ONE_ROUND.includes(stop.key) ? {} : limitsOf(stop.key, roles, settings)),
   };
 }
 
