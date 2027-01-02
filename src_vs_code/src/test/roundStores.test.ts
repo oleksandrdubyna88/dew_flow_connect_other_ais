@@ -475,7 +475,11 @@ test('a side that is not up is named and not started, and an old folder stays re
 test('the map of the gates counts the database that the log shows or would open with, and never asks a server (issue #1274)', async () => {
   const own = new Folder('D:\\old', DAY('11'), 'none');
   const wsl = new Folder('/home/ann/coai-data', DAY('31'));
-  const { stores: all } = stores(own, new Folder('D:\\data', DAY('20')), { roads: [road(side('Ubuntu', wsl))] });
+  const server = new Folder('/srv/one', DAY('31', '23:00'));
+  const sideOf: GateSide = { key: 'server:one.example', label: 'plants', run: server.run, server: { names: ['plants'], place: 'ann@one.example:22' } };
+  const { stores: all } = stores(own, new Folder('D:\\data', DAY('20')), {
+    roads: [road(side('Ubuntu', wsl))], servers: { open: () => [{ key: 'ann@one.example:22', label: 'plants' }], road: road(sideOf) },
+  });
   const ask = async (): Promise<string> => {
     const { store } = await all.askForTheMap(['--gate-counts'], { ms: 1, maxBytes: 1 });
     const counted = (store.key === OWN ? own : wsl).asked.filter(([mode]) => mode === '--gate-counts');
@@ -489,4 +493,8 @@ test('the map of the gates counts the database that the log shows or would open 
   assert.equal(await ask(), OWN);
   await all.choose('wsl:Ubuntu');
   assert.equal(await ask(), 'wsl:Ubuntu');
+  await all.choose('server:ann@one.example:22');
+  assert.equal(all.shown().store.folder, '/srv/one');
+  assert.equal(await ask(), OWN);
+  assert.ok(server.asked.every(([mode]) => mode !== '--gate-counts'));
 });
