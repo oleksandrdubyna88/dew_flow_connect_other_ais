@@ -5,7 +5,7 @@
 
 The map is one page that shows the checks of coai and the way a piece of work goes through them, from the plan to the release. Each check is a stop that you can press.
 
-On the way stand six stops: **Plan**, **Architecture**, **Design**, **Code review**, **Tests review** and **Feature review**. Beside the way stand three that can come at any time: **cons**, **consask** and **Document**.
+On the way stand seven stops: **Plan**, **Architecture**, **Design**, **Code review**, **Tests review**, **Manual tests** and **Feature review**. Beside the way stand three that can come at any time: **cons**, **consask** and **Document**.
 
 ![map] The whole map. Under the name of each stop stands how often it ran in 30 days
 
@@ -28,7 +28,7 @@ Move the mouse over the coai sidebar and press the icon **Map of the gates** in 
 - An orange line goes back: something is corrected and looked at again.
 - A dashed line goes past a stop that this work does not need, for example when the screens stay as they are.
 
-Two words can stand at the stops **Architecture** and **Design**. **you** means that the stop waits for your choice. **models** means that the models choose.
+One of two words can stand at a stop. **you** means that the stop waits for you: at **Architecture** and **Design** for your choice, at **Manual tests** for your answers. **models** means that the models choose.
 
 **Press a stop,** and its card opens beside the map. In a narrow window it opens under the map.
 
@@ -56,4 +56,3 @@ If you change a setting while the map is open, the card changes too.
 - **The numbers of a server are missing.** The map never counts a server. If a server is open in **Show review rounds**, the map counts the database of this window instead.
 - **“Nobody is switched on for this.”** No model is ticked for this work. Open **Settings**, then **Models**, and tick one.
 - **“This check is switched off in the settings.”** Press **Settings** in the card to see its switch or its roles.
-- **The manual tests are not on the map.** They come after the tests review and have an article of their own.

@@ -6,7 +6,7 @@
 
 El mapa es una página que muestra las revisiones de coai y el camino que sigue un trabajo a través de ellas, desde el plan hasta la publicación. Cada revisión es una parada que puede pulsar.
 
-En el camino hay seis paradas: **Plan**, **Architecture** (arquitectura), **Design** (diseño), **Code review** (revisión del código), **Tests review** (revisión de las pruebas) y **Feature review** (revisión de la función). Al lado hay tres que pueden aparecer en cualquier momento: **cons**, **consask** y **Document** (documento).
+En el camino hay siete paradas: **Plan**, **Architecture** (arquitectura), **Design** (diseño), **Code review** (revisión del código), **Tests review** (revisión de las pruebas), **Manual tests** (pruebas manuales) y **Feature review** (revisión de la función). Al lado hay tres que pueden aparecer en cualquier momento: **cons**, **consask** y **Document** (documento).
 
 ![map] El mapa entero. Debajo del nombre de cada parada está cuántas veces se usó en 30 días
 
@@ -29,7 +29,7 @@ Pase el puntero por la barra lateral de coai y pulse en la línea de su título 
 - Una línea naranja va atrás: algo se corrige y se mira otra vez.
 - Una línea discontinua pasa de largo por una parada que este trabajo no necesita, por ejemplo cuando las pantallas no cambian.
 
-En las paradas **Architecture** y **Design** puede haber una de dos palabras. **you** (usted) significa que la parada espera su elección. **models** (modelos) significa que eligen los modelos.
+En una parada puede haber una de dos palabras. **you** (usted) significa que la parada le espera a usted: en **Architecture** y **Design** su elección, en **Manual tests** sus respuestas. **models** (modelos) significa que eligen los modelos.
 
 **Pulse una parada,** y su tarjeta se abre junto al mapa. En una ventana estrecha se abre debajo.
 
@@ -57,4 +57,3 @@ Si cambia un ajuste mientras el mapa está abierto, la tarjeta también cambia.
 - **Faltan los números de un servidor.** El mapa nunca cuenta un servidor. Si en **Show review rounds** hay un servidor abierto, el mapa cuenta la base de datos de esta ventana.
 - **“Nobody is switched on for this.” (no hay nadie activado para esto).** Ningún modelo está marcado para este trabajo. Abra **Settings**, después **Models** (modelos), y marque uno.
 - **“This check is switched off in the settings.” (esta revisión está desactivada en los ajustes).** Pulse **Settings** en la tarjeta para ver su interruptor o sus roles.
-- **Las pruebas manuales no están en el mapa.** Vienen después de la revisión de las pruebas y tienen su propio artículo.

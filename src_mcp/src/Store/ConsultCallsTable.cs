@@ -1,3 +1,4 @@
+using CoaiMcp.Core.Notices;
 using Microsoft.Data.Sqlite;
 
 namespace CoaiMcp.Store;
@@ -65,7 +66,7 @@ public static class CallOutcomes
     public const string NotCalled = "not_called";
 }
 
-/// <summary>The writes of schema step 30.</summary>
+/// <summary>The writes of schema step 30. What a person or a model wrote goes in with its secrets taken out: the page shows it, and a log is copied and sent.</summary>
 public static class ConsultCallsTable
 {
     /// <summary>A call and its consultants, in one transaction: a call without them would read as one nobody was asked in.</summary>
@@ -118,7 +119,7 @@ public static class ConsultCallsTable
         Bind(write, "$callerModel", call.CallerModel);
         Bind(write, "$started", call.StartedUtc);
         Bind(write, "$ended", call.EndedUtc);
-        Bind(write, "$problem", call.Problem);
+        Bind(write, "$problem", Redaction.SafeSource(call.Problem));
         Bind(write, "$consultation", call.ConsultationId);
         Bind(write, "$turn", call.Turn);
         Bind(write, "$kind", call.Kind);
@@ -146,7 +147,7 @@ public static class ConsultCallsTable
         Bind(write, "$in", model.TokensIn);
         Bind(write, "$out", model.TokensOut);
         Bind(write, "$cost", model.CostUsd is { } usd ? usd : DBNull.Value);
-        Bind(write, "$advice", QuestionConsultRowEntry.Bounded(model.Advice));
+        Bind(write, "$advice", QuestionConsultRowEntry.Bounded(Redaction.SafeSource(model.Advice)));
         Bind(write, "$record", model.RecordId);
         write.ExecuteNonQuery();
     }

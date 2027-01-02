@@ -35,6 +35,8 @@ public sealed class TheManualTestsGoRoundByRoundTests
         work.Commit("two");
         (await work.Show(Ask("total", "a fix"))).Refusal.Should().Contain("review_code", "the new commit was not reviewed");
         ManualFiles.Read(work.Data, first.Record)!.RefusalOf(new PersonChecks([ManualWork.Check("colour")], [], string.Empty)).Should().Contain("total", "a failed check cannot be left out");
+        ManualFiles.Read(work.Data, first.Record)!.RefusalOf(new PersonChecks([ManualWork.Check("total", PersonCheck.After), ManualWork.Check("colour")], [], string.Empty))
+            .Should().Contain("cannot become a check after", "that would be a way around the rule");
         work.Reviewed(ManualWork.Check("total"), ManualWork.Check("colour"));
         (await work.Show(Ask("total"))).Refusal.Should().Contain("`changed`");
 
@@ -66,7 +68,7 @@ public sealed class TheManualTestsGoRoundByRoundTests
     public async Task The_checks_after_a_release_wait_for_it_hold_nothing_back_and_outlive_the_branch()
     {
         using var work = new ManualWork();
-        work.Reviewed(ManualWork.Check("total"), ManualWork.Check("store", PersonCheck.After));
+        work.Reviewed(ManualWork.Check("total"), ManualWork.Check("store", PersonCheck.After), ManualWork.Check("mail", PersonCheck.After));
         var release = new ManualRelease("extension", "2.4.0");
         (await work.Show(release, string.Empty, string.Empty, Ask("store"))).Refusal.Should().Contain("before the release", "what comes first is not answered yet");
         var before = (await work.Show(Ask("total"))).Answer!;
@@ -85,11 +87,11 @@ public sealed class TheManualTestsGoRoundByRoundTests
         var later = (await work.Result()).Should().BeOfType<ManualTestResultAnswer>().Subject;
         later.After.Should().Be(ManualStates.WaitingForRelease);
         later.Instruction.Should().Contain(before.Record).And.Contain("holds nothing back");
-        var after = (await work.Show(release, string.Empty, string.Empty, Ask("store"))).Answer!;
-        work.Send(after.FileId, Said("store", ManualAnswers.Failed, "нет в списке"));
+        var after = (await work.Show(release, string.Empty, string.Empty, Ask("store"), Ask("mail"))).Answer!;
+        work.Send(after.FileId, Said("store", ManualAnswers.Failed, "нет в списке"), Said("mail", ManualAnswers.CannotRun, "не открылось"));
         (await work.Result()).After.Should().Be(ManualStates.Failed);
-        (await work.Show(release, string.Empty, string.Empty, Ask("store", "a fix"))).Refusal.Should().Contain("next release");
-        (await work.Show(release with { Version = "2.4.1" }, string.Empty, string.Empty, Ask("store", "a fix"))).Answer!.Round.Should().Be(3);
+        (await work.Show(release, string.Empty, "once more", Ask("store", "a fix"), Ask("mail"))).Refusal.Should().Contain("next release", "one failed, so the release itself is wrong");
+        (await work.Show(release with { Version = "2.4.1" }, string.Empty, string.Empty, Ask("store", "a fix"), Ask("mail"))).Answer!.Round.Should().Be(3);
     }
 
     [Fact]
@@ -114,6 +116,10 @@ public sealed class TheManualTestsGoRoundByRoundTests
         var end = await work.Result();
         (end.Before, end.After).Should().Be((ManualStates.NotNeeded, ManualStates.HandedBack), "it did not pass, and nobody is asked again");
         end.Instruction.Should().Contain("check this yourself");
+        (await work.Show(release with { Version = "2.4.1" }, string.Empty, string.Empty, Ask("store", null, "please"))).Refusal.Should().Contain("do not ask them again");
+
+        work.Reviewed();
+        (await work.Gate.StatusAsync(work.Store.Load(work.Repo, "feature")!)).Should().BeNull("later work that needs no person does not inherit the last release");
     }
 
     [Fact]
@@ -121,6 +127,9 @@ public sealed class TheManualTestsGoRoundByRoundTests
     {
         using var work = new ManualWork();
         work.Reviewed(ManualWork.Check("total"), ManualWork.Check("colour"));
+        File.WriteAllText(Path.Combine(work.Repo, "app.txt"), "not committed");
+        (await work.Show(Ask("total"), Ask("colour"))).Refusal.Should().Contain("uncommitted", "the build would not be the commit that was reviewed");
+        work.Git("checkout", "-q", "--", "app.txt");
         var first = (await work.Show(Ask("total"), Ask("colour"))).Answer!;
 
         (await work.Show(Ask("total"), Ask("colour"))).Answer.Should().Be(first, "the same call again is the same round");
@@ -134,5 +143,17 @@ public sealed class TheManualTestsGoRoundByRoundTests
         work.Send(second.FileId, answers).Outcome.Should().Be(ChoiceOutcome.Recorded, "the answer got lost and the same was sent again");
         work.Send(second.FileId, Said("total", ManualAnswers.Passed), Said("colour", ManualAnswers.Passed)).Outcome.Should().Be(ChoiceOutcome.Stale);
         (await work.Result()).Tests.Single(one => one.Check.Id == "total").Answer.Should().Be(ManualAnswers.CannotRun);
+
+        var third = (await work.Show(Ask("total", "new words"), Ask("colour"))).Answer!;
+        work.Send(third.FileId, Said("total", ManualAnswers.Automate, "проверь сам"));
+        (await work.Show(Ask("total"), Ask("colour"))).Refusal.Should().Contain("you can check \"total\" yourself");
+        work.Reviewed(ManualWork.Check("colour"));
+        var fourth = (await work.Show(Ask("colour"))).Answer!;
+        fourth.Round.Should().Be(4, "the check that was given back changed no code, and the open one still needs the person");
+
+        (await work.Gate.CloseAsync(fourth.Record, "another way was taken")).Refusal.Should().BeEmpty();
+        work.Send(fourth.FileId, Said("colour", ManualAnswers.Passed)).Outcome.Should().Be(ChoiceOutcome.Stale, "the work was given up");
+        (await work.Show(Ask("colour"))).Refusal.Should().Contain("another way was taken");
+        (await work.Result()).Before.Should().Be(ManualStates.NotShown, "closed is never passed");
     }
 }

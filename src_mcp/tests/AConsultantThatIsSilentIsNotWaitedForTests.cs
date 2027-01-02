@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using CoaiMcp.Core.Consultation;
 using CoaiMcp.Runners.Consultation;
+using CoaiMcp.Runners.Files;
 using CoaiMcp.Runners.Processes;
 using CoaiMcp.Server;
 using CoaiMcp.Store;
@@ -35,6 +36,20 @@ public sealed class AConsultantThatIsSilentIsNotWaitedForTests : MandatoryConsSc
         var now = new DateTime(2027, 1, 2, 12, 0, 0, DateTimeKind.Utc);
 
         HelloPace.Worth(State(answers, reason, now.AddMinutes(-minutesAgo)), Every, now).ToString().Should().Be(worth);
+    }
+
+    /// <summary>A hello is paid for, and only a person or a date changes these two answers.</summary>
+    [Theory]
+    [InlineData(ConsultReasons.Quota, 29, false)]
+    [InlineData(ConsultReasons.Quota, 30, true)]
+    [InlineData(ConsultReasons.SignIn, 29, false)]
+    [InlineData(ConsultReasons.SignIn, 30, true)]
+    [InlineData(ConsultReasons.TimeLimit, 5, true)]
+    public void A_spent_quota_and_a_missing_sign_in_are_asked_about_every_half_hour(string reason, int minutesAgo, bool due)
+    {
+        var now = new DateTime(2027, 1, 2, 12, 0, 0, DateTimeKind.Utc);
+
+        HelloPace.Due(State(false, reason, now.AddMinutes(-minutesAgo)), Every, now).Should().Be(due);
     }
 
     [Fact]
@@ -98,9 +113,8 @@ public sealed class AConsultantThatIsSilentIsNotWaitedForTests : MandatoryConsSc
     {
         using var _ = CallingAs("CLAUDE_CODE_SESSION_ID");
         Script(new Dictionary<string, Says> { ["a"] = new("late") { SleepMs = 60_000 } });
-        var service = Owing(Consultants("a"), hello: Every);
+        var service = Owing(Consultants("a"), hello: Every, silence: TimeSpan.FromSeconds(1));
         var desk = service.ConsultationsService.Hello;
-        desk.Limit = TimeSpan.FromSeconds(1);
         var seat = service.ConsultationsService.HelloSeats().Single();
 
         var first = await desk.AskAsync(seat, TestContext.Current.CancellationToken);
@@ -135,6 +149,11 @@ public sealed class AConsultantThatIsSilentIsNotWaitedForTests : MandatoryConsSc
 
         (await one.LookAsync(ct)).Should().Be(0, "nobody has worked with coai yet");
         service.ConsultationsService.Hello.Store.Touch();
+        using (((Hold.Taken)service.ConsultationsService.Hello.Store.Alone(service.ConsultationsService.HelloSeats().Single())).Stream)
+        {
+            (await one.LookAsync(ct)).Should().Be(0, "the server of another kind of caller is asking the same program, account and model");
+        }
+
         (await one.LookAsync(ct)).Should().Be(1);
         (await one.LookAsync(ct)).Should().Be(0, "the result is fresh");
 

@@ -71,8 +71,8 @@ const wrong = (sentence: string, button: string): string => `<div class="wrong">
 // ---- the road
 
 /** Where each stop stands on the wide map. The stops beside the way stand in their own frame. */
-const TOP: Readonly<Record<StopKey, number>> = { PlanReview: 16, ArchitectureGate: 112, DesignGate: 208, CodeReview: 352, TestsReview: 448, FeatureReview: 592, cons: 70, consask: 156, DocumentReview: 242 };
-const HEIGHT = 730;
+const TOP: Readonly<Record<StopKey, number>> = { PlanReview: 16, ArchitectureGate: 112, DesignGate: 208, CodeReview: 352, TestsReview: 448, ManualTests: 544, FeatureReview: 688, cons: 70, consask: 156, DocumentReview: 242 };
+const HEIGHT = 826;
 const WIDTH = 690;
 /** The map was measured at this size of the text; every length of it follows the text when a person makes that larger. */
 const TEXT_PX = 13;
@@ -103,9 +103,11 @@ const ARROWS: readonly Arrow[] = [
   past(187, 314, RIGHT - 30, ['ArchitectureGate>CodeReview', 'PlanReview>CodeReview']),
   down(410, 444, ['CodeReview>Done', 'Done>TestsReview']), downPlain(410, 444),
   { kind: 'back', path: `M${RIGHT} 477 H400 Q406 477 406 471 V387 Q406 381 400 381 H${RIGHT + 5}`, of: ['TestsReview>CodeReview', 'Done>CodeReview'] },
-  down(506, 539, ['TestsReview>Done']), downPlain(506, 539),
-  down(567, 588), past(578, 707, MIDDLE + 56),
-  down(650, 691, ['FeatureReview>Done']), downPlain(650, 691),
+  down(506, 540, ['TestsReview>Done']), downPlain(506, 540),
+  { kind: 'back', path: `M${RIGHT} 573 H400 Q406 573 406 567 V387 Q406 381 400 381 H${RIGHT + 5}` },
+  down(602, 635), { kind: 'skip', path: `M${MIDDLE - 24} 525 H132 V650 H${LEFT + 30}` },
+  down(663, 684), past(674, 803, MIDDLE + 56),
+  down(746, 787, ['FeatureReview>Done']), downPlain(746, 787),
   ...(['PlanReview', 'ArchitectureGate', 'DesignGate', 'CodeReview', 'TestsReview', 'FeatureReview'] as const).map(loop),
 ];
 
@@ -120,8 +122,8 @@ function roadHtml(words: MapWords, facts: Readonly<Record<StopKey, StopFacts>>, 
   const backs = STOPS.flatMap((one) => (words.backTo[one.key] === undefined ? [] : [note('backNote', TOP[one.key] + 10, words.backTo[one.key]!)]));
 
   return `<svg viewBox="0 0 ${WIDTH} ${HEIGHT}" aria-hidden="true"><defs>${['go', 'plain', 'back', 'skip'].map(markerHtml).join('')}</defs>${ARROWS.map(arrowHtml).join('')}</svg>`
-    + `<div class="way">${at('PlanReview')}${at('ArchitectureGate')}${at('DesignGate')}${mile(301, words.writing)}${at('CodeReview')}${at('TestsReview')}${mile(541, words.pullRequest)}${at('FeatureReview')}${mile(694, words.release)}</div>`
-    + `${backs.join('')}${note('skipNote', 128, words.noArchitecture)}${note('skipNote', 232, words.noDesign)}${note('againNote', 412, words.codeAgain)}${note('skipNote', 612, words.noFeature)}`
+    + `<div class="way">${at('PlanReview')}${at('ArchitectureGate')}${at('DesignGate')}${mile(301, words.writing)}${at('CodeReview')}${at('TestsReview')}${at('ManualTests')}${mile(637, words.pullRequest)}${at('FeatureReview')}${mile(790, words.release)}</div>`
+    + `${backs.join('')}${note('skipNote', 128, words.noArchitecture)}${note('skipNote', 232, words.noDesign)}${note('againNote', 412, words.codeAgain)}${note('againNote', 548, words.manualAgain)}${note('pastNote', 572, words.noManual)}${note('skipNote', 708, words.noFeature)}`
     + `<div class="beside"><p>${escapeHtml(words.aside)}</p>${STOPS.filter((one) => one.when === 'aside').map(stop).join('')}</div>`;
 }
 
@@ -158,8 +160,8 @@ const dayOf = (utc: string, language: HelpLanguage): string => new Date(utc).toL
 
 // ---- the card
 
-const GREEN: readonly Ending[] = ['proceed', 'answered', 'chosen'];
-const ORANGE: readonly Ending[] = ['revise', 'neither'];
+const GREEN: readonly Ending[] = ['proceed', 'answered', 'chosen', 'passed'];
+const ORANGE: readonly Ending[] = ['revise', 'neither', 'failed', 'cannot_run', 'automate'];
 /** The endings that the log writes with this very word. */
 const SAID: readonly Ending[] = ['proceed', 'revise', 'good_enough', 'not_reviewed', 'skipped', 'neither'];
 
@@ -187,10 +189,11 @@ const endingHtml = (ending: Ending, sentence: string): string =>
 
 function whoHtml(words: MapWords, { asked, roles, leftOut, off, picker }: StopFacts): string {
   const you = when(picker === 'person', () => `<b class="sign person">${escapeHtml(words.you)}</b>`).join('');
+  const people = asked.length === 0 ? [`<p>${you}</p>`] : asked.map((one) => `<p>${askedHtml(words, one)}${you}</p>`);
 
   return [
     ...when(off, () => `<p class="isOff">${escapeHtml(words.off)}</p>`),
-    ...asked.map((one) => `<p>${askedHtml(words, one)}${you}</p>`),
+    ...people,
     ...when(roles.length > 1, () => `<p>${pills(roles, 'role')}</p>`),
     ...when(leftOut.length > 0, () => `<p class="leftOut">${escapeHtml(words.leftOut)} ${pills(leftOut, 'out')}</p>`),
   ].join('');
@@ -272,6 +275,7 @@ marker path { stroke: none; fill: var(--plain); } marker.go path { fill: var(--g
 .mile { position: absolute; left: ${em(LEFT)}; width: ${em(RIGHT - LEFT)}; text-align: center; }
 .mile span { display: inline-block; font-size: .92em; background: var(--vscode-editor-background); border: 1px solid var(--edge); border-radius: 12px; padding: 2px 12px; }
 .note { position: absolute; line-height: 1.15; color: var(--plain); } .note span { font-size: .88em; } .backNote { left: 0; width: ${em(112)}; text-align: right; color: var(--back); }
+.pastNote { left: 0; width: ${em(124)}; text-align: right; }
 .skipNote { left: ${em(410)}; width: ${em(78)}; } .againNote { left: ${em(412)}; width: ${em(130)}; color: var(--back); }
 .beside { position: absolute; left: ${em(492)}; top: ${em(16)}; width: ${em(198)}; height: ${em(300)}; box-sizing: border-box; border: 1px solid var(--edge); border-radius: 12px; }
 .beside p { margin: 8px 10px; font-size: .9em; line-height: 1.25; color: var(--plain); } .beside .stop { left: ${em(7)}; width: ${em(182)}; margin-top: ${em(-16)}; border-color: #8f7fd0; }

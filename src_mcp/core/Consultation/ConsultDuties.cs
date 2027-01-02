@@ -40,7 +40,7 @@ public sealed record ConsultDuty(string Step, int File, string State, string Cal
 }
 
 /// <summary>Where a work stands for its consultations: the session, and the round of manual tests that would be shown next.</summary>
-/// <param name="ManualRound">The number the next round gets; 0 when nothing waits for a person. The session does not know it: the record of the manual tests does (issue #1264).</param>
+/// <param name="ManualRound">The place of the next round among all rounds of the session; 0 when nothing waits for a person. The session does not know it: the record of the manual tests does (issue #1264).</param>
 /// <param name="ManualWaits">A round is before the person already, so none is owed; one that replaces it is a new one.</param>
 public readonly record struct ConsultPlace(SessionState State, int ManualRound = 0, bool ManualWaits = false)
 {

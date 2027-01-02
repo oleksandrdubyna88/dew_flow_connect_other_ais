@@ -103,8 +103,23 @@ internal sealed class ConsultationFanOut(
         public HelloState? Hello { get; init; }
     }
 
+    /// <summary>Why this caller may ask nobody any more, or nothing: known before anybody is asked whether it answers.</summary>
+    private string SpentSentence(TurnCaller caller)
+    {
+        var left = counter.Peek(caller.Id, settings.ConsultCallsPerSession, Now);
+
+        return left.Allowed ? string.Empty : left.CapSentence(settings.ConsultCallsPerSession, settings.SettingsSource.Sentence());
+    }
+
     public async Task<string> AskAsync(GroupCall call, CancellationToken ct)
     {
+        if (SpentSentence(call.Caller) is { Length: > 0 } spent)
+        {
+            call.Caller.Trace.Ended(string.Empty, []);
+
+            return refuse(spent, "ConsultationFanOut.CapSpent");
+        }
+
         var slots = (await Task.WhenAll(call.Configured.Select(choice => AnsweringAsync(SlotOf(choice, call.Caller.Kind), ct)))).ToList();
         var askable = slots.OfType<Slot.Askable>().ToList();
         if (askable.Count == 0)
@@ -277,6 +292,13 @@ internal sealed class ConsultationFanOut(
         if (!ConsultationService.SamePath(found[0].RepoPath, call.Repo))
         {
             return refuse($"consultation {call.Group} belongs to {found[0].RepoPath}, not to {call.Repo} — a consultation is about ONE working tree; start a new consultation here", "ConsultationFanOut.FollowUpOtherRepo");
+        }
+
+        if (SpentSentence(call.Caller) is { Length: > 0 } spent)
+        {
+            call.Caller.Trace.Ended(string.Empty, []);
+
+            return refuse(spent, "ConsultationFanOut.CapSpent");
         }
 
         var chosen = (await Task.WhenAll(GroupFollowUps.Seats(found).Select(seat => AnsweringAsync(Choose(seat, call), ct)))).ToList();

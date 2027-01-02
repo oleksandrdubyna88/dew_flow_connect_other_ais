@@ -43,6 +43,11 @@ internal static class ManualRoundRules
         }
 
         var asked = show.Ask.Tests!;
+        if (history.HandedBack.FirstOrDefault(check => asked.Any(one => one.Id == check.Id)) is { } back)
+        {
+            return $"the person gave \"{back.Id}\" back: check it yourself on the released version, and do not ask them again.";
+        }
+
         var again = asked.Where(one => ManualAsk.Trimmed(one.Again) is not null && due.All(check => check.Id != one.Id)).ToList();
         if (due.Count == 0 && again.Count == 0)
         {
@@ -117,8 +122,10 @@ internal static class ManualRoundRules
             return string.Empty;
         }
 
-        // One that could not be run, or that went back to the agent, ended the round with nothing wrong in the release: its open tests may still be asked.
-        return last.Result!.Answers.All(answer => answer.Answer is not (ManualAnswers.CannotRun or ManualAnswers.Automate))
+        // With a failure the release needs a fix, whatever else was said. One that only could not be run, or went back to the agent, left the other tests to ask.
+        var said = last.Result!.Answers.Select(answer => answer.Answer).ToHashSet(StringComparer.Ordinal);
+
+        return said.Contains(ManualAnswers.Failed) || !said.Overlaps([ManualAnswers.CannotRun, ManualAnswers.Automate])
             ? $"{release.Target} {release.Version} was already tested. The next round needs the next release."
             : show.Again.Length == 0 ? $"{release.Target} {release.Version} was already asked and not tested to the end: say in `again` what is different now." : string.Empty;
     }

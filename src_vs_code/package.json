@@ -1232,7 +1232,7 @@
         "coai.consultEnabled": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Whether the `consult` tool answers at all — for all three kinds: a stuck AI asking on its own, and the cadence and risk consultations the gate orders. Off refuses by NAME, so the AI is told the feature is switched off rather than left to guess why nothing came back, and a consultation cadence on Require stands its refusal down with the reason on the round."
+          "markdownDescription": "Whether the `cons` tool answers at all: when an AI is stuck and asks on its own, and at the fixed steps of a work (`#coai.consMandatory#`). Off refuses by NAME, so the AI is told that the feature is switched off, and no step of a work waits for a consultation."
         },
         "coai.consMandatory": {
           "type": "boolean",
@@ -1249,7 +1249,7 @@
         "coai.qconsultEnabled": {
           "type": "boolean",
           "default": true,
-          "description": "Let an AI put a question to the question consultant (ask_consultants) before it asks you. Off: the tool answers off and the gate stands down."
+          "description": "Let an AI put a question to other models (the `consask` tool) before it asks you. Off: the tool says that it is switched off."
         },
         "coai.qconsultRows": {
           "type": "array",

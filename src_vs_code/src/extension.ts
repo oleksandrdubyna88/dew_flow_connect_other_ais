@@ -70,7 +70,7 @@ import { ATTEMPTS, MirrorSchedule, Retryable } from './mirrorSchedule';
 import { RoleDeletions, STOOD_DOWN } from './roleDeletion';
 import { forgetTheDeletions, roleDeletions } from './roleDeletionsHost';
 import { ConfigReader, settingsFrom } from './settingsShape';
-import { bugzServerThisSide, noticeIgnoredWorkspaceModels, readerFor, storageReadsThisSide } from './sideConfig';
+import { bugzServerThisSide, noticeIgnoredWorkspaceModels, onOverlayWritten, readerFor, storageReadsThisSide } from './sideConfig';
 import { MIGRATION_TRIGGERS, restoreFromBeforeTheCatalog, scheduleCatalogMigration, startCatalogMigration } from './catalogMigrationHost';
 import { ON_EXHAUSTED_MIGRATION_KEY } from './onExhaustedMigration';
 import { startOnExhaustedMigration } from './onExhaustedMigrationHost';
@@ -482,6 +482,13 @@ export function activate(context: vscode.ExtensionContext): CoaiExports {
       // (Three reviewers, the code round.)
       dispose: forgetTheMirror,
     },
+    onOverlayWritten((what) => {
+      if (what === 'data-folder') {
+        pathWatch.forget();
+        settingsSync.forget();
+      }
+      mirrorSettings(settingsSync);
+    }),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('coai')) {
         // The settings are mirrored to the server: what the page says about the question consultant's roots is asked

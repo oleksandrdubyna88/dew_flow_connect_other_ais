@@ -6,7 +6,7 @@
 
 Die Karte ist eine Seite, auf der Sie die Prüfungen von coai sehen und den Weg, den eine Arbeit durch sie nimmt, vom Plan bis zur Veröffentlichung. Jede Prüfung ist eine Station, die Sie anklicken können.
 
-Auf dem Weg stehen sechs Stationen: **Plan**, **Architecture** (Architektur), **Design**, **Code review** (Code-Prüfung), **Tests review** (Test-Prüfung) und **Feature review** (Feature-Prüfung). Neben dem Weg stehen drei, die jederzeit vorkommen können: **cons**, **consask** und **Document** (Dokument).
+Auf dem Weg stehen sieben Stationen: **Plan**, **Architecture** (Architektur), **Design**, **Code review** (Code-Prüfung), **Tests review** (Test-Prüfung), **Manual tests** (manuelle Tests) und **Feature review** (Feature-Prüfung). Neben dem Weg stehen drei, die jederzeit vorkommen können: **cons**, **consask** und **Document** (Dokument).
 
 ![map] Die ganze Karte. Unter dem Namen jeder Station steht, wie oft sie in 30 Tagen an der Reihe war
 
@@ -29,7 +29,7 @@ Gehen Sie mit der Maus über die coai-Seitenleiste, und klicken Sie in ihrer Tit
 - Eine orange führt zurück: Etwas wird verbessert und noch einmal angesehen.
 - Eine gestrichelte führt an einer Station vorbei, die diese Arbeit nicht braucht, zum Beispiel wenn die Oberfläche bleibt, wie sie ist.
 
-An den Stationen **Architecture** und **Design** kann eines von zwei Wörtern stehen. **you** (Sie) heißt, dass die Station auf Ihre Wahl wartet. **models** (Modelle) heißt, dass die Modelle wählen.
+An einer Station kann eines von zwei Wörtern stehen. **you** (Sie) heißt, dass die Station auf Sie wartet: bei **Architecture** und **Design** auf Ihre Wahl, bei **Manual tests** auf Ihre Antworten. **models** (Modelle) heißt, dass die Modelle wählen.
 
 **Klicken Sie auf eine Station,** und neben der Karte öffnet sich ihr Kärtchen. In einem schmalen Fenster öffnet es sich unter der Karte.
 
@@ -57,4 +57,3 @@ Die Liste mit dem Namen einer Sprache ändert die Sprache der Karte. Die Hilfe w
 - **Die Zahlen eines Servers fehlen.** Einen Server zählt die Karte nie. Ist in **Show review rounds** ein Server offen, nimmt die Karte die Datenbank dieses Fensters.
 - **“Nobody is switched on for this.” (dafür ist niemand eingeschaltet).** Kein Modell hat ein Häkchen für diese Arbeit. Öffnen Sie **Settings**, dann **Models** (Modelle), und setzen Sie eines.
 - **“This check is switched off in the settings.” (diese Prüfung ist in den Einstellungen ausgeschaltet).** Klicken Sie im Kärtchen auf **Settings**, um den Schalter oder die Rollen zu sehen.
-- **Die manuellen Tests stehen nicht auf der Karte.** Sie kommen nach der Test-Prüfung und haben einen eigenen Artikel.

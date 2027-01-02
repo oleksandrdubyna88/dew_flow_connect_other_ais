@@ -1,5 +1,5 @@
 {
-  "about": "The map of the gates (issue #1274). Stops and their links are written by hand; a stage without a stop is a red test on the server. \u0060row\u0060 is the switch of a Models row that lets it do this work, and \u0060onlyHere\u0060 says that a Team server never does; the same test compares both with ProviderSettings. \u0060transitions\u0060 is what the real RoundMachine does: TheMapOfTheGatesIsTheMachineTests compares it, and writes it only when COAI_WRITE_GATE_MAP=1 is set. After a change run \u0060node scripts/generate-gate-map.mjs\u0060 in src_vs_code.",
+  "about": "The map of the gates (issue #1274). Stops and their links are written by hand; a stage without a stop is a red test on the server. A stop of the kind \u0060person\u0060 asks the person and no model, so it has no row. \u0060row\u0060 is the switch of a Models row that lets it do this work, and \u0060onlyHere\u0060 says that a Team server never does; the same test compares both with ProviderSettings. \u0060transitions\u0060 is what the real RoundMachine does: TheMapOfTheGatesIsTheMachineTests compares it, and writes it only when COAI_WRITE_GATE_MAP=1 is set. After a change run \u0060node scripts/generate-gate-map.mjs\u0060 in src_vs_code.",
   "stops": [
     {
       "key": "PlanReview",
@@ -77,6 +77,21 @@
       "log": {
         "tab": "rounds",
         "stage": "TestsReview"
+      }
+    },
+    {
+      "key": "ManualTests",
+      "kind": "person",
+      "when": "sometimes",
+      "tools": [
+        "show_manual_tests",
+        "manual_test_result",
+        "record_manual_skip",
+        "close_manual_tests"
+      ],
+      "settings": "reviews/gate",
+      "log": {
+        "tab": "gates"
       }
     },
     {

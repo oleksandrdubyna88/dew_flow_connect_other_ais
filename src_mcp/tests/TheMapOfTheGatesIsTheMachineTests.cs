@@ -62,6 +62,7 @@ public sealed class TheMapOfTheGatesIsTheMachineTests
     [Fact]
     public void Who_is_asked_at_a_stage_is_what_the_server_asks()
     {
+        Map()["stops"]!.AsArray().Where(one => one!["row"] is null).Select(one => Text(one!["kind"])).Should().OnlyContain(kind => kind != "stage", "only a stage is read by a row of the models");
         foreach (var stop in Map()["stops"]!.AsArray().Select(one => one!).Where(one => Text(one["kind"]) == "stage"))
         {
             var stage = Enum.Parse<Stage>(Text(stop["key"]));

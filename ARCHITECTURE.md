@@ -99,7 +99,7 @@ what the window wrote (`window: true` in `shared/data-inventory.json`) into the 
 
 **The map of the gates** (issue #1274). `shared/gate-map.json` says which checks there are and which way each answer leads. The ways are not
 written by hand: `TheMapOfTheGatesIsTheMachineTests` runs `RoundMachine` through every stage and verdict and fails when the file says anything
-else, and a stage without a stop fails too. The extension gets the file through `generate-gate-map.mjs` (`gateMap.generated.ts`).
+else, and a stage without a stop fails too. The manual tests are a stop of the kind `person`: no stage and no model, so their way is drawn by hand. The extension gets the file through `generate-gate-map.mjs` (`gateMap.generated.ts`).
 `gateMapPage.ts` draws it as HTML parts on the host and `gateMapPanel.ts` sends them anew when a setting, the language or a count changes; the page
 only swaps them, so the open card, the focus and the scroll stay. Who is asked comes from the settings (`gateMapModel.ts`, the same rules as
 `ProviderSettings.Serves`). How often each check ran comes from `coai-mcp --gate-counts`, asked of the database that Review rounds shows or would
@@ -470,15 +470,16 @@ flowchart TD
 - **The duty** is a list in the session (`PersistedSession.Duties`, rules in `ConsultDuties`), written under the session's claim. It belongs to one
   session id, and for a gate to one file number: a consultation of an earlier session on the branch, or of the drawing before "Neither", does not count.
   It only goes up (not answered, partly, answered). A session an older version opened has no list and owes nothing.
-- **Who refuses.** `review_plan` for the first plan round only, and `show_variants` for a new page only. Not touched: later plan rounds, code and tests
-  rounds, documents, features, and a coder job that inherits a plan. `gate_manual` is a word of the log until the manual-test gate exists; its one place is
-  `ConsultDuties.AskableNow` with `ConsultSteps.GateOf`.
+- **Who refuses.** `review_plan` for the first plan round only, `show_variants` for a new page only, and `show_manual_tests` for a new round only. Not touched: later plan rounds, code and tests
+  rounds, documents, features, and a coder job that inherits a plan. `show_manual_tests` refuses a new round until its own `gate_manual` was had: the number of
+  the round is in the record of the tests (`ConsultPlace`), so every round owes one, and the waiting round sent once more owes none.
 - **The hello** (`Server/Consultation/Hello`). One serving coai-mcp for each side, machine and kind of caller holds a lock and asks each consultant for one word every
   `COAI_CONS_HELLO_MINUTES` (5; 0 is off) while coai is worked with; after 30 quiet minutes it rests. A hello that has no answer after 60 seconds says "no answer".
-  A quota with a named end and a missing sign-in are asked about every 30 minutes. The results are small files under `consultations/health/hello/`.
+  In the background a spent quota and a missing sign-in are asked about every 30 minutes, a quota also when its named end has come; a call that finds such a result older than two intervals asks
+  again at once, so a person who has just signed in does not wait. Nobody says one hello twice: each consultant has a lock, and a call that finds it taken waits for that result. The results are small files under `consultations/health/hello/`.
 - **The call reads it.** `cons` and `consask` do not launch a consultant whose refusal is fresh (two intervals, or until its quota's named end); they launch one
   that answered; one that is unknown gets a hello first. Everyone who is launched is waited for, up to the limit the person set.
-- **The log** (`consult_calls`, `consult_call_models`, `consult_hellos`, step 29 of the schema) has one line for every call that got past its own input, and the
+- **The log** (`consult_calls`, `consult_call_models`, `consult_hellos`, step 30 of the schema) has one line for every call that got past its own input, and the
   page's counts come from it: `--log --paged` carries `consultStats`. Conversations an older version wrote have no line and are read as the step `before_version`.
 
 ## The workspace that comes back when VS Code starts (v2)

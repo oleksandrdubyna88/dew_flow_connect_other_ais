@@ -18,7 +18,7 @@ internal static class ConsultStatsQuery
     public const int MostCalls = 200;
 
     /// <summary>Nothing at all for a database from before step 30: absent is "this file cannot say", which is not a zero.</summary>
-    public static ConsultStats? Read(SqliteConnection db, string since, ConsultCallsAsked asked, ConsultDutiesOf? duties)
+    public static ConsultStats? Read(SqliteConnection db, string since, ConsultAsked asked)
     {
         if (!RoundsQuery.HasColumn(db, "consult_calls", "id"))
         {
@@ -26,14 +26,15 @@ internal static class ConsultStatsQuery
         }
 
         Gather(db, since);
+        AddUnasked(db, asked.Open?.Invoke(since) ?? []);
         var works = Works(db);
 
         return new ConsultStats(
             Steps(db),
-            [.. works.Select(work => CellsOf(db, work, duties))],
-            Number(db, "SELECT COUNT(*) FROM (SELECT DISTINCT repo_path, branch FROM temp.calls)"),
+            [.. works.Select(work => CellsOf(db, work, asked.Duties))],
+            Number(db, "SELECT COUNT(*) FROM temp.works"),
             Consultants(db, since),
-            Calls(db, asked, out var total),
+            Calls(db, asked.Calls, out var total),
             total);
     }
 
@@ -103,6 +104,7 @@ internal static class ConsultStatsQuery
         FROM question_consult_rows r JOIN calls c ON c.id = r.consult_id WHERE c.src = 'ask' AND r.status <> 'disabled';
 
         CREATE INDEX temp.models_of_a_call ON models (call_id, outcome);
+        CREATE INDEX temp.calls_of_a_work ON calls (repo_path, branch, step);
 
         -- What the call as a whole came to. Cancelled or withheld with no answer at all is neither "nobody answered" nor an answer.
         UPDATE calls SET came = CASE
@@ -110,6 +112,9 @@ internal static class ConsultStatsQuery
                  THEN CASE WHEN EXISTS (SELECT 1 FROM models m WHERE m.call_id = calls.id AND m.outcome <> 'answered') THEN 'partly' ELSE 'all' END
             WHEN EXISTS (SELECT 1 FROM models m WHERE m.call_id = calls.id AND m.outcome IN ('cancelled', 'withheld')) THEN 'not_counted'
             ELSE 'nobody' END;
+
+        CREATE TEMP TABLE works (repo_path TEXT, branch TEXT, newest TEXT, PRIMARY KEY (repo_path, branch));
+        INSERT INTO works SELECT repo_path, branch, max(started_utc) FROM calls GROUP BY repo_path, branch;
         """;
 
     private static void Gather(SqliteConnection db, string since)
@@ -118,6 +123,20 @@ internal static class ConsultStatsQuery
         write.CommandText = Gathering;
         write.Parameters.AddWithValue("$since", since);
         write.ExecuteNonQuery();
+    }
+
+    /// <summary>The works that owe a consultation and asked nobody: no call names them, and they are what the page is for.</summary>
+    private static void AddUnasked(SqliteConnection db, IReadOnlyList<OpenWork> open)
+    {
+        foreach (var work in open)
+        {
+            using var write = db.CreateCommand();
+            write.CommandText = "INSERT OR IGNORE INTO temp.works VALUES ($repo, $branch, $newest)";
+            write.Parameters.AddWithValue("$repo", work.RepoPath);
+            write.Parameters.AddWithValue("$branch", work.Branch);
+            write.Parameters.AddWithValue("$newest", work.NewestUtc);
+            write.ExecuteNonQuery();
+        }
     }
 
     private const string Counted = """
@@ -142,7 +161,7 @@ internal static class ConsultStatsQuery
 
     private static List<Work> Works(SqliteConnection db) => Rows(
         db,
-        $"SELECT repo_path, branch, max(started_utc) AS newest FROM temp.calls GROUP BY repo_path, branch ORDER BY newest DESC, repo_path, branch LIMIT {MostWorks}",
+        $"SELECT repo_path, branch, newest FROM temp.works ORDER BY newest DESC, repo_path, branch LIMIT {MostWorks}",
         row => new Work(row.GetString(0), row.GetString(1), row.GetString(2)));
 
     private static ConsultWork CellsOf(SqliteConnection db, Work work, ConsultDutiesOf? duties)

@@ -83,17 +83,32 @@ public sealed partial class PanelService
     {
         var (repo, _) = await _context.TopLevelAsync(input.RepoPath, ct);
         var root = repo.Length > 0 ? repo : input.RepoPath;
-        var branch = input.Branch.Trim() is { Length: > 0 } named ? named : repo.Length > 0 ? await BranchOfAsync(repo, ct) : string.Empty;
-        var session = branch.Length == 0 ? null : _store.Load(root, branch) ?? _store.Load(input.RepoPath, branch);
+        var branch = input.Branch.Trim() is { Length: > 0 } named ? named : await BranchOfAsync(repo, ct);
         var step = input.Step.Trim().ToLowerInvariant();
+        var at = new Standing(root, branch, root, Session: null, step.Length > 0 ? step : ConsultSteps.Of(null), File: 0, Named: step.Length > 0);
 
-        return new Standing(
-            root, branch, session?.State.RepoPath ?? root, session, step.Length > 0 ? step : ConsultSteps.Of(session?.State),
-            session is null ? 0 : ConsultDuties.FileOf(PlaceOf(session), step), Named: step.Length > 0);
+        return SessionOf(root, input.RepoPath, branch) is { } session ? In(at, session) : at;
     }
 
+    private PersistedSession? SessionOf(string root, string named, string branch) =>
+        branch.Length == 0 ? null : _store.Load(root, branch) ?? _store.Load(named, branch);
+
+    private Standing In(Standing at, PersistedSession session) => at with
+    {
+        SessionPath = session.State.RepoPath,
+        Session = session,
+        Step = at.Named ? at.Step : ConsultSteps.Of(session.State),
+        File = ConsultDuties.FileOf(PlaceOf(session), at.Named ? at.Step : string.Empty),
+    };
+
+    /// <summary>The branch the checkout is on; nothing for a folder that is no checkout.</summary>
     private async Task<string> BranchOfAsync(string repo, CancellationToken ct)
     {
+        if (repo.Length == 0)
+        {
+            return string.Empty;
+        }
+
         try
         {
             return (await _context.HeadAsync(repo, ct)).Branch;

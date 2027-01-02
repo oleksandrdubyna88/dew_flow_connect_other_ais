@@ -155,25 +155,31 @@ public sealed class TheLogSaysAtWhichStepOthersWereAskedTests : MandatoryConsSce
         Ids(Stats(since: "2027-01-01T11:30:00Z")).Should().Equal("3");
     }
 
-    /// <summary>Through the program itself: the names the page reads, the duty from the session's own file, and a flag without its value.</summary>
+    /// <summary>Through the program itself: the names the page reads, the duty from the session's own file, a work that asked nobody, and a flag without its value.</summary>
     [Fact]
     public void The_program_prints_it_with_the_duty_of_each_work()
     {
         Given(duties: [Had(ConsultSteps.BeforePlan)]);
+        Sessions.Save(Session with { State = Session.State with { Branch = "quiet", SessionId = "s-quiet" }, Duties = [] });
         InTheDatabase(db => ConsultCallsTable.Record(
-            db, Call("1", ConsultSteps.BeforePlan, Branch, "2027-01-01T10:00:00Z", Model("a", CallOutcomes.Answered)) with { RepoPath = Session.State.RepoPath }));
+            db, Call("1", ConsultSteps.BeforePlan, Branch, "2027-01-01T10:00:00Z", Model("a", CallOutcomes.Answered, advice: "Not password=" + "made-up-and-long.")) with { RepoPath = Session.State.RepoPath, Problem = "Is password=" + "made-up-and-long right?" }));
 
         var (code, text, _) = OneShotProcess.Run(_data, "--log", "--paged", "--limit", "1", "--since", "2027-01-01T00:00:00Z");
 
         code.Should().Be(0);
         var stats = JsonDocument.Parse(text).RootElement.GetProperty("consultStats");
         stats.EnumerateObject().Select(one => one.Name).Should().Equal("steps", "works", "worksTotal", "consultants", "calls", "callsTotal");
-        var work = stats.GetProperty("works")[0];
-        work.GetProperty("key").GetString().Should().Be(ConsultWork.KeyOf(Session.State.RepoPath, Branch));
-        work.GetProperty("cells").EnumerateArray().Select(cell => (cell.GetProperty("step").GetString(), cell.GetProperty("duty").GetString()))
-            .Should().Contain((ConsultSteps.BeforePlan, "answered")).And.Contain((ConsultSteps.AfterPlan, "not_yet"));
+        stats.GetProperty("worksTotal").GetInt32().Should().Be(2);
+        DutiesOf(Branch).Should().Contain((ConsultSteps.BeforePlan, "answered")).And.Contain((ConsultSteps.AfterPlan, "not_yet"));
+        DutiesOf("quiet").Should().Contain((ConsultSteps.BeforePlan, "not_yet"), "a work that asked nobody is what the page is for");
+        stats.GetProperty("calls")[0].GetProperty("problem").GetString().Should().StartWith("Is password=").And.NotContain("made-up");
+        stats.GetProperty("calls")[0].GetProperty("consultants")[0].GetProperty("advice").GetString().Should().StartWith("Not password=").And.NotContain("made-up");
         stats.GetProperty("calls")[0].GetProperty("consultants")[0].TryGetProperty("costUsd", out _).Should().BeFalse("no price is not a price of nothing");
 
         OneShotProcess.Run(_data, "--log", "--paged", "--since", "2027-01-01T00:00:00Z", "--calls-work").Code.Should().Be(65);
+
+        IEnumerable<(string?, string?)> DutiesOf(string branch) => stats.GetProperty("works").EnumerateArray()
+            .Single(work => work.GetProperty("key").GetString() == ConsultWork.KeyOf(Session.State.RepoPath, branch))
+            .GetProperty("cells").EnumerateArray().Select(cell => (cell.GetProperty("step").GetString(), cell.GetProperty("duty").GetString()));
     }
 }

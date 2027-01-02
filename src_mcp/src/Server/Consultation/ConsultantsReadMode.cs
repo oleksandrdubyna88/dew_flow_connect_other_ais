@@ -68,12 +68,12 @@ internal sealed class ConsultantsSurvey(ConsultantParts parts)
         };
     }
 
-    /// <summary>One caller kind before anything is probed — a closed union, so "not resolved", "not probed" and "probed" are three cases, not nulls.</summary>
     private HelloReport HelloOf(Seat seat, DateTime nowUtc) =>
         HelloReport.Of(
             Resolve(seat) is ResolvedConsultant.Definition { Vendor: var row } && HelloDesk.SeatOf(seat.Name, row) is { } asked ? parts.Consultations.Hello.Store.Read(asked) : null,
             parts.Settings, nowUtc);
 
+    /// <summary>One caller kind before anything is probed — a closed union, so "not resolved", "not probed" and "probed" are three cases, not nulls.</summary>
     private abstract record KindSurvey(Seat Seat, ConsultPreflight Preflight)
     {
         public string Kind => Seat.Kind;

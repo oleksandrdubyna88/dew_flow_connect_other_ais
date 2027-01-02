@@ -900,7 +900,7 @@ internal static class Schema
     /// and a call nobody was launched for is here although no conversation exists for it. A call refused for its own input is not written: nobody was asked.</para>
     /// <para><c>consult_call_models</c> holds one row per consultant of a call. <c>outcome</c> is <c>answered</c>, <c>refused</c>, <c>failed</c>, <c>timed_out</c>, <c>cancelled</c>, <c>withheld</c> or <c>not_called</c>; <c>reason</c> is a word of
     /// <c>ConsultReasons</c>. <c>record_id</c> names the row of <c>consultations</c> the consultant's turn belongs to: a conversation named by no call was written by an older version, and is read as <c>before_version</c>.</para>
-    /// <para>Rows are added, never changed. Appended, never inserted, for the reason step 20 records.</para>
+    /// <para>Calls and their consultants are added, never changed; the row of a day's hellos counts up. Appended, never inserted, for the reason step 20 records.</para>
     /// </remarks>
     internal const string TheConsultCalls = """
         CREATE TABLE IF NOT EXISTS consult_calls (

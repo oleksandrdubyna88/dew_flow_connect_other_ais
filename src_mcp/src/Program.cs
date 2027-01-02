@@ -2830,7 +2830,7 @@ internal static class Program
            and the count never falls.
         2. Nothing holds the gate: `not_reviewed` and `good_enough` advance on `resolve` like `proceed`.
            Say in your summary what was not reviewed, or which findings you declined, and why.
-        `cons` is OWED before the plan, over the plan and before `show_variants` (`nextStep` names the `step` due);
+        `cons` is OWED before the plan, over the plan, before `show_variants` and `show_manual_tests` (`nextStep` names the `step`);
         also for when YOU are stuck: an independent model reads this checkout read-only with its
         uncommitted diff and answers advice, not orders — verify it, then report back on the same
         consultationId, and record how it ended with `cons_close`. Several models may answer at once, each in its own fence. The person can ask for one themselves with the `cons` PROMPT.

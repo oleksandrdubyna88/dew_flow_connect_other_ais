@@ -16,10 +16,10 @@ const en: MapWords = {
     PlanReview: 'findings: the plan again', ArchitectureGate: '"Neither": drawn again', DesignGate: '"Neither": drawn again', CodeReview: 'findings: fix the code',
     TestsReview: 'findings: fix the tests', FeatureReview: 'blocked: read once more',
   },
-  codeAgain: 'new commit: the code again', noArchitecture: 'architecture stays', noDesign: 'screens stay', noFeature: 'a small plan',
+  codeAgain: 'new commit: the code again', manualAgain: 'a test failed: fix it, the code again', noArchitecture: 'architecture stays', noDesign: 'screens stay', noFeature: 'a small plan', noManual: 'no check for you',
   who: 'Who is asked', whatTheySee: 'What they see', steps: 'Step by step', next: 'What comes next', limits: 'Limits', use: 'Use',
   nobody: 'Nobody is switched on for this.', leftOut: 'Switched on, but never asked here:', off: 'This check is switched off in the settings.', settings: 'Settings', log: 'Show in the log',
-  roundsNow: 'In the settings now: up to {0} rounds, and each role passes with up to {1} open findings.', turnsNow: 'In the settings now: up to {0} answers in one consultation.',
+  roundsNow: 'In the settings now: rounds – {0} at most; open findings with which a role still passes – {1} at most.', turnsNow: 'In the settings now: up to {0} answers in one consultation.',
   questionsNow: 'In the settings now: up to {0} questions per session.',
   times: '{0} in 30 days', noRecord: 'no record in 30 days', notTracked: 'not tracked in this database', last: 'last {0}', skipped: 'skipped {0}', noCounts: 'no numbers', counting: 'Counting…',
   counted: 'Numbers of 30 days, from: {0} · {1}', recount: 'Count again', noServer: 'No numbers: coai-mcp is not installed on this side. The map itself works.',
@@ -68,6 +68,16 @@ const en: MapWords = {
       },
       rule: 'When its role is off, this review refuses. It does not pass in silence.',
     },
+    ManualTests: {
+      name: 'Manual tests', when: 'Only when the tests review leaves a check that nobody but you can do.', sees: 'The build to open, and for each test the steps, what must be seen and what a failure looks like.',
+      steps: ['the agent lists the checks', 'you go through them', 'the agent reads your answers'],
+      next: {
+        passed: 'Everything passed: onward to the pull request.', failed: 'Something is wrong. The agent fixes it, the code and the tests are reviewed again, and you get the next round.',
+        cannot_run: 'The build did not start, or it was the wrong one. The agent says how it starts, and asks again.', automate: 'The agent can check it without you: it does so, and the test leaves your list.',
+        skipped: 'You skipped a test: the reason goes into the issue, and work goes on.',
+      },
+      rule: 'Up to 5 tests before the release and 2 after it, or the agent says why there are more. Those after the release are a round of their own and hold nothing back.',
+    },
     FeatureReview: {
       name: 'Feature review', when: 'Once before a release, for a plan of several epics.', sees: 'The whole feature: its plan and an outline of all its changes.', steps: ['the models read', 'they ask for files', 'the agent decides each finding'],
       next: {
@@ -104,7 +114,7 @@ const ru: MapWords = {
     PlanReview: 'замечания: план ещё раз', ArchitectureGate: '«Ни один»: рисуем заново', DesignGate: '«Ни один»: рисуем заново', CodeReview: 'замечания: исправить код',
     TestsReview: 'замечания: исправить тесты', FeatureReview: 'блокирует: читают ещё раз',
   },
-  codeAgain: 'новый коммит: код ещё раз', noArchitecture: 'архитектура не меняется', noDesign: 'экран не меняется', noFeature: 'план небольшой',
+  codeAgain: 'новый коммит: код ещё раз', manualAgain: 'тест не прошёл: исправить, код ещё раз', noArchitecture: 'архитектура не меняется', noDesign: 'экран не меняется', noFeature: 'план небольшой', noManual: 'для вас проверок нет',
   who: 'Кого зовут', whatTheySee: 'Что они видят', steps: 'По шагам', next: 'Что будет дальше', limits: 'Пределы', use: 'Сколько раз',
   nobody: 'Для этого никто не включён.', leftOut: 'Включены, но здесь не участвуют:', off: 'Эта проверка выключена в настройках.', settings: 'Настройки', log: 'Показать в журнале',
   roundsNow: 'Сейчас в настройках: раундов до {0}, у каждой роли открытых замечаний не больше {1}.', turnsNow: 'Сейчас в настройках: до {0} ответов в одной беседе.',
@@ -154,6 +164,16 @@ const ru: MapWords = {
         not_reviewed: 'Никто не ответил. Работа идёт дальше, и журнал это говорит.',
       },
       rule: 'Если её роль выключена, проверка отказывает. Молча она не проходит.',
+    },
+    ManualTests: {
+      name: 'Ручные тесты', when: 'Только если после проверки тестов осталось то, что можете проверить лишь вы.', sees: 'Какую сборку открыть, а для каждого теста шаги, что должно быть и как выглядит ошибка.',
+      steps: ['агент составляет список', 'вы проходите тесты', 'агент читает ваши ответы'],
+      next: {
+        passed: 'Всё прошло: дальше к pull request.', failed: 'Что-то не так. Агент исправляет, код и тесты проверяют ещё раз, и к вам приходит следующий раунд.',
+        cannot_run: 'Сборка не запустилась или была не та. Агент пишет, как её запустить, и спрашивает снова.', automate: 'Агент может проверить это без вас: он проверяет сам, и тест уходит из списка.',
+        skipped: 'Вы пропустили тест: причину запишут в issue, и работа идёт дальше.',
+      },
+      rule: 'До 5 тестов перед выпуском и до 2 после него, или агент объясняет, почему их больше. Тесты после выпуска идут отдельным раундом и ничего не задерживают.',
     },
     FeatureReview: {
       name: 'Проверка фичи', when: 'Один раз перед выпуском, если в плане несколько эпиков.', sees: 'Вся фича: её план и обзор всех изменений.', steps: ['модели читают', 'просят файлы', 'агент решает каждое замечание'],

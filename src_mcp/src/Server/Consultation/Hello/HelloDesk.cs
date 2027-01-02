@@ -2,6 +2,7 @@ using CoaiMcp.Core.Consultation;
 using CoaiMcp.Core.Notices;
 using CoaiMcp.Core.QuestionConsult;
 using CoaiMcp.Runners.Consultation;
+using CoaiMcp.Runners.Files;
 using CoaiMcp.Runners.Processes;
 using CoaiMcp.Runners.Reviewers;
 
@@ -16,12 +17,14 @@ internal sealed class HelloDesk(
 {
     private const string Hello = "Say hello in one word. Use no tools and read nothing.";
 
+    private static readonly TimeSpan LookAgain = TimeSpan.FromMilliseconds(200);
+
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
     public HelloStore Store { get; } = new(settings.DataDir, problem => log.Warning("{Problem}", problem));
 
-    /// <summary>How long a hello may take. A seam for a test that has a hanging program.</summary>
-    internal TimeSpan Limit { get; set; } = HelloPace.Limit;
+    /// <summary>How long a hello may take: never longer than the silence a person allows a consultant.</summary>
+    private TimeSpan Limit => settings.ConsultIdle > TimeSpan.Zero && settings.ConsultIdle < HelloPace.Limit ? settings.ConsultIdle : HelloPace.Limit;
 
     public TimeSpan Every => settings.ConsultHelloEvery;
 
@@ -63,8 +66,30 @@ internal sealed class HelloDesk(
             HelloWorth.Answers => null,
             HelloWorth.Refuses => known,
             _ when !helloFirst => null,
-            _ => await AskAsync(seat, ct) is { Answers: false } refused ? refused : null,
+            _ => await AskedOnceAsync(seat, ct) is { Answers: false } refused ? refused : null,
         };
+    }
+
+    /// <summary>The hello of whoever asks first: a second caller, in this server or in another one, waits for that result.</summary>
+    private async Task<HelloState> AskedOnceAsync(HelloSeat seat, CancellationToken ct)
+    {
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (true)
+        {
+            var hold = Store.Alone(seat);
+            using var held = (hold as Hold.Taken)?.Stream;
+            if (Store.Read(seat) is { } known && Worth(known) != HelloWorth.Unknown)
+            {
+                return known;
+            }
+
+            if (hold is not Hold.Busy || waited.Elapsed >= Limit)
+            {
+                return await AskAsync(seat, ct);
+            }
+
+            await Task.Delay(LookAgain, ct);
+        }
     }
 
     private HelloState? KnownOf(HelloSeat seat, IReadOnlyList<HelloSeat> kin)
@@ -106,15 +131,17 @@ internal sealed class HelloDesk(
         var ended = await rows.RunAsync(Input(seat), Row(seat), ct);
         ct.ThrowIfCancellationRequested();
 
-        return Keep(seat, StateOf(seat, started, ended, final));
+        var state = StateOf(seat, started, ended, final);
+        new CoaiMcp.Store.Projection(settings.DataDir, log).Write(
+            db => CoaiMcp.Store.ConsultCallsTable.CountHello(db, Now, state.Consultant, state.Model, state.Answers), "the hello");
+
+        return Keep(seat, state);
     }
 
-    /// <summary>The result of a check a person asked for counts as a hello: it says more than one.</summary>
+    /// <summary>Remembers a result. The one of a check a person asked for is kept here too, for it says more than a hello; the log does not count it as one.</summary>
     public HelloState Keep(HelloSeat seat, HelloState state)
     {
         var kept = Store.Keep(seat, state);
-        new CoaiMcp.Store.Projection(settings.DataDir, log).Write(
-            db => CoaiMcp.Store.ConsultCallsTable.CountHello(db, Now, state.Consultant, state.Model, state.Answers), "the hello");
         ConsultantsFile.RefreshHello(settings.DataDir, kept, HelloReport.Of(kept, settings, Now), problem => log.Warning("{Problem}", problem));
 
         return kept;

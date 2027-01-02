@@ -55,6 +55,23 @@ public sealed class ANewRoundOfManualTestsOwesItsConsultationTests : MandatoryCo
         Stats().Steps.Should().ContainSingle(step => step.Step == ConsultSteps.GateManual);
     }
 
+    /// <summary>A later record of the same session counts its rounds from 1 again: the consultation over the first one's round 1 is not its own.</summary>
+    [Fact]
+    public async Task Later_work_of_the_session_does_not_inherit_the_consultation_of_the_earlier()
+    {
+        using var _ = CallingAs("CLAUDE_CODE_SESSION_ID");
+        await AfterItsTestsRound([Had(ConsultSteps.BeforePlan), Had(ConsultSteps.AfterPlan), Had(ConsultSteps.GateManual, 1)]);
+        var service = Owing(Consultants("a"));
+        ErrorOf(await ShowTests(service)).Should().BeEmpty("its own round was consulted on");
+
+        var first = ManualFiles.OfSession(_data, "s-owes").Single().Record;
+        ManualFiles.Write(_data, first with { Closed = "the next work begins", ClosedAt = DateTime.UtcNow });
+        Sessions.Save(Session with { Manual = Session.Manual! with { Round = 2 } });
+        new ManualRecords(_data, TimeProvider.System).OfSession(Session)!.Record.Id.Should().NotBe(first.Id);
+
+        ErrorOf(await ShowTests(service)).Should().Contain("gate_manual was not had yet");
+    }
+
     [Fact]
     public async Task A_switched_off_setting_and_an_older_session_show_it_at_once()
     {

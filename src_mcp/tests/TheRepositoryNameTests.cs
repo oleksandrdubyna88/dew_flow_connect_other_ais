@@ -10,6 +10,7 @@ public sealed class TheRepositoryNameTests
     [Theory]
     [InlineData("git@example.org:someone/shop.git", "shop")]
     [InlineData("https://someone:secret@example.org/someone/shop/", "shop")]
+    [InlineData("https://example.org/someone/shop.git?token=made/up", "shop")]
     [InlineData("C:\\work\\shop.git", "shop")]
     [InlineData("", "main-checkout")]
     public void It_is_the_last_part_of_origin_or_else_the_folder_of_the_main_checkout(string origin, string name)

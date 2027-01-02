@@ -466,7 +466,7 @@ public static class RoundsQuery
             // ignore it and answer all time with exit 0, so nothing else could tell the two apart.
             Since = since,
             Store = named,
-            ConsultStats = consult is null ? null : ConsultStatsQuery.Read(db, since, consult.Calls, consult.Duties),
+            ConsultStats = consult is null ? null : ConsultStatsQuery.Read(db, since, consult),
         };
     }
 

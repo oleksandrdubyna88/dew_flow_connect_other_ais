@@ -5,7 +5,7 @@ const CARDS = [
   { id: 'claude', enabled: true, runtime: 'claude', model: 'opus', plan: false, code: false, uses: ['consultant', 'qconsult'] },
 ];
 /** How often each stop ran in 30 days, how often it was skipped, and how many minutes ago it ran last. */
-const USED = { PlanReview: [23, 0, 130], ArchitectureGate: [4, 0, 4_300], DesignGate: [7, 0, 190], CodeReview: [31, 0, 48], TestsReview: [19, 0, 40], FeatureReview: [2, 3, 9_000], DocumentReview: [3, 0, 2_900], cons: [28, 0, 65], consask: [12, 0, 220] };
+const USED = { PlanReview: [23, 0, 130], ArchitectureGate: [4, 0, 4_300], DesignGate: [7, 0, 190], CodeReview: [31, 0, 48], TestsReview: [19, 0, 40], ManualTests: [5, 0, 1_500], FeatureReview: [2, 3, 9_000], DocumentReview: [3, 0, 2_900], cons: [28, 0, 65], consask: [12, 0, 220] };
 
 export async function pictures(kit) {
   const { gateMapHtml } = kit.from('gateMapPage.js');
@@ -20,7 +20,7 @@ export async function pictures(kit) {
   const page = (then) => kit.page(gateMapHtml(view, 'render', { size: 0, tone: 0 }), { then });
 
   return {
-    map: { html: page("document.getElementById('cards').remove(); const box = document.createElement('div'); box.id = 'help-map'; document.body.append(box); box.append(...document.querySelectorAll('.controls, #top, #strip, main')); document.querySelectorAll('.stop.on').forEach((one) => one.classList.remove('on'));"), width: 780, height: 900, cut: '#help-map' },
+    map: { html: page("document.getElementById('cards').remove(); const box = document.createElement('div'); box.id = 'help-map'; document.body.append(box); box.append(...document.querySelectorAll('.controls, #top, #strip, main')); document.querySelectorAll('.stop.on').forEach((one) => one.classList.remove('on'));"), width: 780, height: 1100, cut: '#help-map' },
     card: { html: page("document.getElementById('stop-CodeReview').click();"), width: 1240, height: 880, cut: '#card-CodeReview' },
   };
 }

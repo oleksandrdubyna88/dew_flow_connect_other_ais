@@ -84,6 +84,21 @@ export const GATE_MAP = {
       }
     },
     {
+      "key": "ManualTests",
+      "kind": "person",
+      "when": "sometimes",
+      "tools": [
+        "show_manual_tests",
+        "manual_test_result",
+        "record_manual_skip",
+        "close_manual_tests"
+      ],
+      "settings": "reviews/gate",
+      "log": {
+        "tab": "gates"
+      }
+    },
+    {
       "key": "FeatureReview",
       "kind": "stage",
       "row": "feature",

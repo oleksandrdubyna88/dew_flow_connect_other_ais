@@ -75,5 +75,11 @@ public sealed record ConsultCallsAsked(string Work = "", string Step = "");
 /// <summary>How a work's owed consultations stand: the step and its word, for a repository and a branch. Empty where coai does not know.</summary>
 public delegate IReadOnlyDictionary<string, string> ConsultDutiesOf(string repoPath, string branch);
 
-/// <summary>That a reader wants the statistics, which of the calls it lists, and where the duties are read from.</summary>
-public sealed record ConsultAsked(ConsultCallsAsked Calls, ConsultDutiesOf? Duties = null);
+/// <summary>One piece of work that owes consultations, called for or not, and when it was last touched.</summary>
+public sealed record OpenWork(string RepoPath, string Branch, string NewestUtc);
+
+/// <summary>The works that owe consultations and were touched since then: one that never asked anybody has no call to be counted by.</summary>
+public delegate IReadOnlyList<OpenWork> OpenWorksSince(string sinceUtc);
+
+/// <summary>That a reader wants the statistics, which of the calls it lists, and where the duties and the works that asked nobody are read from.</summary>
+public sealed record ConsultAsked(ConsultCallsAsked Calls, ConsultDutiesOf? Duties = null, OpenWorksSince? Open = null);

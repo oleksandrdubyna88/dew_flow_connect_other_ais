@@ -46,7 +46,7 @@ internal static class BackupStatusMode
             return BackupMode.BadArgument;
         }
 
-        output.WriteLine(Of(parsed.Value.Env(env), clock).ToJson());
+        output.WriteLine(Of(BackupSettings.Layered(parsed.Value.Env(env)), clock).ToJson());
 
         return BackupMode.Done;
     }
